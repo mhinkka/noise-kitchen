@@ -61,7 +61,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Remove a cable | Right-click the jack, or double-click the cable | Double-tap the jack or the cable |
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
 | Reset a knob | Double-click | – |
-| Move a module | Drag its name | Drag its name |
+| Move a module | Drag its name (Esc puts it back) | Drag its name |
 | Select modules | Click a name; Shift-click to add more; Ctrl+A for all | Tap a name; Select all in the module menu |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
 | Module menu | Right-click a module's name | Hold a finger on the name |

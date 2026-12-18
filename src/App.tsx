@@ -158,8 +158,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const touchLock = useRef<((el: Element) => void) | null>(null);
   const touchDrag = useRef<{ move(x: number, y: number): void; end(x: number, y: number, cancelled: boolean): void } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
-  /** Where the module being moved would land: before or after this module. Null when it would stay where it is. */
-  const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null);
+  /**
+   * A module being dragged: the rack order it would land in (shown live, the other modules making room),
+   * the pointer, and where on the module it was grabbed (screen pixels from its top left).
+   */
+  const [modDrag, setModDrag] = useState<{ id: string; order: string[]; x: number; y: number; gx: number; gy: number } | null>(null);
   /** Selected modules, for copy, duplicate and remove. May hold ids of modules that are gone: use sel(). */
   const [selected, setSelected] = useState<string[]>([]);
   const selectedRef = useLatest(selected);
@@ -559,50 +562,88 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   // Module reordering
   useEffect(() => {
     if (!moving) return;
-    /** The module under the pointer and which half of it, if dropping there would change the order. */
-    const dropTarget = (e: PointerEvent) => {
-      const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-mod]');
+    /** The drag once the pointer has moved past the click distance: the module then follows the pointer. */
+    let d: { id: string; order: string[]; x: number; y: number; gx: number; gy: number } | null = null;
+    let raf = 0;
+    const show = () => setModDrag(d && { ...d });
+    /**
+     * Makes room for the dragged module next to the module under the pointer: before it while the pointer
+     * is on its left half, after it on its right half. Moving the dragged module past a neighbour shifts
+     * that neighbour's middle away from the pointer, so the order stays put even when the two differ in width.
+     */
+    const reorder = () => {
+      if (!d) return;
+      const el = (document.elementFromPoint(d.x, d.y) as HTMLElement | null)?.closest<HTMLElement>('[data-mod]');
       const target = el?.dataset.mod;
-      if (!target || target === moving) return null;
+      if (!target || target === d.id || !d.order.includes(target)) return;
       const r = el!.getBoundingClientRect();
-      const after = e.clientX > r.left + r.width / 2;
-      const mods = patchRef.current.modules.filter(m => m.id !== moving);
-      const at = mods.findIndex(m => m.id === target) + (after ? 1 : 0);
-      if (at === patchRef.current.modules.findIndex(m => m.id === moving)) return null; // it would stay put
-      return { id: target, after };
+      const order = d.order.filter(id => id !== d!.id);
+      order.splice(order.indexOf(target) + (d.x > r.left + r.width / 2 ? 1 : 0), 0, d.id);
+      if (order.some((id, i) => id !== d!.order[i])) d.order = order;
+    };
+    /** Scrolls the rack while the pointer is near its top or bottom edge, so a module can be carried anywhere. */
+    const autoScroll = () => {
+      raf = 0;
+      const s = scroller.current;
+      if (!d || !s) return;
+      const r = s.getBoundingClientRect(), edge = 48;
+      const v = d.y < r.top + edge ? -(r.top + edge - d.y) : d.y > r.bottom - edge ? d.y - (r.bottom - edge) : 0;
+      if (!v) return;
+      const before = s.scrollTop;
+      s.scrollTop += Math.max(-24, Math.min(24, v / 2));
+      if (s.scrollTop !== before) { reorder(); show(); }
+      raf = requestAnimationFrame(autoScroll);
     };
     const move = (e: PointerEvent) => {
       const pr = modPress.current;
-      if (pr?.timer && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > LONG_PRESS_SLOP) { window.clearTimeout(pr.timer); pr.timer = 0; }
-      if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) <= LONG_PRESS_SLOP) return;
-      const d = dropTarget(e);
-      setDropAt(o => (o?.id === d?.id && o?.after === d?.after ? o : d));
+      const far = !pr || Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > LONG_PRESS_SLOP;
+      if (pr?.timer && far) { window.clearTimeout(pr.timer); pr.timer = 0; }
+      if (!d) {
+        if (!far) return;
+        const el = rack.current?.querySelector<HTMLElement>(`[data-mod="${moving}"]`);
+        if (!el) return;
+        const r = el.getBoundingClientRect(), x0 = pr?.x ?? e.clientX, y0 = pr?.y ?? e.clientY;
+        d = { id: moving, order: patchRef.current.modules.map(m => m.id), x: e.clientX, y: e.clientY, gx: x0 - r.left, gy: y0 - r.top };
+      }
+      d.x = e.clientX; d.y = e.clientY;
+      reorder();
+      show();
+      if (!raf) raf = requestAnimationFrame(autoScroll);
     };
-    const up = (e: PointerEvent) => {
+    const end = (e: PointerEvent | null) => {
       const pr = modPress.current;
       modPress.current = null;
       if (pr) window.clearTimeout(pr.timer);
-      setDropAt(null);
-      const d = dropTarget(e);
-      if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) <= LONG_PRESS_SLOP) {
+      if (!d && pr && e) {
         // A click on the name selects the module; with Shift, Ctrl or ⌘ it is added to or taken from the selection
         const mid = pr.mid;
         setSelected(s => (pr.add ? (s.includes(mid) ? s.filter(x => x !== mid) : [...s, mid]) : [mid]));
-      } else if (d) {
+      } else if (d && e) {
+        const order = d.order;
         change(p => {
-          const mods = p.modules.filter(m => m.id !== moving);
-          const i = mods.findIndex(m => m.id === d.id) + (d.after ? 1 : 0);
-          mods.splice(i, 0, p.modules.find(m => m.id === moving)!);
+          const byId = new Map(p.modules.map(m => [m.id, m]));
+          const mods = order.map(id => byId.get(id)!).filter(Boolean);
+          if (mods.length !== p.modules.length || mods.every((m, i) => m === p.modules[i])) return p; // unchanged
           return { ...p, modules: mods };
         });
       }
+      d = null;
+      setModDrag(null);
       setMoving(null);
     };
+    const up = (e: PointerEvent) => end(e);
+    const cancel = () => end(null);
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && d) { e.stopPropagation(); cancel(); } };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
-    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setDropAt(null); };
-  }, [moving, change, patchRef]);
+    addEventListener('pointercancel', cancel);
+    addEventListener('keydown', esc, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', esc, true);
+      setModDrag(null);
+    };
+  }, [moving, change, patchRef, rack, scroller]);
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
@@ -627,6 +668,14 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
   }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, selectedRef, patchRef]);
+
+  /** The modules in the order shown: while one is dragged, the order it would land in. */
+  const shownModules = (() => {
+    if (!modDrag) return patch.modules;
+    const byId = new Map(patch.modules.map(m => [m.id, m]));
+    const inOrder = modDrag.order.flatMap(id => byId.get(id) ?? []);
+    return [...inOrder, ...patch.modules.filter(m => !modDrag.order.includes(m.id))];
+  })();
 
   const menuMod = modMenu ? patch.modules.find(m => m.id === modMenu.mid) : undefined;
   /** What the open menu acts on: the selection if the module is part of it, else the module alone. */
@@ -704,7 +753,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
             style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}
             onPointerDown={e => { if (e.target === e.currentTarget && selected.length) setSelected([]); }}>
-            {patch.modules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null} moving={moving === m.id} selected={selected.includes(m.id)} drop={dropAt?.id === m.id ? (dropAt.after ? 'after' : 'before') : null} />)}
+            {shownModules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
+              selected={selected.includes(m.id)} lift={modDrag?.id === m.id ? modDrag : null} />)}
             <Cables rack={rack} jacks={jacks} cables={patch.cables} drag={drag} opacity={opacity}
               onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
               onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
@@ -732,7 +782,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
             <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
             <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
-            <li>Drag a module by its name to move it in the rack. Click the name to select the module; Shift-click adds more.</li>
+            <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more.</li>
             <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
             <li>Right-click a module name, or hold a finger on it, for a menu that does the same.</li>
             <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>

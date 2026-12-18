@@ -1,5 +1,5 @@
 // The frame every module shares: faceplate, screws, header buttons. The body comes from the module's spec.
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import type { ModuleState } from '../core/types';
 import { getSpec } from '../modules';
 import { Actions, PanelContext } from './context';
@@ -7,14 +7,27 @@ import { Actions, PanelContext } from './context';
 /** Width of one rack unit (HP) in pixels. */
 const HP_PX = 15;
 
-/** A module in the rack. dragDir: the kind of jack a dragged cable needs; moving: the module is being moved. */
-/** drop: the module being moved would land before or after this one. */
-export const Panel = memo(function Panel({ mod, a, dragDir, moving, selected, drop }: { mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; moving: boolean; selected: boolean; drop: 'before' | 'after' | null }) {
+/** Where a dragged module is held: the pointer, and the grab point on the module, in screen pixels. */
+export interface Lift { x: number; y: number; gx: number; gy: number }
+
+/** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
+export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift }: { mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; selected: boolean; lift: Lift | null }) {
   const spec = getSpec(mod.type), { def, doc, Panel: Body } = spec;
+  const el = useRef<HTMLElement>(null);
+  // Draw a dragged module at the pointer, offset from its slot in the rack, which stays empty to show
+  // where it will land. Done before the cables are measured, so its cables follow it.
+  useLayoutEffect(() => {
+    const s = el.current;
+    if (!s) return;
+    s.style.transform = '';
+    if (!lift) return;
+    const r = s.getBoundingClientRect(), z = r.width / s.offsetWidth || 1; // the rack's zoom
+    s.style.transform = `translate(${(lift.x - lift.gx - r.left) / z}px, ${(lift.y - lift.gy - r.top) / z}px)`;
+  }, [lift]);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir }}>
-      <section className={'mod' + (moving ? ' moving' : '') + (selected ? ' sel' : '') + (drop ? ' drop-' + drop : '')} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+      <section ref={el} className={'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '')} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)}
           onContextMenu={e => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); }}>
