@@ -1,5 +1,6 @@
 // Small hooks shared by the UI. They keep render pure: refs are only written in effects and handlers.
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { PanelContext } from './context';
 import { getSettings } from './settings';
 
 /**
@@ -12,11 +13,39 @@ export function useLatest<T>(value: T) {
   return ref;
 }
 
-/** One drawing callback, and whether it must keep running even when live displays are off. */
-interface Drawer { cb: { current: () => void }; always: boolean }
+/**
+ * One drawing callback, whether it must keep running even when live displays are off, and whose it
+ * is: a module id, or RACK for the rack's own displays (glowing jacks and plugs).
+ */
+interface Drawer { cb: { current: () => void }; always: boolean; owner: string }
+
+/** The owner of drawing done outside any module panel. */
+export const RACK = '';
 
 const drawers = new Set<Drawer>();
 let frameId = 0, lastDraw = 0;
+
+/** How long one reading of the redraw load spans, in ms. */
+const LOAD_WINDOW = 1000;
+/** Time spent redrawing in the window being counted, when that window began, and the last finished reading. */
+let busy = 0, windowStart = 0, lastLoad = 0;
+/** The same, per owner. */
+let busyBy = new Map<string, number>(), lastBy = new Map<string, number>();
+
+/**
+ * The share of the page's time spent redrawing live displays (scopes, meters, lights) over the last
+ * second, 0–1: the script time of the shared animation loop. The browser's own painting afterwards is
+ * not included. Reads 0 when the displays are off or nothing is drawn.
+ */
+export function uiLoad() {
+  // With no frames running (tab hidden, displays off) the last reading would otherwise stay forever
+  return performance.now() - windowStart > 2 * LOAD_WINDOW ? 0 : lastLoad;
+}
+
+/** uiLoad split by owner: module id → share, and RACK for the jack lights. */
+export function uiLoadByOwner(): ReadonlyMap<string, number> {
+  return performance.now() - windowStart > 2 * LOAD_WINDOW ? new Map() : lastBy;
+}
 
 /**
  * The one animation loop every live display shares. Each screen frame it decides from the settings
@@ -28,7 +57,22 @@ function frame(now: number) {
   // A little slack, so 30/s on a 60 Hz screen draws every other frame rather than drifting
   const due = rate === 'full' || (rate > 0 && now - lastDraw >= 1000 / rate - 4);
   if (due) lastDraw = now;
-  for (const d of drawers) if (due || d.always) d.cb.current();
+  const t0 = performance.now();
+  let t = t0;
+  for (const d of drawers) {
+    if (!due && !d.always) continue;
+    d.cb.current();
+    const after = performance.now();
+    busyBy.set(d.owner, (busyBy.get(d.owner) ?? 0) + after - t);
+    t = after;
+  }
+  busy += t - t0;
+  if (t - windowStart >= LOAD_WINDOW) {
+    const span = t - windowStart;
+    lastLoad = windowStart ? busy / span : 0;
+    lastBy = new Map(windowStart ? [...busyBy].map(([k, v]) => [k, v / span]) : []);
+    busy = 0; busyBy = new Map(); windowStart = t;
+  }
 }
 
 /**
@@ -38,10 +82,12 @@ function frame(now: number) {
  */
 export function useRaf(cb: () => void, always = false) {
   const cbRef = useLatest(cb);
+  // Inside a module panel the drawing counts as that module's, for the CPU meter's list
+  const owner = useContext(PanelContext)?.mod.id ?? RACK;
   useEffect(() => {
-    const d: Drawer = { cb: cbRef, always };
+    const d: Drawer = { cb: cbRef, always, owner };
     drawers.add(d);
     if (!frameId) frameId = requestAnimationFrame(frame);
     return () => { drawers.delete(d); };
-  }, [cbRef, always]);
+  }, [cbRef, always, owner]);
 }

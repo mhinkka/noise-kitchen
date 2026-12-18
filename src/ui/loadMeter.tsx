@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { measureLoad, measureModules } from '../audio/offline';
 import type { Patch } from '../core/types';
 import { getDef } from '../modules';
-import { useLatest } from './hooks';
+import { RACK, uiLoad, uiLoadByOwner, useLatest } from './hooks';
 
 /** How long the rack must stay unchanged before it is measured again, in ms. */
 const SETTLE_MS = 1500;
@@ -26,6 +26,17 @@ const level = (x: number) => (x >= HIGH ? 'high' : x >= WARN ? 'warn' : 'ok');
 export function LoadMeter({ patch, sampleRate, onReveal }: { patch: Patch; sampleRate: number; onReveal(id: string): void }) {
   const [load, setLoad] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
+  /** Share of the page's time spent redrawing live displays, read once a second (see uiLoad). */
+  const [ui, setUi] = useState(0);
+  /** The same split by module (RACK for the jack lights), read while the list is open. */
+  const [uiBy, setUiBy] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      setUi(x => { const v = uiLoad(); return Math.abs(v - x) < 0.001 ? x : v; });
+      if (open) setUiBy(uiLoadByOwner());
+    }, 1000);
+    return () => clearInterval(t);
+  }, [open]);
   const [perModule, setPerModule] = useState<{ id: string; load: number }[] | null>(null);
   const patchRef = useLatest(patch);
   const box = useRef<HTMLDivElement>(null);
@@ -54,36 +65,64 @@ export function LoadMeter({ patch, sampleRate, onReveal }: { patch: Patch; sampl
   }, [open, sampleRate, patchRef]);
 
   const byId = new Map(patch.modules.map(m => [m.id, m]));
-  const top = perModule?.filter(x => byId.has(x.id)).slice(0, 10) ?? [];
-  const most = Math.max(0.01, ...top.map(x => x.load));
+  // One row per module with sound or display load (a bypassed module can still draw), heaviest in total first
+  const rows = (() => {
+    if (!perModule) return [];
+    const sound = new Map(perModule.map(x => [x.id, x.load]));
+    const ids = new Set([...sound.keys(), ...[...uiBy.keys()].filter(k => k !== RACK)]);
+    return [...ids].filter(id => byId.has(id))
+      .map(id => ({ id, sound: sound.get(id) ?? 0, ui: uiBy.get(id) ?? 0 }))
+      .sort((a, b) => b.sound + b.ui - (a.sound + a.ui)).slice(0, 10);
+  })();
+  const rackUi = uiBy.get(RACK) ?? 0;
+  const most = Math.max(0.01, rackUi, ...rows.map(x => x.sound + x.ui));
+  const fig = (x: number) => (x <= 0 ? '0%' : x < 0.005 ? '<1%' : pct(x));
+  /** A bar of a row: its sound share, then its display share, on the scale of the heaviest row. */
+  const bar = (s: number, u: number) => (
+    <span className="loadm-bar stacked"><i style={{ width: pct(s / most) }} /><i className="ui" style={{ width: pct(u / most) }} /></span>
+  );
 
   return (
     <div className="loadm" ref={box}>
-      <button className={'loadm-btn ' + (load === null ? '' : level(load))} aria-expanded={open} onClick={() => { setPerModule(null); setOpen(o => !o); }}
-        data-tip="How much of this computer's real-time audio budget the rack uses, measured each time you add, remove or patch modules. Near 100% the sound starts to crackle. Click for each module's share."
-        data-tip-title="Audio load">
-        <span className="loadm-bar"><i style={{ width: load === null ? 0 : pct(Math.min(1, load)) }} /></span>
-        CPU {load === null ? '…' : pct(load)}
+      <button className="loadm-btn" aria-expanded={open} onClick={() => { setPerModule(null); setOpen(o => !o); }}
+        data-tip="Sound: how much of this computer's real-time audio budget the rack's sound uses, measured each time you add, remove or patch modules; near 100% the sound starts to crackle. UI: how much of the page's time goes to redrawing scopes, meters and lights, updated every second; lower it with Live displays in Settings. Click for each module's share."
+        data-tip-title="CPU: sound and display load">
+        <span className="loadm-cpu">CPU</span>
+        {/* One bar for both: the sound's share in its own colour, then the display redraws' share after it */}
+        <span className="loadm-bar stacked">
+          <i style={{ width: load === null ? 0 : pct(Math.min(1, load)) }} />
+          <i className="ui" style={{ width: pct(Math.min(Math.max(0, 1 - (load ?? 0)), ui)) }} />
+        </span>
+        <span className={'loadm-snd ' + (load === null ? '' : level(load))}>Sound {load === null ? '…' : pct(load)}</span>
+        <span className={'loadm-ui ' + level(ui * 2)}>UI {ui > 0 && ui < 0.005 ? '<1%' : pct(ui)}</span>
       </button>
       {open && (
         <div className="loadm-pop" role="dialog" aria-label="Load by module">
-          <p className="loadm-head">Heaviest modules, each measured on its own</p>
+          <p className="loadm-head">Heaviest modules: <span className="loadm-snd">sound</span> + <span className="loadm-ui-k">UI</span></p>
           {!perModule && <p className="loadm-note">Measuring…</p>}
-          {perModule && !top.length && <p className="loadm-note">No modules to measure.</p>}
+          {perModule && !rows.length && <p className="loadm-note">No modules to measure.</p>}
           <ol>
-            {top.map(x => {
+            {rows.map(x => {
               const d = getDef(byId.get(x.id)!.type);
               return (
                 <li key={x.id}>
                   <button onClick={() => { onReveal(x.id); setOpen(false); }} title="Show this module in the rack">
                     <i className="pm-bar" style={{ background: d.color }} /><b>{d.name}</b>
-                    <span className="loadm-bar"><i style={{ width: pct(x.load / most) }} /></span>
-                    <span className="pm-n">{x.load < 0.005 ? '<1%' : pct(x.load)}</span>
+                    {bar(x.sound, x.ui)}
+                    <span className="loadm-fig"><span className="loadm-snd">{fig(x.sound)}</span> <span className="loadm-ui-k">{fig(x.ui)}</span></span>
                   </button>
                 </li>
               );
             })}
+            {perModule && rackUi > 0 && (
+              <li className="loadm-rack" title="The glowing jacks and plugs across the rack">
+                <i className="pm-bar" style={{ background: '#6a6d75' }} /><b>Jack lights</b>
+                {bar(0, rackUi)}
+                <span className="loadm-fig"><span className="loadm-snd">–</span> <span className="loadm-ui-k">{fig(rackUi)}</span></span>
+              </li>
+            )}
           </ol>
+          <p className="loadm-note">Sound is measured by rendering each module on its own; UI is the time each module's live display takes to redraw, over the last second. UI runs beside the sound, not in it, but when it is high sequencer timing can slip: set Live displays slower in Settings.</p>
           <p className="loadm-note">Rough figures: a module also costs more with more voices, and the browser shares the work with other tabs. Bypassed modules cost nothing and are left out.</p>
         </div>
       )}

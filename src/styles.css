@@ -32,16 +32,30 @@ button,select,input{font:inherit;color:inherit}
 /* The load meter and its list of modules by load */
 .loadm{position:relative}
 .loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid #3a3b40;background:#26272b;color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.loadm-cpu{color:var(--mute);letter-spacing:.04em}
 .loadm-bar{flex:none;width:34px;height:6px;border-radius:3px;background:#3a3b40;overflow:hidden}
 .loadm-bar i{display:block;height:100%;background:#3fb950;transition:width .3s}
-.loadm-btn.warn{color:#f2b134}.loadm-btn.warn .loadm-bar i{background:#f2b134}
-.loadm-btn.high{color:#ff6b5e}.loadm-btn.high .loadm-bar i{background:#e8423f}
+/* The toolbar bar stacks the sound's load (green, amber or red) and the display load (blue); each figure is in its segment's colour */
+.loadm-bar.stacked{display:flex;width:48px}
+.loadm-bar.stacked i{flex:none}
+.loadm-bar.stacked i.ui{background:#3d8bfd}
+.loadm-snd{color:#6fd07c}
+.loadm-snd.warn{color:#f2b134}.loadm-snd.high{color:#ff6b5e}
+.loadm-ui{padding-left:7px;border-left:1px solid #3a3b40;color:#7fb2ff}
+.loadm-ui.warn{color:#f2b134}.loadm-ui.high{color:#ff6b5e}
+.loadm-btn:has(.loadm-snd.warn) .loadm-bar i:not(.ui){background:#f2b134}
+.loadm-btn:has(.loadm-snd.high) .loadm-bar i:not(.ui){background:#e8423f}
 .loadm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:280px;padding:8px;background:#1f2024;border:1px solid #3a3b40;border-radius:8px;box-shadow:0 12px 30px #000a}
 .loadm-pop ol{list-style:none;margin:0;padding:0}
 .loadm-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:5px;background:none;color:inherit;font-size:14px;cursor:pointer;text-align:left}
 .loadm-pop button:hover{background:#2c2d32}
 .loadm-pop button b{flex:1;color:#ffd27a}
+.loadm-pop{width:310px}
 .loadm-pop .loadm-bar{width:70px}
+.loadm-fig{flex:none;min-width:70px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.loadm-ui-k{color:#7fb2ff}
+.loadm-rack{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 6px;font-size:14px}
+.loadm-rack b{flex:1;color:var(--mute)}
 .loadm-head{margin:2px 6px 6px;font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .loadm-note{margin:6px;color:var(--mute);font-size:12px;line-height:1.35}
 .op{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
