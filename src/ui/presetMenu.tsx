@@ -1,6 +1,6 @@
 // The toolbar's two dropdowns, both built on DropMenu: the Instrument menu (quick actions, then the
 // instruments saved in this browser, and the presets by module and by category) and the Add module menu.
-import { MODULE_GROUPS } from '../core/moduleGroups';
+import { groupColor, groupTypes, MODULE_GROUPS } from '../core/moduleGroups';
 import { searchModules } from '../core/moduleSearch';
 import type { ModType, Patch } from '../core/types';
 import { getDef, getSpec } from '../modules';
@@ -19,19 +19,32 @@ const SAVED = 'My instruments';
 const byName = <T extends { name: string }>(list: T[]) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
 
+/** Every module type, family by family. */
+const ALL_TYPES = MODULE_GROUPS.flatMap(g => g.types);
+
+/** Module entries under a heading per family; families with no entry in types are left out. */
+const withHeadings = (types: ModType[], entry: (t: ModType) => MenuEntry): MenuEntry[] =>
+  groupTypes(types).flatMap(({ group, types: members }): MenuEntry[] => [
+    { kind: 'head', key: group.id, label: group.label, color: groupColor(group) },
+    ...members.map(entry),
+  ]);
+
 /** A module's menu label: its name in bold, then its full name. */
 const modLabel = (t: ModType) => { const d = getDef(t); return <><b className="pm-mod">{d.name}</b> {d.full}</>; };
 
 /** Whether a name is a placeholder that should not be saved as is. */
 export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
 
-/** The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action. */
-export function InstrumentMenu({ name, onLoad, onAction }: {
-  name: string; onLoad(p: Patch, name: string): void; onAction(a: MenuAction): void;
+/**
+ * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
+ * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
+ */
+export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
+  name: string; onLoad(p: Patch, name: string): void; onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
 }) {
   const inst = (n: string, patch: Patch, desc?: string): MenuItem =>
     ({ key: n, label: n, title: desc, cur: n === name, onSelect: () => onLoad(patch, n) });
-  const entries = (): MenuEntry[] => [
+  const entries = (): MenuEntry[] => { const counts = inRack(); return [
     { key: 'save', label: isUntitled(name) ? 'Save…' : `Save “${name}”`, hint: 'Ctrl+S', onSelect: () => onAction('save') },
     { key: 'manage', label: 'Save as, import, export…', onSelect: () => onAction('manage') },
     { key: 'new', label: 'New empty rack', onSelect: () => onAction('new') },
@@ -42,17 +55,16 @@ export function InstrumentMenu({ name, onLoad, onAction }: {
     },
     {
       kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments that use a given module',
-      // Family by family, as in the Add module menu
-      items: MODULE_GROUPS.flatMap((g, gi) => g.types.map((t, i): MenuEntry => {
-        const d = getDef(t);
+      // Family by family under headings, as in the Add module menu
+      items: withHeadings(ALL_TYPES, (t): MenuEntry => {
+        const d = getDef(t), n = counts.get(t) ?? 0;
         return {
-          kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color,
-          title: getSpec(t).doc.purpose, tipTitle: `${d.name} · ${d.full}`,
-          sep: i === g.types.length - 1 && gi < MODULE_GROUPS.length - 1,
+          kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color, badge: n ? `×${n}` : undefined,
+          title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
           empty: 'No example instrument uses this module yet.',
           items: byName(PRESETS.filter(p => p.patch.modules.some(m => m.type === t))).map(p => inst(p.name, p.patch, p.desc)),
         };
-      })),
+      }),
     },
     {
       kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments by their musical role',
@@ -61,7 +73,7 @@ export function InstrumentMenu({ name, onLoad, onAction }: {
         kind: 'sub', key: c, label: c, items: byName(PRESETS.filter(p => p.category === c)).map(p => inst(p.name, p.patch, p.desc)),
       })),
     },
-  ];
+ ]; };
   return (
     <DropMenu label="Instrument" buttonClass="inst" title="Load a preset or saved instrument, save, import or export"
       button={<span className="inst-name">{name}</span>} entries={entries} />
@@ -70,21 +82,23 @@ export function InstrumentMenu({ name, onLoad, onAction }: {
 
 /**
  * The Add module button and menu: every module with its full name, and a search box that finds
- * modules by name or by what they do. onAdd gets the chosen type.
+ * modules by name or by what they do. A badge shows how many of each module the rack holds already.
+ * onAdd gets the chosen type; inRack is read each time the menu opens or the search changes.
  */
-export function AddModuleMenu({ onAdd }: { onAdd(t: ModType): void }) {
-  const item = (t: ModType, sep = false): MenuItem => {
-    const d = getDef(t);
+export function AddModuleMenu({ onAdd, inRack }: { onAdd(t: ModType): void; inRack(): ReadonlyMap<ModType, number> }) {
+  const item = (counts: ReadonlyMap<ModType, number>) => (t: ModType): MenuItem => {
+    const d = getDef(t), n = counts.get(t) ?? 0;
     return {
-      key: t, label: modLabel(t), color: d.color, sep, onSelect: () => onAdd(t),
-      title: getSpec(t).doc.purpose, tipTitle: `${d.name} · ${d.full}`,
+      key: t, label: modLabel(t), color: d.color, onSelect: () => onAdd(t),
+      badge: n ? `×${n}` : undefined,
+      title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
     };
   };
-  // Family by family, with a line between families
-  const all = () => MODULE_GROUPS.flatMap((g, gi) => g.types.map((t, i) => item(t, i === g.types.length - 1 && gi < MODULE_GROUPS.length - 1)));
+  // Family by family under headings; search results keep their headings too, best match first
+  const all = () => withHeadings(ALL_TYPES, item(inRack()));
   const search = {
     placeholder: 'Search: filter, drum, reverb…',
-    find: (q: string) => searchModules(q).map(t => item(t)),
+    find: (q: string) => withHeadings(searchModules(q), item(inRack())),
     empty: 'No module matches. Try what it does, such as “echo” or “keyboard”.',
   };
   return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module"

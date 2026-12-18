@@ -49,6 +49,9 @@ function hex(h: number, s: number, l: number) {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
+/** A family's own colour: the middle shade of its hue, as used for its heading in menus. */
+export const groupColor = (g: ModuleGroup) => hex(g.hue, g.sat, g.light);
+
 /**
  * A module type's colour: its family's hue, nudged a little per member (hue spread across ±12°,
  * lightness alternating) so neighbours in a family can still be told apart.
@@ -59,4 +62,19 @@ export function moduleColor(type: ModType): string {
   const spread = n > 1 ? (index / (n - 1) - 0.5) * 24 : 0;
   const light = g.light + (index % 2 ? 6 : 0);
   return hex((g.hue + spread + 360) % 360, g.sat, light);
+}
+
+/**
+ * Splits a list of module types into their families, keeping the list's order: families in the order
+ * their first member appears, members in list order. For a ranked list (search results) the family of
+ * the best match comes first; for the full list in family order it gives back MODULE_GROUPS.
+ */
+export function groupTypes(types: ModType[]): { group: ModuleGroup; types: ModType[] }[] {
+  const out = new Map<ModuleGroup, ModType[]>();
+  for (const t of types) {
+    const g = groupOf(t);
+    if (!out.has(g)) out.set(g, []);
+    out.get(g)!.push(t);
+  }
+  return [...out].map(([group, members]) => ({ group, types: members }));
 }

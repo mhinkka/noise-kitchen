@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react';
 import type { ModType, PortDef } from '../core/types';
-import { getSpec } from '../modules';
+import { groupColor, groupOf } from '../core/moduleGroups';
+import { getDef, getSpec } from '../modules';
 
 const KIND: Record<PortDef['kind'], string> = { audio: 'Audio', cv: 'CV', gate: 'Gate' };
 
 /** The help window of a module type: what it does, how to use it, and every control and jack. */
 export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }) {
   const { def, doc } = getSpec(type);
+  const family = groupOf(type);
+  const kin = family.types.filter(t => t !== type).map(t => getDef(t).name);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -37,11 +40,13 @@ export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }
           <div>
             <h2 id="help-title">{def.name}</h2>
             <p>{def.full}</p>
+            <p className="help-family"><i className="pm-bar" style={{ background: groupColor(family) }} />{family.label}</p>
           </div>
           <button ref={close} className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <div className="help-body">
           <p className="about">{doc.about}</p>
+          {kin.length > 0 && <p className="kin">Other {family.label.toLowerCase()} modules: {kin.join(', ')}.</p>}
           <h3>How to use it</h3>
           <ol>{doc.usage.map((u, i) => <li key={i}>{u}</li>)}</ol>
           {params.length > 0 && (

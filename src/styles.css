@@ -268,6 +268,14 @@ button,select,input{font:inherit;color:inherit}
 .pm-list:not(:has(.pm-cat)){max-height:calc(100vh - 70px);overflow-y:auto}
 .tools :is(.pm-list,.pm-sub) li>button>span:first-child{flex:1}
 .pm-mod{display:inline-block;min-width:72px;color:#ffd27a;font-weight:700}
+/* How many of a module the rack holds: a pill, unlike the plain grey shortcut hints */
+.pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:9px;background:#34363c;border:1px solid #4a4c53;color:#d8dae0;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+/* Family headings in the module menus. They stay pinned at the top while their family scrolls past:
+   under the search box in Add module (--pm-head-top), at the top of a flyout elsewhere. */
+.pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:#1f2024;
+  color:var(--hc,#8a8d96);font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #3a3b40}
+.pm-head:first-child,.pm-searchrow+.pm-head{border-top:0}
+.pm-list:has(.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
 /* A module's family colour before its name in menus */
 .pm-bar{flex:none;align-self:stretch;width:4px;min-height:16px;margin:2px 0;border-radius:2px}
 .modmenu-title{display:flex;align-items:center;gap:8px}
@@ -315,6 +323,10 @@ button,select,input{font:inherit;color:inherit}
 .help>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px 12px;border-bottom:1px solid #2c2d31;background:#222327}
 .help h2{margin:0;font:700 34px/1.05 var(--cond)}
 .help header p{margin:2px 0 0;color:var(--mute)}
+/* The module's family, with its colour, under its full name; its relatives under the description */
+.help header .help-family{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:13px;font-weight:600}
+.help-family .pm-bar{align-self:auto;height:14px;min-height:0;margin:0}
+.help .kin{margin-top:-4px;color:var(--mute);font-size:14px}
 .help-body{overflow:auto;padding:4px 20px 24px}
 .about{font-size:17px;line-height:1.55;margin:14px 0 4px;max-width:65ch}
 .help h3{margin:20px 0 8px;font:700 20px/1.2 var(--cond);color:var(--acc)}

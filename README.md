@@ -70,7 +70,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
-| See a jack's signal | Hover over the jack: its tooltip shows the voltage now | – |
+| See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
 | Module menu | Right-click a module's name | Hold a finger on the name |
 | Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |

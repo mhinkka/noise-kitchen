@@ -23,11 +23,27 @@ function JackSignal({ el, volts }: { el: HTMLElement; volts: JackVolts }) {
 }
 
 /**
+ * How a tap on a jack opens its tooltip on a touch screen. Only a plain tap counts, so the other
+ * gestures on jacks keep working: a drag (cable), a hold (extra cable) and a double tap (unplug).
+ */
+export interface JackTaps {
+  /** The jack a touch at (x, y) on target is meant for, or null (for example a knob beside a jack). */
+  find(x: number, y: number, target: EventTarget | null): HTMLElement | null;
+  /** A press held this long, in ms, is a hold, not a tap. */
+  holdMs: number;
+  /** A finger moving further than this, in pixels, is a drag. */
+  slop: number;
+  /** A second tap within this many ms is a double tap: the tooltip waits this long before it opens. */
+  doubleMs: number;
+}
+
+/**
  * One tooltip for the whole page. Any element with data-tip (and optionally data-tip-title)
  * gets it on hover after a short delay, or at once on keyboard focus. Jacks (data-jack, with
  * data-m, data-p and data-dir) also show their live signal strength, read through volts.
+ * With taps, a tap on a jack opens its tooltip on a touch screen; the next touch anywhere closes it.
  */
-export function Tooltip({ volts }: { volts?: JackVolts }) {
+export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps }) {
   const [tip, setTip] = useState<{ title: string; text: string; r: DOMRect; el: HTMLElement } | null>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -48,14 +64,40 @@ export function Tooltip({ volts }: { volts?: JackVolts }) {
       cur = el;
       timer = window.setTimeout(() => show(el), 550);
     };
-    const down = () => { pressed = true; hide(); };
-    const up = () => { pressed = false; };
+    /** A touch that may become a tap on a jack, and the last tap that ended, to spot double taps. */
+    let press: { el: HTMLElement; id: number; x: number; y: number; t: number } | null = null;
+    let lastTap: { el: HTMLElement; t: number } | null = null;
+    let tapTimer = 0;
+    const down = (e: PointerEvent) => {
+      pressed = true;
+      hide();
+      window.clearTimeout(tapTimer); // a second tap cancels the first one's tooltip
+      const el = taps && e.pointerType === 'touch' && e.isPrimary ? taps.find(e.clientX, e.clientY, e.target) : null;
+      press = el ? { el, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    };
+    const move = (e: PointerEvent) => {
+      if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > taps!.slop) press = null;
+    };
+    const up = (e: PointerEvent) => {
+      pressed = false;
+      const p = press;
+      press = null;
+      if (!p || !taps || e.pointerId !== p.id) return;
+      const now = performance.now();
+      // A hold, a drag that came back, or a finger lifted over another jack is not a tap
+      if (now - p.t > taps.holdMs || Math.hypot(e.clientX - p.x, e.clientY - p.y) > taps.slop) return;
+      if (taps.find(e.clientX, e.clientY, e.target) !== p.el) return;
+      if (lastTap?.el === p.el && now - lastTap.t < taps.doubleMs) { lastTap = null; return; } // a double tap
+      lastTap = { el: p.el, t: now };
+      tapTimer = window.setTimeout(() => { if (p.el.isConnected) { cur = p.el; show(p.el); } }, taps.doubleMs);
+    };
     const focus = (e: FocusEvent) => {
       const el = find(e.target);
       if (el && (e.target as Element).matches(':focus-visible')) { cur = el; show(el); }
     };
     addEventListener('pointerover', over);
     addEventListener('pointerdown', down, true);
+    addEventListener('pointermove', move, true);
     addEventListener('pointerup', up, true);
     addEventListener('focusin', focus);
     addEventListener('focusout', hide);
@@ -63,15 +105,17 @@ export function Tooltip({ volts }: { volts?: JackVolts }) {
     addEventListener('keydown', hide);
     return () => {
       clearTimeout(timer);
+      clearTimeout(tapTimer);
       removeEventListener('pointerover', over);
       removeEventListener('pointerdown', down, true);
+      removeEventListener('pointermove', move, true);
       removeEventListener('pointerup', up, true);
       removeEventListener('focusin', focus);
       removeEventListener('focusout', hide);
       removeEventListener('scroll', hide, true);
       removeEventListener('keydown', hide);
     };
-  }, []);
+  }, [taps]);
 
   // Place below the control, or above it when there is no room, kept inside the window. With
   // data-tip-side (menu entries), place it beside the control instead: on that side ("right" or "left"),

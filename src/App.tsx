@@ -18,7 +18,7 @@ import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
 import { Panel, type Lift } from './ui/Panel';
-import { Tooltip } from './ui/tooltip';
+import { Tooltip, type JackTaps } from './ui/tooltip';
 import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
 import { useRectSelect } from './ui/rectSelect';
 
@@ -63,6 +63,12 @@ function jackNear(x: number, y: number, dir?: 'i' | 'o') {
   }
   return best;
 }
+
+/** Taps on jacks open their tooltips on a touch screen, finding jacks as the cable gestures do. */
+const JACK_TAPS: JackTaps = {
+  find: (x, y, t) => (t instanceof Element && t.closest(TOUCH_OWN) ? null : jackNear(x, y)),
+  holdMs: LONG_PRESS, slop: LONG_PRESS_SLOP, doubleMs: DOUBLE_TAP,
+};
 
 const keyOf = (e: End, out: boolean) => `${e.m}:${e.p}:${out ? 'o' : 'i'}`;
 
@@ -724,6 +730,13 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
 
   const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
 
+  /** How many of each module type the rack holds, for the Add module menu's badges. */
+  const rackCounts = useCallback(() => {
+    const n = new Map<ModType, number>();
+    for (const m of patchRef.current.modules) n.set(m.type, (n.get(m.type) ?? 0) + 1);
+    return n;
+  }, [patchRef]);
+
   /** Channels per jack, for drawing polyphonic cables. */
   const polyCables = useMemo(() => polyLayout(patch), [patch]);
   /** Live signal strength at a jack, for its tooltip. */
@@ -790,8 +803,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
-          <InstrumentMenu name={name} onLoad={load} onAction={menuAction} />
-          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} />
+          <InstrumentMenu name={name} onLoad={load} onAction={menuAction} inRack={rackCounts} />
+          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts} />
           <span className="tspacer" />
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
           <label className="op" title="Cable opacity">Cables<input type="range" min={0.2} max={1} step={0.05} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
@@ -850,7 +863,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>Thick cables are polyphonic: they carry several voices at once. Patch KEYS or MIDI-CV P V/O and P Gate into a VCO and an ADSR, and those modules, and the VCF, VCA, FOLD, RING, SLEW and QUANT after them, play every voice. A thin cable into them reaches all voices; a thick one into any other module is summed.</li>
             <li>+ Add module has a search box: type a module’s name, or what you want it to do, such as “reverb”, “drum” or “echo”, and press Enter to add the first match.</li>
             <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more. Drag a rectangle across the empty rack to select every module it touches (on a touch screen, rest a finger on the empty rack first). Dragging a selected module carries the whole selection.</li>
-            <li>Hover over a jack to see the signal on it right now, in volts. Modules of one family share a colour: reds make sound, blues filter and shape it, purples modulate, greens are effects.</li>
+            <li>Hover over a jack to see the signal on it right now, in volts (on a touch screen, tap the jack; the next touch closes it). Modules of one family share a colour: reds make sound, blues filter and shape it, purples modulate, greens are effects.</li>
             <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
             <li>Right-click a module name, or hold a finger on it, for a menu that does the same, and also Initialize (every knob back to its default) and Randomize (new random settings; undo if you don’t like them).</li>
             <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
@@ -866,7 +879,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : getDef(menuMod.type).full} />
       )}
       {libOpen && <Library ctx={engine.ctx} name={name} patch={patch} onLoad={load} onSaved={rename} onClose={closeLib} />}
-      <Tooltip volts={jackVolts} />
+      <Tooltip volts={jackVolts} taps={JACK_TAPS} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

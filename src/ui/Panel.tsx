@@ -1,6 +1,7 @@
 // The frame every module shares: faceplate, screws, header buttons. The body comes from the module's spec.
 import { memo, useLayoutEffect, useRef } from 'react';
 import type { ModuleState } from '../core/types';
+import { groupOf } from '../core/moduleGroups';
 import { getSpec } from '../modules';
 import { Actions, PanelContext } from './context';
 
@@ -31,7 +32,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)}
           onContextMenu={e => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); }}>
-          <h3 data-tip="Drag the name to move the module. Click it to select the module (Shift-click for more), right-click it, or hold a finger on it, to copy, paste or duplicate." data-tip-title={def.full}>{def.name}</h3>
+          <h3 data-tip="Drag the name to move the module. Click it to select the module (Shift-click for more), right-click it, or hold a finger on it, to copy, paste or duplicate." data-tip-title={`${def.full} · ${groupOf(def.type).label}`}>{def.name}</h3>
           <button className="help-btn" aria-label={`${def.name} documentation`} data-tip={doc.about} data-tip-title={`${def.name} · click for the full guide`}
             onPointerDown={stop} onClick={() => a.help(mod.type)}>?</button>
           <button className="x" aria-label={`Remove ${def.name}`} data-tip="Removes this module and every cable patched to it. Undo brings it back." data-tip-title={`Remove ${def.name}`}

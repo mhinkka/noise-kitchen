@@ -13,6 +13,8 @@ export interface MenuItem {
   label: React.ReactNode;
   /** Short text at the right edge, such as a shortcut. */
   hint?: string;
+  /** A small rounded badge at the right edge, such as how many of a module the rack holds. */
+  badge?: string;
   /** Tooltip text, shown beside the menu. */
   title?: string;
   /** Tooltip heading; without it the tooltip has none. */
@@ -34,6 +36,8 @@ export interface MenuSub {
   label: string;
   /** Shown in place of label when given, such as a module name in bold. */
   show?: React.ReactNode;
+  /** A small rounded badge before the entry count, such as how many of a module the rack holds. */
+  badge?: string;
   items: MenuEntry[];
   /** Shown in the sub-menu while it has no items. */
   empty?: string;
@@ -46,7 +50,19 @@ export interface MenuSub {
   color?: string;
 }
 
-export type MenuEntry = MenuItem | MenuSub;
+/** A heading over the entries after it, such as a module family. Not an entry: it cannot be chosen or focused. */
+export interface MenuHeading {
+  kind: 'head';
+  key: string;
+  label: string;
+  /** Tints the heading, such as with a module family's colour. */
+  color?: string;
+}
+
+export type MenuEntry = MenuItem | MenuSub | MenuHeading;
+
+/** The entries that can be chosen or opened, without headings. */
+const choosable = (items: MenuEntry[]) => items.filter((e): e is MenuItem | MenuSub => e.kind !== 'head');
 
 /** A search box at the top of a menu: while it holds text, the menu shows find()'s results instead. */
 export interface MenuSearch {
@@ -69,7 +85,7 @@ const ROW = 34;
  * The page tooltip's attributes for a menu entry (see Tooltip), placed beside the menu so it hides no
  * entries: to the right, or to the left for an entry whose sub-menu opens on the right.
  */
-const tipOf = (e: MenuEntry) =>
+const tipOf = (e: MenuItem | MenuSub) =>
   e.title ? { 'data-tip': e.title, 'data-tip-title': e.tipTitle, 'data-tip-side': e.kind === 'sub' ? 'left' : 'right' } : {};
 
 /** Places a flyout of n entries beside the entry at rect: to its right (or left if there is no room), kept on screen. */
@@ -132,12 +148,17 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
   const narrow = open && window.matchMedia(NARROW).matches;
   const item = (it: MenuItem) => (
     <button role="menuitem" {...tipOf(it)} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
-      {it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}
+      {it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}{it.badge && <span className="pm-badge">{it.badge}</span>}
     </button>
   );
 
   /** The entries of one level; depth 0 is the main list. */
-  const entriesOf = (items: MenuEntry[], depth: number): React.ReactNode[] => items.map(e => e.kind === 'sub' ? (
+  const entriesOf = (items: MenuEntry[], depth: number): React.ReactNode[] => items.map(e => e.kind === 'head' ? (
+    <li key={'h-' + e.key} role="presentation" className="pm-head" style={e.color ? { '--hc': e.color } as React.CSSProperties : undefined}
+      onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
+      {e.label}
+    </li>
+  ) : e.kind === 'sub' ? (
     <li key={e.key} role="none" className={'pm-cat' + (e.sep ? ' pm-sep' : '') + (isOpen(depth, e.key) ? ' open' : '')}
       onPointerEnter={p => { if (p.pointerType === 'mouse' && !isOpen(depth, e.key)) openAt(depth, e.key, p.currentTarget.firstElementChild!); }}>
       <button role="menuitem" aria-haspopup="menu" aria-expanded={isOpen(depth, e.key)} {...tipOf(e)}
@@ -146,7 +167,7 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
           if (k.key === 'ArrowRight') openAt(depth, e.key, k.currentTarget);
           if (k.key === 'ArrowLeft') openAt(depth, null);
         }}>
-        {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.show ?? e.label}</span><span className="pm-n">{e.items.length}</span><span className="pm-arrow">▸</span>
+        {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.show ?? e.label}</span>{e.badge && <span className="pm-badge">{e.badge}</span>}<span className="pm-n">{choosable(e.items).length}</span><span className="pm-arrow">▸</span>
       </button>
       {narrow && isOpen(depth, e.key) && subList(e, depth)}
     </li>
@@ -186,7 +207,7 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
 
   /** Enter picks the first result; the arrows move into the list. */
   const searchKey = (e: React.KeyboardEvent) => {
-    const first = shown?.find((x): x is MenuItem => x.kind !== 'sub');
+    const first = shown?.find((x): x is MenuItem => x.kind === undefined || x.kind === 'item');
     if (e.key === 'Enter' && first) { e.preventDefault(); choose(first); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); focusEntry(root.current!, e.key === 'ArrowDown' ? 1 : -1); }
   };
