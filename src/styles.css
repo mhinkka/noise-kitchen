@@ -165,7 +165,26 @@ button,select,input{font:inherit;color:inherit}
 .m8vu{height:56px}
 .m8mj{margin-top:auto;padding-bottom:4px}
 .m8mj .ports{padding:3px 0}
-.tg.rec{margin:6px 6px 0;gap:6px}
+.recrow{display:flex;gap:4px;margin:6px 6px 0}
+.recrow .tg.rec{flex:1;min-width:0;margin:0;gap:6px}
+.recgear{flex:none;display:grid;place-items:center;width:26px;padding:0;border:1px solid #9a9ca3;border-radius:5px;background:#e9e9ec;color:#333;cursor:pointer}
+.recgear:hover,.recgear:focus-visible{background:#fff;color:#000}
+.recgear svg{fill:currentColor;fill-rule:evenodd}
+.recset{width:min(560px,100%)}
+.recset-choices{display:flex;flex-wrap:wrap;gap:6px}
+.recset-choices label{display:flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #3a3b40;border-radius:7px;background:#25262a;cursor:pointer;font-size:14px}
+.recset-choices label.on{border-color:var(--acc);background:#3a2624;color:#fff}
+.recset-choices input{margin:0;accent-color:var(--acc)}
+.recset-check{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.recset-check input{width:16px;height:16px;margin:0;accent-color:var(--acc)}
+.recset-note{margin:6px 0 0;color:var(--mute);font-size:13px;line-height:1.45}
+.recset-note code{color:#ddd;word-break:break-all}
+.recset-name{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #3a3b40;border-radius:6px;background:#141518;color:#eee;font:14px var(--mono,ui-monospace,monospace)}
+.recset-name:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.recset-warn{margin:12px 0 0;padding:8px 10px;border-radius:6px;background:#3a2624;color:#ffcfc9;font-size:13px}
+.recset-size{margin:22px 0 0;padding:10px 12px;border-radius:7px;background:#25262a;font-size:14px}
+.recset-reset{margin-top:12px;padding:6px 12px;border:1px solid #3a3b40;border-radius:6px;background:none;color:var(--mute);font-size:13px;cursor:pointer}
+.recset-reset:hover{color:#fff;border-color:#666}
 .recled{width:9px;height:9px;border-radius:50%;background:#5a2420}
 .tg.rec.on .recled{background:#ff3b30;box-shadow:0 0 8px #ff3b30;animation:recblink 1s steps(2,start) infinite}
 @keyframes recblink{to{opacity:.25}}

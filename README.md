@@ -12,7 +12,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
 - **Up to four voices** from KEYS and MIDI-CV, with Mono and Poly modes.
-- **Record** the output as an MP3 file.
+- **Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings.
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Undo and redo**, up to 200 steps.
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
@@ -93,7 +93,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain |
 | Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **PLATE** plate reverb |
-| Output and display | **SCOPE** oscilloscope · **AUDIO** audio output and MP3 recorder |
+| Output and display | **SCOPE** oscilloscope · **AUDIO** audio output and MP3 / WAV recorder |
 
 ## Browser support
 
