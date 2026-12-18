@@ -36,6 +36,14 @@ To preview the built file locally:
 npx vite preview --port 4174
 ```
 
+## Deployment
+
+The app is published with GitHub Pages at <https://mhinkka.github.io/noise-kitchen/>.
+
+The workflow in `.github/workflows/pages.yml` runs `npm ci` and `npm run build` on every push to `main`, then publishes `dist/`. The built file is not committed: `dist/` is in `.gitignore`.
+
+To set it up in a fork, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
+
 ## Using Noise Kitchen
 
 1. Choose an instrument from the menu at the top left. *Getting started → First notes* is a good first stop.
@@ -124,3 +132,7 @@ Notes for module authors:
 ## Built with
 
 [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding.
+
+## License
+
+Noise Kitchen is licensed under the [Apache License 2.0](LICENSE).
