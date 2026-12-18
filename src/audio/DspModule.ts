@@ -19,7 +19,7 @@ export type DspClass = new (sampleRate: number) => Dsp;
 /** One AudioWorklet registration per audio context and processor; resolves false where the page may not load one. */
 const registrations = new WeakMap<BaseAudioContext, Map<string, Promise<boolean>>>();
 
-function register(ctx: AudioContext, name: string, dsp: DspClass): Promise<boolean> {
+function register(ctx: BaseAudioContext, name: string, dsp: DspClass): Promise<boolean> {
   let forCtx = registrations.get(ctx);
   if (!forCtx) registrations.set(ctx, (forCtx = new Map()));
   let p = forCtx.get(name);
@@ -69,7 +69,7 @@ export abstract class DspModule extends AudioModule {
     super(host, id, params);
     this.dspIn = this.own(new ChannelMergerNode(this.ctx, { numberOfInputs: channels }));
     this.dspOut = this.own(new ChannelSplitterNode(this.ctx, { numberOfOutputs: outCount }));
-    register(this.ctx, name, dsp).then(ok => { if (!this.gone) this.start(ok, name); });
+    this.host.track(register(this.ctx, name, dsp).then(ok => { if (!this.gone) this.start(ok, name); }));
   }
 
   /** Stops the processor along with every other node. */

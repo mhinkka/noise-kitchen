@@ -50,6 +50,7 @@ export class PolyModule extends AudioModule {
       get silentSink() { return host.silentSink; },
       resume: () => host.resume(),
       emitGate: (moduleId, port, on, t) => host.emitGate(moduleId, port, on, t, voice),
+      track: work => host.track(work),
     };
   }
 

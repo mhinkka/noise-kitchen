@@ -6,7 +6,8 @@ export type GateHandler = (on: boolean, t: number) => void;
 
 /** What a module needs from the engine that hosts it. */
 export interface AudioHost {
-  readonly ctx: AudioContext;
+  /** The audio context: a live AudioContext, or an OfflineAudioContext when rendering to a file. */
+  readonly ctx: BaseAudioContext;
   /** Where audible output goes: the master limiter. */
   readonly speakers: AudioNode;
   /** A silent destination that keeps analysers running without being heard. */
@@ -18,6 +19,11 @@ export interface AudioHost {
    * polyphonic cable the edge belongs to; left out for a mono gate.
    */
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
+  /**
+   * Tells the engine about work a module must finish before it makes its sound, such as loading a
+   * sample or an AudioWorklet. An offline render waits for it before it starts.
+   */
+  track(work: Promise<unknown>): void;
 }
 
 /** Standard smoothing time for parameter changes, in seconds. */

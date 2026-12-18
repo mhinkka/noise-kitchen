@@ -64,6 +64,8 @@ export interface ModuleState {
   id: string; type: ModType; params: Record<string, number>; sample?: string;
   /** Knobs played from a hardware MIDI controller: parameter id → controller number and channel (1–16). */
   midi?: Record<string, MidiMap>;
+  /** Taken out of the sound: an effect passes its input straight through, anything else is silent (see core/bypass.ts). */
+  bypass?: boolean;
 }
 
 /** A MIDI control change (CC) that moves a knob. */

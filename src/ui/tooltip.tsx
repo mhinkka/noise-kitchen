@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getSettings } from './settings';
 
 /** Reads the peak voltage at a jack: null when nothing is plugged in. */
 export type JackVolts = (moduleId: string, port: string, out: boolean) => number | null;
@@ -9,7 +10,10 @@ function JackSignal({ el, volts }: { el: HTMLElement; volts: JackVolts }) {
   useEffect(() => {
     const read = () => setV(volts(el.dataset.m!, el.dataset.p!, el.dataset.dir === 'o'));
     read();
-    const t = window.setInterval(read, 100);
+    // Read ten times a second, or as often as the live displays redraw if that is slower; never when they are off
+    const rate = getSettings().uiRate;
+    if (rate === 0) return;
+    const t = window.setInterval(read, rate === 'full' ? 100 : Math.max(100, 1000 / rate));
     return () => window.clearInterval(t);
   }, [el, volts]);
   if (v === null) return <span className="tipsig off">Not patched</span>;
@@ -62,7 +66,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       hide();
       if (!el || pressed || e.pointerType === 'touch') return;
       cur = el;
-      timer = window.setTimeout(() => show(el), 550);
+      const wait = getSettings().tipDelay;
+      if (wait) timer = window.setTimeout(() => show(el), wait);
     };
     /** A touch that may become a tap on a jack, and the last tap that ended, to spot double taps. */
     let press: { el: HTMLElement; id: number; x: number; y: number; t: number } | null = null;

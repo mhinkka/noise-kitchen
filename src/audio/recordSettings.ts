@@ -62,3 +62,9 @@ export function mbPerMinute(s: RecSettings, sampleRate: number) {
   const bytesPerSec = s.format === 'mp3' ? (s.kbps * 1000) / 8 : sampleRate * ch * (s.format === 'wav16' ? 2 : s.format === 'wav24' ? 3 : 4);
   return (bytesPerSec * 60) / 1e6;
 }
+
+/** A file name for a recording made now, such as noise-kitchen-2026-12-17-153000.mp3. */
+export function recordingName(prefix: string, format: RecFormat) {
+  const d = new Date(), p = (n: number) => String(n).padStart(2, '0');
+  return `${prefix}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${extension(format)}`;
+}

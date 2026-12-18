@@ -63,6 +63,16 @@ export function tutorialPatch(wired: boolean): Patch {
   ]);
 }
 
+/** Keeps the MIDI mappings that name a real knob and a valid controller and channel, or undefined if none do. */
+function sanitizeMidi(x: unknown, params: Record<string, number>): ModuleState['midi'] {
+  if (!x || typeof x !== 'object') return undefined;
+  const ok = (n: unknown, lo: number, hi: number): n is number => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
+  const kept = Object.entries(x as Record<string, { cc?: unknown; ch?: unknown }>)
+    .filter(([k, v]) => k in params && v && ok(v.cc, 0, 127) && ok(v.ch, 1, 16))
+    .map(([k, v]) => [k, { cc: v.cc as number, ch: v.ch as number }]);
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
 /** Repairs a patch loaded from storage or a file so it only references known modules and ports. Returns null if it is not a patch. */
 export function sanitize(x: unknown): Patch | null {
   const p = x as Patch;
@@ -71,7 +81,11 @@ export function sanitize(x: unknown): Patch | null {
     .filter(m => m && typeof m.id === 'string' && m.type in MODULES)
     .map(m => {
       const ms = makeModule(m.type, m.id, Object.fromEntries(Object.entries(m.params || {}).filter(([, v]) => typeof v === 'number')));
-      return typeof m.sample === 'string' && m.sample ? { ...ms, sample: m.sample.slice(0, 80) } : ms;
+      if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
+      if (m.bypass === true) ms.bypass = true;
+      const midi = sanitizeMidi(m.midi, ms.params);
+      if (midi) ms.midi = midi;
+      return ms;
     });
   const byId = new Map(modules.map(m => [m.id, m]));
   const cables = p.cables.filter(c => {

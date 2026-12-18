@@ -74,6 +74,28 @@ function wavEncoder(channels: number, rate: number, kind: 'wav16' | 'wav24' | 'w
   };
 }
 
+/** Encodes a finished stereo buffer, such as an offline render, as a file with the given settings. */
+export function encodeBuffer(buf: AudioBuffer, s: RecSettings): Blob {
+  const channels = s.mono ? 1 : 2;
+  const enc = s.format === 'mp3' ? mp3Encoder(channels, buf.sampleRate, s.kbps) : wavEncoder(channels, buf.sampleRate, s.format);
+  const l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
+  const parts: Uint8Array[] = [], mix = new Float32Array(BLOCK);
+  for (let i = 0; i < l.length; i += BLOCK) {
+    const a = l.subarray(i, i + BLOCK), b = r.subarray(i, i + BLOCK);
+    let ch = [a, b];
+    if (channels === 1) {
+      const m = mix.subarray(0, a.length);
+      for (let j = 0; j < a.length; j++) m[j] = (a[j] + b[j]) / 2;
+      ch = [m];
+    }
+    const out = enc.write(ch);
+    if (out) parts.push(out.slice()); // the encoder may reuse its output buffer
+  }
+  const tail = enc.flush();
+  if (tail) parts.push(tail);
+  return enc.finish(parts, l.length);
+}
+
 /** One recording: started on construction, finished by stop(). */
 export class Recorder {
   private readonly node: ScriptProcessorNode;

@@ -26,8 +26,10 @@ interface Link {
 
 /** The audio engine. sync() makes the running audio graph match a patch. */
 export class Engine implements AudioHost {
-  /** The browser audio context. */
-  readonly ctx: AudioContext;
+  /** The browser audio context: live, or offline when rendering to a file. */
+  readonly ctx: BaseAudioContext;
+  /** Work modules are still doing before they sound (see track). */
+  private readonly pending = new Set<Promise<unknown>>();
   /** The master limiter; AUDIO modules connect here. */
   readonly speakers: AudioNode;
   /** Silent destination for analysers. */
@@ -46,20 +48,40 @@ export class Engine implements AudioHost {
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
 
-  /** Creates the audio context and output chain, and starts the module clock. */
-  constructor() {
-    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
+  /**
+   * Creates the output chain on a new live audio context, and starts the module clock. Given an
+   * offline context instead, it renders into that, and its owner calls tick() as rendering goes on.
+   */
+  constructor(offline?: OfflineAudioContext) {
+    const ctx = (this.ctx = offline ?? new AudioContext({ latencyHint: 'interactive' }));
     const lim = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
     lim.connect(ctx.destination);
     this.speakers = lim;
     const sink = new GainNode(ctx, { gain: 0 });
     sink.connect(ctx.destination);
     this.silentSink = sink;
-    window.setInterval(() => {
-      if (this.ctx.state !== 'running') return;
-      const now = this.ctx.currentTime;
-      for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
-    }, TICK_MS);
+    if (offline) return;
+    window.setInterval(() => { if (this.ctx.state === 'running') this.tick(); }, TICK_MS);
+  }
+
+  /** How often the module clock runs, in seconds: an offline render pauses this often to call tick(). */
+  static readonly TICK = TICK_MS / 1000;
+
+  /** Runs the module clock once: modules read gate voltages and schedule what comes next. */
+  tick() {
+    const now = this.ctx.currentTime;
+    for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
+  }
+
+  /** Notes work a module must finish before it sounds (see AudioHost.track). */
+  track(work: Promise<unknown>) {
+    const p = work.catch(() => {}).finally(() => this.pending.delete(p));
+    this.pending.add(p);
+  }
+
+  /** Resolves once every module has finished loading what it needs, such as samples and worklets. */
+  async settled() {
+    while (this.pending.size) await Promise.all([...this.pending]);
   }
 
   /** Calls cb whenever audio starts or stops. Returns a function that stops listening. */
@@ -76,13 +98,13 @@ export class Engine implements AudioHost {
   private off = false;
 
   /** Starts audio if the browser has it suspended (browsers need a user gesture first), unless the user switched it off. */
-  resume() { if (!this.off && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
+  resume() { if (!this.off && this.ctx instanceof AudioContext && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
 
   /** Switches all sound on or off (off suspends the audio context, so nothing is computed either). */
   setOn(on: boolean) {
     this.off = !on;
     if (on) this.resume();
-    else this.ctx.suspend().catch(() => {});
+    else if (this.ctx instanceof AudioContext) this.ctx.suspend().catch(() => {});
   }
 
   /** The running audio module with the given id, cast to its class: for a polyphonic module, its first voice. */

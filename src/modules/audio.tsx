@@ -2,7 +2,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { Recorder } from '../audio/Recorder';
-import { extension, FORMATS, loadRecSettings, type RecFormat, type RecSettings } from '../audio/recordSettings';
+import { FORMATS, loadRecSettings, recordingName, type RecSettings } from '../audio/recordSettings';
 import { RecordSettings } from '../ui/recordSettings';
 import { clamp, param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
@@ -87,12 +87,6 @@ export class AudioOutAudio extends AudioModule {
   }
 }
 
-/** A file name for a recording made now, such as noise-kitchen-2026-12-17-153000.mp3. */
-function recordingName(prefix: string, format: RecFormat) {
-  const d = new Date(), p = (n: number) => String(n).padStart(2, '0');
-  return `${prefix}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${extension(format)}`;
-}
-
 /** m:ss for a number of seconds. */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -115,7 +109,7 @@ function RecordButton() {
   useRaf(() => {
     const s = audio()?.recordedSeconds() ?? -1;
     if (time.current) time.current.textContent = s >= 0 ? clock(s) : s === -2 ? 'wait' : '';
-  });
+  }, true); // the recording clock keeps running even with live displays off
   const start = () => {
     a.engine.resume();
     prepareDownloads();

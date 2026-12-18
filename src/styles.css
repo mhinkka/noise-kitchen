@@ -29,6 +29,21 @@ button,select,input{font:inherit;color:inherit}
 .pm-sep{border-bottom:1px solid #3a3b40;margin-bottom:3px;padding-bottom:3px}
 .pm-empty{padding:8px 10px;color:#8a8d96;font-size:13px;white-space:normal;max-width:220px}
 @media (max-width:700px){.pm-sub{position:static;box-shadow:none;border:0;padding:0 0 0 12px;min-width:0;max-height:none}.pm-list{max-height:calc(100dvh - 56px);overflow-y:auto}}
+/* The load meter and its list of modules by load */
+.loadm{position:relative}
+.loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid #3a3b40;background:#26272b;color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.loadm-bar{flex:none;width:34px;height:6px;border-radius:3px;background:#3a3b40;overflow:hidden}
+.loadm-bar i{display:block;height:100%;background:#3fb950;transition:width .3s}
+.loadm-btn.warn{color:#f2b134}.loadm-btn.warn .loadm-bar i{background:#f2b134}
+.loadm-btn.high{color:#ff6b5e}.loadm-btn.high .loadm-bar i{background:#e8423f}
+.loadm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:280px;padding:8px;background:#1f2024;border:1px solid #3a3b40;border-radius:8px;box-shadow:0 12px 30px #000a}
+.loadm-pop ol{list-style:none;margin:0;padding:0}
+.loadm-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:5px;background:none;color:inherit;font-size:14px;cursor:pointer;text-align:left}
+.loadm-pop button:hover{background:#2c2d32}
+.loadm-pop button b{flex:1;color:#ffd27a}
+.loadm-pop .loadm-bar{width:70px}
+.loadm-head{margin:2px 6px 6px;font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.loadm-note{margin:6px;color:var(--mute);font-size:12px;line-height:1.35}
 .op{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
 .op input{width:70px;accent-color:var(--acc)}
 .power{display:flex;align-items:center;gap:8px}
@@ -270,6 +285,12 @@ button,select,input{font:inherit;color:inherit}
 .pm-mod{display:inline-block;min-width:72px;color:#ffd27a;font-weight:700}
 /* How many of a module the rack holds: a pill, unlike the plain grey shortcut hints */
 .pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:9px;background:#34363c;border:1px solid #4a4c53;color:#d8dae0;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+/* A bypassed module: dimmed, with a BYP tag in its header. Its controls still work. */
+.mod.bypassed>:not(.mod-head){opacity:.45;filter:saturate(.3)}
+.mod.bypassed .screw.tl{display:none}
+@container (max-width:130px){.mod.bypassed .mod-head{padding-left:36px}}
+.byp-tag{position:absolute;left:5px;top:5px;z-index:1;padding:0 4px;border-radius:3px;background:#e8a23a;color:#1b1b1d;font:700 9px/14px var(--cond);letter-spacing:.06em}
+
 /* Family headings in the module menus. They stay pinned at the top while their family scrolls past:
    under the search box in Add module (--pm-head-top), at the top of a flyout elsewhere. */
 .pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:#1f2024;
@@ -317,6 +338,30 @@ button,select,input{font:inherit;color:inherit}
 .filepick{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid #3a3b40;background:#2a2b30;cursor:pointer}
 .filepick:focus-within{outline:2px solid #ffd54a}
 .filepick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.lib.small{width:min(620px,100%)}
+.lib-one{padding:8px 20px 20px;overflow:auto}
+.exportrow{display:flex;flex-wrap:wrap;gap:10px 22px;margin:12px 0}
+.exportrow label{display:flex;align-items:center;gap:8px;font-size:15px}
+.lib .exportrow input{flex:none;width:90px}
+.exportrow select{min-height:44px;padding:6px 8px;border-radius:6px;border:1px solid #3a3b40;background:#141416;color:inherit;font-size:15px}
+.lib progress{width:100%;height:10px;margin:6px 0;accent-color:#f2b134}
+/* Settings dialog rows */
+.set-row{margin:0 0 14px;padding:0 0 12px;border:0;border-bottom:1px solid #2c2d31}
+.set-row legend{padding:0;font:700 17px/1.2 var(--cond)}
+.set-row .empty{margin:4px 0 8px}
+.set-opts{display:flex;flex-wrap:wrap;gap:6px}
+.set-opts label{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid #3a3b40;border-radius:18px;background:#26272b;cursor:pointer;font-size:14px}
+.set-opts label.on{border-color:#f2b134;background:#3a3016;color:#ffd27a}
+.set-opts input{position:absolute;opacity:0;pointer-events:none}
+.set-opts label:has(input:focus-visible){outline:2px solid #f2b134;outline-offset:2px}
+.set-check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.lib .set-check input{flex:none;width:20px;min-height:20px;margin-top:2px;accent-color:#f2b134}
+.set-check b{display:block;font:700 17px/1.2 var(--cond)}
+.set-check .empty{display:block;margin:4px 0 0}
+.lib .checkrow{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.lib .checkrow input{flex:none;width:18px;min-height:18px;margin-top:2px;accent-color:#f2b134}
+.sharerow{display:flex;gap:8px;margin:12px 0 4px}
+.sharerow input{font:13px/1.4 ui-monospace,Consolas,monospace!important}
 @media(max-width:760px){.lib-grid{grid-template-columns:minmax(0,1fr)}.lib-grid>section+section{border-left:0;border-top:1px solid #2c2d31}}
 
 .help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:#1c1d20;border:1px solid #34353a;border-top:6px solid var(--acc);border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}

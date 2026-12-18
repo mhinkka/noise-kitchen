@@ -9,7 +9,7 @@ import { DropMenu, type MenuEntry, type MenuItem } from './dropMenu';
 import { readLibrary } from './library';
 
 /** The Instrument menu's quick actions. */
-export type MenuAction = 'save' | 'manage' | 'new' | 'clear';
+export type MenuAction = 'save' | 'manage' | 'share' | 'export' | 'new' | 'clear';
 
 /** Name of the category with the instruments saved in this browser. */
 const SAVED = 'My instruments';
@@ -47,6 +47,8 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
   const entries = (): MenuEntry[] => { const counts = inRack(); return [
     { key: 'save', label: isUntitled(name) ? 'Save…' : `Save “${name}”`, hint: 'Ctrl+S', onSelect: () => onAction('save') },
     { key: 'manage', label: 'Save as, import, export…', onSelect: () => onAction('manage') },
+    { key: 'share', label: 'Share as a link…', title: 'A link that opens this rack, with its cables and settings, for anyone you send it to.', onSelect: () => onAction('share') },
+    { key: 'export', label: 'Export audio…', title: 'Renders the rack to an audio file, faster than real time, without playing it.', onSelect: () => onAction('export') },
     { key: 'new', label: 'New empty rack', onSelect: () => onAction('new') },
     { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
     {

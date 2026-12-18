@@ -94,11 +94,11 @@ export class SamplerAudio extends AudioModule {
     this.stopVoice(this.ctx.currentTime, 0.01);
     if (!id) { this.state = 'empty'; return; }
     this.state = 'loading';
-    getBuffer(this.ctx, id).then(b => {
+    this.host.track(getBuffer(this.ctx, id).then(b => {
       if (this.sampleId !== id) return; // another sample was chosen meanwhile
       this.buf = b;
       this.state = b ? 'ready' : 'missing';
-    });
+    }));
   }
 
   /** Start and end of the playback window in seconds, never shorter than MIN_WINDOW. */

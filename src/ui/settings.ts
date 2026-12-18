@@ -1,0 +1,69 @@
+// App settings: how the page looks and behaves in this browser, not part of any instrument.
+// A small store outside React, so animation loops and the tooltip can read it without re-rendering.
+import { useSyncExternalStore } from 'react';
+
+/** How often scopes, meters, lights and jack readings are redrawn, in frames per second; 0 = never, 'full' = every frame. */
+export type UiRate = 'full' | 30 | 15 | 5 | 0;
+
+export interface Settings {
+  /** How often the live displays redraw. Slower rates leave more of the computer for sound. */
+  uiRate: UiRate;
+  /** Whether the patching guide shows beside the rack. */
+  showGuide: boolean;
+  /** Whether the CPU meter shows in the toolbar (and measures the rack). */
+  showCpu: boolean;
+  /** Hover time before a tooltip shows, in ms; 0 = no hover tooltips (keyboard focus still shows them). */
+  tipDelay: number;
+  /** How far cables droop: 1 is normal. */
+  cableSag: number;
+}
+
+export const UI_RATES: { id: UiRate; label: string }[] = [
+  { id: 'full', label: 'Full speed (every screen frame)' },
+  { id: 30, label: '30 times a second' },
+  { id: 15, label: '15 times a second' },
+  { id: 5, label: '5 times a second' },
+  { id: 0, label: 'Off: displays stand still' },
+];
+export const TIP_DELAYS = [{ id: 250, label: 'Quickly' }, { id: 550, label: 'Normally' }, { id: 1000, label: 'Slowly' }, { id: 0, label: 'Never on hover' }];
+export const CABLE_SAGS = [{ id: 0.4, label: 'Tight' }, { id: 1, label: 'Normal' }, { id: 1.7, label: 'Loose' }];
+
+const KEY = 'modsynth.settings.v1';
+/** Where the guide switch was kept before it moved into the settings. */
+const OLD_GUIDE_KEY = 'modsynth.guide.v1';
+
+function load(): Settings {
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
+    const s = { ...d, ...raw } as Settings;
+    if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
+    if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
+    if (!CABLE_SAGS.some(r => r.id === s.cableSag)) s.cableSag = d.cableSag;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu;
+    return s;
+  } catch { return d; }
+}
+
+let current = load();
+const listeners = new Set<() => void>();
+
+/** The settings now. */
+export const getSettings = () => current;
+
+/** Changes some settings, keeps them in this browser and tells every listener. */
+export function setSettings(change: Partial<Settings>) {
+  current = { ...current, ...change };
+  try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* storage unavailable */ }
+  listeners.forEach(l => l());
+}
+
+/** Calls cb after every change. Returns a function that stops listening. */
+export function subscribeSettings(cb: () => void) {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+
+/** The settings, re-rendering the component when they change. */
+export const useSettings = () => useSyncExternalStore(subscribeSettings, getSettings);

@@ -1,6 +1,7 @@
 // The frame every module shares: faceplate, screws, header buttons. The body comes from the module's spec.
 import { memo, useLayoutEffect, useRef } from 'react';
 import type { ModuleState } from '../core/types';
+import { passesThrough } from '../core/bypass';
 import { groupOf } from '../core/moduleGroups';
 import { getSpec } from '../modules';
 import { Actions, PanelContext } from './context';
@@ -28,10 +29,11 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir, learn }}>
-      <section ref={el} className={'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '')} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+      <section ref={el} className={'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '') + (mod.bypass ? ' bypassed' : '')} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)}
           onContextMenu={e => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); }}>
+          {mod.bypass && <span className="byp-tag" data-tip={passesThrough(mod.type) ? 'Its input passes straight through, as if the module were not there. Ctrl+E, or Bypass in its menu, brings it back.' : 'It is silent. Ctrl+E, or Bypass in its menu, brings it back.'} data-tip-title="Bypassed">BYP</span>}
           <h3 data-tip="Drag the name to move the module. Click it to select the module (Shift-click for more), right-click it, or hold a finger on it, to copy, paste or duplicate." data-tip-title={`${def.full} · ${groupOf(def.type).label}`}>{def.name}</h3>
           <button className="help-btn" aria-label={`${def.name} documentation`} data-tip={doc.about} data-tip-title={`${def.name} · click for the full guide`}
             onPointerDown={stop} onClick={() => a.help(mod.type)}>?</button>

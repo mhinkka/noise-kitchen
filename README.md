@@ -16,7 +16,11 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen.
 - **Exact values:** type a value into any knob (440, 1.2 kHz, 250 ms), and Initialize or Randomize a module's knobs from its menu.
 - **Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings.
+- **Export audio** faster than real time: render any length of the rack to MP3 or WAV without playing it, from *Export audio…* in the instrument menu. Sequencers start from their first step, so the same rack always gives the same file.
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
+- **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
+- **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
+- **CPU meter** in the toolbar: how much of the computer's real-time audio budget the rack uses. Click it for the heaviest modules.
 - **Undo and redo**, up to 200 steps.
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
 - **Ships as a single HTML file** (plus a home screen icon), with no server and no install.
@@ -67,6 +71,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
 | Initialize or randomize a module | Module menu | Module menu |
+| Bypass modules | Ctrl+E for the selection, or the module menu | Module menu |
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
@@ -123,12 +128,14 @@ src/
   App.tsx           The rack, toolbar, cables, patching and zoom
   presets.ts        Preset instruments and their descriptions
   styles.css        All styles
-  core/             Types, parameter helpers, the patch format, clipboard, module operations and polyphony layout
+  core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
+                    bypass, module families, module search and share links
   audio/            The audio engine, module base classes and DSP code
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
     PolyModule.ts     Runs a module as several voices for polyphonic cables
     DspModule.ts      Base class for modules with sample-level DSP (AudioWorklet)
+    offline.ts        Renders a patch faster than real time: audio export and the CPU meter
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text, audio class and panel
   ui/               Controls, menus, help, MIDI input, undo history and zoom
@@ -138,11 +145,13 @@ src/
 
 1. Create `src/modules/<name>.tsx` that exports a `ModuleSpec`:
    - `def`: name, width in HP, colour, parameters and jacks.
-   - `doc`: help text for the module, its parameters and jacks.
+   - `doc`: help text for the module, its parameters and jacks, and `purpose`, the one-line summary shown in menus.
    - `audio`: a class extending `AudioModule`, or `DspModule` for sample-level processing.
    - `Panel`: a React component.
 2. Add its type to the `ModType` union in `src/core/types.ts`.
-3. Register it in `MODULES` in `src/modules/index.ts`. The order there is the order in the *Add module* menu.
+3. Register it in `MODULES` in `src/modules/index.ts`.
+4. Add it to a family in `MODULE_GROUPS` in `src/core/moduleGroups.ts`, which sets its colour and its place in the menus.
+5. If it processes a signal, list its pass-through jacks in `THROUGH` in `src/core/bypass.ts`, so bypassing it passes the signal on instead of silencing it.
 
 Notes for module authors:
 

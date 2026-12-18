@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
 import { CABLE_COLORS, freshIds, makeModule, uid } from './core/patch';
+import { bypassedSignal, playedPatch, setBypass } from './core/bypass';
+import { isShareHash, readShareHash } from './core/shareLink';
 import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, sampleName } from './audio/samples';
@@ -16,6 +18,11 @@ import { assignMidi, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps
 import { polyLayout, type PolyLayout } from './core/poly';
 import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
+import { ShareDialog } from './ui/share';
+import { SettingsDialog } from './ui/settingsDialog';
+import { setSettings, useSettings } from './ui/settings';
+import { LoadMeter } from './ui/loadMeter';
+import { ExportDialog } from './ui/exportAudio';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
 import { Panel, type Lift } from './ui/Panel';
 import { Tooltip, type JackTaps } from './ui/tooltip';
@@ -23,7 +30,6 @@ import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
 import { useRectSelect } from './ui/rectSelect';
 
 const NAME_KEY = 'modsynth.name.v1';
-const GUIDE_KEY = 'modsynth.guide.v1';
 /** Cable colors start at a random place in the palette, chosen once per page load. */
 const FIRST_COLOR = Math.floor(Math.random() * CABLE_COLORS.length);
 
@@ -72,9 +78,10 @@ const JACK_TAPS: JackTaps = {
 
 const keyOf = (e: End, out: boolean) => `${e.m}:${e.p}:${out ? 'o' : 'i'}`;
 
-function cablePath(a: Pt, b: Pt) {
+/** A cable's curve from a to b, drooping by droop (1 = normal, from the settings). */
+function cablePath(a: Pt, b: Pt, droop = 1) {
   const d = Math.hypot(b.x - a.x, b.y - a.y);
-  const sag = Math.min(30 + d * 0.28, 220);
+  const sag = Math.min(30 + d * 0.28, 220) * droop;
   return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
 }
 
@@ -86,6 +93,7 @@ function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown
   /** A touch or pen press on a cable away from its plugs. */
   onCableTap(e: React.PointerEvent, id: string): void;
 }) {
+  const { cableSag } = useSettings();
   const [pts, setPts] = useState<Record<string, Pt>>({});
   const sig = useRef('');
   // Re-measures jack positions after every render and whenever the rack resizes
@@ -128,7 +136,7 @@ function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown
       {(drag?.moved && !cables.some(c => c.id === drag.moved!.id) ? [...cables, drag.moved] : cables).map(c => {
         const a = pts[keyOf(c.from, true)], b = pts[keyOf(c.to, false)];
         if (!a || !b) return null;
-        const d = cablePath(a, b);
+        const d = cablePath(a, b, cableSag);
         const ghost = c.id === drag?.moved?.id;
         return (
           <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (poly.outChannels(c.from.m, c.from.p) > 1 ? ' poly' : '')} onDoubleClick={() => onDelete(c.id)}
@@ -146,7 +154,7 @@ function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown
       })}
       {drag && dragFixed && (
         <g className="cable dragging">
-          <path d={drag.fixedOut ? cablePath(dragFixed, drag.pt) : cablePath(drag.pt, dragFixed)} stroke={drag.color} className="core" />
+          <path d={drag.fixedOut ? cablePath(dragFixed, drag.pt, cableSag) : cablePath(drag.pt, dragFixed, cableSag)} stroke={drag.color} className="core" />
           {plug(dragFixed, drag.color, 'a')}{plug(drag.pt, drag.color, 'b')}
         </g>
       )}
@@ -191,18 +199,21 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
   const audioOff = !audioOn && engine.isOff();
   const [libOpen, setLibOpen] = useState(false);
+  /** The Share link or Export audio dialog, when open. */
+  const [dialog, setDialog] = useState<'share' | 'export' | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
   const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } });
   const rename = useCallback((n: string) => {
     setName(n);
     try { localStorage.setItem(NAME_KEY, n); } catch { /* storage unavailable */ }
   }, []);
   const closeLib = useCallback(() => setLibOpen(false), []);
-  const [guideOpen, setGuideOpen] = useState(() => { try { return localStorage.getItem(GUIDE_KEY) !== 'hidden'; } catch { return true; } });
-  /** Shows or hides the guide panel and remembers the choice in this browser. */
-  const showGuide = (on: boolean) => {
-    setGuideOpen(on);
-    try { localStorage.setItem(GUIDE_KEY, on ? 'shown' : 'hidden'); } catch { /* storage unavailable */ }
-  };
+  const settings = useSettings();
+  const guideOpen = settings.showGuide;
+  /** Shows or hides the guide panel; the choice is kept with the other settings. */
+  const showGuide = (on: boolean) => setSettings({ showGuide: on });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [helpType, setHelpType] = useState<ModType | null>(null);
   const closeHelp = useCallback(() => setHelpType(null), []);
   const { scroller, box, rack, zoom, zoomTo } = useRackZoom();
@@ -231,7 +242,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** The last touch on a jack or cable, to spot a double tap: what was touched, when and where. */
   const lastTap = useRef({ key: '', t: 0, x: 0, y: 0 });
 
-  useEffect(() => { engine.sync(patch); onChange(patch); }, [engine, patch, onChange]);
+  // The engine plays the patch with bypassed modules taken out (see core/bypass.ts)
+  useEffect(() => { engine.sync(playedPatch(patch)); onChange(patch); }, [engine, patch, onChange]);
   // Touch: a finger that lands on a jack (even under a cable end), knob, module header, keyboard or
   // sample view drags it instead of scrolling the page. While such a drag lasts, scrolling is locked:
   // the rack gets the touch-lock class (overflow hidden), and touchmove is cancelled both on the window
@@ -330,9 +342,27 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const menuAction = (a: MenuAction) => {
     if (a === 'save') quickSave();
     else if (a === 'manage') setLibOpen(true);
+    else if (a === 'share') setDialog('share');
+    else if (a === 'export') setDialog('export');
     else if (a === 'new') load({ modules: [], cables: [] }, 'Untitled');
     else change(p => ({ ...p, cables: [] }));
   };
+
+  // Opening a share link loads its rack (as an undoable step, so the previous rack is one Undo away),
+  // then clears the address so a reload does not load it again over later changes
+  useEffect(() => {
+    const open = async () => {
+      if (!isShareHash(location.hash)) return;
+      const shared = await readShareHash(location.hash);
+      window.history.replaceState(null, '', location.pathname + location.search);
+      if (!shared) { flash('That share link is damaged: it may have been cut short when it was copied.'); return; }
+      load(shared.patch, shared.name);
+      flash(`Opened the shared instrument “${shared.name}”. Undo brings back the rack you had.`);
+    };
+    void open();
+    addEventListener('hashchange', open);
+    return () => removeEventListener('hashchange', open);
+  }, [load, flash]);
 
   /** Whether this touch on key (a jack or cable) follows a touch on the same one closely enough to be a double tap. */
   const isDoubleTap = useCallback((key: string, e: { clientX: number; clientY: number }) => {
@@ -397,6 +427,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const reveal = useCallback((ids: string[]) => {
     requestAnimationFrame(() => rack.current?.querySelector(`[data-mod="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }));
   }, [rack]);
+  /** Selects one module and scrolls it into view, as from the load meter's list. */
+  const revealOne = useCallback((id: string) => { setSelected([id]); reveal([id]); }, [reveal]);
 
   const copyMods = useCallback((ids: string[]) => {
     if (!ids.length) return;
@@ -424,6 +456,14 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     reveal(r.ids);
     flash(`Duplicated ${what(ids)}${withCables ? ' with its input cables' : ''}.`);
   }, [patchRef, change, flash, what, reveal]);
+
+  /** Bypasses the modules, or brings them back when they all are bypassed already, as one undo step. */
+  const toggleBypass = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const on = !ids.every(id => patchRef.current.modules.find(m => m.id === id)?.bypass);
+    change(p => setBypass(p, ids, on));
+    flash(on ? `Bypassed ${what(ids)}: effects pass their input straight through, other modules are silent. Ctrl+E brings ${ids.length === 1 ? 'it' : 'them'} back.` : `${what(ids)} back in the sound.`);
+  }, [patchRef, change, flash, what]);
 
   /** Initializes or randomizes the knobs of modules (see core/moduleOps), as one undo step. */
   const setKnobs = useCallback((ids: string[], random: boolean) => {
@@ -722,11 +762,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       else if (k === 'c' && !textSelected && sel().length) { e.preventDefault(); copyMods(sel()); }
       else if (k === 'v') { e.preventDefault(); const s = sel(); pasteMods(s.length ? s[s.length - 1] : null, e.shiftKey); }
       else if (k === 'd' && sel().length) { e.preventDefault(); duplicateMods(sel(), e.shiftKey); }
+      else if (k === 'e' && sel().length) { e.preventDefault(); toggleBypass(sel()); }
       else if (k === 'a' && !textSelected) { e.preventDefault(); setSelected(patchRef.current.modules.map(m => m.id)); }
     };
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
-  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, selectedRef, patchRef, learnRef, flash]);
+  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, selectedRef, patchRef, learnRef, flash]);
 
   const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
 
@@ -740,7 +781,15 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** Channels per jack, for drawing polyphonic cables. */
   const polyCables = useMemo(() => polyLayout(patch), [patch]);
   /** Live signal strength at a jack, for its tooltip. */
-  const jackVolts = useCallback((m: string, p: string, out: boolean) => engine.volts(m, p, out), [engine]);
+  const jackVolts = useCallback((m: string, p: string, out: boolean) => {
+    const pt = patchRef.current;
+    // A bypassed module's jacks have no cables in the engine: show the signal that passes through them
+    const v = pt.modules.find(x => x.id === m)?.bypass
+      ? (src => src && engine.volts(src.m, src.p, true))(bypassedSignal(pt, m, p, out))
+      : engine.volts(m, p, out);
+    // A plugged jack whose cable bypass took out of the sound reads silent, not unplugged
+    return v ?? (pt.cables.some(c => (out ? c.from : c.to).m === m && (out ? c.from : c.to).p === p) ? 0 : null);
+  }, [engine, patchRef]);
 
   /** The modules in the order shown: while one is dragged, the order it would land in. */
   const shownModules = (() => {
@@ -764,6 +813,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       { act: 'dupc', label: `Duplicate${n} with cables`, keys: 'Ctrl+Shift+D' },
       { act: 'paste', label: 'Paste after this', keys: 'Ctrl+V', disabled: !hasClip, sep: true },
       { act: 'pastec', label: 'Paste after this with cables', keys: 'Ctrl+Shift+V', disabled: !hasClip },
+      { act: 'bypass', label: ids.every(id => patch.modules.find(m => m.id === id)?.bypass) ? `Stop bypassing${n}` : `Bypass${n}`, keys: 'Ctrl+E', sep: true },
       { act: 'init', label: `Initialize${n}`, sep: true },
       { act: 'rand', label: `Randomize${n}` },
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
@@ -779,7 +829,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     else if (act === 'all') setSelected(patchRef.current.modules.map(m => m.id));
     else if (act === 'init' || act === 'rand') setKnobs(ids, act === 'rand');
     else if (act === 'remove') removeMods(ids);
-  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs]);
+    else if (act === 'bypass') toggleBypass(ids);
+  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass]);
 
   const steps = [
     { t: 'Generate the tone', d: 'Patch VCO Saw (or Sqr) into the VCF In. The filter will sculpt the raw, bright waveform.', ok: has(patch, 'vco', ['saw', 'sqr'], 'vcf', 'in') },
@@ -806,11 +857,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           <InstrumentMenu name={name} onLoad={load} onAction={menuAction} inRack={rackCounts} />
           <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts} />
           <span className="tspacer" />
+          {settings.showCpu && <LoadMeter patch={patch} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
           <label className="op" title="Cable opacity">Cables<input type="range" min={0.2} max={1} step={0.05} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
-          <button className={'power sw' + (guideOpen ? ' on' : '')} aria-pressed={guideOpen} aria-controls="guide"
-            title={guideOpen ? 'Hide the patching guide' : 'Show the patching guide'} onClick={() => showGuide(!guideOpen)}>
-            <span className="swled" />Guide
+          <button className="icon cog" aria-label="Settings" title="Settings: live displays, guide, CPU meter, tooltips, cables" onClick={() => setSettingsOpen(true)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
           </button>
           <button className={'power pause' + (audioOn ? ' on' : '')}
             title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
@@ -840,7 +891,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           </div>
         </div>
         {guideOpen && <aside className="guide" id="guide" aria-label="Patching guide">
-          <button className="close guide-close" aria-label="Hide guide" title="Hide the guide (the Guide button brings it back)" onClick={() => showGuide(false)}>×</button>
+          <button className="close guide-close" aria-label="Hide guide" title="Hide the guide (Settings, the cog in the toolbar, brings it back)" onClick={() => showGuide(false)}>×</button>
           <h2>Patch a classic subtractive voice</h2>
           <p className="lead">Play with your computer keyboard (A to ' , sharps on W E T Y U O P) or click the KEYS module, and turn knobs while notes ring.{patch.modules.some(m => m.type === 'seq') && ' Press Run on SEQ-8 to let it play by itself.'}</p>
           <div className="meter" aria-label={`${done} of 5 steps patched`}><span style={{ width: `${done * 20}%` }} /></div>
@@ -864,6 +915,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>+ Add module has a search box: type a module’s name, or what you want it to do, such as “reverb”, “drum” or “echo”, and press Enter to add the first match.</li>
             <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more. Drag a rectangle across the empty rack to select every module it touches (on a touch screen, rest a finger on the empty rack first). Dragging a selected module carries the whole selection.</li>
             <li>Hover over a jack to see the signal on it right now, in volts (on a touch screen, tap the jack; the next touch closes it). Modules of one family share a colour: reds make sound, blues filter and shape it, purples modulate, greens are effects.</li>
+            <li>Ctrl+E bypasses the selected modules, or the module menu does: effects and filters let their input pass straight through, other modules go silent. The CPU meter in the toolbar shows how heavy the rack is; click it for the heaviest modules.</li>
             <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
             <li>Right-click a module name, or hold a finger on it, for a menu that does the same, and also Initialize (every knob back to its default) and Randomize (new random settings; undo if you don’t like them).</li>
             <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
@@ -878,6 +930,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           purpose={menuIds.length > 1 ? undefined : getSpec(menuMod.type).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : getDef(menuMod.type).full} />
       )}
+      {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      {dialog === 'share' && <ShareDialog name={name} patch={patch} onClose={closeDialog} />}
+      {dialog === 'export' && <ExportDialog patch={patch} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {libOpen && <Library ctx={engine.ctx} name={name} patch={patch} onLoad={load} onSaved={rename} onClose={closeLib} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />
       {msg && <div className="toast" role="status">{msg}</div>}

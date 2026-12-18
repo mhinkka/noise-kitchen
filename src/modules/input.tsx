@@ -71,6 +71,7 @@ export class InputAudio extends AudioModule {
   private async start() {
     const n = ++this.ask;
     this.stop('Asking for the microphone…');
+    if (!(this.ctx instanceof AudioContext)) { this.status = 'Silent in an exported file: the microphone only plays live.'; return; }
     if (!navigator.mediaDevices?.getUserMedia) {
       this.status = 'This browser offers no audio input here. It needs a secure (https) page.';
       return;
@@ -82,7 +83,7 @@ export class InputAudio extends AudioModule {
       });
       if (n !== this.ask || this.params.on < 0.5) { stream.getTracks().forEach(t => t.stop()); return; }
       this.stream = stream;
-      this.source = new MediaStreamAudioSourceNode(this.ctx, { mediaStream: stream });
+      this.source = new MediaStreamAudioSourceNode(this.ctx as AudioContext, { mediaStream: stream });
       this.splitter = new ChannelSplitterNode(this.ctx, { numberOfOutputs: 2 });
       // Exactly two channels in front of the splitter: a mono stream is upmixed to both sides, whatever the device reports
       this.upmix = new GainNode(this.ctx, { channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
