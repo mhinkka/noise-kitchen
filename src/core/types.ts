@@ -1,0 +1,64 @@
+// Shared data types for modules, patches and module documentation.
+// Voltages follow VCV Rack conventions: audio ±5 V, envelopes 0–10 V, gates 0/10 V, pitch 1 V/oct (0 V = C4).
+import type { ComponentType } from 'react';
+import type { AudioModule, AudioHost } from '../audio/AudioModule';
+
+/** What a port carries. Gate inputs only accept gate outputs. */
+export type PortKind = 'audio' | 'cv' | 'gate';
+
+/** Every module type in the rack. Each one has a file in src/modules. */
+export type ModType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
+  | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing'
+  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring';
+
+/** A patch jack on a module panel. */
+export interface PortDef { id: string; label: string; kind: PortKind }
+
+/** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel. */
+export interface ParamDef {
+  id: string; label: string; min: number; max: number; def: number;
+  exp?: boolean; step?: number; fmt?: (v: number) => string;
+}
+
+/** Static description of a module: its look, controls and jacks. */
+export interface ModuleDef {
+  type: ModType; name: string; full: string; hp: number; color: string;
+  params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[];
+}
+
+/** User documentation for a module, shown in its help window and in tooltips. */
+export interface ModuleDoc {
+  about: string;
+  params: Record<string, string>;
+  inputs: Record<string, string>;
+  outputs: Record<string, string>;
+  usage: string[];
+  tips?: string[];
+  /** Panel controls that are not knobs, such as buttons and pickers. */
+  extra?: Record<string, { label: string; text: string }>;
+}
+
+/** Constructor of a module's audio implementation. */
+export type AudioModuleClass = new (host: AudioHost, id: string, params: Record<string, number>) => AudioModule;
+
+/** Everything one module type provides: the common interface every module file exports. */
+export interface ModuleSpec {
+  def: ModuleDef;
+  doc: ModuleDoc;
+  /** Audio implementation, created once for every instance in the rack. */
+  audio: AudioModuleClass;
+  /** Panel contents below the module header. Reads its module through usePanel(). */
+  Panel: ComponentType;
+}
+
+/** One end of a cable: module id and port id. */
+export interface End { m: string; p: string }
+
+/** One module in a patch. sample: id of the audio sample a SAMPLER plays (see audio/samples.ts). */
+export interface ModuleState { id: string; type: ModType; params: Record<string, number>; sample?: string }
+
+/** A cable from an output (from) to an input (to). */
+export interface Cable { id: string; from: End; to: End; color: string }
+
+/** A complete rack: modules in panel order, and the cables between them. */
+export interface Patch { modules: ModuleState[]; cables: Cable[] }

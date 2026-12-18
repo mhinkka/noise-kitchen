@@ -1,0 +1,127 @@
+// A toolbar dropdown menu: a button opening a list of items, where an item can open a sub-menu, and
+// sub-menus can hold further sub-menus. Sub-menus are flyouts beside their entry (or inline on a
+// narrow screen). Used by the Instrument and Add module menus.
+import { useEffect, useRef, useState } from 'react';
+
+/** An entry that does something when chosen. */
+export interface MenuItem {
+  kind?: 'item';
+  key: string;
+  label: React.ReactNode;
+  /** Short text at the right edge, such as a shortcut. */
+  hint?: string;
+  /** Tooltip. */
+  title?: string;
+  /** Marks the current choice. */
+  cur?: boolean;
+  /** Draws a separator below the entry. */
+  sep?: boolean;
+  onSelect(): void;
+}
+
+/** An entry that opens a sub-menu of items or further sub-menus. */
+export interface MenuSub {
+  kind: 'sub';
+  key: string;
+  label: string;
+  items: MenuEntry[];
+  /** Shown in the sub-menu while it has no items. */
+  empty?: string;
+  /** Tooltip. */
+  title?: string;
+  sep?: boolean;
+}
+
+export type MenuEntry = MenuItem | MenuSub;
+
+/** Gap between a flyout and the screen edge, in pixels. */
+const EDGE = 8;
+/** Below this width, sub-menus open inline under their entry instead of as flyouts. */
+const NARROW = '(max-width: 700px)';
+
+/** Height of one menu entry, in pixels, for estimating a flyout's height before it is drawn. */
+const ROW = 34;
+
+/** Places a flyout of n entries beside the entry at rect: to its right (or left if there is no room), kept on screen. */
+function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
+  const h = window.innerHeight, height = Math.min(Math.max(1, n) * ROW + 10, h - 2 * EDGE);
+  // Open downwards from the entry, moving up only as far as needed to fit
+  const top = Math.max(EDGE, Math.min(rect.top - 5, h - EDGE - height));
+  const side: React.CSSProperties = rect.right + 2 + 200 <= window.innerWidth - EDGE
+    ? { left: rect.right + 2 }
+    : { left: 'auto', right: Math.max(EDGE, window.innerWidth - rect.left + 2) };
+  return { position: 'fixed', top, maxHeight: h - top - EDGE, ...side };
+}
+
+/**
+ * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments).
+ * Choosing an item closes the menu; outside clicks and Escape close it too.
+ */
+export function DropMenu({ button, buttonClass, title, label, entries }: {
+  button: React.ReactNode; buttonClass?: string; title?: string; label: string; entries(): MenuEntry[];
+}) {
+  const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
+  // Keys of the open sub-menus, one per level, and where each one's entry is on screen
+  const [path, setPath] = useState<{ key: string; rect: DOMRect }[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const open = list !== null;
+  const close = () => { setList(null); setPath([]); };
+
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key); };
+  }, [open]);
+
+  /** Opens sub-menu key at level depth (closing deeper ones), or only closes deeper ones when key is null. */
+  const openAt = (depth: number, key: string | null, el?: Element) =>
+    setPath(p => (key && el ? [...p.slice(0, depth), { key, rect: el.getBoundingClientRect() }] : p.slice(0, depth)));
+  const isOpen = (depth: number, key: string) => path[depth]?.key === key;
+
+  const choose = (it: MenuItem) => { close(); it.onSelect(); };
+  const item = (it: MenuItem) => (
+    <button role="menuitem" title={it.title} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
+      <span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}
+    </button>
+  );
+
+  /** The entries of one level; depth 0 is the main list. */
+  const entriesOf = (items: MenuEntry[], depth: number): React.ReactNode[] => items.map(e => e.kind === 'sub' ? (
+    <li key={e.key} role="none" className={'pm-cat' + (e.sep ? ' pm-sep' : '') + (isOpen(depth, e.key) ? ' open' : '')}
+      onPointerEnter={p => { if (p.pointerType === 'mouse' && !isOpen(depth, e.key)) openAt(depth, e.key, p.currentTarget.firstElementChild!); }}>
+      <button role="menuitem" aria-haspopup="menu" aria-expanded={isOpen(depth, e.key)} title={e.title}
+        onClick={b => openAt(depth, isOpen(depth, e.key) ? null : e.key, b.currentTarget)}
+        onKeyDown={k => {
+          if (k.key === 'ArrowRight') openAt(depth, e.key, k.currentTarget);
+          if (k.key === 'ArrowLeft') openAt(depth, null);
+        }}>
+        <span>{e.label}</span><span className="pm-n">{e.items.length}</span><span className="pm-arrow">▸</span>
+      </button>
+      {isOpen(depth, e.key) && (
+        <ul className="pm-sub" role="menu" aria-label={e.label}
+          style={window.matchMedia(NARROW).matches ? undefined : flyoutStyle(path[depth].rect, e.items.length)}>
+          {e.items.length === 0 && e.empty && <li role="none" className="pm-empty">{e.empty}</li>}
+          {entriesOf(e.items, depth + 1)}
+        </ul>
+      )}
+    </li>
+  ) : (
+    <li key={e.key} role="none" className={e.sep ? 'pm-sep' : undefined}
+      onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
+      {item(e)}
+    </li>
+  ));
+
+  return (
+    <div className="pmenu" ref={root}>
+      <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} title={title}
+        onClick={() => (open ? close() : (setList(entries()), setPath([])))}>
+        {button}<span className="pm-caret">▾</span>
+      </button>
+      {list && <ul className="pm-list" role="menu" aria-label={label}>{entriesOf(list, 0)}</ul>}
+    </div>
+  );
+}

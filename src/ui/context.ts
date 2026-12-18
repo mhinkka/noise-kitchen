@@ -1,0 +1,54 @@
+// What a module panel can reach: its own state and spec, and the app actions.
+import { createContext, useContext } from 'react';
+import type { Engine } from '../audio/Engine';
+import type { AudioModule } from '../audio/AudioModule';
+import type { ModType, ModuleSpec, ModuleState } from '../core/types';
+
+/** Actions the app offers to module panels. */
+/** What starting a cable drag needs from a pointer event (a React one, or a native one for touch). */
+export type PointerStart = Pick<PointerEvent, 'button' | 'clientX' | 'clientY' | 'ctrlKey' | 'metaKey' | 'pointerType' | 'preventDefault' | 'stopPropagation'>;
+
+export interface Actions {
+  engine: Engine;
+  /** Sets a parameter without an undo step; call begin() first for one. */
+  setParam(mid: string, k: string, v: number): void;
+  /** Records an undo step for the changes that follow. */
+  begin(): void;
+  /** Starts dragging a cable from or to a jack. */
+  jackDown(e: PointerStart, mid: string, port: string, out: boolean): void;
+  /** Removes every cable from a jack. */
+  unplugJack(mid: string, port: string, out: boolean): void;
+  /** Registers a jack's element so cables can be drawn to it (null when it unmounts). */
+  reg(key: string, el: HTMLElement | null): void;
+  /** Colour of the newest cable plugged into a jack, or undefined if none is. Read it outside rendering, e.g. in a frame loop. */
+  cableColor(mid: string, port: string, out: boolean): string | undefined;
+  /** Removes a module and its cables. */
+  remove(mid: string): void;
+  /** Starts moving a module within the rack. */
+  modDown(e: React.PointerEvent, mid: string): void;
+  /** Opens the help window of a module type. */
+  help(type: ModType): void;
+  /** Chooses the sample a SAMPLER plays (empty for none). */
+  setSample(mid: string, id: string): void;
+  /** Loads an audio file into a SAMPLER. */
+  loadSample(mid: string, file: File): void;
+}
+
+/** Context of one module panel. dragDir: the kind of jack a cable being dragged needs, if any. */
+export interface PanelCtx { mod: ModuleState; spec: ModuleSpec; a: Actions; dragDir: 'i' | 'o' | null }
+
+/** Provides PanelCtx to the controls of one module panel. */
+export const PanelContext = createContext<PanelCtx | null>(null);
+
+/** The context of the module panel being rendered. */
+export function usePanel(): PanelCtx {
+  const c = useContext(PanelContext);
+  if (!c) throw new Error('usePanel() must be used inside a module panel');
+  return c;
+}
+
+/** A getter for the running audio module of the panel being rendered, cast to its class. */
+export function useAudio<T extends AudioModule>(): () => T | undefined {
+  const { mod, a } = usePanel();
+  return () => a.engine.get<T>(mod.id);
+}

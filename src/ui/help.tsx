@@ -1,0 +1,73 @@
+import { useEffect, useRef } from 'react';
+import type { ModType, PortDef } from '../core/types';
+import { getSpec } from '../modules';
+
+const KIND: Record<PortDef['kind'], string> = { audio: 'Audio', cv: 'CV', gate: 'Gate' };
+
+/** The help window of a module type: what it does, how to use it, and every control and jack. */
+export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }) {
+  const { def, doc } = getSpec(type);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    close.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    addEventListener('keydown', esc);
+    return () => { removeEventListener('keydown', esc); prev?.focus?.(); };
+  }, [onClose]);
+
+  // Sequencer step knobs and gates are documented once each, not 16 times
+  const params = def.params.filter(p => !/^[pg][1-7]$/.test(p.id));
+  const label = (id: string, l: string) => (id === 'p0' ? 'Step pitch (1–8)' : id === 'g0' ? 'Step gate (1–8)' : l);
+  const ports = (title: string, list: PortDef[], text: Record<string, string>) => list.length > 0 && (
+    <>
+      <h3>{title}</h3>
+      <dl>
+        {list.map(p => (
+          <div key={p.id}><dt>{p.label} <small>{KIND[p.kind]}</small></dt><dd>{text[p.id]}</dd></div>
+        ))}
+      </dl>
+    </>
+  );
+
+  return (
+    <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="help" role="dialog" aria-modal="true" aria-labelledby="help-title" style={{ '--acc': def.color } as React.CSSProperties}>
+        <header>
+          <div>
+            <h2 id="help-title">{def.name}</h2>
+            <p>{def.full}</p>
+          </div>
+          <button ref={close} className="close" onClick={onClose} aria-label="Close">×</button>
+        </header>
+        <div className="help-body">
+          <p className="about">{doc.about}</p>
+          <h3>How to use it</h3>
+          <ol>{doc.usage.map((u, i) => <li key={i}>{u}</li>)}</ol>
+          {params.length > 0 && (
+            <>
+              <h3>Controls</h3>
+              <dl>
+                {params.map(p => <div key={p.id}><dt>{label(p.id, p.label)}</dt><dd>{doc.params[p.id]}</dd></div>)}
+              </dl>
+            </>
+          )}
+          {doc.extra && (
+            <>
+              <h3>Other controls</h3>
+              <dl>{Object.entries(doc.extra).map(([k, x]) => <div key={k}><dt>{x.label}</dt><dd>{x.text}</dd></div>)}</dl>
+            </>
+          )}
+          {ports('Inputs', def.inputs, doc.inputs)}
+          {ports('Outputs', def.outputs, doc.outputs)}
+          {doc.tips && (
+            <>
+              <h3>Tips</h3>
+              <ul>{doc.tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

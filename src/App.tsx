@@ -1,0 +1,594 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLatest, useRaf } from './ui/hooks';
+import { useHistory } from './ui/useHistory';
+import { CABLE_COLORS, freshIds, makeModule, uid } from './core/patch';
+import type { Cable, End, ModType, Patch } from './core/types';
+import { Engine } from './audio/Engine';
+import { addSample, sampleName } from './audio/samples';
+import type { Actions } from './ui/context';
+import { Defs } from './ui/controls';
+import { ModuleHelp } from './ui/help';
+import { Library, saveToLibrary } from './ui/library';
+import { Logo } from './ui/logo';
+import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
+import { Panel } from './ui/Panel';
+import { Tooltip } from './ui/tooltip';
+import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
+
+const NAME_KEY = 'modsynth.name.v1';
+const GUIDE_KEY = 'modsynth.guide.v1';
+/** Cable colors start at a random place in the palette, chosen once per page load. */
+const FIRST_COLOR = Math.floor(Math.random() * CABLE_COLORS.length);
+
+type Pt = { x: number; y: number };
+/** fixed: the end that stays put. moved: the cable being re-plugged, if a plugged end was picked up. */
+interface Drag { fixed: End; fixedOut: boolean; color: string; pt: Pt; moved?: Cable }
+
+/** The jack at a screen point, even when a cable end is drawn on top of it. */
+const jackAt = (x: number, y: number) =>
+  document.elementsFromPoint(x, y).map(e => e.closest<HTMLElement>('[data-jack]')).find(Boolean) ?? null;
+
+/** How far from a jack's centre a fingertip may land and still take hold of it, in pixels. */
+const TOUCH_REACH = 26;
+
+/** How long a finger must rest on a plugged jack before the press adds a new cable instead of moving the old one, in ms. */
+const LONG_PRESS = 450;
+/** How far the finger may drift during that time, in pixels. */
+const LONG_PRESS_SLOP = 10;
+/** Two touches on the same jack or cable within this many ms, this many pixels apart, are a double tap. */
+const DOUBLE_TAP = 400, DOUBLE_TAP_REACH = 24;
+
+/** Controls a touch keeps for itself even when a jack is within reach. */
+const TOUCH_OWN = 'button,input,select,textarea,a,.overlay,.knob,.kb,.wave,.mod-head,[role=slider]';
+
+/**
+ * The jack nearest a touch point, within a fingertip's reach: fingers rarely land exactly on a 28 px jack.
+ * dir limits it to inputs ('i') or outputs ('o'), as when dropping a cable end.
+ */
+function jackNear(x: number, y: number, dir?: 'i' | 'o') {
+  const hit = jackAt(x, y);
+  if (hit && (!dir || hit.dataset.dir === dir)) return hit;
+  let best: HTMLElement | null = null, bestD = TOUCH_REACH;
+  for (const j of document.querySelectorAll<HTMLElement>(dir ? `[data-jack][data-dir="${dir}"]` : '[data-jack]')) {
+    const r = j.getBoundingClientRect();
+    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+    if (d < bestD) { best = j; bestD = d; }
+  }
+  return best;
+}
+
+const keyOf = (e: End, out: boolean) => `${e.m}:${e.p}:${out ? 'o' : 'i'}`;
+
+function cablePath(a: Pt, b: Pt) {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const sag = Math.min(30 + d * 0.28, 220);
+  return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
+}
+
+function Cables({ rack, jacks, cables, drag, opacity, onDelete, onJackDown, onCableTap }: {
+  rack: React.RefObject<HTMLDivElement>; jacks: Map<string, HTMLElement>; cables: Cable[];
+  drag: Drag | null; opacity: number; onDelete(id: string): void; onJackDown(e: React.PointerEvent, jack: HTMLElement): void;
+  /** A touch or pen press on a cable away from its plugs. */
+  onCableTap(e: React.PointerEvent, id: string): void;
+}) {
+  const [pts, setPts] = useState<Record<string, Pt>>({});
+  const sig = useRef('');
+  // Re-measures jack positions after every render and whenever the rack resizes
+  const measure = () => {
+    const r = rack.current?.getBoundingClientRect();
+    if (!r) return;
+    const z = rackScale(rack.current!); // jack points are in the rack's own, unzoomed pixels
+    const next: Record<string, Pt> = {};
+    for (const [k, el] of jacks) {
+      if (!el.isConnected) continue;
+      const b = el.getBoundingClientRect();
+      next[k] = { x: Math.round((b.left + b.width / 2 - r.left) / z), y: Math.round((b.top + b.height / 2 - r.top) / z) };
+    }
+    const s = JSON.stringify(next);
+    if (s !== sig.current) { sig.current = s; setPts(next); }
+  };
+  useLayoutEffect(measure);
+  const measureRef = useLatest(measure);
+  useEffect(() => {
+    const run = () => measureRef.current();
+    const ro = new ResizeObserver(run);
+    if (rack.current) ro.observe(rack.current);
+    document.fonts?.ready.then(run);
+    return () => ro.disconnect();
+  }, [measureRef, rack]);
+
+  /** A plug; jack names the jack it sits in, so its centre can show that jack's signal. */
+  const plug = (p: Pt, color: string, k: string, jack?: string) => (
+    <g key={k} className="plug" transform={`translate(${p.x} ${p.y})`} data-sig={jack}>
+      <circle r={9} fill={color} stroke="#0008" strokeWidth={1.5} />
+      <circle r={4} className="sig" />
+    </g>
+  );
+  const dragFixed = drag && pts[keyOf(drag.fixed, drag.fixedOut)];
+  return (
+    <svg className={'cables' + (drag ? ' busy' : '')} style={{ '--op': opacity } as React.CSSProperties} aria-hidden="true">
+      {/* A picked-up cable stays in the page, hidden, until the drag ends: on a touch screen the finger's
+          touch events keep going to the element it first touched, and a removed element no longer passes
+          them on, so the page could not stop them from scrolling the rack. */}
+      {(drag?.moved && !cables.some(c => c.id === drag.moved!.id) ? [...cables, drag.moved] : cables).map(c => {
+        const a = pts[keyOf(c.from, true)], b = pts[keyOf(c.to, false)];
+        if (!a || !b) return null;
+        const d = cablePath(a, b);
+        const ghost = c.id === drag?.moved?.id;
+        return (
+          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '')} onDoubleClick={() => onDelete(c.id)}
+            onPointerDown={e => {
+              const j = jackAt(e.clientX, e.clientY);
+              if (j) onJackDown(e, j);
+              else if (e.pointerType !== 'mouse') onCableTap(e, c.id);
+            }}>
+            <path d={d} className="shadow" />
+            <path d={d} stroke={c.color} className="core" />
+            <path d={d} className="hit" />
+            {plug(a, c.color, 'a', keyOf(c.from, true))}{plug(b, c.color, 'b', keyOf(c.to, false))}
+          </g>
+        );
+      })}
+      {drag && dragFixed && (
+        <g className="cable dragging">
+          <path d={drag.fixedOut ? cablePath(dragFixed, drag.pt) : cablePath(drag.pt, dragFixed)} stroke={drag.color} className="core" />
+          {plug(dragFixed, drag.color, 'a')}{plug(drag.pt, drag.color, 'b')}
+        </g>
+      )}
+    </svg>
+  );
+}
+
+const has = (p: Patch, ft: ModType, fps: string[], tt: ModType, tp: string, extra?: (c: Cable) => boolean) => {
+  const type = (id: string) => p.modules.find(m => m.id === id)?.type;
+  return p.cables.some(c => type(c.from.m) === ft && fps.includes(c.from.p) && type(c.to.m) === tt && c.to.p === tp && (!extra || extra(c)));
+};
+
+/** The whole app: toolbar, rack with cables, tutorial guide and dialogs. */
+export default function App({ engine, initial, onChange }: { engine: Engine; initial: Patch; onChange(p: Patch): void }) {
+  const history = useHistory(initial);
+  const { value: patch, set: setPatch, begin, change, discard, undo, redo } = history;
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useLatest(drag);
+  /** The cable drag's touch handlers while one is under way: touch events keep it going if Safari cancels the pointer. */
+  /** Locks scrolling for a touch that starts a drag on the given element (set by the touch-lock effect). */
+  const touchLock = useRef<((el: Element) => void) | null>(null);
+  const touchDrag = useRef<{ move(x: number, y: number): void; end(x: number, y: number, cancelled: boolean): void } | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [opacity, setOpacity] = useState(0.85);
+  const [msg, setMsg] = useState('');
+  const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
+  const audioOff = !audioOn && engine.isOff();
+  const [libOpen, setLibOpen] = useState(false);
+  const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } });
+  const rename = useCallback((n: string) => {
+    setName(n);
+    try { localStorage.setItem(NAME_KEY, n); } catch { /* storage unavailable */ }
+  }, []);
+  const closeLib = useCallback(() => setLibOpen(false), []);
+  const [guideOpen, setGuideOpen] = useState(() => { try { return localStorage.getItem(GUIDE_KEY) !== 'hidden'; } catch { return true; } });
+  /** Shows or hides the guide panel and remembers the choice in this browser. */
+  const showGuide = (on: boolean) => {
+    setGuideOpen(on);
+    try { localStorage.setItem(GUIDE_KEY, on ? 'shown' : 'hidden'); } catch { /* storage unavailable */ }
+  };
+  const [helpType, setHelpType] = useState<ModType | null>(null);
+  const closeHelp = useCallback(() => setHelpType(null), []);
+  const { scroller, box, rack, zoom, zoomTo } = useRackZoom();
+  const [jacks] = useState(() => new Map<string, HTMLElement>());
+  const [shownSignal] = useState(() => new Map<string, number>());
+  // Light every jack, and the plugs in it, by the signal at it. Readings fall back slowly so short peaks stay visible.
+  useRaf(() => {
+    for (const [key, el] of jacks) {
+      const dirAt = key.lastIndexOf(':'), portAt = key.lastIndexOf(':', dirAt - 1);
+      const now = engine.signal(key.slice(0, portAt), key.slice(portAt + 1, dirAt), key.slice(dirAt + 1) === 'o');
+      const prev = shownSignal.get(key) ?? 0, v = Math.floor(Math.max(now, prev * 0.85) * 50) / 50; // floor, so a fading light reaches 0
+      if (v === prev) continue;
+      shownSignal.set(key, v);
+      el.style.setProperty('--sig', String(v));
+    }
+    for (const el of rack.current?.querySelectorAll<SVGGElement>('.plug[data-sig]') ?? []) {
+      const v = String(shownSignal.get(el.dataset.sig!) ?? 0);
+      if (el.style.getPropertyValue('--sig') !== v) el.style.setProperty('--sig', v);
+    }
+  });
+  const patchRef = useLatest(patch);
+  const color = useRef(FIRST_COLOR);
+  const nextColor = () => CABLE_COLORS[color.current++ % CABLE_COLORS.length];
+  const flashTimer = useRef(0);
+  const longPress = useRef(0);
+  /** The last touch on a jack or cable, to spot a double tap: what was touched, when and where. */
+  const lastTap = useRef({ key: '', t: 0, x: 0, y: 0 });
+
+  useEffect(() => { engine.sync(patch); onChange(patch); }, [engine, patch, onChange]);
+  // Touch: a finger that lands on a jack (even under a cable end), knob, module header, keyboard or
+  // sample view drags it instead of scrolling the page. While such a drag lasts, scrolling is locked:
+  // the rack gets the touch-lock class (overflow hidden), and touchmove is cancelled both on the window
+  // and on the touched element itself, because picking up a cable removes the element under the finger
+  // and its touch events then no longer reach the window. The lock ends when the finger lifts.
+  useEffect(() => {
+    const root = document.documentElement;
+    let target: Element | null = null;
+    // Each touch event can arrive twice (on the touched element and on the window): handle it once
+    const seen = new WeakSet<TouchEvent>();
+    const move = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+      if (seen.has(e)) return;
+      seen.add(e);
+      const t = e.touches[0];
+      if (t) touchDrag.current?.move(t.clientX, t.clientY);
+    };
+    const unlock = () => {
+      if (!root.classList.contains('touch-lock')) return;
+      root.classList.remove('touch-lock');
+      removeEventListener('touchmove', move, true);
+      target?.removeEventListener('touchmove', move as EventListener);
+      target?.removeEventListener('touchend', end as EventListener);
+      target?.removeEventListener('touchcancel', end as EventListener);
+      target = null;
+    };
+    const end = (e: TouchEvent) => {
+      if (e.touches.length || seen.has(e)) return;
+      seen.add(e);
+      const t = e.changedTouches[0];
+      if (t) touchDrag.current?.end(t.clientX, t.clientY, e.type === 'touchcancel');
+      unlock();
+    };
+    const lock = (el: Element) => {
+      if (target === el && root.classList.contains('touch-lock')) return;
+      unlock();
+      root.classList.add('touch-lock');
+      target = el;
+      addEventListener('touchmove', move, { passive: false, capture: true });
+      el.addEventListener('touchmove', move as EventListener, { passive: false });
+      el.addEventListener('touchend', end as EventListener);
+      el.addEventListener('touchcancel', end as EventListener);
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1) { unlock(); return; } // two fingers still scroll and zoom
+      const t = e.touches[0], el = e.target as Element | null;
+      if (!el || el.closest?.('button,input,select,textarea,a,.overlay')) return;
+      if (el.closest?.('.jk,.knob,.mod-head,.kb,.wave') || jackNear(t.clientX, t.clientY)) {
+        e.preventDefault();
+        lock(el);
+      }
+    };
+    touchLock.current = lock;
+    const opts = { passive: false, capture: true };
+    addEventListener('touchstart', start, opts);
+    addEventListener('touchend', end, true);
+    addEventListener('touchcancel', end, true);
+    // Lifting the finger also sends pointerup, which releases the lock as a fallback. Not pointercancel:
+    // Safari may send that in the middle of a drag, and the drag goes on with touch events.
+    addEventListener('pointerup', unlock, true);
+    return () => {
+      unlock();
+      touchLock.current = null;
+      removeEventListener('touchstart', start, opts);
+      removeEventListener('touchend', end, true);
+      removeEventListener('touchcancel', end, true);
+      removeEventListener('pointerup', unlock, true);
+    };
+  }, [touchDrag]);
+  useEffect(() => {
+    const wake = () => engine.resume();
+    addEventListener('pointerdown', wake, true);
+    addEventListener('keydown', wake, true);
+    return () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
+  }, [engine]);
+
+  const flash = useCallback((t: string) => {
+    setMsg(t);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
+  }, []);
+
+  /** Replaces the whole rack (undoable). Fresh ids keep the audio engine from reusing old modules. */
+  const load = useCallback((p: Patch, n: string) => {
+    change(() => freshIds(p));
+    rename(n);
+    flash(`Loaded “${n}”.`);
+  }, [change, rename, flash]);
+
+  /** Saves under the current name in one step; an untitled rack opens the dialog to name it. */
+  const quickSave = useCallback(() => {
+    if (isUntitled(name)) { setLibOpen(true); return; }
+    flash(saveToLibrary(name, patch) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
+  }, [name, patch, flash]);
+
+  const menuAction = (a: MenuAction) => {
+    if (a === 'save') quickSave();
+    else if (a === 'manage') setLibOpen(true);
+    else if (a === 'new') load({ modules: [], cables: [] }, 'Untitled');
+    else change(p => ({ ...p, cables: [] }));
+  };
+
+  /** Whether this touch on key (a jack or cable) follows a touch on the same one closely enough to be a double tap. */
+  const isDoubleTap = useCallback((key: string, e: { clientX: number; clientY: number }) => {
+    const last = lastTap.current, now = performance.now();
+    const hit = last.key === key && now - last.t < DOUBLE_TAP && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_REACH;
+    lastTap.current = hit ? { key: '', t: 0, x: 0, y: 0 } : { key, t: now, x: e.clientX, y: e.clientY };
+    return hit;
+  }, []);
+
+  /** Removes one cable (undoable), with a buzz and a note on touch screens. */
+  const removeCable = useCallback((id: string) => {
+    change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }));
+    navigator.vibrate?.(15);
+    flash('Cable removed. Undo brings it back.');
+  }, [change, flash]);
+
+  const toRack = useCallback((x: number, y: number): Pt => {
+    const r = rack.current!.getBoundingClientRect(), z = rackScale(rack.current!);
+    return { x: (x - r.left) / z, y: (y - r.top) / z };
+  }, [rack]);
+
+  /** Adds a cable alongside any already on either jack; returns false if it was refused. record=false when the undo snapshot was already taken. */
+  const connect = useCallback((from: End, to: End, c: string, record = true) => {
+    const p = patchRef.current;
+    const fm = p.modules.find(m => m.id === from.m), tm = p.modules.find(m => m.id === to.m);
+    if (!fm || !tm) return false;
+    if (p.cables.some(x => x.from.m === from.m && x.from.p === from.p && x.to.m === to.m && x.to.p === to.p)) return false;
+    (record ? change : setPatch)(p => ({ ...p, cables: [...p.cables, { id: uid('c'), from, to, color: c }] }));
+    return true;
+  }, [change, patchRef, setPatch]);
+
+  const actions: Actions = useMemo(() => ({
+    engine,
+    begin,
+    setParam: (mid, k, v) => setPatch(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, params: { ...m.params, [k]: v } } : m)) })),
+    reg: (key, el) => { if (el) jacks.set(key, el); else jacks.delete(key); },
+    cableColor: (mid, port, out) => {
+      const at = patchRef.current.cables.filter(c => { const e = out ? c.from : c.to; return e.m === mid && e.p === port; });
+      return at[at.length - 1]?.color;
+    },
+    remove: mid => change(p => ({ modules: p.modules.filter(m => m.id !== mid), cables: p.cables.filter(c => c.from.m !== mid && c.to.m !== mid) })),
+    unplugJack: (mid, port, out) => change(p => ({
+      ...p, cables: p.cables.filter(c => !(out ? c.from.m === mid && c.from.p === port : c.to.m === mid && c.to.p === port)),
+    })),
+    jackDown: (e, m, p, out) => {
+      if (e.button !== 0) return;
+      if (dragRef.current) { e.preventDefault(); e.stopPropagation(); return; } // one drag at a time: letting go ends it
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = toRack(e.clientX, e.clientY);
+      const cs = patchRef.current.cables;
+      // The cable plugged here: with several, the most recently patched one
+      const ex = [...cs].reverse().find(c => (out ? c.from : c.to).m === m && (out ? c.from : c.to).p === p);
+      // Touch and pen: a double tap on a plugged jack pulls out its newest cable, as a right-click does
+      if (ex && e.pointerType !== 'mouse' && isDoubleTap(`${m}:${p}:${out ? 'o' : 'i'}`, e)) {
+        window.clearTimeout(longPress.current);
+        removeCable(ex.id);
+        return;
+      }
+      if (!ex || e.ctrlKey || e.metaKey) {
+        // New cable from this jack: an empty one, or with Ctrl / ⌘ one that keeps its existing cables
+        setDrag({ fixed: { m, p }, fixedOut: out, color: nextColor(), pt });
+      } else {
+        // Pick up this end of the cable; the far end stays plugged in
+        begin();
+        setPatch(q => ({ ...q, cables: q.cables.filter(c => c.id !== ex.id) }));
+        setDrag(out ? { fixed: ex.to, fixedOut: false, color: ex.color, pt, moved: ex } : { fixed: ex.from, fixedOut: true, color: ex.color, pt, moved: ex });
+        // Touch and pen have no Ctrl key: holding the finger still instead puts the cable back and
+        // starts a new one from this jack
+        window.clearTimeout(longPress.current);
+        if (e.pointerType !== 'mouse') {
+          const jack = jackNear(e.clientX, e.clientY);
+          longPress.current = window.setTimeout(() => {
+            const d = dragRef.current;
+            if (d?.moved?.id !== ex.id || Math.hypot(d.pt.x - pt.x, d.pt.y - pt.y) > LONG_PRESS_SLOP) return;
+            setPatch(q => ({ ...q, cables: [...q.cables, ex] }));
+            discard(); // the new cable makes its own undo step when it is plugged in
+            setDrag({ fixed: { m, p }, fixedOut: out, color: nextColor(), pt: d.pt });
+            navigator.vibrate?.(15);
+            if (jack) { jack.classList.remove('lp'); void jack.offsetWidth; jack.classList.add('lp'); }
+          }, LONG_PRESS);
+        }
+      }
+    },
+    help: t => setHelpType(t),
+    setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) })),
+    loadSample: (mid, file) => {
+      engine.resume();
+      flash(`Loading “${file.name}”…`);
+      file.arrayBuffer()
+        .then(bytes => addSample(engine.ctx, file.name, bytes))
+        .then(({ id, saved }) => {
+          change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id } : m)) }));
+          flash(saved ? `Loaded “${sampleName(id)}”.` : `Loaded “${sampleName(id)}”, but this browser will not keep it after a reload. Export the instrument to keep it.`);
+        })
+        .catch((err: Error) => flash(err.message || 'That file could not be loaded.'));
+    },
+    modDown: (e, mid) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      setMoving(mid);
+    },
+  }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable]);
+
+  // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
+  // contact point is on its label, the panel or a cable end rather than exactly on the jack.
+  const jackDownRef = useLatest(actions.jackDown);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' || !e.isPrimary) return;
+      const t = e.target as Element | null;
+      if (t?.closest?.(TOUCH_OWN)) return;
+      const j = jackNear(e.clientX, e.clientY);
+      if (!j) return;
+      if (t) touchLock.current?.(t); // before the drag re-renders the rack
+      jackDownRef.current(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o'); // also stops the event
+    };
+    addEventListener('pointerdown', down, true);
+    return () => removeEventListener('pointerdown', down, true);
+  }, [jackDownRef, touchLock]);
+
+  // Cable dragging
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const mv = (e: PointerEvent) => setDrag(d => d && { ...d, pt: toRack(e.clientX, e.clientY) });
+    /** Ends the drag. A picked-up cable that was not re-plugged goes back to its jack, and its undo step is dropped. */
+    const finish = (plugged: boolean) => {
+      const d = dragRef.current;
+      setDrag(null);
+      if (!d?.moved || plugged) return;
+      const back = d.moved;
+      setPatch(q => ({ ...q, cables: [...q.cables, back] }));
+      discard();
+    };
+    /** Drops the cable end at a point: exactly on a jack for a mouse, within a fingertip's reach for touch. */
+    let done = false;
+    const drop = (x: number, y: number, touch: boolean) => {
+      if (done) return;
+      done = true;
+      const d = dragRef.current;
+      const el = !d ? null : touch ? jackNear(x, y, d.fixedOut ? 'i' : 'o') : jackAt(x, y);
+      if (!d || !el) return finish(false); // let go away from a jack
+      const end = { m: el.dataset.m!, p: el.dataset.p! }, out = el.dataset.dir === 'o';
+      finish(out !== d.fixedOut && connect(out ? end : d.fixed, out ? d.fixed : end, d.color, !d.moved));
+    };
+    const up = (e: PointerEvent) => drop(e.clientX, e.clientY, e.pointerType !== 'mouse');
+    const cancel = () => { if (!done) { done = true; finish(false); } }; // window left, Escape, or touch taken over
+    // Safari may cancel a touch's pointer events mid-drag when it guesses the finger is scrolling; the
+    // drag then goes on with the touch events (see the touch lock), so only a mouse or pen cancel ends it
+    const pcancel = (e: PointerEvent) => { if (e.pointerType !== 'touch') cancel(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cancel(); };
+    touchDrag.current = {
+      move: (x, y) => setDrag(d => d && { ...d, pt: toRack(x, y) }),
+      end: (x, y, cancelled) => (cancelled ? cancel() : drop(x, y, true)),
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', pcancel);
+    addEventListener('blur', cancel);
+    addEventListener('keydown', esc);
+    return () => {
+      touchDrag.current = null;
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', pcancel);
+      removeEventListener('blur', cancel);
+      removeEventListener('keydown', esc);
+    };
+  }, [dragging, connect, dragRef, discard, setPatch, touchDrag, toRack]);
+
+  // Module reordering
+  useEffect(() => {
+    if (!moving) return;
+    const up = (e: PointerEvent) => {
+      const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-mod]');
+      const target = el?.dataset.mod;
+      if (target && target !== moving) {
+        const r = el!.getBoundingClientRect();
+        const after = e.clientX > r.left + r.width / 2;
+        change(p => {
+          const mods = p.modules.filter(m => m.id !== moving);
+          const i = mods.findIndex(m => m.id === target) + (after ? 1 : 0);
+          mods.splice(i, 0, p.modules.find(m => m.id === moving)!);
+          return { ...p, modules: mods };
+        });
+      }
+      setMoving(null);
+    };
+    addEventListener('pointerup', up);
+    return () => removeEventListener('pointerup', up);
+  }, [moving, change]);
+
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); quickSave(); }
+      else if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (k === 'y') { e.preventDefault(); redo(); }
+    };
+    addEventListener('keydown', kd);
+    return () => removeEventListener('keydown', kd);
+  }, [undo, redo, quickSave]);
+
+  const steps = [
+    { t: 'Generate the tone', d: 'Patch VCO Saw (or Sqr) into the VCF In. The filter will sculpt the raw, bright waveform.', ok: has(patch, 'vco', ['saw', 'sqr'], 'vcf', 'in') },
+    { t: 'Control the volume', d: 'Patch VCF LPF into VCA In, then VCA Out into AUDIO L.', ok: has(patch, 'vcf', ['lpf'], 'vca', 'in') && (has(patch, 'vca', ['out'], 'audio', 'l') || has(patch, 'vca', ['out'], 'audio', 'r')) },
+    { t: 'Trigger the envelope', d: 'Patch the Gate output of KEYS (or SEQ-8) into ADSR Gate. Also patch KEYS V/Oct into VCO V/Oct so the keys set the pitch.', ok: has(patch, 'keys', ['gate'], 'adsr', 'gate') || has(patch, 'seq', ['gate'], 'adsr', 'gate') },
+    { t: 'Shape attack, sustain and release', d: 'Patch ADSR Env into VCA CV. The four ADSR knobs now shape how each note fades in, holds and fades out.', ok: has(patch, 'adsr', ['env'], 'vca', 'cv') },
+    {
+      t: 'Automate the treble', d: 'Drag a second cable from ADSR Env into the VCF Cut input, then turn up the small VCF Cut CV knob so the envelope sweeps the filter open with every note.',
+      ok: has(patch, 'adsr', ['env'], 'vcf', 'cutoff', c => (patch.modules.find(m => m.id === c.to.m)?.params.cv ?? 0) > 0.05),
+    },
+  ];
+  const done = steps.filter(s => s.ok).length;
+
+  return (
+    <div className="app">
+      <Defs />
+      <header className="top">
+        <h1 title="Noise Kitchen: a modular synth to experiment with"><Logo /></h1>
+        <div className="tools">
+          <InstrumentMenu name={name} onLoad={load} onAction={menuAction} />
+          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} />
+          <span className="tgroup">
+            <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
+            <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
+          </span>
+          <span className="tspacer" />
+          <ZoomControl zoom={zoom} zoomTo={zoomTo} />
+          <label className="op" title="Cable opacity">Cables<input type="range" min={0.2} max={1} step={0.05} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
+          <button className={'power sw' + (guideOpen ? ' on' : '')} aria-pressed={guideOpen} aria-controls="guide"
+            title={guideOpen ? 'Hide the patching guide' : 'Show the patching guide'} onClick={() => showGuide(!guideOpen)}>
+            <span className="swled" />Guide
+          </button>
+          <button className={'power' + (audioOn ? ' on' : audioOff ? ' off' : '')} aria-pressed={audioOn}
+            title={audioOn ? 'Switch all sound off' : audioOff ? 'Switch sound back on' : 'The browser is holding audio until you click: start it'}
+            onClick={() => engine.setOn(!audioOn)}>
+            <span className="swled" />{audioOn ? 'Audio on' : audioOff ? 'Audio off' : 'Start audio'}
+          </button>
+        </div>
+      </header>
+      <div className={'main' + (guideOpen ? '' : ' noguide')}>
+        <div className="scroller" ref={scroller}>
+          <div className={'zoombox' + (zoom !== 1 ? ' zoomed' : '')} ref={box}>
+          <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
+            style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}>
+            {patch.modules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null} moving={moving === m.id} />)}
+            <Cables rack={rack} jacks={jacks} cables={patch.cables} drag={drag} opacity={opacity}
+              onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
+              onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
+              onCableTap={(e, id) => { if (isDoubleTap('cable:' + id, e)) removeCable(id); }} />
+          </div>
+          </div>
+        </div>
+        {guideOpen && <aside className="guide" id="guide" aria-label="Patching guide">
+          <button className="close guide-close" aria-label="Hide guide" title="Hide the guide (the Guide button brings it back)" onClick={() => showGuide(false)}>×</button>
+          <h2>Patch a classic subtractive voice</h2>
+          <p className="lead">Play with your computer keyboard (A to ' , sharps on W E T Y U O P) or click the KEYS module, and turn knobs while notes ring.{patch.modules.some(m => m.type === 'seq') && ' Press Run on SEQ-8 to let it play by itself.'}</p>
+          <div className="meter" aria-label={`${done} of 5 steps patched`}><span style={{ width: `${done * 20}%` }} /></div>
+          <ol>
+            {steps.map((s, i) => (
+              <li key={i} className={s.ok ? 'ok' : ''}>
+                <b>{s.t}</b>
+                <span>{s.d}</span>
+              </li>
+            ))}
+          </ol>
+          <h3>Patching</h3>
+          <ul className="tips">
+            <li>Drag from an empty jack to another to patch a cable. Outputs sit on dark plates.</li>
+            <li>Drag a plugged jack to move that end of its newest cable to another jack; the other end stays put. Let go anywhere else, or press Esc, and the end snaps back to where it was.</li>
+            <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
+            <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
+            <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
+            <li>Drag a module by its name to move it in the rack.</li>
+            <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
+            <li>Undo with Ctrl+Z (up to 200 steps) and redo with Ctrl+Y, or use the buttons. A whole knob turn or cable move is one step.</li>
+          </ul>
+        </aside>}
+      </div>
+      {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
+      {libOpen && <Library ctx={engine.ctx} name={name} patch={patch} onLoad={load} onSaved={rename} onClose={closeLib} />}
+      <Tooltip />
+      {msg && <div className="toast" role="status">{msg}</div>}
+    </div>
+  );
+}

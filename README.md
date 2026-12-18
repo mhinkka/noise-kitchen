@@ -1,2 +1,126 @@
-# noise-kitchen
+# Noise Kitchen
+
 Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables to build your own instruments. Play with your keyboard, MIDI or microphone, start from 80+ presets, and learn by experimenting: change one thing, listen, repeat. Nothing can break.
+
+> Plug things in. Listen. Change something. Repeat.
+
+## Features
+
+- **37 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
+- **88 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **Built-in help** for every module, knob and jack, plus a step-by-step patching guide.
+- **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
+- **Up to four voices** from KEYS and MIDI-CV, with Mono and Poly modes.
+- **Record** the output as an MP3 file.
+- **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
+- **Undo and redo**, up to 200 steps.
+- **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
+- **Ships as a single HTML file**, with no server and no install.
+
+## Getting started
+
+You need [Node.js](https://nodejs.org/) 18 or later.
+
+```sh
+npm install
+npm run dev      # development server with hot reload, usually at http://localhost:5173
+npm run build    # type-checks, then builds dist/index.html
+```
+
+`npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined. Open it from any https web server, or from `localhost` during development.
+
+To preview the built file locally:
+
+```sh
+npx vite preview --port 4174
+```
+
+## Using Noise Kitchen
+
+1. Choose an instrument from the menu at the top left. *Getting started → First notes* is a good first stop.
+2. Play with the keys **A** to **'** on your computer keyboard. **W E T Y U O P** are the sharps, and **Z** / **X** shift the octave.
+3. Turn a knob, or move one cable, and listen to what changes.
+4. Hover over any knob or jack to read what it does. The **?** on each module opens its full help, on touch screens too.
+
+### Patching
+
+| Action | Mouse | Touch screen |
+|---|---|---|
+| Add a cable | Drag from a jack to another jack | Drag from a jack to another jack |
+| Move a cable end | Drag a plugged jack | Drag a plugged jack |
+| Add another cable to a plugged jack | Ctrl / ⌘ + drag | Hold for half a second until the jack pulses, then drag |
+| Remove a cable | Right-click the jack, or double-click the cable | Double-tap the jack or the cable |
+| Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
+| Reset a knob | Double-click | – |
+| Move a module | Drag its name | Drag its name |
+| Zoom the rack | Ctrl / ⌘ + mouse wheel, or the − / + buttons | Two-finger pinch |
+| Undo / redo | Ctrl+Z / Ctrl+Y | Toolbar buttons |
+
+### Voltage conventions
+
+The modules share the voltage conventions of hardware modular synths:
+
+- **Pitch:** 1 V per octave (V/Oct).
+- **Gates and triggers:** 10 V.
+- **Audio:** ±5 V is full scale at the AUDIO output.
+- **VCA CV:** 10 V is unity gain.
+
+## Modules
+
+| Group | Modules |
+|---|---|
+| Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) |
+| Timing and sequencing | **CLOCK** master clock · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer |
+| Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
+| Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
+| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **LOGIC** logic and comparator · **COIN** Bernoulli gate |
+| Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
+| Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain |
+| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **PLATE** plate reverb |
+| Output and display | **SCOPE** oscilloscope · **AUDIO** audio output and MP3 recorder |
+
+## Browser support
+
+Noise Kitchen runs in current versions of Chrome, Edge, Firefox and Safari, on desktop and tablet.
+
+- **MIDI keyboards** need Web MIDI, which Chrome, Edge and Firefox support and Safari does not.
+- **The microphone (INPUT)** needs a secure page (https or `localhost`). It may not work when the app is embedded in a frame on another site; open it in its own tab instead. Use headphones, or the speakers will feed back into the microphone.
+- **Sound starts after your first click or key press,** because browsers don't allow pages to play audio on their own.
+- **Instruments and settings are saved in the browser** (localStorage) for each web address. Export instruments to move them to another browser or address.
+
+## Project structure
+
+```
+src/
+  App.tsx           The rack, toolbar, cables, patching and zoom
+  presets.ts        Preset instruments and their descriptions
+  styles.css        All styles
+  core/             Types, parameter helpers and the patch format
+  audio/            The audio engine, module base classes and DSP code
+    Engine.ts         Creates modules and connects cables (Web Audio)
+    AudioModule.ts    Base class: jacks, gates, parameters and scheduling
+    DspModule.ts      Base class for modules with sample-level DSP (AudioWorklet)
+    *Dsp.ts           DSP for individual modules
+  modules/          One file per module: definition, help text, audio class and panel
+  ui/               Controls, menus, help, MIDI input, undo history and zoom
+```
+
+### Adding a module
+
+1. Create `src/modules/<name>.tsx` that exports a `ModuleSpec`:
+   - `def`: name, width in HP, colour, parameters and jacks.
+   - `doc`: help text for the module, its parameters and jacks.
+   - `audio`: a class extending `AudioModule`, or `DspModule` for sample-level processing.
+   - `Panel`: a React component.
+2. Add its type to the `ModType` union in `src/core/types.ts`.
+3. Register it in `MODULES` in `src/modules/index.ts`. The order there is the order in the *Add module* menu.
+
+Notes for module authors:
+
+- A `Dsp` class is turned into source text and loaded into an AudioWorklet, so it must be self-contained: keep constants inside the class, not at module level.
+- Panels must fit within 380 px of height and leave at least 14 px below the lowest jack.
+
+## Built with
+
+[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding.

@@ -1,0 +1,234 @@
+// Base class for the audio side of every module.
+import type { ModuleState } from '../core/types';
+
+/** Called when a gate goes high (on) or low, at audio-clock time t. */
+export type GateHandler = (on: boolean, t: number) => void;
+
+/** What a module needs from the engine that hosts it. */
+export interface AudioHost {
+  readonly ctx: AudioContext;
+  /** Where audible output goes: the master limiter. */
+  readonly speakers: AudioNode;
+  /** A silent destination that keeps analysers running without being heard. */
+  readonly silentSink: AudioNode;
+  /** Starts audio if the browser has it suspended. */
+  resume(): void;
+  /** Sends a gate edge from one module's output to every input patched to it. */
+  emitGate(moduleId: string, port: string, on: boolean, t: number): void;
+}
+
+/** Standard smoothing time for parameter changes, in seconds. */
+const SMOOTH = 0.012;
+/** A voltage on a gate input opens the gate at GATE_ON volts or more and closes it at GATE_OFF or less. */
+const GATE_ON = 1, GATE_OFF = 0.1;
+/** Samples kept for reading gate voltages: more than the time between two scans. */
+const GATE_SCAN_SIZE = 4096;
+/** The source name used in receiveGate() for edges read from voltage. */
+const VOLTAGE = 'voltage';
+
+/** Reads the voltage arriving on a gate input as a gate, like a Schmitt trigger. */
+interface GateReader { analyser: AnalyserNode; high: boolean }
+
+/**
+ * A module's audio graph. Subclasses build their nodes in the constructor with the protected
+ * helpers, declare ports with input(), output() and gateInput(), and react to knobs in onParam().
+ * The engine talks to every module only through the public methods here.
+ */
+export abstract class AudioModule {
+  /** Current knob values, updated before onParam() is called. */
+  protected readonly params: Record<string, number>;
+  private readonly inputs = new Map<string, GainNode>();
+  private readonly outputs = new Map<string, AudioNode>();
+  private readonly gateHandlers = new Map<string, GateHandler>();
+  private readonly gateReaders = new Map<string, GateReader>();
+  private readonly gateOutputs = new Set<string>();
+  private readonly gateScanBuf = new Float32Array(GATE_SCAN_SIZE);
+  private lastGateScan = -1;
+  /** Per gate input, the sources (cables, or the panel) whose gate is currently high. */
+  private readonly gatesHigh = new Map<string, Set<string>>();
+  private readonly patched = new Set<string>();
+  private readonly patchedOut = new Set<string>();
+  private readonly nodes: AudioNode[] = [];
+
+  /** Creates the module. host is the engine; params are its starting knob values. */
+  constructor(protected readonly host: AudioHost, readonly id: string, params: Record<string, number>) {
+    this.params = { ...params };
+  }
+
+  // ── Engine interface ────────────────────────────────────────────
+
+  /** Applies every starting parameter. The engine calls it once, right after construction. */
+  init() {
+    for (const [k, v] of Object.entries(this.params)) this.onParam(k, v);
+  }
+
+  /** Brings the module in line with its state in the patch, applying only parameters that changed. */
+  update(state: ModuleState) {
+    for (const [k, v] of Object.entries(state.params)) {
+      if (this.params[k] === v) continue;
+      this.params[k] = v;
+      this.onParam(k, v);
+    }
+  }
+
+  /** The node that feeds an input port, or undefined if there is no such port. */
+  inputNode(port: string): AudioNode | undefined { return this.inputs.get(port); }
+
+  /** The node behind an output port, or undefined if there is no such port. */
+  outputNode(port: string): AudioNode | undefined { return this.outputs.get(port); }
+
+  /** Tells the module whether at least one cable is plugged into an input port. */
+  setPatched(port: string, on: boolean) {
+    if (on === this.patched.has(port)) return;
+    if (on) this.patched.add(port); else this.patched.delete(port);
+    this.onPatched(port, on);
+  }
+
+  /** Whether at least one cable is plugged into the input port. */
+  isPatched(port: string) { return this.patched.has(port); }
+
+  /** Tells the module whether at least one cable is plugged into an output port. */
+  setOutputPatched(port: string, on: boolean) {
+    if (on === this.patchedOut.has(port)) return;
+    if (on) this.patchedOut.add(port); else this.patchedOut.delete(port);
+    this.onOutputPatched(port, on);
+  }
+
+  /** Whether at least one cable is plugged into the output port. */
+  isOutputPatched(port: string) { return this.patchedOut.has(port); }
+
+  /**
+   * Delivers a gate edge from one source (a cable id, or any name for a panel button) to a gate input.
+   * With several sources the input acts as their OR: every rising edge (re)triggers, and the gate
+   * falls only when no source is high any more. Ignored for ports without a gate handler.
+   */
+  receiveGate(port: string, on: boolean, t: number, source = 'panel') {
+    const handler = this.gateHandlers.get(port);
+    if (!handler) return;
+    let high = this.gatesHigh.get(port);
+    if (!high) this.gatesHigh.set(port, (high = new Set()));
+    if (on) { high.add(source); handler(true, t); return; }
+    if (!high.delete(source) || high.size > 0) return;
+    handler(false, t);
+  }
+
+  /** Whether an input port is a gate input. */
+  isGateInput(port: string) { return this.gateHandlers.has(port); }
+
+  /** Whether an output port is a gate output, whose edges reach gate inputs as events. */
+  isGateOutput(port: string) { return this.gateOutputs.has(port); }
+
+  /**
+   * Turns the voltage arriving on each gate input into gate edges: high at 1 V or more, low again at
+   * 0.1 V or less. Edges are dated to the sample where they happened, so they land up to one scan late.
+   * The engine calls it about every 25 ms, before tick().
+   */
+  scanGates(now: number) {
+    const sr = this.ctx.sampleRate;
+    const fresh = this.lastGateScan < 0 ? 0 : Math.min(GATE_SCAN_SIZE, Math.round((now - this.lastGateScan) * sr));
+    this.lastGateScan = now;
+    for (const [port, r] of this.gateReaders) {
+      if (!this.patched.has(port) && !r.high) continue;
+      r.analyser.getFloatTimeDomainData(this.gateScanBuf);
+      for (let i = GATE_SCAN_SIZE - fresh; i < GATE_SCAN_SIZE; i++) {
+        const v = this.gateScanBuf[i];
+        if (r.high ? v > GATE_OFF : v < GATE_ON) continue;
+        r.high = !r.high;
+        this.receiveGate(port, r.high, now - (GATE_SCAN_SIZE - 1 - i) / sr, VOLTAGE);
+      }
+    }
+  }
+
+  /** Called about every 25 ms with the audio clock time, for modules that schedule ahead. */
+  tick(_now: number) { /* most modules need no clock */ }
+
+  /** Stops and disconnects every node the module created. */
+  destroy() {
+    for (const n of this.nodes) {
+      try { n.disconnect(); } catch { /* already gone */ }
+      if (n instanceof AudioScheduledSourceNode) try { n.stop(); } catch { /* not started */ }
+    }
+  }
+
+  // ── Hooks for subclasses ────────────────────────────────────────
+
+  /** Reacts to a changed parameter. params already holds the new value. */
+  protected onParam(_key: string, _value: number) { /* no parameters by default */ }
+
+  /** Reacts to an input port gaining its first cable or losing its last one. */
+  protected onPatched(_port: string, _on: boolean) { /* nothing by default */ }
+
+  /** Reacts to an output port gaining its first cable or losing its last one. */
+  protected onOutputPatched(_port: string, _on: boolean) { /* nothing by default */ }
+
+  // ── Building blocks for subclasses ──────────────────────────────
+
+  /** The audio context. */
+  protected get ctx() { return this.host.ctx; }
+
+  /** Registers a node so destroy() cleans it up, starting source nodes unless start is false. Returns the node. */
+  protected own<T extends AudioNode>(node: T, start = true): T {
+    this.nodes.push(node);
+    if (start && node instanceof AudioScheduledSourceNode) node.start();
+    return node;
+  }
+
+  /** Forgets a node destroy() would clean up, once the module has stopped using it. */
+  protected disown(node: AudioNode) {
+    const i = this.nodes.indexOf(node);
+    if (i >= 0) this.nodes.splice(i, 1);
+  }
+
+  /** A new owned gain node. */
+  protected gain(gain = 1) { return this.own(new GainNode(this.ctx, { gain })); }
+
+  /** A new owned, running constant source: a settable DC voltage. */
+  protected constant(offset = 0) { return this.own(new ConstantSourceNode(this.ctx, { offset })); }
+
+  /** A new owned analyser fed by source, kept running through the silent sink. */
+  protected analyser(source: AudioNode, fftSize: number, outputIndex = 0) {
+    const a = this.own(new AnalyserNode(this.ctx, { fftSize }));
+    source.connect(a, outputIndex);
+    a.connect(this.host.silentSink);
+    return a;
+  }
+
+  /** Declares an input port and returns the unity-gain node that cables connect to. */
+  protected input(port: string) {
+    const g = this.gain(1);
+    this.inputs.set(port, g);
+    return g;
+  }
+
+  /** Declares an output port backed by node, and returns the node. */
+  protected output<T extends AudioNode>(port: string, node: T): T {
+    this.outputs.set(port, node);
+    return node;
+  }
+
+  /**
+   * Declares a gate input. Edges from patched gate outputs, and edges read from the voltage of any
+   * other cable (see scanGates), go to handler.
+   */
+  protected gateInput(port: string, handler: GateHandler) {
+    this.gateReaders.set(port, { analyser: this.analyser(this.input(port), GATE_SCAN_SIZE), high: false });
+    this.gateHandlers.set(port, handler);
+  }
+
+  /** Declares a gate output: a constant source switched between 0 and 10 V by sendGate(). */
+  protected gateOutput(port: string) {
+    this.gateOutputs.add(port);
+    return this.output(port, this.constant(0));
+  }
+
+  /** Raises or lowers a gate output at time t and tells every patched gate input. */
+  protected sendGate(port: string, on: boolean, t: number) {
+    (this.outputs.get(port) as ConstantSourceNode).offset.setValueAtTime(on ? 10 : 0, t);
+    this.host.emitGate(this.id, port, on, t);
+  }
+
+  /** Glides an audio parameter to a new value without clicks. */
+  protected smooth(p: AudioParam, value: number, time = SMOOTH) {
+    p.setTargetAtTime(value, this.ctx.currentTime, time);
+  }
+}
