@@ -41,18 +41,18 @@ function VcaPanel() {
 const vca: ModuleSpec = {
   def: {
     type: 'vca', name: 'VCA', full: 'Amplifier', hp: 6, color: '#3fb950',
-    params: [param('level', 'Level', 0, 1, 1)],
+    params: [param('level', 'Level', 0, 2, 1)],
     inputs: [port('in', 'In'), port('cv', 'CV', 'cv')],
     outputs: [port('out', 'Out')],
   },
   doc: {
-    about: 'A voltage-controlled amplifier: a volume control that a voltage can turn. With nothing in CV it simply passes the signal at the Level setting. With a CV patched, the sound is silent until the control voltage opens it.',
+    about: 'A voltage-controlled amplifier: a volume control that a voltage can turn. With nothing in CV it simply passes the signal at the Level setting. With a CV patched, the sound is silent until the control voltage opens it. Level goes up to 200%, so it can also make a quiet signal louder.',
     params: {
-      level: 'Overall gain. With CV patched, it scales how far the CV opens the amplifier.',
+      level: 'Overall gain, 0 to 200%. 100% passes the signal unchanged; above that it is boosted, up to twice as loud (+6 dB), which can clip at the AUDIO output. With CV patched, it scales how far the CV opens the amplifier.',
     },
     inputs: {
       in: 'The audio to control, usually the VCF LPF output.',
-      cv: 'Control voltage: 0 V is silent and 10 V is full Level. Patch ADSR Env here so notes start and stop.',
+      cv: 'Control voltage: 0 V is silent and 10 V gives the Level setting. Patch ADSR Env here so notes start and stop.',
     },
     outputs: {
       out: 'The amplified audio. Patch it into AUDIO L, a DELAY, or a MIX.',
@@ -61,7 +61,10 @@ const vca: ModuleSpec = {
       'Patch VCF LPF into In and Out into AUDIO L.',
       'Patch ADSR Env into CV. Without it, the oscillator drones continuously.',
     ],
-    tips: ['Patch an LFO into CV instead of an envelope for tremolo.'],
+    tips: [
+      'Patch an LFO into CV instead of an envelope for tremolo.',
+      'Turn Level above 100% to bring up a quiet source such as INPUT, or to drive FOLD or a filter harder.',
+    ],
   },
   audio: VcaAudio,
   Panel: VcaPanel,

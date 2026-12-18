@@ -526,12 +526,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       <header className="top">
         <h1 title="Noise Kitchen: a modular synth to experiment with"><Logo /></h1>
         <div className="tools">
-          <InstrumentMenu name={name} onLoad={load} onAction={menuAction} />
-          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} />
           <span className="tgroup">
             <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
+          <InstrumentMenu name={name} onLoad={load} onAction={menuAction} />
+          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} />
           <span className="tspacer" />
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
           <label className="op" title="Cable opacity">Cables<input type="range" min={0.2} max={1} step={0.05} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
