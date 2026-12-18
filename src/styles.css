@@ -21,8 +21,8 @@ button,select,input{font:inherit;color:inherit}
 .pm-list{top:calc(100% + 4px);left:0}
 .pm-sub{top:-5px;left:calc(100% + 2px);max-height:70vh;overflow-y:auto}
 .pm-cat{position:relative}
-.tools .pm-list button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 10px;border:0;border-radius:5px;background:none;text-align:left;white-space:nowrap}
-.tools .pm-list button:hover,.tools .pm-list button:focus-visible,.pm-cat.open>button{background:#34363c}
+.tools :is(.pm-list,.pm-sub) button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 10px;border:0;border-radius:5px;background:none;text-align:left;white-space:nowrap}
+.tools :is(.pm-list,.pm-sub) button:hover,.tools :is(.pm-list,.pm-sub) button:focus-visible,.pm-cat.open>button{background:#34363c}
 .pm-cat>button>span:first-child{flex:1}
 .pm-n{color:#8a8d96;font-size:12px}
 .pm-arrow{color:#8a8d96}
@@ -228,10 +228,10 @@ button,select,input{font:inherit;color:inherit}
 .inst{display:flex;align-items:center;gap:6px}
 .inst .inst-name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffd27a;font-weight:600}
 .pm-caret{color:#8a8d96}
-.tools .pm-list button.cur{color:#ffd27a;font-weight:600}
+.tools :is(.pm-list,.pm-sub) button.cur{color:#ffd27a;font-weight:600}
 /* A menu without sub-menus may scroll; one with flyouts must not, or it would clip them */
 .pm-list:not(:has(.pm-cat)){max-height:calc(100vh - 70px);overflow-y:auto}
-.tools .pm-list li>button>span:first-child{flex:1}
+.tools :is(.pm-list,.pm-sub) li>button>span:first-child{flex:1}
 .pm-mod{display:inline-block;min-width:72px;color:#ffd27a;font-weight:700}
 .overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:#000a}
 .lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:#1c1d20;border:1px solid #34353a;border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}

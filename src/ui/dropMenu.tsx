@@ -1,6 +1,9 @@
 // A toolbar dropdown menu: a button opening a list of items, where an item can open a sub-menu, and
 // sub-menus can hold further sub-menus. Sub-menus are flyouts beside their entry (or inline on a
 // narrow screen). Used by the Instrument and Add module menus.
+//
+// Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
+// scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
 import { useEffect, useRef, useState } from 'react';
 
 /** An entry that does something when chosen. */
@@ -82,6 +85,8 @@ export function DropMenu({ button, buttonClass, title, label, entries }: {
   const isOpen = (depth: number, key: string) => path[depth]?.key === key;
 
   const choose = (it: MenuItem) => { close(); it.onSelect(); };
+  // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
+  const narrow = open && window.matchMedia(NARROW).matches;
   const item = (it: MenuItem) => (
     <button role="menuitem" title={it.title} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
       <span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}
@@ -100,13 +105,7 @@ export function DropMenu({ button, buttonClass, title, label, entries }: {
         }}>
         <span>{e.label}</span><span className="pm-n">{e.items.length}</span><span className="pm-arrow">▸</span>
       </button>
-      {isOpen(depth, e.key) && (
-        <ul className="pm-sub" role="menu" aria-label={e.label}
-          style={window.matchMedia(NARROW).matches ? undefined : flyoutStyle(path[depth].rect, e.items.length)}>
-          {e.items.length === 0 && e.empty && <li role="none" className="pm-empty">{e.empty}</li>}
-          {entriesOf(e.items, depth + 1)}
-        </ul>
-      )}
+      {narrow && isOpen(depth, e.key) && subList(e, depth)}
     </li>
   ) : (
     <li key={e.key} role="none" className={e.sep ? 'pm-sep' : undefined}
@@ -115,6 +114,29 @@ export function DropMenu({ button, buttonClass, title, label, entries }: {
     </li>
   ));
 
+  /** The list of sub-menu e, opened from level depth: inline, or as a flyout beside its entry. */
+  function subList(e: MenuSub, depth: number) {
+    return (
+      <ul key={'fly-' + depth} className="pm-sub" role="menu" aria-label={e.label}
+        style={narrow ? undefined : flyoutStyle(path[depth].rect, e.items.length)}>
+        {e.items.length === 0 && e.empty && <li role="none" className="pm-empty">{e.empty}</li>}
+        {entriesOf(e.items, depth + 1)}
+      </ul>
+    );
+  }
+
+  /** The open flyouts, one per level of path, each found among the entries of the level before. */
+  const flyouts: React.ReactNode[] = [];
+  if (list && !narrow) {
+    let items: MenuEntry[] = list;
+    for (let d = 0; d < path.length; d++) {
+      const sub = items.find((e): e is MenuSub => e.kind === 'sub' && e.key === path[d].key);
+      if (!sub) break;
+      flyouts.push(subList(sub, d));
+      items = sub.items;
+    }
+  }
+
   return (
     <div className="pmenu" ref={root}>
       <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} title={title}
@@ -122,6 +144,7 @@ export function DropMenu({ button, buttonClass, title, label, entries }: {
         {button}<span className="pm-caret">▾</span>
       </button>
       {list && <ul className="pm-list" role="menu" aria-label={label}>{entriesOf(list, 0)}</ul>}
+      {flyouts}
     </div>
   );
 }
