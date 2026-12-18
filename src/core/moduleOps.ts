@@ -46,6 +46,17 @@ export function assignMidi(p: Patch, mid: string, param: string, map: MidiMap): 
   };
 }
 
+/** Takes MIDI controller `map` away from every knob it plays. */
+export function clearMidiCc(p: Patch, map: MidiMap): Patch {
+  return {
+    ...p,
+    modules: p.modules.map(m => {
+      const kept = Object.entries(m.midi ?? {}).filter(([, x]) => !(x.cc === map.cc && x.ch === map.ch));
+      return kept.length === Object.keys(m.midi ?? {}).length ? m : withMidi(m, Object.fromEntries(kept));
+    }),
+  };
+}
+
 /** Removes the MIDI mapping of knob `param` of module `mid`. */
 export function removeMidi(p: Patch, mid: string, param: string): Patch {
   return {

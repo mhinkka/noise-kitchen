@@ -27,7 +27,8 @@ export const MAX_KNOBS = 12, MAX_PORTS = 16;
 /** Longest sub-patch name. */
 export const MAX_NAME = 12;
 
-const isSub = (m: ModuleState): m is ModuleState & { sub: SubPatch } => m.type === 'sub' && !!m.sub;
+/** Whether a module is a sub-patch holding modules. */
+export const isSub = (m: ModuleState): m is ModuleState & { sub: SubPatch } => m.type === 'sub' && !!m.sub;
 
 // ---------------------------------------------------------------------------------------------------
 // Definitions: a sub-patch's knobs and jacks differ from one to the next, so its definition is made
@@ -299,7 +300,7 @@ export function ungroup(p: Patch, id: string, newId: (type: string) => string): 
  * the inner module; newly shown knobs start from the inner module's value, so nothing jumps.
  */
 export function editSub(p: Patch, id: string, change: { name: string; ins: SubPort[]; outs: SubPort[]; knobs: SubKnob[] }): Patch {
-  return {
+  return pruneSub({
     ...p,
     modules: p.modules.map(m => {
       if (m.id !== id || !isSub(m)) return m;
@@ -316,7 +317,7 @@ export function editSub(p: Patch, id: string, change: { name: string; ins: SubPo
       };
       return { ...m, params, sub };
     }),
-  };
+  }, id);
 }
 
 /** Every knob of every module inside, as candidates to show on the sub-patch, with default labels. */
@@ -334,7 +335,7 @@ export function sanitizeSub(x: unknown, sanitizePatch: (x: unknown) => Patch | n
   const s = x as SubPatch;
   if (!s || typeof s !== 'object') return undefined;
   const patch = sanitizePatch(s.patch);
-  if (!patch || !patch.modules.length) return undefined;
+  if (!patch) return undefined;
   const sub: SubPatch = { name: String(s.name ?? 'SUB').slice(0, MAX_NAME), patch, ins: [], outs: [], knobs: [] };
   const okEnd = (e: End, out: boolean) => !!e && typeof e.m === 'string' && typeof e.p === 'string' && !!innerPort(sub, e, out);
   const ports = (xs: unknown, out: boolean) => (Array.isArray(xs) ? xs : []).slice(0, MAX_PORTS)
@@ -346,4 +347,35 @@ export function sanitizeSub(x: unknown, sanitizePatch: (x: unknown) => Patch | n
     .filter(k => k && typeof k.id === 'string' && innerParam(sub, k.m, k.p))
     .map(k => ({ id: k.id, label: String(k.label ?? '').slice(0, 24), m: k.m, p: k.p }));
   return sub;
+}
+
+/**
+ * Keeps sub-patch id of patch p consistent with what is inside it: jacks lose inner jacks that are gone
+ * (and go when none is left, with the cables plugged into them), knobs go when their inner knob is gone.
+ */
+export function pruneSub(p: Patch, id: string): Patch {
+  const m = p.modules.find(x => x.id === id);
+  if (!m || !isSub(m)) return p;
+  const s = m.sub;
+  const keep = (xs: SubPort[], out: boolean) => xs
+    .map(x => ({ ...x, ends: x.ends.filter(e => innerPort(s, e, out)) }))
+    .filter(x => x.ends.length);
+  const ins = keep(s.ins, false), outs = keep(s.outs, true);
+  const knobs = s.knobs.filter(k => innerParam(s, k.m, k.p));
+  const same = JSON.stringify([ins, outs, knobs]) === JSON.stringify([s.ins, s.outs, s.knobs]);
+  const inIds = new Set(ins.map(x => x.id)), outIds = new Set(outs.map(x => x.id));
+  const cables = p.cables.filter(c => (c.to.m !== id || inIds.has(c.to.p)) && (c.from.m !== id || outIds.has(c.from.p)));
+  if (same && cables.length === p.cables.length) return p;
+  const kept = new Set(knobs.map(k => k.id));
+  const sub: SubPatch = same ? s : { ...s, ins, outs, knobs };
+  return {
+    cables,
+    modules: p.modules.map(x => (x === m ? { ...m, sub, params: Object.fromEntries(Object.entries(m.params).filter(([k]) => kept.has(k))) } : x)),
+  };
+}
+
+/** Every jack inside a sub-patch, to offer as a new jack for it: module name, jack label and where it is. */
+export function jackChoices(s: SubPatch, out: boolean): { e: End; label: string; module: string }[] {
+  return s.patch.modules.flatMap(im => (out ? defOf(im).outputs : defOf(im).inputs)
+    .map(pd => ({ e: { m: im.id, p: pd.id }, label: pd.label, module: defOf(im).name })));
 }

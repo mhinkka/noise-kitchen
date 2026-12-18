@@ -246,14 +246,16 @@ export function T({ p, labels, className = 'tg', onToggle }: {
 
 /** Patch jack for port p; out marks an output. Outputs sit on the dark plate, as on Eurorack panels. */
 export function J({ p, out }: { p: string; out?: boolean }) {
-  const { mod, spec: { def, doc }, a, dragDir } = usePanel();
+  const { mod, spec: { def, doc }, a, dragDir, ports } = usePanel();
   const pd = (out ? def.outputs : def.inputs).find(x => x.id === p);
+  // Inside a sub-patch, the jacks that are the sub-patch's own get a ring and say so
+  const own = ports?.[`${p}:${out ? 'o' : 'i'}`];
   if (!pd) throw new Error(`${def.name} has no ${out ? 'output' : 'input'} "${p}"`);
   const dir = out ? 'o' : 'i';
   const side = out ? 'output' : 'input';
   const hot = dragDir !== null && dragDir !== dir;
   return (
-    <div className={'jack' + (hot ? ' hot' : '')}>
+    <div className={'jack' + (hot ? ' hot' : '') + (own !== undefined ? ' own' : '')}>
       <span>{pd.label}</span>
       <div
         ref={el => a.reg(`${mod.id}:${p}:${dir}`, el)}
@@ -263,7 +265,7 @@ export function J({ p, out }: { p: string; out?: boolean }) {
         data-p={p}
         data-dir={dir}
         aria-label={`${def.name} ${pd.label} ${side}`}
-        data-tip={(out ? doc.outputs : doc.inputs)[p]}
+        data-tip={(own !== undefined ? `This is the sub-patch's ${side} “${own}”: cables plugged into “${own}” outside ${out ? 'carry' : 'arrive at'} this jack. ` : '') + ((out ? doc.outputs : doc.inputs)[p] ?? '')}
         data-tip-title={`${def.name} ${pd.label} ${side} · ${KIND[pd.kind]}`}
         onPointerDown={e => a.jackDown(e, mod.id, p, !!out)}
         onContextMenu={e => { e.preventDefault(); a.unplugJack(mod.id, p, !!out); }}

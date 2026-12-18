@@ -38,10 +38,18 @@ export interface Actions {
   midiLearn(mid: string, param: string): void;
   /** Removes a knob's MIDI mapping. */
   midiUnmap(mid: string, param: string): void;
+  /** The id the audio engine knows a module by: inside a sub-patch, prefixed with the sub-patches around it. */
+  engineId(mid: string): string;
+  /** Shows the inside of a sub-patch in the rack. */
+  openSub(mid: string): void;
 }
 
 /** Context of one module panel. dragDir: the kind of jack a cable being dragged needs, if any; learn: the knob waiting for a MIDI control. */
-export interface PanelCtx { mod: ModuleState; spec: ModuleSpec; a: Actions; dragDir: 'i' | 'o' | null; learn: string | null }
+export interface PanelCtx {
+  mod: ModuleState; spec: ModuleSpec; a: Actions; dragDir: 'i' | 'o' | null; learn: string | null;
+  /** Inside a sub-patch: this module's jacks that are the sub-patch's own, keyed "port:i" or "port:o", with their labels. */
+  ports?: Record<string, string>;
+}
 
 /** Provides PanelCtx to the controls of one module panel. */
 export const PanelContext = createContext<PanelCtx | null>(null);
@@ -56,5 +64,5 @@ export function usePanel(): PanelCtx {
 /** A getter for the running audio module of the panel being rendered, cast to its class. */
 export function useAudio<T extends AudioModule>(): () => T | undefined {
   const { mod, a } = usePanel();
-  return () => a.engine.get<T>(mod.id);
+  return () => a.engine.get<T>(a.engineId(mod.id));
 }

@@ -537,10 +537,11 @@ button,select,input{font:inherit;color:inherit}
 .pm-search:focus{outline:none;border-color:#3d8bfd}
 
 /* Sub-patch panel and its Edit dialog */
-.sub-count { margin: 2px 0 4px; font-size: 10px; text-align: center; opacity: .65; }
+.sub-open { display: block; margin: 2px auto 4px; padding: 2px 10px; border-radius: 10px; border: 1px solid #0003; background: #0000000d; color: inherit; font-size: 10px; cursor: pointer; }
+.sub-open:hover { background: #0000001f; }
 .sub-hint { margin: 8px 6px; font-size: 11px; line-height: 1.35; text-align: center; opacity: .7; }
 .sub-ports { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
-.sub-ports li { display: grid; grid-template-columns: 9em 1fr; gap: 8px; align-items: center; font-size: 12px; }
+.sub-ports li { display: grid; grid-template-columns: 9em 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
 .sub-ports li span { opacity: .7; }
 .sub-n { font-weight: normal; font-size: 12px; opacity: .65; margin-left: 6px; }
 .sub-mod { border: 1px solid #ffffff22; border-radius: 6px; margin: 0 0 8px; padding: 4px 8px 6px; }
@@ -549,3 +550,19 @@ button,select,input{font:inherit;color:inherit}
 .sub-knob label { display: flex; gap: 6px; align-items: center; }
 .sub-knob input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #ffb02e; }
 .sub-knob input:not([type=checkbox]), .sub-ports input { min-height: 32px; padding: 4px 8px; font-size: 14px; }
+
+.sub-del { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #3a3b40; background: transparent; color: inherit; cursor: pointer; }
+.sub-del:hover { background: #ff4d4d33; }
+.sub-add { margin: 2px 0 10px; min-height: 30px; border-radius: 6px; border: 1px dashed #4a4b52; background: #141416; color: inherit; font-size: 13px; padding: 0 8px; }
+
+/* The bar above the rack inside a sub-patch, and the sub-patch's own jacks there */
+.subnav { position: sticky; top: 0; left: 0; z-index: 30; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 6px 10px; background: #2a2618f2; border-bottom: 2px solid #d9b44a; color: #f3e7c0; font-size: 13px; }
+.subnav ol { display: flex; list-style: none; margin: 0; padding: 0; gap: 4px; align-items: center; }
+.subnav li + li::before { content: '›'; margin: 0 4px 0 0; opacity: .6; }
+.subnav ol button { background: none; border: 0; color: #ffd76a; cursor: pointer; padding: 2px 4px; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.subnav b { font-weight: 700; letter-spacing: .03em; }
+.subnav-up, .subnav-edit { border: 1px solid #d9b44a88; background: #00000033; color: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; font: inherit; }
+.subnav-up:hover, .subnav-edit:hover { background: #d9b44a33; }
+.subnav-hint { flex: 1; min-width: 12em; opacity: .7; font-size: 12px; }
+.jack.own .jk { border-radius: 50%; box-shadow: 0 0 0 3px #d9b44a, 0 0 8px 2px #d9b44a99; }

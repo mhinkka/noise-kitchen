@@ -13,11 +13,14 @@ class SubAudio extends AudioModule {}
 
 /** The chosen knobs, then the inputs, then the outputs on a dark plate. */
 function SubPanel() {
-  const { mod, spec: { def } } = usePanel();
+  const { mod, a, spec: { def } } = usePanel();
   const cols = mod.sub ? subLayout(mod.sub).cols : 3;
   const count = mod.sub?.patch.modules.length ?? 0;
   return <>
-    <p className="sub-count">{count} module{count === 1 ? '' : 's'} inside</p>
+    <button className="sub-open" onClick={() => a.openSub(mod.id)} data-tip-title={`Open ${def.name}`}
+      data-tip="Shows the modules inside in the rack, to change them there. Double-clicking the name does the same; Esc or the bar at the top comes back out.">
+      {count} module{count === 1 ? '' : 's'} inside <span aria-hidden="true">▸</span>
+    </button>
     {def.params.length > 0
       ? <Knobs cols={cols}>{def.params.map(p => <K key={p.id} p={p.id} size="sm" />)}</Knobs>
       : <p className="sub-hint">No knobs shown. Edit in its menu picks them.</p>}
@@ -38,8 +41,9 @@ const sub: ModuleSpec = {
     usage: [
       'Select the modules to wrap (drag a rectangle across them, or Shift-click their names), then press Ctrl+G or choose Make sub-patch in the module menu.',
       'Cables that crossed into the selection become its input jacks, and cables leaving it become its output jacks, so the sound does not change.',
-      'Choose Edit sub-patch in its menu to name it, rename its jacks and pick which knobs inside to show on its panel.',
-      'Ungroup (Ctrl+Shift+G) unpacks it back into the rack, to change what is inside. Group it again afterwards.',
+      'Open it (double-click its name, or the “modules inside” button) to see and change the modules inside, right in the rack. The bar at the top, or Esc, takes you back out.',
+      'Choose Jacks and knobs in its menu to name it, rename, add or remove its jacks, and pick which knobs inside to show on its panel.',
+      'Ungroup (Ctrl+Shift+G) unpacks it back into the rack for good.',
       'Save to My sub-patches keeps it in this browser; it then appears in the Add module menu, ready to add again.',
     ],
     tips: ['A sub-patch can hold other sub-patches.', 'Bypassing a sub-patch bypasses everything inside it.'],
