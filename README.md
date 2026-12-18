@@ -20,6 +20,8 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
 - **Sub-patches**: select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel. **Open** one (double-click its name) to see and edit the modules inside right in the rack, with a bar at the top to step back out (or Esc); its own jacks are ringed there. Its Jacks and knobs dialog adds, removes and renames jacks. Ungroup (Ctrl+Shift+G) unpacks it for good. Save one to **My sub-patches** and it appears in the Add module menu, ready to reuse. Sub-patches can hold sub-patches, and they travel in saved files and share links. The **Sub-patch band** and **Sub-patch song** presets (Bands & grooves) are whole bands built this way; in Sub-patch song the MELODY panel's Note 1–8 knobs are the tune.
+- **Sub-patch libraries** (Add module → Sub-patch libraries…): pick sub-patches from My sub-patches and export them as one library file (`.nk-lib.json`), with any samples they use inside, to share or to move to another browser. Install a library file someone gave you (from a file or pasted JSON) and its sub-patches appear in the Add module menu under the library's name; search finds them by their name or the library's. Installed libraries can be exported again or removed; modules already in the rack stay.
+- **Modules that are not installed** are never lost. An instrument holding a module this app does not know (one from a newer version, or a module library not installed here) loads with a grey placeholder in its place, named after the module, that keeps its settings and the jacks its cables use, so saving and sharing the instrument loses nothing. It makes no sound. Once the module is known, loading the instrument again brings it back.
 - **Scenes:** the SCENES module keeps up to eight snapshots of every knob beside it in the rack. Click a scene to recall it, or pick two as A and B and turn **Morph** to glide every knob from one to the other: filters sweep, and a sequencer's notes move from one tune to the next. Map Morph to a MIDI controller to play it by hand. Run switches and the output volume are never stored. The **Scene morph** (Getting started) and **Scene melody** (Sequences & arpeggios) presets show it off; Scene melody's four scenes are four sections of a song.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
@@ -55,6 +57,8 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
+- **Module registry and placeholders:** adding and removing module types while the app runs, their families and search, and modules of unknown types kept with their settings and cables (inside sub-patches too), left out of the sound, and brought back once their type is known.
+- **Sub-patch library files:** writing and reading back, leaving out rack-only settings, refusing other files and newer versions, unique names, and finding the samples to embed.
 - **Output delay watch:** when a growing delay to the speakers triggers a restart, and that steady or briefly spiking delays do not.
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
 - **Module catalogue:** every module's ports and knob ranges, families, colours and search.
@@ -154,17 +158,19 @@ src/
   scenePresets.ts   Presets that show off SCENES
   styles.css        All styles
   core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
-                    bypass, sub-patches, scenes, module families, module search and share links
+                    bypass, sub-patches, scenes, module families, module search, placeholders for modules
+                    that are not installed, sub-patch library files and share links
   audio/            The audio engine, module base classes and DSP code
-tests/              Unit tests (Vitest) for core/ and the presets; fixtures.ts holds shared test patches
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
     PolyModule.ts     Runs a module as several voices for polyphonic cables
     DspModule.ts      Base class for modules with sample-level DSP (AudioWorklet)
     offline.ts        Renders a patch faster than real time: audio export and the CPU meter
     *Dsp.ts           DSP for individual modules
-  modules/          One file per module: definition, help text, audio class and panel
-  ui/               Controls, menus, help, MIDI input, undo history and zoom
+  modules/          One file per module: definition, help text, audio class and panel; index.ts is the module
+                    registry, which also takes modules added while the app runs (registerModule)
+  ui/               Controls, menus, dialogs, help, MIDI input, undo history and zoom
+tests/              Unit tests (Vitest) for core/, the presets and the output delay watch; fixtures.ts holds shared test patches
 ```
 
 ### Adding a module
@@ -174,8 +180,8 @@ tests/              Unit tests (Vitest) for core/ and the presets; fixtures.ts h
    - `doc`: help text for the module, its parameters and jacks, and `purpose`, the one-line summary shown in menus.
    - `audio`: a class extending `AudioModule`, or `DspModule` for sample-level processing.
    - `Panel`: a React component.
-2. Add its type to the `ModType` union in `src/core/types.ts`.
-3. Register it in `MODULES` in `src/modules/index.ts`.
+2. Add its type to the `BuiltinType` union in `src/core/types.ts`.
+3. Register it in `BUILTIN` in `src/modules/index.ts`.
 4. Add it to a family in `MODULE_GROUPS` in `src/core/moduleGroups.ts`, which sets its colour and its place in the menus.
 5. If it processes a signal, list its pass-through jacks in `THROUGH` in `src/core/bypass.ts`, so bypassing it passes the signal on instead of silencing it.
 

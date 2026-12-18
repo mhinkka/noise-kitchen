@@ -2,16 +2,21 @@
 // Voltages follow VCV Rack conventions: audio ±5 V, envelopes 0–10 V, gates 0/10 V, pitch 1 V/oct (0 V = C4).
 import type { ComponentType } from 'react';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
+import type { MissingModule } from './placeholder';
 import type { Scene } from './sceneData';
 import type { SubPatch } from './subpatch';
 
 /** What a port carries. Gate inputs only accept gate outputs. */
 export type PortKind = 'audio' | 'cv' | 'gate';
 
-/** Every module type in the rack. Each one has a file in src/modules. */
-export type ModType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
+/** Every module type built into the app. Each one has a file in src/modules. */
+export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat'
-  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'sub';
+  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'sub' | 'missing';
+/** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
+export type CustomType = `lib:${string}`;
+/** Every module type: built in, or registered at run time (see modules/index.ts registerModule). */
+export type ModType = BuiltinType | CustomType;
 
 /** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct. */
 export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
@@ -29,6 +34,8 @@ export interface ParamDef {
 export interface ModuleDef {
   type: ModType; name: string; full: string; hp: number; color: string;
   params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[]; poly?: boolean;
+  /** For a module added at run time: the id of the family it belongs with in menus (see core/moduleGroups.ts); others go under Custom. */
+  family?: string;
 }
 
 /** User documentation for a module, shown in its help window and in tooltips. */
@@ -72,6 +79,8 @@ export interface ModuleState {
   sub?: SubPatch;
   /** For a SCENES module: its stored scenes, slot 1 first; an empty slot is null (see core/scenes.ts). */
   scenes?: (Scene | null)[];
+  /** For a placeholder (type 'missing'): the module of an unknown type it stands for (see core/placeholder.ts). */
+  missing?: MissingModule;
 }
 
 /** A MIDI control change (CC) that moves a knob. */

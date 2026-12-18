@@ -1,5 +1,6 @@
 // Creating, copying and validating patches.
-import { MODULES, getDef } from '../modules';
+import { getDef, isKnownType } from '../modules';
+import { placeholderFor, restorable } from './placeholder';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, sanitizeSub } from './subpatch';
 import type { Cable, ModType, ModuleState, Patch } from './types';
@@ -79,10 +80,15 @@ function sanitizeMidi(x: unknown, params: Record<string, number>): ModuleState['
 export function sanitize(x: unknown): Patch | null {
   const p = x as Patch;
   if (!p || !Array.isArray(p.modules) || !Array.isArray(p.cables)) return null;
-  const modules = p.modules
-    .filter(m => m && typeof m.id === 'string' && m.type in MODULES)
+  type Raw = Record<string, unknown> & { id: string; type: string };
+  const modules = (p.modules as unknown[])
+    .filter((m): m is Raw => !!m && typeof (m as Raw).id === 'string' && typeof (m as Raw).type === 'string')
+    // A placeholder whose type is known again turns back into its module; a module of an unknown type becomes a placeholder
+    .map(m => (restorable(m, isKnownType) as Raw | null) ?? m)
+    .map(m => (isKnownType(m.type) && m.type !== 'missing' ? (m as unknown as ModuleState) : placeholderFor(m, p.cables)))
     .filter(m => m.type !== 'sub' || sanitizeSub(m.sub, sanitize))
     .map(m => {
+      if (m.type === 'missing') return m; // built just above, from the saved data
       const ms = makeModule(m.type, m.id, Object.fromEntries(Object.entries(m.params || {}).filter(([, v]) => typeof v === 'number')));
       if (m.type === 'sub') {
         // A sub-patch keeps only what checks out inside it, and only its own knobs' values

@@ -31,14 +31,33 @@ export const MODULE_GROUPS: ModuleGroup[] = [
 /** Sub-patches: a family of their own, kept out of MODULE_GROUPS since they are made, not added from the list. */
 export const SUB_GROUP: ModuleGroup = { id: 'sub', label: 'Sub-patches', hue: 48, sat: 30, light: 70, types: ['sub'] };
 
-const byType = new Map<ModType, { group: ModuleGroup; index: number }>();
-for (const g of [...MODULE_GROUPS, SUB_GROUP]) g.types.forEach((t, index) => byType.set(t, { group: g, index }));
+/** Placeholders for modules that are not installed: grey, and never listed. */
+export const MISSING_GROUP: ModuleGroup = { id: 'missing', label: 'Not installed', hue: 0, sat: 0, light: 55, types: ['missing'] };
 
-/** The family of a module type. Throws for a type no family lists, so a new module cannot be forgotten. */
+/** Modules registered at run time whose family is not one of MODULE_GROUPS (see ModuleDef.family). */
+export const CUSTOM_GROUP: ModuleGroup = { id: 'custom', label: 'Custom', hue: 30, sat: 25, light: 60, types: [] };
+
+const byType = new Map<ModType, { group: ModuleGroup; index: number }>();
+for (const g of [...MODULE_GROUPS, SUB_GROUP, MISSING_GROUP]) g.types.forEach((t, index) => byType.set(t, { group: g, index }));
+
+/**
+ * The family id a module registered at run time asks for (its ModuleDef.family). Set by the module
+ * registry (modules/index.ts), which this file cannot import: module files import it as they load.
+ */
+let customFamily: (type: ModType) => string | undefined = () => undefined;
+
+/** Lets the module registry tell which family a registered module asks for. */
+export function setCustomFamilies(lookup: (type: ModType) => string | undefined) { customFamily = lookup; }
+
+/**
+ * The family of a module type. A registered module goes in the family it names, or else under Custom.
+ * Throws for a built-in type no family lists, so a new module cannot be forgotten.
+ */
 export function groupOf(type: ModType): ModuleGroup {
   const e = byType.get(type);
-  if (!e) throw new Error(`Module type "${type}" is in no group: add it to MODULE_GROUPS`);
-  return e.group;
+  if (e) return e.group;
+  if (type.startsWith('lib:')) { const f = customFamily(type); return MODULE_GROUPS.find(g => g.id === f) ?? CUSTOM_GROUP; }
+  throw new Error(`Module type "${type}" is in no group: add it to MODULE_GROUPS`);
 }
 
 /** Converts HSL (degrees, %, %) to a #rrggbb colour. */

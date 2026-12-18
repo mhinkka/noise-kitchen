@@ -2,6 +2,7 @@
 // signal processors pass their input straight to their output, as if the module were not there, and
 // every other module goes quiet. It is done by rewriting the patch the audio engine plays, so the
 // engine itself needs no notion of bypass and polyphonic cables work through it as usual.
+import { withoutPlaceholders } from './placeholder';
 import { flatten } from './subpatch';
 import type { Cable, End, ModType, ModuleState, Patch } from './types';
 
@@ -92,8 +93,8 @@ export function bypassedSignal(p: Patch, moduleId: string, port: string, out: bo
   return null;
 }
 
-/** The patch as the audio engine plays it: sub-patches expanded into their modules, then bypass applied. */
-export const enginePatch = (p: Patch) => playedPatch(flatten(p));
+/** The patch as the audio engine plays it: sub-patches expanded into their modules, placeholders left out, then bypass applied. */
+export const enginePatch = (p: Patch) => playedPatch(withoutPlaceholders(flatten(p)));
 
 /** A copy of the patch with the given modules bypassed (on) or back in the sound (off). */
 export function setBypass(p: Patch, ids: readonly string[], on: boolean): Patch {

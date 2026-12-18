@@ -1,6 +1,6 @@
 // Copying, pasting and duplicating modules. The clipboard is kept in this browser's storage, so a copy
 // can be pasted into another instrument, in another tab, or after a reload.
-import { MODULES } from '../modules';
+import { isKnownType } from '../modules';
 import { uid } from './patch';
 import { withRenamedScenes } from './sceneData';
 import type { Cable, ModuleState, Patch } from './types';
@@ -37,7 +37,7 @@ export function readClip(): Clip | null {
   try {
     const c = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Clip | null;
     if (!c || !Array.isArray(c.modules)) return null;
-    const modules = c.modules.filter(m => m && typeof m.id === 'string' && m.type in MODULES && m.params && typeof m.params === 'object');
+    const modules = c.modules.filter(m => m && typeof m.id === 'string' && isKnownType(m.type) && m.params && typeof m.params === 'object');
     if (!modules.length) return null;
     const ids = new Set(modules.map(m => m.id));
     const ok = (x: Cable) => x && x.from && x.to && typeof x.from.p === 'string' && typeof x.to.p === 'string';

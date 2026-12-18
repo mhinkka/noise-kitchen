@@ -25,6 +25,7 @@ import { Logo } from './ui/logo';
 import { ShareDialog } from './ui/share';
 import { SubEditor, type SubChange } from './ui/subEditor';
 import { deleteSub, isSavedSub, saveSub } from './ui/subLibrary';
+import { SubLibraryDialog } from './ui/subLibraryDialog';
 import { SettingsDialog } from './ui/settingsDialog';
 import { setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
@@ -224,6 +225,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** Shows or hides the guide panel; the choice is kept with the other settings. */
   const showGuide = (on: boolean) => setSettings({ showGuide: on });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [subLibsOpen, setSubLibsOpen] = useState(false);
+  const closeSubLibs = useCallback(() => setSubLibsOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [helpType, setHelpType] = useState<ModType | null>(null);
   const closeHelp = useCallback(() => setHelpType(null), []);
@@ -979,7 +982,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
           <InstrumentMenu name={name} onLoad={load} onAction={menuAction} inRack={rackCounts} />
-          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
+          <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
             onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
@@ -1058,6 +1061,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : menuMod.sub ? `${menuMod.sub.name} · sub-patch` : defOf(menuMod).full} />
       )}
+      {subLibsOpen && <SubLibraryDialog ctx={engine.ctx} onChanged={flash} onClose={closeSubLibs} />}
       {settingsOpen && <SettingsDialog onClose={closeSettings} delay={engine.outputDelay} />}
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}

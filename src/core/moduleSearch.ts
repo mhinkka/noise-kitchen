@@ -1,6 +1,6 @@
 // Finds modules by what a user types: a module name ("vcf"), what it is ("filter"), or what it does
 // ("reverb", "drum", "microphone"), so the Add module menu works without knowing the jargon first.
-import { getSpec, MODULE_ORDER } from '../modules';
+import { getSpec, moduleOrder, modulesVersion } from '../modules';
 import type { ModType } from './types';
 
 /** Lower case, without accents, and with every run of other characters turned into one space. */
@@ -26,10 +26,11 @@ const TAGS: Partial<Record<ModType, string>> = {
 /** The searchable text of one module type. */
 interface Entry { type: ModType; name: string; full: string[]; text: string[] }
 
-let index: Entry[] | null = null;
+let index: Entry[] | null = null, indexVersion = -1;
 /** Builds the index on first use: names, full names, and the words of the help text. */
 function entries(): Entry[] {
-  index ??= MODULE_ORDER.map(type => {
+  if (indexVersion !== modulesVersion()) { index = null; indexVersion = modulesVersion(); } // modules were registered or removed
+  index ??= moduleOrder().map(type => {
     const { def, doc } = getSpec(type);
     const text = [doc.about, ...def.params.map(p => p.label), ...(doc.usage ?? [])].join(' ');
     return { type, name: compact(def.name), full: norm(def.full + ' ' + (TAGS[type] ?? '')).split(' '), text: norm(text).split(' ') };

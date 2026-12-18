@@ -3,11 +3,13 @@
 import { groupColor, groupTypes, MODULE_GROUPS, SUB_GROUP } from '../core/moduleGroups';
 import { defOf } from '../core/subpatch';
 import { searchModules } from '../core/moduleSearch';
+import { moduleCount } from '../core/subLibraryFile';
 import type { ModType, ModuleState, Patch } from '../core/types';
-import { getDef, getSpec } from '../modules';
+import { getDef, getSpec, moduleOrder } from '../modules';
 import { CATEGORIES, PRESETS } from '../presets';
 import { DropMenu, type MenuEntry, type MenuItem } from './dropMenu';
 import { readLibrary } from './library';
+import { readInstalled } from './subLibraries';
 import { freshSub, readSubs } from './subLibrary';
 
 /** The Instrument menu's quick actions. */
@@ -21,8 +23,8 @@ const SAVED = 'My instruments';
 const byName = <T extends { name: string }>(list: T[]) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
 
-/** Every module type, family by family. */
-const ALL_TYPES = MODULE_GROUPS.flatMap(g => g.types);
+/** Every module type that can be added, family by family; registered modules after the built-in ones of their family. */
+const allTypes = () => groupTypes([...MODULE_GROUPS.flatMap(g => g.types), ...moduleOrder().filter(t => t.startsWith('lib:'))]).flatMap(x => x.types);
 
 /** Module entries under a heading per family; families with no entry in types are left out. */
 const withHeadings = (types: ModType[], entry: (t: ModType) => MenuEntry): MenuEntry[] =>
@@ -60,7 +62,7 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
     {
       kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments that use a given module',
       // Family by family under headings, as in the Add module menu
-      items: withHeadings(ALL_TYPES, (t): MenuEntry => {
+      items: withHeadings(allTypes(), (t): MenuEntry => {
         const d = getDef(t), n = counts.get(t) ?? 0;
         return {
           kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color, badge: n ? `×${n}` : undefined,
@@ -89,8 +91,10 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
  * modules by name or by what they do. A badge shows how many of each module the rack holds already.
  * onAdd gets the chosen type; inRack is read each time the menu opens or the search changes.
  */
-export function AddModuleMenu({ onAdd, onAddSub, inRack }: {
+export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
   onAdd(t: ModType): void;
+  /** Opens the Sub-patch libraries dialog. */
+  onLibraries(): void;
   /** Adds a copy of a saved sub-patch (see subLibrary.ts). */
   onAddSub(m: ModuleState): void;
   inRack(): ReadonlyMap<ModType, number>;
@@ -103,24 +107,37 @@ export function AddModuleMenu({ onAdd, onAddSub, inRack }: {
       title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
     };
   };
-  /** My sub-patches under their own heading, after the families; only those whose name contains q when searching. */
-  const mySubs = (q = ''): MenuEntry[] => {
-    const list = readSubs().filter(s => s.name.toLowerCase().includes(q.trim().toLowerCase()));
-    if (!list.length) return [];
+  /**
+   * Sub-patches under a heading; only those whose name (or the heading) contains q when searching.
+   * key keeps menu keys apart; about says where each one comes from, for its tooltip.
+   */
+  const subsUnder = <S extends { name: string; module: ModuleState }>(key: string, heading: string, list: S[], about: (s: S) => string, q: string): MenuEntry[] => {
+    const query = q.trim().toLowerCase();
+    const shown = heading.toLowerCase().includes(query) ? list : list.filter(s => s.name.toLowerCase().includes(query));
+    if (!shown.length) return [];
     return [
-      { kind: 'head', key: SUB_GROUP.id, label: SUB_GROUP.label, color: groupColor(SUB_GROUP) },
-      ...list.map((s): MenuItem => ({
-        key: 'sub:' + s.name, label: <><b className="pm-mod">{s.name}</b> {s.module.sub!.patch.modules.length} modules</>,
+      { kind: 'head', key, label: heading, color: groupColor(SUB_GROUP) },
+      ...shown.map((s): MenuItem => ({
+        key: `${key}:${s.name}`, label: <><b className="pm-mod">{s.name}</b> {moduleCount(s.module)}</>,
         color: getDef('sub').color, onSelect: () => onAddSub(freshSub(s)),
-        title: `Your sub-patch, saved ${s.saved.slice(0, 10)}: ${s.module.sub!.patch.modules.map(m => defOf(m).name).join(', ')}.`, tipTitle: `${s.name} · sub-patch`,
+        title: `${about(s)}: ${s.module.sub!.patch.modules.map(m => defOf(m).name).join(', ')}.`, tipTitle: `${s.name} · sub-patch`,
       })),
     ];
   };
+  /** My sub-patches, then each installed library under its own name, after the module families. */
+  const subs = (q = ''): MenuEntry[] => [
+    ...subsUnder(SUB_GROUP.id, SUB_GROUP.label, readSubs(), s => `Your sub-patch, saved ${s.saved.slice(0, 10)}`, q),
+    ...readInstalled().flatMap(l => subsUnder('lib:' + l.name, l.name, l.subs, () => `From the library “${l.name}”`, q)),
+  ];
+  const manage: MenuItem = {
+    key: 'libraries', label: 'Sub-patch libraries…', onSelect: onLibraries,
+    title: 'Make a file of your sub-patches to share, or install a library file someone shared with you.',
+  };
   // Family by family under headings; search results keep their headings too, best match first
-  const all = () => [...withHeadings(ALL_TYPES, item(inRack())), ...mySubs()];
+  const all = () => [...withHeadings(allTypes(), item(inRack())), ...subs(), manage];
   const search = {
     placeholder: 'Search: filter, drum, reverb…',
-    find: (q: string) => [...withHeadings(searchModules(q), item(inRack())), ...mySubs(q)],
+    find: (q: string) => [...withHeadings(searchModules(q), item(inRack())), ...subs(q)],
     empty: 'No module matches. Try what it does, such as “echo” or “keyboard”.',
   };
   return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module"

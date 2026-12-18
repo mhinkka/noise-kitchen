@@ -1,0 +1,69 @@
+// Sub-patch library files: a named set of sub-patches in one .json file, to share sub-patches with
+// other people or move them to another browser. Installing one adds its sub-patches to the Add module
+// menu under the library's name. Samples loaded into SAMPLERs inside are embedded, as in instrument files.
+import { sanitize } from './patch';
+import { flatten } from './subpatch';
+import type { ModuleState, Patch } from './types';
+
+/** The format name written into library files, so other JSON is not taken for one. */
+export const LIBRARY_FORMAT = 'noise-kitchen-sub-patches';
+/** The newest library file version this app writes and reads. */
+export const LIBRARY_VERSION = 1;
+/** The longest library name kept. */
+export const MAX_LIBRARY_NAME = 40;
+/** The most sub-patches one library holds. */
+export const MAX_LIBRARY_SUBS = 200;
+
+/** "1 module", "3 modules": how many modules a sub-patch holds, for labels. */
+export const moduleCount = (m: ModuleState) => { const n = m.sub?.patch.modules.length ?? 0; return `${n} module${n === 1 ? '' : 's'}`; };
+
+/** A sub-patch in a library: its name and the SUB module itself. */
+export interface LibrarySub { name: string; module: ModuleState }
+
+/** A sub-patch library, as written to and read from a file. samples: embedded sample data, if any. */
+export interface SubLibrary {
+  name: string;
+  description: string;
+  subs: LibrarySub[];
+  samples?: unknown;
+}
+
+/** The ids of uploaded samples used anywhere inside the sub-patches; isBuiltin tells the app's own samples, which need no embedding. */
+export function samplesUsed(subs: LibrarySub[], isBuiltin: (id: string) => boolean): string[] {
+  const all: Patch = { modules: subs.map(s => s.module), cables: [] };
+  return [...new Set(flatten(all).modules.map(m => m.sample).filter((id): id is string => !!id && !isBuiltin(id)))];
+}
+
+/** The text of a library file. */
+export function writeLibraryFile(lib: SubLibrary): string {
+  return JSON.stringify({
+    format: LIBRARY_FORMAT, version: LIBRARY_VERSION,
+    name: lib.name, description: lib.description,
+    subs: lib.subs.map(s => ({ name: s.name, module: { ...s.module, bypass: undefined, midi: undefined } })),
+    ...(lib.samples ? { samples: lib.samples } : {}),
+  }, null, 1);
+}
+
+/**
+ * A library read from a file's text, with every sub-patch checked like a loaded patch, or null if it is
+ * not a library file. Sub-patches that do not check out are left out; names are made unique.
+ */
+export function readLibraryFile(text: string): SubLibrary | null {
+  let x: Record<string, unknown>;
+  try { x = JSON.parse(text); } catch { return null; }
+  if (!x || typeof x !== 'object' || x.format !== LIBRARY_FORMAT || !Array.isArray(x.subs)) return null;
+  if (typeof x.version === 'number' && x.version > LIBRARY_VERSION) return null; // written by a newer app
+  const name = typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, MAX_LIBRARY_NAME) : 'Imported library';
+  const description = typeof x.description === 'string' ? x.description.trim().slice(0, 400) : '';
+  const seen = new Set<string>();
+  const subs = (x.subs as unknown[]).slice(0, MAX_LIBRARY_SUBS).flatMap((s): LibrarySub[] => {
+    const raw = (s as { module?: unknown })?.module;
+    const m = sanitize({ modules: [raw], cables: [] })?.modules[0];
+    if (m?.type !== 'sub' || !m.sub) return [];
+    let n = m.sub.name;
+    for (let i = 2; seen.has(n); i++) n = `${m.sub.name} ${i}`;
+    seen.add(n);
+    return [{ name: n, module: m }];
+  });
+  return { name, description, subs, ...(x.samples ? { samples: x.samples } : {}) };
+}

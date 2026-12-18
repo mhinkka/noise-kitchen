@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { groupOf, groupTypes, MODULE_GROUPS, moduleColor } from '../../src/core/moduleGroups';
 import { searchModules } from '../../src/core/moduleSearch';
-import { getDef, MODULE_ORDER, MODULES } from '../../src/modules';
+import { getDef, isBuiltinType, moduleOrder } from '../../src/modules';
 import type { ModType } from '../../src/core/types';
 
-const types = Object.keys(MODULES) as ModType[];
+const types = [...moduleOrder(), 'sub', 'missing'] as ModType[];
 
 describe('module definitions', () => {
   it.each(types)('%s has unique ports and knobs with defaults in range', type => {
@@ -22,7 +22,7 @@ describe('module definitions', () => {
   });
 
   it('lists every addable module in the Add module order, and each in a family', () => {
-    for (const t of MODULE_ORDER) expect(types).toContain(t);
+    for (const t of moduleOrder()) expect(isBuiltinType(t)).toBe(true);
     for (const t of types) expect(() => groupOf(t)).not.toThrow();
   });
 });

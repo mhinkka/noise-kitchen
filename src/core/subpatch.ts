@@ -3,6 +3,7 @@
 // because the patch it plays has every sub-patch expanded back into its modules (see flatten), much as
 // bypass works. Sub-patches can hold sub-patches.
 import { getDef, getSpec } from '../modules';
+import { isPlaceholder, placeholderDef } from './placeholder';
 import { withRenamedScenes } from './sceneData';
 import type { Cable, End, ModuleDef, ModuleDoc, ModuleSpec, ModuleState, ParamDef, Patch, PortDef } from './types';
 
@@ -63,8 +64,9 @@ export function subLayout(s: SubPatch) {
   return { cols: 8, hp: Math.ceil(8 * colHp) + 1 };
 }
 
-/** The definition of a module: its type's, or for a sub-patch one made from what it holds. */
+/** The definition of a module: its type's, or for a sub-patch one made from what it holds, or for a placeholder the jacks it kept. */
 export function defOf(m: ModuleState): ModuleDef {
+  if (isPlaceholder(m)) return placeholderDef(m, getDef('missing'));
   if (!isSub(m)) return getDef(m.type);
   let d = defs.get(m.sub);
   if (!d) {
@@ -94,6 +96,7 @@ const innerName = (s: SubPatch, id: string) => {
 /** The spec a module's panel is drawn from: its type's, or for a sub-patch one with its own definition and help. */
 export function specOf(m: ModuleState): ModuleSpec {
   const base = getSpec(m.type);
+  if (isPlaceholder(m)) return { ...base, def: defOf(m) };
   if (!isSub(m)) return base;
   let sp = specs.get(m.sub);
   if (!sp) {

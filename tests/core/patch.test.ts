@@ -45,12 +45,12 @@ describe('sanitize', () => {
     for (const x of [null, undefined, 42, 'patch', {}, { modules: [] }, { modules: {}, cables: [] }]) expect(sanitize(x)).toBeNull();
   });
 
-  it('drops unknown module types and cables to missing modules or ports', () => {
+  it('drops modules without an id, and cables to missing modules or ports', () => {
     const p = voicePatch();
     const bad = {
-      modules: [...p.modules, { id: 'x', type: 'theremin', params: {} }, { type: 'vco', params: {} }],
+      modules: [...p.modules, { type: 'vco', params: {} }],
       cables: [...p.cables,
-        { id: 'b1', from: { m: 'x', p: 'out' }, to: { m: 'out', p: 'l' } },
+        { id: 'b1', from: { m: 'ghost', p: 'out' }, to: { m: 'out', p: 'l' } },
         { id: 'b2', from: { m: 'vco', p: 'nope' }, to: { m: 'out', p: 'l' } },
         { id: 'b3', from: { m: 'vco', p: 'saw' }, to: { m: 'vco', p: 'saw' } }, // an output is not an input
         null],

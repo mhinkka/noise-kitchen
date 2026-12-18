@@ -32,5 +32,5 @@ export const deleteSub = (name: string) => write(readSubs().filter(x => x.name !
 /** Whether a sub-patch of that name is saved. */
 export const isSavedSub = (name: string) => readSubs().some(x => x.name === name);
 
-/** A copy of a saved sub-patch to add to the rack, with an id of its own. */
-export const freshSub = (s: SavedSub): ModuleState => ({ ...s.module, id: uid('sub') });
+/** A copy of a saved sub-patch (or one from an installed library) to add to the rack, with an id of its own. */
+export const freshSub = (s: { module: ModuleState }): ModuleState => ({ ...s.module, id: uid('sub') });

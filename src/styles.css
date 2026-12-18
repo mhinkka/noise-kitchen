@@ -587,3 +587,19 @@ button,select,input{font:inherit;color:inherit}
 /* Settings: the sound's delay to the speakers and the button that restarts the audio output */
 .set-delay { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: -6px 0 14px; padding: 0 0 12px; border-bottom: 1px solid #2c2d31; font-size: 13px; opacity: .9; }
 .set-delay span { flex: 1 1 220px; }
+
+/* MISSING: a placeholder for a module that is not installed */
+.missing-note { margin: 8px 8px 4px; font-size: 11px; line-height: 1.35; opacity: .8; }
+.missing-note code { word-break: break-all; font-size: 10.5px; }
+
+/* Sub-patch libraries dialog */
+.sublib .prose{font:15px/1.4 inherit;font-family:inherit}
+.sublib-pick{list-style:none;margin:0 0 12px;padding:0;max-height:220px;overflow:auto;border:1px solid #2c2d31;border-radius:6px}
+.sublib-pick li+li{border-top:1px solid #2c2d31}
+.sublib-pick label{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;cursor:pointer}
+.sublib-pick input{width:18px;height:18px;accent-color:#f2b134}
+.sublib-pick span{color:var(--mute);font-size:13px;margin-left:auto}
+.sublib-found{display:flex;flex-direction:column;gap:4px;margin:12px 0 0;padding:10px 12px;border-radius:8px;border:1px solid #f2b13466;background:#26272b}
+.sublib-found b{font:700 17px/1.15 var(--cond)}
+.sublib-found span{font-size:13px;line-height:1.35;color:#b7b7be}
+.sublib-found button{align-self:flex-start;margin-top:6px}
