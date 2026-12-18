@@ -31,7 +31,7 @@ function FoldPanel() {
 
 const fold: ModuleSpec = {
   def: {
-    type: 'fold', name: 'FOLD', full: 'Wavefolder and crusher', hp: 9, color: '#e0603a',
+    type: 'fold', name: 'FOLD', full: 'Wavefolder and crusher', hp: 9, color: '#e0603a', poly: true,
     params: [
       param('fold', 'Fold', 0, 1, 0.3),
       param('bias', 'Bias', -1, 1, 0, { fmt: bip }),

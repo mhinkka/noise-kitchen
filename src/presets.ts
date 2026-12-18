@@ -839,6 +839,15 @@ export const PRESETS: Preset[] = [
        slv.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l mst.sin>scope.ch1 slv.saw>scope.ch2`),
   },
   {
+    name: 'Poly cable pad', category: 'Pads & strings',
+    desc: 'Chords with one voice chain. The thick cables from KEYS P V/O and P Gate are polyphonic: they carry four voices at once, so the single VCO, VCF, ADSR and VCA each run four voices, and VCA Out sums them into the reverb. Hold three or four keys. A mono cable, like the LFO into the VCF, reaches every voice.',
+    patch: build(
+      [KEYS, ['vco', 'vco', { pw: 0.4 }], ['vcf', 'vcf', { cutoff: 1400, res: 0.25, cv: 0.3 }], ['env', 'adsr', { a: 0.25, d: 0.8, s: 0.7, r: 1.2 }],
+        ['vca', 'vca', { level: 0.45 }], ['lfo', 'lfo', { rate: 0.3 }], ['chorus', 'chorus'], ['plate', 'plate', { dry: 0.8, wet: 0.45, size: 0.7 }], OUT, SCOPE],
+      `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff lfo.sin>vcf.cutoff
+       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
+  },
+  {
     name: 'Poly PWM strings', category: 'Pads & strings',
     desc: 'Chords: KEYS is in Poly mode, so each held key gets one of four voices, each with its own VCO, ADSR and VCA, mixed together. Each VCO plays its pulse wave, and one slow LFO moves all four pulse widths through their PW inputs: the shimmering PWM string sound. Hold three or four keys at once.',
     patch: build(
@@ -963,6 +972,26 @@ export const PRESETS: Preset[] = [
         ['dly', 'delay', { time: 0.35, fb: 0.3, mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6 }], OUT, SCOPE],
       `mic.l>fol.in fol.gate>sh.trig1 sh.out1>atten.in1 atten.out1>quant.in quant.out>vco.voct vco.saw>vcf.in vcf.lpf>vca.in
        fol.env>vca.cv fol.env>vcf.cutoff vca.out>dly.in dly.out>plate.l plate.l>out.l plate.r>out.r mic.l>scope.ch1 fol.env>scope.ch2`),
+  },
+  {
+    name: 'Granular shimmer', category: 'Effects & textures',
+    desc: 'Play the keys: GRAIN records the voice and turns it into a cloud of grains an octave up, while a slow LFO drifts the grains through the last few seconds. Hold a chord, then press Freeze on GRAIN and keep the cloud going while you play on top. Turn Size down for glitter, Density up for a smooth wash, and Pitch to 0 or −12 for a darker cloud.',
+    patch: build(
+      [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 1600, res: 0.2 }], ['env', 'adsr', { a: 0.02, d: 0.5, s: 0.5, r: 0.8 }], ['vca', 'vca', { level: 0.6 }],
+        ['lfo', 'lfo', { rate: 0.07 }], ['atten', 'atten', { att1: 0.4 }],
+        ['grain', 'grain', { pos: 0.3, size: 0.2, density: 24, pitch: 12, spray: 0.25, spread: 0.7, mix: 0.5 }],
+        ['plate', 'plate', { dry: 0.8, wet: 0.45, size: 0.75, decay: 0.75 }], OUT, SCOPE],
+      `keys.voct>vco.voct keys.gate>env.gate vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>grain.l
+       lfo.sin>atten.in1 atten.out1>grain.pos grain.l>plate.l grain.r>plate.r plate.l>out.l plate.r>out.r vca.out>scope.ch1 grain.l>scope.ch2`),
+  },
+  {
+    name: 'Mic grains', category: 'Effects & textures',
+    desc: 'Your voice or instrument as a granular cloud. Put on headphones, press On on INPUT and allow the microphone. Speak or play, then press Freeze on GRAIN to hold those seconds and play with Position, Pitch and Size. A clock into Trig adds rhythmic stutters: press Run on CLOCK. Turn Mix down to hear yourself through the grains.',
+    patch: build(
+      [['mic', 'input', { on: 0 }], ['clock', 'clock', { bpm: 96 }],
+        ['grain', 'grain', { pos: 0.15, size: 0.09, density: 14, pitch: 0, spray: 0.35, spread: 0.8, mix: 0.85 }],
+        ['plate', 'plate', { dry: 0.85, wet: 0.35, size: 0.6 }], OUT, SCOPE],
+      `mic.l>grain.l mic.r>grain.r clock.x4>grain.trig grain.l>plate.l grain.r>plate.r plate.l>out.l plate.r>out.r mic.l>scope.ch1 grain.l>scope.ch2`),
   },
   {
     name: 'Live keys looper', category: 'Effects & textures',

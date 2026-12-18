@@ -9,21 +9,24 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type in the rack. Each one has a file in src/modules. */
 export type ModType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat'
-  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring';
+  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain';
 
-/** A patch jack on a module panel. */
-export interface PortDef { id: string; label: string; kind: PortKind }
+/** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct. */
+export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
 
-/** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel. */
+/** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel; norand: Randomize leaves it alone. */
 export interface ParamDef {
   id: string; label: string; min: number; max: number; def: number;
-  exp?: boolean; step?: number; fmt?: (v: number) => string;
+  exp?: boolean; step?: number; fmt?: (v: number) => string; norand?: boolean;
 }
 
-/** Static description of a module: its look, controls and jacks. */
+/**
+ * Static description of a module: its look, controls and jacks. poly: the module can run several voices,
+ * one per channel of a polyphonic cable patched into it (see core/poly.ts).
+ */
 export interface ModuleDef {
   type: ModType; name: string; full: string; hp: number; color: string;
-  params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[];
+  params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[]; poly?: boolean;
 }
 
 /** User documentation for a module, shown in its help window and in tooltips. */
@@ -55,7 +58,14 @@ export interface ModuleSpec {
 export interface End { m: string; p: string }
 
 /** One module in a patch. sample: id of the audio sample a SAMPLER plays (see audio/samples.ts). */
-export interface ModuleState { id: string; type: ModType; params: Record<string, number>; sample?: string }
+export interface ModuleState {
+  id: string; type: ModType; params: Record<string, number>; sample?: string;
+  /** Knobs played from a hardware MIDI controller: parameter id → controller number and channel (1–16). */
+  midi?: Record<string, MidiMap>;
+}
+
+/** A MIDI control change (CC) that moves a knob. */
+export interface MidiMap { cc: number; ch: number }
 
 /** A cable from an output (from) to an input (to). */
 export interface Cable { id: string; from: End; to: End; color: string }

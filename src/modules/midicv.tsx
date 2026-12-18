@@ -2,7 +2,7 @@
 // mod wheel, pressure and the sustain pedal.
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { VoiceAllocator } from '../audio/voices';
-import { param, port, toggle } from '../core/params';
+import { param, polyPort, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, Led, Outs, T } from '../ui/controls';
@@ -13,7 +13,10 @@ const MIDI_C4 = 60;
 /** How quickly the wheel, bend and pressure voltages follow their controls, in seconds. */
 const CC_SMOOTH = 0.004;
 
-/** MIDI-CV audio. Public so the panel can pass it MIDI messages. */
+/** The polyphonic jacks, which carry all four voices on one cable. */
+const POLY_JACKS = ['pv', 'pg', 'pvel'];
+
+/** MIDI-CV audio: per-voice jacks, and P jacks with all four voices on one cable. Public so the panel can pass it MIDI messages. */
 export class MidiCvAudio extends AudioModule {
   private readonly notes: ConstantSourceNode[] = [];
   private readonly vels: ConstantSourceNode[] = [];
@@ -29,15 +32,20 @@ export class MidiCvAudio extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
     this.bendPitch = this.constant(0);
+    const pitches: GainNode[] = [], gates: ConstantSourceNode[] = [];
     for (const v of VOICES) {
       const pitch = this.output('v' + v, this.gain(1));
       const note = this.constant(0);
       note.connect(pitch);
       this.bendPitch.connect(pitch);
       this.notes.push(note);
-      this.gateOutput('g' + v);
+      pitches.push(pitch);
+      gates.push(this.gateOutput('g' + v));
       this.vels.push(this.output('vel' + v, this.constant(0)));
     }
+    this.polyOutput('pv', pitches);
+    this.polyGateOutput('pg', gates);
+    this.polyOutput('pvel', this.vels);
     this.bendOut = this.output('bend', this.constant(0));
     this.modOut = this.output('mod', this.constant(0));
     this.presOut = this.output('pres', this.constant(0));
@@ -48,10 +56,20 @@ export class MidiCvAudio extends AudioModule {
         if (retrigger) {
           this.vels[i].offset.setValueAtTime(this.lastVel * 10, t);
           this.sendGate('g' + (i + 1), true, t);
+          this.sendPolyGate('pg', i, true, t);
         }
       },
-      stop: i => this.sendGate('g' + (i + 1), false, this.ctx.currentTime),
+      stop: i => { const t = this.ctx.currentTime; this.sendGate('g' + (i + 1), false, t); this.sendPolyGate('pg', i, false, t); },
     }, params.poly >= 0.5 ? VOICES.length : 1);
+  }
+
+  /** Voices to play: four in Poly mode or while a P jack is patched, otherwise one. */
+  private wantVoices() {
+    return this.params.poly >= 0.5 || POLY_JACKS.some(p => this.isOutputPatched(p)) ? VOICES.length : 1;
+  }
+
+  protected onOutputPatched(port: string) {
+    if (POLY_JACKS.includes(port) && this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices());
   }
 
   /** Handles one MIDI message from any input. */
@@ -79,7 +97,7 @@ export class MidiCvAudio extends AudioModule {
   isOn(i: number) { return this.voices.isOn(i); }
 
   protected onParam(k: string, v: number) {
-    if (k === 'poly') { const n = v >= 0.5 ? VOICES.length : 1; if (n !== this.voices.count) this.voices.setCount(n); }
+    if (k === 'poly') { if (this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices()); }
     else if (k === 'range') this.applyBend();
     else if (k === 'ch') this.voices.allOff();
   }
@@ -106,10 +124,11 @@ function MidiCvPanel() {
     </div>
     <p className="hint">{status}{mod.params.poly < 0.5 ? ' · Mono: voice 1' : ''}</p>
     <Grow />
-    <Outs cols={4}>
-      {VOICES.map(v => <J key={'v' + v} p={'v' + v} out />)}
-      {VOICES.map(v => <J key={'g' + v} p={'g' + v} out />)}
-      {VOICES.map(v => <J key={'vel' + v} p={'vel' + v} out />)}
+    {/* One row per kind: the four voices, then their polyphonic jack */}
+    <Outs cols={5}>
+      {VOICES.map(v => <J key={'v' + v} p={'v' + v} out />)}<J p="pv" out />
+      {VOICES.map(v => <J key={'g' + v} p={'g' + v} out />)}<J p="pg" out />
+      {VOICES.map(v => <J key={'vel' + v} p={'vel' + v} out />)}<J p="pvel" out />
       <J p="bend" out /><J p="mod" out /><J p="pres" out />
     </Outs>
   </>;
@@ -117,7 +136,7 @@ function MidiCvPanel() {
 
 const midicv: ModuleSpec = {
   def: {
-    type: 'midicv', name: 'MIDI-CV', full: 'MIDI to CV', hp: 12, color: '#4fc3a1',
+    type: 'midicv', name: 'MIDI-CV', full: 'MIDI to CV', hp: 15, color: '#4fc3a1',
     params: [
       toggle('poly', 'Poly'),
       param('ch', 'Channel', 0, 16, 0, { step: 1, fmt: v => (v < 0.5 ? 'all' : String(Math.round(v))) }),
@@ -129,6 +148,7 @@ const midicv: ModuleSpec = {
       ...VOICES.map(v => port('g' + v, 'G' + v, 'gate')),
       ...VOICES.map(v => port('vel' + v, 'Vel' + v, 'cv')),
       port('bend', 'Bend', 'cv'), port('mod', 'Mod', 'cv'), port('pres', 'Press', 'cv'),
+      polyPort('pv', 'P V/O', 'cv', VOICES.length), polyPort('pg', 'P Gate', 'gate', VOICES.length), polyPort('pvel', 'P Vel', 'cv', VOICES.length),
     ],
   },
   doc: {
@@ -148,11 +168,14 @@ const midicv: ModuleSpec = {
       bend: 'The pitch-bend wheel as a voltage, −5 to +5 V, for bending something other than pitch.',
       mod: 'The mod wheel (controller 1), 0–10 V. Patch it into a VCA that sets vibrato depth, or straight into VCF Cut.',
       pres: 'Pressure (aftertouch), 0–10 V, for keyboards that send it: press harder into a held key.',
+      pv: 'Polyphonic pitch: all four voices on one thick cable, with pitch bend. Patch it into a VCO and that VCO plays four notes at once; the VCF, ADSR and VCA after it become four voices too. While a P jack is patched it plays chords even in Mono mode.',
+      pg: 'Polyphonic gate: the gates of all four voices on one cable. Patch it into an ADSR Gate to give each voice its own envelope.',
+      pvel: 'Polyphonic velocity: each voice’s velocity on its own channel, 0–10 V.',
     },
     usage: [
       'Connect a MIDI keyboard, then add MIDI-CV. Its status line names the devices it hears.',
       'Patch V1 (voice 1 pitch) into VCO V/Oct and G1 (its gate) into ADSR Gate, as with KEYS.',
-      'For chords, switch to Poly and patch one VCO, ADSR and VCA chain per voice, then mix the four VCAs. The MIDI poly keys preset has this ready.',
+      'For chords, patch P V/O into one VCO and P Gate into one ADSR: the thick polyphonic cables carry all four voices through the chain. Or switch to Poly and patch one chain per voice, as the MIDI poly keys preset does.',
     ],
     tips: [
       'Vel into ADSR D CV gives longer notes for harder playing; into a VCA CV it gives louder ones.',

@@ -11,6 +11,9 @@ import { ModuleHelp } from './ui/help';
 import { ModuleMenu, type ModMenuItem } from './ui/moduleMenu';
 import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
 import { getDef } from './modules';
+import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
+import { assignMidi, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
+import { polyLayout, type PolyLayout } from './core/poly';
 import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
@@ -68,8 +71,10 @@ function cablePath(a: Pt, b: Pt) {
   return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
 }
 
-function Cables({ rack, jacks, cables, drag, opacity, onDelete, onJackDown, onCableTap }: {
+function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown, onCableTap }: {
   rack: React.RefObject<HTMLDivElement>; jacks: Map<string, HTMLElement>; cables: Cable[];
+  /** Channels per jack, so polyphonic cables can be drawn thicker. */
+  poly: PolyLayout;
   drag: Drag | null; opacity: number; onDelete(id: string): void; onJackDown(e: React.PointerEvent, jack: HTMLElement): void;
   /** A touch or pen press on a cable away from its plugs. */
   onCableTap(e: React.PointerEvent, id: string): void;
@@ -119,7 +124,7 @@ function Cables({ rack, jacks, cables, drag, opacity, onDelete, onJackDown, onCa
         const d = cablePath(a, b);
         const ghost = c.id === drag?.moved?.id;
         return (
-          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '')} onDoubleClick={() => onDelete(c.id)}
+          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (poly.outChannels(c.from.m, c.from.p) > 1 ? ' poly' : '')} onDoubleClick={() => onDelete(c.id)}
             onPointerDown={e => {
               const j = jackAt(e.clientX, e.clientY);
               if (j) onJackDown(e, j);
@@ -171,6 +176,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** The open module menu: where, and for which module. */
   const [modMenu, setModMenu] = useState<{ x: number; y: number; mid: string } | null>(null);
   const closeModMenu = useCallback(() => setModMenu(null), []);
+  /** The knob waiting to learn a MIDI controller. */
+  const [learn, setLearn] = useState<Learn | null>(null);
+  /** When a MIDI controller last moved a knob, to make one undo step per gesture. */
+  const midiMoved = useRef(0);
+  const learnRef = useLatest(learn);
   const [opacity, setOpacity] = useState(0.85);
   const [msg, setMsg] = useState('');
   const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
@@ -327,6 +337,22 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     return hit;
   }, []);
 
+  /** Maps a MIDI controller to a knob, taking it away from any other knob it moved. */
+  const learned = useCallback((l: Learn, map: { cc: number; ch: number }) => {
+    setLearn(null);
+    change(p => assignMidi(p, l.m, l.p, map));
+    const m = patchRef.current.modules.find(x => x.id === l.m);
+    const pd = m && getDef(m.type).params.find(x => x.id === l.p);
+    flash(`MIDI CC ${map.cc} (channel ${map.ch}) now plays ${m ? getDef(m.type).name : ''} ${pd?.label ?? l.p}.`);
+  }, [change, flash, patchRef]);
+
+  /** A knob moved by its MIDI controller: one undo step per gesture, a second apart. */
+  const midiMove = useCallback((m: string, p: string, v: number) => {
+    if (performance.now() - midiMoved.current > 1000) begin();
+    midiMoved.current = performance.now();
+    setPatch(q => ({ ...q, modules: q.modules.map(x => (x.id === m ? { ...x, params: { ...x.params, [p]: v } } : x)) }));
+  }, [begin, setPatch]);
+
   /** Removes one cable (undoable), with a buzz and a note on touch screens. */
   const removeCable = useCallback((id: string) => {
     change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }));
@@ -393,6 +419,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     reveal(r.ids);
     flash(`Duplicated ${what(ids)}${withCables ? ' with its input cables' : ''}.`);
   }, [patchRef, change, flash, what, reveal]);
+
+  /** Initializes or randomizes the knobs of modules (see core/moduleOps), as one undo step. */
+  const setKnobs = useCallback((ids: string[], random: boolean) => {
+    change(p => setKnobsIn(p, ids, random));
+    flash(`${random ? 'Randomized' : 'Initialized'} ${what(ids)}. Undo brings the old settings back.`);
+  }, [change, flash, what]);
 
   const removeMods = useCallback((ids: string[]) => {
     if (!ids.length) return;
@@ -484,6 +516,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       }, LONG_PRESS);
       modPress.current = { mid, x, y, add: e.shiftKey || e.ctrlKey || e.metaKey, timer };
     },
+    midiLearn: (mid, p) => {
+      engine.resume();
+      setLearn({ m: mid, p });
+      flash('Move a knob or slider on your MIDI controller to play this knob. Esc cancels.');
+    },
+    midiUnmap: (mid, p) => change(q => removeMidi(q, mid, p)),
     modMenu: (x, y, mid) => {
       window.clearTimeout(modPress.current?.timer);
       modPress.current = null;
@@ -650,7 +688,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu')) return;
       const k = e.key.toLowerCase();
       if (!(e.ctrlKey || e.metaKey)) {
-        if (k === 'escape' && selectedRef.current.length) setSelected([]);
+        if (k === 'escape' && learnRef.current) { setLearn(null); flash('MIDI learn cancelled.'); }
+        else if (k === 'escape' && selectedRef.current.length) setSelected([]);
         else if ((k === 'delete' || k === 'backspace') && sel().length) { e.preventDefault(); removeMods(sel()); }
         return;
       }
@@ -667,7 +706,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     };
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
-  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, selectedRef, patchRef]);
+  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, selectedRef, patchRef, learnRef, flash]);
+
+  /** Channels per jack, for drawing polyphonic cables. */
+  const polyCables = useMemo(() => polyLayout(patch), [patch]);
 
   /** The modules in the order shown: while one is dragged, the order it would land in. */
   const shownModules = (() => {
@@ -691,6 +733,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       { act: 'dupc', label: `Duplicate${n} with cables`, keys: 'Ctrl+Shift+D' },
       { act: 'paste', label: 'Paste after this', keys: 'Ctrl+V', disabled: !hasClip, sep: true },
       { act: 'pastec', label: 'Paste after this with cables', keys: 'Ctrl+Shift+V', disabled: !hasClip },
+      { act: 'init', label: `Initialize${n}`, sep: true },
+      { act: 'rand', label: `Randomize${n}` },
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
       { act: 'remove', label: `Remove${n || ' module'}`, keys: 'Del' },
     ];
@@ -702,8 +746,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     else if (act === 'dup' || act === 'dupc') duplicateMods(ids, act === 'dupc');
     else if (act === 'paste' || act === 'pastec') pasteMods(last, act === 'pastec');
     else if (act === 'all') setSelected(patchRef.current.modules.map(m => m.id));
+    else if (act === 'init' || act === 'rand') setKnobs(ids, act === 'rand');
     else if (act === 'remove') removeMods(ids);
-  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef]);
+  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs]);
 
   const steps = [
     { t: 'Generate the tone', d: 'Patch VCO Saw (or Sqr) into the VCF In. The filter will sculpt the raw, bright waveform.', ok: has(patch, 'vco', ['saw', 'sqr'], 'vcf', 'in') },
@@ -754,8 +799,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}
             onPointerDown={e => { if (e.target === e.currentTarget && selected.length) setSelected([]); }}>
             {shownModules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
-              selected={selected.includes(m.id)} lift={modDrag?.id === m.id ? modDrag : null} />)}
-            <Cables rack={rack} jacks={jacks} cables={patch.cables} drag={drag} opacity={opacity}
+              selected={selected.includes(m.id)} lift={modDrag?.id === m.id ? modDrag : null} learn={learn?.m === m.id ? learn.p : null} />)}
+            <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag} opacity={opacity}
               onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
               onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
               onCableTap={(e, id) => { if (isDoubleTap('cable:' + id, e)) removeCable(id); }} />
@@ -782,15 +827,18 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
             <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
             <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
+            <li>Right-click a knob, press Enter on it, or hold a finger on it, to type an exact value such as 440, 1.2 kHz or 250 ms. The same box resets the knob and has MIDI learn: press it, then move a knob or slider on your MIDI controller to play that knob from it. A small badge shows the controller number.</li>
+            <li>Thick cables are polyphonic: they carry several voices at once. Patch KEYS or MIDI-CV P V/O and P Gate into a VCO and an ADSR, and those modules, and the VCF, VCA, FOLD, RING, SLEW and QUANT after them, play every voice. A thin cable into them reaches all voices; a thick one into any other module is summed.</li>
             <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more.</li>
             <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
-            <li>Right-click a module name, or hold a finger on it, for a menu that does the same.</li>
+            <li>Right-click a module name, or hold a finger on it, for a menu that does the same, and also Initialize (every knob back to its default) and Randomize (new random settings; undo if you don’t like them).</li>
             <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
             <li>Undo with Ctrl+Z (up to 200 steps) and redo with Ctrl+Y, or use the buttons. A whole knob turn or cable move is one step.</li>
           </ul>
         </aside>}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
+      {(learn || hasMidiMaps(patch)) && <MidiMapper patchRef={patchRef} learn={learn} onLearned={learned} onMove={midiMove} />}
       {menuMod && (
         <ModuleMenu x={modMenu!.x} y={modMenu!.y} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : getDef(menuMod.type).full} />

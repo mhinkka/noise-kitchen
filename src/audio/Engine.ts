@@ -1,7 +1,9 @@
 // Web Audio engine: keeps one AudioModule per module in the patch and connects them as cabled.
+import { polyLayout, type PolyLayout } from '../core/poly';
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
+import { PolyModule } from './PolyModule';
 
 /** How often modules get a tick() for scheduling ahead, in milliseconds. */
 const TICK_MS = 25;
@@ -12,6 +14,15 @@ const FULL_SCALE = 5;
 
 const sameEnds = (a: Cable, b?: Cable) =>
   !!b && a.from.m === b.from.m && a.from.p === b.from.p && a.to.m === b.to.m && a.to.p === b.to.p;
+
+/** The audio nodes of one plugged cable, and the channel counts they were built for. */
+interface Link {
+  /** Every node the cable created, first to last; the first is the zero-delay DelayNode. */
+  nodes: AudioNode[];
+  /** Channels leaving the source and taken by the destination. */
+  from: number;
+  to: number;
+}
 
 /** The audio engine. sync() makes the running audio graph match a patch. */
 export class Engine implements AudioHost {
@@ -28,7 +39,9 @@ export class Engine implements AudioHost {
    * cables form a loop: there the browser delays it by one block, as Web Audio requires. Without it
    * Firefox silences every module in a loop, such as FUNC triggering itself.
    */
-  private readonly links = new Map<string, DelayNode>();
+  private readonly links = new Map<string, Link>();
+  /** Channels per cable end for the patch last synced. */
+  private layout: PolyLayout = polyLayout({ modules: [], cables: [] });
   /** Analysers on patched outputs, keyed "module:port", created when first read. */
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
@@ -72,20 +85,34 @@ export class Engine implements AudioHost {
     else this.ctx.suspend().catch(() => {});
   }
 
-  /** The running audio module with the given id, cast to its class. */
-  get<T extends AudioModule>(id: string) { return this.mods.get(id) as T | undefined; }
+  /** The running audio module with the given id, cast to its class: for a polyphonic module, its first voice. */
+  get<T extends AudioModule>(id: string) {
+    const m = this.mods.get(id);
+    return (m instanceof PolyModule ? m.voices[0] : m) as T | undefined;
+  }
 
   /** Adds, removes, updates and re-cables audio modules so they match the patch. */
   sync(p: Patch) {
     const ids = new Set(p.modules.map(m => m.id));
     const want = new Map(p.cables.map(c => [c.id, c]));
-    for (const c of [...this.cables.values()]) if (!sameEnds(c, want.get(c.id))) this.unplug(c);
-    for (const [id, m] of [...this.mods]) if (!ids.has(id)) { m.destroy(); this.mods.delete(id); }
-    for (const [key, an] of [...this.meters]) if (!ids.has(key.slice(0, key.indexOf(':')))) { an.disconnect(); this.meters.delete(key); }
+    this.layout = polyLayout(p);
+    // A module whose voice count changed is built again, so first unplug every cable that touches it
+    const rebuild = new Set([...this.mods].filter(([id, m]) => ids.has(id) && this.voicesOf(m) !== this.layout.voices(id)).map(([id]) => id));
+    for (const c of [...this.cables.values()]) {
+      const link = this.links.get(c.id);
+      const reshaped = !!link && (link.from !== this.layout.outChannels(c.from.m, c.from.p) || link.to !== this.layout.inChannels(c.to.m, c.to.p));
+      if (!sameEnds(c, want.get(c.id)) || reshaped || rebuild.has(c.from.m) || rebuild.has(c.to.m)) this.unplug(c);
+    }
+    for (const [id, m] of [...this.mods]) if (!ids.has(id) || rebuild.has(id)) { m.destroy(); this.mods.delete(id); }
+    for (const [key, an] of [...this.meters]) {
+      const id = key.slice(0, key.indexOf(':'));
+      if (!ids.has(id) || rebuild.has(id)) { an.disconnect(); this.meters.delete(key); }
+    }
     for (const ms of p.modules) {
       let m = this.mods.get(ms.id);
       if (!m) {
-        m = new (getSpec(ms.type).audio)(this, ms.id, ms.params);
+        const Voice = getSpec(ms.type).audio, n = this.layout.voices(ms.id);
+        m = n > 1 ? new PolyModule(this, ms.id, ms.params, Voice, getSpec(ms.type).def, n) : new Voice(this, ms.id, ms.params);
         m.init();
         this.mods.set(ms.id, m);
       }
@@ -94,10 +121,18 @@ export class Engine implements AudioHost {
     for (const c of p.cables) if (!this.cables.has(c.id)) this.plug(c);
   }
 
-  /** Sends a gate edge from a module's gate output to every gate input patched to it. */
-  emitGate(moduleId: string, port: string, on: boolean, t: number) {
-    for (const c of this.cables.values())
-      if (c.from.m === moduleId && c.from.p === port) this.mods.get(c.to.m)?.receiveGate(c.to.p, on, t, c.id);
+  /** How many voices a running module has. */
+  private voicesOf(m: AudioModule) { return m instanceof PolyModule ? m.n : 1; }
+
+  /**
+   * Sends a gate edge from a module's gate output to every gate input patched to it. voice: the channel
+   * of a polyphonic gate. Each channel counts as its own source, so a mono input hears their OR.
+   */
+  emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number) {
+    for (const c of this.cables.values()) {
+      if (c.from.m !== moduleId || c.from.p !== port) continue;
+      this.mods.get(c.to.m)?.receiveGate(c.to.p, on, t, voice === undefined ? c.id : `${c.id}:${voice}`, voice);
+    }
   }
 
   /**
@@ -143,14 +178,44 @@ export class Engine implements AudioHost {
     return { b, src: eventsOnly ? undefined : a?.outputNode(c.from.p), dst: b?.inputNode(c.to.p) };
   }
 
+  /**
+   * Joins src to dst for a cable carrying `from` channels into an input taking `to`:
+   * - the same count, or fewer into a polyphonic input: straight through, channel by channel;
+   * - mono into a polyphonic input: copied to every voice, so one LFO or gate reaches them all;
+   * - polyphonic into a mono input: the channels are summed, as a mixer would.
+   * Returns every node created, the zero-delay DelayNode first.
+   */
+  private link(src: AudioNode, dst: AudioNode, from: number, to: number): AudioNode[] {
+    const ctx = this.ctx;
+    // A mono cable keeps the browser's default channel handling, so a stereo node behind a jack still passes
+    const delay = from > 1
+      ? new DelayNode(ctx, { maxDelayTime: 0.01, delayTime: 0, channelCount: from, channelCountMode: 'explicit', channelInterpretation: 'discrete' })
+      : new DelayNode(ctx, { maxDelayTime: 0.01, delayTime: 0 });
+    src.connect(delay);
+    if (from === 1 && to > 1) {
+      const spread = new ChannelMergerNode(ctx, { numberOfInputs: to });
+      for (let i = 0; i < to; i++) delay.connect(spread, 0, i);
+      spread.connect(dst);
+      return [delay, spread];
+    }
+    if (from > 1 && to === 1) {
+      const split = new ChannelSplitterNode(ctx, { numberOfOutputs: from });
+      const sum = new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit' });
+      delay.connect(split);
+      for (let i = 0; i < from; i++) split.connect(sum, i);
+      sum.connect(dst);
+      return [delay, split, sum];
+    }
+    delay.connect(dst);
+    return [delay];
+  }
+
   private plug(c: Cable) {
     const { b, src, dst } = this.nodes(c);
     if (!b || !dst || !this.mods.has(c.from.m)) return;
-    if (src) {
-      const link = new DelayNode(this.ctx, { maxDelayTime: 0.01, delayTime: 0 });
-      src.connect(link).connect(dst);
-      this.links.set(c.id, link);
-    }
+    const from = this.layout.outChannels(c.from.m, c.from.p), to = this.layout.inChannels(c.to.m, c.to.p);
+    // Events-only gate cables have no nodes, but still remember their channels for the checks in sync()
+    this.links.set(c.id, { nodes: src ? this.link(src, dst, from, to) : [], from, to });
     this.cables.set(c.id, c);
     b.setPatched(c.to.p, true);
     this.mods.get(c.from.m)?.setOutputPatched(c.from.p, true);
@@ -160,10 +225,10 @@ export class Engine implements AudioHost {
     this.cables.delete(c.id);
     const { b, src } = this.nodes(c);
     const link = this.links.get(c.id);
-    if (link) {
-      this.links.delete(c.id);
-      link.disconnect();
-      if (src) try { src.disconnect(link); } catch { /* the module is already gone */ }
+    this.links.delete(c.id);
+    if (link?.nodes.length) {
+      for (const n of link.nodes) n.disconnect();
+      if (src) try { src.disconnect(link.nodes[0]); } catch { /* the module is already gone */ }
     }
     if (![...this.cables.values()].some(x => x.from.m === c.from.m && x.from.p === c.from.p)) {
       this.mods.get(c.from.m)?.setOutputPatched(c.from.p, false);
@@ -171,6 +236,9 @@ export class Engine implements AudioHost {
     if (!b) return;
     const still = [...this.cables.values()].some(x => x.to.m === c.to.m && x.to.p === c.to.p);
     if (!still) b.setPatched(c.to.p, false);
-    b.receiveGate(c.to.p, false, this.ctx.currentTime, c.id); // a pulled gate cable releases its note
+    // A pulled gate cable releases its notes, on every channel it carried
+    const t = this.ctx.currentTime, channels = link?.from ?? 1;
+    if (channels === 1) b.receiveGate(c.to.p, false, t, c.id);
+    else for (let v = 0; v < channels; v++) b.receiveGate(c.to.p, false, t, `${c.id}:${v}`, v);
   }
 }

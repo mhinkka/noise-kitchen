@@ -226,6 +226,10 @@ button,select,input{font:inherit;color:inherit}
 .cable path{fill:none;stroke-linecap:round}
 .cable .shadow{stroke:#000;stroke-opacity:.35;stroke-width:9;transform:translate(0,3px)}
 .cable .core{stroke-width:6}
+/* A polyphonic cable, carrying several voices, is drawn thicker */
+.cable.poly .shadow{stroke-width:13}
+.cable.poly .core{stroke-width:10}
+.cable.poly .hit{stroke-width:18}
 .cable .hit{stroke:#0000;stroke-width:14;pointer-events:stroke;cursor:pointer}
 .plug{pointer-events:none}
 
@@ -407,3 +411,25 @@ button,select,input{font:inherit;color:inherit}
 .turreg{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;padding:6px 8px;background:#0b1210;border-radius:4px;margin:2px 4px 6px}
 .turbit{width:10px;height:10px;border-radius:50%;background:#ffb84a;justify-self:center;opacity:.15}
 .drumhit{display:flex;justify-content:center;margin-bottom:6px}
+
+/* Knob value box, and knobs played by MIDI */
+.kmidi{position:absolute;top:-2px;right:-4px;z-index:1;min-width:14px;padding:0 3px;border-radius:7px;background:#3d8bfd;color:#fff;font:700 9px/14px var(--cond);text-align:center;pointer-events:none}
+.knob.learning svg{animation:klearn .9s ease-in-out infinite;border-radius:50%}
+@keyframes klearn{50%{filter:drop-shadow(0 0 6px #3d8bfd) drop-shadow(0 0 2px #3d8bfd)}}
+.kedit{position:fixed;z-index:210;display:grid;gap:7px;width:230px;padding:10px;background:#1f2024;border:1px solid #3a3b40;border-radius:9px;box-shadow:0 10px 30px #000a;color:#e8e8ea;font-size:13px}
+.kedit-title{color:#9a9ca3;font-size:12px}
+.kedit-row{display:flex;gap:6px}
+.kedit input{flex:1;min-width:0;padding:6px 8px;border:1px solid #3a3b40;border-radius:6px;background:#141518;color:#fff;font:15px var(--mono,ui-monospace,monospace)}
+.kedit input:focus{outline:2px solid #3d8bfd;outline-offset:-1px}
+.kedit input[aria-invalid=true]{outline-color:#ff6b5e}
+.kedit button{flex:1;padding:6px 8px;border:1px solid #3a3b40;border-radius:6px;background:#2a2b30;color:#e8e8ea;font:inherit;cursor:pointer;white-space:nowrap}
+.kedit button:hover:not(:disabled){background:#34363c}
+.kedit button:disabled{opacity:.45;cursor:default}
+.kedit .kedit-ok{flex:none;background:#3d8bfd;border-color:#3d8bfd;color:#fff}
+.kedit-hint{color:#8b8d94;font-size:12px}
+.kedit-hint.bad{color:#ff9d94}
+
+/* GRAIN */
+.scope.grainview{height:56px;margin-bottom:4px}
+.grainbtns{display:flex;flex-direction:column;justify-content:center;gap:4px}
+.grainbtns .tg{height:22px;margin:0;font-size:11px}

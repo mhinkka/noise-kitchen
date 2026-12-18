@@ -34,10 +34,14 @@ export interface Actions {
   setSample(mid: string, id: string): void;
   /** Loads an audio file into a SAMPLER. */
   loadSample(mid: string, file: File): void;
+  /** Waits for the next MIDI control change and maps it to a knob. */
+  midiLearn(mid: string, param: string): void;
+  /** Removes a knob's MIDI mapping. */
+  midiUnmap(mid: string, param: string): void;
 }
 
-/** Context of one module panel. dragDir: the kind of jack a cable being dragged needs, if any. */
-export interface PanelCtx { mod: ModuleState; spec: ModuleSpec; a: Actions; dragDir: 'i' | 'o' | null }
+/** Context of one module panel. dragDir: the kind of jack a cable being dragged needs, if any; learn: the knob waiting for a MIDI control. */
+export interface PanelCtx { mod: ModuleState; spec: ModuleSpec; a: Actions; dragDir: 'i' | 'o' | null; learn: string | null }
 
 /** Provides PanelCtx to the controls of one module panel. */
 export const PanelContext = createContext<PanelCtx | null>(null);

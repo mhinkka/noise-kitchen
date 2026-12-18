@@ -1,7 +1,9 @@
 // Panel building blocks shared by every module: knobs, jacks, switches, lights, layout and animation.
-import { useEffect, useRef, useState } from 'react';
-import { clamp, fromNorm, toNorm } from '../core/params';
-import type { ParamDef, PortKind } from '../core/types';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { clamp, fromNorm, parseValue, toNorm } from '../core/params';
+import type { MidiMap, ParamDef, PortKind } from '../core/types';
+import { midiSupported } from './midi';
 import { usePanel } from './context';
 import { useLatest, useRaf } from './hooks';
 
@@ -32,13 +34,20 @@ export function drawGrid(g: CanvasRenderingContext2D, W: number, H: number, cols
   for (let i = 1; i < rows; i++) { g.beginPath(); g.moveTo(0, (i * H) / rows); g.lineTo(W, (i * H) / rows); g.stroke(); }
 }
 
-/** A rotary knob for one parameter: drag, wheel, arrow keys, double-click to reset. */
-export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange }: {
+/** How long a finger must rest on a knob to open its value box, in milliseconds. */
+const KNOB_HOLD = 500;
+
+/**
+ * A rotary knob for one parameter: drag, wheel, arrow keys, double-click to reset. Right-click, Enter,
+ * or holding a finger still on it calls onEdit, to type a value. midi: the hardware control mapped to it;
+ * learning: it is waiting for one.
+ */
+export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onEdit, midi, learning }: {
   pd: ParamDef; value: number; size: Size; color: string; tip?: string; tipTitle?: string;
-  onBegin(): void; onChange(v: number): void;
+  onBegin(): void; onChange(v: number): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean;
 }) {
   const [active, setActive] = useState(false);
-  const st = useRef<{ y: number; n: number } | null>(null);
+  const st = useRef<{ y: number; n: number; x0: number; y0: number; hold: number } | null>(null);
   const el = useRef<HTMLDivElement>(null);
   const latestRef = useLatest({ value, onChange, onBegin });
   const n = clamp(toNorm(pd, value), 0, 1);
@@ -65,12 +74,13 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange 
     const step = pd.step ? pd.step / (pd.max - pd.min) : d;
     onChange(fromNorm(pd, n + Math.sign(d) * Math.max(Math.abs(d), step)));
   };
-  const release = () => { st.current = null; setActive(false); };
+  const release = () => { if (st.current) window.clearTimeout(st.current.hold); st.current = null; setActive(false); };
+  const edit = () => { release(); if (el.current) onEdit?.(el.current.getBoundingClientRect()); };
 
   return (
     <div
       ref={el}
-      className={'knob' + (active ? ' on' : '')}
+      className={'knob' + (active ? ' on' : '') + (midi ? ' mapped' : '') + (learning ? ' learning' : '')}
       tabIndex={0}
       role="slider"
       aria-label={pd.label}
@@ -79,20 +89,24 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange 
       aria-valuemax={pd.max}
       aria-valuetext={pd.fmt?.(value)}
       aria-description={tip}
-      data-tip={tip}
+      data-tip={tip && (midi ? `${tip} Played by MIDI CC ${midi.cc} on channel ${midi.ch}.` : tip)}
       data-tip-title={tipTitle ?? pd.label}
+      onContextMenu={e => { e.preventDefault(); edit(); }}
       onPointerDown={e => {
         if (e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         e.currentTarget.focus();
-        st.current = { y: e.clientY, n };
+        // Touch and pen have no right button: holding the knob still opens the value box instead
+        const hold = e.pointerType === 'mouse' ? 0 : window.setTimeout(edit, KNOB_HOLD);
+        st.current = { y: e.clientY, n, x0: e.clientX, y0: e.clientY, hold };
         onBegin();
         setActive(true);
       }}
       onPointerMove={e => {
         const s = st.current;
         if (!s) return;
+        if (s.hold && Math.hypot(e.clientX - s.x0, e.clientY - s.y0) > 6) { window.clearTimeout(s.hold); s.hold = 0; }
         s.n = clamp(s.n + (s.y - e.clientY) * (e.shiftKey ? 0.0008 : 0.006), 0, 1);
         s.y = e.clientY;
         const v = fromNorm(pd, s.n);
@@ -105,8 +119,10 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange 
         const d = e.shiftKey ? 0.004 : 0.03;
         if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); nudge(d); }
         if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); nudge(-d); }
+        if (e.key === 'Enter') { e.preventDefault(); edit(); }
       }}
     >
+      {midi && <span className="kmidi" aria-hidden="true">{midi.cc}</span>}
       <span className="kval">{pd.fmt ? pd.fmt(value) : value.toFixed(2)}</span>
       <svg viewBox="-60 -60 120 120" width={px} height={px} aria-hidden="true">
         {Array.from({ length: 11 }, (_, i) => (
@@ -136,12 +152,82 @@ function useParam(p: string) {
   };
 }
 
-/** Knob bound to parameter p of the module being rendered. */
+/** Knob bound to parameter p of the module being rendered, with its value box and MIDI mapping. */
 export function K({ p, size = 'md' }: { p: string; size?: Size }) {
-  const { mod, spec, a } = usePanel();
+  const { mod, spec, a, learn } = usePanel();
   const { pd, value, tip, title } = useParam(p);
-  return <Knob pd={pd} value={value} size={size} color={spec.def.color}
-    tip={tip} tipTitle={title} onBegin={a.begin} onChange={v => a.setParam(mod.id, p, v)} />;
+  const [editAt, setEditAt] = useState<DOMRect | null>(null);
+  const midi = mod.midi?.[p];
+  return <>
+    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p}
+      tip={tip} tipTitle={title} onBegin={a.begin} onChange={v => a.setParam(mod.id, p, v)} onEdit={setEditAt} />
+    {editAt && <KnobEditor at={editAt} pd={pd} value={value} title={title} midi={midi} onClose={() => setEditAt(null)}
+      onSet={v => { a.begin(); a.setParam(mod.id, p, v); }}
+      onLearn={() => a.midiLearn(mod.id, p)} onUnmap={() => a.midiUnmap(mod.id, p)} />}
+  </>;
+}
+
+/**
+ * The box for typing a knob's value, opened under the knob at screen rectangle `at`. It also resets the
+ * knob and maps it to a MIDI controller. Enter applies, Esc or a press outside closes it.
+ */
+function KnobEditor({ at, pd, value, title, midi, onSet, onLearn, onUnmap, onClose }: {
+  at: DOMRect; pd: ParamDef; value: number; title: string; midi?: MidiMap;
+  onSet(v: number): void; onLearn(): void; onUnmap(): void; onClose(): void;
+}) {
+  const fmt = pd.fmt ?? ((v: number) => v.toFixed(2));
+  const [text, setText] = useState(() => fmt(value));
+  const [bad, setBad] = useState(false);
+  const box = useRef<HTMLFormElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [pos, setPos] = useState({ left: at.left, top: at.bottom + 6 });
+  const close = useLatest(onClose);
+
+  // Keep the box on screen: below the knob, or above it near the bottom edge
+  useLayoutEffect(() => {
+    const r = box.current!.getBoundingClientRect(), m = 8;
+    const left = clamp(at.left + at.width / 2 - r.width / 2, m, innerWidth - r.width - m);
+    const top = at.bottom + 6 + r.height > innerHeight - m ? Math.max(m, at.top - 6 - r.height) : at.bottom + 6;
+    setPos({ left, top });
+  }, [at]);
+
+  useEffect(() => {
+    input.current?.select();
+    const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close.current(); };
+    const t = requestAnimationFrame(() => addEventListener('pointerdown', down, true));
+    return () => { cancelAnimationFrame(t); removeEventListener('pointerdown', down, true); };
+  }, [close]);
+
+  const apply = () => {
+    const v = parseValue(pd, text, value);
+    if (v === null) { setBad(true); input.current?.select(); return; }
+    onSet(clamp(v, pd.min, pd.max));
+    onClose();
+  };
+
+  return createPortal(
+    <form className="kedit" ref={box} style={pos} aria-label={`${title} value`}
+      onSubmit={e => { e.preventDefault(); apply(); }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <div className="kedit-title">{title}</div>
+      <div className="kedit-row">
+        <input ref={input} value={text} spellCheck={false} autoComplete="off" aria-invalid={bad}
+          onChange={e => { setText(e.target.value); setBad(false); }} />
+        <button type="submit" className="kedit-ok" aria-label="Set value">Set</button>
+      </div>
+      <div className={'kedit-hint' + (bad ? ' bad' : '')}>
+        {bad ? `Type a value from ${fmt(pd.min)} to ${fmt(pd.max)}.` : `${fmt(pd.min)} to ${fmt(pd.max)} · default ${fmt(pd.def)}`}
+      </div>
+      <div className="kedit-row">
+        <button type="button" onClick={() => { onSet(pd.def); onClose(); }}>Default</button>
+        {midi
+          ? <button type="button" onClick={() => { onUnmap(); onClose(); }} title={`Played by CC ${midi.cc}, channel ${midi.ch}`}>Forget MIDI CC {midi.cc}</button>
+          : <button type="button" disabled={!midiSupported()} title={midiSupported() ? 'Then move a knob or slider on your MIDI controller' : 'This browser has no Web MIDI'}
+            onClick={() => { onLearn(); onClose(); }}>MIDI learn</button>}
+      </div>
+    </form>,
+    document.body,
+  );
 }
 
 /** On/off button bound to 0/1 parameter p. labels: text when off and when on (default: the parameter label). */

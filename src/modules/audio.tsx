@@ -173,7 +173,7 @@ function AudioPanel() {
 const audio: ModuleSpec = {
   def: {
     type: 'audio', name: 'AUDIO', full: 'Audio out', hp: 8, color: '#c9c9c9',
-    params: [param('vol', 'Volume', 0, 1, 0.6)],
+    params: [param('vol', 'Volume', 0, 1, 0.6, { norand: true })],
     inputs: [port('l', 'L'), port('r', 'R')],
     outputs: [],
   },

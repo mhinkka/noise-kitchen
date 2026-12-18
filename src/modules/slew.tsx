@@ -43,7 +43,7 @@ function SlewPanel() {
 
 const slew: ModuleSpec = {
   def: {
-    type: 'slew', name: 'SLEW', full: 'Slew limiter', hp: 9, color: '#59d6b4',
+    type: 'slew', name: 'SLEW', full: 'Slew limiter', hp: 9, color: '#59d6b4', poly: true,
     params: CHANNELS.flatMap(c => [
       param('rise' + c, `Rise ${c}`, 0.001, 10, 0.1, { exp: true, fmt: sec }),
       param('fall' + c, `Fall ${c}`, 0.001, 10, 0.1, { exp: true, fmt: sec }),

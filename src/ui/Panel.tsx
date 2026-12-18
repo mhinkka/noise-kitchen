@@ -11,7 +11,7 @@ const HP_PX = 15;
 export interface Lift { x: number; y: number; gx: number; gy: number }
 
 /** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
-export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift }: { mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; selected: boolean; lift: Lift | null }) {
+export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn }: { mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; selected: boolean; lift: Lift | null; learn: string | null }) {
   const spec = getSpec(mod.type), { def, doc, Panel: Body } = spec;
   const el = useRef<HTMLElement>(null);
   // Draw a dragged module at the pointer, offset from its slot in the rack, which stays empty to show
@@ -26,7 +26,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift }: { 
   }, [lift]);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   return (
-    <PanelContext.Provider value={{ mod, spec, a, dragDir }}>
+    <PanelContext.Provider value={{ mod, spec, a, dragDir, learn }}>
       <section ref={el} className={'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '')} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)}

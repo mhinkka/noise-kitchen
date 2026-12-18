@@ -18,6 +18,7 @@ import func from './func';
 import keys from './keys';
 import lfo from './lfo';
 import logic from './logic';
+import grain from './grain';
 import looper from './looper';
 import macro from './macro';
 import midicv from './midicv';
@@ -42,7 +43,7 @@ import vco from './vco';
 /** Every module type, keyed by type. */
 export const MODULES: Record<ModType, ModuleSpec> = {
   keys, midicv, input, clock, euclid, seq, seq3, turing, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, plate, scope, audio,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio,
 };
 
 /** Order of module types in the Add module menu. */

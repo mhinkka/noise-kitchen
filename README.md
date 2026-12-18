@@ -1,17 +1,19 @@
 # Noise Kitchen
 
-Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables to build your own instruments. Play with your keyboard, MIDI or microphone, start from 80+ presets, and learn by experimenting: change one thing, listen, repeat. Nothing can break.
+Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables to build your own instruments. Play with your keyboard, MIDI or microphone, start from 90 presets, and learn by experimenting: change one thing, listen, repeat. Nothing can break.
 
 > Plug things in. Listen. Change something. Repeat.
 
 ## Features
 
-- **40 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **41 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
-- **88 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **91 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
-- **Up to four voices** from KEYS and MIDI-CV, with Mono and Poly modes.
+- **Polyphonic cables:** one thick cable carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
+- **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen.
+- **Exact values:** type a value into any knob (440, 1.2 kHz, 250 ms), and Initialize or Randomize a module's knobs from its menu.
 - **Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings.
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Undo and redo**, up to 200 steps.
@@ -61,6 +63,9 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Remove a cable | Right-click the jack, or double-click the cable | Double-tap the jack or the cable |
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
 | Reset a knob | Double-click | – |
+| Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
+| Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
+| Initialize or randomize a module | Module menu | Module menu |
 | Move a module | Drag its name (Esc puts it back) | Drag its name |
 | Select modules | Click a name; Shift-click to add more; Ctrl+A for all | Tap a name; Select all in the module menu |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
@@ -70,6 +75,10 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Undo / redo | Ctrl+Z / Ctrl+Y | Toolbar buttons |
 
 Copies keep every setting. Cables between the copied modules always come along. "With cables" also connects the copies to whatever feeds the originals' inputs, so a duplicated voice plays from the same sequencer. The clipboard is kept in the browser, so you can paste into another instrument, after a reload, or in another tab. On a Mac, use ⌘ instead of Ctrl.
+
+### Polyphonic cables
+
+Some outputs carry several voices on one cable, drawn thicker: KEYS and MIDI-CV **P V/O** and **P Gate**, MIDI-CV **P Vel**, and the outputs of any polyphonic module that receives them. VCO, VCF, SVF, ADSR, VCA, FOLD, RING, SLEW and QUANT are polyphonic: patched from a thick cable they run one voice per channel, up to eight. A thin cable into a polyphonic module reaches every voice, so one LFO can sweep every filter. A thick cable into any other module is summed, so a polyphonic VCA can go straight into a mixer, an effect or AUDIO. The *Poly cable pad* preset shows it.
 
 ### Voltage conventions
 
@@ -92,7 +101,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **LOGIC** logic and comparator · **COIN** Bernoulli gate |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain |
-| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **PLATE** plate reverb |
+| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **PLATE** plate reverb |
 | Output and display | **SCOPE** oscilloscope · **AUDIO** audio output and MP3 / WAV recorder |
 
 ## Browser support
@@ -111,10 +120,11 @@ src/
   App.tsx           The rack, toolbar, cables, patching and zoom
   presets.ts        Preset instruments and their descriptions
   styles.css        All styles
-  core/             Types, parameter helpers and the patch format
+  core/             Types, parameter helpers, the patch format, clipboard, module operations and polyphony layout
   audio/            The audio engine, module base classes and DSP code
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
+    PolyModule.ts     Runs a module as several voices for polyphonic cables
     DspModule.ts      Base class for modules with sample-level DSP (AudioWorklet)
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text, audio class and panel

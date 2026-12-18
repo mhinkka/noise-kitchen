@@ -121,7 +121,7 @@ function QuantPanel() {
 
 const quant: ModuleSpec = {
   def: {
-    type: 'quant', name: 'QUANT', full: 'Quantizer', hp: 10, color: '#7fb0ff',
+    type: 'quant', name: 'QUANT', full: 'Quantizer', hp: 10, color: '#7fb0ff', poly: true,
     params: [
       param('offset', 'Offset', -1, 1, 0, { fmt: v => (v > 0.0005 ? '+' : '') + (v * 12).toFixed(1) + ' st' }),
       ...NOTE_IDS.map(n => toggle('n' + n, NOTES[n], 1)),

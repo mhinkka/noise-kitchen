@@ -40,7 +40,7 @@ function VcaPanel() {
 
 const vca: ModuleSpec = {
   def: {
-    type: 'vca', name: 'VCA', full: 'Amplifier', hp: 6, color: '#3fb950',
+    type: 'vca', name: 'VCA', full: 'Amplifier', hp: 6, color: '#3fb950', poly: true,
     params: [param('level', 'Level', 0, 2, 1)],
     inputs: [port('in', 'In'), port('cv', 'CV', 'cv')],
     outputs: [port('out', 'Out')],

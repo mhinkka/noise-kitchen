@@ -33,7 +33,7 @@ function SvfPanel() {
 
 const svf: ModuleSpec = {
   def: {
-    type: 'svf', name: 'SVF', full: 'Multimode filter', hp: 10, color: '#4fa3e0',
+    type: 'svf', name: 'SVF', full: 'Multimode filter', hp: 10, color: '#4fa3e0', poly: true,
     params: [
       param('cutoff', 'Cutoff', 20, 18000, 1000, { exp: true, fmt: hz }),
       param('res', 'Res', 0, 1, 0.2, { fmt: pct }),

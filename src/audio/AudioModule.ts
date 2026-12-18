@@ -13,8 +13,11 @@ export interface AudioHost {
   readonly silentSink: AudioNode;
   /** Starts audio if the browser has it suspended. */
   resume(): void;
-  /** Sends a gate edge from one module's output to every input patched to it. */
-  emitGate(moduleId: string, port: string, on: boolean, t: number): void;
+  /**
+   * Sends a gate edge from one module's output to every input patched to it. voice: the channel of a
+   * polyphonic cable the edge belongs to; left out for a mono gate.
+   */
+  emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
 }
 
 /** Standard smoothing time for parameter changes, in seconds. */
@@ -101,8 +104,10 @@ export abstract class AudioModule {
    * Delivers a gate edge from one source (a cable id, or any name for a panel button) to a gate input.
    * With several sources the input acts as their OR: every rising edge (re)triggers, and the gate
    * falls only when no source is high any more. Ignored for ports without a gate handler.
+   * voice: the channel of a polyphonic cable the edge came on. A module with one voice ORs every
+   * channel together (the engine gives each channel its own source name); see PolyModule for several.
    */
-  receiveGate(port: string, on: boolean, t: number, source = 'panel') {
+  receiveGate(port: string, on: boolean, t: number, source = 'panel', _voice?: number) {
     const handler = this.gateHandlers.get(port);
     if (!handler) return;
     let high = this.gatesHigh.get(port);
@@ -225,6 +230,30 @@ export abstract class AudioModule {
   protected sendGate(port: string, on: boolean, t: number) {
     (this.outputs.get(port) as ConstantSourceNode).offset.setValueAtTime(on ? 10 : 0, t);
     this.host.emitGate(this.id, port, on, t);
+  }
+
+  /**
+   * Declares a polyphonic output: one cable carrying each of nodes on its own channel. Its def entry
+   * should be a polyPort with as many voices. Returns the merger behind the jack.
+   */
+  protected polyOutput(port: string, nodes: AudioNode[]) {
+    const merge = this.own(new ChannelMergerNode(this.ctx, { numberOfInputs: nodes.length }));
+    nodes.forEach((n, i) => n.connect(merge, 0, i));
+    return this.output(port, merge);
+  }
+
+  /**
+   * Declares a polyphonic gate output over existing gate voltages (such as the constants behind mono
+   * gate outputs). Its edges are sent with sendPolyGate().
+   */
+  protected polyGateOutput(port: string, gates: AudioNode[]) {
+    this.gateOutputs.add(port);
+    return this.polyOutput(port, gates);
+  }
+
+  /** Tells the gate inputs patched to a polyphonic gate output that one voice's gate rose or fell. */
+  protected sendPolyGate(port: string, voice: number, on: boolean, t: number) {
+    this.host.emitGate(this.id, port, on, t, voice);
   }
 
   /** Glides an audio parameter to a new value without clicks. */

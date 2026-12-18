@@ -40,7 +40,7 @@ function VcoPanel() {
 
 const vco: ModuleSpec = {
   def: {
-    type: 'vco', name: 'VCO', full: 'Oscillator', hp: 13, color: '#e8423f',
+    type: 'vco', name: 'VCO', full: 'Oscillator', hp: 13, color: '#e8423f', poly: true,
     params: [
       param('freq', 'Freq', -48, 48, 0, { fmt: v => hz(C4 * 2 ** (v / 12)) }),
       param('fine', 'Fine', -1, 1, 0, { fmt: v => (v > 0 ? '+' : '') + Math.round(v * 100) + ' ct' }),

@@ -173,7 +173,7 @@ function AdsrPanel() {
 
 const adsr: ModuleSpec = {
   def: {
-    type: 'adsr', name: 'ADSR', full: 'Envelope', hp: 10, color: '#f2b134',
+    type: 'adsr', name: 'ADSR', full: 'Envelope', hp: 10, color: '#f2b134', poly: true,
     params: [
       param('a', 'Attack', 0.001, 5, 0.01, { exp: true, fmt: sec }),
       param('d', 'Decay', 0.001, 5, 0.3, { exp: true, fmt: sec }),
