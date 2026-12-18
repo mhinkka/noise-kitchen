@@ -72,21 +72,20 @@ export const PRESETS: Preset[] = [
   },
   {
     name: 'House band', category: 'Bands & grooves',
-    desc: 'Drums, bass and chords from two chained SEQ-3x8s. The first plays a house beat (MACRO kick on steps 1 and 5, a noise clap on 5, open hats on the off-beats) and a bass line. Its Reset output, once per pattern, clocks the second, which steps through Am7, Dm7 and Em7 on a MACRO Chord voice. The second sequencer\'s CV 1 is also added to the bass line in a MIX, so the bass follows the chords. Everything meets in MIX-8, with a synced DDL-2 ping-pong on send A and PLATE on send B. Press Run on the first SEQ-3x8: it starts the second one too.',
+    desc: 'Drums, bass and chords from two chained SEQ-3x8s. The first plays a house beat (KICK on steps 1 and 5, a SNARE tuned as a clap on 5, open HAT on the off-beats) and a bass line. Its Reset output, once per pattern, clocks the second, which steps through Am7, Dm7 and Em7 on a MACRO Chord voice. The second sequencer\'s CV 1 is also added to the bass line in a MIX, so the bass follows the chords. Everything meets in MIX-8, with a synced DDL-2 ping-pong on send A and PLATE on send B. Press Run on the first SEQ-3x8: it starts the second one too.',
     patch: build(
       [['drums', 'seq3', { bpm: 122, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.2917, a5: 0, a6: 0.4167, a7: 0.5, t0: 0, t1: 0, t2: 1, t3: 0, t4: 0, t5: 0, t6: 1, t7: 0 }],
         ['chords', 'seq3', { a0: 0.375, a1: 0.375, a2: 0.0833, a3: 0.0833, a4: 0.1667, a5: 0.1667, a6: 0.0833, a7: 0.0833 }],
-        ['kick', 'macro', { model: 13, harm: 0.4, timbre: 0.35, morph: 0.4 }],
-        ['noise', 'noise'], ['clapf', 'vcf', { cutoff: 1500, res: 0.3 }], ['clapenv', 'adsr', { a: 0.001, d: 0.14, s: 0, r: 0.12 }], ['clap', 'vca'],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.55, morph: 0.45 }],
+        ['kick', 'kick'],
+        ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.95 }],
+        ['hat', 'hat', { decay: 0.25 }],
         ['root', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }], ['bass', 'vco', { freq: -36 }],
         ['bassf', 'vcf', { cutoff: 160, res: 0.45, cv: 0.35, drive: 0.3 }], ['bassenv', 'adsr', { a: 0.002, d: 0.16, s: 0.2, r: 0.06 }], ['bassamp', 'vca'],
         ['keys', 'macro', { model: 6, freq: -12, harm: 0.4, timbre: 0.35, morph: 0.4, decay: 0.8, color: 0.5 }],
         ['mixer', 'mix8', { lvl1: 0.9, lvl2: 0.6, pan2: 0.1, a2: 0.15, b2: 0.35, lvl3: 0.5, pan3: 0.4, lvl4: 0.6, lvl5: 0.85, pan5: -0.2, a5: 0.35, b5: 0.45, master: 0.5 }],
         ['echo', 'ddl', { mode: 1, time: 0.7778, fb: 0.45, mix: 1 }], ['plate', 'plate', { dry: 0, wet: 1, size: 0.55, decay: 0.55 }], OUT, SCOPE],
       `drums.run>chords.run drums.reset>chords.clk
-       drums.s0>kick.trig drums.s4>kick.trig drums.s4>clapenv.gate drums.trig>hat.trig
-       noise.white>clapf.in clapf.hpf>clap.in clapenv.env>clap.cv
+       drums.s0>kick.trig drums.s4>kick.trig drums.s4>clap.trig drums.trig>hat.trig
        drums.cv1>root.i1 chords.cv1>root.i2 root.out>bass.voct drums.clk>bassenv.gate bass.saw>bassf.in bassf.lpf>bassamp.in
        bassenv.env>bassamp.cv bassenv.env>bassf.cutoff
        chords.cv1>keys.voct chords.trig>keys.trig
@@ -114,7 +113,7 @@ export const PRESETS: Preset[] = [
         ['seq', 'seq3', { steps: 4, thru: 1, a0: 0, a1: 0.125, a2: 0.2917, a3: 0.4167, a4: 0.5, a5: 0.625, a6: 0.2917, a7: 0.7917,
           b0: 0.3, b1: 0.6, b2: 0.2, b3: 0.9, b4: 0.5, b5: 1, b6: 0.4, b7: 0.7, c0: 0.8, c1: 0.4, c2: 0.6, c3: 0.2, c4: 1, c5: 0.3, c6: 0.7, c7: 0.5 }],
         ['osc', 'macro', { model: 0, freq: -12, harm: 0.3, timbre: 0.25, morph: 0.4, tcv: 0.8, mcv: 0.6, decay: 0.4, color: 0.7 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.6, morph: 0.15 }], ['mix', 'mix', { ...MIX0, l1: 0.8, l2: 0.35 }],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.8, l2: 0.35 }],
         ['dly', 'delay', { time: 0.375, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
       `clock.sqr>coin.in1 coin.a1>seq.clk coin.b1>hat.trig bars.sqr>seq.steps
        seq.cv1>osc.voct seq.cv2>osc.timbre seq.cv3>osc.morph seq.trig>osc.trig osc.out>mix.i1 hat.out>mix.i2
@@ -125,7 +124,7 @@ export const PRESETS: Preset[] = [
     desc: 'A plucked MACRO string line with a kick, through DDL-2 synced to the SEQ-3x8 clock at ×2 (a 32nd note). The gate outputs of steps 7 and 8 hold DDL-2\'s Loop input and, through Mix CV, turn it fully wet, so at the end of every pattern the last fragment repeats as a stutter roll, like a beat-repeat effect. Press Run, then try other ratios with DDL-2\'s Time knob, or move the Loop cables to other steps.',
     patch: build(
       [['seq', 'seq3', { bpm: 112, a0: 0.5, a1: 0.2917, a2: 0.4167, a3: 0.625, a4: 0.5, a5: 0.7917, a6: 0.4167, a7: 0.2917 }],
-        ['osc', 'macro', { model: 11, harm: 0.2, timbre: 0.55, morph: 0.55 }], ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.3, morph: 0.35 }],
+        ['osc', 'macro', { model: 11, harm: 0.2, timbre: 0.55, morph: 0.55 }], ['kick', 'kick'],
         ['mix', 'mix', { ...MIX0, l1: 0.75, l2: 0.8 }],
         ['echo', 'ddl', { mode: 2, time: 0.4444, fb: 0.25, mix: 0.35, mixa: 0.65 }],
         ['plate', 'plate', { dry: 0.85, wet: 0.25, size: 0.4, decay: 0.45 }], OUT, SCOPE],
@@ -315,11 +314,11 @@ export const PRESETS: Preset[] = [
   },
   {
     name: 'Step drum machine', category: 'Drums & percussion',
-    desc: 'SEQ-3x8 as a drum machine: step gates 1 and 5 trigger a MACRO kick, steps 3 and 7 a snare, and Trig plays a hi-hat on every step whose trigger button is on. Press Run and switch the trigger buttons to change the hats.',
+    desc: 'SEQ-3x8 as a drum machine: step gates 1 and 5 trigger KICK, steps 3 and 7 SNARE, and Trig plays HAT on every step whose trigger button is on. Press Run and switch the trigger buttons to change the hats.',
     patch: build(
       [['seq', 'seq3', { bpm: 112, t0: 0, t1: 1, t2: 0, t3: 1, t4: 0, t5: 1, t6: 1, t7: 1 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], ['snare', 'macro', { model: 14, harm: 0.5, timbre: 0.4, morph: 0.3 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.5, morph: 0.15 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.7, l3: 0.45 }], OUT, SCOPE],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.7, l3: 0.45 }], OUT, SCOPE],
       `seq.s0>kick.trig seq.s4>kick.trig seq.s2>snare.trig seq.s6>snare.trig seq.trig>hat.trig
        kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3 mix.out>out.l mix.out>scope.ch1 seq.trig>scope.ch2`),
   },
@@ -362,19 +361,19 @@ export const PRESETS: Preset[] = [
     desc: 'An LFO clock goes into COIN, which tosses two coins on every beat. Channel 1 sends most beats to a closed hi-hat and some to a snare; channel 2 (fed by the same clock) fires the kick on about a third of the beats. The groove never quite repeats. Turn the Prob knobs to make it busier or sparser.',
     patch: build(
       [['clock', 'lfo', { rate: 6, amp: 1 }], ['coin', 'coin', { prob1: 0.22, prob2: 0.65 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.5, morph: 0.12 }], ['snare', 'macro', { model: 14, harm: 0.5, timbre: 0.4, morph: 0.3 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], ['mix', 'mix', { ...MIX0, l1: 0.45, l2: 0.7, l3: 0.9 }],
+        ['hat', 'hat', { decay: 0.05 }], ['snare', 'snare'],
+        ['kick', 'kick'], ['mix', 'mix', { ...MIX0, l1: 0.45, l2: 0.7, l3: 0.9 }],
         ['plate', 'plate', { dry: 0.85, wet: 0.2, size: 0.3, decay: 0.35 }], OUT, SCOPE],
       `clock.sqr>coin.in1 coin.a1>hat.trig coin.b1>snare.trig coin.a2>kick.trig hat.out>mix.i1 snare.out>mix.i2 kick.out>mix.i3
        mix.out>plate.l plate.l>out.l plate.r>out.r coin.a2>scope.ch1 coin.b1>scope.ch2`),
   },
   {
     name: 'Mixed band', category: 'Bands & grooves',
-    desc: 'A small band on MIX-8: SEQ-3x8 plays a kick, a snare and hats (three MACRO voices) and a bass line, each on its own channel, panned apart. Send A feeds a DELAY and send B a PLATE reverb, shared by the channels through their Aux knobs. Press Run on SEQ-3x8, then try Mute, Solo and the Aux knobs.',
+    desc: 'A small band on MIX-8: SEQ-3x8 plays KICK, SNARE and HAT and a bass line, each on its own channel, panned apart. Send A feeds a DELAY and send B a PLATE reverb, shared by the channels through their Aux knobs. Press Run on SEQ-3x8, then try Mute, Solo and the Aux knobs.',
     patch: build(
       [['seq', 'seq3', { bpm: 112, a0: 0.0, a1: 0.0, a2: 0.5, a3: 0.0, a4: 0.0, a5: 0.4167, a6: 0.5, a7: 0.2917, b0: 0.9, b1: 0.3, b2: 0.6, b3: 0.3, b4: 0.8, b5: 0.3, b6: 0.7, b7: 0.4, t0: 1, t1: 1, t2: 1, t3: 1, t4: 1, t5: 1, t6: 1, t7: 1 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], ['snare', 'macro', { model: 14, harm: 0.5, timbre: 0.4, morph: 0.3 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.5, morph: 0.1 }],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 180, res: 0.4, cv: 0.35 }], ['env', 'adsr', { a: 0.002, d: 0.14, s: 0.2, r: 0.06 }], ['vca', 'vca'],
         ['mixer', 'mix8', { lvl1: 0.9, lvl2: 0.7, pan2: 0.15, b2: 0.35, lvl3: 0.45, pan3: 0.45, a3: 0.3, lvl4: 0.8, pan4: -0.1, a4: 0.2, b4: 0.15, master: 0.45 }],
         ['dly', 'delay', { time: 0.4, fb: 0.4, mix: 1 }], ['plate', 'plate', { dry: 0, wet: 1, size: 0.5, decay: 0.55 }], OUT, SCOPE],
@@ -438,7 +437,7 @@ export const PRESETS: Preset[] = [
       [['clock', 'clock', { bpm: 112 }],
         ['bassseq', 'seq3', { thru: 1, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.25, a5: 0, a6: 0.4167, a7: 0.2917 }],
         ['leadseq', 'seq3', { a0: 0.5, a1: 0.625, a2: 0.7917, a3: 0.625, a4: 0.875, a5: 0.7917, a6: 0.625, a7: 0.5833, t3: 0, t7: 0 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.3, morph: 0.4 }], ['snare', 'macro', { model: 14, harm: 0.5, timbre: 0.45, morph: 0.3 }],
+        ['kick', 'kick'], ['snare', 'snare'],
         ['bass', 'vco', { freq: -24 }], ['bassf', 'vcf', { cutoff: 220, res: 0.4, cv: 0.35 }], ['env', 'adsr', { a: 0.002, d: 0.15, s: 0.3, r: 0.06 }], ['vca', 'vca'],
         ['lead', 'macro', { model: 0, freq: -12, harm: 0.25, timbre: 0.4, morph: 0.6, decay: 0.45, color: 0.6 }],
         ['mix', 'mix', { l1: 0.9, l2: 0.6, l3: 0.7, l4: 0.45, master: 0.65 }],
@@ -452,12 +451,12 @@ export const PRESETS: Preset[] = [
   },
   {
     name: 'Polyrhythm 4:3', category: 'Drums & percussion',
-    desc: 'Four against three from one CLOCK: ×4 plays a hi-hat in sixteenths while ×3 rings a MACRO Modal bell in triplets over a kick on every beat (×1). The patterns line up again on every beat. Press Run on CLOCK, and look at ×4 and ×3 on SCOPE.',
+    desc: 'Four against three from one CLOCK: ×4 plays a hi-hat in sixteenths while ×3 rings a MACRO Modal bell in triplets over KICK on every beat (×1). The patterns line up again on every beat. Press Run on CLOCK, and look at ×4 and ×3 on SCOPE.',
     patch: build(
       [['clock', 'clock', { bpm: 96 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.55, morph: 0.12 }],
+        ['hat', 'hat', { decay: 0.05 }],
         ['bell', 'macro', { model: 12, freq: 7, harm: 0.35, timbre: 0.6, morph: 0.4 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.3, morph: 0.4 }],
+        ['kick', 'kick'],
         ['mix', 'mix', { l1: 0.4, l2: 0.6, l3: 0.9, l4: 0, master: 0.8 }],
         ['plate', 'plate', { dry: 0.85, wet: 0.3, size: 0.45, decay: 0.5 }], OUT, SCOPE],
       `clock.x4>hat.trig clock.x3>bell.trig clock.x1>kick.trig hat.out>mix.i1 bell.out>mix.i2 kick.out>mix.i3
@@ -648,29 +647,26 @@ export const PRESETS: Preset[] = [
   },
   {
     name: 'Kick drum', category: 'Drums & percussion',
-    desc: 'A low sine whose pitch drops fast from a second envelope patched into FM. Any key triggers it.',
+    desc: 'KICK on its own: press any key to hit it. KEYS V/Oct also goes to Tune, so higher keys play higher drums, from a deep kick on the low keys to toms further up. Turn Decay for a short or booming kick, and Snap for a soft or punchy attack.',
     patch: build(
-      [KEYS, ['vco', 'vco', { freq: -27, fm: 0.45 }], ['pitch', 'adsr', { a: 0.001, d: 0.06, s: 0, r: 0.06 }],
-        ['env', 'adsr', { a: 0.001, d: 0.4, s: 0, r: 0.35 }], ['vca', 'vca'], OUT, SCOPE],
-      `keys.gate>pitch.gate keys.gate>env.gate pitch.env>vco.fm vco.sin>vca.in env.env>vca.cv vca.out>out.l
-       vca.out>scope.ch1 pitch.env>scope.ch2`),
+      [KEYS, ['kick', 'kick'], OUT, SCOPE],
+      `keys.gate>kick.trig keys.voct>kick.tune kick.out>out.l kick.out>scope.ch1 keys.gate>scope.ch2`),
   },
   {
     name: 'Snare drum', category: 'Drums & percussion',
-    desc: 'High-passed noise for the snares plus a triangle body, both cut short by one envelope.',
+    desc: 'SNARE on its own: press any key to hit it, and higher keys tune it up. Snap sets how much of the rattling snare wires you hear: turn it down for a tom-like knock, up for a bright crack or a clap. Decay sets how long the wires ring.',
     patch: build(
-      [KEYS, ['noise', 'noise'], ['vcf', 'vcf', { cutoff: 1800, res: 0.1 }], ['vco', 'vco', { freq: -7 }],
-        ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.6 }], ['env', 'adsr', { a: 0.001, d: 0.16, s: 0, r: 0.14 }], ['vca', 'vca'], OUT, SCOPE],
-      `noise.white>vcf.in vcf.hpf>mix.i1 vco.tri>mix.i2 mix.out>vca.in vca.out>out.l keys.gate>env.gate env.env>vca.cv
-       vca.out>scope.ch1 env.env>scope.ch2`),
+      [KEYS, ['snare', 'snare'], ['plate', 'plate', { dry: 0.9, wet: 0.25, size: 0.4, decay: 0.4 }], OUT, SCOPE],
+      `keys.gate>snare.trig keys.voct>snare.tune snare.out>plate.l plate.l>out.l plate.r>out.r snare.out>scope.ch1 keys.gate>scope.ch2`),
   },
   {
     name: 'Hi-hat', category: 'Drums & percussion',
-    desc: 'White noise high-passed at 7.5 kHz with a very short decay.',
+    desc: 'Closed and open hi-hats: EUCLID plays a closed HAT on 12 of 16 sixteenths and an open HAT on the four off-beats. Press Run on EUCLID. Turn Decay to open or close each hat, Snap from noise to metallic ring, and EUCLID\'s Hits knobs for new patterns.',
     patch: build(
-      [KEYS, ['noise', 'noise'], ['vcf', 'vcf', { cutoff: 7500, res: 0.2 }], ['env', 'adsr', { a: 0.001, d: 0.05, s: 0, r: 0.05 }],
-        ['vca', 'vca'], OUT, SCOPE],
-      `noise.white>vcf.in vcf.hpf>vca.in vca.out>out.l keys.gate>env.gate env.env>vca.cv vca.out>scope.ch1 env.env>scope.ch2`),
+      [['euclid', 'euclid', { bpm: 110, len1: 16, hits1: 12, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
+        ['hat1', 'hat', { decay: 0.045, snap: 0.45 }], ['hat2', 'hat', { decay: 0.35, snap: 0.6 }],
+        ['mix', 'mix', { ...MIX0, l1: 0.5, l2: 0.6, master: 0.8 }], OUT, SCOPE],
+      `euclid.out1>hat1.trig euclid.out3>hat2.trig hat1.out>mix.i1 hat2.out>mix.i2 mix.out>out.l mix.out>scope.ch1 hat2.out>scope.ch2`),
   },
   {
     name: 'Rise-fall pluck', category: 'Keys & plucks',
@@ -696,7 +692,7 @@ export const PRESETS: Preset[] = [
     desc: 'FOLLOW listens to the kick drum, and its Inv output, which drops when the kick is loud, drives the pad\'s VCA, so the pad ducks on every beat and swells back. EUCLID plays the kick (4 hits in 16) and an off-beat hi-hat. Press Run on EUCLID and hold a key for the pad. Release on FOLLOW sets how fast the pad comes back.',
     patch: build(
       [KEYS, ['euclid', 'euclid', { bpm: 118, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
-        ['kick', 'macro', { model: 13, harm: 0.4, timbre: 0.35, morph: 0.4 }], ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.55, morph: 0.3 }],
+        ['kick', 'kick'], ['hat', 'hat', { decay: 0.25 }],
         ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -12, fine: 0.12 }], ['pmix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
         ['vcf', 'vcf', { cutoff: 900, res: 0.2 }], ['vca', 'vca'], ['follow', 'follow', { gain: 0.8, att: 0.002, rel: 0.12 }],
         ['mix', 'mix', { ...MIX0, l1: 0.85, l2: 0.35, l3: 0.7, master: 0.7 }], OUT, SCOPE],
@@ -718,8 +714,8 @@ export const PRESETS: Preset[] = [
     desc: 'Drum patterns made with gate logic from one CLOCK. The kick plays every beat. The clap is ×1 Xor ÷2, which lands on "and-1, 2, and-3, 4". The hi-hats are ×4 And a gate from the comparator, which is high while a slow LFO is above Threshold, so the hats come and go over the bars. Press Run on CLOCK.',
     patch: build(
       [['clock', 'clock', { bpm: 112 }], ['logic1', 'logic'], ['logic2', 'logic', { th: 1.5 }], ['lfo', 'lfo', { rate: 0.11, amp: 1 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], ['clap', 'macro', { model: 14, harm: 0.6, timbre: 0.6, morph: 0.5 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.5, morph: 0.15 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.55, l3: 0.4, master: 0.6 }], OUT, SCOPE],
+        ['kick', 'kick'], ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.95 }],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.55, l3: 0.4, master: 0.6 }], OUT, SCOPE],
       `clock.x1>kick.trig clock.x1>logic1.a clock.d2>logic1.b logic1.xor>clap.trig
        clock.x4>logic2.a lfo.sin>logic2.in logic2.gt>logic2.b logic2.and>hat.trig
        kick.out>mix.i1 clap.out>mix.i2 hat.out>mix.i3 mix.out>out.l mix.out>scope.ch1 lfo.sin>scope.ch2`),
@@ -741,8 +737,8 @@ export const PRESETS: Preset[] = [
     desc: 'A drum machine without step buttons: EUCLID spreads 4 kicks, 2 snares (rotated onto beats 2 and 4) and 11 hi-hats evenly over 16 steps. Press Run, then turn the Hits and Rotate knobs to find new grooves; the rings show each pattern.',
     patch: build(
       [['euclid', 'euclid', { bpm: 116, len1: 16, hits1: 4, rot1: 0, len2: 16, hits2: 2, rot2: 4, len3: 16, hits3: 11, rot3: 0 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], ['snare', 'macro', { model: 14, harm: 0.5, timbre: 0.4, morph: 0.3 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.5, morph: 0.15 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.65, l3: 0.35, master: 0.6 }], OUT, SCOPE],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.65, l3: 0.35, master: 0.6 }], OUT, SCOPE],
       `euclid.out1>kick.trig euclid.out2>snare.trig euclid.out3>hat.trig
        kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3 mix.out>out.l mix.out>scope.ch1`),
   },
@@ -812,10 +808,10 @@ export const PRESETS: Preset[] = [
   },
   {
     name: 'Pumping sidechain', category: 'Bands & grooves',
-    desc: 'The pumping sound of dance music. A held MACRO chord goes through COMP, and the kick drum is patched into COMP\'s Sidechain, so the chord ducks on every kick and swells back before the next. Press Run on EUCLID. The GR meter shows how far COMP turns the chord down; turn Release to change the swing of the pump.',
+    desc: 'The pumping sound of dance music. A held MACRO chord goes through COMP, and KICK is patched into COMP\'s Sidechain, so the chord ducks on every kick and swells back before the next. Press Run on EUCLID. The GR meter shows how far COMP turns the chord down; turn Release to change the swing of the pump.',
     patch: build(
       [['euclid', 'euclid', { bpm: 124, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
-        ['kick', 'macro', { model: 13, harm: 0.4, timbre: 0.35, morph: 0.4 }], ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.55, morph: 0.3 }],
+        ['kick', 'kick'], ['hat', 'hat', { decay: 0.25 }],
         ['chord', 'macro', { model: 6, freq: -12, harm: 0.4, timbre: 0.45, morph: 0.4 }],
         ['comp', 'comp', { thresh: -16, ratio: 8, att: 0.002, rel: 0.18 }], ['mix', 'mix', { ...MIX0, l1: 0.85, l2: 0.35, l3: 0.7, master: 0.7 }], OUT, SCOPE],
       `euclid.out1>kick.trig euclid.out3>hat.trig chord.out>comp.l kick.out>comp.sc
@@ -826,8 +822,8 @@ export const PRESETS: Preset[] = [
     desc: 'COMP across a whole drum mix: a moderate ratio and a 20 ms attack let each hit\'s click through, then hold the body of the kit together, with Makeup bringing the level back up. Press Run on EUCLID, and compare by turning Ratio down to 1:1, which switches the compression off.',
     patch: build(
       [['euclid', 'euclid', { bpm: 96, len1: 16, hits1: 5, rot1: 0, len2: 16, hits2: 2, rot2: 4, len3: 16, hits3: 9, rot3: 1 }],
-        ['kick', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], ['snare', 'macro', { model: 14, harm: 0.5, timbre: 0.4, morph: 0.3 }],
-        ['hat', 'macro', { model: 15, harm: 0.5, timbre: 0.5, morph: 0.15 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.7, l3: 0.45, master: 0.65 }],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.7, l3: 0.45, master: 0.65 }],
         ['comp', 'comp', { thresh: -20, ratio: 4, att: 0.02, rel: 0.15, makeup: 2 }], OUT, SCOPE],
       `euclid.out1>kick.trig euclid.out2>snare.trig euclid.out3>hat.trig kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3
        mix.out>comp.l comp.outl>out.l mix.out>scope.ch1 comp.outl>scope.ch2`),

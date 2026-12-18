@@ -8,7 +8,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 
 /** Every module type in the rack. Each one has a file in src/modules. */
 export type ModType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
-  | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing'
+  | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat'
   | 'sh' | 'clock' | 'slew' | 'svf' | 'ring';
 
 /** A patch jack on a module panel. */

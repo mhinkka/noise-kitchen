@@ -6,7 +6,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 
 ## Features
 
-- **37 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **40 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
 - **88 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide.
@@ -81,6 +81,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) |
 | Timing and sequencing | **CLOCK** master clock · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer |
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
+| Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
 | Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **LOGIC** logic and comparator · **COIN** Bernoulli gate |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |

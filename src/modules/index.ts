@@ -9,6 +9,7 @@ import coin from './coin';
 import comp from './comp';
 import ddl from './ddl';
 import delay from './delay';
+import { hat, kick, snare } from './drums';
 import euclid from './euclid';
 import fold from './fold';
 import input from './input';
@@ -40,7 +41,7 @@ import vco from './vco';
 
 /** Every module type, keyed by type. */
 export const MODULES: Record<ModType, ModuleSpec> = {
-  keys, midicv, input, clock, euclid, seq, seq3, turing, vco, macro, sampler, lfo, func, noise, sh, quant, slew, atten, logic, coin,
+  keys, midicv, input, clock, euclid, seq, seq3, turing, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, plate, scope, audio,
 };
 

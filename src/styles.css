@@ -376,3 +376,4 @@ button,select,input{font:inherit;color:inherit}
 .instatus{min-height:3.6em;font-size:10px;line-height:1.2;text-align:center;margin:4px 2px 0;overflow:hidden}
 .turreg{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;padding:6px 8px;background:#0b1210;border-radius:4px;margin:2px 4px 6px}
 .turbit{width:10px;height:10px;border-radius:50%;background:#ffb84a;justify-self:center;opacity:.15}
+.drumhit{display:flex;justify-content:center;margin-bottom:6px}
