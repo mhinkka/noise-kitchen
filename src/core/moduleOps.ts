@@ -1,6 +1,6 @@
 // Pure patch edits on modules' knobs and MIDI mappings. Each returns a new patch and leaves the old
 // one untouched, so the app can hand them straight to its undo history.
-import { getDef } from '../modules';
+import { defOf } from './subpatch';
 import { fromNorm, isToggle } from './params';
 import type { MidiMap, ModuleState, Patch } from './types';
 
@@ -21,7 +21,7 @@ export function setKnobs(p: Patch, ids: readonly string[], random: boolean, rnd:
     modules: p.modules.map(m => {
       if (!set.has(m.id)) return m;
       const params = { ...m.params };
-      for (const pd of getDef(m.type).params) {
+      for (const pd of defOf(m).params) {
         if (!random) params[pd.id] = pd.def;
         else if (!isToggle(pd) && !pd.norand) params[pd.id] = fromNorm(pd, rnd());
       }

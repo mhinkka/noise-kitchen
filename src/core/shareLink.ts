@@ -2,7 +2,7 @@
 // The patch is written without knob values that equal their defaults, compressed, and base64url-encoded:
 // a typical instrument makes a link of one or two thousand characters. Nothing is sent to a server,
 // as browsers keep the part after "#" to themselves.
-import { getDef } from '../modules';
+import { defOf } from './subpatch';
 import { sanitize } from './patch';
 import type { Patch } from './types';
 
@@ -16,7 +16,7 @@ export interface Shared { name: string; patch: Patch }
 function compact(p: Patch): Patch {
   return {
     modules: p.modules.map(m => {
-      const defs = getDef(m.type).params;
+      const defs = defOf(m).params;
       const params = Object.fromEntries(Object.entries(m.params).filter(([k, v]) => defs.find(d => d.id === k)?.def !== v));
       return { ...m, params };
     }),

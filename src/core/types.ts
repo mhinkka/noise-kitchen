@@ -2,6 +2,7 @@
 // Voltages follow VCV Rack conventions: audio ±5 V, envelopes 0–10 V, gates 0/10 V, pitch 1 V/oct (0 V = C4).
 import type { ComponentType } from 'react';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
+import type { SubPatch } from './subpatch';
 
 /** What a port carries. Gate inputs only accept gate outputs. */
 export type PortKind = 'audio' | 'cv' | 'gate';
@@ -9,7 +10,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type in the rack. Each one has a file in src/modules. */
 export type ModType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat'
-  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs';
+  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs' | 'sub';
 
 /** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct. */
 export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
@@ -66,6 +67,8 @@ export interface ModuleState {
   midi?: Record<string, MidiMap>;
   /** Taken out of the sound: an effect passes its input straight through, anything else is silent (see core/bypass.ts). */
   bypass?: boolean;
+  /** For a sub-patch (type 'sub'): the modules inside it and the knobs and jacks it shows (see core/subpatch.ts). */
+  sub?: SubPatch;
 }
 
 /** A MIDI control change (CC) that moves a knob. */

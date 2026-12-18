@@ -1,5 +1,6 @@
 // Creating, copying and validating patches.
 import { MODULES, getDef } from '../modules';
+import { defOf, sanitizeSub } from './subpatch';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
 /** Colors given to new cables in turn. */
@@ -79,8 +80,17 @@ export function sanitize(x: unknown): Patch | null {
   if (!p || !Array.isArray(p.modules) || !Array.isArray(p.cables)) return null;
   const modules = p.modules
     .filter(m => m && typeof m.id === 'string' && m.type in MODULES)
+    .filter(m => m.type !== 'sub' || sanitizeSub(m.sub, sanitize))
     .map(m => {
       const ms = makeModule(m.type, m.id, Object.fromEntries(Object.entries(m.params || {}).filter(([, v]) => typeof v === 'number')));
+      if (m.type === 'sub') {
+        // A sub-patch keeps only what checks out inside it, and only its own knobs' values
+        ms.sub = sanitizeSub(m.sub, sanitize);
+        const knobs = new Set(ms.sub?.knobs.map(k => k.id));
+        ms.params = Object.fromEntries(Object.entries(ms.params).filter(([k]) => knobs.has(k)));
+        // Knobs left at their default (as in a share link) get it back
+        for (const pd of defOf(ms).params) ms.params[pd.id] ??= pd.def;
+      }
       if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
       if (m.bypass === true) ms.bypass = true;
       const midi = sanitizeMidi(m.midi, ms.params);
@@ -90,7 +100,7 @@ export function sanitize(x: unknown): Patch | null {
   const byId = new Map(modules.map(m => [m.id, m]));
   const cables = p.cables.filter(c => {
     const a = byId.get(c?.from?.m), b = byId.get(c?.to?.m);
-    return a && b && getDef(a.type).outputs.some(o => o.id === c.from.p) && getDef(b.type).inputs.some(o => o.id === c.to.p);
+    return a && b && defOf(a).outputs.some(o => o.id === c.from.p) && defOf(b).inputs.some(o => o.id === c.to.p);
   });
   return { modules, cables };
 }

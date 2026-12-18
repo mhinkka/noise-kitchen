@@ -28,8 +28,11 @@ export const MODULE_GROUPS: ModuleGroup[] = [
   { id: 'out', label: 'Output and display', hue: 195, sat: 8, light: 78, types: ['scope', 'audio'] },
 ];
 
+/** Sub-patches: a family of their own, kept out of MODULE_GROUPS since they are made, not added from the list. */
+export const SUB_GROUP: ModuleGroup = { id: 'sub', label: 'Sub-patches', hue: 48, sat: 30, light: 70, types: ['sub'] };
+
 const byType = new Map<ModType, { group: ModuleGroup; index: number }>();
-for (const g of MODULE_GROUPS) g.types.forEach((t, index) => byType.set(t, { group: g, index }));
+for (const g of [...MODULE_GROUPS, SUB_GROUP]) g.types.forEach((t, index) => byType.set(t, { group: g, index }));
 
 /** The family of a module type. Throws for a type no family lists, so a new module cannot be forgotten. */
 export function groupOf(type: ModType): ModuleGroup {

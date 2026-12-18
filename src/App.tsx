@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
 import { CABLE_COLORS, freshIds, makeModule, uid } from './core/patch';
-import { bypassedSignal, playedPatch, setBypass } from './core/bypass';
+import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
+import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, specOf, ungroup } from './core/subpatch';
 import { isShareHash, readShareHash } from './core/shareLink';
 import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
@@ -12,13 +13,14 @@ import { Defs } from './ui/controls';
 import { ModuleHelp } from './ui/help';
 import { ModuleMenu, type ModMenuItem } from './ui/moduleMenu';
 import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
-import { getDef, getSpec } from './modules';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
 import { polyLayout, type PolyLayout } from './core/poly';
 import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
 import { ShareDialog } from './ui/share';
+import { SubEditor, type SubChange } from './ui/subEditor';
+import { deleteSub, isSavedSub, saveSub } from './ui/subLibrary';
 import { SettingsDialog } from './ui/settingsDialog';
 import { setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
@@ -162,9 +164,10 @@ function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown
   );
 }
 
-const has = (p: Patch, ft: ModType, fps: string[], tt: ModType, tp: string, extra?: (c: Cable) => boolean) => {
+const has = (patch: Patch, ft: ModType, fps: string[], tt: ModType, tp: string, extra?: (c: Cable, flat: Patch) => boolean) => {
+  const p = flatten(patch); // modules inside sub-patches still count
   const type = (id: string) => p.modules.find(m => m.id === id)?.type;
-  return p.cables.some(c => type(c.from.m) === ft && fps.includes(c.from.p) && type(c.to.m) === tt && c.to.p === tp && (!extra || extra(c)));
+  return p.cables.some(c => type(c.from.m) === ft && fps.includes(c.from.p) && type(c.to.m) === tt && c.to.p === tp && (!extra || extra(c, p)));
 };
 
 /** The whole app: toolbar, rack with cables, tutorial guide and dialogs. */
@@ -217,13 +220,19 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const [helpType, setHelpType] = useState<ModType | null>(null);
   const closeHelp = useCallback(() => setHelpType(null), []);
   const { scroller, box, rack, zoom, zoomTo } = useRackZoom();
+  const patchRef = useLatest(patch);
+  /** The sub-patches in the rack, whose jacks lead to modules inside. */
+  const subIds = useMemo(() => new Set(patch.modules.filter(m => m.sub).map(m => m.id)), [patch]);
   const [jacks] = useState(() => new Map<string, HTMLElement>());
   const [shownSignal] = useState(() => new Map<string, number>());
   // Light every jack, and the plugs in it, by the signal at it. Readings fall back slowly so short peaks stay visible.
   useRaf(() => {
     for (const [key, el] of jacks) {
       const dirAt = key.lastIndexOf(':'), portAt = key.lastIndexOf(':', dirAt - 1);
-      const now = engine.signal(key.slice(0, portAt), key.slice(portAt + 1, dirAt), key.slice(dirAt + 1) === 'o');
+      const m = key.slice(0, portAt), p = key.slice(portAt + 1, dirAt), out = key.slice(dirAt + 1) === 'o';
+      // A sub-patch's jack lights by the inner jack behind it
+      const fe = subIds.has(m) ? flatJack(patchRef.current, m, p, out) : { m, p };
+      const now = fe ? engine.signal(fe.m, fe.p, out) : 0;
       const prev = shownSignal.get(key) ?? 0, v = Math.floor(Math.max(now, prev * 0.85) * 50) / 50; // floor, so a fading light reaches 0
       if (v === prev) continue;
       shownSignal.set(key, v);
@@ -234,7 +243,6 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       if (el.style.getPropertyValue('--sig') !== v) el.style.setProperty('--sig', v);
     }
   });
-  const patchRef = useLatest(patch);
   const color = useRef(FIRST_COLOR);
   const nextColor = () => CABLE_COLORS[color.current++ % CABLE_COLORS.length];
   const flashTimer = useRef(0);
@@ -243,7 +251,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const lastTap = useRef({ key: '', t: 0, x: 0, y: 0 });
 
   // The engine plays the patch with bypassed modules taken out (see core/bypass.ts)
-  useEffect(() => { engine.sync(playedPatch(patch)); onChange(patch); }, [engine, patch, onChange]);
+  useEffect(() => { engine.sync(enginePatch(patch)); onChange(patch); }, [engine, patch, onChange]);
   // Touch: a finger that lands on a jack (even under a cable end), knob, module header, keyboard or
   // sample view drags it instead of scrolling the page. While such a drag lasts, scrolling is locked:
   // the rack gets the touch-lock class (overflow hidden), and touchmove is cancelled both on the window
@@ -377,8 +385,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     setLearn(null);
     change(p => assignMidi(p, l.m, l.p, map));
     const m = patchRef.current.modules.find(x => x.id === l.m);
-    const pd = m && getDef(m.type).params.find(x => x.id === l.p);
-    flash(`MIDI CC ${map.cc} (channel ${map.ch}) now plays ${m ? getDef(m.type).name : ''} ${pd?.label ?? l.p}.`);
+    const pd = m && defOf(m).params.find(x => x.id === l.p);
+    flash(`MIDI CC ${map.cc} (channel ${map.ch}) now plays ${m ? defOf(m).name : ''} ${pd?.label ?? l.p}.`);
   }, [change, flash, patchRef]);
 
   /** A knob moved by its MIDI controller: one undo step per gesture, a second apart. */
@@ -420,7 +428,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const what = useCallback((ids: string[] | ModuleState[]) => {
     if (ids.length !== 1) return `${ids.length} modules`;
     const m = typeof ids[0] === 'string' ? patchRef.current.modules.find(x => x.id === ids[0]) : ids[0];
-    return m ? getDef(m.type).name : 'the module';
+    return m ? defOf(m).name : 'the module';
   }, [patchRef]);
 
   /** Scrolls the first of the given modules into view once it is drawn. */
@@ -464,6 +472,51 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     change(p => setBypass(p, ids, on));
     flash(on ? `Bypassed ${what(ids)}: effects pass their input straight through, other modules are silent. Ctrl+E brings ${ids.length === 1 ? 'it' : 'them'} back.` : `${what(ids)} back in the sound.`);
   }, [patchRef, change, flash, what]);
+
+  /** The sub-patch whose Edit dialog is open; isNew when it was just made. */
+  const [subEdit, setSubEdit] = useState<{ id: string; isNew: boolean } | null>(null);
+  const closeSubEdit = useCallback(() => setSubEdit(null), []);
+  /** The patch when the Edit dialog opened, and whether its changes have an undo step yet. */
+  const subEditStart = useRef<{ patch: Patch; begun: boolean } | null>(null);
+  useEffect(() => { subEditStart.current = subEdit ? { patch: patchRef.current, begun: false } : null; }, [subEdit, patchRef]);
+  /**
+   * Applies a change made in the Edit dialog. All of one visit's changes make one undo step; those made
+   * right after wrapping join the wrap's own step, so one undo unpacks the new sub-patch.
+   */
+  const changeSub = useCallback((c: SubChange) => {
+    const st = subEditStart.current;
+    if (!subEdit || !st) return;
+    if (!subEdit.isNew && !st.begun) { begin(); st.begun = true; }
+    setPatch(p => editSub(p, subEdit.id, c));
+  }, [subEdit, begin, setPatch]);
+  /** Cancel in the Edit dialog: back to how the patch was when it opened, leaving no undo step. */
+  const cancelSub = useCallback(() => {
+    const st = subEditStart.current;
+    if (!st) return;
+    setPatch(st.patch);
+    if (st.begun) discard();
+  }, [setPatch, discard]);
+
+  /** Wraps modules into a new sub-patch where the first of them was, selects it and opens its Edit dialog. */
+  const groupMods = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const id = uid('sub');
+    change(p => makeSub(p, p.modules.filter(m => ids.includes(m.id)).map(m => m.id), 'SUB', id));
+    setSelected([id]);
+    setSubEdit({ id, isNew: true });
+    flash(`Wrapped ${what(ids)} into a sub-patch. Undo unpacks ${ids.length === 1 ? 'it' : 'them'} again.`);
+  }, [change, flash, what]);
+
+  /** Unpacks the sub-patches among ids back into their modules, and selects those. */
+  const ungroupMods = useCallback((ids: string[]) => {
+    const subs = patchRef.current.modules.filter(m => ids.includes(m.id) && m.sub).map(m => m.id);
+    if (!subs.length) { flash('Only a sub-patch can be ungrouped.'); return; }
+    let p = patchRef.current, all: string[] = [];
+    for (const id of subs) { const r = ungroup(p, id, t => uid(t)); p = r.patch; all = [...all, ...r.ids]; }
+    change(() => p);
+    setSelected(all);
+    flash(`Unpacked ${subs.length === 1 ? 'the sub-patch' : `${subs.length} sub-patches`} into ${all.length} modules. Ctrl+G wraps them again.`);
+  }, [change, flash, patchRef]);
 
   /** Initializes or randomizes the knobs of modules (see core/moduleOps), as one undo step. */
   const setKnobs = useCallback((ids: string[], random: boolean) => {
@@ -763,11 +816,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       else if (k === 'v') { e.preventDefault(); const s = sel(); pasteMods(s.length ? s[s.length - 1] : null, e.shiftKey); }
       else if (k === 'd' && sel().length) { e.preventDefault(); duplicateMods(sel(), e.shiftKey); }
       else if (k === 'e' && sel().length) { e.preventDefault(); toggleBypass(sel()); }
+      else if (k === 'g' && sel().length) { e.preventDefault(); if (e.shiftKey) ungroupMods(sel()); else groupMods(sel()); }
       else if (k === 'a' && !textSelected) { e.preventDefault(); setSelected(patchRef.current.modules.map(m => m.id)); }
     };
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
-  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, selectedRef, patchRef, learnRef, flash]);
+  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, groupMods, ungroupMods, selectedRef, patchRef, learnRef, flash]);
 
   const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
 
@@ -779,14 +833,26 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   }, [patchRef]);
 
   /** Channels per jack, for drawing polyphonic cables. */
-  const polyCables = useMemo(() => polyLayout(patch), [patch]);
+  const polyCables = useMemo((): PolyLayout => {
+    if (!hasSubs(patch)) return polyLayout(patch);
+    // With sub-patches, a cable's width comes from the inner jack behind each sub-patch jack
+    const flat = polyLayout(flatten(patch));
+    const at = (m: string, p: string, out: boolean, f: (m: string, p: string) => number) => { const e = flatJack(patch, m, p, out); return e ? f(e.m, e.p) : 1; };
+    return {
+      voices: id => flat.voices(id),
+      outChannels: (m, p) => at(m, p, true, flat.outChannels),
+      inChannels: (m, p) => at(m, p, false, flat.inChannels),
+    };
+  }, [patch]);
   /** Live signal strength at a jack, for its tooltip. */
   const jackVolts = useCallback((m: string, p: string, out: boolean) => {
-    const pt = patchRef.current;
+    const pt = patchRef.current, flat = flatten(pt);
+    // A sub-patch's jack reads the inner jack behind it
+    const fe = flatJack(pt, m, p, out);
     // A bypassed module's jacks have no cables in the engine: show the signal that passes through them
-    const v = pt.modules.find(x => x.id === m)?.bypass
-      ? (src => src && engine.volts(src.m, src.p, true))(bypassedSignal(pt, m, p, out))
-      : engine.volts(m, p, out);
+    const v = !fe ? null : flat.modules.find(x => x.id === fe.m)?.bypass
+      ? (src => src && engine.volts(src.m, src.p, true))(bypassedSignal(flat, fe.m, fe.p, out))
+      : engine.volts(fe.m, fe.p, out);
     // A plugged jack whose cable bypass took out of the sound reads silent, not unplugged
     return v ?? (pt.cables.some(c => (out ? c.from : c.to).m === m && (out ? c.from : c.to).p === p) ? 0 : null);
   }, [engine, patchRef]);
@@ -807,6 +873,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const modMenuItems = (ids: string[]): ModMenuItem[] => {
     const n = ids.length > 1 ? ` ${ids.length} modules` : '';
     const hasClip = !!readClip();
+    const subs = patch.modules.filter(m => ids.includes(m.id) && m.sub);
     return [
       { act: 'copy', label: `Copy${n}`, keys: 'Ctrl+C' },
       { act: 'dup', label: `Duplicate${n}`, keys: 'Ctrl+D' },
@@ -814,6 +881,13 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       { act: 'paste', label: 'Paste after this', keys: 'Ctrl+V', disabled: !hasClip, sep: true },
       { act: 'pastec', label: 'Paste after this with cables', keys: 'Ctrl+Shift+V', disabled: !hasClip },
       { act: 'bypass', label: ids.every(id => patch.modules.find(m => m.id === id)?.bypass) ? `Stop bypassing${n}` : `Bypass${n}`, keys: 'Ctrl+E', sep: true },
+      { act: 'group', label: `Make sub-patch${n ? ' of' + n : ''}`, keys: 'Ctrl+G', sep: true },
+      ...(subs.length ? [
+        ...(subs.length === 1 ? [{ act: 'editsub', label: 'Edit sub-patch…' }] : []),
+        { act: 'ungroup', label: subs.length > 1 ? `Ungroup ${subs.length} sub-patches` : 'Ungroup', keys: 'Ctrl+Shift+G' },
+        ...(subs.length === 1 ? [{ act: 'savesub', label: 'Save to My sub-patches' }] : []),
+        ...(subs.length === 1 && isSavedSub(subs[0].sub!.name) ? [{ act: 'forgetsub', label: 'Remove from My sub-patches' }] : []),
+      ] : []),
       { act: 'init', label: `Initialize${n}`, sep: true },
       { act: 'rand', label: `Randomize${n}` },
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
@@ -830,7 +904,16 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     else if (act === 'init' || act === 'rand') setKnobs(ids, act === 'rand');
     else if (act === 'remove') removeMods(ids);
     else if (act === 'bypass') toggleBypass(ids);
-  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass]);
+    else if (act === 'group') groupMods(ids);
+    else if (act === 'ungroup') ungroupMods(ids);
+    else if (act === 'editsub') setSubEdit({ id: ids[0], isNew: false });
+    else if (act === 'savesub' || act === 'forgetsub') {
+      const m = patchRef.current.modules.find(x => x.id === ids[0]);
+      if (!m?.sub) return;
+      if (act === 'forgetsub') { deleteSub(m.sub.name); flash(`Removed “${m.sub.name}” from My sub-patches.`); }
+      else flash(saveSub(m) ? `Saved “${m.sub.name}” in My sub-patches: it is now in the Add module menu.` : 'This browser would not let the page store data.');
+    }
+  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash]);
 
   const steps = [
     { t: 'Generate the tone', d: 'Patch VCO Saw (or Sqr) into the VCF In. The filter will sculpt the raw, bright waveform.', ok: has(patch, 'vco', ['saw', 'sqr'], 'vcf', 'in') },
@@ -839,7 +922,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     { t: 'Shape attack, sustain and release', d: 'Patch ADSR Env into VCA CV. The four ADSR knobs now shape how each note fades in, holds and fades out.', ok: has(patch, 'adsr', ['env'], 'vca', 'cv') },
     {
       t: 'Automate the treble', d: 'Drag a second cable from ADSR Env into the VCF Cut input, then turn up the small VCF Cut CV knob so the envelope sweeps the filter open with every note.',
-      ok: has(patch, 'adsr', ['env'], 'vcf', 'cutoff', c => (patch.modules.find(m => m.id === c.to.m)?.params.cv ?? 0) > 0.05),
+      ok: has(patch, 'adsr', ['env'], 'vcf', 'cutoff', (c, flat) => (flat.modules.find(m => m.id === c.to.m)?.params.cv ?? 0) > 0.05),
     },
   ];
   const done = steps.filter(s => s.ok).length;
@@ -855,7 +938,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
           <InstrumentMenu name={name} onLoad={load} onAction={menuAction} inRack={rackCounts} />
-          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts} />
+          <AddModuleMenu onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
+            onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter patch={patch} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
@@ -926,11 +1010,13 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(patch)) && <MidiMapper patchRef={patchRef} learn={learn} onLearned={learned} onMove={midiMove} />}
       {menuMod && (
-        <ModuleMenu x={modMenu!.x} y={modMenu!.y} color={menuIds.length > 1 ? undefined : getDef(menuMod.type).color}
-          purpose={menuIds.length > 1 ? undefined : getSpec(menuMod.type).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
-          title={menuIds.length > 1 ? `${menuIds.length} selected modules` : getDef(menuMod.type).full} />
+        <ModuleMenu x={modMenu!.x} y={modMenu!.y} color={menuIds.length > 1 ? undefined : defOf(menuMod).color}
+          purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
+          title={menuIds.length > 1 ? `${menuIds.length} selected modules` : menuMod.sub ? `${menuMod.sub.name} · sub-patch` : defOf(menuMod).full} />
       )}
       {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
+        onChange={changeSub} onCancel={cancelSub} />)(patch.modules.find(m => m.id === subEdit.id))}
       {dialog === 'share' && <ShareDialog name={name} patch={patch} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog patch={patch} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {libOpen && <Library ctx={engine.ctx} name={name} patch={patch} onLoad={load} onSaved={rename} onClose={closeLib} />}

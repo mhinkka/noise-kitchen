@@ -3,7 +3,7 @@
 // so the browser asks for MIDI access only once someone uses the feature.
 import { fromNorm } from '../core/params';
 import type { MidiMap, Patch } from '../core/types';
-import { getDef } from '../modules';
+import { defOf } from '../core/subpatch';
 import { useMidiInput } from './midi';
 
 /** A knob being taught its controller: module id and parameter id. */
@@ -27,7 +27,7 @@ export function MidiMapper({ patchRef, learn, onLearned, onMove }: {
       if (!m.midi) continue;
       for (const [p, map] of Object.entries(m.midi)) {
         if (map.cc !== cc || map.ch !== ch) continue;
-        const pd = getDef(m.type).params.find(x => x.id === p);
+        const pd = defOf(m).params.find(x => x.id === p);
         if (pd) onMove(m.id, p, fromNorm(pd, val / 127));
       }
     }

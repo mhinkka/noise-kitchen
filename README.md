@@ -19,6 +19,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Export audio** faster than real time: render any length of the rack to MP3 or WAV without playing it, from *Export audio…* in the instrument menu. Sequencers start from their first step, so the same rack always gives the same file.
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
+- **Sub-patches**: select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel. Ungroup (Ctrl+Shift+G) unpacks it again. Save one to **My sub-patches** and it appears in the Add module menu, ready to reuse. Sub-patches can hold sub-patches, and they travel in saved files and share links. The **Sub-patch band** preset (Bands & grooves) is a whole band built this way.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
@@ -73,6 +74,8 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
 | Initialize or randomize a module | Module menu | Module menu |
 | Bypass modules | Ctrl+E for the selection, or the module menu | Module menu |
+| Make a sub-patch | Ctrl+G for the selection, or the module menu | Module menu |
+| Ungroup a sub-patch | Ctrl+Shift+G, or the module menu | Module menu |
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
@@ -130,7 +133,7 @@ src/
   presets.ts        Preset instruments and their descriptions
   styles.css        All styles
   core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
-                    bypass, module families, module search and share links
+                    bypass, sub-patches, module families, module search and share links
   audio/            The audio engine, module base classes and DSP code
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling

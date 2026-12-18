@@ -3,7 +3,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import type { ModuleState } from '../core/types';
 import { passesThrough } from '../core/bypass';
 import { groupOf } from '../core/moduleGroups';
-import { getSpec } from '../modules';
+import { specOf } from '../core/subpatch';
 import { Actions, PanelContext } from './context';
 
 /** Width of one rack unit (HP) in pixels. */
@@ -14,7 +14,7 @@ export interface Lift { x: number; y: number; gx: number; gy: number }
 
 /** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
 export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn }: { mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; selected: boolean; lift: Lift | null; learn: string | null }) {
-  const spec = getSpec(mod.type), { def, doc, Panel: Body } = spec;
+  const spec = specOf(mod), { def, doc, Panel: Body } = spec;
   const el = useRef<HTMLElement>(null);
   // Draw a dragged module at the pointer, offset from its slot in the rack, which stays empty to show
   // where it will land. Done before the cables are measured, so its cables follow it.

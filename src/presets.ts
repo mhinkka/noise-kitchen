@@ -1,5 +1,6 @@
 // Preset instruments, built with a compact wiring notation.
 import { buildPatch, makeModule, sanitize, tutorialPatch } from './core/patch';
+import { editSub, makeSub, type SubPort } from './core/subpatch';
 import type { ModType, Patch } from './core/types';
 
 /** A ready-made instrument in the Instrument menu. category: its musical role, independent of the modules it uses. */
@@ -23,6 +24,70 @@ function build(mods: M[], wires: string): Patch {
   const { cables } = buildPatch(modules, tuples);
   const p = sanitize({ modules, cables })!;
   if (p.cables.length !== cables.length) console.warn('Preset has invalid cables:', wires);
+  return p;
+}
+
+/**
+ * Wraps modules ids of p into sub-patch id, as Ctrl+G does, then names it, relabels its jacks
+ * (labels maps a default label to a new one) and shows knobs [module, param, label] on its panel.
+ * A knob of a sub-patch inside is [subId, 'k1', label].
+ */
+function wrap(p: Patch, ids: string[], id: string, name: string, knobs: [string, string, string][], labels: Record<string, string> = {}): Patch {
+  const made = makeSub(p, ids, name, id);
+  const s = made.modules.find(m => m.id === id)!.sub!;
+  const relabel = (xs: SubPort[]) => xs.map(x => ({ ...x, label: labels[x.label] ?? x.label }));
+  return editSub(made, id, {
+    name, ins: relabel(s.ins), outs: relabel(s.outs),
+    knobs: knobs.map(([m, p, label], i) => ({ id: `k${i + 1}`, m, p, label })),
+  });
+}
+
+/** A mono synth voice to wrap: VCO wave into VCF and VCA, both opened by one ADSR. Ids start with pre. */
+function voice(pre: string, wave: string, vco: Record<string, number>, vcf: Record<string, number>, env: Record<string, number>, level: number) {
+  return {
+    mods: [[`${pre}vco`, 'vco', vco], [`${pre}vcf`, 'vcf', vcf], [`${pre}env`, 'adsr', env], [`${pre}vca`, 'vca', { level }]] as M[],
+    wires: `${pre}vco.${wave}>${pre}vcf.in ${pre}vcf.lpf>${pre}vca.in ${pre}env.env>${pre}vca.cv ${pre}env.env>${pre}vcf.cutoff`,
+    ids: [`${pre}vco`, `${pre}vcf`, `${pre}env`, `${pre}vca`],
+  };
+}
+/** The knobs a wrapped voice shows. */
+const voiceKnobs = (pre: string): [string, string, string][] =>
+  [[`${pre}vcf`, 'cutoff', 'Cutoff'], [`${pre}vcf`, 'res', 'Res'], [`${pre}env`, 'd', 'Decay'], [`${pre}vca`, 'level', 'Level']];
+const PENTA = { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }; // A minor pentatonic
+
+/**
+ * The sub-patch band: a full band whose rack shows only seven modules. DRUMS, BASS, LEAD and FX are
+ * sub-patches; BASS and LEAD each hold a VOICE sub-patch of their own.
+ */
+function subPatchBand(): Patch {
+  const bv = voice('b', 'saw', { freq: -24 }, { cutoff: 380, res: 0.35, cv: 0.4, drive: 0.25 }, { a: 0.003, d: 0.22, s: 0.35, r: 0.12 }, 0.75);
+  const lv = voice('l', 'sqr', { pw: 0.3 }, { cutoff: 1400, res: 0.3, cv: 0.35 }, { a: 0.002, d: 0.18, s: 0, r: 0.2 }, 0.5);
+  let p = build(
+    [['clock', 'clock', { bpm: 112 }],
+      ['eu', 'euclid', { len3: 16, hits3: 11 }], ['kick', 'kick', { decay: 0.5 }], ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.9 }],
+      ['hat', 'hat', { decay: 0.05 }], ['dmix', 'mix', { l1: 1, l2: 0.6, l3: 0.35, l4: 0, master: 0.9 }],
+      ['bt', 'turing', { len: 8, change: 0, range: 1 }], ['bq', 'quant', PENTA], ...bv.mods,
+      ['lt', 'turing', { len: 16, change: 0.08, range: 1.5 }], ['lq', 'quant', { ...PENTA, offset: 0 }], ...lv.mods,
+      ['bus', 'mix', { l1: 0.9, l2: 0.8, l3: 0.6, l4: 0.5, master: 0.8 }], ['echo', 'ddl', { mode: 1, fb: 0.4, mix: 1 }],
+      ['plate', 'plate', { dry: 0.9, wet: 0.3, size: 0.55 }], OUT, SCOPE],
+    `clock.x4>eu.clk eu.out1>kick.trig eu.out2>clap.trig eu.out3>hat.trig kick.out>dmix.i1 clap.out>dmix.i2 hat.out>dmix.i3
+     clock.x2>bt.clk bt.cv>bq.in bq.out>bvco.voct clock.x2>benv.gate ${bv.wires}
+     clock.x4>lt.clk lt.cv>lq.in lq.out>lvco.voct lt.gate>lenv.gate ${lv.wires}
+     dmix.out>bus.i1 bvca.out>bus.i2 lvca.out>bus.i3 lvca.out>echo.inl clock.x1>echo.sync echo.outl>bus.i4
+     bus.out>plate.l plate.l>out.l plate.r>out.r bus.out>scope.ch1 lt.cv>scope.ch2`);
+  // Innermost first: each voice, then the parts holding them, then the drums and the effects
+  p = wrap(p, bv.ids, 'bvoice', 'VOICE', voiceKnobs('b'), { Saw: 'Out', LPF: 'Out' });
+  p = wrap(p, lv.ids, 'lvoice', 'VOICE', voiceKnobs('l'), { LPF: 'Out' });
+  p = wrap(p, ['bt', 'bq', 'bvoice'], 'bass', 'BASS',
+    [['bt', 'change', 'Change'], ['bt', 'len', 'Length'], ['bvoice', 'k1', 'Cutoff'], ['bvoice', 'k3', 'Decay']], { Clk: 'Clock' });
+  p = wrap(p, ['lt', 'lq', 'lvoice'], 'lead', 'LEAD',
+    [['lt', 'change', 'Change'], ['lt', 'len', 'Length'], ['lt', 'range', 'Range'], ['lvoice', 'k1', 'Cutoff'], ['lvoice', 'k2', 'Res'], ['lvoice', 'k3', 'Decay']],
+    { Clk: 'Clock', CV: 'Melody' });
+  p = wrap(p, ['eu', 'kick', 'clap', 'hat', 'dmix'], 'drums', 'DRUMS',
+    [['eu', 'hits1', 'Kicks'], ['eu', 'hits3', 'Hats'], ['eu', 'rot2', 'Clap shift'], ['kick', 'decay', 'Kick decay'], ['clap', 'tune', 'Clap tune'], ['hat', 'decay', 'Hat decay']],
+    { Clk: 'Clock' });
+  p = wrap(p, ['bus', 'echo', 'plate'], 'fx', 'FX', [['bus', 'l1', 'Drums'], ['bus', 'l2', 'Bass'], ['bus', 'l3', 'Lead'], ['bus', 'l4', 'Echo'],
+    ['echo', 'fb', 'Echo FB'], ['plate', 'wet', 'Reverb']], { 'In 1': 'Drums', 'In 2': 'Bass', 'In 3': 'Lead', Sync: 'Clock', Out: 'Mono' });
   return p;
 }
 
@@ -93,6 +158,11 @@ export const PRESETS: Preset[] = [
        drums.clk>echo.sync mixer.sal>echo.inl echo.outl>mixer.ral echo.outr>mixer.rar
        mixer.sbl>plate.l mixer.sbr>plate.r plate.l>mixer.rbl plate.r>mixer.rbr
        mixer.outl>out.l mixer.outr>out.r mixer.outl>scope.ch1 mixer.outr>scope.ch2`),
+  },
+  {
+    name: 'Sub-patch band', category: 'Bands & grooves',
+    desc: 'A whole band in seven modules, made of sub-patches. Press Run on CLOCK. DRUMS holds a EUCLID with KICK, clap and HAT; BASS and LEAD each hold a TURING looper, a QUANT in A minor pentatonic and a VOICE sub-patch of their own (VCO, VCF, ADSR, VCA); FX holds the mixer, a synced ping-pong echo on the lead and a PLATE. Each shows only its main knobs: try Kicks and Hats on DRUMS, Change on LEAD to let the melody wander, and the levels on FX. Choose Ungroup in a module\'s menu (Ctrl+Shift+G) to see and change what is inside, and Ctrl+G to wrap it again.',
+    patch: subPatchBand(),
   },
   {
     name: 'Transposed sequence', category: 'Bass',

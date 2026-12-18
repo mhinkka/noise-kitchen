@@ -40,15 +40,16 @@ import turing from './turing';
 import vca from './vca';
 import vcf from './vcf';
 import vco from './vco';
+import sub from './sub';
 
 /** Every module type, keyed by type. */
 export const MODULES: Record<ModType, ModuleSpec> = {
   keys, midicv, input, clock, euclid, seq, seq3, turing, trigs, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio, sub,
 };
 
-/** Order of module types in the Add module menu. */
-export const MODULE_ORDER = Object.keys(MODULES) as ModType[];
+/** Every module type that can be added on its own: all but sub-patches, which are made from other modules. */
+export const MODULE_ORDER = (Object.keys(MODULES) as ModType[]).filter(t => t !== 'sub');
 
 /** The complete spec of a module type. */
 export const getSpec = (type: ModType): ModuleSpec => MODULES[type];

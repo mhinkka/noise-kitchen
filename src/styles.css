@@ -334,7 +334,7 @@ button,select,input{font:inherit;color:inherit}
 .card span{font-size:13px;line-height:1.35;color:#b7b7be}
 .saveform label,.sub{display:block;font-size:14px;color:var(--mute);margin:4px 0}
 .saveform div{display:flex;gap:8px}
-.lib input:not([type=file]),.lib textarea{flex:1;width:100%;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid #3a3b40;background:#141416;font-size:16px}
+.lib input:not([type=file]):not([type=checkbox]),.lib textarea{flex:1;width:100%;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid #3a3b40;background:#141416;font-size:16px}
 .lib textarea{font:13px/1.4 ui-monospace,Consolas,monospace;resize:vertical;margin-bottom:8px}
 .lib button:not(.card):not(.close){min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid #3a3b40;background:#2a2b30;cursor:pointer}
 .lib button:not(.card):not(.close):hover:not(:disabled){background:#34353b}
@@ -535,3 +535,17 @@ button,select,input{font:inherit;color:inherit}
 .pm-searchrow{padding:2px 2px 6px;margin-bottom:3px;border-bottom:1px solid #3a3b40;position:sticky;top:-4px;background:#1f2024;z-index:1}
 .pm-search{width:100%;box-sizing:border-box;height:32px;padding:0 10px;border:1px solid #3a3b40;border-radius:6px;background:#141518;color:#eee;font:inherit;font-size:14px}
 .pm-search:focus{outline:none;border-color:#3d8bfd}
+
+/* Sub-patch panel and its Edit dialog */
+.sub-count { margin: 2px 0 4px; font-size: 10px; text-align: center; opacity: .65; }
+.sub-hint { margin: 8px 6px; font-size: 11px; line-height: 1.35; text-align: center; opacity: .7; }
+.sub-ports { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.sub-ports li { display: grid; grid-template-columns: 9em 1fr; gap: 8px; align-items: center; font-size: 12px; }
+.sub-ports li span { opacity: .7; }
+.sub-n { font-weight: normal; font-size: 12px; opacity: .65; margin-left: 6px; }
+.sub-mod { border: 1px solid #ffffff22; border-radius: 6px; margin: 0 0 8px; padding: 4px 8px 6px; }
+.sub-mod legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
+.sub-knob { display: grid; grid-template-columns: 1fr 9em; gap: 8px; align-items: center; min-height: 26px; font-size: 13px; }
+.sub-knob label { display: flex; gap: 6px; align-items: center; }
+.sub-knob input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #ffb02e; }
+.sub-knob input:not([type=checkbox]), .sub-ports input { min-height: 32px; padding: 4px 8px; font-size: 14px; }

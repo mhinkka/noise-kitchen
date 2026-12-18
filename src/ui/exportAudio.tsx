@@ -5,6 +5,7 @@ import { encodeBuffer, Recorder } from '../audio/Recorder';
 import { FORMATS, loadRecSettings, recordingName, saveRecSettings, type RecFormat } from '../audio/recordSettings';
 import type { ModType, Patch } from '../core/types';
 import { getDef } from '../modules';
+import { flatten } from '../core/subpatch';
 import { prepareDownloads, saveFile } from './download';
 
 /** Longest export, in seconds. */
@@ -22,14 +23,16 @@ export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sam
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   const cancel = useRef(false);
   const busy = progress !== null;
-  const live = [...new Set(patch.modules.filter(m => LIVE.includes(m.type) && !m.bypass).map(m => getDef(m.type).name))];
-  const hasOutput = patch.modules.some(m => m.type === 'audio' && !m.bypass);
+  // Checked on the patch as it plays, so modules inside sub-patches count too
+  const flat = flatten(patch);
+  const live = [...new Set(flat.modules.filter(m => LIVE.includes(m.type) && !m.bypass).map(m => getDef(m.type).name))];
+  const hasOutput = flat.modules.some(m => m.type === 'audio' && !m.bypass);
   // Sequencers and clocks with their Run switch off play nothing, which is easy to miss before an export
-  const stopped = patch.modules.filter(m => !m.bypass && m.params.run !== undefined && m.params.run < 0.5 && getDef(m.type).params.some(p => p.id === 'run'));
+  const stopped = flat.modules.filter(m => !m.bypass && m.params.run !== undefined && m.params.run < 0.5 && getDef(m.type).params.some(p => p.id === 'run'));
   const stoppedNames = [...new Set(stopped.map(m => getDef(m.type).name))];
   /** The patch to render: with stopped sequencers started, if asked. The rack itself is not changed. */
   const toRender = (): Patch => !startStopped || !stopped.length ? patch
-    : { ...patch, modules: patch.modules.map(m => stopped.includes(m) ? { ...m, params: { ...m.params, run: 1 } } : m) };
+    : { ...flat, modules: flat.modules.map(m => stopped.includes(m) ? { ...m, params: { ...m.params, run: 1 } } : m) };
   const settings = { ...loadRecSettings(), format };
   const problem = Recorder.problem(settings, sampleRate);
 

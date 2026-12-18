@@ -42,7 +42,7 @@ export function ShareDialog({ name, patch, onClose }: { name: string; patch: Pat
           <button className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <section className="lib-one">
-          <p className="empty">Anyone who opens this link gets this rack, with its modules, cables and knob settings. The rack travels inside the link itself, so nothing is uploaded anywhere.</p>
+          <p className="empty">Anyone who opens this link gets this rack, with its modules, cables and knob settings. The rack travels inside the link itself, so nothing is uploaded anywhere. The built-in samples come along, but samples you loaded into SAMPLER yourself do not: they are too big for a link.</p>
           <div className="sharerow">
             <input ref={box} readOnly value={url || 'Making the link…'} aria-label="Share link" onFocus={e => e.currentTarget.select()} />
             <button className="primary" disabled={!url} onClick={copy}>Copy</button>

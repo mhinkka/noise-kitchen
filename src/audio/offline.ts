@@ -1,6 +1,6 @@
 // Offline rendering: plays a patch into an OfflineAudioContext, which computes audio as fast as the
 // computer can instead of in real time. Used to export audio files and to measure how heavy a patch is.
-import { playedPatch } from '../core/bypass';
+import { enginePatch } from '../core/bypass';
 import type { Patch } from '../core/types';
 import { Engine } from './Engine';
 
@@ -22,7 +22,7 @@ export class RenderCancelled extends Error {
 async function offlineEngine(patch: Patch, seconds: number, sampleRate: number) {
   const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: Math.max(1, Math.ceil(seconds * sampleRate)), sampleRate });
   const engine = new Engine(ctx);
-  engine.sync(playedPatch(patch));
+  engine.sync(enginePatch(patch));
   await engine.settled();
   return { ctx, engine };
 }

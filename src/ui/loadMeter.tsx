@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { measureLoad, measureModules } from '../audio/offline';
 import type { Patch } from '../core/types';
-import { getDef } from '../modules';
+import { defOf } from '../core/subpatch';
 import { RACK, uiLoad, uiLoadByOwner, useLatest } from './hooks';
 
 /** How long the rack must stay unchanged before it is measured again, in ms. */
@@ -103,7 +103,7 @@ export function LoadMeter({ patch, sampleRate, onReveal }: { patch: Patch; sampl
           {perModule && !rows.length && <p className="loadm-note">No modules to measure.</p>}
           <ol>
             {rows.map(x => {
-              const d = getDef(byId.get(x.id)!.type);
+              const d = defOf(byId.get(x.id)!);
               return (
                 <li key={x.id}>
                   <button onClick={() => { onReveal(x.id); setOpen(false); }} title="Show this module in the rack">
