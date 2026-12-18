@@ -3,6 +3,7 @@ import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { param, pct, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Voltage of B that multiplies A by exactly 1 at full Mix. */
 const UNITY = 5;
@@ -47,7 +48,7 @@ function RingPanel() {
 
 const ring: ModuleSpec = {
   def: {
-    type: 'ring', name: 'RING', full: 'Ring modulator', hp: 7, color: '#d9a441', poly: true,
+    type: 'ring', name: 'RING', full: 'Ring modulator', hp: 7, color: moduleColor('ring'), poly: true,
     params: [
       param('mix', 'Mix', 0, 1, 1, { fmt: pct }),
       param('offset', 'Offset', -5, 5, 0, { fmt: v => (v > 0.005 ? '+' : '') + v.toFixed(2) + ' V' }),
@@ -56,6 +57,7 @@ const ring: ModuleSpec = {
     outputs: [port('out', 'Out')],
   },
   doc: {
+    purpose: 'Multiplies two signals for metallic, bell-like tones.',
     about: 'A ring modulator, which is also a bipolar VCA: it multiplies two signals. Two audio waves multiplied give their sum and difference frequencies instead of the originals, the metallic, bell-like or robotic sound of ring modulation. A slow wave at B makes tremolo, and because B may go negative, it can also flip A upside down, which a normal VCA cannot. At full Mix, 5 V at B passes A unchanged.',
     params: {
       mix: 'How much B acts on A. At 0, A passes unchanged; at 100%, Out is A × B / 5. In between, part of A always gets through, for gentler tremolo or ring sounds.',

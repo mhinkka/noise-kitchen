@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2] as const;
 type Side = 'a' | 'b';
@@ -106,7 +107,7 @@ function CoinPanel() {
 
 const coin: ModuleSpec = {
   def: {
-    type: 'coin', name: 'COIN', full: 'Bernoulli gate', hp: 10, color: '#b8d94a',
+    type: 'coin', name: 'COIN', full: 'Bernoulli gate', hp: 10, color: moduleColor('coin'),
     params: CHANNELS.flatMap(c => [
       param('prob' + c, `Prob ${c}`, 0, 1, 0.5, { fmt: v => `A ${Math.round((1 - v) * 100)}% · B ${Math.round(v * 100)}%` }),
       toggle('tog' + c, `Toggle ${c}`),
@@ -116,6 +117,7 @@ const coin: ModuleSpec = {
     outputs: [port('a1', 'A 1', 'gate'), port('b1', 'B 1', 'gate'), port('a2', 'A 2', 'gate'), port('b2', 'B 2', 'gate')],
   },
   doc: {
+    purpose: 'Sends each gate one of two ways at random, for surprising rhythms.',
     about: 'A dual Bernoulli gate, after a classic Eurorack random module: every gate or trigger arriving at In tosses a virtual coin and is sent to output A (heads) or B (tails). The Prob knob weights the coin, from always A through 50/50 to always B. Use it to make drum patterns vary, split one clock into two random rhythms, or switch between two sounds at random. In 1 also drives channel 2 while In 2 is empty.',
     params: {
       prob1: 'Channel 1 odds: fully left every gate goes to A, fully right every gate goes to B, in the middle it is 50/50. In toggle mode it is the chance of switching side.',

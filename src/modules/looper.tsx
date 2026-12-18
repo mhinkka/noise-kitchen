@@ -9,6 +9,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['level', 'dry', 'fade'];
 /** Input jacks, in the processor's channel order. */
@@ -101,7 +102,7 @@ function LooperPanel() {
 
 const looper: ModuleSpec = {
   def: {
-    type: 'looper', name: 'LOOPER', full: 'Phrase looper', hp: 10, color: '#ff5a7a',
+    type: 'looper', name: 'LOOPER', full: 'Phrase looper', hp: 10, color: moduleColor('looper'),
     params: [
       param('level', 'Loop', 0, 1.5, 1),
       param('dry', 'Dry', 0, 1, 1),
@@ -111,6 +112,7 @@ const looper: ModuleSpec = {
     outputs: [port('outl', 'L', 'audio'), port('outr', 'R', 'audio')],
   },
   doc: {
+    purpose: 'Records a phrase and plays it back in a loop, with overdubs.',
     about: 'A phrase looper, like a looper pedal. Press Rec, play something, and press it again: what you played repeats from then on, and its length is exactly how long you recorded, up to a minute. Press Rec again to overdub more on top, and again to stop adding. Unlike DDL-2’s Loop, the length comes from your recording, not a delay time. Patch a CLOCK into Clock and every press waits for the next beat, so loops come out exactly in time.',
     params: {
       level: 'Level of the loop in the output.',

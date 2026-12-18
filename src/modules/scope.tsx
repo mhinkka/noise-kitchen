@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = ['ch1', 'ch2'];
 /** The through outputs, one per channel. */
@@ -139,7 +140,7 @@ function ScopePanel() {
 
 const scope: ModuleSpec = {
   def: {
-    type: 'scope', name: 'SCOPE', full: 'Oscilloscope', hp: 14, color: '#2ec4e6',
+    type: 'scope', name: 'SCOPE', full: 'Oscilloscope', hp: 14, color: moduleColor('scope'),
     params: [
       param('time', 'Time', 2, MAX_MS, 20, { exp: true, fmt: v => (v >= 999.5 ? '1 s' : v.toFixed(v < 10 ? 1 : 0) + ' ms') }),
       param('scale', 'Scale', 1, 20, 10, { exp: true, fmt: v => '±' + v.toFixed(1) + ' V' }),
@@ -148,6 +149,7 @@ const scope: ModuleSpec = {
     outputs: [port('out1', 'Out 1'), port('out2', 'Out 2')],
   },
   doc: {
+    purpose: 'Shows signals as waves, so you can see what a cable carries.',
     about: 'An oscilloscope. It draws the waveform of up to two signals so you can see what you hear: the shape of an oscillator, the sweep of an envelope or the effect of a filter.',
     params: {
       time: 'How much time the screen shows, from 2 ms to 1 s. Short settings show waveforms; long ones show envelopes, LFOs and whole notes.',

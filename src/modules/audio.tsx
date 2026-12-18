@@ -10,6 +10,7 @@ import { useAudio, usePanel } from '../ui/context';
 import { prepareDownloads, saveFile } from '../ui/download';
 import { Grow, Ins, J, K, Knobs } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Input gain: brings ±5 V audio down to ±1 for the speakers. */
 const IN_GAIN = 0.2;
@@ -172,12 +173,13 @@ function AudioPanel() {
 
 const audio: ModuleSpec = {
   def: {
-    type: 'audio', name: 'AUDIO', full: 'Audio out', hp: 8, color: '#c9c9c9',
+    type: 'audio', name: 'AUDIO', full: 'Audio out', hp: 8, color: moduleColor('audio'),
     params: [param('vol', 'Volume', 0, 1, 0.6, { norand: true })],
     inputs: [port('l', 'L'), port('r', 'R')],
     outputs: [],
   },
   doc: {
+    purpose: 'Sends sound to your speakers, and records it to a file.',
     about: 'The output to your speakers. Everything you want to hear must end up here. A limiter protects your ears from sudden loud peaks.',
     params: { vol: 'Master volume.' },
     inputs: {

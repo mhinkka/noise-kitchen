@@ -8,6 +8,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../ui/controls';
 import { useLatest } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** MIDI note number of C4, the note at 0 V. */
 const MIDI_C4 = 60;
@@ -208,7 +209,7 @@ function KeysPanel() {
 
 const keys: ModuleSpec = {
   def: {
-    type: 'keys', name: 'KEYS', full: 'MIDI keyboard', hp: 27, color: '#e8a33d',
+    type: 'keys', name: 'KEYS', full: 'MIDI keyboard', hp: 27, color: moduleColor('keys'),
     params: [
       param('oct', 'Octave', -3, 3, 0, { step: 1, fmt: v => (v > 0 ? '+' : '') + v }),
       param('glide', 'Glide', 0, 0.5, 0, { fmt: v => (v < 0.002 ? 'off' : sec(v)) }),
@@ -221,6 +222,7 @@ const keys: ModuleSpec = {
       polyPort('pv', 'P V/O', 'cv', POLY_VOICES), polyPort('pg', 'P Gate', 'gate', POLY_VOICES)],
   },
   doc: {
+    purpose: 'Play notes from your computer keyboard, the screen or MIDI: pitch and gate voltages.',
     about: 'A keyboard controller. It turns key presses from your computer keyboard, the on-screen keys or a MIDI keyboard into the control voltages a voice needs: a pitch voltage, a gate that is high while a key is held, and a velocity voltage. In Poly mode it plays chords: each held key gets one of four voices, each with its own V/Oct and Gate output, and you patch one VCO, ADSR and VCA chain per voice.',
     params: {
       oct: 'Shifts the whole keyboard up or down in octaves. Z and X on the computer keyboard do the same.',

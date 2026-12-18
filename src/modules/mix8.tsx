@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { J, K, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const CH = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const LOOPS = ['a', 'b'] as const;
@@ -173,7 +174,7 @@ const chParams = CH.flatMap(c => [
 
 const mix8: ModuleSpec = {
   def: {
-    type: 'mix8', name: 'MIX-8', full: 'Stereo mixer', hp: 61, color: '#9aa7b8',
+    type: 'mix8', name: 'MIX-8', full: 'Stereo mixer', hp: 61, color: moduleColor('mix8'),
     params: [
       ...chParams,
       param('reta', 'Ret A', 0, 1, 0.8), param('retb', 'Ret B', 0, 1, 0.8), param('master', 'Master', 0, 1, 0.8),
@@ -185,6 +186,7 @@ const mix8: ModuleSpec = {
     outputs: [port('sal', 'Snd A L'), port('sar', 'Snd A R'), port('sbl', 'Snd B L'), port('sbr', 'Snd B R'), port('outl', 'Out L'), port('outr', 'Out R')],
   },
   doc: {
+    purpose: 'An eight-channel stereo mixer with pan, mutes and effect sends.',
     about: 'An eight-channel stereo mixer in the style of a studio console, after a VCV "8 track, 2 loops, CV controlled" mixer. Each channel has a stereo input, Level and Pan with their own CV inputs, two aux sends, Mute and Solo, and a level light. Two send/return loops let you share effects such as DELAY and PLATE between channels, and the master section has the return levels, a master level, meters and the stereo output.',
     params: {
       ...Object.fromEntries(CH.flatMap(c => [

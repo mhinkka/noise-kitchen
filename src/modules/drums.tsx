@@ -5,6 +5,7 @@ import { hz, param, pct, port, sec } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Led, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** One second of white noise per audio context, shared by every drum. */
 const NOISE = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -218,7 +219,7 @@ const JACK_DOCS = {
 
 export const kick: ModuleSpec = {
   def: {
-    type: 'kick', name: 'KICK', full: 'Kick drum', hp: 6, color: '#ff7a59',
+    type: 'kick', name: 'KICK', full: 'Kick drum', hp: 6, color: moduleColor('kick'),
     params: [
       param('tune', 'Tune', 30, 150, 50, { exp: true, fmt: hz }),
       param('decay', 'Decay', 0.05, 2, 0.45, { exp: true, fmt: sec }),
@@ -227,6 +228,7 @@ export const kick: ModuleSpec = {
     ...JACKS,
   },
   doc: {
+    purpose: 'A synthesized kick drum.',
     about: 'An analog-style kick drum. Each trigger plays a sine wave that starts high and drops quickly to the Tune pitch, which gives the thump, while a few milliseconds of noise add the beater\'s click. One module replaces the VCO, two envelopes and VCA a kick otherwise takes.',
     params: {
       tune: 'The pitch the kick settles on, 30 to 150 Hz. Around 45–60 Hz for a deep kick, higher for a tom.',
@@ -242,7 +244,7 @@ export const kick: ModuleSpec = {
 
 export const snare: ModuleSpec = {
   def: {
-    type: 'snare', name: 'SNARE', full: 'Snare drum', hp: 6, color: '#ffb84a',
+    type: 'snare', name: 'SNARE', full: 'Snare drum', hp: 6, color: moduleColor('snare'),
     params: [
       param('tune', 'Tune', 100, 400, 185, { exp: true, fmt: hz }),
       param('decay', 'Decay', 0.04, 1, 0.2, { exp: true, fmt: sec }),
@@ -251,6 +253,7 @@ export const snare: ModuleSpec = {
     ...JACKS,
   },
   doc: {
+    purpose: 'A synthesized snare drum.',
     about: 'An analog-style snare drum: two tuned partials for the drum\'s body and high-passed noise for the rattle of the snare wires. With Snap low and Decay short it is a rimshot or a tom; with Snap high it is a bright, cracking snare or a clap.',
     params: {
       tune: 'The pitch of the drum\'s body, 100 to 400 Hz.',
@@ -266,7 +269,7 @@ export const snare: ModuleSpec = {
 
 export const hat: ModuleSpec = {
   def: {
-    type: 'hat', name: 'HAT', full: 'Hi-hat', hp: 6, color: '#ffe066',
+    type: 'hat', name: 'HAT', full: 'Hi-hat', hp: 6, color: moduleColor('hat'),
     params: [
       param('tune', 'Tune', 0.5, 2, 1, { exp: true, fmt: v => '×' + v.toFixed(2) }),
       param('decay', 'Decay', 0.02, 1.5, 0.07, { exp: true, fmt: sec }),
@@ -275,6 +278,7 @@ export const hat: ModuleSpec = {
     ...JACKS,
   },
   doc: {
+    purpose: 'A synthesized hi-hat or cymbal.',
     about: 'An analog-style hi-hat or cymbal: six detuned square waves, as in classic drum machines, blended with noise and band-passed high. Short Decay gives a closed hat, long Decay an open hat or a cymbal. Each hit cuts the previous one short, as when a real hi-hat closes, so one HAT can play both closed and open sounds.',
     params: {
       tune: 'The pitch of the metallic partials, ×0.5 to ×2.',

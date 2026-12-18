@@ -7,6 +7,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, Led, Outs, T } from '../ui/controls';
 import { useMidiInput } from '../ui/midi';
+import { moduleColor } from '../core/moduleGroups';
 
 const VOICES = [1, 2, 3, 4] as const;
 const MIDI_C4 = 60;
@@ -136,7 +137,7 @@ function MidiCvPanel() {
 
 const midicv: ModuleSpec = {
   def: {
-    type: 'midicv', name: 'MIDI-CV', full: 'MIDI to CV', hp: 15, color: '#4fc3a1',
+    type: 'midicv', name: 'MIDI-CV', full: 'MIDI to CV', hp: 15, color: moduleColor('midicv'),
     params: [
       toggle('poly', 'Poly'),
       param('ch', 'Channel', 0, 16, 0, { step: 1, fmt: v => (v < 0.5 ? 'all' : String(Math.round(v))) }),
@@ -152,6 +153,7 @@ const midicv: ModuleSpec = {
     ],
   },
   doc: {
+    purpose: 'Play the rack from a hardware MIDI keyboard, with up to four voices.',
     about: 'Plays the rack from a hardware MIDI keyboard through Web MIDI (Chrome, Edge, Firefox and Opera; not Safari). It turns notes into pitch, gate and velocity voltages for up to four voices, and the keyboard’s pitch bend, mod wheel and pressure into control voltages. Where KEYS plays from the computer keyboard and the screen, MIDI-CV is for a real instrument. The browser may ask for permission to use MIDI devices the first time.',
     params: {
       poly: 'Mono: one note at a time on voice 1, the newest key winning; letting it go returns to the key still held. Poly: each held key gets one of four voices. A new note takes the voice that has been free the longest, or the oldest note when all four are playing.',

@@ -8,6 +8,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['time', 'fb', 'mix', 'tl', 'tr', 'fba', 'mixa', 'mode', 'fade', 'loop'];
 /** Input jacks, in the processor's channel order. */
@@ -110,7 +111,7 @@ function DdlPanel() {
 
 const ddl: ModuleSpec = {
   def: {
-    type: 'ddl', name: 'DDL-2', full: 'Dual clock-sync delay', hp: 22, color: '#5fc4d8',
+    type: 'ddl', name: 'DDL-2', full: 'Dual clock-sync delay', hp: 22, color: moduleColor('ddl'),
     params: [
       param('time', 'Time', 0, 1, 0.64, { fmt: v => `${sec(freeTime(v))} (sync ${ratio(v)})` }),
       param('fb', 'Feedback', 0, 1.1, 0.4, { fmt: pct }),
@@ -131,6 +132,7 @@ const ddl: ModuleSpec = {
     outputs: [port('outl', 'Out L'), port('outr', 'Out R'), port('send', 'Send')],
   },
   doc: {
+    purpose: 'Two clock-synced delays for rhythmic echoes of up to ten seconds.',
     about: 'A dual digital delay of up to ten seconds that can follow a clock, after Alright Devices’ Chronoblob2. Its two delay lines work in four modes: Dual, Ping-pong, Single (with a send/return feedback loop for patching a filter or wavefolder into the repeats) and Cascade. Time, Feedback and Dry/Wet have CV inputs with attenuverters, time changes either glide like tape or crossfade cleanly, and Loop freezes what is in the delay and repeats it forever.',
     params: {
       time: 'Delay time, from 1 ms to 10 s. With a clock in Sync it instead picks a ratio of the clock period, from ×8 (eight echoes per clock) to ÷8 (one echo every eight clocks).',

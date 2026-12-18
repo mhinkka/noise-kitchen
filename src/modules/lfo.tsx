@@ -4,6 +4,7 @@ import type { AudioHost } from '../audio/AudioModule';
 import { hz, param, port, toggle, wavePorts } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs, T } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 class LfoAudio extends OscillatorBank {
   /** LFO outputs are read as voltages (gates, offsets), so every wave spans exactly ±5 V. */
@@ -37,12 +38,13 @@ function LfoPanel() {
 
 const lfo: ModuleSpec = {
   def: {
-    type: 'lfo', name: 'LFO', full: 'Low-freq osc', hp: 8, color: '#b15cff',
+    type: 'lfo', name: 'LFO', full: 'Low-freq osc', hp: 8, color: moduleColor('lfo'),
     params: [param('rate', 'Rate', 0.05, 1000, 2, { exp: true, fmt: hz }), param('amp', 'Amount', 0, 1, 1), toggle('ofst', 'Ofst')],
     inputs: [port('reset', 'Reset', 'gate')],
     outputs: wavePorts('cv'),
   },
   doc: {
+    purpose: 'A slow wave that moves other knobs: vibrato, sweeps and wobbles.',
     about: 'A low-frequency oscillator. It makes repeating control voltages, mostly slow ones that move other modules over time: vibrato, filter wobble, tremolo. At its fastest it reaches the audio range for audio-rate modulation.',
     params: {
       rate: 'Speed of the cycle, from one cycle every 20 seconds up to 1000 per second. Below about 20 Hz you hear it as movement; above that it becomes audible and adds new tones to whatever it modulates.',

@@ -9,7 +9,8 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **42 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
 - **92 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
-- **Built-in help** for every module, knob and jack, plus a step-by-step patching guide.
+- **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
+- **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
 - **Polyphonic cables:** one thick cable carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 - **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen.
@@ -67,8 +68,9 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
 | Initialize or randomize a module | Module menu | Module menu |
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
-| Move a module | Drag its name (Esc puts it back) | Drag its name |
-| Select modules | Click a name; Shift-click to add more; Ctrl+A for all | Tap a name; Select all in the module menu |
+| Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
+| Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
+| See a jack's signal | Hover over the jack: its tooltip shows the voltage now | – |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
 | Module menu | Right-click a module's name | Hold a finger on the name |
 | Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |

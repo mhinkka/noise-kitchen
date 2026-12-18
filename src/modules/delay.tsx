@@ -3,6 +3,7 @@ import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { param, port, sec } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 class DelayAudio extends AudioModule {
   private readonly line: DelayNode;
@@ -43,7 +44,7 @@ function DelayPanel() {
 
 const delay: ModuleSpec = {
   def: {
-    type: 'delay', name: 'DELAY', full: 'Echo', hp: 8, color: '#ff7ab6',
+    type: 'delay', name: 'DELAY', full: 'Echo', hp: 8, color: moduleColor('delay'),
     params: [
       param('time', 'Time', 0.01, 2, 0.35, { exp: true, fmt: sec }),
       param('fb', 'Feedback', 0, 0.95, 0.4),
@@ -53,6 +54,7 @@ const delay: ModuleSpec = {
     outputs: [port('out', 'Out')],
   },
   doc: {
+    purpose: 'Echoes: repeats the sound after a delay.',
     about: 'An echo effect. It repeats the incoming sound after a delay, with each repeat a little quieter and darker, adding space and rhythm.',
     params: {
       time: 'Time between repeats, from 10 ms (doubling and metallic effects) to 2 s (long echoes).',

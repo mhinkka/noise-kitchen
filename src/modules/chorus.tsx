@@ -6,6 +6,7 @@ import { bip, hz, param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['mode', 'rate', 'depth', 'fb', 'mix'];
 const MODES = ['Chorus', 'Flanger', 'Phaser'];
@@ -59,7 +60,7 @@ function ChorusPanel() {
 
 const chorus: ModuleSpec = {
   def: {
-    type: 'chorus', name: 'CHORUS', full: 'Chorus, flanger, phaser', hp: 10, color: '#c77dff',
+    type: 'chorus', name: 'CHORUS', full: 'Chorus, flanger, phaser', hp: 10, color: moduleColor('chorus'),
     params: [
       param('mode', 'Mode', 0, 2, 0, { step: 1, fmt: v => MODES[Math.round(v)] ?? '' }),
       param('rate', 'Rate', 0.02, 8, 0.4, { exp: true, fmt: hz }),
@@ -71,6 +72,7 @@ const chorus: ModuleSpec = {
     outputs: [port('outl', 'L'), port('outr', 'R')],
   },
   doc: {
+    purpose: 'Chorus, flanger and phaser: widens and animates a sound.',
     about: 'Three classic modulation effects in one module. Each mixes the sound with a copy that is constantly being changed by a slow internal LFO, which makes a still sound move and shimmer. The right channel\'s LFO runs a quarter cycle behind the left, so even a mono sound comes out wide in stereo. Pick Chorus for thickness, Flanger for a sweeping whoosh, or Phaser for a swirl.',
     params: {
       mode: 'Which effect: Chorus, Flanger or Phaser.',

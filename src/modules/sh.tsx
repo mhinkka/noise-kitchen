@@ -8,6 +8,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2] as const;
 const SETTINGS = ['th1', 'th2'];
@@ -81,12 +82,13 @@ function ShPanel() {
 
 const sh: ModuleSpec = {
   def: {
-    type: 'sh', name: 'S&H', full: 'Sample and hold', hp: 9, color: '#e86fb0',
+    type: 'sh', name: 'S&H', full: 'Sample and hold', hp: 9, color: moduleColor('sh'),
     params: CHANNELS.map(c => toggle('th' + c, `Track ${c}`)),
     inputs: CHANNELS.flatMap(c => [port('in' + c, 'In ' + c, 'cv'), port('trig' + c, 'Trig ' + c, 'gate')]),
     outputs: CHANNELS.map(c => port('out' + c, 'Out ' + c, 'cv')),
   },
   doc: {
+    purpose: 'Samples a voltage at each gate: stepped random notes and changes.',
     about: 'A dual sample and hold, the classic source of random voltages. Every trigger takes a snapshot of the voltage at In and holds it at Out until the next trigger, turning a moving signal into steps. With nothing in In 1, it samples built-in white noise, so each trigger gives a new random voltage between −5 and +5 V. In 2 is normalled to In 1 and Trig 2 to Trig 1, so one cable can drive both channels. The lights show the held voltages: red when positive, green when negative.',
     params: {
       th1: 'Channel 1 track and hold: instead of sampling at the edge, Out follows In for as long as the trigger is high, and holds when it falls.',

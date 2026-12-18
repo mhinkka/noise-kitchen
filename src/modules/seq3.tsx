@@ -7,6 +7,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const STEPS = 8;
 const STEP_IDS = Array.from({ length: STEPS }, (_, i) => i);
@@ -242,7 +243,7 @@ function Seq3Panel() {
 
 const seq3: ModuleSpec = {
   def: {
-    type: 'seq3', name: 'SEQ-3x8', full: 'Three-row sequencer', hp: 36, color: '#e0b43f',
+    type: 'seq3', name: 'SEQ-3x8', full: 'Three-row sequencer', hp: 36, color: moduleColor('seq3'),
     params: [
       param('bpm', 'Tempo', 30, 300, 120, { step: 1, fmt: v => v + ' bpm' }),
       param('tcv', 'Tempo CV', -1, 1, 1, { fmt: bip }),
@@ -264,6 +265,7 @@ const seq3: ModuleSpec = {
     ],
   },
   doc: {
+    purpose: 'Eight steps with three rows of voltages: a melody plus two modulations.',
     about: 'A three-row, eight-step sequencer in the style of a classic Eurorack 3×8 sequencer. Every step has three control voltages (CV 1–3) and a trigger, and each step has its own gate output. It runs from its internal clock or an external one, and can be started, stopped, reset and shortened by voltages, so several can be chained in sync.',
     params: {
       bpm: 'Tempo of the internal clock in bpm; each step is a sixteenth note. Ignored while a cable is in Clk.',

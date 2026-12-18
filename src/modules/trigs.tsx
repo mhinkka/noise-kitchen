@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const ROWS = 4, STEPS = 16;
 const ROW_IDS = Array.from({ length: ROWS }, (_, r) => r);
@@ -162,7 +163,7 @@ function TrigsPanel() {
 
 const trigs: ModuleSpec = {
   def: {
-    type: 'trigs', name: 'TRIGS', full: 'Drum trigger grid', hp: 26, color: '#ff8f5a',
+    type: 'trigs', name: 'TRIGS', full: 'Drum trigger grid', hp: 26, color: moduleColor('trigs'),
     params: [
       param('bpm', 'Tempo', 40, 240, 110, { step: 1, fmt: v => v + ' bpm' }),
       param('swing', 'Swing', 0, 1, 0, { fmt: pct }),
@@ -174,6 +175,7 @@ const trigs: ModuleSpec = {
     outputs: ROW_IDS.map(r => port(outOf(r), 'Row ' + (r + 1), 'gate')),
   },
   doc: {
+    purpose: 'A drum machine grid: light cells to make a beat.',
     about: 'A drum machine’s pattern grid. Each of the four rows is one drum, each of the sixteen columns a sixteenth note: light a cell and that row’s output sends a trigger on that step. Patch the rows into KICK, SNARE and HAT and press Run for a beat. Light the cells you want, listen, change one, listen again.',
     params: {
       bpm: 'Tempo in beats per minute; each step is a sixteenth note. Ignored while Clock is patched.',

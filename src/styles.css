@@ -55,6 +55,7 @@ button,select,input{font:inherit;color:inherit}
   border-left:1px solid #fff9;border-right:1px solid #00000059;box-shadow:inset 0 -2px 0 #0002}
 .mod::before{content:'';height:6px;background:var(--acc);flex:none}
 .mod.lifted{z-index:5;pointer-events:none;box-shadow:0 18px 40px #000d,0 0 0 2px #ffd54a;cursor:grabbing}
+.selbox{position:absolute;z-index:12;border:1px solid #5aa9ff;background:#3d8bfd22;border-radius:2px;pointer-events:none}
 .mod.sel{outline:3px solid #4ea1ff;outline-offset:-3px}
 .mod.sel .mod-head h3{color:#1659b8}
 .modmenu{position:fixed;z-index:200;display:flex;flex-direction:column;min-width:240px;padding:4px;background:#1f2024;border:1px solid #3a3b40;border-radius:8px;box-shadow:0 10px 30px #000a;color:#e8e8ea;font-size:13px}
@@ -267,6 +268,10 @@ button,select,input{font:inherit;color:inherit}
 .pm-list:not(:has(.pm-cat)){max-height:calc(100vh - 70px);overflow-y:auto}
 .tools :is(.pm-list,.pm-sub) li>button>span:first-child{flex:1}
 .pm-mod{display:inline-block;min-width:72px;color:#ffd27a;font-weight:700}
+/* A module's family colour before its name in menus */
+.pm-bar{flex:none;align-self:stretch;width:4px;min-height:16px;margin:2px 0;border-radius:2px}
+.modmenu-title{display:flex;align-items:center;gap:8px}
+.modmenu-title .pm-bar{align-self:auto;height:16px}
 .overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:#000a}
 .lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:#1c1d20;border:1px solid #34353a;border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}
 .lib>header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #2c2d31;background:#222327}
@@ -324,6 +329,12 @@ button,select,input{font:inherit;color:inherit}
 .tip{position:fixed;z-index:80;max-width:300px;padding:8px 11px;border-radius:7px;background:#0d0d0f;border:1px solid #3a3b40;color:#ecebe6;box-shadow:0 8px 24px #000b;pointer-events:none;font-size:14px;line-height:1.45}
 .tip b{display:block;margin-bottom:2px;font:700 15px/1.2 var(--cond);color:#ffd27a}
 .tip span{display:block}
+/* A jack's live signal: a bar behind the text, filling at 10 V */
+.tip .tipsig{position:relative;margin-top:6px;padding:3px 7px;border-radius:4px;background:#1f2a24;color:#9dffb0;font-size:13px;font-variant-numeric:tabular-nums;overflow:hidden}
+.tip .tipsig i{position:absolute;inset:0 auto 0 0;background:#2f6e45;transition:width .1s linear}
+.tip .tipsig.off{background:#222;color:#8a8d96}
+.tip .tipsig{isolation:isolate}
+.tip .tipsig i{z-index:-1}
 .cables.busy .cable .hit{pointer-events:none}
 
 .smp{flex:1;display:flex;flex-direction:column;gap:6px;border-radius:4px}

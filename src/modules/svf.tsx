@@ -5,6 +5,7 @@ import { SvfDsp } from '../audio/svfDsp';
 import { bip, hz, param, pct, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['cutoff', 'res', 'cv'];
 /** Input jacks, in the processor's channel order. */
@@ -33,7 +34,7 @@ function SvfPanel() {
 
 const svf: ModuleSpec = {
   def: {
-    type: 'svf', name: 'SVF', full: 'Multimode filter', hp: 10, color: '#4fa3e0', poly: true,
+    type: 'svf', name: 'SVF', full: 'Multimode filter', hp: 10, color: moduleColor('svf'), poly: true,
     params: [
       param('cutoff', 'Cutoff', 20, 18000, 1000, { exp: true, fmt: hz }),
       param('res', 'Res', 0, 1, 0.2, { fmt: pct }),
@@ -43,6 +44,7 @@ const svf: ModuleSpec = {
     outputs: [port('lp', 'LP'), port('bp', 'BP'), port('hp', 'HP'), port('notch', 'Notch')],
   },
   doc: {
+    purpose: 'A filter with low-pass, band-pass, high-pass and notch outputs at once.',
     about: 'A multimode state-variable filter, 12 dB per octave, with four outputs at once: low-pass keeps the lows, band-pass keeps a band around the cutoff, high-pass keeps the highs, and notch removes a narrow band. Its smoother, more open sound complements VCF. Near the top of Res it rings for a long time when struck, and at the very top it oscillates on its own as a sine wave whose pitch follows V/Oct, so it can be played as an oscillator.',
     params: {
       cutoff: 'Cutoff (or centre) frequency, 20 Hz to 18 kHz. V/Oct and Cut CV move it from here.',

@@ -6,6 +6,7 @@ import { hz, param, pct, port, sec, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Knobs that are settings of the reverb itself; Dry and Wet are mixed outside it. */
 const SETTINGS = ['predelay', 'size', 'diffusion', 'decay', 'inlow', 'inhigh', 'vlow', 'vhigh', 'mspeed', 'mdepth', 'mshape', 'freeze', 'diffin'];
@@ -76,7 +77,7 @@ function PlatePanel() {
 
 const plate: ModuleSpec = {
   def: {
-    type: 'plate', name: 'PLATE', full: 'Plate reverb', hp: 24, color: '#5fd3a8',
+    type: 'plate', name: 'PLATE', full: 'Plate reverb', hp: 24, color: moduleColor('plate'),
     params: [
       param('dry', 'Dry', 0, 1, 1, { fmt: pct }),
       param('wet', 'Wet', 0, 1, 0.5, { fmt: pct }),
@@ -98,6 +99,7 @@ const plate: ModuleSpec = {
     outputs: [port('l', 'L'), port('r', 'R')],
   },
   doc: {
+    purpose: 'A lush stereo reverb that puts the sound in a space.',
     about: 'A stereo plate reverb modelled on the classic Dattorro plate design, with the controls of a Eurorack-style plate module: pre-delay, input filters, size, decay, damping, a gently modulated tank and Freeze. It turns dry sounds into lush, shimmering spaces, from small rooms to near-endless washes.',
     params: {
       dry: 'Level of the unprocessed input in the outputs.',

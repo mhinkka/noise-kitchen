@@ -8,6 +8,7 @@ import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Outs, T, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { rackScale } from '../ui/zoom';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Shortest playable window, in seconds. */
 const MIN_WINDOW = 0.005;
@@ -346,7 +347,7 @@ function SamplerPanel() {
 
 const sampler: ModuleSpec = {
   def: {
-    type: 'sampler', name: 'SAMPLER', full: 'Sample player', hp: 16, color: '#f7845e',
+    type: 'sampler', name: 'SAMPLER', full: 'Sample player', hp: 16, color: moduleColor('sampler'),
     params: [
       param('pitch', 'Pitch', -24, 24, 0, { fmt: v => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' st' }),
       param('start', 'Start', 0, 1, 0),
@@ -361,6 +362,7 @@ const sampler: ModuleSpec = {
     outputs: [port('out', 'Out')],
   },
   doc: {
+    purpose: 'Plays recorded sounds, including your own samples.',
     about: 'A sample player. It plays a recorded sound (a built-in sample or an audio file you load) when its Gate goes high, at a pitch set by V/Oct, so one recording can be played across the keyboard. You choose which part of the sample plays, whether it loops, whether it stops when the key is released, and whether it plays backwards.',
     params: {
       pitch: 'Transposes the sample up to two octaves either way. It also changes playback speed, so a drum loop plays faster or slower. Built-in samples are tuned to C4.',

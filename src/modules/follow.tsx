@@ -6,6 +6,7 @@ import { param, port, sec } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, LabeledLed, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['gain', 'att', 'rel', 'thresh'];
 const OUTPUTS = ['env', 'inv', 'gate'];
@@ -49,7 +50,7 @@ function FollowPanel() {
 
 const follow: ModuleSpec = {
   def: {
-    type: 'follow', name: 'FOLLOW', full: 'Envelope follower', hp: 8, color: '#7fc8ff',
+    type: 'follow', name: 'FOLLOW', full: 'Envelope follower', hp: 8, color: moduleColor('follow'),
     params: [
       param('gain', 'Gain', 0.1, 10, 1, { exp: true, fmt: v => '×' + (v < 1 ? v.toFixed(2) : v.toFixed(1)) }),
       param('thresh', 'Threshold', 0.5, 10, 3, { fmt: v => v.toFixed(1) + ' V' }),
@@ -60,6 +61,7 @@ const follow: ModuleSpec = {
     outputs: [port('env', 'Env', 'cv'), port('inv', 'Inv', 'cv'), port('gate', 'Gate', 'gate')],
   },
   doc: {
+    purpose: 'Turns how loud a sound is into a voltage and a gate.',
     about: 'An envelope follower: it listens to a sound and outputs how loud it is, as a voltage. Loud moments give a high voltage and silence gives 0 V, so any sound can move a knob for you. Inv goes the other way, high in silence and low when loud, which is what you need to make one sound duck another, such as a pad that dips on every kick drum. Gate opens whenever the sound is louder than Threshold, so a drum loop or a sample can trigger envelopes and sequencers.',
     params: {
       gain: 'How much the loudness is amplified before it becomes a voltage. At 1×, a full 5 V sound gives 10 V; raise it for quiet sounds.',

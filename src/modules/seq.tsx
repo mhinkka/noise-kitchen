@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, Outs, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const STEPS = 8;
 const STEP_IDS = Array.from({ length: STEPS }, (_, i) => i);
@@ -105,7 +106,7 @@ function SeqPanel() {
 
 const seq: ModuleSpec = {
   def: {
-    type: 'seq', name: 'SEQ-8', full: 'Step sequencer', hp: 26, color: '#3fb7a8',
+    type: 'seq', name: 'SEQ-8', full: 'Step sequencer', hp: 26, color: moduleColor('seq'),
     params: [
       param('bpm', 'Tempo', 40, 240, 120, { step: 1, fmt: v => v + ' bpm' }),
       param('len', 'Length', 0.05, 0.95, 0.5),
@@ -117,6 +118,7 @@ const seq: ModuleSpec = {
     outputs: [port('gate', 'Gate', 'gate'), port('voct', 'V/Oct', 'cv')],
   },
   doc: {
+    purpose: 'Plays an eight-step melody or bass line by itself.',
     about: 'An eight-step sequencer that plays a repeating pattern in sixteenth notes. Each step has its own pitch and an on/off gate, so it can play a bass line or riff on its own while you turn knobs elsewhere in the rack.',
     params: {
       bpm: 'Tempo in beats per minute. Each step is a sixteenth note.',

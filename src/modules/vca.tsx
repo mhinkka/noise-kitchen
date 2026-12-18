@@ -3,6 +3,7 @@ import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 class VcaAudio extends AudioModule {
   private readonly amp: GainNode;
@@ -40,12 +41,13 @@ function VcaPanel() {
 
 const vca: ModuleSpec = {
   def: {
-    type: 'vca', name: 'VCA', full: 'Amplifier', hp: 6, color: '#3fb950', poly: true,
+    type: 'vca', name: 'VCA', full: 'Amplifier', hp: 6, color: moduleColor('vca'), poly: true,
     params: [param('level', 'Level', 0, 2, 1)],
     inputs: [port('in', 'In'), port('cv', 'CV', 'cv')],
     outputs: [port('out', 'Out')],
   },
   doc: {
+    purpose: 'Controls volume with a voltage, so notes can start and stop.',
     about: 'A voltage-controlled amplifier: a volume control that a voltage can turn. With nothing in CV it simply passes the signal at the Level setting. With a CV patched, the sound is silent until the control voltage opens it. Level goes up to 200%, so it can also make a quiet signal louder.',
     params: {
       level: 'Overall gain, 0 to 200%. 100% passes the signal unchanged; above that it is boosted, up to twice as loud (+6 dB), which can clip at the AUDIO output. With CV patched, it scales how far the CV opens the amplifier.',

@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Outs, PortRow } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2] as const;
 /** Output limit in volts, like the power rails of the hardware. */
@@ -90,7 +91,7 @@ function AttenPanel() {
 
 const atten: ModuleSpec = {
   def: {
-    type: 'atten', name: 'ATTEN', full: 'Dual attenuverter', hp: 7, color: '#ff7a5c',
+    type: 'atten', name: 'ATTEN', full: 'Dual attenuverter', hp: 7, color: moduleColor('atten'),
     params: CHANNELS.flatMap(c => [
       param('att' + c, `Atten ${c}`, -1, 1, 1, { fmt: bip }),
       param('off' + c, `Offset ${c}`, -10, 10, 0, { fmt: v => (v > 0.005 ? '+' : '') + v.toFixed(2) + ' V' }),
@@ -99,6 +100,7 @@ const atten: ModuleSpec = {
     outputs: [port('out1', 'Out 1', 'cv'), port('out2', 'Out 2', 'cv')],
   },
   doc: {
+    purpose: 'Scales, inverts and offsets voltages, to set how much a modulation does.',
     about: 'A dual attenuverter for control voltages and audio, after a classic Eurorack utility. Each channel attenuates, inverts and offsets its input: the output is the input times Atten, plus Offset, limited to ±10 V. In 1 also feeds channel 2 while In 2 is empty, so one signal can be split into two differently scaled copies. With no input, a channel is a manual DC voltage source. The lights show each output: red when positive, green when negative.',
     params: {
       att1: 'Channel 1 attenuverter: scales the input from −100% (inverted) through 0 (silent) to +100% (unchanged).',

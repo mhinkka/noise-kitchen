@@ -5,6 +5,7 @@ import { FoldDsp } from '../audio/foldDsp';
 import { bip, hz, param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['fold', 'bias', 'drive', 'bits', 'rate', 'cvamt'];
 
@@ -31,7 +32,7 @@ function FoldPanel() {
 
 const fold: ModuleSpec = {
   def: {
-    type: 'fold', name: 'FOLD', full: 'Wavefolder and crusher', hp: 9, color: '#e0603a', poly: true,
+    type: 'fold', name: 'FOLD', full: 'Wavefolder and crusher', hp: 9, color: moduleColor('fold'), poly: true,
     params: [
       param('fold', 'Fold', 0, 1, 0.3),
       param('bias', 'Bias', -1, 1, 0, { fmt: bip }),
@@ -44,6 +45,7 @@ const fold: ModuleSpec = {
     outputs: [port('out', 'Out')],
   },
   doc: {
+    purpose: 'Adds harmonics: wavefolding, distortion and bit crushing.',
     about: 'Three ways to add harmonics, in a row. Fold is a wavefolder, the heart of west-coast synthesis: instead of clipping a loud wave, it folds the peaks back down, so a simple sine or triangle gains bright, shifting overtones. Patch an envelope into Fold CV and every note sweeps its brightness, like a filter but with a hollow, metallic character. Drive adds warm saturation through to fuzz. Bits and Rate are a bitcrusher: fewer bits make the sound grainy, a lower rate makes it buzzy and lo-fi, like an old sampler or a game console.',
     params: {
       fold: 'How far the signal is amplified before folding. At 0 it passes unchanged; turn it up and the wave folds over more and more times, getting brighter.',

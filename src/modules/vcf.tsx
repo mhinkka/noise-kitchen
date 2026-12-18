@@ -3,6 +3,7 @@ import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { bip, hz, param, pct, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Resonance range of the filter stages, in dB of Q: the Res knob spans it, 10 V of Res CV spans it too. */
 const Q_MIN = -3, Q_RANGE = 26;
@@ -85,7 +86,7 @@ function VcfPanel() {
 
 const vcf: ModuleSpec = {
   def: {
-    type: 'vcf', name: 'VCF', full: 'Filter', hp: 14, color: '#3d8bfd', poly: true,
+    type: 'vcf', name: 'VCF', full: 'Filter', hp: 14, color: moduleColor('vcf'), poly: true,
     params: [
       param('cutoff', 'Cutoff', 20, 18000, 1200, { exp: true, fmt: hz }),
       param('res', 'Res', 0, 1, 0.2),
@@ -98,6 +99,7 @@ const vcf: ModuleSpec = {
     outputs: [port('lpf', 'LPF'), port('hpf', 'HPF')],
   },
   doc: {
+    purpose: 'Shapes the tone by removing highs or lows, with a resonant peak.',
     about: 'A voltage-controlled filter. It removes frequencies from a signal. The low-pass output keeps the lows and removes the harsh treble; the high-pass output does the opposite. Sweeping the cutoff while a note plays gives the classic synth "wah".',
     params: {
       cutoff: 'The frequency where filtering starts. Lower values sound darker and duller; higher values sound brighter.',

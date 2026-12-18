@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const NOTE_IDS = NOTES.map((_, i) => i);
@@ -121,7 +122,7 @@ function QuantPanel() {
 
 const quant: ModuleSpec = {
   def: {
-    type: 'quant', name: 'QUANT', full: 'Quantizer', hp: 10, color: '#7fb0ff', poly: true,
+    type: 'quant', name: 'QUANT', full: 'Quantizer', hp: 10, color: moduleColor('quant'), poly: true,
     params: [
       param('offset', 'Offset', -1, 1, 0, { fmt: v => (v > 0.0005 ? '+' : '') + (v * 12).toFixed(1) + ' st' }),
       ...NOTE_IDS.map(n => toggle('n' + n, NOTES[n], 1)),
@@ -130,6 +131,7 @@ const quant: ModuleSpec = {
     outputs: [port('out', 'Out', 'cv')],
   },
   doc: {
+    purpose: 'Keeps a pitch voltage in tune by snapping it to the notes of a scale.',
     about: 'A pitch quantizer: it rounds a 1 V/oct voltage to the nearest of the notes you switch on, so an LFO, a random voltage or a freely set sequencer row plays in tune and in key. The note now coming out lights up on the keyboard.',
     params: {
       offset: 'Shifts the input up or down by up to an octave (±1 V) before it is quantized. Turning it moves a melody through the scale rather than transposing it.',

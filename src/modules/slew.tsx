@@ -5,6 +5,7 @@ import { SlewDsp } from '../audio/slewDsp';
 import { param, port, sec, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Outs, PortRow, T } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2] as const;
 const SETTINGS = CHANNELS.flatMap(c => ['rise' + c, 'fall' + c, 'shape' + c]);
@@ -43,7 +44,7 @@ function SlewPanel() {
 
 const slew: ModuleSpec = {
   def: {
-    type: 'slew', name: 'SLEW', full: 'Slew limiter', hp: 9, color: '#59d6b4', poly: true,
+    type: 'slew', name: 'SLEW', full: 'Slew limiter', hp: 9, color: moduleColor('slew'), poly: true,
     params: CHANNELS.flatMap(c => [
       param('rise' + c, `Rise ${c}`, 0.001, 10, 0.1, { exp: true, fmt: sec }),
       param('fall' + c, `Fall ${c}`, 0.001, 10, 0.1, { exp: true, fmt: sec }),
@@ -53,6 +54,7 @@ const slew: ModuleSpec = {
     outputs: CHANNELS.map(c => port('out' + c, 'Out ' + c, 'cv')),
   },
   doc: {
+    purpose: 'Smooths jumps in a voltage: glides between notes, softer changes.',
     about: 'A dual slew limiter, also called a lag processor. Its output follows its input, but no faster than the Rise time going up and the Fall time going down, so jumps become glides. On a pitch voltage that is portamento; on stepped or random voltages it smooths them; on a gate it makes a simple attack and release envelope. In 2 is normalled to In 1, so one signal can be slewed two ways.',
     params: {
       rise1: 'Channel 1 rise time: how slowly the output may go up. Linear: the time a 10 V jump takes. Exponential: the time any jump takes to settle.',

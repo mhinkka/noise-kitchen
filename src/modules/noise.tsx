@@ -3,6 +3,7 @@ import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, J, K, Knobs, Outs } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Output peaks of white and pink noise at full level, in volts. */
 const WHITE_V = 5, PINK_V = 4;
@@ -48,12 +49,13 @@ function NoisePanel() {
 
 const noise: ModuleSpec = {
   def: {
-    type: 'noise', name: 'NOISE', full: 'Noise source', hp: 6, color: '#9aa0a6',
+    type: 'noise', name: 'NOISE', full: 'Noise source', hp: 6, color: moduleColor('noise'),
     params: [param('level', 'Level', 0, 1, 1)],
     inputs: [],
     outputs: [port('white', 'White'), port('pink', 'Pink')],
   },
   doc: {
+    purpose: 'Hiss and random signal, for wind, percussion and random modulation.',
     about: 'A noise source: random signal containing every frequency. It is the raw material for percussion, breath and wind sounds.',
     params: { level: 'Output level of both outputs.' },
     inputs: {},

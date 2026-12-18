@@ -13,12 +13,16 @@ export interface MenuItem {
   label: React.ReactNode;
   /** Short text at the right edge, such as a shortcut. */
   hint?: string;
-  /** Tooltip. */
+  /** Tooltip text, shown beside the menu. */
   title?: string;
+  /** Tooltip heading; without it the tooltip has none. */
+  tipTitle?: string;
   /** Marks the current choice. */
   cur?: boolean;
   /** Draws a separator below the entry. */
   sep?: boolean;
+  /** Draws a bar of this colour before the label: a module's family colour. */
+  color?: string;
   onSelect(): void;
 }
 
@@ -26,13 +30,20 @@ export interface MenuItem {
 export interface MenuSub {
   kind: 'sub';
   key: string;
+  /** Plain label, also the sub-menu's accessible name. */
   label: string;
+  /** Shown in place of label when given, such as a module name in bold. */
+  show?: React.ReactNode;
   items: MenuEntry[];
   /** Shown in the sub-menu while it has no items. */
   empty?: string;
-  /** Tooltip. */
+  /** Tooltip text, shown beside the menu. */
   title?: string;
+  /** Tooltip heading. */
+  tipTitle?: string;
   sep?: boolean;
+  /** Draws a bar of this colour before the label: a module's family colour. */
+  color?: string;
 }
 
 export type MenuEntry = MenuItem | MenuSub;
@@ -53,6 +64,13 @@ const NARROW = '(max-width: 700px)';
 
 /** Height of one menu entry, in pixels, for estimating a flyout's height before it is drawn. */
 const ROW = 34;
+
+/**
+ * The page tooltip's attributes for a menu entry (see Tooltip), placed beside the menu so it hides no
+ * entries: to the right, or to the left for an entry whose sub-menu opens on the right.
+ */
+const tipOf = (e: MenuEntry) =>
+  e.title ? { 'data-tip': e.title, 'data-tip-title': e.tipTitle, 'data-tip-side': e.kind === 'sub' ? 'left' : 'right' } : {};
 
 /** Places a flyout of n entries beside the entry at rect: to its right (or left if there is no room), kept on screen. */
 function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
@@ -113,8 +131,8 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
   // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
   const narrow = open && window.matchMedia(NARROW).matches;
   const item = (it: MenuItem) => (
-    <button role="menuitem" title={it.title} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
-      <span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}
+    <button role="menuitem" {...tipOf(it)} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
+      {it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}
     </button>
   );
 
@@ -122,13 +140,13 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
   const entriesOf = (items: MenuEntry[], depth: number): React.ReactNode[] => items.map(e => e.kind === 'sub' ? (
     <li key={e.key} role="none" className={'pm-cat' + (e.sep ? ' pm-sep' : '') + (isOpen(depth, e.key) ? ' open' : '')}
       onPointerEnter={p => { if (p.pointerType === 'mouse' && !isOpen(depth, e.key)) openAt(depth, e.key, p.currentTarget.firstElementChild!); }}>
-      <button role="menuitem" aria-haspopup="menu" aria-expanded={isOpen(depth, e.key)} title={e.title}
+      <button role="menuitem" aria-haspopup="menu" aria-expanded={isOpen(depth, e.key)} {...tipOf(e)}
         onClick={b => openAt(depth, isOpen(depth, e.key) ? null : e.key, b.currentTarget)}
         onKeyDown={k => {
           if (k.key === 'ArrowRight') openAt(depth, e.key, k.currentTarget);
           if (k.key === 'ArrowLeft') openAt(depth, null);
         }}>
-        <span>{e.label}</span><span className="pm-n">{e.items.length}</span><span className="pm-arrow">▸</span>
+        {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.show ?? e.label}</span><span className="pm-n">{e.items.length}</span><span className="pm-arrow">▸</span>
       </button>
       {narrow && isOpen(depth, e.key) && subList(e, depth)}
     </li>

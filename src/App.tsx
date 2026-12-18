@@ -10,16 +10,17 @@ import { Defs } from './ui/controls';
 import { ModuleHelp } from './ui/help';
 import { ModuleMenu, type ModMenuItem } from './ui/moduleMenu';
 import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
-import { getDef } from './modules';
+import { getDef, getSpec } from './modules';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
 import { polyLayout, type PolyLayout } from './core/poly';
 import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
-import { Panel } from './ui/Panel';
+import { Panel, type Lift } from './ui/Panel';
 import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
+import { useRectSelect } from './ui/rectSelect';
 
 const NAME_KEY = 'modsynth.name.v1';
 const GUIDE_KEY = 'modsynth.guide.v1';
@@ -163,14 +164,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const touchLock = useRef<((el: Element) => void) | null>(null);
   const touchDrag = useRef<{ move(x: number, y: number): void; end(x: number, y: number, cancelled: boolean): void } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
-  /**
-   * A module being dragged: the rack order it would land in (shown live, the other modules making room),
-   * the pointer, and where on the module it was grabbed (screen pixels from its top left).
-   */
-  const [modDrag, setModDrag] = useState<{ id: string; order: string[]; x: number; y: number; gx: number; gy: number } | null>(null);
+  /** Modules being dragged: the rack order they would land in (shown live), and where each one floats. */
+  const [modDrag, setModDrag] = useState<{ order: string[]; lifts: Record<string, Lift> } | null>(null);
   /** Selected modules, for copy, duplicate and remove. May hold ids of modules that are gone: use sel(). */
   const [selected, setSelected] = useState<string[]>([]);
   const selectedRef = useLatest(selected);
+  const getSelected = useCallback(() => selectedRef.current, [selectedRef]);
   /** Where a press on a module name started, to tell a click (select) from a drag (move), and the touch long-press timer. */
   const modPress = useRef<{ mid: string; x: number; y: number; add: boolean; timer: number } | null>(null);
   /** The open module menu: where, and for which module. */
@@ -600,23 +599,32 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   // Module reordering
   useEffect(() => {
     if (!moving) return;
-    /** The drag once the pointer has moved past the click distance: the module then follows the pointer. */
-    let d: { id: string; order: string[]; x: number; y: number; gx: number; gy: number } | null = null;
-    let raf = 0;
-    const show = () => setModDrag(d && { ...d });
     /**
-     * Makes room for the dragged module next to the module under the pointer: before it while the pointer
-     * is on its left half, after it on its right half. Moving the dragged module past a neighbour shifts
-     * that neighbour's middle away from the pointer, so the order stays put even when the two differ in width.
+     * The drag once the pointer has moved past the click distance. ids: the modules carried, in rack order;
+     * the grabbed one alone, or the whole selection when the grabbed module is part of it. They float side
+     * by side, each offs[i] screen pixels right of where the grabbed module would be.
+     */
+    let d: { ids: string[]; offs: number[]; order: string[]; x: number; y: number; gx: number; gy: number } | null = null;
+    let raf = 0;
+    const show = () => {
+      if (!d) { setModDrag(null); return; }
+      const lifts: Record<string, Lift> = {};
+      d.ids.forEach((id, i) => { lifts[id] = { x: d!.x + d!.offs[i], y: d!.y, gx: d!.gx, gy: d!.gy }; });
+      setModDrag({ order: d.order, lifts });
+    };
+    /**
+     * Makes room for the dragged modules next to the module under the pointer: before it while the pointer
+     * is on its left half, after it on its right half. Moving the dragged modules past a neighbour shifts
+     * that neighbour's middle away from the pointer, so the order stays put even when they differ in width.
      */
     const reorder = () => {
       if (!d) return;
       const el = (document.elementFromPoint(d.x, d.y) as HTMLElement | null)?.closest<HTMLElement>('[data-mod]');
       const target = el?.dataset.mod;
-      if (!target || target === d.id || !d.order.includes(target)) return;
+      if (!target || d.ids.includes(target) || !d.order.includes(target)) return;
       const r = el!.getBoundingClientRect();
-      const order = d.order.filter(id => id !== d!.id);
-      order.splice(order.indexOf(target) + (d.x > r.left + r.width / 2 ? 1 : 0), 0, d.id);
+      const order = d.order.filter(id => !d!.ids.includes(id));
+      order.splice(order.indexOf(target) + (d.x > r.left + r.width / 2 ? 1 : 0), 0, ...d.ids);
       if (order.some((id, i) => id !== d!.order[i])) d.order = order;
     };
     /** Scrolls the rack while the pointer is near its top or bottom edge, so a module can be carried anywhere. */
@@ -641,7 +649,13 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         const el = rack.current?.querySelector<HTMLElement>(`[data-mod="${moving}"]`);
         if (!el) return;
         const r = el.getBoundingClientRect(), x0 = pr?.x ?? e.clientX, y0 = pr?.y ?? e.clientY;
-        d = { id: moving, order: patchRef.current.modules.map(m => m.id), x: e.clientX, y: e.clientY, gx: x0 - r.left, gy: y0 - r.top };
+        const order = patchRef.current.modules.map(m => m.id), sel = selectedRef.current;
+        const ids = sel.length > 1 && sel.includes(moving) ? order.filter(id => sel.includes(id)) : [moving];
+        // Side by side in rack order, as they will land (modules in a rack row touch, with no gap)
+        const widths = ids.map(id => rack.current?.querySelector(`[data-mod="${id}"]`)?.getBoundingClientRect().width ?? 0);
+        const at = (i: number) => widths.slice(0, i).reduce((a, w) => a + w, 0);
+        const offs = ids.map((_, i) => at(i) - at(ids.indexOf(moving)));
+        d = { ids, offs, order, x: e.clientX, y: e.clientY, gx: x0 - r.left, gy: y0 - r.top };
       }
       d.x = e.clientX; d.y = e.clientY;
       reorder();
@@ -681,7 +695,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', esc, true);
       setModDrag(null);
     };
-  }, [moving, change, patchRef, rack, scroller]);
+  }, [moving, change, patchRef, selectedRef, rack, scroller]);
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
@@ -708,8 +722,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     return () => removeEventListener('keydown', kd);
   }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, selectedRef, patchRef, learnRef, flash]);
 
+  const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
+
   /** Channels per jack, for drawing polyphonic cables. */
   const polyCables = useMemo(() => polyLayout(patch), [patch]);
+  /** Live signal strength at a jack, for its tooltip. */
+  const jackVolts = useCallback((m: string, p: string, out: boolean) => engine.volts(m, p, out), [engine]);
 
   /** The modules in the order shown: while one is dragged, the order it would land in. */
   const shownModules = (() => {
@@ -793,13 +811,14 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         </div>
       </header>
       <div className={'main' + (guideOpen ? '' : ' noguide')}>
-        <div className="scroller" ref={scroller}>
+        <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
           <div className={'zoombox' + (zoom !== 1 ? ' zoomed' : '')} ref={box}>
           <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
             style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}
-            onPointerDown={e => { if (e.target === e.currentTarget && selected.length) setSelected([]); }}>
+>
+            {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
             {shownModules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
-              selected={selected.includes(m.id)} lift={modDrag?.id === m.id ? modDrag : null} learn={learn?.m === m.id ? learn.p : null} />)}
+              selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id ? learn.p : null} />)}
             <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag} opacity={opacity}
               onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
               onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
@@ -830,7 +849,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>Right-click a knob, press Enter on it, or hold a finger on it, to type an exact value such as 440, 1.2 kHz or 250 ms. The same box resets the knob and has MIDI learn: press it, then move a knob or slider on your MIDI controller to play that knob from it. A small badge shows the controller number.</li>
             <li>Thick cables are polyphonic: they carry several voices at once. Patch KEYS or MIDI-CV P V/O and P Gate into a VCO and an ADSR, and those modules, and the VCF, VCA, FOLD, RING, SLEW and QUANT after them, play every voice. A thin cable into them reaches all voices; a thick one into any other module is summed.</li>
             <li>+ Add module has a search box: type a module’s name, or what you want it to do, such as “reverb”, “drum” or “echo”, and press Enter to add the first match.</li>
-            <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more.</li>
+            <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more. Drag a rectangle across the empty rack to select every module it touches (on a touch screen, rest a finger on the empty rack first). Dragging a selected module carries the whole selection.</li>
+            <li>Hover over a jack to see the signal on it right now, in volts. Modules of one family share a colour: reds make sound, blues filter and shape it, purples modulate, greens are effects.</li>
             <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
             <li>Right-click a module name, or hold a finger on it, for a menu that does the same, and also Initialize (every knob back to its default) and Randomize (new random settings; undo if you don’t like them).</li>
             <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
@@ -841,11 +861,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(patch)) && <MidiMapper patchRef={patchRef} learn={learn} onLearned={learned} onMove={midiMove} />}
       {menuMod && (
-        <ModuleMenu x={modMenu!.x} y={modMenu!.y} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
+        <ModuleMenu x={modMenu!.x} y={modMenu!.y} color={menuIds.length > 1 ? undefined : getDef(menuMod.type).color}
+          purpose={menuIds.length > 1 ? undefined : getSpec(menuMod.type).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : getDef(menuMod.type).full} />
       )}
       {libOpen && <Library ctx={engine.ctx} name={name} patch={patch} onLoad={load} onSaved={rename} onClose={closeLib} />}
-      <Tooltip />
+      <Tooltip volts={jackVolts} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

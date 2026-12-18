@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Volts at full scale: the same 5 V the AUDIO module plays at full volume. */
 const FULL = 5;
@@ -142,7 +143,7 @@ function InputPanel() {
 
 const input: ModuleSpec = {
   def: {
-    type: 'input', name: 'INPUT', full: 'Audio input', hp: 8, color: '#7fd17a',
+    type: 'input', name: 'INPUT', full: 'Audio input', hp: 8, color: moduleColor('input'),
     params: [
       toggle('on', 'On'),
       param('gain', 'Gain', 0, 4, 1, { fmt: v => '×' + v.toFixed(2) }),
@@ -152,6 +153,7 @@ const input: ModuleSpec = {
     outputs: [port('l', 'L', 'audio'), port('r', 'R', 'audio')],
   },
   doc: {
+    purpose: 'Brings a microphone or line input into the rack.',
     about: 'Brings outside sound into the rack: a microphone, or an instrument or mixer plugged into the computer’s line input or audio interface. Press On and allow the browser to use the microphone. A full-scale input gives ±5 V at Gain ×1, the same level as the other audio modules, so it can go straight into filters, effects, LOOPER, FOLLOW or a VCA. A mono input comes out of both L and R.',
     params: {
       on: 'Opens the default audio input. The first time, the browser asks for permission. The setting is saved, so the input opens again when the instrument is loaded.',

@@ -140,14 +140,22 @@ export class Engine implements AudioHost {
    * its own signal, an input the strongest signal arriving on its cables. Unpatched jacks read 0.
    */
   signal(moduleId: string, port: string, out: boolean) {
-    let peak = 0;
+    return Math.min(1, (this.volts(moduleId, port, out) ?? 0) / FULL_SCALE);
+  }
+
+  /**
+   * The peak voltage at a jack over the last few milliseconds, or null when no cable is plugged in.
+   * An output reads its own signal; an input the strongest signal arriving on its cables.
+   */
+  volts(moduleId: string, port: string, out: boolean): number | null {
+    let peak: number | null = null;
     for (const c of this.cables.values()) {
       const end = out ? c.from : c.to;
       if (end.m !== moduleId || end.p !== port) continue;
-      peak = Math.max(peak, this.peak(c.from.m, c.from.p));
+      peak = Math.max(peak ?? 0, this.peak(c.from.m, c.from.p));
       if (out) break; // every cable from an output carries the same signal
     }
-    return Math.min(1, peak / FULL_SCALE);
+    return peak;
   }
 
   /** The peak absolute voltage of a module output over the last few milliseconds. */

@@ -8,6 +8,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Knobs the processor receives as settings. */
 const SETTINGS = ['pos', 'size', 'density', 'pitch', 'spray', 'spread', 'mix', 'freeze'];
@@ -99,7 +100,7 @@ function GrainPanel() {
 
 const grain: ModuleSpec = {
   def: {
-    type: 'grain', name: 'GRAIN', full: 'Granular processor', hp: 15, color: '#9dffb0',
+    type: 'grain', name: 'GRAIN', full: 'Granular processor', hp: 15, color: moduleColor('grain'),
     params: [
       param('pos', 'Position', 0, 1, 0.2),
       param('size', 'Size', 0.01, 0.5, 0.12, { exp: true, fmt: sec }),
@@ -115,6 +116,7 @@ const grain: ModuleSpec = {
     outputs: [port('l', 'L'), port('r', 'R')],
   },
   doc: {
+    purpose: 'Chops recent sound into tiny grains: clouds, textures and freezes.',
     about: 'A granular processor. It keeps recording the last 4 seconds of what you patch in, and plays it back as a cloud of tiny overlapping slices called grains. Long grains at the recorded pitch smear a melody into a wash; short, dense grains turn any sound into shimmering texture; Freeze holds one moment and lets you play inside it. The display shows the buffer from oldest (left) to newest (right), and a dot where each grain is playing.',
     params: {
       pos: 'Where in the recorded past the grains start: at 0 just behind what you hear now, at 100% about 4 seconds back.',

@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { drawGrid, Grow, Ins, J, K, Knobs, LabeledLed, Outs, PortRow, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Peak level in volts. The attack aims past it at OVERSHOOT for an analog-style curve. */
 const PEAK = 10, OVERSHOOT = 12;
@@ -173,7 +174,7 @@ function AdsrPanel() {
 
 const adsr: ModuleSpec = {
   def: {
-    type: 'adsr', name: 'ADSR', full: 'Envelope', hp: 10, color: '#f2b134', poly: true,
+    type: 'adsr', name: 'ADSR', full: 'Envelope', hp: 10, color: moduleColor('adsr'), poly: true,
     params: [
       param('a', 'Attack', 0.001, 5, 0.01, { exp: true, fmt: sec }),
       param('d', 'Decay', 0.001, 5, 0.3, { exp: true, fmt: sec }),
@@ -184,6 +185,7 @@ const adsr: ModuleSpec = {
     outputs: [port('env', 'Env', 'cv')],
   },
   doc: {
+    purpose: 'Shapes each note over time: attack, decay, sustain and release.',
     about: 'An envelope generator. When its Gate goes high, it rises and falls through four stages: Attack, Decay, Sustain and Release. It produces a 0–10 V shape that opens a VCA or a filter, giving every note its contour. The screen draws the shape the knobs set: the flat part stands for the held key, the dashed line marks letting go, and a dot follows the envelope while a note plays.',
     params: {
       a: 'Attack: how long the envelope takes to rise to full level after the gate opens. Short for plucks and drums, long for swelling pads.',

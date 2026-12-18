@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Outs, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Each clock output: port id, label, and ticks per beat. */
 const RATIOS: [string, string, number][] = [
@@ -165,12 +166,13 @@ function ClockPanel() {
 
 const clock: ModuleSpec = {
   def: {
-    type: 'clock', name: 'CLOCK', full: 'Master clock', hp: 14, color: '#f0c419',
+    type: 'clock', name: 'CLOCK', full: 'Master clock', hp: 14, color: moduleColor('clock'),
     params: [param('bpm', 'Tempo', 30, 300, 120, { step: 1, fmt: v => v + ' bpm' }), toggle('run', 'Run')],
     inputs: [port('ext', 'Ext', 'gate'), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate')],
     outputs: [...RATIOS.map(([p, l]) => port(p, l, 'gate')), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate')],
   },
   doc: {
+    purpose: 'One tempo for the whole rack: steady gates at multiples and divisions of the beat.',
     about: 'A master clock: one tempo for the whole rack, with gates at four multiples and four divisions of the beat. ×1 ticks once per beat (a quarter note); ×4 ticks in sixteenths, the step rate of SEQ-3x8, and ×3 in triplets; ÷2 to ÷8 tick every 2 to 8 beats, for bar-length events. Every output is a square gate, high for half its period, and all of them line up on the first beat after a start or reset. It can also follow an external clock at Ext, multiplying and dividing it the same way.',
     params: {
       bpm: 'Tempo in beats per minute: the rate of the ×1 output. Ignored while a clock is patched into Ext.',

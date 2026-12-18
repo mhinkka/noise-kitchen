@@ -3,6 +3,7 @@ import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, J, K, Outs } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2, 3, 4];
 
@@ -36,12 +37,13 @@ function MixPanel() {
 
 const mix: ModuleSpec = {
   def: {
-    type: 'mix', name: 'MIX', full: 'Mixer', hp: 10, color: '#8a94a6',
+    type: 'mix', name: 'MIX', full: 'Mixer', hp: 10, color: moduleColor('mix'),
     params: [...CHANNELS.map(i => param('l' + i, 'Ch ' + i, 0, 1, 0.8)), param('master', 'Master', 0, 1, 0.8)],
     inputs: CHANNELS.map(i => port('i' + i, 'In ' + i)),
     outputs: [port('out', 'Out')],
   },
   doc: {
+    purpose: 'Adds up to four signals into one, each with its own level.',
     about: 'A four-channel mixer. It adds up to four signals into one, each with its own level, so several oscillators or sound sources can share one filter and amplifier.',
     params: {
       ...Object.fromEntries(CHANNELS.map(i => ['l' + i, `Level of input ${i}.`])),

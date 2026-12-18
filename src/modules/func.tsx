@@ -7,6 +7,7 @@ import { bip, param, port, sec, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Led, Outs, PortRow, T } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2] as const;
 const SETTINGS = CHANNELS.flatMap(c => ['rise' + c, 'fall' + c, 'curve' + c, 'cycle' + c]);
@@ -69,7 +70,7 @@ const DEFAULTS: Record<1 | 2, [number, number]> = { 1: [0.01, 0.4], 2: [0.5, 0.5
 
 const func: ModuleSpec = {
   def: {
-    type: 'func', name: 'FUNC', full: 'Function generator', hp: 13, color: '#ff9a3d',
+    type: 'func', name: 'FUNC', full: 'Function generator', hp: 13, color: moduleColor('func'),
     params: CHANNELS.flatMap(c => [
       param('rise' + c, `Rise ${c}`, 0.001, 20, DEFAULTS[c][0], { exp: true, fmt: sec }),
       param('fall' + c, `Fall ${c}`, 0.001, 20, DEFAULTS[c][1], { exp: true, fmt: sec }),
@@ -80,6 +81,7 @@ const func: ModuleSpec = {
     outputs: [port('out1', 'Out 1', 'cv'), port('out2', 'Out 2', 'cv'), port('eoc1', 'EOC 1', 'gate'), port('eoc2', 'EOC 2', 'gate')],
   },
   doc: {
+    purpose: 'A shape generator: envelopes, slopes and slow cycles.',
     about: 'A dual function generator in the style of Make Noise Maths, one of the most used modules for learning modular synthesis. Each channel makes one shape: it rises to 10 V in the Rise time and falls back in the Fall time. What that shape becomes depends on how you patch it. Trigger it and it is an envelope. Switch Cycle on and it retriggers itself, so it is an LFO whose speed and shape come from Rise and Fall. Patch a voltage into In and it follows it slowly, so it is a slew limiter. EOC (end of cycle) goes high when a fall ends, so one channel can trigger the other, or itself.',
     params: {
       rise1: 'Channel 1 rise time: how long it takes to go from 0 to 10 V. As an envelope this is the attack.',

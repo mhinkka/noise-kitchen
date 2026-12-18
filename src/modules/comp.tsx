@@ -8,6 +8,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const SETTINGS = ['thresh', 'ratio', 'att', 'rel', 'makeup'];
 const db = (v: number) => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' dB';
@@ -72,7 +73,7 @@ function CompPanel() {
 
 const comp: ModuleSpec = {
   def: {
-    type: 'comp', name: 'COMP', full: 'Compressor', hp: 10, color: '#8fd16a',
+    type: 'comp', name: 'COMP', full: 'Compressor', hp: 10, color: moduleColor('comp'),
     params: [
       param('thresh', 'Threshold', -40, 0, -18, { fmt: db }),
       param('ratio', 'Ratio', 1, 20, 4, { exp: true, fmt: v => v.toFixed(1) + ':1' }),
@@ -84,6 +85,7 @@ const comp: ModuleSpec = {
     outputs: [port('outl', 'L'), port('outr', 'R'), port('gr', 'GR', 'cv')],
   },
   doc: {
+    purpose: 'Evens out loudness and glues a mix together; can duck to a sidechain.',
     about: 'A compressor turns sounds down when they get loud, which evens out their level. Gently, it glues a mix together so the parts sound like one band; with Makeup gain after it, quiet details come forward. Patch a kick drum into Sidechain and the compressor listens to the kick instead: everything passing through ducks on every beat and swells back, the pumping sound of dance music. The GR meter shows how many decibels it is turning down.',
     params: {
       thresh: 'The level, in dB below a 5 V peak, above which compression starts. Lower means more of the sound is compressed.',

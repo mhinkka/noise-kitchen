@@ -7,6 +7,7 @@ import { bip, noteName, param, pct, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Model names, short for the panel, in the order of MacroDsp's models. */
 const MODELS = ['VA', 'Shaper', 'FM', 'Grain', 'Harm', 'Table', 'Chord', 'Vowel', 'Swarm', 'Noise', 'Dust', 'String', 'Modal', 'Kick', 'Snare', 'Hat'];
@@ -88,7 +89,7 @@ function MacroPanel() {
 
 const macro: ModuleSpec = {
   def: {
-    type: 'macro', name: 'MACRO', full: 'Macro oscillator', hp: 22, color: '#c98bff',
+    type: 'macro', name: 'MACRO', full: 'Macro oscillator', hp: 22, color: moduleColor('macro'),
     params: [
       param('model', 'Model', 0, 15, 0, { step: 1, fmt: v => MODELS[Math.round(v)] ?? '' }),
       param('freq', 'Freq', -48, 48, 0, { step: 1, fmt: noteName }),
@@ -108,6 +109,7 @@ const macro: ModuleSpec = {
     outputs: [port('out', 'Out'), port('aux', 'Aux')],
   },
   doc: {
+    purpose: 'An oscillator with sixteen sound models, from analog tones to bells and drums.',
     about: 'A macro oscillator in the style of the well-known Eurorack "macro" voices: sixteen synthesis models, from virtual analog, FM and wavetables to chords, vowels, plucked strings, bells and drums. Every model is played with the same three controls, Harmonics, Timbre and Morph, so you can explore a lot of sound with a few knobs. A built-in low-pass gate can turn any model into a plucked, percussive voice.',
     params: {
       model: 'The synthesis model. Pick one of the sixteen with the buttons: green ones are pitched, orange ones are noise and percussion.',

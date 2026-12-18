@@ -1,8 +1,9 @@
 // The toolbar's two dropdowns, both built on DropMenu: the Instrument menu (quick actions, then the
 // instruments saved in this browser, and the presets by module and by category) and the Add module menu.
+import { MODULE_GROUPS } from '../core/moduleGroups';
 import { searchModules } from '../core/moduleSearch';
 import type { ModType, Patch } from '../core/types';
-import { getDef, MODULE_ORDER } from '../modules';
+import { getDef, getSpec } from '../modules';
 import { CATEGORIES, PRESETS } from '../presets';
 import { DropMenu, type MenuEntry, type MenuItem } from './dropMenu';
 import { readLibrary } from './library';
@@ -17,6 +18,9 @@ const SAVED = 'My instruments';
 /** A copy of list sorted alphabetically by name, ignoring case and accents. */
 const byName = <T extends { name: string }>(list: T[]) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+
+/** A module's menu label: its name in bold, then its full name. */
+const modLabel = (t: ModType) => { const d = getDef(t); return <><b className="pm-mod">{d.name}</b> {d.full}</>; };
 
 /** Whether a name is a placeholder that should not be saved as is. */
 export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
@@ -38,13 +42,17 @@ export function InstrumentMenu({ name, onLoad, onAction }: {
     },
     {
       kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments that use a given module',
-      items: byName(MODULE_ORDER.map(t => ({ t, name: getDef(t).name }))).map(({ t }): MenuEntry => {
+      // Family by family, as in the Add module menu
+      items: MODULE_GROUPS.flatMap((g, gi) => g.types.map((t, i): MenuEntry => {
         const d = getDef(t);
         return {
-          kind: 'sub', key: t, label: `${d.name} · ${d.full}`, empty: 'No example instrument uses this module yet.',
+          kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color,
+          title: getSpec(t).doc.purpose, tipTitle: `${d.name} · ${d.full}`,
+          sep: i === g.types.length - 1 && gi < MODULE_GROUPS.length - 1,
+          empty: 'No example instrument uses this module yet.',
           items: byName(PRESETS.filter(p => p.patch.modules.some(m => m.type === t))).map(p => inst(p.name, p.patch, p.desc)),
         };
-      }),
+      })),
     },
     {
       kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments by their musical role',
@@ -65,15 +73,20 @@ export function InstrumentMenu({ name, onLoad, onAction }: {
  * modules by name or by what they do. onAdd gets the chosen type.
  */
 export function AddModuleMenu({ onAdd }: { onAdd(t: ModType): void }) {
-  const item = (t: ModType): MenuItem => {
+  const item = (t: ModType, sep = false): MenuItem => {
     const d = getDef(t);
-    return { key: t, label: <><b className="pm-mod">{d.name}</b> {d.full}</>, onSelect: () => onAdd(t) };
+    return {
+      key: t, label: modLabel(t), color: d.color, sep, onSelect: () => onAdd(t),
+      title: getSpec(t).doc.purpose, tipTitle: `${d.name} · ${d.full}`,
+    };
   };
+  // Family by family, with a line between families
+  const all = () => MODULE_GROUPS.flatMap((g, gi) => g.types.map((t, i) => item(t, i === g.types.length - 1 && gi < MODULE_GROUPS.length - 1)));
   const search = {
     placeholder: 'Search: filter, drum, reverb…',
-    find: (q: string) => searchModules(q).map(item),
+    find: (q: string) => searchModules(q).map(t => item(t)),
     empty: 'No module matches. Try what it does, such as “echo” or “keyboard”.',
   };
   return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module"
-    entries={() => MODULE_ORDER.map(item)} search={search} />;
+    entries={all} search={search} />;
 }

@@ -6,6 +6,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Outs, prepareCanvas, T } from '../ui/controls';
 import { useLatest, useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2, 3] as const;
 type Ch = typeof CHANNELS[number];
@@ -157,7 +158,7 @@ const steps = (v: number) => String(Math.round(v));
 
 const euclid: ModuleSpec = {
   def: {
-    type: 'euclid', name: 'EUCLID', full: 'Euclidean rhythms', hp: 15, color: '#ff6b5a',
+    type: 'euclid', name: 'EUCLID', full: 'Euclidean rhythms', hp: 15, color: moduleColor('euclid'),
     params: [
       param('bpm', 'Tempo', 40, 240, 120, { step: 1, fmt: v => v + ' bpm' }),
       toggle('run', 'Run'),
@@ -171,6 +172,7 @@ const euclid: ModuleSpec = {
     outputs: CHANNELS.map(c => port('out' + c, 'Out ' + c, 'gate')),
   },
   doc: {
+    purpose: 'Three rhythm generators that spread hits evenly across a bar.',
     about: 'Three Euclidean rhythm generators. Instead of switching steps on one by one, you say how many steps a pattern has (Length) and how many of them should play (Hits), and the hits are spread as evenly as possible. 4 hits in 16 steps is a four-on-the-floor kick, 3 in 8 is the Cuban tresillo, 5 in 8 the cinquillo, and many traditional rhythms from around the world appear the same way. Rotate shifts the pattern later. The rings show each pattern, outer ring channel 1, with the current step circled. With different lengths, the channels drift against each other and only line up again after many bars.',
     params: {
       bpm: 'Tempo of the internal clock, which steps once per sixteenth note. Ignored while Clk is patched.',

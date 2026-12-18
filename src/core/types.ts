@@ -31,6 +31,8 @@ export interface ModuleDef {
 
 /** User documentation for a module, shown in its help window and in tooltips. */
 export interface ModuleDoc {
+  /** One short line on what the module is for, shown as its tooltip in menus. */
+  purpose: string;
   about: string;
   params: Record<string, string>;
   inputs: Record<string, string>;

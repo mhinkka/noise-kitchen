@@ -7,6 +7,7 @@ import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { useLatest, useRaf } from '../ui/hooks';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Bits in the register: the most steps a loop can have. */
 const BITS = 16;
@@ -111,7 +112,7 @@ function TuringPanel() {
 
 const turing: ModuleSpec = {
   def: {
-    type: 'turing', name: 'TURING', full: 'Turing machine random looper', hp: 10, color: '#ffb84a',
+    type: 'turing', name: 'TURING', full: 'Turing machine random looper', hp: 10, color: moduleColor('turing'),
     params: [
       param('len', 'Length', 2, BITS, 8, { step: 1, fmt: v => Math.round(v) + ' steps' }),
       param('change', 'Change', 0, 1, 0.1, { fmt: v => Math.round(v * 100) + '%' }),
@@ -121,6 +122,7 @@ const turing: ModuleSpec = {
     outputs: [port('cv', 'CV', 'cv'), port('gate', 'Gate', 'gate'), port('inv', 'Inv', 'gate')],
   },
   doc: {
+    purpose: 'Invents a repeating random melody that changes as slowly as you like.',
     about: 'A random sequence that repeats, and changes as slowly as you like. Inside is a 16-bit shift register: each clock, the bit at the end of the loop moves back to the front, so the pattern repeats every Length steps. With Change above 0, that bit is sometimes flipped on the way, so the loop mutates a little at a time. At 0 it is locked and repeats forever; at 100% every bit flips and the loop doubles, a pattern then its mirror image; around 50% it is pure random. CV reads the newest 8 bits as a voltage, and Gate and Inv give rhythms from the newest bit. The lights show the register, newest step on the left.',
     params: {
       len: 'Steps in the loop, 2 to 16.',

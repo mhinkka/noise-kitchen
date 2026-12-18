@@ -5,6 +5,7 @@ import { VcoDsp } from '../audio/vcoDsp';
 import { C4, hz, param, port, wavePorts } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { Grow, Ins, J, K, Knobs, Outs } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** Input jacks, in the processor's channel order. */
 const INPUTS = ['voct', 'fm', 'pw', 'sync'];
@@ -40,7 +41,7 @@ function VcoPanel() {
 
 const vco: ModuleSpec = {
   def: {
-    type: 'vco', name: 'VCO', full: 'Oscillator', hp: 13, color: '#e8423f', poly: true,
+    type: 'vco', name: 'VCO', full: 'Oscillator', hp: 13, color: moduleColor('vco'), poly: true,
     params: [
       param('freq', 'Freq', -48, 48, 0, { fmt: v => hz(C4 * 2 ** (v / 12)) }),
       param('fine', 'Fine', -1, 1, 0, { fmt: v => (v > 0 ? '+' : '') + Math.round(v * 100) + ' ct' }),
@@ -52,6 +53,7 @@ const vco: ModuleSpec = {
     outputs: wavePorts('audio'),
   },
   doc: {
+    purpose: 'The basic oscillator: makes the raw tone of a voice.',
     about: 'A voltage-controlled oscillator: the sound source of a voice. It produces four classic waveforms at the same pitch. Sine is pure and soft, triangle is mellow, saw is bright and buzzy, and the pulse wave is hollow as a square and turns thin and nasal as its width narrows. Sync locks it to another oscillator for the tearing sync-lead sound. The brighter waves carry the harmonics a filter can shape.',
     params: {
       freq: 'Base pitch, shown in hertz. At the centre the oscillator plays C4 (261.6 Hz) when V/Oct is at 0 V. Each step of 12 is an octave.',

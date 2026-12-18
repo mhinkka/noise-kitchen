@@ -4,6 +4,7 @@ import { param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
 import { Grow, Ins, J, K, LabeledLed, Outs, PortRow } from '../ui/controls';
+import { moduleColor } from '../core/moduleGroups';
 
 /** The logic outputs and the rule for each. */
 const GATES: [string, (a: boolean, b: boolean) => boolean][] = [
@@ -84,12 +85,13 @@ function LogicPanel() {
 
 const logic: ModuleSpec = {
   def: {
-    type: 'logic', name: 'LOGIC', full: 'Logic and comparator', hp: 9, color: '#9b8cff',
+    type: 'logic', name: 'LOGIC', full: 'Logic and comparator', hp: 9, color: moduleColor('logic'),
     params: [param('th', 'Threshold', -10, 10, 2.5, { fmt: v => (v > 0.005 ? '+' : '') + v.toFixed(2) + ' V' })],
     inputs: [port('a', 'A', 'gate'), port('b', 'B', 'gate'), port('in', 'In', 'cv')],
     outputs: [port('and', 'And', 'gate'), port('or', 'Or', 'gate'), port('xor', 'Xor', 'gate'), port('gt', '>', 'gate'), port('lt', '<', 'gate')],
   },
   doc: {
+    purpose: 'Combines gates with AND, OR and XOR, and turns voltages into gates.',
     about: 'Gate logic and a comparator, for building rhythms out of other rhythms. The top half combines two gates: And is high only while both A and B are high, Or while either is, and Xor while exactly one is. Combine two clock divisions and you get a new pattern. The bottom half is a comparator: it watches any voltage, such as an LFO or a random voltage, and outputs a gate while it is above Threshold, turning slow movement into triggers.',
     params: {
       th: 'Comparator threshold: the voltage In must be above for > to be high. Higher means shorter, rarer gates from a wave.',
