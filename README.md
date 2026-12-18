@@ -62,8 +62,14 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
 | Reset a knob | Double-click | – |
 | Move a module | Drag its name | Drag its name |
+| Select modules | Click a name; Shift-click to add more; Ctrl+A for all | Tap a name; Select all in the module menu |
+| Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
+| Module menu | Right-click a module's name | Hold a finger on the name |
+| Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |
 | Zoom the rack | Ctrl / ⌘ + mouse wheel, or the − / + buttons | Two-finger pinch |
 | Undo / redo | Ctrl+Z / Ctrl+Y | Toolbar buttons |
+
+Copies keep every setting. Cables between the copied modules always come along. "With cables" also connects the copies to whatever feeds the originals' inputs, so a duplicated voice plays from the same sequencer. The clipboard is kept in the browser, so you can paste into another instrument, after a reload, or in another tab. On a Mac, use ⌘ instead of Ctrl.
 
 ### Voltage conventions
 

@@ -2,12 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
 import { CABLE_COLORS, freshIds, makeModule, uid } from './core/patch';
-import type { Cable, End, ModType, Patch } from './core/types';
+import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, sampleName } from './audio/samples';
 import type { Actions } from './ui/context';
 import { Defs } from './ui/controls';
 import { ModuleHelp } from './ui/help';
+import { ModuleMenu, type ModMenuItem } from './ui/moduleMenu';
+import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
+import { getDef } from './modules';
 import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
@@ -155,6 +158,16 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const touchLock = useRef<((el: Element) => void) | null>(null);
   const touchDrag = useRef<{ move(x: number, y: number): void; end(x: number, y: number, cancelled: boolean): void } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
+  /** Where the module being moved would land: before or after this module. Null when it would stay where it is. */
+  const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null);
+  /** Selected modules, for copy, duplicate and remove. May hold ids of modules that are gone: use sel(). */
+  const [selected, setSelected] = useState<string[]>([]);
+  const selectedRef = useLatest(selected);
+  /** Where a press on a module name started, to tell a click (select) from a drag (move), and the touch long-press timer. */
+  const modPress = useRef<{ mid: string; x: number; y: number; add: boolean; timer: number } | null>(null);
+  /** The open module menu: where, and for which module. */
+  const [modMenu, setModMenu] = useState<{ x: number; y: number; mid: string } | null>(null);
+  const closeModMenu = useCallback(() => setModMenu(null), []);
   const [opacity, setOpacity] = useState(0.85);
   const [msg, setMsg] = useState('');
   const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
@@ -333,6 +346,60 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     return true;
   }, [change, patchRef, setPatch]);
 
+  /** The selected modules that are still in the rack, in rack order. */
+  const sel = useCallback(() => {
+    const ids = new Set(selectedRef.current);
+    return patchRef.current.modules.filter(m => ids.has(m.id)).map(m => m.id);
+  }, [patchRef, selectedRef]);
+
+  /** "KICK" for one module, "3 modules" for more: of modules in the rack (ids), or of the given module states. */
+  const what = useCallback((ids: string[] | ModuleState[]) => {
+    if (ids.length !== 1) return `${ids.length} modules`;
+    const m = typeof ids[0] === 'string' ? patchRef.current.modules.find(x => x.id === ids[0]) : ids[0];
+    return m ? getDef(m.type).name : 'the module';
+  }, [patchRef]);
+
+  /** Scrolls the first of the given modules into view once it is drawn. */
+  const reveal = useCallback((ids: string[]) => {
+    requestAnimationFrame(() => rack.current?.querySelector(`[data-mod="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }));
+  }, [rack]);
+
+  const copyMods = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    writeClip(makeClip(patchRef.current, ids));
+    flash(`Copied ${what(ids)}. Paste with Ctrl+V (⌘V), or from the menu on a module name.`);
+  }, [patchRef, flash, what]);
+
+  /** Adds the clipboard's modules after module `after` (or at the end), and selects them. */
+  const pasteMods = useCallback((after: string | null, withCables: boolean) => {
+    const clip = readClip();
+    if (!clip) { flash('Nothing to paste yet: copy a module first.'); return; }
+    const r = pasteClip(patchRef.current, clip, after, withCables);
+    change(() => r.patch);
+    setSelected(r.ids);
+    reveal(r.ids);
+    flash(`Pasted ${what(clip.modules)}${withCables ? ' with cables' : ''}. Undo removes ${r.ids.length === 1 ? 'it' : 'them'}.`);
+  }, [patchRef, change, flash, what, reveal]);
+
+  /** Copies the modules right after the last of them, with their own settings, and selects the copies. */
+  const duplicateMods = useCallback((ids: string[], withCables: boolean) => {
+    if (!ids.length) return;
+    const r = pasteClip(patchRef.current, makeClip(patchRef.current, ids), ids[ids.length - 1], withCables);
+    change(() => r.patch);
+    setSelected(r.ids);
+    reveal(r.ids);
+    flash(`Duplicated ${what(ids)}${withCables ? ' with its input cables' : ''}.`);
+  }, [patchRef, change, flash, what, reveal]);
+
+  const removeMods = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const set = new Set(ids);
+    const name = what(ids);
+    change(p => ({ modules: p.modules.filter(m => !set.has(m.id)), cables: p.cables.filter(c => !set.has(c.from.m) && !set.has(c.to.m)) }));
+    setSelected([]);
+    flash(`Removed ${name}. Undo brings ${ids.length === 1 ? 'it' : 'them'} back.`);
+  }, [change, flash, what]);
+
   const actions: Actions = useMemo(() => ({
     engine,
     begin,
@@ -403,6 +470,22 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       if (e.button !== 0) return;
       e.preventDefault();
       setMoving(mid);
+      window.clearTimeout(modPress.current?.timer);
+      const { clientX: x, clientY: y } = e;
+      // Touch and pen have no right button: holding a finger still on the name opens the module menu
+      const timer = e.pointerType === 'mouse' ? 0 : window.setTimeout(() => {
+        modPress.current = null;
+        setMoving(null);
+        navigator.vibrate?.(15);
+        setModMenu({ x, y, mid });
+      }, LONG_PRESS);
+      modPress.current = { mid, x, y, add: e.shiftKey || e.ctrlKey || e.metaKey, timer };
+    },
+    modMenu: (x, y, mid) => {
+      window.clearTimeout(modPress.current?.timer);
+      modPress.current = null;
+      setMoving(null);
+      setModMenu({ x, y, mid });
     },
   }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable]);
 
@@ -476,37 +559,102 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   // Module reordering
   useEffect(() => {
     if (!moving) return;
-    const up = (e: PointerEvent) => {
+    /** The module under the pointer and which half of it, if dropping there would change the order. */
+    const dropTarget = (e: PointerEvent) => {
       const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-mod]');
       const target = el?.dataset.mod;
-      if (target && target !== moving) {
-        const r = el!.getBoundingClientRect();
-        const after = e.clientX > r.left + r.width / 2;
+      if (!target || target === moving) return null;
+      const r = el!.getBoundingClientRect();
+      const after = e.clientX > r.left + r.width / 2;
+      const mods = patchRef.current.modules.filter(m => m.id !== moving);
+      const at = mods.findIndex(m => m.id === target) + (after ? 1 : 0);
+      if (at === patchRef.current.modules.findIndex(m => m.id === moving)) return null; // it would stay put
+      return { id: target, after };
+    };
+    const move = (e: PointerEvent) => {
+      const pr = modPress.current;
+      if (pr?.timer && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > LONG_PRESS_SLOP) { window.clearTimeout(pr.timer); pr.timer = 0; }
+      if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) <= LONG_PRESS_SLOP) return;
+      const d = dropTarget(e);
+      setDropAt(o => (o?.id === d?.id && o?.after === d?.after ? o : d));
+    };
+    const up = (e: PointerEvent) => {
+      const pr = modPress.current;
+      modPress.current = null;
+      if (pr) window.clearTimeout(pr.timer);
+      setDropAt(null);
+      const d = dropTarget(e);
+      if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) <= LONG_PRESS_SLOP) {
+        // A click on the name selects the module; with Shift, Ctrl or ⌘ it is added to or taken from the selection
+        const mid = pr.mid;
+        setSelected(s => (pr.add ? (s.includes(mid) ? s.filter(x => x !== mid) : [...s, mid]) : [mid]));
+      } else if (d) {
         change(p => {
           const mods = p.modules.filter(m => m.id !== moving);
-          const i = mods.findIndex(m => m.id === target) + (after ? 1 : 0);
+          const i = mods.findIndex(m => m.id === d.id) + (d.after ? 1 : 0);
           mods.splice(i, 0, p.modules.find(m => m.id === moving)!);
           return { ...p, modules: mods };
         });
       }
       setMoving(null);
     };
+    addEventListener('pointermove', move);
     addEventListener('pointerup', up);
-    return () => removeEventListener('pointerup', up);
-  }, [moving, change]);
+    addEventListener('pointercancel', up);
+    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setDropAt(null); };
+  }, [moving, change, patchRef]);
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu')) return;
       const k = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey)) {
+        if (k === 'escape' && selectedRef.current.length) setSelected([]);
+        else if ((k === 'delete' || k === 'backspace') && sel().length) { e.preventDefault(); removeMods(sel()); }
+        return;
+      }
+      if (e.altKey) return;
+      // Leave Ctrl+C alone while text is selected, so text can still be copied
+      const textSelected = !!getSelection()?.toString();
       if (k === 's') { e.preventDefault(); quickSave(); }
       else if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-      else if (k === 'y') { e.preventDefault(); redo(); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+      else if (k === 'c' && !textSelected && sel().length) { e.preventDefault(); copyMods(sel()); }
+      else if (k === 'v') { e.preventDefault(); const s = sel(); pasteMods(s.length ? s[s.length - 1] : null, e.shiftKey); }
+      else if (k === 'd' && sel().length) { e.preventDefault(); duplicateMods(sel(), e.shiftKey); }
+      else if (k === 'a' && !textSelected) { e.preventDefault(); setSelected(patchRef.current.modules.map(m => m.id)); }
     };
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
-  }, [undo, redo, quickSave]);
+  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, selectedRef, patchRef]);
+
+  const menuMod = modMenu ? patch.modules.find(m => m.id === modMenu.mid) : undefined;
+  /** What the open menu acts on: the selection if the module is part of it, else the module alone. */
+  const menuIds = !menuMod ? [] : selected.includes(menuMod.id) ? patch.modules.filter(m => selected.includes(m.id)).map(m => m.id) : [menuMod.id];
+
+  /** The menu entries for a module, or for the selection it is part of. */
+  const modMenuItems = (ids: string[]): ModMenuItem[] => {
+    const n = ids.length > 1 ? ` ${ids.length} modules` : '';
+    const hasClip = !!readClip();
+    return [
+      { act: 'copy', label: `Copy${n}`, keys: 'Ctrl+C' },
+      { act: 'dup', label: `Duplicate${n}`, keys: 'Ctrl+D' },
+      { act: 'dupc', label: `Duplicate${n} with cables`, keys: 'Ctrl+Shift+D' },
+      { act: 'paste', label: 'Paste after this', keys: 'Ctrl+V', disabled: !hasClip, sep: true },
+      { act: 'pastec', label: 'Paste after this with cables', keys: 'Ctrl+Shift+V', disabled: !hasClip },
+      { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
+      { act: 'remove', label: `Remove${n || ' module'}`, keys: 'Del' },
+    ];
+  };
+  /** Runs a module menu entry on the given modules. */
+  const runModMenu = useCallback((act: string, ids: string[]) => {
+    const last = ids[ids.length - 1];
+    if (act === 'copy') { setSelected(ids); copyMods(ids); }
+    else if (act === 'dup' || act === 'dupc') duplicateMods(ids, act === 'dupc');
+    else if (act === 'paste' || act === 'pastec') pasteMods(last, act === 'pastec');
+    else if (act === 'all') setSelected(patchRef.current.modules.map(m => m.id));
+    else if (act === 'remove') removeMods(ids);
+  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef]);
 
   const steps = [
     { t: 'Generate the tone', d: 'Patch VCO Saw (or Sqr) into the VCF In. The filter will sculpt the raw, bright waveform.', ok: has(patch, 'vco', ['saw', 'sqr'], 'vcf', 'in') },
@@ -554,8 +702,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         <div className="scroller" ref={scroller}>
           <div className={'zoombox' + (zoom !== 1 ? ' zoomed' : '')} ref={box}>
           <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
-            style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}>
-            {patch.modules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null} moving={moving === m.id} />)}
+            style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}
+            onPointerDown={e => { if (e.target === e.currentTarget && selected.length) setSelected([]); }}>
+            {patch.modules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null} moving={moving === m.id} selected={selected.includes(m.id)} drop={dropAt?.id === m.id ? (dropAt.after ? 'after' : 'before') : null} />)}
             <Cables rack={rack} jacks={jacks} cables={patch.cables} drag={drag} opacity={opacity}
               onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
               onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
@@ -583,13 +732,19 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
             <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
             <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
-            <li>Drag a module by its name to move it in the rack.</li>
+            <li>Drag a module by its name to move it in the rack. Click the name to select the module; Shift-click adds more.</li>
+            <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
+            <li>Right-click a module name, or hold a finger on it, for a menu that does the same.</li>
             <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
             <li>Undo with Ctrl+Z (up to 200 steps) and redo with Ctrl+Y, or use the buttons. A whole knob turn or cable move is one step.</li>
           </ul>
         </aside>}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
+      {menuMod && (
+        <ModuleMenu x={modMenu!.x} y={modMenu!.y} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
+          title={menuIds.length > 1 ? `${menuIds.length} selected modules` : getDef(menuMod.type).full} />
+      )}
       {libOpen && <Library ctx={engine.ctx} name={name} patch={patch} onLoad={load} onSaved={rename} onClose={closeLib} />}
       <Tooltip />
       {msg && <div className="toast" role="status">{msg}</div>}

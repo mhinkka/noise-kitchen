@@ -24,8 +24,10 @@ export interface Actions {
   cableColor(mid: string, port: string, out: boolean): string | undefined;
   /** Removes a module and its cables. */
   remove(mid: string): void;
-  /** Starts moving a module within the rack. */
+  /** A press on a module's name: a click selects it, a drag moves it, holding a finger still opens its menu. */
   modDown(e: React.PointerEvent, mid: string): void;
+  /** Opens the module menu (copy, paste, duplicate, remove) at a screen point. */
+  modMenu(x: number, y: number, mid: string): void;
   /** Opens the help window of a module type. */
   help(type: ModType): void;
   /** Chooses the sample a SAMPLER plays (empty for none). */

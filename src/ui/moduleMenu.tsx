@@ -1,0 +1,60 @@
+// The module menu: opened by right-clicking a module's name, or holding a finger on it. It copies,
+// pastes, duplicates, selects and removes modules. Drawn at the pointer, on top of everything.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+/** One menu entry. */
+export interface ModMenuItem {
+  label: string;
+  /** Keyboard shortcut shown at the right. */
+  keys?: string;
+  disabled?: boolean;
+  /** Draws a separator above the entry. */
+  sep?: boolean;
+  /** What the entry does, passed to onPick. */
+  act: string;
+}
+
+/** The menu at screen point (x, y), with a heading; closes on Escape, an outside press, or after an entry is picked. */
+export function ModuleMenu({ x, y, title, items, onPick, onClose }: { x: number; y: number; title: string; items: ModMenuItem[]; onPick(act: string): void; onClose(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+
+  // Keep the whole menu on screen
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect(), m = 8;
+    setPos({ left: Math.max(m, Math.min(x, innerWidth - r.width - m)), top: Math.max(m, Math.min(y, innerHeight - r.height - m)) });
+  }, [x, y]);
+
+  useEffect(() => {
+    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Listen from the next frame, so the press that opened the menu does not close it
+    const t = requestAnimationFrame(() => addEventListener('pointerdown', down, true));
+    addEventListener('keydown', key);
+    addEventListener('blur', onClose);
+    return () => {
+      cancelAnimationFrame(t);
+      removeEventListener('pointerdown', down, true);
+      removeEventListener('keydown', key);
+      removeEventListener('blur', onClose);
+    };
+  }, [onClose]);
+
+  useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, []);
+
+  return createPortal(
+    <div className="modmenu" ref={ref} role="menu" aria-label={title} style={pos} onContextMenu={e => e.preventDefault()}>
+      <div className="modmenu-title">{title}</div>
+      {items.map(it => (
+        <button key={it.label} role="menuitem" className={it.sep ? 'sep' : undefined} disabled={it.disabled}
+          onClick={() => { onClose(); onPick(it.act); }}>
+          <span>{it.label}</span>{it.keys && <kbd>{it.keys}</kbd>}
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+}
