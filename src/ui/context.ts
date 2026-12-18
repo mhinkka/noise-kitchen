@@ -42,6 +42,12 @@ export interface Actions {
   engineId(mid: string): string;
   /** Shows the inside of a sub-patch in the rack. */
   openSub(mid: string): void;
+  /** Stores the knobs of a SCENES module's level as its scene slot (1-based), as one undo step. */
+  storeScene(mid: string, slot: number): void;
+  /** Recalls scene slot of a SCENES module, as one undo step. */
+  recallScene(mid: string, slot: number): void;
+  /** Empties scene slot of a SCENES module, as one undo step. */
+  clearScene(mid: string, slot: number): void;
 }
 
 /** Context of one module panel. dragDir: the kind of jack a cable being dragged needs, if any; learn: the knob waiting for a MIDI control. */

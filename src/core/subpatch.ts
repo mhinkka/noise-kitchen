@@ -3,6 +3,7 @@
 // because the patch it plays has every sub-patch expanded back into its modules (see flatten), much as
 // bypass works. Sub-patches can hold sub-patches.
 import { getDef, getSpec } from '../modules';
+import { withRenamedScenes } from './sceneData';
 import type { Cable, End, ModuleDef, ModuleDoc, ModuleSpec, ModuleState, ParamDef, Patch, PortDef } from './types';
 
 /** A jack on a sub-patch: an input feeds every inner jack in ends; an output carries ends[0]. */
@@ -133,7 +134,7 @@ interface Expansion {
 }
 
 /** The inner patch of a sub-patch with its knobs' values written into the inner modules. */
-function withKnobs(m: ModuleState & { sub: SubPatch }): Patch {
+export function withKnobs(m: ModuleState & { sub: SubPatch }): Patch {
   const knobs = new Map<string, [string, number][]>();
   for (const k of m.sub.knobs) {
     const v = m.params[k.id];
@@ -277,7 +278,7 @@ export function ungroup(p: Patch, id: string, newId: (type: string) => string): 
   const taken = new Set(p.modules.filter(x => x.id !== id).map(x => x.id));
   const rename = new Map(inner.modules.map(im => [im.id, taken.has(im.id) ? newId(im.type) : im.id]));
   const r = (e: End): End => ({ m: rename.get(e.m)!, p: e.p });
-  const modules = inner.modules.map(im => ({ ...im, id: rename.get(im.id)! }));
+  const modules = inner.modules.map(im => withRenamedScenes({ ...im, id: rename.get(im.id)! }, rename));
   const cables: Cable[] = inner.cables.map(c => ({ ...c, from: r(c.from), to: r(c.to) }));
   for (const c of p.cables) {
     if (c.to.m === id) {

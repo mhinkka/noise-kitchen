@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
 import { CABLE_COLORS, freshIds, makeModule, uid } from './core/patch';
+import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
@@ -402,7 +403,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const midiMove = useCallback((at: SubPath, m: string, p: string, v: number) => {
     if (performance.now() - midiMoved.current > 1000) begin();
     midiMoved.current = performance.now();
-    setRoot(r => at.update(r, q => ({ ...q, modules: q.modules.map(x => (x.id === m ? { ...x, params: { ...x.params, [p]: v } } : x)) })));
+    setRoot(r => at.update(r, q => setKnob(q, m, p, v)));
   }, [begin, setRoot]);
 
   /** Removes one cable (undoable), with a buzz and a note on touch screens. */
@@ -563,7 +564,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const actions: Actions = useMemo(() => ({
     engine,
     begin,
-    setParam: (mid, k, v) => setPatch(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, params: { ...m.params, [k]: v } } : m)) })),
+    setParam: (mid, k, v) => setPatch(p => setKnob(p, mid, k, v)), // a SCENES module's own knobs also move the knobs it stores
+    storeScene: (mid, slot) => change(p => storeScene(p, mid, slot)),
+    recallScene: (mid, slot) => change(p => recallScene(p, mid, slot)),
+    clearScene: (mid, slot) => change(p => clearScene(p, mid, slot)),
     reg: (key, el) => { if (el) jacks.set(key, el); else jacks.delete(key); },
     cableColor: (mid, port, out) => {
       const at = patchRef.current.cables.filter(c => { const e = out ? c.from : c.to; return e.m === mid && e.p === port; });

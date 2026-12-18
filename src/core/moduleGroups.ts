@@ -16,7 +16,7 @@ export interface ModuleGroup {
 
 /** Every module family, in the Add module menu's order: from playing, through sound, to output. */
 export const MODULE_GROUPS: ModuleGroup[] = [
-  { id: 'play', label: 'Play and control', hue: 38, sat: 85, light: 56, types: ['keys', 'midicv', 'input'] },
+  { id: 'play', label: 'Play and control', hue: 38, sat: 85, light: 56, types: ['keys', 'midicv', 'input', 'scenes'] },
   { id: 'time', label: 'Timing and sequencing', hue: 172, sat: 60, light: 48, types: ['clock', 'euclid', 'seq', 'seq3', 'turing', 'trigs'] },
   { id: 'source', label: 'Sound sources', hue: 2, sat: 78, light: 58, types: ['vco', 'macro', 'sampler', 'noise'] },
   { id: 'drums', label: 'Drums', hue: 328, sat: 72, light: 62, types: ['kick', 'snare', 'hat'] },

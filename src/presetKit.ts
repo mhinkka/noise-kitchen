@@ -2,6 +2,8 @@
 // QUANT, and wrapping modules into sub-patches as Ctrl+G does.
 import { buildPatch, makeModule, sanitize } from './core/patch';
 import { editSub, makeSub, type SubPort } from './core/subpatch';
+import { captureScene, morphScenes } from './core/scenes';
+import type { Scene } from './core/sceneData';
 import type { ModType, Patch } from './core/types';
 
 /** A module in a preset: id, type, knob settings, and for a SAMPLER its sample. */
@@ -59,3 +61,18 @@ export const A_MINOR = { n1: 0, n3: 0, n6: 0, n8: 0, n10: 0 };
 
 /** A SEQ-3x8 knob value for a pitch in semitones above C, in its default 0–2 V range. */
 export const semi = (n: number) => n / 24;
+
+/** A patch with some knobs changed: changes holds new values by module id, then knob id. */
+export function withChanges(p: Patch, changes: Scene): Patch {
+  return { ...p, modules: p.modules.map(m => (changes[m.id] ? { ...m, params: { ...m.params, ...changes[m.id] } } : m)) };
+}
+
+/**
+ * Stores scenes in SCENES module mid of p, one per entry of scenes, each written as the knob changes it
+ * makes to p (so a scene only lists what differs). The patch then plays scene 1, with B set to scene 2.
+ */
+export function withScenes(p: Patch, mid: string, scenes: Scene[]): Patch {
+  const slots = scenes.map(changes => captureScene(withChanges(p, changes)));
+  const set = { ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, scenes: slots, params: { ...m.params, a: 1, b: Math.min(2, slots.length), morph: 0 } } : m)) };
+  return morphScenes(set, mid);
+}

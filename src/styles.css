@@ -566,3 +566,20 @@ button,select,input{font:inherit;color:inherit}
 .subnav-up:hover, .subnav-edit:hover { background: #d9b44a33; }
 .subnav-hint { flex: 1; min-width: 12em; opacity: .7; font-size: 12px; }
 .jack.own .jk { border-radius: 50%; box-shadow: 0 0 0 3px #d9b44a, 0 0 8px 2px #d9b44a99; }
+
+/* SCENES: eight scene buttons (lit when they hold a scene, tagged A and B), Store and Clear, then the knobs */
+.scn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px 4px; }
+.scn { position: relative; height: 30px; padding: 0; border-radius: 4px; border: 1px solid #1b1b1d; background: linear-gradient(180deg, #56575c, #2a2b2f); color: #fff9; font: 600 13px var(--cond); cursor: pointer; }
+.scn.filled { background: linear-gradient(180deg, #8fe3ff, #2a8fc4); color: #08222f; }
+.scn.is-a { box-shadow: 0 0 0 2px #ffb03a; }
+.scn.is-b { box-shadow: 0 0 0 2px #c77dff; }
+.scn.is-a.is-b { box-shadow: 0 0 0 2px #ffb03a, 0 0 0 4px #c77dff; }
+.scn-tag { position: absolute; top: -6px; right: -4px; padding: 0 3px; border-radius: 3px; background: #1b1b1d; color: #fff; font-size: 9px; line-height: 12px; }
+.scn:focus-visible { outline: 2px solid #3d8bfd; outline-offset: 1px; }
+.scn-grid.armed-store .scn { animation: scn-armed 0.9s ease-in-out infinite alternate; }
+.scn-grid.armed-clear .scn.filled { animation: scn-armed 0.9s ease-in-out infinite alternate; }
+@keyframes scn-armed { to { filter: brightness(1.45); } }
+@media (prefers-reduced-motion: reduce) { .scn-grid[class*=armed] .scn { animation: none; outline: 1px dashed #fff8; } }
+.scn-modes { display: flex; gap: 6px; justify-content: center; padding: 2px 8px; }
+.scn-modes .tg { flex: 1; height: 24px; font-size: 11px; }
+.scn-hint { margin: 4px 8px 2px; min-height: 2.7em; font-size: 10.5px; line-height: 1.3; text-align: center; opacity: .7; }

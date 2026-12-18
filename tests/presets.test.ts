@@ -1,7 +1,8 @@
 // Every preset must load cleanly and make sound: no broken cables, and no module left doing nothing.
 import { describe, expect, it } from 'vitest';
 import { sanitize } from '../src/core/patch';
-import { flatten } from '../src/core/subpatch';
+import { defOf, flatten } from '../src/core/subpatch';
+import { levels } from '../src/core/subPath';
 import type { Patch } from '../src/core/types';
 import { CATEGORIES, PRESETS } from '../src/presets';
 
@@ -32,8 +33,25 @@ describe('presets', () => {
     const audio = new Set(p.modules.filter(m => m.type === 'audio').map(m => m.id));
     expect(audio.size).toBeGreaterThan(0);
     const heard = feeding(p, audio);
-    const idle = p.modules.filter(m => m.type !== 'scope' && !heard.has(m.id)).map(m => `${m.id} (${m.type})`);
+    // SCOPE only shows, and modules without jacks (SCENES) work on knobs, not signals
+    const jackless = (id: string) => { const d = defOf(p.modules.find(m => m.id === id)!); return !d.inputs.length && !d.outputs.length; };
+    const idle = p.modules.filter(m => m.type !== 'scope' && !jackless(m.id) && !heard.has(m.id)).map(m => `${m.id} (${m.type})`);
     expect(idle).toEqual([]);
+  });
+
+  it.each(PRESETS.map(p => [p.name, p] as const))('%s stores scenes only of knobs that exist beside its SCENES', (_, preset) => {
+    for (const { patch } of levels(preset.patch)) {
+      for (const sc of patch.modules.filter(m => m.scenes)) {
+        for (const scene of sc.scenes!) {
+          for (const [id, knobs] of Object.entries(scene ?? {})) {
+            const m = patch.modules.find(x => x.id === id);
+            expect(m, `${sc.id} stores missing module ${id}`).toBeDefined();
+            const ids = defOf(m!).params.map(pd => pd.id);
+            for (const k of Object.keys(knobs)) expect(ids, `${id}.${k}`).toContain(k);
+          }
+        }
+      }
+    }
   });
 
   it.each(PRESETS.map(p => [p.name, p] as const))('%s has a description', (_, preset) => {

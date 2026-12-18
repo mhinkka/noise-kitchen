@@ -6,9 +6,9 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 
 ## Features
 
-- **42 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **43 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
-- **92 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **96 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
@@ -20,6 +20,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
 - **Sub-patches**: select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel. **Open** one (double-click its name) to see and edit the modules inside right in the rack, with a bar at the top to step back out (or Esc); its own jacks are ringed there. Its Jacks and knobs dialog adds, removes and renames jacks. Ungroup (Ctrl+Shift+G) unpacks it for good. Save one to **My sub-patches** and it appears in the Add module menu, ready to reuse. Sub-patches can hold sub-patches, and they travel in saved files and share links. The **Sub-patch band** and **Sub-patch song** presets (Bands & grooves) are whole bands built this way; in Sub-patch song the MELODY panel's Note 1–8 knobs are the tune.
+- **Scenes:** the SCENES module keeps up to eight snapshots of every knob beside it in the rack. Click a scene to recall it, or pick two as A and B and turn **Morph** to glide every knob from one to the other: filters sweep, and a sequencer's notes move from one tune to the next. Map Morph to a MIDI controller to play it by hand. Run switches and the output volume are never stored. The **Scene morph** (Getting started) and **Scene melody** (Sequences & arpeggios) presets show it off; Scene melody's four scenes are four sections of a song.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
@@ -52,6 +53,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 
 - **Patches:** making modules, fresh ids, and checking loaded patches and their MIDI mappings (`sanitize`).
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
+- **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
 - **Module catalogue:** every module's ports and knob ranges, families, colours and search.
@@ -120,7 +122,7 @@ The modules share the voltage conventions of hardware modular synths:
 
 | Group | Modules |
 |---|---|
-| Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) |
+| Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) · **SCENES** knob snapshots and morph |
 | Timing and sequencing | **CLOCK** master clock · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid |
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
@@ -148,9 +150,10 @@ src/
   presets.ts        Preset instruments and their descriptions
   presetKit.ts      Building blocks for writing presets: wiring notation, voices, scales, wrapping sub-patches
   subPresets.ts     Presets built from sub-patches
+  scenePresets.ts   Presets that show off SCENES
   styles.css        All styles
   core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
-                    bypass, sub-patches, module families, module search and share links
+                    bypass, sub-patches, scenes, module families, module search and share links
   audio/            The audio engine, module base classes and DSP code
 tests/              Unit tests (Vitest) for core/ and the presets; fixtures.ts holds shared test patches
     Engine.ts         Creates modules and connects cables (Web Audio)

@@ -1,5 +1,6 @@
 // Creating, copying and validating patches.
 import { MODULES, getDef } from '../modules';
+import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, sanitizeSub } from './subpatch';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
@@ -20,7 +21,7 @@ export function makeModule(type: ModType, id = uid(type), over: Record<string, n
 export function freshIds(p: Patch): Patch {
   const map = new Map(p.modules.map(m => [m.id, uid(m.type)]));
   return {
-    modules: p.modules.map(m => ({ ...m, id: map.get(m.id)!, params: { ...m.params } })),
+    modules: p.modules.map(m => withRenamedScenes({ ...m, id: map.get(m.id)!, params: { ...m.params } }, map)),
     cables: p.cables.map(c => ({ ...c, id: uid('c'), from: { ...c.from, m: map.get(c.from.m)! }, to: { ...c.to, m: map.get(c.to.m)! } })),
   };
 }
@@ -93,6 +94,7 @@ export function sanitize(x: unknown): Patch | null {
       }
       if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
       if (m.bypass === true) ms.bypass = true;
+      if (m.type === 'scenes') { const scenes = sanitizeScenes(m.scenes); if (scenes) ms.scenes = scenes; }
       const midi = sanitizeMidi(m.midi, ms.params);
       if (midi) ms.midi = midi;
       return ms;
