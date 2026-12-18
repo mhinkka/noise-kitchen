@@ -539,10 +539,14 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             title={guideOpen ? 'Hide the patching guide' : 'Show the patching guide'} onClick={() => showGuide(!guideOpen)}>
             <span className="swled" />Guide
           </button>
-          <button className={'power' + (audioOn ? ' on' : audioOff ? ' off' : '')} aria-pressed={audioOn}
-            title={audioOn ? 'Switch all sound off' : audioOff ? 'Switch sound back on' : 'The browser is holding audio until you click: start it'}
+          <button className={'power pause' + (audioOn ? ' on' : '')}
+            title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
+              : audioOff ? 'Resume sound' : 'The browser is holding sound until you click: resume it'}
             onClick={() => engine.setOn(!audioOn)}>
-            <span className="swled" />{audioOn ? 'Audio on' : audioOff ? 'Audio off' : 'Start audio'}
+            <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+              {audioOn ? <path d="M2 1.5h2v7H2zM6 1.5h2v7H6z" /> : <path d="M2.5 1.2 8.8 5 2.5 8.8z" />}
+            </svg>
+            {audioOn ? 'Pause' : 'Resume'}
           </button>
         </div>
       </header>

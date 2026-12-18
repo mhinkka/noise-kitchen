@@ -35,8 +35,8 @@ button,select,input{font:inherit;color:inherit}
 .swled{width:9px;height:9px;border-radius:50%;background:#5a3a10;flex:none}
 .power.on .swled,.sw.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
 .power:not(.on){border-color:#f2b134!important;color:#ffd27a}
-.power.off{border-color:#3a3b40!important;color:var(--mute)}
-.power.off .swled{background:#7a1f1f}
+.pause{min-width:92px;justify-content:center}
+.pause svg{fill:currentColor;flex:none}
 
 .main{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
 .main.noguide{grid-template-columns:minmax(0,1fr)}
