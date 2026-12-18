@@ -200,7 +200,7 @@ const JACKS = {
 /** Help shared by the three drums. */
 const SHARED_DOCS = {
   usage: [
-    'Patch a SEQ-3x8 step gate, a CLOCK output or a EUCLID output into Trig, and Out into a MIX.',
+    'Patch a TRIGS row into Trig for an easy drum pattern (or a SEQ-3x8 step gate, a CLOCK output or a EUCLID output), and Out into a MIX.',
     'Use several drums with one MIX, and COMP across the mix to glue the kit together.',
   ],
   tips: [

@@ -1,14 +1,14 @@
 # Noise Kitchen
 
-Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables to build your own instruments. Play with your keyboard, MIDI or microphone, start from 90 presets, and learn by experimenting: change one thing, listen, repeat. Nothing can break.
+Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables to build your own instruments. Play with your keyboard, MIDI or microphone, start from 90+ presets, and learn by experimenting: change one thing, listen, repeat. Nothing can break.
 
 > Plug things in. Listen. Change something. Repeat.
 
 ## Features
 
-- **41 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **42 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
-- **91 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **92 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
 - **Polyphonic cables:** one thick cable carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
@@ -66,6 +66,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
 | Initialize or randomize a module | Module menu | Module menu |
+| Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
 | Move a module | Drag its name (Esc puts it back) | Drag its name |
 | Select modules | Click a name; Shift-click to add more; Ctrl+A for all | Tap a name; Select all in the module menu |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
@@ -94,7 +95,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Group | Modules |
 |---|---|
 | Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) |
-| Timing and sequencing | **CLOCK** master clock · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer |
+| Timing and sequencing | **CLOCK** master clock · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid |
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |

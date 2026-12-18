@@ -295,6 +295,16 @@ export const PRESETS: Preset[] = [
       `seq.voct>osc.voct seq.gate>osc.trig osc.out>plate.l plate.l>out.l plate.r>out.r osc.out>scope.ch1`),
   },
   {
+    name: 'Drum grid beat', category: 'Drums & percussion',
+    desc: 'The easiest way to make a beat. TRIGS is a drum machine grid: each row plays one drum, each column is a sixteenth note. Press Run on TRIGS, then click cells to light or clear them, or drag along a row to paint. Row 1 is KICK, row 2 SNARE, row 3 the closed HAT and row 4 an open HAT. Turn Swing up for a shuffle.',
+    patch: build(
+      [['grid', 'trigs', { bpm: 100, swing: 0.25, c1_14: 1, c3_6: 1, c3_14: 1, c2_6: 0, c2_14: 0, c0_10: 1 }],
+        ['kick', 'kick'], ['snare', 'snare'], ['hat', 'hat'], ['open', 'hat', { decay: 0.4, tune: 0.9 }],
+        ['mix', 'mix', { l1: 0.9, l2: 0.7, l3: 0.45, l4: 0.35, master: 0.8 }], OUT, SCOPE],
+      `grid.o1>kick.trig grid.o2>snare.trig grid.o3>hat.trig grid.o4>open.trig
+       kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3 open.out>mix.i4 mix.out>out.l grid.o1>scope.ch1 mix.out>scope.ch2`),
+  },
+  {
     name: 'Macro drums', category: 'Drums & percussion',
     desc: 'One MACRO plays kick, snare and hi-hat: SEQ-8\'s pitch row drives the Model input, so each step picks a drum (0 = kick, 7 = snare, 15 and up = hat) and its gate strikes it. Press Run, then edit the steps to make your own beat.',
     patch: build(

@@ -1,5 +1,6 @@
 // The toolbar's two dropdowns, both built on DropMenu: the Instrument menu (quick actions, then the
 // instruments saved in this browser, and the presets by module and by category) and the Add module menu.
+import { searchModules } from '../core/moduleSearch';
 import type { ModType, Patch } from '../core/types';
 import { getDef, MODULE_ORDER } from '../modules';
 import { CATEGORIES, PRESETS } from '../presets';
@@ -59,11 +60,20 @@ export function InstrumentMenu({ name, onLoad, onAction }: {
   );
 }
 
-/** The Add module button and menu: every module with its full name; onAdd gets the chosen type. */
+/**
+ * The Add module button and menu: every module with its full name, and a search box that finds
+ * modules by name or by what they do. onAdd gets the chosen type.
+ */
 export function AddModuleMenu({ onAdd }: { onAdd(t: ModType): void }) {
-  const entries = (): MenuEntry[] => MODULE_ORDER.map(t => {
+  const item = (t: ModType): MenuItem => {
     const d = getDef(t);
     return { key: t, label: <><b className="pm-mod">{d.name}</b> {d.full}</>, onSelect: () => onAdd(t) };
-  });
-  return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module" entries={entries} />;
+  };
+  const search = {
+    placeholder: 'Search: filter, drum, reverb…',
+    find: (q: string) => searchModules(q).map(item),
+    empty: 'No module matches. Try what it does, such as “echo” or “keyboard”.',
+  };
+  return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module"
+    entries={() => MODULE_ORDER.map(item)} search={search} />;
 }

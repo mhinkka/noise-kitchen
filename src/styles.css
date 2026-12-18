@@ -433,3 +433,23 @@ button,select,input{font:inherit;color:inherit}
 .scope.grainview{height:56px;margin-bottom:4px}
 .grainbtns{display:flex;flex-direction:column;justify-content:center;gap:4px}
 .grainbtns .tg{height:22px;margin:0;font-size:11px}
+
+/* TRIGS: drum trigger grid */
+.trgrid{display:flex;flex-direction:column;gap:3px;padding:4px 0 2px;border-top:1px solid #0002}
+.trlights{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:0 0 0 16px}
+.trlights>div{height:5px;border-radius:3px;background:#2c5651}
+.trlights>div.off{visibility:hidden}
+.trlights>div.lit{background:#ff5a4a;box-shadow:0 0 6px #ff5a4a}
+.trrow{display:flex;align-items:center;gap:4px}
+.trname{width:12px;font-size:11px;font-weight:700;color:#555;text-align:center}
+.trcells{flex:1;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;touch-action:none}
+.trc{height:26px;min-width:0;padding:0;border-radius:3px;border:1px solid #1b1b1d;background:linear-gradient(180deg,#56575c,#2a2b2f);cursor:pointer}
+.trc.beat{background:linear-gradient(180deg,#6c6d73,#3a3b40)}
+.trc.on{background:linear-gradient(180deg,#ffb07a,#d9602a)}
+.trc.past{opacity:.35}
+.trc:focus-visible{outline:2px solid #3d8bfd;outline-offset:1px}
+
+/* Search box at the top of the Add module menu */
+.pm-searchrow{padding:2px 2px 6px;margin-bottom:3px;border-bottom:1px solid #3a3b40;position:sticky;top:-4px;background:#1f2024;z-index:1}
+.pm-search{width:100%;box-sizing:border-box;height:32px;padding:0 10px;border:1px solid #3a3b40;border-radius:6px;background:#141518;color:#eee;font:inherit;font-size:14px}
+.pm-search:focus{outline:none;border-color:#3d8bfd}

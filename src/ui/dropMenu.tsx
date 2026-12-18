@@ -37,6 +37,15 @@ export interface MenuSub {
 
 export type MenuEntry = MenuItem | MenuSub;
 
+/** A search box at the top of a menu: while it holds text, the menu shows find()'s results instead. */
+export interface MenuSearch {
+  placeholder: string;
+  /** The entries matching the query, best first. */
+  find(query: string): MenuEntry[];
+  /** Shown when nothing matches. */
+  empty: string;
+}
+
 /** Gap between a flyout and the screen edge, in pixels. */
 const EDGE = 8;
 /** Below this width, sub-menus open inline under their entry instead of as flyouts. */
@@ -56,19 +65,35 @@ function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
   return { position: 'fixed', top, maxHeight: h - top - EDGE, ...side };
 }
 
+/** Moves keyboard focus to the next (step 1) or previous (−1) menu entry inside root, wrapping around. */
+function focusEntry(root: HTMLElement, step: number) {
+  const all = [...root.querySelectorAll<HTMLElement>('input.pm-search, [role=menuitem]')];
+  const i = all.indexOf(document.activeElement as HTMLElement);
+  all[(i + step + all.length) % all.length]?.focus();
+}
+
 /**
  * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments).
- * Choosing an item closes the menu; outside clicks and Escape close it too.
+ * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
+ * between entries. With search, a box at the top filters the menu; Enter there picks the first result.
  */
-export function DropMenu({ button, buttonClass, title, label, entries }: {
-  button: React.ReactNode; buttonClass?: string; title?: string; label: string; entries(): MenuEntry[];
+export function DropMenu({ button, buttonClass, title, label, entries, search }: {
+  button: React.ReactNode; buttonClass?: string; title?: string; label: string; entries(): MenuEntry[]; search?: MenuSearch;
 }) {
   const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
+  const [query, setQuery] = useState('');
+  const searchBox = useRef<HTMLInputElement>(null);
   // Keys of the open sub-menus, one per level, and where each one's entry is on screen
   const [path, setPath] = useState<{ key: string; rect: DOMRect }[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const open = list !== null;
-  const close = () => { setList(null); setPath([]); };
+  const close = () => { setList(null); setPath([]); setQuery(''); };
+
+  // With a mouse or trackpad, typing searches at once. Touch screens wait for a tap on the box, so
+  // the on-screen keyboard does not cover the menu.
+  useEffect(() => {
+    if (open && window.matchMedia('(pointer: fine)').matches) searchBox.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -125,10 +150,14 @@ export function DropMenu({ button, buttonClass, title, label, entries }: {
     );
   }
 
+  // While the search box holds text, the menu shows the results instead of its entries
+  const q = query.trim();
+  const shown = list && search && q ? search.find(q) : list;
+
   /** The open flyouts, one per level of path, each found among the entries of the level before. */
   const flyouts: React.ReactNode[] = [];
-  if (list && !narrow) {
-    let items: MenuEntry[] = list;
+  if (shown && !narrow) {
+    let items: MenuEntry[] = shown;
     for (let d = 0; d < path.length; d++) {
       const sub = items.find((e): e is MenuSub => e.kind === 'sub' && e.key === path[d].key);
       if (!sub) break;
@@ -137,13 +166,33 @@ export function DropMenu({ button, buttonClass, title, label, entries }: {
     }
   }
 
+  /** Enter picks the first result; the arrows move into the list. */
+  const searchKey = (e: React.KeyboardEvent) => {
+    const first = shown?.find((x): x is MenuItem => x.kind !== 'sub');
+    if (e.key === 'Enter' && first) { e.preventDefault(); choose(first); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); focusEntry(root.current!, e.key === 'ArrowDown' ? 1 : -1); }
+  };
+
   return (
     <div className="pmenu" ref={root}>
       <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} title={title}
         onClick={() => (open ? close() : (setList(entries()), setPath([])))}>
         {button}<span className="pm-caret">▾</span>
       </button>
-      {list && <ul className="pm-list" role="menu" aria-label={label}>{entriesOf(list, 0)}</ul>}
+      {shown && (
+        <ul className="pm-list" role="menu" aria-label={label} onKeyDown={e => {
+          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target !== searchBox.current) { e.preventDefault(); focusEntry(e.currentTarget, e.key === 'ArrowDown' ? 1 : -1); }
+        }}>
+          {search && (
+            <li role="none" className="pm-searchrow">
+              <input ref={searchBox} className="pm-search" type="search" value={query} placeholder={search.placeholder}
+                aria-label={search.placeholder} enterKeyHint="go" onChange={e => { setQuery(e.target.value); setPath([]); }} onKeyDown={searchKey} />
+            </li>
+          )}
+          {shown.length === 0 && q && <li role="none" className="pm-empty">{search?.empty}</li>}
+          {entriesOf(shown, 0)}
+        </ul>
+      )}
       {flyouts}
     </div>
   );

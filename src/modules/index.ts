@@ -35,6 +35,7 @@ import seq3 from './seq3';
 import sh from './sh';
 import slew from './slew';
 import svf from './svf';
+import trigs from './trigs';
 import turing from './turing';
 import vca from './vca';
 import vcf from './vcf';
@@ -42,7 +43,7 @@ import vco from './vco';
 
 /** Every module type, keyed by type. */
 export const MODULES: Record<ModType, ModuleSpec> = {
-  keys, midicv, input, clock, euclid, seq, seq3, turing, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin,
+  keys, midicv, input, clock, euclid, seq, seq3, turing, trigs, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio,
 };
 

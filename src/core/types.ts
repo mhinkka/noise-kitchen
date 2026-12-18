@@ -9,7 +9,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type in the rack. Each one has a file in src/modules. */
 export type ModType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat'
-  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain';
+  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs';
 
 /** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct. */
 export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
