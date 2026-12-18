@@ -35,6 +35,7 @@ You need [Node.js](https://nodejs.org/) 18 or later.
 npm install
 npm run dev      # development server with hot reload, usually at http://localhost:5173
 npm run build    # type-checks, then builds dist/index.html
+npm test         # runs the unit tests once (npm run test:watch reruns them on every change)
 ```
 
 `npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined, plus `dist/apple-touch-icon.png`, the icon used when the app is added to a phone or tablet home screen (copied from `public/`). Open it from any https web server, or from `localhost` during development.
@@ -45,11 +46,24 @@ To preview the built file locally:
 npx vite preview --port 4174
 ```
 
+## Tests
+
+The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, without a browser or the audio engine. They cover the app's pure logic:
+
+- **Patches:** making modules, fresh ids, and checking loaded patches and their MIDI mappings (`sanitize`).
+- **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
+- **Bypass, polyphony, share links and the clipboard.**
+- **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
+- **Module catalogue:** every module's ports and knob ranges, families, colours and search.
+- **Presets:** each one loads unchanged, survives a share link, and has every module cabled into AUDIO, inside sub-patches too.
+
+`tests/fixtures.ts` holds the shared test patches, written in the preset wiring notation of `src/presetKit.ts`. Test files are type-checked with the app by `npm run build`.
+
 ## Deployment
 
 The app is published with GitHub Pages at <https://mhinkka.github.io/noise-kitchen/>.
 
-The workflow in `.github/workflows/pages.yml` runs `npm ci` and `npm run build` on every push to `main`, then publishes `dist/`. The built file is not committed: `dist/` is in `.gitignore`.
+The workflow in `.github/workflows/pages.yml` runs `npm ci`, `npm test` and `npm run build` on every push to `main`, then publishes `dist/`. The built file is not committed: `dist/` is in `.gitignore`.
 
 To set it up in a fork, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
 
@@ -138,6 +152,7 @@ src/
   core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
                     bypass, sub-patches, module families, module search and share links
   audio/            The audio engine, module base classes and DSP code
+tests/              Unit tests (Vitest) for core/ and the presets; fixtures.ts holds shared test patches
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
     PolyModule.ts     Runs a module as several voices for polyphonic cables
@@ -167,7 +182,7 @@ Notes for module authors:
 
 ## Built with
 
-[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding.
+[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding. Tested with [Vitest](https://vitest.dev/).
 
 ## License
 
