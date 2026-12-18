@@ -19,7 +19,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Export audio** faster than real time: render any length of the rack to MP3 or WAV without playing it, from *Export audio…* in the instrument menu. Sequencers start from their first step, so the same rack always gives the same file.
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
-- **Sub-patches**: select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel. **Open** one (double-click its name) to see and edit the modules inside right in the rack, with a bar at the top to step back out (or Esc); its own jacks are ringed there. Its Jacks and knobs dialog adds, removes and renames jacks. Ungroup (Ctrl+Shift+G) unpacks it for good. Save one to **My sub-patches** and it appears in the Add module menu, ready to reuse. Sub-patches can hold sub-patches, and they travel in saved files and share links. The **Sub-patch band** preset (Bands & grooves) is a whole band built this way.
+- **Sub-patches**: select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel. **Open** one (double-click its name) to see and edit the modules inside right in the rack, with a bar at the top to step back out (or Esc); its own jacks are ringed there. Its Jacks and knobs dialog adds, removes and renames jacks. Ungroup (Ctrl+Shift+G) unpacks it for good. Save one to **My sub-patches** and it appears in the Add module menu, ready to reuse. Sub-patches can hold sub-patches, and they travel in saved files and share links. The **Sub-patch band** and **Sub-patch song** presets (Bands & grooves) are whole bands built this way; in Sub-patch song the MELODY panel's Note 1–8 knobs are the tune.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
@@ -132,6 +132,8 @@ Noise Kitchen runs in current versions of Chrome, Edge, Firefox and Safari, on d
 src/
   App.tsx           The rack, toolbar, cables, patching and zoom
   presets.ts        Preset instruments and their descriptions
+  presetKit.ts      Building blocks for writing presets: wiring notation, voices, scales, wrapping sub-patches
+  subPresets.ts     Presets built from sub-patches
   styles.css        All styles
   core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
                     bypass, sub-patches, module families, module search and share links
