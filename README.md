@@ -16,7 +16,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Undo and redo**, up to 200 steps.
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
-- **Ships as a single HTML file**, with no server and no install.
+- **Ships as a single HTML file** (plus a home screen icon), with no server and no install.
 
 ## Getting started
 
@@ -28,7 +28,7 @@ npm run dev      # development server with hot reload, usually at http://localho
 npm run build    # type-checks, then builds dist/index.html
 ```
 
-`npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined. Open it from any https web server, or from `localhost` during development.
+`npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined, plus `dist/apple-touch-icon.png`, the icon used when the app is added to a phone or tablet home screen (copied from `public/`). Open it from any https web server, or from `localhost` during development.
 
 To preview the built file locally:
 
