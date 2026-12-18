@@ -20,8 +20,9 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
-- **CPU meter** in the toolbar: how much of the computer's real-time audio budget the rack uses. Click it for the heaviest modules.
+- **CPU meter** in the toolbar: how much of the computer's real-time audio budget the rack uses. Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
+- **Settings** (the cog in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; and how far cables droop.
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
 - **Ships as a single HTML file** (plus a home screen icon), with no server and no install.
 
