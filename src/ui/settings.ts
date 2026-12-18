@@ -16,6 +16,8 @@ export interface Settings {
   tipDelay: number;
   /** How far cables droop: 1 is normal. */
   cableSag: number;
+  /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
+  steadyAudio: boolean;
 }
 
 export const UI_RATES: { id: UiRate; label: string }[] = [
@@ -33,7 +35,7 @@ const KEY = 'modsynth.settings.v1';
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1 };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, steadyAudio: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -41,7 +43,7 @@ function load(): Settings {
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
     if (!CABLE_SAGS.some(r => r.id === s.cableSag)) s.cableSag = d.cableSag;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio;
     return s;
   } catch { return d; }
 }

@@ -583,3 +583,7 @@ button,select,input{font:inherit;color:inherit}
 .scn-modes { display: flex; gap: 6px; justify-content: center; padding: 2px 8px; }
 .scn-modes .tg { flex: 1; height: 24px; font-size: 11px; }
 .scn-hint { margin: 4px 8px 2px; min-height: 2.7em; font-size: 10.5px; line-height: 1.3; text-align: center; opacity: .7; }
+
+/* Settings: the sound's delay to the speakers and the button that restarts the audio output */
+.set-delay { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: -6px 0 14px; padding: 0 0 12px; border-bottom: 1px solid #2c2d31; font-size: 13px; opacity: .9; }
+.set-delay span { flex: 1 1 220px; }

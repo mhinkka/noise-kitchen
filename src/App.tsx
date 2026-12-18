@@ -342,6 +342,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
 
+  // Say so when the audio output was restarted because the sound was lagging (see audio/outputDelay.ts)
+  useEffect(() => engine.outputDelay?.onRestart(r =>
+    flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio output was restarted.`)), [engine, flash]);
+
   /** Replaces the whole rack (undoable). Fresh ids keep the audio engine from reusing old modules. */
   const load = useCallback((p: Patch, n: string) => {
     changeRoot(() => freshIds(p));
@@ -1054,7 +1058,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : menuMod.sub ? `${menuMod.sub.name} · sub-patch` : defOf(menuMod).full} />
       )}
-      {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+      {settingsOpen && <SettingsDialog onClose={closeSettings} delay={engine.outputDelay} />}
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}

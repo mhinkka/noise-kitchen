@@ -4,6 +4,7 @@ import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
 import { PolyModule } from './PolyModule';
+import { OutputDelay } from './outputDelay';
 
 /** How often modules get a tick() for scheduling ahead, in milliseconds. */
 const TICK_MS = 25;
@@ -47,6 +48,8 @@ export class Engine implements AudioHost {
   /** Analysers on patched outputs, keyed "module:port", created when first read. */
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
+  /** Watches how late the speakers are behind the computed sound, and restarts the output when it lags (live only). */
+  readonly outputDelay: OutputDelay | null = null;
 
   /**
    * Creates the output chain on a new live audio context, and starts the module clock. Given an
@@ -62,6 +65,7 @@ export class Engine implements AudioHost {
     this.silentSink = sink;
     if (offline) return;
     window.setInterval(() => { if (this.ctx.state === 'running') this.tick(); }, TICK_MS);
+    this.outputDelay = new OutputDelay(ctx as AudioContext, () => !this.off);
   }
 
   /** How often the module clock runs, in seconds: an offline render pauses this often to call tick(). */

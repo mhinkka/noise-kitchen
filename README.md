@@ -24,7 +24,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
-- **Settings** (the cog in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; and how far cables droop.
+- **Settings** (the cog in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; how far cables droop; and **Keep the sound in time**, which watches how far the speakers lag behind the sound being computed and restarts the audio output (a moment's silence) when that delay has clearly grown, as it can on tablets after the page has been open a long time. The dialog shows the current delay and has a Restart audio now button.
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
 - **Ships as a single HTML file** (plus a home screen icon), with no server and no install.
 
@@ -55,6 +55,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
+- **Output delay watch:** when a growing delay to the speakers triggers a restart, and that steady or briefly spiking delays do not.
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
 - **Module catalogue:** every module's ports and knob ranges, families, colours and search.
 - **Presets:** each one loads unchanged, survives a share link, and has every module cabled into AUDIO, inside sub-patches too.
