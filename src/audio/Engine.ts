@@ -1,4 +1,5 @@
 // Web Audio engine: keeps one AudioModule per module in the patch and connects them as cabled.
+import { RateRotation } from './rateRotation';
 import { polyLayout, type PolyLayout } from '../core/poly';
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
@@ -66,7 +67,7 @@ export class Engine implements AudioHost {
    * offline context instead, it renders into that, and its owner calls tick() as rendering goes on.
    */
   constructor(offline?: OfflineAudioContext) {
-    this.useContext(offline ?? Engine.liveContext());
+    this.useContext(offline ?? Engine.liveContext(this.rates.current()));
     if (offline) return;
     window.setInterval(() => { if (this.ctx.state === 'running') this.tick(); }, TICK_MS);
     // Restarting is left alone while sound is off or a module is busy, such as AUDIO recording
@@ -77,6 +78,9 @@ export class Engine implements AudioHost {
 
   /** Whether a module is in the middle of something a restart of the audio would lose, such as a recording. */
   private busy() { return [...this.mods.values()].some(m => m.busy()); }
+
+  /** The sample rates restarts move through (see rateRotation.ts). */
+  private readonly rates = new RateRotation();
 
   /** A new live audio context, tuned for playing in time; at sampleRate if given, else the device's own. */
   private static liveContext(sampleRate?: number) {
@@ -98,9 +102,9 @@ export class Engine implements AudioHost {
   /**
    * Builds the whole rack again on a fresh live audio context, to drop a delay that has built up between
    * the sound and the speakers, and any sound still queued for them. The old context is closed first,
-   * and the new one made only after a pause. Each restart also switches between two sample rates:
-   * Safari plays a page's audio contexts through one shared output, which can keep its delay across new
-   * contexts, and a context at another rate cannot use that same output. The new context starts at
+   * and the new one made only after a pause. Each restart also moves to a sample rate not used lately:
+   * Safari plays a page's audio contexts through a shared output for each rate, which keeps its delay
+   * across new contexts and reloads, and a context at another rate cannot use that output. The new context starts at
    * once if the browser allows, otherwise at the next touch, click or key. Knobs, cables and code carry
    * over; what was sounding starts afresh.
    */
@@ -111,7 +115,7 @@ export class Engine implements AudioHost {
     old.removeEventListener('statechange', this.stateChanged);
     await old.close().catch(() => {});
     await new Promise(r => setTimeout(r, RENEW_PAUSE_MS));
-    this.useContext(Engine.liveContext(old.sampleRate === 48000 ? 44100 : 48000));
+    this.useContext(Engine.liveContext(this.rates.next(old.sampleRate)));
     this.sync(patch);
     if (this.off) void (this.ctx as AudioContext).suspend().catch(() => {});
     else this.resume();
