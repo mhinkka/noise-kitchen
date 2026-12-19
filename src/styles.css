@@ -588,6 +588,10 @@ button,select,input{font:inherit;color:inherit}
 .set-delay { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: -6px 0 14px; padding: 0 0 12px; border-bottom: 1px solid #2c2d31; font-size: 13px; opacity: .9; }
 .set-delay > span:first-child { flex: 1 1 220px; }
 .set-delay-btns { display: flex; gap: 8px; }
+.set-details { margin: -4px 0 14px; padding: 0 0 12px; border-bottom: 1px solid #2c2d31; font-size: 13px; }
+.set-details summary { cursor: pointer; color: #9a9aa2; }
+.set-details .about-facts { margin: 8px 0; }
+.set-details .about-facts div { grid-template-columns: 190px 1fr; font-size: 13px; }
 
 /* MISSING: a placeholder for a module that is not installed */
 .missing-note { margin: 8px 8px 4px; font-size: 11px; line-height: 1.35; opacity: .8; }
@@ -650,3 +654,6 @@ button,select,input{font:inherit;color:inherit}
 .about-facts + .empty{margin-top:12px}
 .head-actions{display:flex;align-items:center;gap:8px}
 .about-btn{white-space:nowrap}
+
+/* The SCRIPT editor's module name box, beside the Examples list */
+.script-name { width: 9em; min-height: 40px; box-sizing: border-box; border-radius: 6px; border: 1px solid #3a3b40; background: #141416; color: inherit; padding: 4px 8px; font-size: 15px; text-transform: uppercase; margin-right: 8px; }

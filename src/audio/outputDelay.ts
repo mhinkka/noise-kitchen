@@ -10,6 +10,10 @@
 // answer is 0. There the delay is read from the clocks instead: the audio clock should advance exactly
 // as fast as the page's clock, and when audio piles up for the speakers, or the output drops sound and
 // starts again later, the two drift apart by the delay that was added.
+//
+// On an iPad or iPhone, the sound can also come back late after the device was locked or another app
+// opened, and only audio at a sample rate not used lately leaves that delay behind (see rateRotation.ts).
+// So there, the first touch after the page was away for a while restarts the audio as well.
 
 /** How often the delay is read, in ms. */
 const CHECK_MS = 2000;
@@ -95,8 +99,56 @@ export class ClockDrift {
   }
 }
 
-/** An automatic restart because the sound lagged: how long the delay was. */
-export interface DelayRestart { delay: number }
+/** Why the audio was restarted: the sound lagged, the page came back (iPad), or the button. */
+export type RestartReason = 'lag' | 'wake' | 'hand';
+
+/** An automatic restart: why, and for a lag, how long the delay was (seconds). */
+export interface DelayRestart { reason: 'lag' | 'wake'; delay: number | null }
+
+/** Hidden longer than this, in seconds, an iPad or iPhone restarts the audio at the first touch back. */
+const AWAY = 3;
+
+/** A restart that happened, for the audio details in Settings. */
+export interface RestartRecord {
+  /** When, by Date.now(). */
+  at: number;
+  /** Why. */
+  reason: RestartReason;
+  /** The delay that set off a restart for lag, in seconds. */
+  delay: number | null;
+  /** The sample rates before and after. */
+  from: number;
+  to: number;
+}
+
+/** What the watch knows now, for the audio details in Settings. Times in seconds. */
+export interface DelayReport {
+  state: string;
+  sampleRate: number;
+  /** What the context says about its own buffering, if anything. */
+  baseLatency: number | null;
+  outputLatency: number | null;
+  /** The delay from the speakers' timestamp, as the browser reports it (Safari: about 0). */
+  told: number | null;
+  /** The delay added since the start, from the drift between the audio and page clocks. */
+  drift: number | null;
+  /** Which of the two the watch went by at the last check. */
+  method: 'speakers' | 'clocks' | null;
+  /** The delay the watch went by, and the best since the output started. */
+  current: number | null;
+  baseline: number | null;
+  /** How fast the audio clock ran against the page's clock over the last check: 1 when sound flows. */
+  clockRate: number | null;
+  /** A restart waiting for the next touch, or null. */
+  pending: DelayRestart | null;
+  /** Whether it restarts by itself (Keep the sound in time). */
+  auto: boolean;
+  /** The latest restarts, newest first. */
+  restarts: RestartRecord[];
+}
+
+/** How many restarts the report keeps. */
+const KEPT = 6;
 
 /** What the watch needs of the audio engine: its current context, and a way to build the audio again. */
 export interface DelayHost {
@@ -122,10 +174,30 @@ export class OutputDelay {
   private busy = false;
   /** Whether the audio was running and the page shown at the last check. */
   private flowing = false;
+  /** The readings of the last check, for report(). */
+  private last: Pick<DelayReport, 'told' | 'drift' | 'method' | 'current' | 'clockRate'> =
+    { told: null, drift: null, method: null, current: null, clockRate: null };
+  /** The clocks at the last check (page, audio), to see how fast the audio clock runs. */
+  private clocks: { wall: number; audio: number } | null = null;
+  private readonly restarts: RestartRecord[] = [];
+  /** When the page was hidden, by the page clock in ms, or null while shown. */
+  private hiddenAt: number | null = null;
 
-  /** Starts watching host's audio. canRestart says whether the audio may be restarted now (sound on, nothing recording). */
-  constructor(private readonly host: DelayHost, private readonly canRestart: () => boolean) {
+  /**
+   * Starts watching host's audio. canRestart says whether the audio may be restarted now (sound on,
+   * nothing recording); wakeRestart, whether to restart at the first touch after the page was away (iPad, iPhone).
+   */
+  constructor(private readonly host: DelayHost, private readonly canRestart: () => boolean, wakeRestart = false) {
     window.setInterval(() => this.check(), CHECK_MS);
+    if (wakeRestart) document.addEventListener('visibilitychange', () => this.visibility(document.visibilityState, performance.now()));
+  }
+
+  /** The page was hidden or shown at now (ms): back after a while, restart at the next touch. */
+  visibility(state: DocumentVisibilityState, now: number) {
+    if (state === 'hidden') { if (this.hiddenAt === null) this.hiddenAt = now; return; }
+    const away = this.hiddenAt === null ? 0 : (now - this.hiddenAt) / 1000;
+    this.hiddenAt = null;
+    if (away > AWAY && this.auto && !this.pending) this.pending = { reason: 'wake', delay: null };
   }
 
   /** Calls cb after each automatic restart. Returns a function that stops listening. */
@@ -135,26 +207,45 @@ export class OutputDelay {
   }
 
   /** Restarts the audio now on a fresh context: the sound stops for a moment, everything else carries on. */
-  async restart() {
-    if (this.busy) return;
-    this.busy = true;
-    this.pending = null;
-    try { await this.host.renew(); } catch { /* the browser refused: try again next time */ }
-    this.busy = false;
-    this.started();
-  }
+  restart() { return this.renew(null); }
 
   /** To be called on every touch, click or key: carries out a restart found to be needed. */
   atGesture() {
     const due = this.pending;
     if (!due || !this.canRestart()) return;
-    void this.restart().then(() => this.listeners.forEach(l => l(due)));
+    void this.renew(due).then(() => this.listeners.forEach(l => l(due)));
+  }
+
+  /** What the watch knows now, for the audio details in Settings. */
+  report(): DelayReport {
+    const ctx = this.host.ctx;
+    const num = (v: number | undefined) => (typeof v === 'number' && v > 0 ? v : null);
+    return {
+      state: ctx.state, sampleRate: ctx.sampleRate,
+      baseLatency: num(ctx.baseLatency), outputLatency: num(ctx.outputLatency),
+      ...this.last, baseline: this.watch.baseline,
+      pending: this.pending, auto: this.auto, restarts: [...this.restarts],
+    };
+  }
+
+  /** Builds the audio again; due: the lag that set it off, or null when asked by hand. */
+  private async renew(due: DelayRestart | null) {
+    if (this.busy) return;
+    this.busy = true;
+    this.pending = null;
+    const from = this.host.ctx.sampleRate;
+    try { await this.host.renew(); } catch { /* the browser refused: try again next time */ }
+    this.restarts.unshift({ at: Date.now(), reason: due?.reason ?? 'hand', delay: due?.delay ?? null, from, to: this.host.ctx.sampleRate });
+    this.restarts.length = Math.min(this.restarts.length, KEPT);
+    this.busy = false;
+    this.started();
   }
 
   /** The output starts afresh (a restart, a resume, the page shown again): learn its delay anew. */
   private started() {
     this.watch.restarted();
     this.drift.forget();
+    this.clocks = null;
   }
 
   private check() {
@@ -163,10 +254,18 @@ export class OutputDelay {
     if (flowing && !this.flowing) this.started();
     this.flowing = flowing;
     if (!flowing) return;
+    const wall = performance.now() / 1000, audio = ctx.currentTime;
     const told = outputDelayOf(ctx);
     const speakers = told !== null && told > TOLD;
-    const delay = speakers ? told : this.drift.read(performance.now() / 1000, ctx.currentTime);
-    if (this.watch.read(delay) === 'restart' && this.auto) this.pending = { delay };
+    const drift = this.drift.read(wall, audio);
+    const delay = speakers ? told : drift;
+    const was = this.clocks;
+    this.clocks = { wall, audio };
+    this.last = {
+      told, drift, method: speakers ? 'speakers' : 'clocks', current: delay,
+      clockRate: was && wall > was.wall ? (audio - was.audio) / (wall - was.wall) : null,
+    };
+    if (this.watch.read(delay) === 'restart' && this.auto) this.pending = { reason: 'lag', delay };
   }
 }
 

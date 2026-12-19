@@ -81,6 +81,8 @@ export interface ModuleState {
   scenes?: (Scene | null)[];
   /** For a SCRIPT module: its code, a JavaScript class run in the audio worklet (see core/scriptCode.ts). */
   code?: string;
+  /** A name given to the module (SCRIPT), shown on its panel and in menus instead of its type's name. */
+  name?: string;
   /** For a placeholder (type 'missing'): the module of an unknown type it stands for (see core/placeholder.ts). */
   missing?: MissingModule;
 }

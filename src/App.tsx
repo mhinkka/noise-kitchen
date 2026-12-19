@@ -4,7 +4,7 @@ import { useHistory } from './ui/useHistory';
 import { CABLE_COLORS, freshIds, makeModule, recheckTypes, uid } from './core/patch';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
-import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, specOf, ungroup } from './core/subpatch';
+import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
@@ -347,8 +347,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   }, []);
 
   // Say so when the audio output was restarted because the sound was lagging (see audio/outputDelay.ts)
-  useEffect(() => engine.outputDelay?.onRestart(r =>
-    flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio was restarted.`)), [engine, flash]);
+  // (A restart because the page came back happens quietly: nothing was heard late yet.)
+  useEffect(() => engine.outputDelay?.onRestart(r => {
+    if (r.reason === 'lag') flash(`The sound had fallen ${Math.round((r.delay ?? 0) * 1000)} ms behind, so the audio was restarted.`);
+  }), [engine, flash]);
 
   /** Module libraries were installed or removed: check the rack's module types again (not undoable), and say msg. */
   const libraryChanged = useCallback((msg: string) => {
@@ -583,6 +585,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     recallScene: (mid, slot) => change(p => recallScene(p, mid, slot)),
     clearScene: (mid, slot) => change(p => clearScene(p, mid, slot)),
     setCode: (mid, code) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, code } : m)) })),
+    setName: (mid, raw) => {
+      const name = moduleName(raw);
+      change(p => ({ ...p, modules: p.modules.map(m => (m.id !== mid ? m : name ? { ...m, name } : (({ name: _n, ...rest }) => rest)(m))) }));
+    },
     libraryChanged,
     reg: (key, el) => { if (el) jacks.set(key, el); else jacks.delete(key); },
     cableColor: (mid, port, out) => {

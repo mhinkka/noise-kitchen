@@ -1,4 +1,5 @@
 // Web Audio engine: keeps one AudioModule per module in the patch and connects them as cabled.
+import { isAppleTouch } from './device';
 import { RateRotation } from './rateRotation';
 import { polyLayout, type PolyLayout } from '../core/poly';
 import type { Cable, Patch } from '../core/types';
@@ -73,7 +74,7 @@ export class Engine implements AudioHost {
     // Restarting is left alone while sound is off or a module is busy, such as AUDIO recording
     const host = { get: () => this.ctx as AudioContext, renew: () => this.renew() };
     this.outputDelay = new OutputDelay({ get ctx() { return host.get(); }, renew: host.renew },
-      () => !this.off && !this.busy());
+      () => !this.off && !this.busy(), isAppleTouch());
   }
 
   /** Whether a module is in the middle of something a restart of the audio would lose, such as a recording. */

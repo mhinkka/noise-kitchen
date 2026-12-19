@@ -29,6 +29,9 @@ export const MAX_KNOBS = 12, MAX_PORTS = 16;
 /** Longest sub-patch name. */
 export const MAX_NAME = 12;
 
+/** A name for a module as panels show it: trimmed, in capitals, at most MAX_NAME letters; '' for none. */
+export const moduleName = (raw: string) => raw.trim().toUpperCase().slice(0, MAX_NAME);
+
 /** Whether a module is a sub-patch holding modules. */
 export const isSub = (m: ModuleState): m is ModuleState & { sub: SubPatch } => m.type === 'sub' && !!m.sub;
 
@@ -67,7 +70,7 @@ export function subLayout(s: SubPatch) {
 /** The definition of a module: its type's, or for a sub-patch one made from what it holds, or for a placeholder the jacks it kept. */
 export function defOf(m: ModuleState): ModuleDef {
   if (isPlaceholder(m)) return placeholderDef(m, getDef('missing'));
-  if (!isSub(m)) return getDef(m.type);
+  if (!isSub(m)) return m.name ? named(getDef(m.type), m.name) : getDef(m.type);
   let d = defs.get(m.sub);
   if (!d) {
     const s = m.sub, base = getDef('sub');
@@ -93,10 +96,28 @@ const innerName = (s: SubPatch, id: string) => {
   return im ? defOf(im).name : '?';
 };
 
+/** Definitions and specs of modules given a name, by type and name, so a panel gets the same object each time. */
+const namedDefs = new Map<string, ModuleDef>();
+const namedSpecs = new Map<string, ModuleSpec>();
+
+/** def under the name given to a module (its full name, telling what kind of module it is, stays). */
+function named(def: ModuleDef, name: string): ModuleDef {
+  const key = `${def.type}\n${name}`;
+  let d = namedDefs.get(key);
+  if (!d) namedDefs.set(key, d = { ...def, name });
+  return d;
+}
+
 /** The spec a module's panel is drawn from: its type's, or for a sub-patch one with its own definition and help. */
 export function specOf(m: ModuleState): ModuleSpec {
   const base = getSpec(m.type);
   if (isPlaceholder(m)) return { ...base, def: defOf(m) };
+  if (!isSub(m) && m.name) {
+    const key = `${m.type}\n${m.name}`;
+    let sp = namedSpecs.get(key);
+    if (!sp) namedSpecs.set(key, sp = { ...base, def: named(base.def, m.name) });
+    return sp;
+  }
   if (!isSub(m)) return base;
   let sp = specs.get(m.sub);
   if (!sp) {

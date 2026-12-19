@@ -3,7 +3,7 @@ import { getDef, isKnownType } from '../modules';
 import { placeholderFor, restorable } from './placeholder';
 import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
-import { defOf, sanitizeSub } from './subpatch';
+import { defOf, moduleName, sanitizeSub } from './subpatch';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
 /** Colors given to new cables in turn. */
@@ -102,6 +102,7 @@ export function sanitize(x: unknown): Patch | null {
       if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
       if (m.bypass === true) ms.bypass = true;
       if (m.type === 'script' && typeof m.code === 'string') ms.code = m.code.slice(0, MAX_SCRIPT);
+      if (m.type === 'script' && typeof m.name === 'string') { const n = moduleName(m.name); if (n) ms.name = n; }
       if (m.type === 'scenes') { const scenes = sanitizeScenes(m.scenes); if (scenes) ms.scenes = scenes; }
       const midi = sanitizeMidi(m.midi, ms.params);
       if (midi) ms.midi = midi;

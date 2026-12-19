@@ -60,8 +60,6 @@ export class AudioOutAudio extends AudioModule {
    */
   startRecording(s: RecSettings) {
     if (this.recorder) return null;
-    const problem = Recorder.problem(s, this.ctx.sampleRate);
-    if (problem) return problem;
     this.recorder = new Recorder(this.ctx, this.volume, this.host.silentSink, s);
     return null;
   }

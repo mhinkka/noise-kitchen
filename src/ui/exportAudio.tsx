@@ -1,7 +1,7 @@
 // The Export audio dialog: renders the rack to a file faster than real time, without playing it.
 import { useEffect, useRef, useState } from 'react';
 import { renderPatch, RenderCancelled } from '../audio/offline';
-import { encodeBuffer, Recorder } from '../audio/Recorder';
+import { encodeBuffer } from '../audio/Recorder';
 import { FORMATS, loadRecSettings, recordingName, saveRecSettings, type RecFormat } from '../audio/recordSettings';
 import type { ModType, Patch } from '../core/types';
 import { getDef } from '../modules';
@@ -34,7 +34,6 @@ export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sam
   const toRender = (): Patch => !startStopped || !stopped.length ? patch
     : { ...flat, modules: flat.modules.map(m => stopped.includes(m) ? { ...m, params: { ...m.params, run: 1 } } : m) };
   const settings = { ...loadRecSettings(), format };
-  const problem = Recorder.problem(settings, sampleRate);
 
   useEffect(() => {
     prepareDownloads();
@@ -85,13 +84,12 @@ export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sam
             <label className="note checkrow"><input type="checkbox" checked={startStopped} disabled={busy} onChange={e => setStartStopped(e.target.checked)} />
               {stoppedNames.join(', ')} {stopped.length === 1 ? 'is' : 'are'} stopped (Run is off). Start {stopped.length === 1 ? 'it' : 'them'} in the file; the rack stays as it is.</label>
           )}
-          {problem && <p className="note bad">{problem}</p>}
           {busy && <progress value={progress} max={1} aria-label="Rendering" />}
           {note && <p className={'note' + (note.bad ? ' bad' : '')} role="status">{note.t}</p>}
           <div className="filebtns">
             {busy
               ? <button onClick={() => { cancel.current = true; }}>Cancel</button>
-              : <button className="primary" disabled={!!problem || !(seconds > 0)} onClick={run}>Render and save</button>}
+              : <button className="primary" disabled={!(seconds > 0)} onClick={run}>Render and save</button>}
           </div>
         </section>
       </div>

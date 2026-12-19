@@ -50,6 +50,8 @@ export interface Actions {
   clearScene(mid: string, slot: number): void;
   /** Sets the code of a SCRIPT module, as one undo step; the module restarts with it. */
   setCode(mid: string, code: string): void;
+  /** Gives a module a name for its panel, as one undo step; '' puts back its type's name. */
+  setName(mid: string, name: string): void;
   /**
    * Says the installed module libraries changed: the rack is checked again, so placeholders whose
    * module is now installed come back and modules no longer installed become placeholders. msg is shown.

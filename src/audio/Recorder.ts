@@ -1,6 +1,7 @@
 // Records a stereo signal to MP3 or WAV, encoding as it plays so only the finished file's bytes are kept.
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { RecSettings } from './recordSettings';
+import { Resampler } from './resampler';
 
 /** Frames per processing block: about 90 ms at 44.1 kHz. */
 const BLOCK = 4096;
@@ -22,8 +23,33 @@ interface Encoder {
   finish(parts: Uint8Array[], frames: number): Blob;
 }
 
-/** MP3 through LAME, at a constant bit rate. */
+/**
+ * MP3 through LAME, at a constant bit rate. Audio at a rate MP3 cannot store (the app may run at rates
+ * between 44.1 and 48 kHz) is converted to the nearest rate above it that MP3 can, or 48 kHz.
+ */
 function mp3Encoder(channels: number, rate: number, kbps: number): Encoder {
+  if (MP3_RATES.includes(rate)) return lameEncoder(channels, rate, kbps);
+  const to = MP3_RATES.find(r => r > rate) ?? 48000;
+  return resampled(lameEncoder(channels, to, kbps), new Resampler(rate, to, channels));
+}
+
+/** enc, fed through resampler first. */
+function resampled(enc: Encoder, resampler: Resampler): Encoder {
+  const join = (a: Uint8Array | null, b: Uint8Array | null) => {
+    if (!a || !b) return a ?? b;
+    const out = new Uint8Array(a.length + b.length);
+    out.set(a); out.set(b, a.length);
+    return out;
+  };
+  return {
+    write: ch => enc.write(resampler.process(ch))?.slice() ?? null,
+    flush: () => join(enc.write(resampler.flush())?.slice() ?? null, enc.flush()),
+    finish: enc.finish,
+  };
+}
+
+/** MP3 through LAME at a rate it can store. */
+function lameEncoder(channels: number, rate: number, kbps: number): Encoder {
   const enc = new Mp3Encoder(channels, rate, kbps);
   let ints: Int16Array[] = [];
   return {
@@ -103,11 +129,6 @@ export class Recorder {
   private readonly parts: Uint8Array[] = [];
   private frames = 0;
   private waiting: boolean;
-
-  /** Why these settings cannot record at this sample rate, or null if they can. */
-  static problem(s: RecSettings, sampleRate: number) {
-    return s.format === 'mp3' && !MP3_RATES.includes(sampleRate) ? `MP3 cannot store ${sampleRate} Hz audio: choose WAV in the recording settings.` : null;
-  }
 
   /** Starts recording source, a stereo node. sink keeps the recorder running without being heard. */
   constructor(private readonly ctx: BaseAudioContext, private readonly source: AudioNode, sink: AudioNode, s: RecSettings) {

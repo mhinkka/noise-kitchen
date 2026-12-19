@@ -1,10 +1,11 @@
 // The SCRIPT module's code editor: a dialog with the code, an Examples list, a syntax check as you
 // type, a short guide to the API, and "Make it a module", which installs the code as a module of its
 // own (with SCRIPT's knobs and the jacks it uses) or exports it as a module library file.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LIMITS, writeModuleLibraryFile, type LibraryModule } from '../core/moduleLibraryFile';
 import { syntaxError } from '../core/scriptCode';
+import { MAX_NAME, moduleName } from '../core/subpatch';
 import { SCRIPT_EXAMPLES } from '../scriptExamples';
 import { prepareDownloads, saveFile } from './download';
 import { CodeEditor, inEditor } from './codeEditor';
@@ -37,14 +38,22 @@ export function moduleFromScript(code: string, name: string, full: string, jacks
 
 /**
  * The dialog. onRun gets code to run (it has no syntax error); onMade is told when the code was
- * installed as a module; jacks describes the SCRIPT module for "Make it a module".
+ * installed as a module; jacks describes the SCRIPT module for "Make it a module". title is the
+ * module's own name ('' for none), changed through onRename when the name box is left or the dialog
+ * closes, so a rename is one undo step.
  */
-export function ScriptEditor({ code: start, jacks, onRun, onMade, onClose }: {
-  code: string; jacks: ScriptJacks; onRun(code: string): void; onMade(msg: string): void; onClose(): void;
+export function ScriptEditor({ code: start, jacks, title, onRun, onRename, onMade, onClose }: {
+  code: string; jacks: ScriptJacks; title: string; onRun(code: string): void; onRename(name: string): void; onMade(msg: string): void; onClose(): void;
 }) {
   const [code, setCode] = useState(start);
   const [ran, setRan] = useState(start);
-  const [name, setName] = useState('');
+  const [modName, setModName] = useState(title);
+  const [name, setName] = useState(title);
+  // The name as last given to onRename, and the one typed, for saving a change once when the box is left or the dialog closes
+  const saved = useRef(title), typed = useRef(title), rename = useRef(onRename);
+  useEffect(() => { rename.current = onRename; });
+  const saveName = () => { const n = moduleName(typed.current); if (n !== saved.current) { saved.current = n; rename.current(n); } };
+  useEffect(() => saveName, []); // once, as the dialog closes
   const [full, setFull] = useState('');
   const [library, setLibrary] = useState('My modules');
   const [note, setNote] = useState<Note>(null);
@@ -81,11 +90,17 @@ export function ScriptEditor({ code: start, jacks, onRun, onMade, onClose }: {
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="lib script-ed" role="dialog" aria-modal="true" aria-labelledby="script-title">
         <header>
-          <h2 id="script-title">SCRIPT code</h2>
+          <h2 id="script-title">{modName || 'SCRIPT'} code</h2>
           <button className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <div className="script-body">
           <div className="script-bar">
+            <label htmlFor="script-name" className="sub">Name</label>
+            <input id="script-name" className="script-name" value={modName} maxLength={MAX_NAME} placeholder="SCRIPT"
+              data-tip-title="Module name" data-tip="Shown on the module's panel and in its menu. Empty puts back SCRIPT."
+              onChange={e => { const n = e.target.value.toUpperCase(); setModName(n); typed.current = n; }}
+              onBlur={saveName}
+              onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
             <label htmlFor="script-ex" className="sub">Examples</label>
             <select id="script-ex" value="" onChange={e => { const ex = SCRIPT_EXAMPLES[Number(e.target.value)]; if (ex) setCode(ex.code); }}>
               <option value="">Replace the code with an example…</option>

@@ -63,8 +63,8 @@ function ScriptPanel() {
     <Grow />
     <Ins cols={4}>{IN_IDS.map(id => <J key={id} p={id} />)}</Ins>
     <Outs cols={4}>{OUT_IDS.map(id => <J key={id} p={id} out />)}</Outs>
-    {jacks && <ScriptEditor code={code} jacks={jacks} onClose={() => setJacks(null)}
-      onRun={c => a.setCode(mod.id, c)} onMade={msg => a.libraryChanged(msg)} />}
+    {jacks && <ScriptEditor code={code} jacks={jacks} title={mod.name ?? ''} onClose={() => setJacks(null)}
+      onRun={c => a.setCode(mod.id, c)} onRename={n => a.setName(mod.id, n)} onMade={msg => a.libraryChanged(msg)} />}
   </>;
 }
 
