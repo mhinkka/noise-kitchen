@@ -1,7 +1,8 @@
-// SAMPLER: plays a built-in or uploaded audio sample, with pitch tracking, trimming, looping and reverse.
+// SAMPLER: plays a built-in, uploaded or recorded audio sample, with pitch tracking, trimming, looping and reverse.
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { getBuffer, listSamples, onSamplesChanged } from '../audio/samples';
+import { MAX_TAKE, MicRecorder } from '../audio/micRecorder';
 import { clamp, param, port, sec, toggle } from '../core/params';
 import type { ModuleSpec, ModuleState } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
@@ -32,6 +33,10 @@ export class SamplerAudio extends AudioModule {
   private reversed: AudioBuffer | null = null;
   private voice: Voice | null = null;
   private state: Status = 'empty';
+  /** A take being recorded from the microphone, or null. */
+  private mic: MicRecorder | null = null;
+  /** Counts Record presses, so a microphone that opens after the take was abandoned is closed again. */
+  private takes = 0;
 
   /** Creates the Gate and V/Oct inputs and the audio output. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
@@ -79,8 +84,37 @@ export class SamplerAudio extends AudioModule {
     return Math.min(v.pos, v.e) / b.duration;
   }
 
-  /** Stops any note before the module is removed. */
-  destroy() { this.stopVoice(this.ctx.currentTime, 0.01); super.destroy(); }
+  /** Stops any note, and drops a take being recorded, before the module is removed. */
+  destroy() { this.cancelRecording(); this.stopVoice(this.ctx.currentTime, 0.01); super.destroy(); }
+
+  /** Recording a take: a restart of the audio would cut it off. */
+  busy() { return this.mic !== null; }
+
+  /** Opens the microphone and starts a take. Rejects with an Error saying why it could not. */
+  async startRecording() {
+    this.cancelRecording();
+    const n = this.takes, mic = await MicRecorder.open(this.ctx, this.host.silentSink);
+    if (n !== this.takes) { mic.cancel(); return; } // abandoned while the browser asked for the microphone
+    this.mic = mic;
+  }
+
+  /** The take being recorded, for its length and level, or null. */
+  recording() { return this.mic; }
+
+  /** Ends the take and returns it as a WAV file, or null when it was silent or none was recording. */
+  stopRecording(): Blob | null {
+    const mic = this.mic;
+    this.mic = null;
+    this.takes++;
+    return mic ? mic.stop() : null;
+  }
+
+  /** Throws away a take being recorded, or one still waiting for the microphone. */
+  cancelRecording() {
+    this.takes++;
+    this.mic?.cancel();
+    this.mic = null;
+  }
 
   protected onParam(k: string, v: number) {
     if (k === 'level') this.smooth(this.out.gain, v * OUT_V);
@@ -265,7 +299,61 @@ function Waveform() {
   );
 }
 
-/** Sample picker and Load file button. */
+/** The name for a new recording: Recording 1, 2… after the highest one there is. */
+function nextRecordingName() {
+  const n = listSamples().reduce((m, x) => Math.max(m, Number(/^Recording (\d+)$/.exec(x.name)?.[1] ?? 0)), 0);
+  return `Recording ${n + 1}`;
+}
+
+/**
+ * Record button: records the microphone into a new sample, which the module then plays. Press to
+ * start, press again to stop (it stops by itself after MAX_TAKE seconds). Shows the time and a level
+ * light while recording, and below, why it could not start.
+ */
+function RecordButton({ onNote }: { onNote(text: string): void }) {
+  const { mod, spec, a } = usePanel();
+  const audio = useAudio<SamplerAudio>();
+  const [state, setState] = useState<'idle' | 'asking' | 'rec'>('idle');
+  const label = useRef<HTMLSpanElement>(null), led = useRef<HTMLSpanElement>(null);
+  const X = spec.doc.extra!.rec;
+  const finish = () => {
+    setState('idle');
+    const take = audio()?.stopRecording();
+    if (!take) { onNote('Nothing was heard: the take was silent. Check the microphone and try again.'); return; }
+    onNote('');
+    a.loadSample(mod.id, new File([take], `${nextRecordingName()}.wav`, { type: 'audio/wav' }));
+  };
+  useRaf(() => {
+    if (state !== 'rec') return;
+    const mic = audio()?.recording();
+    if (!mic) { setState('idle'); onNote('The recording was interrupted.'); return; } // the audio was restarted
+    if (mic.full()) { finish(); return; }
+    if (label.current) label.current.textContent = `Stop ${mic.seconds().toFixed(1)} s`;
+    led.current?.classList.toggle('lit', mic.level() > 0.02);
+  });
+  const press = () => {
+    const m = audio();
+    if (!m) return;
+    if (state === 'rec') { finish(); return; }
+    if (state === 'asking') { m.cancelRecording(); setState('idle'); return; }
+    a.engine.resume();
+    setState('asking');
+    onNote('Asking for the microphone…');
+    m.startRecording().then(
+      () => { if (m.recording()) { setState('rec'); onNote(`Recording. Press Stop when done (at most ${MAX_TAKE} s).`); } },
+      (e: Error) => { setState('idle'); onNote(e.message); });
+  };
+  return (
+    <button className={'tg rec' + (state === 'rec' ? ' on' : '')} data-tip={X.text} data-tip-title={X.label} onClick={press}
+      aria-label={state === 'rec' ? 'Stop recording' : 'Record from the microphone'}>
+      <span className="sled" ref={led} />
+      {/* While recording, the time is written straight into its own element each frame; React only fills it once */}
+      {state === 'rec' ? <span key="time" ref={label}>Stop</span> : <span key="label">{state === 'asking' ? 'Wait…' : 'Rec'}</span>}
+    </button>
+  );
+}
+
+/** Sample picker, Load file and Record buttons, and a line for Record's messages. */
 function SamplePicker() {
   const { mod, spec, a } = usePanel();
   const list = useSyncExternalStore(onSamplesChanged, listSamples);
@@ -273,14 +361,15 @@ function SamplePicker() {
   const cur = mod.sample ?? '';
   const known = list.some(x => x.id === cur);
   const user = list.filter(x => !x.builtin), built = list.filter(x => x.builtin);
-  return (
+  const [note, setNote] = useState('');
+  return (<>
     <div className="smprow">
       <select aria-label="Sample" value={cur} data-tip={X.sample.text} data-tip-title={X.sample.label}
         onChange={e => a.setSample(mod.id, e.target.value)}>
         <option value="">No sample</option>
         {cur && !known && <option value={cur}>Missing sample</option>}
         <optgroup label="Built-in">{built.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
-        {user.length > 0 && <optgroup label="Loaded files">{user.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
+        {user.length > 0 && <optgroup label="Loaded and recorded">{user.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
       </select>
       <label className="tg file" data-tip={X.file.text} data-tip-title={X.file.label}>Load file
         <input type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff,.m4a" onChange={e => {
@@ -289,8 +378,10 @@ function SamplePicker() {
           if (f) a.loadSample(mod.id, f);
         }} />
       </label>
+      <RecordButton onNote={setNote} />
     </div>
-  );
+    {note && <p className="hint smpnote" role="status">{note}</p>}
+  </>);
 }
 
 /** Hold-to-play button with a light that shows when a note sounds. */
@@ -383,12 +474,14 @@ const sampler: ModuleSpec = {
     },
     usage: [
       'Pick a built-in sample from the list, or press Load file (or drop an audio file on the module) to use your own WAV, MP3, OGG or FLAC, up to 25 MB.',
+      `Press Rec to record from the microphone, and press it again (Stop) when done: up to ${MAX_TAKE} seconds. The silence before and after is cut, the level is evened out, and the module plays the new sample at once.`,
       'Patch KEYS Gate into Gate and KEYS V/Oct into V/Oct, then Out into AUDIO L, and play.',
       'Press and hold Play to hear the sample without patching a gate.',
       'Trim the sound by dragging the Start and End markers in the waveform, or with the Start and End knobs. Turn on Loop for sustained sounds and choose Gate or One-shot for how it ends.',
     ],
     tips: [
-      'Your loaded files are kept in this browser and go inside exported instrument files, so a shared instrument brings its samples with it.',
+      'Your loaded files and recordings are kept in this browser and go inside exported instrument files, so a shared instrument brings its samples with it.',
+      'Record a note sung or played at C4 (middle C): V/Oct then plays it in tune across the keyboard.',
       'For a smooth sustained loop, pick Start and End points where the waveform looks alike.',
       'Patch SEQ-8 into Gate and V/Oct to play a sample as a sequence, as in the Kalimba sequence preset.',
     ],
@@ -396,6 +489,7 @@ const sampler: ModuleSpec = {
       sample: { label: 'Sample', text: 'Chooses which sample plays: the built-in ones or any audio file loaded in this browser.' },
       file: { label: 'Load file', text: 'Loads an audio file from your computer (WAV, MP3, OGG or FLAC, up to 25 MB). You can also drop a file onto the module.' },
       play: { label: 'Play', text: 'Plays the sample for as long as you hold the button, as if a gate were patched in.' },
+      rec: { label: 'Record', text: `Records from the microphone into a new sample (Recording 1, 2…), at most ${MAX_TAKE} seconds. Press again to stop. The silence at each end is cut and the level evened out. The first time, the browser asks to use the microphone.` },
       wave: { label: 'Waveform', text: 'The loaded sample. The bright part between the Start and End markers is what plays. Drag in the waveform to move the nearer marker; it lights up yellow before you click. A green line shows the position being played.' },
     },
   },

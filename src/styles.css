@@ -416,6 +416,9 @@ button,select,input{font:inherit;color:inherit}
 .tg{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;height:28px;padding:0 6px;border-radius:4px;border:1px solid #1b1b1d;background:linear-gradient(180deg,#3a3b40,#1e1f22);color:#fff;font:600 12px var(--cond);text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .tg.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
 .tg.file{height:30px}
+.tg.rec{height:30px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.tg.rec.on{color:#ff8a7d}
+.smpnote{margin:0;font-size:11px}
 .tg.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .tg.file:focus-within{outline:2px solid #ffd54a}
 .tgs{display:grid;grid-template-columns:1fr 1fr;gap:4px}

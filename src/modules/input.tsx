@@ -1,6 +1,7 @@
 // INPUT: sound from the computer's microphone or line input, as two audio outputs.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
+import { hasMicrophone, micErrorText, NO_MIC, openMicrophone } from '../audio/microphone';
 import { param, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio } from '../ui/context';
@@ -72,15 +73,9 @@ export class InputAudio extends AudioModule {
     const n = ++this.ask;
     this.stop('Asking for the microphone…');
     if (!(this.ctx instanceof AudioContext)) { this.status = 'Silent in an exported file: the microphone only plays live.'; return; }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      this.status = 'This browser offers no audio input here. It needs a secure (https) page.';
-      return;
-    }
-    const raw = this.params.clean >= 0.5;
+    if (!hasMicrophone()) { this.status = NO_MIC; return; }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: !raw, noiseSuppression: !raw, autoGainControl: !raw, channelCount: { ideal: 2 } },
-      });
+      const stream = await openMicrophone(this.params.clean >= 0.5);
       if (n !== this.ask || this.params.on < 0.5) { stream.getTracks().forEach(t => t.stop()); return; }
       this.stream = stream;
       this.source = new MediaStreamAudioSourceNode(this.ctx as AudioContext, { mediaStream: stream });
@@ -95,10 +90,7 @@ export class InputAudio extends AudioModule {
       track?.addEventListener('ended', () => { if (this.stream === stream) this.stop('The input was disconnected. Press On twice to try again.'); });
     } catch (e) {
       if (n !== this.ask) return;
-      const name = (e as DOMException)?.name;
-      this.status = name === 'NotAllowedError' || name === 'SecurityError'
-        ? 'Microphone access was refused, or this page may not use it. Allow it in the browser, or open the app outside a frame.'
-        : name === 'NotFoundError' ? 'No microphone or line input was found.' : 'The audio input could not be opened.';
+      this.status = micErrorText(e);
     }
   }
 
