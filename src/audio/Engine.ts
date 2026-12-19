@@ -124,11 +124,13 @@ export class Engine implements AudioHost {
   }
 
   /**
-   * To be called on every touch, click or key on the page: starts audio the browser holds until one,
-   * and carries out a restart the output delay watch has asked for, while it may start new audio.
+   * To be called on every touch, click or key on the page: starts audio the browser holds until one.
+   * canStart: whether the event is one that lets a page start new sound (on an iPad only the end of a
+   * tap, a click or a key, not the start of a touch); only then is a restart the output delay watch
+   * asked for carried out, as the Restart audio now button would do it.
    */
-  gesture() {
-    this.outputDelay?.atGesture();
+  gesture(canStart = true) {
+    if (canStart) this.outputDelay?.atGesture();
     this.resume();
   }
 

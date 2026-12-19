@@ -5,9 +5,11 @@ import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 
 let Engine: typeof EngineType;
+let OutputDelay: typeof import('../../src/audio/outputDelay').OutputDelay;
 beforeAll(async () => {
   installFakeAudio();
   ({ Engine } = await import('../../src/audio/Engine'));
+  ({ OutputDelay } = await import('../../src/audio/outputDelay'));
 });
 
 /** A running engine playing the voice patch, its context, and the patch. */
@@ -89,11 +91,11 @@ describe('Engine.renew', () => {
   });
 });
 
-describe('restart after the page was away (iPad, iPhone)', () => {
+describe('restart when the app opens or comes back (iPad, iPhone)', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  /** An output delay watch on a fresh engine, as the iPad has it, and the page coming back after a minute. */
+  /** An engine whose page came back after a minute away. */
   const back = () => {
     const { engine } = playing(), delay = engine.outputDelay!;
     delay.visibility('hidden', 1000);
@@ -101,57 +103,50 @@ describe('restart after the page was away (iPad, iPhone)', () => {
     return { engine, delay };
   };
 
-  it('restarts by itself on a fresh rate once the sound has run 2 s again, without a touch', async () => {
+  it('asks for a restart at the first tap after the app opens', () => {
+    const { engine } = playing();
+    const delay = new OutputDelay({ get ctx() { return engine.ctx as AudioContext; }, renew: () => engine.renew() }, () => true, true);
+    expect(delay.report().pending).toEqual({ reason: 'wake', delay: null });
+  });
+
+  it('after coming back, restarts at the end of a tap, as the button does, not as the touch starts', async () => {
     const { engine, delay } = back();
     const before = engine.ctx;
-    expect(delay.report().waking).toBe(true);
-    await vi.advanceTimersByTimeAsync(1500);
-    expect(engine.ctx).toBe(before); // too soon: iOS may still be starting the sound
-    await vi.advanceTimersByTimeAsync(1500);
+    expect(delay.report().pending).toEqual({ reason: 'wake', delay: null });
+    engine.gesture(false); // a touch starting: iOS would not let new sound start here
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(engine.ctx).toBe(before);
+    engine.gesture(true); // the tap ends, or a click
+    await vi.advanceTimersByTimeAsync(1000);
     expect(engine.ctx).not.toBe(before);
     const last = delay.report().restarts[0];
     expect(last.reason).toBe('wake');
     expect(last.to).not.toBe(last.from);
-    expect(delay.report().waking).toBe(false);
+    expect(delay.report().pending).toBeNull();
   });
 
-  it('counts only the time the sound runs: it waits while iOS holds it', async () => {
-    const { engine } = back();
-    const before = engine.ctx as unknown as FakeContext;
-    await before.suspend();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(engine.ctx).toBe(before);
-    await before.resume(); // the first touch starts the sound again
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(engine.ctx).not.toBe(before);
-  });
-
-  it('leaves a short glance away alone', async () => {
-    const { engine } = playing(), delay = engine.outputDelay!, before = engine.ctx;
+  it('leaves a short glance away alone', () => {
+    const { engine } = playing(), delay = engine.outputDelay!;
     delay.visibility('hidden', 1000);
     delay.visibility('visible', 2500);
-    expect(delay.report().waking).toBe(false);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(engine.ctx).toBe(before);
+    expect(delay.report().pending).toBeNull();
   });
 
-  it('does nothing when Keep the sound in time is off', async () => {
-    const { engine } = playing(), delay = engine.outputDelay!, before = engine.ctx;
+  it('does nothing when Keep the sound in time is off', () => {
+    const { engine } = playing(), delay = engine.outputDelay!;
     delay.auto = false;
     delay.visibility('hidden', 1000);
     delay.visibility('visible', 61000);
-    expect(delay.report().waking).toBe(false);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(engine.ctx).toBe(before);
+    expect(delay.report().pending).toBeNull();
   });
 
-  it('leaves the audio alone while it may not restart (sound switched off)', async () => {
-    const { engine } = playing(), delay = engine.outputDelay!;
-    delay.visibility('hidden', 1000);
-    delay.visibility('visible', 61000);
+  it('waits while the audio may not restart (sound switched off)', async () => {
+    const { engine, delay } = back();
     engine.setOn(false);
-    await vi.advanceTimersByTimeAsync(5000);
+    engine.gesture(true);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(delay.report().restarts).toEqual([]);
+    expect(delay.report().pending?.reason).toBe('wake');
   });
 
   it('records a restart by hand', async () => {

@@ -334,8 +334,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   }, [touchDrag]);
   useEffect(() => {
     // Every touch, click or key: audio may start only from one (iPad counts the end of a touch)
-    const wake = () => engine.gesture();
-    const kinds = ['pointerdown', 'pointerup', 'keydown'] as const;
+    // Restarts only from the events that let a page start sound on an iPad: the end of a tap, a click, a key
+    const starts = new Set(['touchend', 'click', 'keydown']);
+    const wake = (e: Event) => engine.gesture(starts.has(e.type));
+    const kinds = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
     kinds.forEach(k => addEventListener(k, wake, true));
     return () => kinds.forEach(k => removeEventListener(k, wake, true));
   }, [engine]);

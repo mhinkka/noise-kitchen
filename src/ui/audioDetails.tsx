@@ -8,7 +8,7 @@ function homeScreen(): boolean {
   return matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-const REASONS = { lag: 'sound lagged', wake: 'page came back', hand: 'by hand' } as const;
+const REASONS = { lag: 'sound lagged', wake: 'app opened or came back', hand: 'by hand' } as const;
 const ms = (s: number | null) => (s === null ? '–' : `${Math.round(s * 1000)} ms`);
 const time = (at: number) => new Date(at).toLocaleTimeString();
 const khz = (hz: number) => `${+(hz / 1000).toFixed(1)} kHz`;
@@ -24,8 +24,7 @@ export function detailRows(r: DelayReport, installed: boolean): [string, string]
     ['Watch goes by', r.method === 'speakers' ? 'the speakers\u2019 timestamp' : r.method === 'clocks' ? 'the clocks' : '–'],
     ['Delay now (best since start)', `${ms(r.current)} (${ms(r.baseline)})`],
     ['Audio clock speed', r.clockRate === null ? '–' : `${r.clockRate.toFixed(3)}× the page\u2019s`],
-    ['Restart waiting for a touch', r.pending === null ? 'no' : `yes, delay ${ms(r.pending.delay)}`],
-    ['Restart after coming back', r.waking ? 'once the sound has run 2 s' : 'no'],
+    ['Restart waiting for a tap', r.pending === null ? 'no' : r.pending.reason === 'wake' ? 'yes, the app opened or came back' : `yes, the sound lagged ${ms(r.pending.delay)}`],
     ['Restarts by itself', r.auto ? 'yes' : 'no (Keep the sound in time is off)'],
     ...r.restarts.map((x, i): [string, string] => [i ? '' : 'Latest restarts',
       `${time(x.at)} ${REASONS[x.reason]}${x.reason === 'lag' ? ` ${ms(x.delay)}` : ''}, ${khz(x.from)} → ${khz(x.to)}`]),

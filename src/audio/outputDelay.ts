@@ -13,9 +13,9 @@
 //
 // On an iPad or iPhone, the sound can also come back late after the device was locked or another app
 // opened, and only audio at a sample rate not used lately leaves that delay behind (see rateRotation.ts).
-// That delay comes about as iOS starts the sound again, which can be a while after the page is shown
-// (at the first touch, say), and the clocks do not show it. So there, once the page was away for a while,
-// the audio is restarted by itself after it has been running again for a moment.
+// The clocks do not always show that delay. So there, the audio is restarted at the first tap after the
+// app opens, and after it was away for a while, the same way the Restart audio now button does it: from
+// the end of a tap or a click, the only moments iOS lets a page start sound properly.
 
 /** How often the delay is read, in ms. */
 const CHECK_MS = 2000;
@@ -107,12 +107,8 @@ export type RestartReason = 'lag' | 'wake' | 'hand';
 /** An automatic restart: why, and for a lag, how long the delay was (seconds). */
 export interface DelayRestart { reason: 'lag' | 'wake'; delay: number | null }
 
-/** Hidden longer than this, in seconds, an iPad or iPhone restarts the audio when it is back. */
+/** Hidden longer than this, in seconds, an iPad or iPhone restarts the audio at the first tap back. */
 const AWAY = 3;
-/** How long the audio must have run again after the page came back before that restart, in ms. */
-const SETTLE_MS = 2000;
-/** How often the audio is looked at while waiting to restart after the page came back, in ms. */
-const POLL_MS = 250;
 
 /** A restart that happened, for the audio details in Settings. */
 export interface RestartRecord {
@@ -145,10 +141,8 @@ export interface DelayReport {
   baseline: number | null;
   /** How fast the audio clock ran against the page's clock over the last check: 1 when sound flows. */
   clockRate: number | null;
-  /** A restart waiting for the next touch, or null. */
+  /** A restart waiting for the next tap, or null. */
   pending: DelayRestart | null;
-  /** Waiting for the audio to run a moment after the page came back, to restart it (iPad, iPhone). */
-  waking: boolean;
   /** Whether it restarts by itself (Keep the sound in time). */
   auto: boolean;
   /** The latest restarts, newest first. */
@@ -190,49 +184,30 @@ export class OutputDelay {
   private readonly restarts: RestartRecord[] = [];
   /** When the page was hidden, by the page clock in ms, or null while shown. */
   private hiddenAt: number | null = null;
-  /** After the page came back: how long the audio has run since, in ms, or null when not waiting to restart. */
-  private settled: number | null = null;
-  private settleTimer = 0;
 
   /**
    * Starts watching host's audio. canRestart says whether the audio may be restarted now (sound on,
-   * nothing recording); wakeRestart, whether to restart once the audio runs again after the page was away (iPad, iPhone).
+   * nothing recording); wakeRestart, whether to restart at the first tap after the app opens and after
+   * it was away (iPad, iPhone).
    */
   constructor(private readonly host: DelayHost, private readonly canRestart: () => boolean, wakeRestart = false) {
     window.setInterval(() => this.check(), CHECK_MS);
-    if (wakeRestart) document.addEventListener('visibilitychange', () => this.visibility(document.visibilityState, performance.now()));
+    if (!wakeRestart) return;
+    this.wake();
+    document.addEventListener('visibilitychange', () => this.visibility(document.visibilityState, performance.now()));
   }
 
-  /**
-   * The page was hidden or shown at now (ms). Back after a while, it waits for the audio to have run
-   * SETTLE_MS (iOS may start it only at the first touch), then restarts it by itself, as the Restart
-   * audio now button does: a restart at once, or at the touch, would come before iOS has made the delay.
-   */
+  /** The page was hidden or shown at now (ms): back after a while, restart at the next tap. */
   visibility(state: DocumentVisibilityState, now: number) {
     if (state === 'hidden') { if (this.hiddenAt === null) this.hiddenAt = now; return; }
     const away = this.hiddenAt === null ? 0 : (now - this.hiddenAt) / 1000;
     this.hiddenAt = null;
-    if (away <= AWAY || !this.auto) return;
-    this.settled = 0;
-    if (!this.settleTimer) this.settleTimer = window.setInterval(() => this.settle(), POLL_MS);
+    if (away > AWAY) this.wake();
   }
 
-  /** While waiting after the page came back: counts how long the audio has run, and restarts it once settled. */
-  private settle() {
-    if (this.settled === null || !this.auto) { this.stopSettling(); return; }
-    const running = this.host.ctx.state === 'running' && document.visibilityState === 'visible';
-    this.settled = running ? this.settled + POLL_MS : 0;
-    if (this.settled < SETTLE_MS) return;
-    this.stopSettling();
-    if (!this.canRestart()) return; // sound off or recording: leave it
-    const due: DelayRestart = { reason: 'wake', delay: null };
-    void this.renew(due).then(() => this.listeners.forEach(l => l(due)));
-  }
-
-  private stopSettling() {
-    this.settled = null;
-    clearInterval(this.settleTimer);
-    this.settleTimer = 0;
+  /** Asks for a restart at the next tap because the app opened or came back (a lag found waits too). */
+  private wake() {
+    if (this.auto && !this.pending) this.pending = { reason: 'wake', delay: null };
   }
 
   /** Calls cb after each automatic restart. Returns a function that stops listening. */
@@ -259,7 +234,7 @@ export class OutputDelay {
       state: ctx.state, sampleRate: ctx.sampleRate,
       baseLatency: num(ctx.baseLatency), outputLatency: num(ctx.outputLatency),
       ...this.last, baseline: this.watch.baseline,
-      pending: this.pending, waking: this.settled !== null, auto: this.auto, restarts: [...this.restarts],
+      pending: this.pending, auto: this.auto, restarts: [...this.restarts],
     };
   }
 
