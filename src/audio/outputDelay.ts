@@ -161,18 +161,19 @@ export interface DelayHost {
 }
 
 /**
- * Watches the live output's delay and restarts the audio when it has grown. An automatic restart waits
- * for the next touch, click or key (see atGesture): browsers only let new audio start from one, and
- * the delay only matters while someone is playing.
+ * Watches the live output's delay and tells listeners (onLag) when it has grown; the restart is then
+ * left to the player. On an iPad or iPhone it restarts the audio after the app opens or comes back,
+ * at the next touch, click or key (see atGesture): browsers only let new audio start from one.
  */
 export class OutputDelay {
-  /** Whether it restarts the output by itself; when false it only measures. */
+  /** Whether it restarts the output by itself and warns of lag; when false it only measures. */
   auto = true;
-  /** A lag found and waiting for the next gesture to restart, with its delay. */
+  /** A restart waiting for the next gesture. */
   private pending: DelayRestart | null = null;
   private readonly watch = new DelayWatch();
   private readonly drift = new ClockDrift();
   private readonly listeners = new Set<(r: DelayRestart) => void>();
+  private readonly lagListeners = new Set<(delay: number) => void>();
   private busy = false;
   /** Whether the audio was running and the page shown at the last check. */
   private flowing = false;
@@ -205,7 +206,7 @@ export class OutputDelay {
     if (away > AWAY) this.wake();
   }
 
-  /** Asks for a restart at the next tap because the app opened or came back (a lag found waits too). */
+  /** Asks for a restart at the next tap because the app opened or came back. */
   private wake() {
     if (this.auto && !this.pending) this.pending = { reason: 'wake', delay: null };
   }
@@ -214,6 +215,12 @@ export class OutputDelay {
   onRestart(cb: (r: DelayRestart) => void) {
     this.listeners.add(cb);
     return () => { this.listeners.delete(cb); };
+  }
+
+  /** Calls cb with the delay, in seconds, when the sound has clearly fallen behind. Returns a function that stops listening. */
+  onLag(cb: (delay: number) => void) {
+    this.lagListeners.add(cb);
+    return () => { this.lagListeners.delete(cb); };
   }
 
   /** Restarts the audio now on a fresh context: the sound stops for a moment, everything else carries on. */
@@ -275,7 +282,8 @@ export class OutputDelay {
       told, drift, method: speakers ? 'speakers' : 'clocks', current: delay,
       clockRate: was && wall > was.wall ? (audio - was.audio) / (wall - was.wall) : null,
     };
-    if (this.watch.read(delay) === 'restart' && this.auto) this.pending = { reason: 'lag', delay };
+    // Only a warning: restarting by itself on a lag got in the way of starting up, so that is left to the player
+    if (this.watch.read(delay) === 'restart' && this.auto) this.lagListeners.forEach(l => l(delay));
   }
 }
 

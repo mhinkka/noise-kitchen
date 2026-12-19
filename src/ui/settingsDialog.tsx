@@ -85,7 +85,7 @@ export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void
           <Toggle label="Show the CPU meter" value={s.showCpu} onChange={v => setSettings({ showCpu: v })}
             help="How much of the computer's audio budget the rack uses, in the toolbar. Hidden, it also stops measuring." />
           <Toggle label="Keep the sound in time" value={s.steadyAudio} onChange={v => setSettings({ steadyAudio: v })}
-            help="Some tablets let the sound fall behind the keys. When the delay has clearly grown, the audio is started afresh at your next touch, with a moment's silence, to bring it back in time. On an iPad or iPhone it is also started afresh at your first tap after the app opens, or after you lock it or switch apps." />
+            help="Some tablets let the sound fall behind the keys. When the delay has clearly grown, a message says so; if it stays behind, press Restart audio now below. On an iPad or iPhone it is also started afresh at your first tap after the app opens, or after you lock it or switch apps." />
           {delay && <RestartAudio delay={delay} />}
           {delay && <AudioDetails delay={delay} />}
           <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
