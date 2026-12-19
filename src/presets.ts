@@ -492,6 +492,34 @@ export const PRESETS: Preset[] = [
        vca.out>dly.in dly.out>out.l vca.out>scope.ch1 fenv.env>scope.ch2`),
   },
   {
+    name: 'Taking turns', category: 'Leads',
+    desc: 'SWITCH in Toggle mode swaps between two sounds on every key you press: KEYS Gate goes into SWITCH Sel, so the first note plays VCO 1’s saw (side A), the next VCO 2’s square an octave up (side B), and so on. Both VCOs follow KEYS V/Oct, and the chosen one goes on through the filter and delay. Play a melody, then press the A/B button to change which sound starts, or switch Toggle off: then B plays only while a key is held.',
+    patch: build(
+      [KEYS, ['vco1', 'vco', { freq: 0, fine: 0.05 }], ['vco2', 'vco', { freq: 12, pw: 0.3 }],
+        ['switch', 'switch', { tgl: 1 }],
+        ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.004, d: 0.35, s: 0.5, r: 0.3 }], ['vca', 'vca', { level: 0.75 }],
+        ['dly', 'delay', { time: 0.3, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct keys.gate>switch.sel keys.gate>env.gate
+       vco1.saw>switch.a vco2.sqr>switch.b switch.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
+       vca.out>dly.in dly.out>out.l vco1.saw>scope.ch1 switch.out>scope.ch2`),
+  },
+  {
+    name: 'Switched arpeggio', category: 'Sequences & arpeggios',
+    desc: 'SEQ-SW plays a chord one note at a time: four VCOs hold C, E♭, G and B♭, and every beat of CLOCK moves the switch on to the next one, so Out walks up the chord. The same beat goes into SEQ-SW In, and the other half sends it to Out 1–4 in step: Out 1 kicks on the first note, Out 3 claps the snare on the third. Press Run on CLOCK, then turn Random on for a melody that never repeats, or Steps down to 3 for a waltz.',
+    patch: build(
+      [['clock', 'clock', { bpm: 112 }], ['seqsw', 'seqsw'],
+        ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -9 }], ['vco3', 'vco', { freq: -5 }], ['vco4', 'vco', { freq: -2 }],
+        ['vcf', 'vcf', { cutoff: 700, res: 0.4, cv: 0.45 }], ['env', 'adsr', { a: 0.003, d: 0.22, s: 0.3, r: 0.15 }], ['vca', 'vca', { level: 0.6 }],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['mix', 'mix', { l1: 0.7, l2: 0.8, l3: 0.5, l4: 0, master: 0.8 }],
+        ['dly', 'delay', { time: 0.4, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+      `clock.x2>seqsw.clk clock.reset>seqsw.reset clock.x2>env.gate clock.x2>seqsw.in
+       vco1.saw>seqsw.i1 vco2.saw>seqsw.i2 vco3.saw>seqsw.i3 vco4.saw>seqsw.i4
+       seqsw.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in
+       seqsw.o1>kick.trig seqsw.o3>snare.trig dly.out>mix.i1 kick.out>mix.i2 snare.out>mix.i3 mix.out>out.l
+       seqsw.out>scope.ch1 seqsw.o1>scope.ch2`),
+  },
+  {
     name: 'Changes every bar', category: 'Generative',
     desc: 'A slower division of the clock changes the music once a bar: CLOCK ×4 steps a SEQ-3x8 bass riff, while ÷4 (once every four beats) makes S&H pick a new random voltage. ATTEN shrinks it, a MIX adds it to the riff, and QUANT keeps the result in C minor, so the riff moves to a new place in the scale every bar. Press Run on CLOCK.',
     patch: build(

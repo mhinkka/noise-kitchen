@@ -6,9 +6,9 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 
 ## Features
 
-- **46 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **48 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar.
-- **98 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **100 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
@@ -107,6 +107,8 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Open a sub-patch | Double-click its name, or its “modules inside” button; Esc steps back out | Tap its “modules inside” button |
 | Ungroup a sub-patch | Ctrl+Shift+G, or the module menu | Module menu |
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
+| Keep a module at the top of + Add module | Point at it in the menu and click its ☆; your favourites and the modules you added last are listed first | Tap its ☆ |
+| Move a dialog | Drag its title bar | Drag its title bar with a finger |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
@@ -140,7 +142,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
-| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
+| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **SWITCH** A/B switch · **SEQ-SW** sequential switch · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain |
 | Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **PLATE** plate reverb |

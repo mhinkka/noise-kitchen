@@ -11,6 +11,7 @@ import { DropMenu, type MenuEntry, type MenuItem, type MenuSearch } from './drop
 import { readLibrary } from './library';
 import { readInstalled } from './subLibraries';
 import { freshSub, readSubs } from './subLibrary';
+import { noteAdded, readShortlists, toggleFavouriteType } from './moduleFavouriteStore';
 
 /** The Instrument menu's quick actions. */
 export type MenuAction = 'save' | 'manage' | 'share' | 'export' | 'new' | 'clear';
@@ -114,11 +115,14 @@ export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
   onAddSub(m: ModuleState): void;
   inRack(): ReadonlyMap<ModType, number>;
 }) {
-  const item = (counts: ReadonlyMap<ModType, number>) => (t: ModType): MenuItem => {
-    const d = getDef(t), n = counts.get(t) ?? 0;
+  const add = (t: ModType) => { noteAdded(t); onAdd(t); };
+  /** A module's entry; prefix keeps the keys of its copies under Favourites and Recently added apart. */
+  const item = (counts: ReadonlyMap<ModType, number>, prefix = '') => (t: ModType): MenuItem => {
+    const d = getDef(t), n = counts.get(t) ?? 0, fav = readShortlists().favourites.includes(t);
     return {
-      key: t, label: modLabel(t), color: d.color, onSelect: () => onAdd(t),
+      key: prefix + t, label: modLabel(t), color: d.color, onSelect: () => add(t),
       badge: n ? `×${n}` : undefined,
+      star: { on: fav, label: fav ? `Remove ${d.name} from favourites` : `Add ${d.name} to favourites`, toggle: () => toggleFavouriteType(t) },
       title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
     };
   };
@@ -148,8 +152,16 @@ export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
     key: 'libraries', label: 'Libraries…', onSelect: onLibraries, sep: true,
     title: 'Install a library of sub-patches or of modules written as code, or make a file of your sub-patches to share.',
   };
-  // Family by family under headings; search results keep their headings too, best match first
-  const all = () => [...withHeadings(allTypes(), item(inRack())), ...subs(), manage];
+  /** Favourites, then recent additions that are not favourites, each under a heading, before the families. */
+  const shortlists = (counts: ReadonlyMap<ModType, number>): MenuEntry[] => {
+    const { favourites, recent } = readShortlists(), others = recent.filter(t => !favourites.includes(t));
+    return [
+      ...(favourites.length ? [{ kind: 'head' as const, key: 'fav', label: 'Favourites' }, ...favourites.map(item(counts, 'fav:'))] : []),
+      ...(others.length ? [{ kind: 'head' as const, key: 'rec', label: 'Recently added' }, ...others.map(item(counts, 'rec:'))] : []),
+    ];
+  };
+  // Favourites and recent ones first; then family by family under headings; search results keep their headings too, best match first
+  const all = () => { const counts = inRack(); return [...shortlists(counts), ...withHeadings(allTypes(), item(counts)), ...subs(), manage]; };
   const search = moduleSearch(() => item(inRack()), subs);
   return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module"
     entries={all} search={search} />;

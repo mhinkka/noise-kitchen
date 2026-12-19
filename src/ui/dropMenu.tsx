@@ -26,8 +26,13 @@ export interface MenuItem {
   sep?: boolean;
   /** Draws a bar of this colour before the label: a module's family colour. */
   color?: string;
+  /** A star button at the right edge, for marking the entry a favourite without closing the menu. */
+  star?: MenuStar;
   onSelect(): void;
 }
+
+/** A menu entry's star: whether it is on, and what pressing it does. The menu is rebuilt afterwards. */
+export interface MenuStar { on: boolean; label: string; toggle(): void }
 
 /** An entry that opens a sub-menu of items or further sub-menus. */
 export interface MenuSub {
@@ -186,9 +191,13 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
       {narrow && isOpen(depth, e.key) && subList(e, depth)}
     </li>
   ) : (
-    <li key={e.key} role="none" className={e.sep ? 'pm-sep' : undefined}
+    <li key={e.key} role="none" className={(e.sep ? 'pm-sep' : '') + (e.star ? ' pm-starred' : '') || undefined}
       onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
       {item(e)}
+      {e.star && (
+        <button className={'pm-star' + (e.star.on ? ' on' : '')} aria-pressed={e.star.on} aria-label={e.star.label} title={e.star.label}
+          onClick={() => { e.star!.toggle(); setList(entries()); }}>{e.star.on ? '★' : '☆'}</button>
+      )}
     </li>
   ));
 
