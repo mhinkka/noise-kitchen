@@ -1,6 +1,6 @@
 // The output-delay watch: when the sound has fallen behind for good, and when it has not.
 import { describe, expect, it } from 'vitest';
-import { DelayWatch } from '../../src/audio/outputDelay';
+import { ClockDrift, DelayWatch } from '../../src/audio/outputDelay';
 
 /** Feeds readings (seconds) to a new watch and returns its verdicts. */
 const run = (readings: number[], w = new DelayWatch()) => readings.map(r => w.read(r));
@@ -36,5 +36,33 @@ describe('DelayWatch', () => {
     expect(w.baseline).toBeNull();
     expect(run([0.3, 0.3, ...Array(20).fill(0.3)], w)).not.toContain('restart');
     expect(w.baseline).toBe(0.3);
+  });
+});
+
+describe('ClockDrift', () => {
+  it('reads 0 while the audio clock keeps pace with the page clock', () => {
+    const d = new ClockDrift();
+    expect(d.read(100, 5)).toBe(0);
+    expect(d.read(160, 65)).toBeCloseTo(0, 9);
+  });
+
+  it('reads the sound dropped and started later: the audio clock falls behind', () => {
+    const d = new ClockDrift();
+    d.read(100, 5);
+    expect(d.read(200, 104.5)).toBeCloseTo(0.5, 9);
+  });
+
+  it('reads sound piling up for the speakers: the audio clock runs ahead', () => {
+    const d = new ClockDrift();
+    d.read(100, 5);
+    expect(d.read(200, 105.3)).toBeCloseTo(0.3, 9);
+  });
+
+  it('starts from the clocks as they are after forget()', () => {
+    const d = new ClockDrift();
+    d.read(100, 5);
+    d.forget();
+    expect(d.read(300, 50)).toBe(0);
+    expect(d.read(310, 60)).toBeCloseTo(0, 9);
   });
 });

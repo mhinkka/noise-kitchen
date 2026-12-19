@@ -27,14 +27,22 @@ interface Link {
 
 /** The audio engine. sync() makes the running audio graph match a patch. */
 export class Engine implements AudioHost {
-  /** The browser audio context: live, or offline when rendering to a file. */
-  readonly ctx: BaseAudioContext;
+  /** The browser audio context: live, or offline when rendering to a file. A restart replaces a live one (see renew). */
+  get ctx(): BaseAudioContext { return this.context; }
+  private context!: BaseAudioContext;
   /** Work modules are still doing before they sound (see track). */
   private readonly pending = new Set<Promise<unknown>>();
   /** The master limiter; AUDIO modules connect here. */
-  readonly speakers: AudioNode;
+  get speakers(): AudioNode { return this.limiter; }
+  private limiter!: AudioNode;
   /** Silent destination for analysers. */
-  readonly silentSink: AudioNode;
+  get silentSink(): AudioNode { return this.sink; }
+  private sink!: AudioNode;
+  /** The patch last synced, to build again on a fresh context. */
+  private patch: Patch = { modules: [], cables: [] };
+  /** Who is told when audio starts or stops (see subscribe); they keep listening across restarts. */
+  private readonly stateListeners = new Set<() => void>();
+  private readonly stateChanged = () => this.stateListeners.forEach(cb => cb());
   private readonly mods = new Map<string, AudioModule>();
   private readonly cables = new Map<string, Cable>();
   /**
@@ -56,16 +64,56 @@ export class Engine implements AudioHost {
    * offline context instead, it renders into that, and its owner calls tick() as rendering goes on.
    */
   constructor(offline?: OfflineAudioContext) {
-    const ctx = (this.ctx = offline ?? new AudioContext({ latencyHint: 'interactive' }));
-    const lim = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
-    lim.connect(ctx.destination);
-    this.speakers = lim;
-    const sink = new GainNode(ctx, { gain: 0 });
-    sink.connect(ctx.destination);
-    this.silentSink = sink;
+    this.useContext(offline ?? Engine.liveContext());
     if (offline) return;
     window.setInterval(() => { if (this.ctx.state === 'running') this.tick(); }, TICK_MS);
-    this.outputDelay = new OutputDelay(ctx as AudioContext, () => !this.off);
+    // Restarting is left alone while sound is off or a module is busy, such as AUDIO recording
+    const host = { get: () => this.ctx as AudioContext, renew: () => this.renew() };
+    this.outputDelay = new OutputDelay({ get ctx() { return host.get(); }, renew: host.renew },
+      () => !this.off && ![...this.mods.values()].some(m => m.busy()));
+  }
+
+  /** A new live audio context, tuned for playing in time. */
+  private static liveContext() { return new AudioContext({ latencyHint: 'interactive' }); }
+
+  /** Makes ctx the engine's context: builds the output chain on it and forwards its state changes. */
+  private useContext(ctx: BaseAudioContext) {
+    this.context = ctx;
+    const lim = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
+    lim.connect(ctx.destination);
+    this.limiter = lim;
+    const sink = new GainNode(ctx, { gain: 0 });
+    sink.connect(ctx.destination);
+    this.sink = sink;
+    ctx.addEventListener('statechange', this.stateChanged);
+  }
+
+  /**
+   * Builds the whole rack again on a fresh live audio context and closes the old one. This is the
+   * one sure way to drop a delay that has built up between the sound and the speakers, and any sound
+   * still queued for them. Called from a touch, click or key, the new context starts at once; otherwise
+   * it starts at the next one. Knobs, cables and code carry over; what was sounding starts afresh.
+   */
+  async renew() {
+    if (!(this.ctx instanceof AudioContext)) return;
+    const old = this.ctx, patch = this.patch;
+    this.sync({ modules: [], cables: [] });
+    old.removeEventListener('statechange', this.stateChanged);
+    this.useContext(Engine.liveContext());
+    this.sync(patch);
+    if (this.off) void (this.ctx as AudioContext).suspend().catch(() => {});
+    else this.resume();
+    this.stateChanged();
+    await old.close().catch(() => {});
+  }
+
+  /**
+   * To be called on every touch, click or key on the page: starts audio the browser holds until one,
+   * and carries out a restart the output delay watch has asked for, while it may start new audio.
+   */
+  gesture() {
+    this.outputDelay?.atGesture();
+    this.resume();
   }
 
   /** How often the module clock runs, in seconds: an offline render pauses this often to call tick(). */
@@ -90,8 +138,8 @@ export class Engine implements AudioHost {
 
   /** Calls cb whenever audio starts or stops. Returns a function that stops listening. */
   readonly subscribe = (cb: () => void) => {
-    this.ctx.addEventListener('statechange', cb);
-    return () => this.ctx.removeEventListener('statechange', cb);
+    this.stateListeners.add(cb);
+    return () => { this.stateListeners.delete(cb); };
   };
 
   /** Whether audio is running (not suspended by the browser). */
@@ -119,6 +167,7 @@ export class Engine implements AudioHost {
 
   /** Adds, removes, updates and re-cables audio modules so they match the patch. */
   sync(p: Patch) {
+    this.patch = p;
     const ids = new Set(p.modules.map(m => m.id));
     const want = new Map(p.cables.map(c => [c.id, c]));
     this.layout = polyLayout(p);

@@ -33,19 +33,12 @@ function Toggle({ label, help, value, onChange }: { label: string; help: string;
   );
 }
 
-/** The sound's delay to the speakers, read every second, and a button that restarts the audio output. */
-function DelayReadout({ delay }: { delay: OutputDelay }) {
-  const [now, setNow] = useState({ current: delay.current, baseline: delay.baseline });
+/** A button that starts the audio afresh, for sound that is late or still playing after it was stopped. */
+function RestartAudio({ delay }: { delay: OutputDelay }) {
   const [restarting, setRestarting] = useState(false);
-  useEffect(() => {
-    const t = window.setInterval(() => setNow({ current: delay.current, baseline: delay.baseline }), 1000);
-    return () => clearInterval(t);
-  }, [delay]);
-  const ms = (s: number | null) => (s === null ? '–' : `${Math.round(s * 1000)} ms`);
   return (
     <p className="set-delay">
-      <span>Delay to the speakers now: <b>{now.current === null ? 'not reported by this browser' : ms(now.current)}</b>
-        {now.baseline !== null && <> (best since the audio started: {ms(now.baseline)})</>}</span>
+      <span>Sound late, or still playing after you stopped it? Start the audio afresh.</span>
       <button disabled={restarting} onClick={() => { setRestarting(true); void delay.restart().finally(() => setRestarting(false)); }}>
         {restarting ? 'Restarting…' : 'Restart audio now'}
       </button>
@@ -55,7 +48,7 @@ function DelayReadout({ delay }: { delay: OutputDelay }) {
 
 /**
  * The Settings dialog, with About behind a button in its header. delay: the engine's output delay watch,
- * for its reading and restart button; sampleRate: the engine's, for About.
+ * for its restart button; sampleRate: the engine's, for About.
  */
 export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void; delay?: OutputDelay | null; sampleRate?: number }) {
   const s = useSettings();
@@ -85,8 +78,8 @@ export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void
           <Toggle label="Show the CPU meter" value={s.showCpu} onChange={v => setSettings({ showCpu: v })}
             help="How much of the computer's audio budget the rack uses, in the toolbar. Hidden, it also stops measuring." />
           <Toggle label="Keep the sound in time" value={s.steadyAudio} onChange={v => setSettings({ steadyAudio: v })}
-            help="Some tablets let the sound fall further and further behind the keys the longer the page is open. When the delay has clearly grown, the audio output is restarted, with a moment's silence, to bring it back in time." />
-          {delay && <DelayReadout delay={delay} />}
+            help="Some tablets, iPads especially after being locked, let the sound fall behind the keys. When the delay has clearly grown, or when the page comes back after being away, the audio is started afresh at your next touch, with a moment's silence, to bring it back in time." />
+          {delay && <RestartAudio delay={delay} />}
           <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
             help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />
           <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}

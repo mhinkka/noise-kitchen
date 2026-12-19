@@ -74,6 +74,9 @@ export class AudioOutAudio extends AudioModule {
   }
 
   /** Seconds recorded so far, −1 while not recording, or −2 while waiting for the first sound. */
+  /** Recording: a restart of the audio would cut the recording short. */
+  busy() { return this.recorder !== null; }
+
   recordedSeconds() { return !this.recorder ? -1 : this.recorder.isWaiting() ? -2 : this.recorder.seconds(); }
 
   /** Drops a recording still running, along with every node. */

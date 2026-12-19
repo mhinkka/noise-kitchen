@@ -333,10 +333,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     };
   }, [touchDrag]);
   useEffect(() => {
-    const wake = () => engine.resume();
-    addEventListener('pointerdown', wake, true);
-    addEventListener('keydown', wake, true);
-    return () => { removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
+    // Every touch, click or key: audio may start only from one (iPad counts the end of a touch)
+    const wake = () => engine.gesture();
+    const kinds = ['pointerdown', 'pointerup', 'keydown'] as const;
+    kinds.forEach(k => addEventListener(k, wake, true));
+    return () => kinds.forEach(k => removeEventListener(k, wake, true));
   }, [engine]);
 
   const flash = useCallback((t: string) => {
@@ -346,8 +347,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   }, []);
 
   // Say so when the audio output was restarted because the sound was lagging (see audio/outputDelay.ts)
-  useEffect(() => engine.outputDelay?.onRestart(r =>
-    flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio output was restarted.`)), [engine, flash]);
+  // (A restart after the page woke up happens quietly: nothing had been heard late yet.)
+  useEffect(() => engine.outputDelay?.onRestart(r => {
+    if (r.reason === 'lag') flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio was restarted.`);
+  }), [engine, flash]);
 
   /** Module libraries were installed or removed: check the rack's module types again (not undoable), and say msg. */
   const libraryChanged = useCallback((msg: string) => {

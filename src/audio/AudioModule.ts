@@ -177,6 +177,12 @@ export abstract class AudioModule {
   /** The audio context. */
   protected get ctx() { return this.host.ctx; }
 
+  /**
+   * Whether the module is in the middle of something a restart of the audio would lose, such as a
+   * recording. The engine does not restart the audio by itself while any module is busy.
+   */
+  busy() { return false; }
+
   /** Registers a node so destroy() cleans it up, starting source nodes unless start is false. Returns the node. */
   protected own<T extends AudioNode>(node: T, start = true): T {
     this.nodes.push(node);

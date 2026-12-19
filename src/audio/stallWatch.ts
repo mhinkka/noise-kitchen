@@ -7,13 +7,16 @@ const CHECK_MS = 1000;
 /** Readings in a row without the clock moving before the audio counts as stalled. */
 const STRIKES = 3;
 
-/** Watches ctx's clock; calls onStall once each time it stops moving while the context is running and the page is shown. */
+/**
+ * Watches the audio clock; calls onStall once each time it stops moving while the audio is running and
+ * the page is shown. clock gives the audio context now, which a restart of the audio may replace.
+ */
 export class StallWatch {
   private last = -1;
   private still = 0;
   private readonly timer: ReturnType<typeof setInterval>;
 
-  constructor(private readonly ctx: BaseAudioContext, private readonly onStall: () => void) {
+  constructor(private readonly clock: () => BaseAudioContext, private readonly onStall: () => void) {
     this.timer = setInterval(() => this.check(), CHECK_MS);
   }
 
@@ -21,8 +24,8 @@ export class StallWatch {
   stop() { clearInterval(this.timer); }
 
   private check() {
-    const t = this.ctx.currentTime;
-    const running = (this.ctx as AudioContext).state === 'running' && document.visibilityState === 'visible';
+    const ctx = this.clock(), t = ctx.currentTime;
+    const running = (ctx as AudioContext).state === 'running' && document.visibilityState === 'visible';
     if (!running || t !== this.last) { this.last = t; this.still = 0; return; }
     if (++this.still === STRIKES) this.onStall();
   }

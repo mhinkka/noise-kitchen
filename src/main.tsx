@@ -51,7 +51,7 @@ function start(data: { patch?: unknown } = {}) {
   const steady = () => { if (engine.outputDelay) engine.outputDelay.auto = getSettings().steadyAudio; };
   steady();
   subscribeSettings(steady);
-  new StallWatch(engine.ctx, onStall);
+  new StallWatch(() => engine.ctx, onStall);
   createRoot(document.getElementById('root')!).render(<App engine={engine} initial={initial} onChange={onChange} />);
 }
 

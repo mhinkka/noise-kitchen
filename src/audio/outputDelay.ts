@@ -1,10 +1,20 @@
 // Keeping the sound in time with the hands. The browser plays audio through an output buffer between
-// the audio being computed and it reaching the speakers. On some tablets that buffer grows while the
-// page stays open (each time the device falls behind, the browser adds room so it will not happen
-// again, and never gives it back), so after a while keys and knobs are heard late, though scopes, which
-// read the sound as it is computed, still react at once. This watches the delay between what is
-// computed and what is heard, and restarts the output when it has grown well beyond where it started:
-// a short gap in the sound, after which the browser starts again with a small buffer.
+// the audio being computed and it reaching the speakers. On some tablets the delay there grows while
+// the page stays open, so after a while keys and knobs are heard late, though scopes, which read the
+// sound as it is computed, still react at once. This watches that delay and, when it has grown well
+// beyond where it started, builds the audio again on a fresh audio context: a short gap in the sound,
+// after which the browser starts again with a small buffer. (Suspending and resuming the context is
+// not enough: on an iPad the delay survives it.)
+//
+// Some browsers say how late the speakers are (getOutputTimestamp). Safari on iPad does not: its
+// answer is 0. There the delay is read from the clocks instead: the audio clock should advance exactly
+// as fast as the page's clock, and when audio piles up for the speakers, or the output drops sound and
+// starts again later, the two drift apart by the delay that was added.
+//
+// On an iPad the delay typically appears after the device was locked: the audio is interrupted, and
+// when the page comes back its output can be far behind from then on. So after an interruption, or
+// after the page was hidden for a while in a browser that does not report the speakers' delay, the
+// audio is built afresh at the first touch, before anything is played late.
 
 /** How often the delay is read, in ms. */
 const CHECK_MS = 2000;
@@ -66,28 +76,75 @@ export function outputDelayOf(ctx: AudioContext): number | null {
   return reported > 0 ? reported : null;
 }
 
-/** A restart of the output: how long the delay was before it. */
-export interface DelayRestart { delay: number }
+/** Hidden for longer than this, in seconds, the page renews its audio when it comes back (unless the browser reports the delay). */
+const LONG_AWAY = 10;
 
-/** Watches a live audio context's output delay and restarts the output when it has grown. */
+/** Below this, a timestamp-based reading means the browser is not really telling (Safari's 0), in seconds. */
+const TOLD = 0.002;
+
+/**
+ * The delay added since a starting point, read from two clocks: the page's (wall, seconds) and the
+ * audio context's. They advance together while sound flows to the speakers on time; the amount they
+ * have drifted apart, either way, is how much later the sound is heard now than at the start.
+ */
+export class ClockDrift {
+  private base: number | null = null;
+
+  /** Takes the clocks as they are now as the starting point. */
+  rebase(wall: number, audio: number) { this.base = wall - audio; }
+
+  /** Forgets the starting point: the next reading sets a new one. */
+  forget() { this.base = null; }
+
+  /** The delay added since the starting point, in seconds; the first reading after forget() sets it and gives 0. */
+  read(wall: number, audio: number): number {
+    if (this.base === null) { this.rebase(wall, audio); return 0; }
+    return Math.abs(wall - audio - this.base);
+  }
+}
+
+/**
+ * An automatic restart: because the sound lagged (with how long the delay was), or because the page
+ * came back after the audio was interrupted or the page hidden for a while.
+ */
+export interface DelayRestart { reason: 'lag' | 'wake'; delay: number }
+
+/** What the watch needs of the audio engine: its current context, and a way to build the audio again. */
+export interface DelayHost {
+  /** The live audio context now; a restart replaces it. */
+  readonly ctx: AudioContext;
+  /** Builds the audio again on a fresh audio context. */
+  renew(): Promise<void>;
+}
+
+/**
+ * Watches the live output's delay and restarts the audio when it has grown. An automatic restart waits
+ * for the next touch, click or key (see atGesture): browsers only let new audio start from one, and
+ * the delay only matters while someone is playing.
+ */
 export class OutputDelay {
   /** Whether it restarts the output by itself; when false it only measures. */
   auto = true;
-  /** The latest reading, in seconds, or null if the browser cannot tell. */
-  current: number | null = null;
+  /** A lag found and waiting for the next gesture to restart, with its delay. */
+  private pending: DelayRestart | null = null;
   private readonly watch = new DelayWatch();
+  private readonly drift = new ClockDrift();
   private readonly listeners = new Set<(r: DelayRestart) => void>();
   private busy = false;
+  /** Whether the audio was running and the page shown at the last check. */
+  private flowing = false;
+  /** Whether the browser has reported the speakers' delay (then there is no need to renew after a pause). */
+  private reports = false;
+  /** Whether the audio was interrupted by the system (Safari's "interrupted" state) since it last flowed. */
+  private interrupted = false;
+  /** When the page was hidden, by the page clock in ms, or null while shown. */
+  private hiddenAt: number | null = null;
 
-  /** Starts watching ctx. canRestart says whether the output may be restarted now (audio on, page visible). */
-  constructor(private readonly ctx: AudioContext, private readonly canRestart: () => boolean) {
+  /** Starts watching host's audio. canRestart says whether the audio may be restarted now (sound on, nothing recording). */
+  constructor(private readonly host: DelayHost, private readonly canRestart: () => boolean) {
     window.setInterval(() => this.check(), CHECK_MS);
-    // A suspended or hidden page starts its output again from scratch: learn the delay anew
-    ctx.addEventListener('statechange', () => { if (ctx.state === 'running') this.watch.restarted(); });
+    document.addEventListener('visibilitychange', () => this.visibility());
   }
-
-  /** The best delay seen since the output last started, in seconds, or null. */
-  get baseline() { return this.watch.baseline; }
 
   /** Calls cb after each automatic restart. Returns a function that stops listening. */
   onRestart(cb: (r: DelayRestart) => void) {
@@ -95,26 +152,60 @@ export class OutputDelay {
     return () => { this.listeners.delete(cb); };
   }
 
-  /**
-   * Restarts the output now: suspends the audio context and resumes it, which makes the browser open
-   * its output afresh. The sound stops for a moment; everything else carries on where it was.
-   */
+  /** Restarts the audio now on a fresh context: the sound stops for a moment, everything else carries on. */
   async restart() {
-    if (this.busy || this.ctx.state !== 'running') return;
+    if (this.busy) return;
     this.busy = true;
-    try {
-      await this.ctx.suspend();
-      await this.ctx.resume();
-    } catch { /* the browser refused: try again next time */ }
+    this.pending = null;
+    try { await this.host.renew(); } catch { /* the browser refused: try again next time */ }
     this.busy = false;
+    this.started();
+  }
+
+  /** To be called on every touch, click or key: carries out a restart found to be needed. */
+  atGesture() {
+    const due = this.pending;
+    if (!due || !this.canRestart()) return;
+    void this.restart().then(() => this.listeners.forEach(l => l(due)));
+  }
+
+  /** The output starts afresh (a restart, a resume, the page shown again): learn its delay anew. */
+  private started() {
     this.watch.restarted();
+    this.drift.forget();
+  }
+
+  /** The page was hidden or shown: after a long absence, renew at the next touch where the delay cannot be read. */
+  private visibility() {
+    if (document.visibilityState === 'hidden') { if (this.hiddenAt === null) this.hiddenAt = performance.now(); return; }
+    const away = this.hiddenAt === null ? 0 : (performance.now() - this.hiddenAt) / 1000;
+    this.hiddenAt = null;
+    if (away > LONG_AWAY && !this.reports) this.wake();
+  }
+
+  /** Asks for a restart at the next touch because the output may have come back late. */
+  private wake() {
+    if (this.auto && !this.pending) this.pending = { reason: 'wake', delay: 0 };
   }
 
   private check() {
-    if (this.busy || this.ctx.state !== 'running' || document.visibilityState !== 'visible') return;
-    const delay = outputDelayOf(this.ctx);
-    this.current = delay;
-    if (delay === null || this.watch.read(delay) !== 'restart' || !this.auto || !this.canRestart()) return;
-    void this.restart().then(() => this.listeners.forEach(l => l({ delay })));
+    const ctx = this.host.ctx;
+    // Safari's own state for audio taken away by the system, such as when the device is locked
+    if ((ctx.state as string) === 'interrupted') this.interrupted = true;
+    const flowing = !this.busy && ctx.state === 'running' && document.visibilityState === 'visible';
+    if (flowing && !this.flowing) {
+      this.started();
+      if (this.interrupted) this.wake();
+      this.interrupted = false;
+    }
+    this.flowing = flowing;
+    if (!flowing) return;
+    const told = outputDelayOf(ctx);
+    const speakers = told !== null && told > TOLD;
+    if (speakers) this.reports = true;
+    const delay = speakers ? told : this.drift.read(performance.now() / 1000, ctx.currentTime);
+    if (this.watch.read(delay) === 'restart' && this.auto) this.pending = { reason: 'lag', delay };
   }
 }
+
+
