@@ -6,6 +6,8 @@ import type { AudioHost, AudioModule } from './AudioModule';
 import { PolyModule } from './PolyModule';
 import { OutputDelay } from './outputDelay';
 
+/** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
+const RENEW_PAUSE_MS = 300;
 /** How often modules get a tick() for scheduling ahead, in milliseconds. */
 const TICK_MS = 25;
 /** Samples per signal-level reading (about 5 ms). */
@@ -89,22 +91,25 @@ export class Engine implements AudioHost {
   }
 
   /**
-   * Builds the whole rack again on a fresh live audio context and closes the old one. This is the
-   * one sure way to drop a delay that has built up between the sound and the speakers, and any sound
-   * still queued for them. Called from a touch, click or key, the new context starts at once; otherwise
-   * it starts at the next one. Knobs, cables and code carry over; what was sounding starts afresh.
+   * Builds the whole rack again on a fresh live audio context. This is the one sure way to drop a delay
+   * that has built up between the sound and the speakers, and any sound still queued for them. The old
+   * context is closed first, and the new one made only after a pause: Safari shares one sound output
+   * among a page's audio contexts, and only shuts it down, delay and all, once none is left open.
+   * The new context starts at once if the browser allows, otherwise at the next touch, click or key.
+   * Knobs, cables and code carry over; what was sounding starts afresh.
    */
   async renew() {
     if (!(this.ctx instanceof AudioContext)) return;
     const old = this.ctx, patch = this.patch;
     this.sync({ modules: [], cables: [] });
     old.removeEventListener('statechange', this.stateChanged);
+    await old.close().catch(() => {});
+    await new Promise(r => setTimeout(r, RENEW_PAUSE_MS));
     this.useContext(Engine.liveContext());
     this.sync(patch);
     if (this.off) void (this.ctx as AudioContext).suspend().catch(() => {});
     else this.resume();
     this.stateChanged();
-    await old.close().catch(() => {});
   }
 
   /**

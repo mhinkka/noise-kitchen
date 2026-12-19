@@ -586,7 +586,8 @@ button,select,input{font:inherit;color:inherit}
 
 /* Settings: the sound's delay to the speakers and the button that restarts the audio output */
 .set-delay { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: -6px 0 14px; padding: 0 0 12px; border-bottom: 1px solid #2c2d31; font-size: 13px; opacity: .9; }
-.set-delay span { flex: 1 1 220px; }
+.set-delay > span:first-child { flex: 1 1 220px; }
+.set-delay-btns { display: flex; gap: 8px; }
 
 /* MISSING: a placeholder for a module that is not installed */
 .missing-note { margin: 8px 8px 4px; font-size: 11px; line-height: 1.35; opacity: .8; }

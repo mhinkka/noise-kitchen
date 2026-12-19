@@ -25,6 +25,8 @@ const onChange = (p: Patch) => {
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => save(p), 400);
 };
+// A change still waiting to be saved is saved as the page goes away (closed, reloaded, or swapped out on a tablet)
+addEventListener('pagehide', () => { if (current) { clearTimeout(saveTimer); save(current); } });
 
 /**
  * A script that loops forever blocks the audio thread, and in some browsers the page with it. So the

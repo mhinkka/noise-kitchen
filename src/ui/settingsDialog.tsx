@@ -33,15 +33,21 @@ function Toggle({ label, help, value, onChange }: { label: string; help: string;
   );
 }
 
-/** A button that starts the audio afresh, for sound that is late or still playing after it was stopped. */
+/**
+ * Buttons for sound that is late or still playing after it was stopped: start the audio afresh, or,
+ * when that is not enough, reload the whole app (the rack is kept: it is saved as the page goes away).
+ */
 function RestartAudio({ delay }: { delay: OutputDelay }) {
   const [restarting, setRestarting] = useState(false);
   return (
     <p className="set-delay">
-      <span>Sound late, or still playing after you stopped it? Start the audio afresh.</span>
-      <button disabled={restarting} onClick={() => { setRestarting(true); void delay.restart().finally(() => setRestarting(false)); }}>
-        {restarting ? 'Restarting…' : 'Restart audio now'}
-      </button>
+      <span>Sound late, or still playing after you stopped it? Start the audio afresh. If that does not help, reload the app: the rack is kept, undo history is not.</span>
+      <span className="set-delay-btns">
+        <button disabled={restarting} onClick={() => { setRestarting(true); void delay.restart().finally(() => setRestarting(false)); }}>
+          {restarting ? 'Restarting…' : 'Restart audio now'}
+        </button>
+        <button onClick={() => location.reload()}>Reload app</button>
+      </span>
     </p>
   );
 }
