@@ -716,3 +716,56 @@ button,select,input{font:inherit;color:inherit}
 [role=dialog][aria-modal="true"]>header{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
 [role=dialog][aria-modal="true"]>header :is(button,input,select,textarea,a,label){cursor:auto}
 [role=dialog][aria-modal="true"]>header :is(button,a,label){cursor:pointer}
+/* Instrument properties: name, description and used modules */
+.lib .instform textarea{font-size:15px;line-height:1.4;font-family:inherit;margin-bottom:4px}
+.lib .instform .empty{margin:2px 0 10px;font-size:13px}
+.instlabel{display:block;font-size:14px;color:var(--mute);margin:4px 0}
+/* Module chips: the modules an instrument uses, each in its family colour (tooltips and Instrument properties) */
+.modchips{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 12px}
+.modchips.none{color:var(--mute);font-size:14px}
+.modchip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px 1px 5px;border-left:3px solid var(--mc);border-radius:3px;background:color-mix(in srgb,var(--mc) 18%,#1a1b1e);color:#ecebe6;font:700 12.5px/1.5 var(--cond);font-style:normal;letter-spacing:.02em;white-space:nowrap}
+.modchip.sub{border-left-style:double;border-left-width:4px}
+.modchip small{font-size:11px;font-weight:600;color:#bfc1c7}
+.tip .tipmods{margin-top:7px;padding-top:6px;border-top:1px solid #2e2f34}
+/* A tooltip with a module list is wider, so opened-up sub-patches take fewer lines; none outgrows the window */
+.tip:has(.tipmods){max-width:400px}
+.tip{max-height:calc(100vh - 16px);overflow:hidden}
+.tip .tipmods>b{margin-bottom:5px;font:700 12px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:#ffd27a}
+.tip .tipmods .modchips{margin:0}
+.instbtns{display:flex;flex-wrap:wrap;gap:8px}
+.lib .saved-details{margin:14px 0 0;padding:10px 0 0;border-top:1px solid #2c2d31;border-bottom:0;font-size:14px}
+.lib .saved-details summary{font:700 15px/1.6 var(--cond);color:#d8dae0}
+.lib .saved-details .saved{margin-top:8px}
+/* Tabs in dialogs (ui/tabs.tsx) */
+.tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid #2c2d31;flex:none}
+.lib .tabs button[role=tab]{min-height:40px;padding:8px 16px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#9a9aa2;font:700 15px/1 var(--cond);letter-spacing:.02em;cursor:pointer;margin-bottom:-1px}
+.lib .tabs button[role=tab]:hover{background:#ffffff0a;color:#d8dae0}
+.lib .tabs button[role=tab].on{color:#ffd27a;border-bottom-color:#f2b134}
+/* Instrument properties: one column, actions at the bottom */
+.lib.instprops{width:min(640px,100%)}
+.lib.instprops{height:min(690px,calc(100vh - 32px))}
+.lib.instprops .lib-one{flex:1 1 auto;min-height:0;padding-top:14px}
+.lib-foot{flex:none;padding:12px 20px 16px;border-top:1px solid #2c2d31;background:#1f2023}
+.lib-foot .note{margin:0 0 10px}
+.lib .instform textarea[readonly]{opacity:.6;cursor:not-allowed}
+.lib .instform .note.lock{margin:2px 0 10px;font-size:13px;color:#ffd27a}
+.lib .instform select{width:100%;min-height:40px;padding:6px 10px;border-radius:6px;border:1px solid #3a3b40;background:#141416;color:inherit;font:inherit;font-size:15px}
+.lib .instform select:disabled{opacity:.6;cursor:not-allowed}
+/* Resizable dialogs (ui/dialogResize.tsx): the grip in the bottom-right corner */
+.lib:has(>.resize-grip){position:relative}
+.lib:has(>.resize-grip)>.lib-one{flex:1 1 auto;min-height:0}
+.resize-grip{position:absolute;right:0;bottom:0;z-index:2;width:18px;height:18px;cursor:nwse-resize;touch-action:none;
+  background:linear-gradient(135deg,transparent 0 45%,#6a6c73 45% 52%,transparent 52% 64%,#6a6c73 64% 71%,transparent 71% 83%,#6a6c73 83% 90%,transparent 90%)}
+.resize-grip:hover{background:linear-gradient(135deg,transparent 0 45%,#ffd27a 45% 52%,transparent 52% 64%,#ffd27a 64% 71%,transparent 71% 83%,#ffd27a 83% 90%,transparent 90%)}
+@media (pointer:coarse){.resize-grip{width:28px;height:28px}}
+.lib .instform .catpick{display:block;margin-bottom:10px}
+.lib .catpick .catrow{display:flex;gap:8px;align-items:center}
+.lib .catpick .catrow+.catrow{margin-top:8px}
+.lib .catpick .catrow select,.lib .catpick .catrow input{flex:1;min-width:0;margin:0}
+.lib .catpick .catrow button{flex:none}
+.lib .catpick p{margin:6px 0 0}
+/* A sub-patch opened up in a module list (ui/moduleChips.tsx): its own chip, then what is inside */
+.modgroup{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;padding:2px 3px 3px;border-radius:4px;
+  background:color-mix(in srgb,var(--mc) 12%,#141416);border-bottom:2px solid var(--mc);max-width:100%}
+.modgroup>.modchip.sub{border-left-style:solid;background:color-mix(in srgb,var(--mc) 38%,#1a1b1e);text-transform:none}
+.modgroup .modgroup{background:color-mix(in srgb,var(--mc) 16%,#1a1b1e)}

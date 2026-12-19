@@ -4,7 +4,7 @@ import { sanitize } from '../src/core/patch';
 import { defOf, flatten } from '../src/core/subpatch';
 import { levels } from '../src/core/subPath';
 import type { Patch } from '../src/core/types';
-import { CATEGORIES, PRESETS } from '../src/presets';
+import { CATEGORIES, isPresetName, PRESETS } from '../src/presets';
 
 /** The modules from which a chain of cables leads into one of the given modules. */
 function feeding(p: Patch, into: Set<string>): Set<string> {
@@ -56,5 +56,14 @@ describe('presets', () => {
 
   it.each(PRESETS.map(p => [p.name, p] as const))('%s has a description', (_, preset) => {
     expect(preset.desc.length).toBeGreaterThan(40);
+  });
+});
+
+describe('built-in instrument names', () => {
+  it('are recognised whatever their case or spacing, and others are not', () => {
+    expect(isPresetName('Basic voice')).toBe(true);
+    expect(isPresetName('  basic VOICE ')).toBe(true);
+    expect(isPresetName('Basic voice 2')).toBe(false);
+    expect(PRESETS.every(p => isPresetName(p.name))).toBe(true);
   });
 });

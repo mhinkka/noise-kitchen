@@ -93,5 +93,9 @@ export interface MidiMap { cc: number; ch: number }
 /** A cable from an output (from) to an input (to). */
 export interface Cable { id: string; from: End; to: End; color: string }
 
-/** A complete rack: modules in panel order, and the cables between them. */
-export interface Patch { modules: ModuleState[]; cables: Cable[] }
+/**
+ * A complete rack: modules in panel order, and the cables between them. The whole rack also carries
+ * the instrument's name, description and category (see core/instrumentInfo.ts), so Undo covers them; inside a
+ * sub-patch they are unused.
+ */
+export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string }

@@ -56,6 +56,8 @@ function start(data: { patch?: unknown } = {}) {
   const steady = () => { if (engine.outputDelay) engine.outputDelay.auto = getSettings().steadyAudio; };
   steady();
   subscribeSettings(steady);
+  // A rack paused before a reload stays paused
+  if (getSettings().paused) engine.setOn(false);
   new StallWatch(() => engine.ctx, onStall);
   createRoot(document.getElementById('root')!).render(<App engine={engine} initial={initial} onChange={onChange} />);
 }

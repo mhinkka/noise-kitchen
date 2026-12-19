@@ -15,6 +15,7 @@ export interface Shared { name: string; patch: Patch }
 /** The patch without default knob values, which loading fills in again (see sanitize). */
 function compact(p: Patch): Patch {
   return {
+    ...p,
     modules: p.modules.map(m => {
       const defs = defOf(m).params;
       const params = Object.fromEntries(Object.entries(m.params).filter(([k, v]) => defs.find(d => d.id === k)?.def !== v));

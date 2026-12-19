@@ -1,20 +1,24 @@
 // The toolbar's two dropdowns, both built on DropMenu: the Instrument menu (quick actions, then the
 // instruments saved in this browser, and the presets by module and by category) and the Add module menu.
 import { groupColor, groupTypes, MODULE_GROUPS, SUB_GROUP } from '../core/moduleGroups';
-import { defOf } from '../core/subpatch';
 import { searchModules } from '../core/moduleSearch';
 import { moduleCount } from '../core/subLibraryFile';
 import type { ModType, ModuleState, Patch } from '../core/types';
-import { getDef, getSpec, moduleOrder } from '../modules';
-import { CATEGORIES, PRESETS } from '../presets';
-import { DropMenu, type MenuEntry, type MenuItem, type MenuSearch } from './dropMenu';
-import { readLibrary } from './library';
+import { getDef, moduleOrder } from '../modules';
+import { categoryOrder, sameCategory } from '../core/categories';
+import { PRESETS, type Category, type Preset } from '../presets';
+import { allCategories } from './categoryStore';
+import { moduleTip } from './moduleTip';
+import { DropMenu, type MenuEntry, type MenuItem, type MenuSearch, type MenuStar } from './dropMenu';
+import { readLibrary, type Saved } from './library';
+import { moduleSummary } from '../core/instrumentInfo';
 import { readInstalled } from './subLibraries';
-import { freshSub, readSubs } from './subLibrary';
-import { noteAdded, readShortlists, toggleFavouriteType } from './moduleFavouriteStore';
+import { freshSub, readSubs, type SavedSub } from './subLibrary';
+import { noteAdded, readShortlists, toggleFavouriteEntry } from './moduleFavouriteStore';
+import { libSubKey, mySubKey, parseKey, type ShortlistKey } from '../core/moduleFavourites';
 
 /** The Instrument menu's quick actions. */
-export type MenuAction = 'save' | 'manage' | 'share' | 'export' | 'new' | 'clear';
+export type MenuAction = 'manage' | 'new' | 'clear';
 
 /** Name of the category with the instruments saved in this browser. */
 const SAVED = 'My instruments';
@@ -56,48 +60,81 @@ export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
  * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
  */
 export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
-  name: string; onLoad(p: Patch, name: string): void; onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
+  name: string; onLoad(p: Patch, name: string, info?: { desc?: string; category?: Category }): void;
+  onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
 }) {
-  const inst = (n: string, patch: Patch, desc?: string): MenuItem =>
-    ({ key: n, label: n, title: desc, cur: n === name, onSelect: () => onLoad(patch, n) });
-  const entries = (): MenuEntry[] => { const counts = inRack();
-  /** A module's entry in Instruments by Module: a sub-menu of the presets that use it. */
-  const byModule = (t: ModType): MenuEntry => {
-    const d = getDef(t), n = counts.get(t) ?? 0;
-    return {
-      kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color, badge: n ? `×${n}` : undefined,
-      title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
-      empty: 'No example instrument uses this module yet.',
-      items: byName(PRESETS.filter(p => p.patch.modules.some(m => m.type === t))).map(p => inst(p.name, p.patch, p.desc)),
+  /**
+   * An instrument's entry; its tooltip is its description, if any, and the modules it uses. info: an
+   * example instrument's description and category, kept beside it; your own carry theirs in the rack.
+   * prefix keeps the keys of your own apart from example instruments of the same name.
+   */
+  const inst = (n: string, patch: Patch, info?: { desc: string; category: Category }, prefix = ''): MenuItem => ({
+    key: prefix + n, label: n, title: info?.desc ?? patch.desc, modules: moduleSummary(patch), tipTitle: n, cur: n === name,
+    onSelect: () => onLoad(patch, n, info),
+  });
+  const preset = (p: Preset) => inst(p.name, p.patch, p);
+  const mine = (s: Saved) => inst(s.name, s.patch, undefined, 'my:');
+  /** Example instruments, then (under their own heading) yours, each list by name; either may be empty. */
+  const both = (presets: Preset[], saved: Saved[], key: string): MenuEntry[] => [
+    ...byName(presets).map(preset),
+    ...(saved.length ? [{ kind: 'head' as const, key: key + ':mine', label: SAVED }, ...byName(saved).map(mine)] : []),
+  ];
+  /** The instruments in category c, read with cat. */
+  const inCat = <T,>(list: T[], cat: (x: T) => string | undefined, c: string) => list.filter(x => { const k = cat(x); return !!k && sameCategory(k, c); });
+  const entries = (): MenuEntry[] => {
+    const counts = inRack(), lib = readLibrary();
+    /** Every category with its instruments: built-in, your own, and any that saved instruments carry. */
+    const cats = categoryOrder([...allCategories(), ...lib.flatMap(s => s.patch.category ? [s.patch.category] : [])]);
+    /** A module's entry in Instruments by Module: a sub-menu of the instruments, example and yours, that use it. */
+    const byModule = (t: ModType): MenuEntry => {
+      const d = getDef(t), n = counts.get(t) ?? 0, uses = (p: Patch) => p.modules.some(m => m.type === t);
+      return {
+        kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color, badge: n ? `×${n}` : undefined,
+        title: moduleTip(t, n).text, tipTitle: moduleTip(t).title,
+        empty: 'No instrument uses this module yet.',
+        items: both(PRESETS.filter(p => uses(p.patch)), lib.filter(s => uses(s.patch)), 'mod:' + t),
+      };
     };
+    return [
+      { key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: () => onAction('manage') },
+      { key: 'new', label: 'New empty rack', onSelect: () => onAction('new') },
+      { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
+      {
+        kind: 'sub', key: SAVED, label: SAVED, sep: true, empty: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
+        items: byName(lib).map(mine),
+      },
+      {
+        kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments, and your own, that use a given module',
+        // Family by family under headings, as in the Add module menu, and searched the same way
+        items: withHeadings(allTypes(), byModule),
+        search: moduleSearch(() => byModule),
+      },
+      {
+        kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments, and your own, by their musical role. Give your own a category in Instrument properties.',
+        // Alphabetical, except that Getting started comes first; searched by instrument name
+        items: cats.map((c): MenuEntry => ({
+          kind: 'sub', key: c, label: c, empty: 'No instrument in this category yet. Choose it in Instrument properties.',
+          items: both(inCat(PRESETS, p => p.category, c), inCat(lib, s => s.patch.category, c), 'cat:' + c),
+        })),
+        search: {
+          placeholder: 'Search instruments by name',
+          empty: 'No instrument has that in its name.',
+          // Matching instruments, under the heading of their category; example ones before yours in each
+          find: q => {
+            const has = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
+            return cats.flatMap((c): MenuEntry[] => {
+              const found = [...byName(inCat(PRESETS, p => p.category, c).filter(p => has(p.name))).map(preset),
+                ...byName(inCat(lib, s => s.patch.category, c).filter(s => has(s.name))).map(mine)]
+                .map(e => ({ ...e, key: `q:${c}:${e.key}` }));
+              return found.length ? [{ kind: 'head', key: 'qh:' + c, label: c }, ...found] : [];
+            });
+          },
+        },
+      },
+    ];
   };
-  return [
-    { key: 'save', label: isUntitled(name) ? 'Save…' : `Save “${name}”`, hint: 'Ctrl+S', onSelect: () => onAction('save') },
-    { key: 'manage', label: 'Save as, import, export…', onSelect: () => onAction('manage') },
-    { key: 'share', label: 'Share as a link…', title: 'A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.', onSelect: () => onAction('share') },
-    { key: 'export', label: 'Export audio…', title: 'Renders the rack to an audio file, faster than real time, without playing it.', onSelect: () => onAction('export') },
-    { key: 'new', label: 'New empty rack', onSelect: () => onAction('new') },
-    { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
-    {
-      kind: 'sub', key: SAVED, label: SAVED, sep: true, empty: 'No saved instruments yet. Use Save at the top of this menu.',
-      items: byName(readLibrary()).map(s => inst(s.name, s.patch)),
-    },
-    {
-      kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments that use a given module',
-      // Family by family under headings, as in the Add module menu, and searched the same way
-      items: withHeadings(allTypes(), byModule),
-      search: moduleSearch(() => byModule),
-    },
-    {
-      kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments by their musical role',
-      // Alphabetical, except that Getting started comes first
-      items: [CATEGORIES[0], ...byName(CATEGORIES.slice(1).map(c => ({ name: c }))).map(c => c.name)].map((c): MenuEntry => ({
-        kind: 'sub', key: c, label: c, items: byName(PRESETS.filter(p => p.category === c)).map(p => inst(p.name, p.patch, p.desc)),
-      })),
-    },
- ]; };
   return (
-    <DropMenu label="Instrument" buttonClass="inst" title="Load a preset or saved instrument, save, import or export"
+    <DropMenu label="Instrument" buttonClass="inst" title="Load a preset or saved instrument, or open Instrument properties to name, save, share or export this one"
       button={<span className="inst-name">{name}</span>} entries={entries} />
   );
 }
@@ -115,49 +152,65 @@ export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
   onAddSub(m: ModuleState): void;
   inRack(): ReadonlyMap<ModType, number>;
 }) {
-  const add = (t: ModType) => { noteAdded(t); onAdd(t); };
+  /** A star that makes the entry with shortlist key k a favourite, or stops it being one. */
+  const star = (k: ShortlistKey, name: string): MenuStar => {
+    const on = readShortlists().favourites.includes(k);
+    return { on, label: on ? `Remove ${name} from favourites` : `Add ${name} to favourites`, toggle: () => toggleFavouriteEntry(k) };
+  };
   /** A module's entry; prefix keeps the keys of its copies under Favourites and Recently added apart. */
   const item = (counts: ReadonlyMap<ModType, number>, prefix = '') => (t: ModType): MenuItem => {
-    const d = getDef(t), n = counts.get(t) ?? 0, fav = readShortlists().favourites.includes(t);
+    const d = getDef(t), n = counts.get(t) ?? 0;
     return {
-      key: prefix + t, label: modLabel(t), color: d.color, onSelect: () => add(t),
-      badge: n ? `×${n}` : undefined,
-      star: { on: fav, label: fav ? `Remove ${d.name} from favourites` : `Add ${d.name} to favourites`, toggle: () => toggleFavouriteType(t) },
-      title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
+      key: prefix + t, label: modLabel(t), color: d.color, onSelect: () => { noteAdded(t); onAdd(t); },
+      badge: n ? `×${n}` : undefined, star: star(t, d.name),
+      title: moduleTip(t, n).text, tipTitle: moduleTip(t).title,
     };
   };
+  /** A saved sub-patch's entry. k: its shortlist key; key: its menu key; about: where it comes from, for its tooltip. */
+  const subItem = (k: ShortlistKey, key: string, s: { name: string; module: ModuleState }, about: string): MenuItem => ({
+    key, label: <><b className="pm-mod">{s.name}</b> {moduleCount(s.module)}</>,
+    color: getDef('sub').color, onSelect: () => { noteAdded(k); onAddSub(freshSub(s)); }, star: star(k, s.name),
+    title: `${about}.`, modules: moduleSummary(s.module.sub!.patch), tipTitle: `${s.name} · sub-patch`,
+  });
+  const mine = (s: SavedSub) => `Your sub-patch, saved ${s.saved.slice(0, 10)}`;
+  const fromLib = (library: string) => `From the library “${library}”`;
   /**
    * Sub-patches under a heading; only those whose name (or the heading) contains q when searching.
-   * key keeps menu keys apart; about says where each one comes from, for its tooltip.
+   * key keeps menu keys apart; entry makes each one's menu entry.
    */
-  const subsUnder = <S extends { name: string; module: ModuleState }>(key: string, heading: string, list: S[], about: (s: S) => string, q: string): MenuEntry[] => {
+  const subsUnder = <S extends { name: string }>(key: string, heading: string, list: S[], entry: (s: S) => MenuItem, q: string): MenuEntry[] => {
     const query = q.trim().toLowerCase();
     const shown = heading.toLowerCase().includes(query) ? list : list.filter(s => s.name.toLowerCase().includes(query));
     if (!shown.length) return [];
-    return [
-      { kind: 'head', key, label: heading, color: groupColor(SUB_GROUP) },
-      ...shown.map((s): MenuItem => ({
-        key: `${key}:${s.name}`, label: <><b className="pm-mod">{s.name}</b> {moduleCount(s.module)}</>,
-        color: getDef('sub').color, onSelect: () => onAddSub(freshSub(s)),
-        title: `${about(s)}: ${s.module.sub!.patch.modules.map(m => defOf(m).name).join(', ')}.`, tipTitle: `${s.name} · sub-patch`,
-      })),
-    ];
+    return [{ kind: 'head', key, label: heading, color: groupColor(SUB_GROUP) }, ...shown.map(entry)];
   };
   /** My sub-patches, then each installed library under its own name, after the module families. */
   const subs = (q = ''): MenuEntry[] => [
-    ...subsUnder(SUB_GROUP.id, SUB_GROUP.label, readSubs(), s => `Your sub-patch, saved ${s.saved.slice(0, 10)}`, q),
-    ...readInstalled().flatMap(l => subsUnder('lib:' + l.name, l.name, l.subs, () => `From the library “${l.name}”`, q)),
+    ...subsUnder(SUB_GROUP.id, SUB_GROUP.label, readSubs(), s => subItem(mySubKey(s.name), `${SUB_GROUP.id}:${s.name}`, s, mine(s)), q),
+    ...readInstalled().flatMap(l => subsUnder('lib:' + l.name, l.name, l.subs,
+      s => subItem(libSubKey(l.name, s.name), `lib:${l.name}:${s.name}`, s, fromLib(l.name)), q)),
   ];
+  /** The entry for a favourite or recent shortlist key k, under prefix; null if what it names is gone. */
+  const shortEntry = (counts: ReadonlyMap<ModType, number>, prefix: string) => (k: ShortlistKey): MenuItem | null => {
+    const t = parseKey(k);
+    if (!t) return null;
+    if (t.kind === 'type') return item(counts, prefix)(t.type);
+    if (t.kind === 'sub') { const s = readSubs().find(x => x.name === t.name); return s ? subItem(k, prefix + k, s, mine(s)) : null; }
+    const s = readInstalled().find(l => l.name === t.library)?.subs.find(x => x.name === t.name);
+    return s ? subItem(k, prefix + k, s, fromLib(t.library)) : null;
+  };
   const manage: MenuItem = {
     key: 'libraries', label: 'Libraries…', onSelect: onLibraries, sep: true,
     title: 'Install a library of sub-patches or of modules written as code, or make a file of your sub-patches to share.',
   };
   /** Favourites, then recent additions that are not favourites, each under a heading, before the families. */
   const shortlists = (counts: ReadonlyMap<ModType, number>): MenuEntry[] => {
-    const { favourites, recent } = readShortlists(), others = recent.filter(t => !favourites.includes(t));
+    const { favourites, recent } = readShortlists();
+    const favs = favourites.map(shortEntry(counts, 'fav:')).filter((e): e is MenuItem => !!e);
+    const recents = recent.filter(k => !favourites.includes(k)).map(shortEntry(counts, 'rec:')).filter((e): e is MenuItem => !!e);
     return [
-      ...(favourites.length ? [{ kind: 'head' as const, key: 'fav', label: 'Favourites' }, ...favourites.map(item(counts, 'fav:'))] : []),
-      ...(others.length ? [{ kind: 'head' as const, key: 'rec', label: 'Recently added' }, ...others.map(item(counts, 'rec:'))] : []),
+      ...(favs.length ? [{ kind: 'head' as const, key: 'fav', label: 'Favourites' }, ...favs] : []),
+      ...(recents.length ? [{ kind: 'head' as const, key: 'rec', label: 'Recently added' }, ...recents] : []),
     ];
   };
   // Favourites and recent ones first; then family by family under headings; search results keep their headings too, best match first

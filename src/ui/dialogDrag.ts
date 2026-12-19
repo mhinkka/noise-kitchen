@@ -22,7 +22,7 @@ export function clampDialogOffset(start: { left: number; top: number; width: num
 }
 
 /** The offset a dialog was moved by so far, from its style. */
-function offsetOf(el: HTMLElement) {
+export function offsetOf(el: HTMLElement) {
   const [x = 0, y = 0] = (el.style.translate || '').split(' ').map(v => parseFloat(v) || 0);
   return { x, y };
 }

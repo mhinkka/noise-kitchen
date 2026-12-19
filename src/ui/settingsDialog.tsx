@@ -4,6 +4,7 @@ import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AudioDetails } from './audioDetails';
 import { CablePaletteEditor } from './paletteEditor';
+import { ResizeGrip } from './dialogResize';
 import { CABLE_SAGS, setSettings, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
 /** One choice among a few, as a row of options. */
@@ -96,6 +97,7 @@ export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void
           <CablePaletteEditor />
           <p className="empty">Settings are kept in this browser and apply to every instrument.</p>
         </section>
+        <ResizeGrip />
       </div>
       {about && <AboutDialog onClose={() => setAbout(false)} sampleRate={sampleRate} />}
     </div>

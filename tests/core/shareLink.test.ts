@@ -44,4 +44,10 @@ describe('share links', () => {
     const empty = await shareUrl({ modules: [], cables: [] }, 'x', BASE);
     expect(await readShareHash(hashOf(empty))).toBeNull();
   });
+
+  it('carry the instrument’s description', async () => {
+    const p = { ...voicePatch(), name: 'My voice', desc: 'Play it softly.' };
+    const back = await readShareHash(hashOf(await shareUrl(p, 'My voice', BASE)));
+    expect(back?.patch.desc).toBe('Play it softly.');
+  });
 });

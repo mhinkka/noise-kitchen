@@ -1,0 +1,64 @@
+// An instrument's own name and description, kept in the rack (the Patch) so Undo covers them, and a
+// summary of the modules an instrument uses, for menu tooltips and the Instrument properties dialog.
+import { defOf, isSub } from './subpatch';
+import { tidyCategory } from './categories';
+import type { ModType, Patch } from './types';
+
+/** Instrument categories live in core/categories.ts; re-exported here for the code that uses both. */
+export { CATEGORIES, tidyCategory, type Category } from './categories';
+
+/** Longest instrument name and description, in characters. */
+export const MAX_INSTRUMENT_NAME = 60, MAX_DESC = 2000;
+
+/** The name shown for a rack without one. */
+export const UNTITLED = 'Untitled';
+
+/** A name or description read back from a file, link or storage: a string within its length, or undefined. */
+export const tidyText = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max) : undefined);
+
+/** The instrument's name, for showing: its own, or Untitled when it has none. */
+export const instrumentName = (p: Patch) => p.name?.trim() || UNTITLED;
+
+/** What can be changed about an instrument: its name, description and category ('' for none). */
+export interface InstrumentInfo { name?: string; desc?: string; category?: string }
+
+/**
+ * Patch p with a new name, description or category. An empty description and no category are left
+ * out, so instruments without them look the same as before they existed.
+ */
+export function withInfo(p: Patch, info: InstrumentInfo): Patch {
+  const out: Patch = { ...p };
+  if (info.name !== undefined) out.name = info.name.slice(0, MAX_INSTRUMENT_NAME);
+  if (info.desc !== undefined) { if (info.desc.trim()) out.desc = info.desc.slice(0, MAX_DESC); else delete out.desc; }
+  if (info.category !== undefined) { const c = tidyCategory(info.category); if (c) out.category = c; else delete out.category; }
+  return out;
+}
+
+/**
+ * One kind of module a rack uses: its name, its colour, and how many there are. For a sub-patch, sub
+ * is the number of modules inside and inner the summary of what is inside, sub-patches within included;
+ * for any other module, type is its module type.
+ */
+export interface ModuleUse { name: string; color: string; count: number; type?: ModType; sub?: number; inner?: ModuleUse[] }
+
+/**
+ * The modules a rack uses, each kind once with how many there are, in the order they first appear.
+ * Sub-patches are told apart by name, and their contents summed up inside them (from the first of a
+ * name, as copies of a sub-patch usually hold the same).
+ */
+export function moduleSummary(p: Patch): ModuleUse[] {
+  const uses = new Map<string, ModuleUse>();
+  for (const m of p.modules) {
+    const d = defOf(m), key = (isSub(m) ? 'sub:' : '') + d.name, u = uses.get(key);
+    if (u) u.count++;
+    else uses.set(key, { name: d.name, color: d.color, count: 1,
+      ...(isSub(m) ? { sub: m.sub.patch.modules.length, inner: moduleSummary(m.sub.patch) } : { type: m.type }) });
+  }
+  return [...uses.values()];
+}
+
+/** A module use as text: "VCO ×2", or "BAND (sub-patch, 3 modules)". */
+export function moduleUseText(u: ModuleUse) {
+  const sub = u.sub === undefined ? '' : ` (sub-patch, ${u.sub} module${u.sub === 1 ? '' : 's'})`;
+  return u.name + sub + (u.count > 1 ? ` ×${u.count}` : '');
+}

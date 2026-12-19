@@ -1,25 +1,38 @@
-// Favourite and recently added module types, kept in this browser (localStorage). See core/moduleFavourites.ts.
-import { addRecent, tidyShortlists, toggleFavourite, type ModuleShortlists } from '../core/moduleFavourites';
-import type { ModType } from '../core/types';
+// Favourite and recently added entries of the Add module menu, kept in this browser (localStorage).
+// See core/moduleFavourites.ts for what an entry's key names.
+import { addRecent, parseKey, tidyShortlists, toggleFavourite, type ModuleShortlists, type ShortlistKey } from '../core/moduleFavourites';
 import { isKnownType } from '../modules';
+import { readInstalled } from './subLibraries';
+import { readSubs } from './subLibrary';
 
 const KEY = 'modsynth.modfavs.v1';
 
-/** Both lists, without types this app no longer knows. */
+/** Whether the module type or saved sub-patch a key names is still there. */
+function exists(k: ShortlistKey) {
+  const t = parseKey(k);
+  if (!t) return false;
+  if (t.kind === 'type') return isKnownType(t.type);
+  if (t.kind === 'sub') return readSubs().some(s => s.name === t.name);
+  return readInstalled().some(l => l.name === t.library && l.subs.some(s => s.name === t.name));
+}
+
+/** Both lists, without entries that are gone. */
 export function readShortlists(): ModuleShortlists {
-  try { return tidyShortlists(JSON.parse(localStorage.getItem(KEY) || '{}'), isKnownType); } catch { return tidyShortlists({}, isKnownType); }
+  let raw: unknown = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* damaged: start empty */ }
+  return tidyShortlists(raw, exists);
 }
 
 const write = (s: ModuleShortlists) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full or blocked: the lists just are not kept */ } };
 
-/** Stars module type t, or unstars it. */
-export function toggleFavouriteType(t: ModType) {
+/** Stars the entry k, or unstars it. */
+export function toggleFavouriteEntry(k: ShortlistKey) {
   const s = readShortlists();
-  write({ ...s, favourites: toggleFavourite(s.favourites, t) });
+  write({ ...s, favourites: toggleFavourite(s.favourites, k) });
 }
 
-/** Notes that a module of type t was just added from the menu. */
-export function noteAdded(t: ModType) {
+/** Notes that the entry k was just added from the menu. */
+export function noteAdded(k: ShortlistKey) {
   const s = readShortlists();
-  write({ ...s, recent: addRecent(s.recent, t) });
+  write({ ...s, recent: addRecent(s.recent, k) });
 }

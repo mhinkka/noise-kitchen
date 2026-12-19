@@ -50,7 +50,7 @@ export function ShareDialog({ name, patch, onClose }: { name: string; patch: Pat
           {note && <p className={'note' + (note.bad ? ' bad' : '')} role="status">{note.t}</p>}
           {url && <p className="empty">{url.length.toLocaleString()} characters.</p>}
           {framed && <p className="note">This page is shown inside another site, so the link points at the page itself, which other people may not be able to open. Links made from the standalone page (such as the GitHub Pages copy) always work.</p>}
-          {ownSamples && <p className="note bad">Samples you loaded yourself are not in the link, so SAMPLER modules that use one will be silent for others. To share those, use Export file under Save as, import, export.</p>}
+          {ownSamples && <p className="note bad">Samples you loaded yourself are not in the link, so SAMPLER modules that use one will be silent for others. To share those, use Export file in Instrument properties.</p>}
         </section>
       </div>
     </div>

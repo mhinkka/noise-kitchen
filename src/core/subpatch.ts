@@ -287,7 +287,7 @@ export function makeSub(p: Patch, ids: readonly string[], name: string, id: stri
   const at = p.modules.findIndex(m => set.has(m.id));
   const rest = p.modules.filter(m => !set.has(m.id));
   const mod: ModuleState = { id, type: 'sub', params: {}, sub };
-  return { modules: [...rest.slice(0, at), mod, ...rest.slice(at)], cables };
+  return { ...p, modules: [...rest.slice(0, at), mod, ...rest.slice(at)], cables };
 }
 
 /**

@@ -6,6 +6,8 @@
 // Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
 import { useEffect, useRef, useState } from 'react';
+import type { ModuleUse } from '../core/instrumentInfo';
+import { TIP_MODULES, tipModules } from './moduleChips';
 
 /** An entry that does something when chosen. */
 export interface MenuItem {
@@ -26,6 +28,8 @@ export interface MenuItem {
   sep?: boolean;
   /** Draws a bar of this colour before the label: a module's family colour. */
   color?: string;
+  /** Modules shown in the tooltip under the text, each in its family's colour, such as those an instrument uses. */
+  modules?: readonly ModuleUse[];
   /** A star button at the right edge, for marking the entry a favourite without closing the menu. */
   star?: MenuStar;
   onSelect(): void;
@@ -93,8 +97,13 @@ const ROW = 34;
  * The page tooltip's attributes for a menu entry (see Tooltip), placed beside the menu so it hides no
  * entries: to the right, or to the left for an entry whose sub-menu opens on the right.
  */
-const tipOf = (e: MenuItem | MenuSub) =>
-  e.title ? { 'data-tip': e.title, 'data-tip-title': e.tipTitle, 'data-tip-side': e.kind === 'sub' ? 'left' : 'right' } : {};
+const tipOf = (e: MenuItem | MenuSub) => {
+  const mods = e.kind !== 'sub' && e.modules?.length ? e.modules : null;
+  return e.title || mods ? {
+    'data-tip': e.title ?? '', 'data-tip-title': e.tipTitle, 'data-tip-side': e.kind === 'sub' ? 'left' : 'right',
+    ...(mods ? { [TIP_MODULES]: tipModules(mods) } : {}),
+  } : {};
+};
 
 /** Places a flyout of n entries beside the entry at rect: to its right (or left if there is no room), kept on screen. */
 function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {

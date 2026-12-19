@@ -115,6 +115,81 @@ function subPatchSong(): Patch {
   return p;
 }
 
+/** Switchyard's chord roots, one bar each, in semitones above C: Am7 Am7 Dm7 Em7 | Dm7 Em7 Am7 Em7. */
+const YARD_ROOTS = [9, 9, 2, 4, 2, 4, 9, 4];
+
+/**
+ * Switchyard: a 16-bar band piece in A minor that changes section every four bars. DIV turns CLOCK's
+ * beat into sixteenths, eighths, bars and four-bar sections. The sections drive SWITCH in Toggle mode:
+ * one side picks the hi-hat pattern (eighths, then sixteenths), the other hands the soloist's notes
+ * to a bell in one section and a saw lead in the next, so the two trade phrases. ARP holds a MULT that
+ * spreads the chord root to four VCOs and a SEQ-SW that steps through them as a minor-chord arpeggio;
+ * the same SEQ-SW also sends the beat to the kick and the offbeats to the bass.
+ */
+function switchyard(): Patch {
+  const bv = voice('b', 'saw', { freq: -24, pw: 0.4 }, { cutoff: 300, res: 0.4, cv: 0.5, drive: 0.35 }, { a: 0.002, d: 0.16, s: 0.25, r: 0.08 }, 0.8);
+  const lv = voice('l', 'saw', { freq: 12, fine: 0.04 }, { cutoff: 1300, res: 0.35, cv: 0.4 }, { a: 0.006, d: 0.25, s: 0.45, r: 0.3 }, 0.55);
+  let p = build(
+    [['clock', 'clock', { bpm: 108 }],
+      // ×4 sixteenths, ×2 eighths, ÷4 bars, ÷16 four-bar sections
+      ['div', 'div', { r1: 11, r2: 9, r3: 5, r4: 0 }],
+      // Set to B: the first section gate, as the clock starts, flips it to A
+      ['switch', 'switch', { tgl: 1, pick: 1 }],
+      ['prog', 'seq3', { run: 1, ...Object.fromEntries(YARD_ROOTS.map((n, i) => ['a' + i, semi(n)])) }],
+      ['pad', 'macro', { model: 6, freq: -12, harm: 0.4, timbre: 0.35, morph: 0.5, decay: 0.95, color: 0.3 }],
+      ['amult', 'mult'], ['seqsw', 'seqsw', { steps: 4 }],
+      // A minor-seventh arpeggio over the root: root, fifth, octave, minor tenth
+      ['av1', 'vco', { freq: 0 }], ['av2', 'vco', { freq: 7 }], ['av3', 'vco', { freq: 12 }], ['av4', 'vco', { freq: 15 }],
+      ['avcf', 'vcf', { cutoff: 900, res: 0.45, cv: 0.4 }], ['aenv', 'adsr', { a: 0.002, d: 0.12, s: 0.15, r: 0.1 }], ['avca', 'vca', { level: 0.6 }],
+      ...bv.mods,
+      ['lt', 'turing', { len: 16, change: 0.06, range: 1 }], ['ladd', 'mix', { l1: 1, l2: 1, l3: 0, l4: 0, master: 1 }], ['lq', 'quant', A_MINOR],
+      ...lv.mods, ['bell', 'macro', { model: 12, freq: 12, harm: 0.3, timbre: 0.55, morph: 0.6 }],
+      ['eu', 'euclid', { len1: 16, hits1: 2, rot1: 4, len2: 16, hits2: 3, rot2: 2, len3: 16, hits3: 0 }],
+      ['kick', 'kick', { decay: 0.45 }], ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.9 }], ['hat', 'hat', { decay: 0.045 }],
+      ['rim', 'macro', { model: 12, freq: 24, harm: 0.7, timbre: 0.8, morph: 0.15 }],
+      ['dmix', 'mix', { l1: 1, l2: 0.6, l3: 0.35, l4: 0.3, master: 0.9 }],
+      ['mixer', 'mix8', { lvl1: 0.8, lvl2: 0.75, lvl3: 0.4, b3: 0.5, lvl4: 0.45, pan4: -0.35, a4: 0.35, b4: 0.25,
+        lvl5: 0.7, pan5: 0.2, a5: 0.4, b5: 0.35, lvl6: 0.5, pan6: 0.4, a6: 0.3, b6: 0.5, master: 0.55 }],
+      ['echo', 'ddl', { mode: 1, time: 0.7778, fb: 0.38, mix: 1 }], ['plate', 'plate', { dry: 0, wet: 1, size: 0.65, decay: 0.6 }], OUT, SCOPE],
+    `clock.x1>div.clk clock.reset>div.reset div.o4>switch.sel
+     div.o3>prog.clk clock.reset>prog.reset prog.cv1>pad.voct prog.trig>pad.trig
+     prog.cv1>amult.ina amult.a1>av1.voct amult.a2>av2.voct amult.a3>av3.voct amult.a4>av4.voct
+     div.o1>seqsw.clk clock.reset>seqsw.reset div.o1>seqsw.in div.o1>aenv.gate
+     av1.saw>seqsw.i1 av2.saw>seqsw.i2 av3.sqr>seqsw.i3 av4.saw>seqsw.i4
+     seqsw.out>avcf.in aenv.env>avcf.cutoff avcf.lpf>avca.in aenv.env>avca.cv
+     prog.cv1>bvco.voct seqsw.o3>benv.gate ${bv.wires}
+     div.o2>lt.clk lt.cv>ladd.i1 prog.cv1>ladd.i2 ladd.out>lq.in lq.out>lvco.voct lq.out>bell.voct ${lv.wires}
+     lt.gate>switch.in switch.oa>bell.trig switch.ob>lenv.gate
+     div.o2>switch.a div.o1>switch.b switch.out>hat.trig
+     div.o1>eu.clk clock.reset>eu.reset seqsw.o1>kick.trig eu.out1>clap.trig eu.out2>rim.trig
+     kick.out>dmix.i1 clap.out>dmix.i2 hat.out>dmix.i3 rim.out>dmix.i4
+     dmix.out>mixer.l1 bvca.out>mixer.l2 pad.out>mixer.l3 avca.out>mixer.l4 lvca.out>mixer.l5 bell.out>mixer.l6
+     clock.x1>echo.sync mixer.sal>echo.inl echo.outl>mixer.ral echo.outr>mixer.rar
+     mixer.sbl>plate.l mixer.sbr>plate.r plate.l>mixer.rbl plate.r>mixer.rbr
+     mixer.outl>out.l mixer.outr>out.r mixer.outl>scope.ch1 lq.out>scope.ch2`);
+  // Innermost first: the lead's voice, then the parts, then the effects
+  p = wrap(p, lv.ids, 'lvoice', 'VOICE', voiceKnobs('l'), { LPF: 'Out' });
+  p = wrap(p, ['lt', 'ladd', 'lq', 'lvoice', 'bell'], 'solos', 'SOLOS',
+    [['lt', 'change', 'Change'], ['lt', 'len', 'Length'], ['lt', 'range', 'Range'], ['lvoice', 'k1', 'Lead cutoff'], ['lvoice', 'k3', 'Lead decay'],
+      ['bell', 'harm', 'Bell metal'], ['bell', 'morph', 'Bell ring']],
+    { '@i1': 'Clock', '@i2': 'Root', '@i3': 'Bell', '@i4': 'Lead', '@o1': 'Notes', '@o2': 'Lead', '@o3': 'Bell', '@o4': 'Melody' });
+  p = wrap(p, ['prog', 'pad'], 'chords', 'CHORDS',
+    [...YARD_ROOTS.map((_, i): [string, string, string] => ['prog', 'a' + i, `Bar ${i + 1}`]), ['pad', 'timbre', 'Voicing'], ['pad', 'morph', 'Wave'], ['pad', 'decay', 'Ring']],
+    { Clk: 'Bar clock', 'CV 1': 'Root', Out: 'Chords' });
+  p = wrap(p, ['amult', 'seqsw', 'av1', 'av2', 'av3', 'av4', 'avcf', 'aenv', 'avca'], 'arp', 'ARP',
+    [['seqsw', 'steps', 'Steps'], ['seqsw', 'rnd', 'Random'], ['avcf', 'cutoff', 'Cutoff'], ['avcf', 'res', 'Res'], ['aenv', 'd', 'Decay'], ['avca', 'level', 'Level']],
+    { 'In A': 'Root', 'Out 1': 'Beat', 'Out 3': 'Offbeat', Out: 'Arp' });
+  p = wrap(p, bv.ids, 'bass', 'BASS', voiceKnobs('b'), { 'V/Oct': 'Root', LPF: 'Out' });
+  p = wrap(p, ['eu', 'kick', 'clap', 'hat', 'rim', 'dmix'], 'drums', 'DRUMS',
+    [['eu', 'hits1', 'Claps'], ['eu', 'rot1', 'Clap shift'], ['eu', 'hits2', 'Rims'], ['kick', 'decay', 'Kick decay'], ['clap', 'tune', 'Clap tune'], ['hat', 'decay', 'Hat decay']],
+    { Clk: 'Clock', 'HAT Trig': 'Hats', 'KICK Trig': 'Kick' });
+  p = wrap(p, ['mixer', 'echo', 'plate'], 'fx', 'FX',
+    [['mixer', 'lvl1', 'Drums'], ['mixer', 'lvl2', 'Bass'], ['mixer', 'lvl3', 'Chords'], ['mixer', 'lvl4', 'Arp'], ['mixer', 'lvl5', 'Lead'], ['mixer', 'lvl6', 'Bell'],
+      ['echo', 'fb', 'Echo FB'], ['mixer', 'retb', 'Reverb'], ['mixer', 'master', 'Master']],
+    { '@i1': 'Drums', '@i2': 'Bass', '@i3': 'Chords', '@i4': 'Arp', '@i5': 'Lead', '@i6': 'Bell', Sync: 'Clock', 'Out L': 'L', 'Out R': 'R' });
+  return p;
+}
+
 /** The sub-patch presets, in the order the Instrument menu lists them. */
 export const SUB_PRESETS: Preset[] = [
   {
@@ -126,5 +201,10 @@ export const SUB_PRESETS: Preset[] = [
     name: 'Sub-patch song', category: 'Bands & grooves',
     desc: 'A song in A minor, built from sub-patches. Press Run on CLOCK. CHORDS steps through eight bars of Am7, Dm7 and Em7 and plays them on a MACRO chord voice; everything else follows its Root output. MELODY plays a written eighth-note tune over each chord: its Note 1 to 8 knobs are the tune, so turn them to write your own (QUANT keeps every note in A minor). BELLS improvises a slowly changing counter-melody on a MACRO bell, BASS plays the roots, DRUMS keeps a light beat, and FX adds a synced echo and reverb. The Bar 1 to 8 knobs on CHORDS change the progression. Double-click any part\'s name to open it.',
     patch: subPatchSong(),
+  },
+  {
+    name: 'Switchyard', category: 'Bands & grooves',
+    desc: 'A 16-bar band piece in A minor that changes section every four bars, made of sub-patches around the newer utility modules. Press Run on CLOCK. DIV turns the beat into sixteenths, eighths, bars and four-bar sections. Each section flips SWITCH (Toggle mode): its A/B side swaps the hi-hat from eighths to sixteenths, and its In side hands the soloist\'s notes to a bell in one section and a saw lead in the next, so they trade phrases over the same melody. CHORDS steps an eight-bar progression of Am7, Dm7 and Em7. ARP holds a MULT that spreads the chord root to four VCOs, and a SEQ-SW that steps through them as an arpeggio; the same SEQ-SW sends the beat to the kick and the offbeats to BASS. DRUMS adds a EUCLID clap and rim, and FX a synced echo and plate reverb. Try Random on ARP, Change on SOLOS, or the Bar knobs on CHORDS. Double-click any part\'s name to open it.',
+    patch: switchyard(),
   },
 ];

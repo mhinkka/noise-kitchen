@@ -26,6 +26,8 @@ export interface Settings {
   cablePalette: string[];
   /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
   steadyAudio: boolean;
+  /** Whether all sound is paused (the toolbar's Pause button); kept so a reload stays paused. */
+  paused: boolean;
 }
 
 export const UI_RATES: { id: UiRate; label: string }[] = [
@@ -45,7 +47,7 @@ const KEY = 'modsynth.settings.v1';
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -56,7 +58,7 @@ function load(): Settings {
     const op = Number(s.cableOpacity);
     s.cableOpacity = Number.isFinite(op) ? Math.min(CABLE_OPACITY.max, Math.max(CABLE_OPACITY.min, op)) : d.cableOpacity;
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused;
     return s;
   } catch { return d; }
 }

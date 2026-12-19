@@ -1,5 +1,6 @@
 // Preset instruments, built with a compact wiring notation.
 import { tutorialPatch } from './core/patch';
+import { CATEGORIES, type Category } from './core/instrumentInfo';
 import type { Patch } from './core/types';
 import { build, type M } from './presetKit';
 import { SCENE_PRESETS } from './scenePresets';
@@ -9,10 +10,8 @@ import { SUB_PRESETS } from './subPresets';
 /** A ready-made instrument in the Instrument menu. category: its musical role, independent of the modules it uses. */
 export interface Preset { name: string; category: Category; desc: string; patch: Patch }
 
-/** Musical categories of the presets. The menu lists the first one first and the rest alphabetically. */
-export const CATEGORIES = ['Getting started', 'Bass', 'Leads', 'Keys & plucks', 'Pads & strings', 'Brass & wind', 'Drums & percussion',
-  'Sequences & arpeggios', 'Bands & grooves', 'Generative', 'Effects & textures'] as const;
-export type Category = typeof CATEGORIES[number];
+/** Musical categories of instruments, kept in core/instrumentInfo.ts; re-exported for the code that has always found them here. */
+export { CATEGORIES, type Category };
 
 const KEYS: M = ['keys', 'keys'];
 const OUT: M = ['out', 'audio'];
@@ -1060,3 +1059,11 @@ export const PRESETS: Preset[] = [
        loop.outl>plate.l loop.outr>plate.r plate.l>out.l plate.r>out.r vca.out>scope.ch1 loop.outl>scope.ch2`),
   },
 ];
+
+const presetNames = new Set(PRESETS.map(p => p.name.trim().toLowerCase()));
+
+/**
+ * Whether a name is a built-in instrument's. A rack under such a name is that instrument, which
+ * cannot be changed for good: it can be saved, or its description edited, only once it is renamed.
+ */
+export const isPresetName = (name: string) => presetNames.has(name.trim().toLowerCase());

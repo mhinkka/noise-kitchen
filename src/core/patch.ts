@@ -5,6 +5,7 @@ import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, moduleName, sanitizeSub } from './subpatch';
 import { CABLE_COLORS } from './cableColors';
+import { MAX_DESC, MAX_INSTRUMENT_NAME, tidyCategory, tidyText } from './instrumentInfo';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
 /** The default cable colours, kept in cableColors.ts; re-exported for the code that has always found them here. */
@@ -24,6 +25,7 @@ export function makeModule(type: ModType, id = uid(type), over: Record<string, n
 export function freshIds(p: Patch): Patch {
   const map = new Map(p.modules.map(m => [m.id, uid(m.type)]));
   return {
+    ...p,
     modules: p.modules.map(m => withRenamedScenes({ ...m, id: map.get(m.id)!, params: { ...m.params } }, map)),
     cables: p.cables.map(c => ({ ...c, id: uid('c'), from: { ...c.from, m: map.get(c.from.m)! }, to: { ...c.to, m: map.get(c.to.m)! } })),
   };
@@ -114,7 +116,13 @@ export function sanitize(x: unknown): Patch | null {
     const a = byId.get(c?.from?.m), b = byId.get(c?.to?.m);
     return a && b && defOf(a).outputs.some(o => o.id === c.from.p) && defOf(b).inputs.some(o => o.id === c.to.p);
   });
-  return { modules, cables };
+  const out: Patch = { modules, cables };
+  const name = tidyText(p.name, MAX_INSTRUMENT_NAME), desc = tidyText(p.desc, MAX_DESC);
+  if (name !== undefined) out.name = name;
+  if (desc?.trim()) out.desc = desc;
+  const category = tidyCategory(p.category);
+  if (category) out.category = category;
+  return out;
 }
 
 /** Whether a patch holds, at any level, a placeholder whose type is now known, or a module whose type is no longer known. */

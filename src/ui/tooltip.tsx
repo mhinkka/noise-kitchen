@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ModuleChips, readTipModules } from './moduleChips';
 import { getSettings } from './settings';
 
 /** Reads the peak voltage at a jack: null when nothing is plugged in. */
@@ -133,7 +134,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       const right = r.right + m, left = r.left - m - b.width;
       const fitsRight = right + b.width <= innerWidth - m, fitsLeft = left >= m;
       const x = side === 'right' ? (fitsRight ? right : fitsLeft ? left : null) : (fitsLeft ? left : fitsRight ? right : null);
-      if (x !== null) { setPos({ x, y: Math.min(Math.max(m, r.top), innerHeight - b.height - m) }); return; }
+      // Beside the control, moved up to fit; a tooltip taller than the window keeps its top in view
+      if (x !== null) { setPos({ x, y: Math.max(m, Math.min(r.top, innerHeight - b.height - m)) }); return; }
       // No room on either side (a narrow window): below or above, as for other controls
     }
     const x = Math.min(Math.max(m, r.left + r.width / 2 - b.width / 2), innerWidth - b.width - m);
@@ -142,11 +144,13 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     setPos({ x, y });
   }, [tip]);
 
-  if (!tip || !tip.text) return null;
+  const mods = tip ? readTipModules(tip.el) : null;
+  if (!tip || (!tip.text && !mods)) return null;
   return (
     <div ref={box} className="tip" role="tooltip" style={pos ? { left: pos.x, top: pos.y } : { visibility: 'hidden', left: 0, top: 0 }}>
       {tip.title && <b>{tip.title}</b>}
-      <span>{tip.text}</span>
+      {tip.text && <span>{tip.text}</span>}
+      {mods && <div className="tipmods"><b>Modules</b><ModuleChips uses={mods} /></div>}
       {volts && tip.el.dataset.jack !== undefined && tip.el.dataset.m && <JackSignal el={tip.el} volts={volts} />}
     </div>
   );

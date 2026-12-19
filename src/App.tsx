@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
 import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
+import { instrumentName, tidyCategory, withInfo, type Category, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
@@ -20,7 +21,9 @@ import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, clearMidiCc, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
 import { polyLayout, type PolyLayout } from './core/poly';
-import { Library, saveToLibrary } from './ui/library';
+import { InstrumentDialog } from './ui/instrumentDialog';
+import { saveToLibrary } from './ui/library';
+import { isPresetName } from './presets';
 import { Logo } from './ui/logo';
 import { ShareDialog } from './ui/share';
 import { PresetDialog } from './ui/presetDialog';
@@ -40,7 +43,9 @@ import { Tooltip, type JackTaps } from './ui/tooltip';
 import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
 import { useRectSelect } from './ui/rectSelect';
 
+/** Where the instrument's name was kept before it moved into the rack; read once, for racks saved then. */
 const NAME_KEY = 'modsynth.name.v1';
+const storedName = () => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } };
 /** Cable colors start at a random place in the palette, chosen once per page load. */
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
@@ -239,7 +244,8 @@ const has = (patch: Patch, ft: ModType, fps: string[], tt: ModType, tp: string, 
 
 /** The whole app: toolbar, rack with cables, tutorial guide and dialogs. */
 export default function App({ engine, initial, onChange }: { engine: Engine; initial: Patch; onChange(p: Patch): void }) {
-  const history = useHistory(initial);
+  // A rack saved before names were kept in it takes the name saved beside it
+  const history = useHistory(initial.name !== undefined ? initial : withInfo(initial, { name: storedName() }));
   const { value: root, set: setRoot, begin, change: changeRoot, discard, undo, redo } = history;
   // The rack shows the rack itself or the inside of a sub-patch; edits go through the view (see useSubView)
   const view = useSubView({ root, setRoot, changeRoot });
@@ -281,11 +287,16 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
   const closePresets = useCallback(() => setPresetFor(null), []);
-  const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } });
-  const rename = useCallback((n: string) => {
-    setName(n);
-    try { localStorage.setItem(NAME_KEY, n); } catch { /* storage unavailable */ }
-  }, []);
+  /** The instrument's name, kept in the rack so Undo covers it; Untitled when it has none. */
+  const name = instrumentName(root);
+  /**
+   * Changes the instrument's name or description from the Instrument properties dialog. fresh starts a
+   * new undo step (the first change after a field gets focus), so a burst of typing undoes in one step.
+   */
+  const editInfo = useCallback((info: InstrumentInfo, fresh: boolean) => {
+    if (fresh) begin();
+    setRoot(p => withInfo(p, info));
+  }, [begin, setRoot]);
   const closeLib = useCallback(() => setLibOpen(false), []);
   const settings = useSettings();
   const guideOpen = settings.showGuide;
@@ -428,25 +439,29 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     flash(msg);
   }, [setRoot, flash]);
 
-  /** Replaces the whole rack (undoable). Fresh ids keep the audio engine from reusing old modules. */
-  const load = useCallback((p: Patch, n: string) => {
-    changeRoot(() => freshIds(p));
+  /**
+   * Replaces the whole rack, with its name, description and category, in one undoable step. info: for
+   * an example instrument, whose description and category are kept beside it; otherwise the rack's
+   * own. Fresh ids keep the audio engine from reusing old modules.
+   */
+  const load = useCallback((p: Patch, n: string, info?: { desc?: string; category?: Category }) => {
+    changeRoot(() => withInfo(freshIds(p), { name: n, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '' }));
     view.go(SubPath.ROOT);
-    rename(n);
     flash(`Loaded “${n}”.`);
-  }, [changeRoot, rename, flash, view]);
+  }, [changeRoot, flash, view]);
 
-  /** Saves under the current name in one step; an untitled rack opens the dialog to name it. */
+  /**
+   * Saves under the current name in one step. An untitled rack, or a built-in instrument (which must
+   * be renamed before it is saved), opens Instrument properties to name it.
+   */
   const quickSave = useCallback(() => {
     if (isUntitled(name)) { setLibOpen(true); return; }
+    if (isPresetName(name)) { setLibOpen(true); flash(`“${name}” is a built-in instrument. Give it a name of your own to save it.`); return; }
     flash(saveToLibrary(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
   }, [name, root, flash]);
 
   const menuAction = (a: MenuAction) => {
-    if (a === 'save') quickSave();
-    else if (a === 'manage') setLibOpen(true);
-    else if (a === 'share') setDialog('share');
-    else if (a === 'export') setDialog('export');
+    if (a === 'manage') setLibOpen(true);
     else if (a === 'new') load({ modules: [], cables: [] }, 'Untitled');
     else change(p => ({ ...p, cables: [] }));
   };
@@ -642,7 +657,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     if (!ids.length) return;
     const set = new Set(ids);
     const name = what(ids);
-    change(p => ({ modules: p.modules.filter(m => !set.has(m.id)), cables: p.cables.filter(c => !set.has(c.from.m) && !set.has(c.to.m)) }));
+    change(p => ({ ...p, modules: p.modules.filter(m => !set.has(m.id)), cables: p.cables.filter(c => !set.has(c.from.m) && !set.has(c.to.m)) }));
     setSelected([]);
     flash(`Removed ${name}. Undo brings ${ids.length === 1 ? 'it' : 'them'} back.`);
   }, [change, flash, what]);
@@ -665,7 +680,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       const at = patchRef.current.cables.filter(c => { const e = out ? c.from : c.to; return e.m === mid && e.p === port; });
       return at[at.length - 1]?.color;
     },
-    remove: mid => change(p => ({ modules: p.modules.filter(m => m.id !== mid), cables: p.cables.filter(c => c.from.m !== mid && c.to.m !== mid) })),
+    remove: mid => change(p => ({ ...p, modules: p.modules.filter(m => m.id !== mid), cables: p.cables.filter(c => c.from.m !== mid && c.to.m !== mid) })),
     unplugJack: (mid, port, out) => change(p => ({
       ...p, cables: p.cables.filter(c => !(out ? c.from.m === mid && c.from.p === port : c.to.m === mid && c.to.p === port)),
     })),
@@ -1086,7 +1101,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           <button className={'power pause' + (audioOn ? ' on' : '')}
             title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
               : audioOff ? 'Resume sound' : 'The browser is holding sound until you click: resume it'}
-            onClick={() => engine.setOn(!audioOn)}>
+            onClick={() => { engine.setOn(!audioOn); setSettings({ paused: audioOn }); }}>
             <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
               {audioOn ? <path d="M2 1.5h2v7H2zM6 1.5h2v7H6z" /> : <path d="M2.5 1.2 8.8 5 2.5 8.8z" />}
             </svg>
@@ -1169,7 +1184,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
-      {libOpen && <Library ctx={engine.ctx} name={name} patch={root} onLoad={load} onSaved={rename} onClose={closeLib} />}
+      {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
+        onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
