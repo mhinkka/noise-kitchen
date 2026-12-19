@@ -6,7 +6,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 
 ## Features
 
-- **43 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **44 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
 - **96 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
@@ -20,13 +20,14 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Save, load, import and export** instruments as JSON. Your own samples can be loaded into SAMPLER.
 - **Share as a link:** *Share as a link…* makes an address that opens the rack, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
 - **Sub-patches**: select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel. **Open** one (double-click its name) to see and edit the modules inside right in the rack, with a bar at the top to step back out (or Esc); its own jacks are ringed there. Its Jacks and knobs dialog adds, removes and renames jacks. Ungroup (Ctrl+Shift+G) unpacks it for good. Save one to **My sub-patches** and it appears in the Add module menu, ready to reuse. Sub-patches can hold sub-patches, and they travel in saved files and share links. The **Sub-patch band** and **Sub-patch song** presets (Bands & grooves) are whole bands built this way; in Sub-patch song the MELODY panel's Note 1–8 knobs are the tune.
-- **Sub-patch libraries** (Add module → Sub-patch libraries…): pick sub-patches from My sub-patches and export them as one library file (`.nk-lib.json`), with any samples they use inside, to share or to move to another browser. Install a library file someone gave you (from a file or pasted JSON) and its sub-patches appear in the Add module menu under the library's name; search finds them by their name or the library's. Installed libraries can be exported again or removed; modules already in the rack stay.
+- **Code your own modules** with **SCRIPT**: its sound is a JavaScript class you write, with four knobs, four inputs and four outputs. Edit code… opens a code editor (CodeMirror, with syntax colours, line numbers, bracket matching, search and Ctrl+Enter to run) with examples (sine oscillator, bit crusher, plucked string, random voltages), a syntax check as you type and a short guide. The **Script oscillator** (Leads) and **Script filter** (Bass) presets show SCRIPT as a morphing oscillator and as a multimode filter, each with four outputs and every knob in use; their code is also in the editor's Examples. The JSON boxes of the Instruments and Libraries dialogs use the same editor, and mark JSON mistakes where they are. The code is saved with the instrument. **Make it a module** in the editor turns a script into a module of its own in the Add module menu, or exports it as a module library file. See [Writing modules as code](#writing-modules-as-code).
+- **Libraries** (Add module → Libraries…): two kinds of library file. A **module library** (`.nk-modules.json`) adds modules written as code; install the **example modules** (CRUSH, PLUCK, DRIFT and SINE) with one click. A **sub-patch library** (`.nk-lib.json`) holds sub-patches: pick sub-patches from My sub-patches and export them as one library file (`.nk-lib.json`), with any samples they use inside, to share or to move to another browser. Install a library file someone gave you (from a file or pasted JSON) and its sub-patches appear in the Add module menu under the library's name; search finds them by their name or the library's. Installed libraries can be exported again or removed. Sub-patches already in the rack stay; modules from a removed module library become placeholders until it is installed again.
 - **Modules that are not installed** are never lost. An instrument holding a module this app does not know (one from a newer version, or a module library not installed here) loads with a grey placeholder in its place, named after the module, that keeps its settings and the jacks its cables use, so saving and sharing the instrument loses nothing. It makes no sound. Once the module is known, loading the instrument again brings it back.
 - **Scenes:** the SCENES module keeps up to eight snapshots of every knob beside it in the rack. Click a scene to recall it, or pick two as A and B and turn **Morph** to glide every knob from one to the other: filters sweep, and a sequencer's notes move from one tune to the next. Map Morph to a MIDI controller to play it by hand. Run switches and the output volume are never stored. The **Scene morph** (Getting started) and **Scene melody** (Sequences & arpeggios) presets show it off; Scene melody's four scenes are four sections of a song.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
-- **Settings** (the cog in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; how far cables droop; and **Keep the sound in time**, which watches how far the speakers lag behind the sound being computed and restarts the audio output (a moment's silence) when that delay has clearly grown, as it can on tablets after the page has been open a long time. The dialog shows the current delay and has a Restart audio now button.
+- **Settings** (the cog right of Pause in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; how far cables droop; and **Keep the sound in time**, which watches how far the speakers lag behind the sound being computed and restarts the audio output (a moment's silence) when that delay has clearly grown, as it can on tablets after the page has been open a long time. The dialog shows the current delay and has a Restart audio now button. **About Noise Kitchen…** in its header shows when the app was built and from which git revision, links to the app on GitHub Pages and its source code, and what the browser supports (microphone permission, sample rate, audio worklets, Web MIDI).
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
 - **Ships as a single HTML file** (plus a home screen icon), with no server and no install.
 
@@ -58,6 +59,8 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
 - **Module registry and placeholders:** adding and removing module types while the app runs, their families and search, and modules of unknown types kept with their settings and cables (inside sub-patches too), left out of the sound, and brought back once their type is known.
+- **Scripts:** the wrapper the code runs in (inputs, knobs, clamped outputs, errors, reset), the syntax check (which never runs the code), every example script, and bypassing scripts at every level.
+- **Module library files:** reading and writing, checks and limits on every entry, definitions, registering, modules coming back when installed and turning into placeholders when removed, and making a module from a SCRIPT.
 - **Sub-patch library files:** writing and reading back, leaving out rack-only settings, refusing other files and newer versions, unique names, and finding the samples to embed.
 - **Output delay watch:** when a growing delay to the speakers triggers a restart, and that steady or briefly spiking delays do not.
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
@@ -132,7 +135,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
-| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **LOGIC** logic and comparator · **COIN** Bernoulli gate |
+| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain |
 | Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **PLATE** plate reverb |
@@ -154,12 +157,15 @@ src/
   App.tsx           The rack, toolbar, cables, patching and zoom
   presets.ts        Preset instruments and their descriptions
   presetKit.ts      Building blocks for writing presets: wiring notation, voices, scales, wrapping sub-patches
+  scriptExamples.ts Example scripts for SCRIPT, and the same code as the example module library
   subPresets.ts     Presets built from sub-patches
   scenePresets.ts   Presets that show off SCENES
+  buildInfo.ts      This build's time and git revision (stamped in by vite.config.ts), for About
+  scriptPresets.ts  Presets built around SCRIPT: a scripted oscillator and a scripted filter
   styles.css        All styles
   core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
                     bypass, sub-patches, scenes, module families, module search, placeholders for modules
-                    that are not installed, sub-patch library files and share links
+                    that are not installed, sub-patch and module library files, scripted DSP code and share links
   audio/            The audio engine, module base classes and DSP code
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
@@ -190,9 +196,49 @@ Notes for module authors:
 - A `Dsp` class is turned into source text and loaded into an AudioWorklet, so it must be self-contained: keep constants inside the class, not at module level.
 - Panels must fit within 380 px of height and leave at least 14 px below the lowest jack.
 
+## Writing modules as code
+
+A module written as code is a JavaScript class, run in the browser's audio thread (an AudioWorklet):
+
+```js
+class {
+  constructor(sampleRate) { this.phase = 0; }   // optional
+  process(ins, outs, knobs) {                    // every block of 128 samples
+    const out = outs[0];
+    for (let i = 0; i < out.length; i++) out[i] = ins[0][i] * knobs.a;
+  }
+  reset() {}                                     // optional: clear state
+}
+```
+
+- `ins[i]` and `outs[i]` are `Float32Array`s, one per jack in order, in volts: audio about ±5 V, pitch 1 V per octave with 0 V at C4, gates 0 or 10 V (high from 1 V). Unpatched inputs read 0.
+- `knobs` holds the knob values by id (`a`–`d` on SCRIPT, 0–1).
+- **Safety:** the code is never run on the page. It is checked for syntax errors by compiling it only, then runs in the audio worklet, which has no access to the page, stored data or the network. Outputs are limited to ±12 V and NaN becomes silence. An error stops the module and shows on its panel. A script that loops forever stops the sound, and in some browsers the whole tab: the app notices, saves the rack with its scripts bypassed and asks for the app to be opened again.
+
+A **module library** file names the modules' knobs, jacks and help, with the code as a string:
+
+```json
+{
+  "format": "noise-kitchen-modules", "version": 1, "name": "My modules", "description": "",
+  "modules": [{
+    "id": "crush", "name": "CRUSH", "full": "Bit crusher", "family": "fx",
+    "params":  [{ "id": "a", "label": "Bits", "min": 0, "max": 1, "def": 0.4, "unit": "%" }],
+    "inputs":  [{ "id": "in", "label": "In", "kind": "audio" }],
+    "outputs": [{ "id": "out", "label": "Out", "kind": "audio" }],
+    "doc": { "purpose": "One line for menus", "about": "…", "params": { "a": "…" }, "inputs": {}, "outputs": {}, "usage": [] },
+    "code": "class { process(ins, outs, knobs) { … } }"
+  }]
+}
+```
+
+- Ids are lower-case letters, digits and `_`, starting with a letter. A module may have up to 16 knobs, 8 inputs and 8 outputs, and needs at least one output.
+- Knob `unit` is one of `""`, `"%"`, `"Hz"`, `"s"`, `"V"` or `"st"`; `step` makes a stepped knob and `exp: true` an exponential one. Jack `kind` is `audio`, `cv` or `gate`.
+- `family` is a family id (`source`, `mod`, `filter`, `fx`, `util`…); other modules go under Custom.
+- Each module's type is `lib:<library name>/<id>`, so instruments using it find it again once the library is installed. Export the example library from the Libraries dialog for complete examples.
+
 ## Built with
 
-[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding. Tested with [Vitest](https://vitest.dev/).
+[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, [CodeMirror](https://codemirror.net/) for editing code and JSON, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding. Tested with [Vitest](https://vitest.dev/).
 
 ## License
 

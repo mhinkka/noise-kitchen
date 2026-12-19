@@ -93,7 +93,7 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
  */
 export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
   onAdd(t: ModType): void;
-  /** Opens the Sub-patch libraries dialog. */
+  /** Opens the Libraries dialog. */
   onLibraries(): void;
   /** Adds a copy of a saved sub-patch (see subLibrary.ts). */
   onAddSub(m: ModuleState): void;
@@ -130,8 +130,8 @@ export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
     ...readInstalled().flatMap(l => subsUnder('lib:' + l.name, l.name, l.subs, () => `From the library “${l.name}”`, q)),
   ];
   const manage: MenuItem = {
-    key: 'libraries', label: 'Sub-patch libraries…', onSelect: onLibraries,
-    title: 'Make a file of your sub-patches to share, or install a library file someone shared with you.',
+    key: 'libraries', label: 'Libraries…', onSelect: onLibraries, sep: true,
+    title: 'Install a library of sub-patches or of modules written as code, or make a file of your sub-patches to share.',
   };
   // Family by family under headings; search results keep their headings too, best match first
   const all = () => [...withHeadings(allTypes(), item(inRack())), ...subs(), manage];

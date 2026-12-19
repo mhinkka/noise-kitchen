@@ -48,6 +48,13 @@ export interface Actions {
   recallScene(mid: string, slot: number): void;
   /** Empties scene slot of a SCENES module, as one undo step. */
   clearScene(mid: string, slot: number): void;
+  /** Sets the code of a SCRIPT module, as one undo step; the module restarts with it. */
+  setCode(mid: string, code: string): void;
+  /**
+   * Says the installed module libraries changed: the rack is checked again, so placeholders whose
+   * module is now installed come back and modules no longer installed become placeholders. msg is shown.
+   */
+  libraryChanged(msg: string): void;
 }
 
 /** Context of one module panel. dragDir: the kind of jack a cable being dragged needs, if any; learn: the knob waiting for a MIDI control. */

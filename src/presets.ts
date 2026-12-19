@@ -3,6 +3,7 @@ import { tutorialPatch } from './core/patch';
 import type { Patch } from './core/types';
 import { build, type M } from './presetKit';
 import { SCENE_PRESETS } from './scenePresets';
+import { SCRIPT_PRESETS } from './scriptPresets';
 import { SUB_PRESETS } from './subPresets';
 
 /** A ready-made instrument in the Instrument menu. category: its musical role, independent of the modules it uses. */
@@ -83,6 +84,7 @@ export const PRESETS: Preset[] = [
   },
   ...SUB_PRESETS,
   ...SCENE_PRESETS,
+  ...SCRIPT_PRESETS,
   {
     name: 'Transposed sequence', category: 'Bass',
     desc: 'A MIX used for voltages rather than sound: it adds KEYS V/Oct to SEQ-8\'s V/Oct, so the bass line keeps playing while each key you press moves it to a new root. C plays it as written. Press Run, then play a slow line of single keys.',

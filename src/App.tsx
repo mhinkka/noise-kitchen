@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
-import { CABLE_COLORS, freshIds, makeModule, uid } from './core/patch';
+import { CABLE_COLORS, freshIds, makeModule, recheckTypes, uid } from './core/patch';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, specOf, ungroup } from './core/subpatch';
@@ -25,7 +25,7 @@ import { Logo } from './ui/logo';
 import { ShareDialog } from './ui/share';
 import { SubEditor, type SubChange } from './ui/subEditor';
 import { deleteSub, isSavedSub, saveSub } from './ui/subLibrary';
-import { SubLibraryDialog } from './ui/subLibraryDialog';
+import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
 import { setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
@@ -349,6 +349,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   useEffect(() => engine.outputDelay?.onRestart(r =>
     flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio output was restarted.`)), [engine, flash]);
 
+  /** Module libraries were installed or removed: check the rack's module types again (not undoable), and say msg. */
+  const libraryChanged = useCallback((msg: string) => {
+    setRoot(recheckTypes);
+    flash(msg);
+  }, [setRoot, flash]);
+
   /** Replaces the whole rack (undoable). Fresh ids keep the audio engine from reusing old modules. */
   const load = useCallback((p: Patch, n: string) => {
     changeRoot(() => freshIds(p));
@@ -575,6 +581,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     storeScene: (mid, slot) => change(p => storeScene(p, mid, slot)),
     recallScene: (mid, slot) => change(p => recallScene(p, mid, slot)),
     clearScene: (mid, slot) => change(p => clearScene(p, mid, slot)),
+    setCode: (mid, code) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, code } : m)) })),
+    libraryChanged,
     reg: (key, el) => { if (el) jacks.set(key, el); else jacks.delete(key); },
     cableColor: (mid, port, out) => {
       const at = patchRef.current.cables.filter(c => { const e = out ? c.from : c.to; return e.m === mid && e.p === port; });
@@ -666,7 +674,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     },
     engineId: mid => hereRef.current.prefix + mid,
     openSub,
-  }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, openSub]);
+  }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, openSub, libraryChanged]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -988,9 +996,6 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           {settings.showCpu && <LoadMeter patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
           <label className="op" title="Cable opacity">Cables<input type="range" min={0.2} max={1} step={0.05} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
-          <button className="icon cog" aria-label="Settings" title="Settings: live displays, guide, CPU meter, tooltips, cables" onClick={() => setSettingsOpen(true)}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
-          </button>
           <button className={'power pause' + (audioOn ? ' on' : '')}
             title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
               : audioOff ? 'Resume sound' : 'The browser is holding sound until you click: resume it'}
@@ -999,6 +1004,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
               {audioOn ? <path d="M2 1.5h2v7H2zM6 1.5h2v7H6z" /> : <path d="M2.5 1.2 8.8 5 2.5 8.8z" />}
             </svg>
             {audioOn ? 'Pause' : 'Resume'}
+          </button>
+          <button className="icon cog" aria-label="Settings" title="Settings: live displays, guide, CPU meter, tooltips, cables, and About" onClick={() => setSettingsOpen(true)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
           </button>
         </div>
       </header>
@@ -1061,8 +1069,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : menuMod.sub ? `${menuMod.sub.name} · sub-patch` : defOf(menuMod).full} />
       )}
-      {subLibsOpen && <SubLibraryDialog ctx={engine.ctx} onChanged={flash} onClose={closeSubLibs} />}
-      {settingsOpen && <SettingsDialog onClose={closeSettings} delay={engine.outputDelay} />}
+      {subLibsOpen && <LibrariesDialog ctx={engine.ctx} onChanged={libraryChanged} onClose={closeSubLibs} />}
+      {settingsOpen && <SettingsDialog onClose={closeSettings} delay={engine.outputDelay} sampleRate={engine.ctx.sampleRate} />}
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}

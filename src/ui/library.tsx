@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { sanitize } from '../core/patch';
 import type { Patch } from '../core/types';
 import { exportSamples, importSamples, isBuiltin } from '../audio/samples';
+import { CodeEditor, inEditor } from './codeEditor';
 import { prepareDownloads, saveFile } from './download';
 
 /** An instrument saved in this browser. */
@@ -68,7 +69,7 @@ export function Library({ ctx, name, patch, onLoad, onSaved, onClose }: {
   useEffect(() => {
     nameInput.current?.focus();
     nameInput.current?.select();
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !inEditor(e.target)) onClose(); }; // in a code box, Esc is the editor's
     addEventListener('keydown', esc);
     prepareDownloads();
     return () => removeEventListener('keydown', esc);
@@ -159,8 +160,9 @@ export function Library({ ctx, name, patch, onLoad, onSaved, onClose }: {
                 }} />
               </label>
             </div>
-            <label htmlFor="inst-paste" className="sub">Or paste instrument JSON</label>
-            <textarea id="inst-paste" rows={4} value={paste} onChange={e => setPaste(e.target.value)} spellCheck={false} />
+            <p className="sub">Or paste instrument JSON</p>
+            <CodeEditor className="json-box" language="json" label="Instrument JSON" value={paste} onChange={setPaste}
+              placeholder="Paste instrument JSON here" />
             <button disabled={!paste.trim()} onClick={() => importText(paste)}>Load pasted JSON</button>
           </section>
         </div>

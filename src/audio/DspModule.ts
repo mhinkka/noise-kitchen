@@ -16,15 +16,24 @@ export interface Dsp {
 /** Constructor of a processor, given the sample rate. */
 export type DspClass = new (sampleRate: number) => Dsp;
 
+/**
+ * A processor given as the source text of a Dsp class, such as user code (see core/scriptCode.ts).
+ * It only ever runs in an AudioWorklet: it is never compiled on the page.
+ */
+export interface DspSource { source: string }
+
+/** Whether the audio context can load AudioWorklet code at all. */
+const ctxHasWorklet = (ctx: BaseAudioContext) => !!ctx.audioWorklet;
+
 /** One AudioWorklet registration per audio context and processor; resolves false where the page may not load one. */
 const registrations = new WeakMap<BaseAudioContext, Map<string, Promise<boolean>>>();
 
-function register(ctx: BaseAudioContext, name: string, dsp: DspClass): Promise<boolean> {
+function register(ctx: BaseAudioContext, name: string, dsp: DspClass | DspSource): Promise<boolean> {
   let forCtx = registrations.get(ctx);
   if (!forCtx) registrations.set(ctx, (forCtx = new Map()));
   let p = forCtx.get(name);
   if (!p) {
-    const src = `const Dsp = (${dsp.toString()});
+    const src = `const Dsp = (${'source' in dsp ? dsp.source : dsp.toString()});
 registerProcessor(${JSON.stringify(name)}, class extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -58,17 +67,27 @@ export abstract class DspModule extends AudioModule {
   private send: (msg: object | 'clear') => void = () => {};
   private gone = false;
 
+  private dsp: DspClass | DspSource | null = null;
+
   /**
    * Creates the processor's connections and starts loading it. name identifies the processor;
    * channels is its number of input channels; settings lists the knobs it receives as settings;
-   * outCount is its number of output channels.
+   * outCount is its number of output channels. dsp may be null when the subclass only knows its
+   * processor later: it then calls loadDsp() once.
    */
   constructor(host: AudioHost, id: string, params: Record<string, number>,
-    private readonly dsp: DspClass, name: string, private readonly channels: number, private readonly settings: readonly string[],
+    dsp: DspClass | DspSource | null, name: string, private readonly channels: number, private readonly settings: readonly string[],
     private readonly outCount = 2) {
     super(host, id, params);
     this.dspIn = this.own(new ChannelMergerNode(this.ctx, { numberOfInputs: channels }));
     this.dspOut = this.own(new ChannelSplitterNode(this.ctx, { numberOfOutputs: outCount }));
+    if (dsp) this.loadDsp(dsp, name);
+  }
+
+  /** Starts loading the processor, once: the constructor does this unless it was given none. */
+  protected loadDsp(dsp: DspClass | DspSource, name: string) {
+    if (this.dsp) return;
+    this.dsp = dsp;
     this.host.track(register(this.ctx, name, dsp).then(ok => { if (!this.gone) this.start(ok, name); }));
   }
 
@@ -95,8 +114,12 @@ export abstract class DspModule extends AudioModule {
       this.send = msg => w.port.postMessage(msg);
       w.port.onmessage = e => { if (!this.gone) this.onDspMessage(e.data); };
       node = w;
+    } else if (this.dsp && 'source' in this.dsp) {
+      // Code given as text only runs in a worklet; here the module stays silent and says why
+      this.onDspMessage({ error: ctxHasWorklet(this.ctx) ? 'The code could not be loaded: check it for mistakes.' : 'This browser cannot run code modules (it has no AudioWorklet).' });
+      return;
     } else {
-      const dsp = new this.dsp(this.ctx.sampleRate);
+      const dsp = new (this.dsp as DspClass)(this.ctx.sampleRate);
       dsp.post = m => { if (!this.gone) this.onDspMessage(m); };
       this.send = msg => { if (msg === 'clear') dsp.clear(); else Object.assign(dsp.p, msg); };
       const sp = this.ctx.createScriptProcessor(1024, this.channels, this.outCount);

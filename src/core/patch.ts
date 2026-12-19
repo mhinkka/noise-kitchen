@@ -1,6 +1,7 @@
 // Creating, copying and validating patches.
 import { getDef, isKnownType } from '../modules';
 import { placeholderFor, restorable } from './placeholder';
+import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, sanitizeSub } from './subpatch';
 import type { Cable, ModType, ModuleState, Patch } from './types';
@@ -100,6 +101,7 @@ export function sanitize(x: unknown): Patch | null {
       }
       if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
       if (m.bypass === true) ms.bypass = true;
+      if (m.type === 'script' && typeof m.code === 'string') ms.code = m.code.slice(0, MAX_SCRIPT);
       if (m.type === 'scenes') { const scenes = sanitizeScenes(m.scenes); if (scenes) ms.scenes = scenes; }
       const midi = sanitizeMidi(m.midi, ms.params);
       if (midi) ms.midi = midi;
@@ -111,4 +113,19 @@ export function sanitize(x: unknown): Patch | null {
     return a && b && defOf(a).outputs.some(o => o.id === c.from.p) && defOf(b).inputs.some(o => o.id === c.to.p);
   });
   return { modules, cables };
+}
+
+/** Whether a patch holds, at any level, a placeholder whose type is now known, or a module whose type is no longer known. */
+function typesChanged(p: Patch): boolean {
+  return p.modules.some(m => (m.type === 'missing' ? !!m.missing && isKnownType(m.missing.type) : !isKnownType(m.type))
+    || (!!m.sub && typesChanged(m.sub.patch)));
+}
+
+/**
+ * The patch checked again after module types were installed or removed: placeholders whose module is
+ * now installed come back, and modules no longer installed become placeholders. Returns p itself when
+ * nothing changes.
+ */
+export function recheckTypes(p: Patch): Patch {
+  return typesChanged(p) ? sanitize(JSON.parse(JSON.stringify(p))) ?? p : p;
 }

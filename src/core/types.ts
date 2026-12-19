@@ -12,7 +12,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type built into the app. Each one has a file in src/modules. */
 export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat'
-  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'sub' | 'missing';
+  | 'sh' | 'clock' | 'slew' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
 export type CustomType = `lib:${string}`;
 /** Every module type: built in, or registered at run time (see modules/index.ts registerModule). */
@@ -79,6 +79,8 @@ export interface ModuleState {
   sub?: SubPatch;
   /** For a SCENES module: its stored scenes, slot 1 first; an empty slot is null (see core/scenes.ts). */
   scenes?: (Scene | null)[];
+  /** For a SCRIPT module: its code, a JavaScript class run in the audio worklet (see core/scriptCode.ts). */
+  code?: string;
   /** For a placeholder (type 'missing'): the module of an unknown type it stands for (see core/placeholder.ts). */
   missing?: MissingModule;
 }

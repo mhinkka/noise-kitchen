@@ -115,7 +115,7 @@ function useComputerKeys(base: number, on: (n: number) => void, off: (n: number)
     const pressed = new Map<string, number>();
     const kd = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || t?.closest?.('input,select,textarea')) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || t?.closest?.('input,select,textarea,[contenteditable=true]')) return; // typing in a field or code editor
       const k = e.key.toLowerCase();
       if (k === 'z' || k === 'x') { latestRef.current.shiftOctave(k === 'z' ? -1 : 1); return; }
       if (!(k in KEYMAP) || pressed.has(k)) return;

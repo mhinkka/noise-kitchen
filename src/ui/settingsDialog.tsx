@@ -1,6 +1,7 @@
 // The Settings dialog, opened by the cog in the toolbar. Every change applies at once and is kept in this browser.
 import { useEffect, useState } from 'react';
 import type { OutputDelay } from '../audio/outputDelay';
+import { AboutDialog } from './aboutDialog';
 import { CABLE_SAGS, setSettings, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
 /** One choice among a few, as a row of options. */
@@ -52,21 +53,29 @@ function DelayReadout({ delay }: { delay: OutputDelay }) {
   );
 }
 
-/** The Settings dialog. delay: the engine's output delay watch, for its reading and restart button. */
-export function SettingsDialog({ onClose, delay }: { onClose(): void; delay?: OutputDelay | null }) {
+/**
+ * The Settings dialog, with About behind a button in its header. delay: the engine's output delay watch,
+ * for its reading and restart button; sampleRate: the engine's, for About.
+ */
+export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void; delay?: OutputDelay | null; sampleRate?: number }) {
   const s = useSettings();
+  const [about, setAbout] = useState(false);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Esc closes About first, then Settings
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (about) setAbout(false); else onClose(); } };
     addEventListener('keydown', esc);
     return () => removeEventListener('keydown', esc);
-  }, [onClose]);
+  }, [onClose, about]);
 
   return (
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="lib small" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <header>
           <h2 id="settings-title">Settings</h2>
-          <button className="close" onClick={onClose} aria-label="Close">×</button>
+          <span className="head-actions">
+            <button className="about-btn" onClick={() => setAbout(true)}>About Noise Kitchen…</button>
+            <button className="close" onClick={onClose} aria-label="Close">×</button>
+          </span>
         </header>
         <section className="lib-one">
           <Choice<UiRate> label="Live displays" value={s.uiRate} options={UI_RATES} onChange={v => setSettings({ uiRate: v })}
@@ -85,6 +94,7 @@ export function SettingsDialog({ onClose, delay }: { onClose(): void; delay?: Ou
           <p className="empty">Settings are kept in this browser and apply to every instrument.</p>
         </section>
       </div>
+      {about && <AboutDialog onClose={() => setAbout(false)} sampleRate={sampleRate} />}
     </div>
   );
 }

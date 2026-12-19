@@ -44,12 +44,13 @@ import vca from './vca';
 import vcf from './vcf';
 import vco from './vco';
 import scenes from './scenes';
+import script from './script';
 import missing from './missing';
 import sub from './sub';
 
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
-  keys, midicv, input, scenes, clock, euclid, seq, seq3, turing, trigs, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin,
+  keys, midicv, input, scenes, clock, euclid, seq, seq3, turing, trigs, vco, macro, sampler, kick, snare, hat, lfo, func, noise, sh, quant, slew, atten, logic, coin, script,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio, sub, missing,
 };
 

@@ -122,14 +122,16 @@ export class Engine implements AudioHost {
     const ids = new Set(p.modules.map(m => m.id));
     const want = new Map(p.cables.map(c => [c.id, c]));
     this.layout = polyLayout(p);
-    // A module whose voice count changed is built again, so first unplug every cable that touches it
-    const rebuild = new Set([...this.mods].filter(([id, m]) => ids.has(id) && this.voicesOf(m) !== this.layout.voices(id)).map(([id]) => id));
+    // A module whose voice count or code changed is built again, so first unplug every cable that touches it
+    const codeOf = new Map(p.modules.map(m => [m.id, m.code]));
+    const rebuild = new Set([...this.mods].filter(([id, m]) =>
+      ids.has(id) && (this.voicesOf(m) !== this.layout.voices(id) || this.codes.get(id) !== codeOf.get(id))).map(([id]) => id));
     for (const c of [...this.cables.values()]) {
       const link = this.links.get(c.id);
       const reshaped = !!link && (link.from !== this.layout.outChannels(c.from.m, c.from.p) || link.to !== this.layout.inChannels(c.to.m, c.to.p));
       if (!sameEnds(c, want.get(c.id)) || reshaped || rebuild.has(c.from.m) || rebuild.has(c.to.m)) this.unplug(c);
     }
-    for (const [id, m] of [...this.mods]) if (!ids.has(id) || rebuild.has(id)) { m.destroy(); this.mods.delete(id); }
+    for (const [id, m] of [...this.mods]) if (!ids.has(id) || rebuild.has(id)) { m.destroy(); this.mods.delete(id); this.codes.delete(id); }
     for (const [key, an] of [...this.meters]) {
       const id = key.slice(0, key.indexOf(':'));
       if (!ids.has(id) || rebuild.has(id)) { an.disconnect(); this.meters.delete(key); }
@@ -141,11 +143,15 @@ export class Engine implements AudioHost {
         m = n > 1 ? new PolyModule(this, ms.id, ms.params, Voice, getSpec(ms.type).def, n) : new Voice(this, ms.id, ms.params);
         m.init();
         this.mods.set(ms.id, m);
+        this.codes.set(ms.id, ms.code);
       }
       m.update(ms);
     }
     for (const c of p.cables) if (!this.cables.has(c.id)) this.plug(c);
   }
+
+  /** The code each running module was built with (SCRIPT modules), to build it again when the code changes. */
+  private readonly codes = new Map<string, string | undefined>();
 
   /** How many voices a running module has. */
   private voicesOf(m: AudioModule) { return m instanceof PolyModule ? m.n : 1; }
