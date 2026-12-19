@@ -84,7 +84,7 @@ export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void
           <Toggle label="Show the CPU meter" value={s.showCpu} onChange={v => setSettings({ showCpu: v })}
             help="How much of the computer's audio budget the rack uses, in the toolbar. Hidden, it also stops measuring." />
           <Toggle label="Keep the sound in time" value={s.steadyAudio} onChange={v => setSettings({ steadyAudio: v })}
-            help="Some tablets, iPads especially after being locked, let the sound fall behind the keys. When the delay has clearly grown, or when the page comes back after being away, the audio is started afresh at your next touch, with a moment's silence, to bring it back in time." />
+            help="Some tablets let the sound fall behind the keys. When the delay has clearly grown, the audio is started afresh at your next touch, with a moment's silence, to bring it back in time." />
           {delay && <RestartAudio delay={delay} />}
           <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
             help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />

@@ -10,11 +10,6 @@
 // answer is 0. There the delay is read from the clocks instead: the audio clock should advance exactly
 // as fast as the page's clock, and when audio piles up for the speakers, or the output drops sound and
 // starts again later, the two drift apart by the delay that was added.
-//
-// On an iPad the delay typically appears after the device was locked: the audio is interrupted, and
-// when the page comes back its output can be far behind from then on. So after an interruption, or
-// after the page was hidden for a while in a browser that does not report the speakers' delay, the
-// audio is built afresh at the first touch, before anything is played late.
 
 /** How often the delay is read, in ms. */
 const CHECK_MS = 2000;
@@ -76,9 +71,6 @@ export function outputDelayOf(ctx: AudioContext): number | null {
   return reported > 0 ? reported : null;
 }
 
-/** Hidden for longer than this, in seconds, the page renews its audio when it comes back (unless the browser reports the delay). */
-const LONG_AWAY = 10;
-
 /** Below this, a timestamp-based reading means the browser is not really telling (Safari's 0), in seconds. */
 const TOLD = 0.002;
 
@@ -103,11 +95,8 @@ export class ClockDrift {
   }
 }
 
-/**
- * An automatic restart: because the sound lagged (with how long the delay was), or because the page
- * came back after the audio was interrupted or the page hidden for a while.
- */
-export interface DelayRestart { reason: 'lag' | 'wake'; delay: number }
+/** An automatic restart because the sound lagged: how long the delay was. */
+export interface DelayRestart { delay: number }
 
 /** What the watch needs of the audio engine: its current context, and a way to build the audio again. */
 export interface DelayHost {
@@ -133,17 +122,10 @@ export class OutputDelay {
   private busy = false;
   /** Whether the audio was running and the page shown at the last check. */
   private flowing = false;
-  /** Whether the browser has reported the speakers' delay (then there is no need to renew after a pause). */
-  private reports = false;
-  /** Whether the audio was interrupted by the system (Safari's "interrupted" state) since it last flowed. */
-  private interrupted = false;
-  /** When the page was hidden, by the page clock in ms, or null while shown. */
-  private hiddenAt: number | null = null;
 
   /** Starts watching host's audio. canRestart says whether the audio may be restarted now (sound on, nothing recording). */
   constructor(private readonly host: DelayHost, private readonly canRestart: () => boolean) {
     window.setInterval(() => this.check(), CHECK_MS);
-    document.addEventListener('visibilitychange', () => this.visibility());
   }
 
   /** Calls cb after each automatic restart. Returns a function that stops listening. */
@@ -175,36 +157,16 @@ export class OutputDelay {
     this.drift.forget();
   }
 
-  /** The page was hidden or shown: after a long absence, renew at the next touch where the delay cannot be read. */
-  private visibility() {
-    if (document.visibilityState === 'hidden') { if (this.hiddenAt === null) this.hiddenAt = performance.now(); return; }
-    const away = this.hiddenAt === null ? 0 : (performance.now() - this.hiddenAt) / 1000;
-    this.hiddenAt = null;
-    if (away > LONG_AWAY && !this.reports) this.wake();
-  }
-
-  /** Asks for a restart at the next touch because the output may have come back late. */
-  private wake() {
-    if (this.auto && !this.pending) this.pending = { reason: 'wake', delay: 0 };
-  }
-
   private check() {
     const ctx = this.host.ctx;
-    // Safari's own state for audio taken away by the system, such as when the device is locked
-    if ((ctx.state as string) === 'interrupted') this.interrupted = true;
     const flowing = !this.busy && ctx.state === 'running' && document.visibilityState === 'visible';
-    if (flowing && !this.flowing) {
-      this.started();
-      if (this.interrupted) this.wake();
-      this.interrupted = false;
-    }
+    if (flowing && !this.flowing) this.started();
     this.flowing = flowing;
     if (!flowing) return;
     const told = outputDelayOf(ctx);
     const speakers = told !== null && told > TOLD;
-    if (speakers) this.reports = true;
     const delay = speakers ? told : this.drift.read(performance.now() / 1000, ctx.currentTime);
-    if (this.watch.read(delay) === 'restart' && this.auto) this.pending = { reason: 'lag', delay };
+    if (this.watch.read(delay) === 'restart' && this.auto) this.pending = { delay };
   }
 }
 

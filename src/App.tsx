@@ -347,10 +347,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   }, []);
 
   // Say so when the audio output was restarted because the sound was lagging (see audio/outputDelay.ts)
-  // (A restart after the page woke up happens quietly: nothing had been heard late yet.)
-  useEffect(() => engine.outputDelay?.onRestart(r => {
-    if (r.reason === 'lag') flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio was restarted.`);
-  }), [engine, flash]);
+  useEffect(() => engine.outputDelay?.onRestart(r =>
+    flash(`The sound had fallen ${Math.round(r.delay * 1000)} ms behind, so the audio was restarted.`)), [engine, flash]);
 
   /** Module libraries were installed or removed: check the rack's module types again (not undoable), and say msg. */
   const libraryChanged = useCallback((msg: string) => {
