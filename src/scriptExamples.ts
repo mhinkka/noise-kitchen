@@ -62,33 +62,75 @@ class {
     this.pos = 0;
     this.last = 0;
     this.gate = false;
+    this.seed = 22222;     // for the noise of a pluck
+    this.loud = 0;         // samples left before the string is surely silent
   }
 
-  // Fills one period of the string with noise
+  // Fills one period of the string with noise. A quick integer generator is used instead of
+  // Math.random(), which matters when the gate is fast or noisy.
   pluck(pitch) {
     const hz = 261.63 * Math.pow(2, pitch);
-    this.len = Math.max(2, Math.min(this.buf.length, Math.round(this.sr / hz)));
-    for (let i = 0; i < this.len; i++) this.buf[i] = Math.random() * 2 - 1;
+    const len = Math.max(2, Math.min(this.buf.length, Math.round(this.sr / hz)));
+    const buf = this.buf;
+    let s = this.seed;
+    for (let i = 0; i < len; i++) {
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;               // xorshift: 32-bit pseudo-random
+      buf[i] = (s | 0) / 2147483648;                          // -1 … 1
+    }
+    this.seed = s;
+    this.len = len;
     this.pos = 0;
+    this.loud = this.sr / 4;                                  // first check for silence
   }
 
   process(ins, outs, knobs) {
-    const pitch = ins[0], gate = ins[1], out = outs[0];
+    const pitch = ins[0], gate = ins[1], out = outs[0], n = out.length;
     const feedback = 0.9 + 0.0999 * Math.sqrt(knobs.a);
     const bright = 0.05 + 0.95 * knobs.b;
-    for (let i = 0; i < out.length; i++) {
-      const high = gate[i] >= 1;
-      if (high && !this.gate) this.pluck(pitch[i]);
-      this.gate = high;
-      const x = this.buf[this.pos];
-      this.last += (x - this.last) * bright;                     // a gentle low-pass in the loop
-      this.buf[this.pos] = this.last * feedback;
-      if (++this.pos >= this.len) this.pos = 0;
-      out[i] = x * 5 * knobs.c;
+    const level = 5 * knobs.c;
+
+    // A silent string with no new pluck in this block: nothing to compute
+    if (this.loud <= 0) {
+      let rises = false;
+      for (let i = 0; i < n; i++) { const high = gate[i] >= 1; if (high && !this.gate) { rises = true; break; } this.gate = high; }
+      if (!rises) { out.fill(0); return; }
     }
+
+    // The string's state lives in locals while the block runs: faster than object properties
+    const buf = this.buf;
+    let pos = this.pos, len = this.len, last = this.last, was = this.gate;
+    for (let i = 0; i < n; i++) {
+      const high = gate[i] >= 1;
+      if (high && !was) {
+        this.pluck(pitch[i]);
+        pos = 0; len = this.len;
+      }
+      was = high;
+      const x = buf[pos];
+      last += (x - last) * bright;                            // a gentle low-pass in the loop
+      buf[pos] = last * feedback;
+      if (++pos >= len) pos = 0;
+      out[i] = x * level;
+    }
+    // Far below hearing, round to zero: tiny "denormal" numbers are very slow on many processors
+    if (last < 1e-15 && last > -1e-15) last = 0;
+    this.pos = pos; this.last = last; this.gate = was;
+
+    // Every quarter of a second, see whether the string has died away
+    this.loud -= n;
+    if (this.loud <= 0) this.loud = this.quiet(len) ? 0 : this.sr / 4;
   }
 
-  reset() { this.buf.fill(0); }
+  // Whether the whole string is too quiet to hear (and clears it to exact zeros)
+  quiet(len) {
+    const buf = this.buf;
+    for (let i = 0; i < len; i++) if (buf[i] > 1e-6 || buf[i] < -1e-6) return false;
+    buf.fill(0, 0, len);
+    this.last = 0;
+    return true;
+  }
+
+  reset() { this.buf.fill(0); this.last = 0; this.loud = 0; }
 }`;
 
 const DRIFT = `// Random voltages, no input needed.

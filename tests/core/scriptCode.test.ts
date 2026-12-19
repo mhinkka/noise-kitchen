@@ -151,6 +151,20 @@ const rms = (a: Float32Array) => {
 const sine = (hz: number, blocks: number) => Array.from({ length: blocks }, (_, b) =>
   Float32Array.from({ length: N }, (_, i) => 5 * Math.sin((2 * Math.PI * hz * (b * N + i)) / SR)));
 
+describe('the plucked string', () => {
+  it('dies away to exact silence, and rings again on the next pluck', () => {
+    const code = SCRIPT_EXAMPLES.find(e => e.name === 'Plucked string')!.code;
+    const { run, msgs } = processor(code);
+    const knobs = { a: 0, b: 0.5, c: 1 };
+    expect(peak(run([filled(0), filled(10)], knobs)[0])).toBeGreaterThan(0.5);
+    let last = 1;
+    for (let b = 0; b < 2000; b++) last = peak(run([filled(0), filled(0)], knobs)[0]);
+    expect(last).toBe(0);
+    expect(peak(run([filled(0), filled(10)], knobs)[0])).toBeGreaterThan(0.5);
+    expect(msgs).toEqual([]);
+  });
+});
+
 describe('the morphing oscillator', () => {
   const knobs = { a: 0.5, b: 0, c: 0, d: 0 };
   it('follows 1 V per octave from C4, and its sub plays an octave below', () => {

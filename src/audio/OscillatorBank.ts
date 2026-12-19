@@ -47,10 +47,15 @@ export abstract class OscillatorBank extends AudioModule {
     }
   }
 
-  /** Sets the frequency of all four oscillators, in hertz. */
+  /**
+   * Sets the frequency of all four oscillators, in hertz. It changes at once, without a glide: the waves
+   * carry on from where they are, so the change cannot click. A glide would also be costly in Firefox,
+   * which, while a frequency is scheduled to change, rebuilds the triangle, saw and square waves on every
+   * sample: at LFO rates that took about 40% of the audio budget per wave.
+   */
   protected setFrequency(hz: number) {
     this.hz = hz;
-    for (const o of this.oscs) this.smooth(o.frequency, hz);
+    for (const o of this.oscs) this.setNow(o.frequency, hz);
   }
 
   /**

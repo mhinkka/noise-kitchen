@@ -1,6 +1,7 @@
 // A toolbar dropdown menu: a button opening a list of items, where an item can open a sub-menu, and
 // sub-menus can hold further sub-menus. Sub-menus are flyouts beside their entry (or inline on a
-// narrow screen). Used by the Instrument and Add module menus.
+// narrow screen). The menu, and any sub-menu, can have a search box. Used by the Instrument and Add
+// module menus.
 //
 // Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
@@ -48,6 +49,8 @@ export interface MenuSub {
   sep?: boolean;
   /** Draws a bar of this colour before the label: a module's family colour. */
   color?: string;
+  /** A search box at the top of the sub-menu, filtering its entries as the main menu's does. */
+  search?: MenuSearch;
 }
 
 /** A heading over the entries after it, such as a module family. Not an entry: it cannot be chosen or focused. */
@@ -106,28 +109,27 @@ function focusEntry(root: HTMLElement, step: number) {
   all[(i + step + all.length) % all.length]?.focus();
 }
 
+/** The search text of each menu level that has a search box, by level key (ROOT for the main list). */
+type Searches = Readonly<Record<string, string>>;
+/** The main list's key among the levels. */
+const ROOT = '';
+
 /**
  * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments).
  * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
- * between entries. With search, a box at the top filters the menu; Enter there picks the first result.
+ * between entries. With search, a box at the top filters the menu, and a sub-menu with its own search
+ * has one at its top too; Enter there picks the first result, or opens it when it is a sub-menu.
  */
 export function DropMenu({ button, buttonClass, title, label, entries, search }: {
   button: React.ReactNode; buttonClass?: string; title?: string; label: string; entries(): MenuEntry[]; search?: MenuSearch;
 }) {
   const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
-  const [query, setQuery] = useState('');
-  const searchBox = useRef<HTMLInputElement>(null);
+  const [searches, setSearches] = useState<Searches>({});
   // Keys of the open sub-menus, one per level, and where each one's entry is on screen
   const [path, setPath] = useState<{ key: string; rect: DOMRect }[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const open = list !== null;
-  const close = () => { setList(null); setPath([]); setQuery(''); };
-
-  // With a mouse or trackpad, typing searches at once. Touch screens wait for a tap on the box, so
-  // the on-screen keyboard does not cover the menu.
-  useEffect(() => {
-    if (open && window.matchMedia('(pointer: fine)').matches) searchBox.current?.focus();
-  }, [open]);
+  const close = () => { setList(null); setPath([]); setSearches({}); };
 
   useEffect(() => {
     if (!open) return;
@@ -139,9 +141,21 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
   }, [open]);
 
   /** Opens sub-menu key at level depth (closing deeper ones), or only closes deeper ones when key is null. */
-  const openAt = (depth: number, key: string | null, el?: Element) =>
-    setPath(p => (key && el ? [...p.slice(0, depth), { key, rect: el.getBoundingClientRect() }] : p.slice(0, depth)));
+  const openAt = (depth: number, key: string | null, el?: Element) => {
+    const next = key && el ? [...path.slice(0, depth), { key, rect: el.getBoundingClientRect() }] : path.slice(0, depth);
+    setPath(next);
+    // A sub-menu's search is forgotten once the sub-menu closes
+    const kept = Object.keys(searches).filter(k => k === ROOT || next.some(x => x.key === k));
+    if (kept.length !== Object.keys(searches).length) setSearches(Object.fromEntries(kept.map(k => [k, searches[k]])));
+  };
   const isOpen = (depth: number, key: string) => path[depth]?.key === key;
+
+  /** What a level shows now: its search results while its search box holds text, else its entries. */
+  const shownOf = (key: string, items: MenuEntry[], find?: MenuSearch) => {
+    const text = (searches[key] ?? '').trim();
+    return find && text ? find.find(text) : items;
+  };
+  const itemsOf = (e: MenuSub) => shownOf(e.key, e.items, e.search);
 
   const choose = (it: MenuItem) => { close(); it.onSelect(); };
   // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
@@ -178,39 +192,60 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
     </li>
   ));
 
-  /** The list of sub-menu e, opened from level depth: inline, or as a flyout beside its entry. */
-  function subList(e: MenuSub, depth: number) {
+  /**
+   * One level of the menu, the main list or a sub-menu: its search box if it has one, then its entries
+   * (or search results) at depth. key names the level in searches; empty is shown while it has no entries.
+   */
+  function level({ key, label: name, items, find, empty, depth, className, style }: {
+    key: string; label: string; items: MenuEntry[]; find?: MenuSearch; empty?: string; depth: number;
+    className: string; style?: React.CSSProperties;
+  }) {
+    const text = searches[key] ?? '', shown = shownOf(key, items, find);
+    /** Enter picks the first result, or opens it when it is a sub-menu; the arrows move into the list. */
+    const searchKey = (k: React.KeyboardEvent<HTMLInputElement>) => {
+      const first = choosable(shown)[0], list = k.currentTarget.closest('ul')!;
+      if (k.key === 'Enter' && first) {
+        k.preventDefault();
+        if (first.kind === 'sub') openAt(depth, first.key, list.querySelector('.pm-cat [role=menuitem]')!);
+        else choose(first);
+      } else if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); focusEntry(list, k.key === 'ArrowDown' ? 1 : -1); }
+    };
     return (
-      <ul key={'fly-' + depth} className="pm-sub" role="menu" aria-label={e.label}
-        style={narrow ? undefined : flyoutStyle(path[depth].rect, e.items.length)}>
-        {e.items.length === 0 && e.empty && <li role="none" className="pm-empty">{e.empty}</li>}
-        {entriesOf(e.items, depth + 1)}
+      <ul key={'level-' + depth} className={className} role="menu" aria-label={name} style={style} onKeyDown={k => {
+        if ((k.key === 'ArrowDown' || k.key === 'ArrowUp') && !(k.target as Element).matches('input')) { k.preventDefault(); focusEntry(k.currentTarget, k.key === 'ArrowDown' ? 1 : -1); }
+      }}>
+        {find && (
+          <li role="none" className="pm-searchrow">
+            {/* With a mouse or trackpad the box takes the typing at once. Touch screens wait for a tap on
+                it, so the on-screen keyboard does not cover the menu. */}
+            <input className="pm-search" type="search" value={text} placeholder={find.placeholder} aria-label={find.placeholder}
+              enterKeyHint="go" autoFocus={window.matchMedia('(pointer: fine)').matches} onKeyDown={searchKey}
+              onChange={c => { setSearches({ ...searches, [key]: c.target.value }); setPath(p => p.slice(0, depth)); }} />
+          </li>
+        )}
+        {shown.length === 0 && (text.trim() ? find?.empty : empty) && <li role="none" className="pm-empty">{text.trim() ? find?.empty : empty}</li>}
+        {entriesOf(shown, depth)}
       </ul>
     );
   }
 
-  // While the search box holds text, the menu shows the results instead of its entries
-  const q = query.trim();
-  const shown = list && search && q ? search.find(q) : list;
+  /** The list of sub-menu e, opened from level depth: inline, or as a flyout beside its entry. */
+  const subList = (e: MenuSub, depth: number) => level({
+    key: e.key, label: e.label, items: e.items, find: e.search, empty: e.empty, depth: depth + 1, className: 'pm-sub',
+    style: narrow ? undefined : flyoutStyle(path[depth].rect, itemsOf(e).length + (e.search ? 1 : 0)),
+  });
 
   /** The open flyouts, one per level of path, each found among the entries of the level before. */
   const flyouts: React.ReactNode[] = [];
-  if (shown && !narrow) {
-    let items: MenuEntry[] = shown;
+  if (list && !narrow) {
+    let items = shownOf(ROOT, list, search);
     for (let d = 0; d < path.length; d++) {
       const sub = items.find((e): e is MenuSub => e.kind === 'sub' && e.key === path[d].key);
       if (!sub) break;
       flyouts.push(subList(sub, d));
-      items = sub.items;
+      items = itemsOf(sub);
     }
   }
-
-  /** Enter picks the first result; the arrows move into the list. */
-  const searchKey = (e: React.KeyboardEvent) => {
-    const first = shown?.find((x): x is MenuItem => x.kind === undefined || x.kind === 'item');
-    if (e.key === 'Enter' && first) { e.preventDefault(); choose(first); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); focusEntry(root.current!, e.key === 'ArrowDown' ? 1 : -1); }
-  };
 
   return (
     <div className="pmenu" ref={root}>
@@ -218,20 +253,7 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
         onClick={() => (open ? close() : (setList(entries()), setPath([])))}>
         {button}<span className="pm-caret">▾</span>
       </button>
-      {shown && (
-        <ul className="pm-list" role="menu" aria-label={label} onKeyDown={e => {
-          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target !== searchBox.current) { e.preventDefault(); focusEntry(e.currentTarget, e.key === 'ArrowDown' ? 1 : -1); }
-        }}>
-          {search && (
-            <li role="none" className="pm-searchrow">
-              <input ref={searchBox} className="pm-search" type="search" value={query} placeholder={search.placeholder}
-                aria-label={search.placeholder} enterKeyHint="go" onChange={e => { setQuery(e.target.value); setPath([]); }} onKeyDown={searchKey} />
-            </li>
-          )}
-          {shown.length === 0 && q && <li role="none" className="pm-empty">{search?.empty}</li>}
-          {entriesOf(shown, 0)}
-        </ul>
-      )}
+      {list && level({ key: ROOT, label, items: list, find: search, depth: 0, className: 'pm-list' })}
       {flyouts}
     </div>
   );

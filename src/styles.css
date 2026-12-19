@@ -310,7 +310,7 @@ button,select,input{font:inherit;color:inherit}
 .pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:#1f2024;
   color:var(--hc,#8a8d96);font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #3a3b40}
 .pm-head:first-child,.pm-searchrow+.pm-head{border-top:0}
-.pm-list:has(.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
+.pm-list:has(.pm-searchrow) .pm-head,.pm-sub:has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
 /* A module's family colour before its name in menus */
 .pm-bar{flex:none;align-self:stretch;width:4px;min-height:16px;margin:2px 0;border-radius:2px}
 .modmenu-title{display:flex;align-items:center;gap:8px}

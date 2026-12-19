@@ -7,7 +7,7 @@ import { moduleCount } from '../core/subLibraryFile';
 import type { ModType, ModuleState, Patch } from '../core/types';
 import { getDef, getSpec, moduleOrder } from '../modules';
 import { CATEGORIES, PRESETS } from '../presets';
-import { DropMenu, type MenuEntry, type MenuItem } from './dropMenu';
+import { DropMenu, type MenuEntry, type MenuItem, type MenuSearch } from './dropMenu';
 import { readLibrary } from './library';
 import { readInstalled } from './subLibraries';
 import { freshSub, readSubs } from './subLibrary';
@@ -33,6 +33,17 @@ const withHeadings = (types: ModType[], entry: (t: ModType) => MenuEntry): MenuE
     ...members.map(entry),
   ]);
 
+/**
+ * The module search shared by the module menus: modules matching the query, best first, under their
+ * family headings. entries is called once per search and gives the function that makes each module's
+ * entry, so it can read fresh data; more adds further results after the modules.
+ */
+const moduleSearch = (entries: () => (t: ModType) => MenuEntry, more: (q: string) => MenuEntry[] = () => []): MenuSearch => ({
+  placeholder: 'Search: filter, drum, reverb…',
+  find: q => [...withHeadings(searchModules(q), entries()), ...more(q)],
+  empty: 'No module matches. Try what it does, such as “echo” or “keyboard”.',
+});
+
 /** A module's menu label: its name in bold, then its full name. */
 const modLabel = (t: ModType) => { const d = getDef(t); return <><b className="pm-mod">{d.name}</b> {d.full}</>; };
 
@@ -48,7 +59,18 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
 }) {
   const inst = (n: string, patch: Patch, desc?: string): MenuItem =>
     ({ key: n, label: n, title: desc, cur: n === name, onSelect: () => onLoad(patch, n) });
-  const entries = (): MenuEntry[] => { const counts = inRack(); return [
+  const entries = (): MenuEntry[] => { const counts = inRack();
+  /** A module's entry in Instruments by Module: a sub-menu of the presets that use it. */
+  const byModule = (t: ModType): MenuEntry => {
+    const d = getDef(t), n = counts.get(t) ?? 0;
+    return {
+      kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color, badge: n ? `×${n}` : undefined,
+      title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
+      empty: 'No example instrument uses this module yet.',
+      items: byName(PRESETS.filter(p => p.patch.modules.some(m => m.type === t))).map(p => inst(p.name, p.patch, p.desc)),
+    };
+  };
+  return [
     { key: 'save', label: isUntitled(name) ? 'Save…' : `Save “${name}”`, hint: 'Ctrl+S', onSelect: () => onAction('save') },
     { key: 'manage', label: 'Save as, import, export…', onSelect: () => onAction('manage') },
     { key: 'share', label: 'Share as a link…', title: 'A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.', onSelect: () => onAction('share') },
@@ -61,16 +83,9 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
     },
     {
       kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments that use a given module',
-      // Family by family under headings, as in the Add module menu
-      items: withHeadings(allTypes(), (t): MenuEntry => {
-        const d = getDef(t), n = counts.get(t) ?? 0;
-        return {
-          kind: 'sub', key: t, label: `${d.name} · ${d.full}`, show: modLabel(t), color: d.color, badge: n ? `×${n}` : undefined,
-          title: getSpec(t).doc.purpose + (n ? ` In the rack: ${n}.` : ''), tipTitle: `${d.name} · ${d.full}`,
-          empty: 'No example instrument uses this module yet.',
-          items: byName(PRESETS.filter(p => p.patch.modules.some(m => m.type === t))).map(p => inst(p.name, p.patch, p.desc)),
-        };
-      }),
+      // Family by family under headings, as in the Add module menu, and searched the same way
+      items: withHeadings(allTypes(), byModule),
+      search: moduleSearch(() => byModule),
     },
     {
       kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments by their musical role',
@@ -135,11 +150,7 @@ export function AddModuleMenu({ onAdd, onAddSub, onLibraries, inRack }: {
   };
   // Family by family under headings; search results keep their headings too, best match first
   const all = () => [...withHeadings(allTypes(), item(inRack())), ...subs(), manage];
-  const search = {
-    placeholder: 'Search: filter, drum, reverb…',
-    find: (q: string) => [...withHeadings(searchModules(q), item(inRack())), ...subs(q)],
-    empty: 'No module matches. Try what it does, such as “echo” or “keyboard”.',
-  };
+  const search = moduleSearch(() => item(inRack()), subs);
   return <DropMenu label="Add module" title="Add a module to the end of the rack" button="+ Add module"
     entries={all} search={search} />;
 }

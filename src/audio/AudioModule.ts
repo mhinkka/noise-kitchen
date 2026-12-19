@@ -266,4 +266,14 @@ export abstract class AudioModule {
   protected smooth(p: AudioParam, value: number, time = SMOOTH) {
     p.setTargetAtTime(value, this.ctx.currentTime, time);
   }
+
+  /**
+   * Sets an audio parameter at once, clearing anything scheduled on it, so it holds a plain value again.
+   * For parameters where a jump cannot click, such as an oscillator's frequency: Firefox treats a
+   * parameter with any scheduled change as changing on every sample, which costs a lot on some nodes.
+   */
+  protected setNow(p: AudioParam, value: number) {
+    p.cancelScheduledValues(0);
+    p.value = value;
+  }
 }
