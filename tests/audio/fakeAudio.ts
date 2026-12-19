@@ -99,6 +99,8 @@ export function installFakeAudio() {
   g.BaseAudioContext = FakeContext;
   g.AudioContext = FakeContext;
   g.window ??= globalThis;
+  // Node before 21 has no navigator; a desktop browser's, so the engine does not take this for an iPad
+  if (typeof g.navigator === 'undefined') g.navigator = { userAgent: 'Node', maxTouchPoints: 0 };
   g.document ??= { visibilityState: 'visible', addEventListener() { /* nothing */ }, removeEventListener() { /* nothing */ } };
   const store = new Map<string, string>();
   g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } };
