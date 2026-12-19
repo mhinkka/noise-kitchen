@@ -464,6 +464,34 @@ export const PRESETS: Preset[] = [
        mix.out>plate.l plate.l>out.l plate.r>out.r clock.x4>scope.ch1 clock.x3>scope.ch2`),
   },
   {
+    name: 'Divided drums', category: 'Drums & percussion',
+    desc: 'One clock, four speeds: DIV turns CLOCK ×1 into ×4 for the hi-hat, ×1 for the kick, ÷3 for the snare and ÷7 for a MACRO bell. The snare and bell come round on different beats each bar and only meet again after 21 beats, so the groove keeps shifting. CLOCK Reset into DIV Reset lines them up when the clock starts. Press Run on CLOCK, then turn DIV’s Ratio knobs: ÷2 and ÷4 make it steady again, ÷5 and ÷7 make it wander.',
+    patch: build(
+      [['clock', 'clock', { bpm: 104 }],
+        ['div', 'div', { r1: 11, r2: 8, r3: 6, r4: 2 }],
+        ['hat', 'hat', { decay: 0.05 }], ['kick', 'kick'], ['snare', 'snare'],
+        ['bell', 'macro', { model: 12, freq: 12, harm: 0.4, timbre: 0.55, morph: 0.35 }],
+        ['mix', 'mix', { l1: 0.4, l2: 0.9, l3: 0.6, l4: 0.5, master: 0.8 }],
+        ['plate', 'plate', { dry: 0.85, wet: 0.25, size: 0.4, decay: 0.45 }], OUT, SCOPE],
+      `clock.x1>div.clk clock.reset>div.reset div.o1>hat.trig div.o2>kick.trig div.o3>snare.trig div.o4>bell.trig
+       hat.out>mix.i1 kick.out>mix.i2 snare.out>mix.i3 bell.out>mix.i4
+       mix.out>plate.l plate.l>out.l plate.r>out.r div.o3>scope.ch1 div.o4>scope.ch2`),
+  },
+  {
+    name: 'Unison trio', category: 'Leads',
+    desc: 'MULT spreads the keyboard to three oscillators: KEYS V/Oct goes into MULT In A, and A1, A2 and A3 play three VCOs, one an octave down and two slightly detuned against each other, for a thick unison lead. KEYS Gate goes into In B, and B1 and B2 trigger the amplitude and filter envelopes. Since each copy is exact, the three VCOs stay in tune however you play. Try moving a VCO’s cable to A4 and turning its Freq to a fifth (+7) for a chord on every key.',
+    patch: build(
+      [KEYS, ['mult', 'mult'],
+        ['vco1', 'vco', { freq: 0, fine: 0.08 }], ['vco2', 'vco', { freq: 0, fine: -0.08 }], ['vco3', 'vco', { freq: -12, pw: 0.35 }],
+        ['mix', 'mix', { l1: 0.7, l2: 0.7, l3: 0.6, l4: 0, master: 0.7 }],
+        ['vcf', 'vcf', { cutoff: 600, res: 0.35, cv: 0.45 }],
+        ['fenv', 'adsr', { a: 0.005, d: 0.4, s: 0.3, r: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.75, r: 0.35 }], ['vca', 'vca', { level: 0.8 }],
+        ['dly', 'delay', { time: 0.32, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+      `keys.voct>mult.ina keys.gate>mult.inb mult.a1>vco1.voct mult.a2>vco2.voct mult.a3>vco3.voct mult.b1>env.gate mult.b2>fenv.gate
+       vco1.saw>mix.i1 vco2.saw>mix.i2 vco3.sqr>mix.i3 mix.out>vcf.in fenv.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
+       vca.out>dly.in dly.out>out.l vca.out>scope.ch1 fenv.env>scope.ch2`),
+  },
+  {
     name: 'Changes every bar', category: 'Generative',
     desc: 'A slower division of the clock changes the music once a bar: CLOCK ×4 steps a SEQ-3x8 bass riff, while ÷4 (once every four beats) makes S&H pick a new random voltage. ATTEN shrinks it, a MIX adds it to the riff, and QUANT keeps the result in C minor, so the riff moves to a new place in the scale every bar. Press Run on CLOCK.',
     patch: build(

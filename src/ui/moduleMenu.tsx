@@ -1,5 +1,6 @@
 // The module menu: opened by right-clicking a module's name, or holding a finger on it. It copies,
-// pastes, duplicates, selects and removes modules. Drawn at the pointer, on top of everything.
+// pastes, duplicates, selects and removes modules. Drawn at the pointer, on top of everything. The
+// cable menu uses it too, with its colour swatches as extra content.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -16,13 +17,15 @@ export interface ModMenuItem {
 }
 
 /** The menu at screen point (x, y), with a heading; closes on Escape, an outside press, or after an entry is picked. */
-export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose }: {
+export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose, children }: {
   x: number; y: number; title: string;
   /** The module's family colour, as a bar before the title; left out for several modules. */
   color?: string;
   /** What the module is for, as the title's tooltip; left out for several modules. */
   purpose?: string;
   items: ModMenuItem[]; onPick(act: string): void; onClose(): void;
+  /** Extra content between the title and the entries. */
+  children?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
@@ -55,6 +58,7 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
   return createPortal(
     <div className="modmenu" ref={ref} role="menu" aria-label={title} style={pos} onContextMenu={e => e.preventDefault()}>
       <div className="modmenu-title" data-tip={purpose} data-tip-title={purpose && title} data-tip-side="right">{color && <i className="pm-bar" style={{ background: color }} />}{title}</div>
+      {children}
       {items.map(it => (
         <button key={it.label} role="menuitem" className={it.sep ? 'sep' : undefined} disabled={it.disabled}
           onClick={() => { onClose(); onPick(it.act); }}>

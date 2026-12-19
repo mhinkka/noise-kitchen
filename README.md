@@ -6,14 +6,15 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 
 ## Features
 
-- **44 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
-- **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it.
-- **96 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **46 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar.
+- **98 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
 - **Polyphonic cables:** one thick cable carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 - **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen.
+- **Module presets:** save a module's settings under a name from its menu (*Presets…*), and load them into any module of the same type, in any rack. A SAMPLER preset keeps its sample, and a SCRIPT preset its code and name. Presets are kept in this browser.
 - **Exact values:** type a value into any knob (440, 1.2 kHz, 250 ms), and Initialize or Randomize a module's knobs from its menu.
 - **Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings.
 - **Export audio** faster than real time: render any length of the rack to MP3 or WAV without playing it, from *Export audio…* in the instrument menu. Sequencers start from their first step, so the same rack always gives the same file.
@@ -27,7 +28,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
 - **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
-- **Settings** (the cog right of Pause in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; how far cables droop; and **Keep the sound in time**, which watches how far the speakers lag behind the sound being computed and shows a message when that delay has clearly grown (restarting is then up to you, with the button below). Where the browser does not report the speakers' delay (Safari), the delay is read from the drift between the audio clock and the page's clock. A **Restart audio now** button does the same by hand (moving each time to a sample rate not used lately, between 48 and 44.1 kHz, remembered across visits: Safari on iPad keeps an output per sample rate, and one that has fallen behind stays behind even after a reload; MP3 recordings made at the rates between are converted to 48 kHz as they are encoded), for sound that is late or still playing after it was stopped, and **Reload app** reloads the page with the rack kept, for when that is not enough. On an iPad or iPhone the audio also restarts on a fresh sample rate at the first tap after the app opens, and after locking it or switching apps (away more than 3 seconds): iOS can bring the sound back late. Every automatic restart happens at the end of a tap, a click or a key, as the button's does, because only then does iOS let a page start sound properly. **Audio details** under the buttons shows what the watch measures (the delay by each method, how fast the audio clock runs, the latest restarts and why), with a button that copies it as text. **About Noise Kitchen…** in its header shows when the app was built and from which git revision, links to the app on GitHub Pages and its source code, and what the browser supports (microphone permission, sample rate, audio worklets, Web MIDI).
+- **Settings** (the cog right of Pause in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; how far cables droop; the colours new cables take in turn (add, remove or change them with a colour picker); and **Keep the sound in time**, which watches how far the speakers lag behind the sound being computed and shows a message when that delay has clearly grown (restarting is then up to you, with the button below). Where the browser does not report the speakers' delay (Safari), the delay is read from the drift between the audio clock and the page's clock. A **Restart audio now** button does the same by hand (moving each time to a sample rate not used lately, between 48 and 44.1 kHz, remembered across visits: Safari on iPad keeps an output per sample rate, and one that has fallen behind stays behind even after a reload; MP3 recordings made at the rates between are converted to 48 kHz as they are encoded), for sound that is late or still playing after it was stopped, and **Reload app** reloads the page with the rack kept, for when that is not enough. On an iPad or iPhone the audio also restarts on a fresh sample rate at the first tap after the app opens, and after locking it or switching apps (away more than 3 seconds): iOS can bring the sound back late. Every automatic restart happens at the end of a tap, a click or a key, as the button's does, because only then does iOS let a page start sound properly. **Audio details** under the buttons shows what the watch measures (the delay by each method, how fast the audio clock runs, the latest restarts and why), with a button that copies it as text. **About Noise Kitchen…** in its header shows when the app was built and from which git revision, links to the app on GitHub Pages and its source code, and what the browser supports (microphone permission, sample rate, audio worklets, Web MIDI).
 - **Desktop and tablet:** mouse, touch and pen. Includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support.
 - **Ships as a single HTML file** (plus a home screen icon), with no server and no install.
 
@@ -62,7 +63,9 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Scripts:** the wrapper the code runs in (inputs, knobs, clamped outputs, errors, reset), the syntax check (which never runs the code), every example script, and bypassing scripts at every level.
 - **Module library files:** reading and writing, checks and limits on every entry, definitions, registering, modules coming back when installed and turning into placeholders when removed, and making a module from a SCRIPT.
 - **Sub-patch library files:** writing and reading back, leaving out rack-only settings, refusing other files and newer versions, unique names, and finding the samples to embed.
-- **Output delay watch:** when a growing delay to the speakers triggers a restart, and that steady or briefly spiking delays do not.
+- **Module presets:** what a preset keeps, checking it when read back, and loading it within each knob's range.
+- **Clock division:** DIV's divisions, multiplications, tempo changes, resets and gate lengths.
+- **Output delay watch:** when a growing delay to the speakers counts as lag, and that steady or briefly spiking delays do not.
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
 - **Module catalogue:** every module's ports and knob ranges, families, colours and search.
 - **Presets:** each one loads unchanged, survives a share link, and has every module cabled into AUDIO, inside sub-patches too.
@@ -92,6 +95,8 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Move a cable end | Drag a plugged jack | Drag a plugged jack |
 | Add another cable to a plugged jack | Ctrl / ⌘ + drag | Hold for half a second until the jack pulses, then drag |
 | Remove a cable | Right-click the jack, or double-click the cable | Double-tap the jack or the cable |
+| Change a cable's colour | Click the cable for the next colour, or right-click it and pick one | Hold a finger on the cable, then pick a colour |
+| Hide or show all cables | Click *Cables* in the toolbar | Tap *Cables* in the toolbar |
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
 | Reset a knob | Double-click | – |
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
@@ -131,11 +136,11 @@ The modules share the voltage conventions of hardware modular synths:
 | Group | Modules |
 |---|---|
 | Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) · **SCENES** knob snapshots and morph |
-| Timing and sequencing | **CLOCK** master clock · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid |
+| Timing and sequencing | **CLOCK** master clock · **DIV** clock divider and multiplier · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid |
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
-| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
+| Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain |
 | Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **PLATE** plate reverb |

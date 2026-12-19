@@ -7,19 +7,26 @@ import type { ModType, Patch } from '../core/types';
 import { getDef } from '../modules';
 import { flatten } from '../core/subpatch';
 import { prepareDownloads, saveFile } from './download';
+import { loadExportSettings, MAX_SECONDS, saveExportSettings } from './exportSettings';
 
-/** Longest export, in seconds. */
-const MAX_SECONDS = 600;
 /** Modules that only make sound from someone playing them live, so they are silent in an export. */
 const LIVE: ModType[] = ['keys', 'midicv', 'input'];
 
 /** The Export audio dialog for the rack `patch`, rendered at sampleRate. */
 export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sampleRate: number; onClose(): void }) {
-  const [seconds, setSeconds] = useState(30);
-  const [format, setFormat] = useState<RecFormat>(() => loadRecSettings().format);
+  // Every choice is kept as it is made, so the dialog opens with the same ones next time, even after a reload
+  const [saved] = useState(loadExportSettings);
+  const [seconds, setSecondsNow] = useState(saved.seconds);
+  const [format, setFormatNow] = useState<RecFormat>(() => loadRecSettings().format);
   const [progress, setProgress] = useState<number | null>(null);
   /** Whether to start sequencers and clocks whose Run switch is off, in the file only. */
-  const [startStopped, setStartStopped] = useState(true);
+  const [startStopped, setStartStoppedNow] = useState(saved.startStopped);
+  const setSeconds = (v: number) => {
+    setSecondsNow(v);
+    if (v >= 1) saveExportSettings({ seconds: Math.min(MAX_SECONDS, v), startStopped });
+  };
+  const setStartStopped = (v: boolean) => { setStartStoppedNow(v); saveExportSettings({ seconds: seconds >= 1 ? seconds : saved.seconds, startStopped: v }); };
+  const setFormat = (f: RecFormat) => { setFormatNow(f); saveRecSettings({ ...loadRecSettings(), format: f }); };
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   const cancel = useRef(false);
   const busy = progress !== null;

@@ -1,6 +1,8 @@
 // App settings: how the page looks and behaves in this browser, not part of any instrument.
 // A small store outside React, so animation loops and the tooltip can read it without re-rendering.
 import { useSyncExternalStore } from 'react';
+import { tidyPalette } from '../core/cableOps';
+import { CABLE_COLORS } from '../core/cableColors';
 
 /** How often scopes, meters, lights and jack readings are redrawn, in frames per second; 0 = never, 'full' = every frame. */
 export type UiRate = 'full' | 30 | 15 | 5 | 0;
@@ -16,6 +18,12 @@ export interface Settings {
   tipDelay: number;
   /** How far cables droop: 1 is normal. */
   cableSag: number;
+  /** How opaque cables are, from CABLE_OPACITY.min to 1; one under the pointer is always fully opaque. */
+  cableOpacity: number;
+  /** Whether cables are drawn; when false only their plugs show (the toolbar's Cables switch). */
+  showCables: boolean;
+  /** The colours new cables take in turn, and that a click on a cable steps through (#rrggbb). */
+  cablePalette: string[];
   /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
   steadyAudio: boolean;
 }
@@ -29,13 +37,15 @@ export const UI_RATES: { id: UiRate; label: string }[] = [
 ];
 export const TIP_DELAYS = [{ id: 250, label: 'Quickly' }, { id: 550, label: 'Normally' }, { id: 1000, label: 'Slowly' }, { id: 0, label: 'Never on hover' }];
 export const CABLE_SAGS = [{ id: 0.4, label: 'Tight' }, { id: 1, label: 'Normal' }, { id: 1.7, label: 'Loose' }];
+/** The cable opacity slider's range and step. */
+export const CABLE_OPACITY = { min: 0.2, max: 1, step: 0.05 };
 
 const KEY = 'modsynth.settings.v1';
 /** Where the guide switch was kept before it moved into the settings. */
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, steadyAudio: true };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -43,7 +53,10 @@ function load(): Settings {
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
     if (!CABLE_SAGS.some(r => r.id === s.cableSag)) s.cableSag = d.cableSag;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio;
+    const op = Number(s.cableOpacity);
+    s.cableOpacity = Number.isFinite(op) ? Math.min(CABLE_OPACITY.max, Math.max(CABLE_OPACITY.min, op)) : d.cableOpacity;
+    s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables;
     return s;
   } catch { return d; }
 }

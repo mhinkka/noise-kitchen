@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
-import { CABLE_COLORS, freshIds, makeModule, recheckTypes, uid } from './core/patch';
+import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
@@ -23,11 +23,15 @@ import { polyLayout, type PolyLayout } from './core/poly';
 import { Library, saveToLibrary } from './ui/library';
 import { Logo } from './ui/logo';
 import { ShareDialog } from './ui/share';
+import { PresetDialog } from './ui/presetDialog';
+import { CableMenu } from './ui/cableMenu';
+import { nextCableColor, recolorCable } from './core/cableOps';
+import { applyPreset, hasPresets } from './core/modulePresets';
 import { SubEditor, type SubChange } from './ui/subEditor';
 import { deleteSub, isSavedSub, saveSub } from './ui/subLibrary';
 import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
-import { setSettings, useSettings } from './ui/settings';
+import { CABLE_OPACITY, getSettings, setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
@@ -38,7 +42,8 @@ import { useRectSelect } from './ui/rectSelect';
 
 const NAME_KEY = 'modsynth.name.v1';
 /** Cable colors start at a random place in the palette, chosen once per page load. */
-const FIRST_COLOR = Math.floor(Math.random() * CABLE_COLORS.length);
+/** Where in the palette new cables start: a different colour each visit. */
+const FIRST_COLOR = Math.floor(Math.random() * 1000);
 
 type Pt = { x: number; y: number };
 /** fixed: the end that stays put. moved: the cable being re-plugged, if a plugged end was picked up. */
@@ -55,6 +60,13 @@ const TOUCH_REACH = 26;
 const LONG_PRESS = 450;
 /** How far the finger may drift during that time, in pixels. */
 const LONG_PRESS_SLOP = 10;
+/**
+ * How long a mouse click on a cable waits before changing its colour, in ms: long enough for the second
+ * click of a double-click (which removes the cable instead) to cancel it.
+ */
+const CABLE_CLICK_WAIT = 300;
+/** How far the mouse may move between pressing and releasing for a click on a cable to count, in pixels. */
+const CLICK_SLOP = 4;
 /** Two touches on the same jack or cable within this many ms, this many pixels apart, are a double tap. */
 const DOUBLE_TAP = 400, DOUBLE_TAP_REACH = 24;
 
@@ -83,6 +95,17 @@ const JACK_TAPS: JackTaps = {
   holdMs: LONG_PRESS, slop: LONG_PRESS_SLOP, doubleMs: DOUBLE_TAP,
 };
 
+/** What a cable connects, for its menu's title: “VCO Saw → VCF In”. */
+function cableTitle(p: Patch, c: Cable) {
+  const end = (e: End, out: boolean) => {
+    const m = p.modules.find(x => x.id === e.m);
+    if (!m) return e.p;
+    const d = defOf(m);
+    return `${d.name} ${(out ? d.outputs : d.inputs).find(x => x.id === e.p)?.label ?? e.p}`;
+  };
+  return `${end(c.from, true)} → ${end(c.to, false)}`;
+}
+
 const keyOf = (e: End, out: boolean) => `${e.m}:${e.p}:${out ? 'o' : 'i'}`;
 
 /** A cable's curve from a to b, drooping by droop (1 = normal, from the settings). */
@@ -92,15 +115,19 @@ function cablePath(a: Pt, b: Pt, droop = 1) {
   return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
 }
 
-function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown, onCableTap }: {
+function Cables({ rack, jacks, cables, poly, drag, onDelete, onJackDown, onCableTap, onCableMenu, onCableCycle }: {
   rack: React.RefObject<HTMLDivElement>; jacks: Map<string, HTMLElement>; cables: Cable[];
   /** Channels per jack, so polyphonic cables can be drawn thicker. */
   poly: PolyLayout;
-  drag: Drag | null; opacity: number; onDelete(id: string): void; onJackDown(e: React.PointerEvent, jack: HTMLElement): void;
+  drag: Drag | null; onDelete(id: string): void; onJackDown(e: React.PointerEvent, jack: HTMLElement): void;
   /** A touch or pen press on a cable away from its plugs. */
   onCableTap(e: React.PointerEvent, id: string): void;
+  /** A right-click on a cable, or a finger held on it: open its menu at (x, y). */
+  onCableMenu(x: number, y: number, id: string): void;
+  /** A click with the mouse on a cable: give it the next colour. */
+  onCableCycle(id: string): void;
 }) {
-  const { cableSag } = useSettings();
+  const { cableSag, cableOpacity, showCables } = useSettings();
   const [pts, setPts] = useState<Record<string, Pt>>({});
   const sig = useRef('');
   // Re-measures jack positions after every render and whenever the rack resizes
@@ -135,8 +162,33 @@ function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown
     </g>
   );
   const dragFixed = drag && pts[keyOf(drag.fixed, drag.fixedOut)];
+  /** Opens a cable's menu when a finger rests on it, unless it lifts or moves first. */
+  /** Where the mouse pressed a cable, for telling a click from a drag; null after a touch or a press on a plug. */
+  const press = useRef<Pt | null>(null);
+  /** A colour change waiting to see whether a click is the first of a double-click. */
+  const pendingClick = useRef(0);
+  /**
+   * A click on a cable steps its colour, a moment later unless a second click (a double-click, which
+   * removes it) follows. Touch taps are left out: a finger aimed at a control under a cable lands on
+   * the cable too easily. Shift+click changes the colour at once (see onPointerDown).
+   */
+  const clicked = (e: React.MouseEvent, id: string) => {
+    clearTimeout(pendingClick.current);
+    const p = press.current;
+    if (!p || e.detail !== 1 || e.shiftKey || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_SLOP) return;
+    pendingClick.current = window.setTimeout(() => onCableCycle(id), CABLE_CLICK_WAIT);
+  };
+  const hold = (e: React.PointerEvent, id: string) => {
+    const { clientX: x, clientY: y } = e;
+    const stop = () => { clearTimeout(t); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); removeEventListener('pointermove', move); };
+    const move = (m: PointerEvent) => { if (Math.hypot(m.clientX - x, m.clientY - y) > LONG_PRESS_SLOP) stop(); };
+    const t = setTimeout(() => { stop(); navigator.vibrate?.(15); onCableMenu(x, y, id); }, LONG_PRESS);
+    addEventListener('pointerup', stop);
+    addEventListener('pointercancel', stop);
+    addEventListener('pointermove', move);
+  };
   return (
-    <svg className={'cables' + (drag ? ' busy' : '')} style={{ '--op': opacity } as React.CSSProperties} aria-hidden="true">
+    <svg className={'cables' + (drag ? ' busy' : '') + (showCables ? '' : ' hidden')} style={{ '--op': cableOpacity } as React.CSSProperties} aria-hidden="true">
       {/* A picked-up cable stays in the page, hidden, until the drag ends: on a touch screen the finger's
           touch events keep going to the element it first touched, and a removed element no longer passes
           them on, so the page could not stop them from scrolling the rack. */}
@@ -146,11 +198,21 @@ function Cables({ rack, jacks, cables, poly, drag, opacity, onDelete, onJackDown
         const d = cablePath(a, b, cableSag);
         const ghost = c.id === drag?.moved?.id;
         return (
-          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (poly.outChannels(c.from.m, c.from.p) > 1 ? ' poly' : '')} onDoubleClick={() => onDelete(c.id)}
+          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (poly.outChannels(c.from.m, c.from.p) > 1 ? ' poly' : '')} onDoubleClick={() => { clearTimeout(pendingClick.current); onDelete(c.id); }}
+            onClick={e => clicked(e, c.id)}
+            onContextMenu={e => {
+              if (jackAt(e.clientX, e.clientY)) return; // a jack's own menu: unplug
+              e.preventDefault();
+              e.stopPropagation();
+              onCableMenu(e.clientX, e.clientY, c.id);
+            }}
             onPointerDown={e => {
+              press.current = null;
               const j = jackAt(e.clientX, e.clientY);
               if (j) onJackDown(e, j);
-              else if (e.pointerType !== 'mouse') onCableTap(e, c.id);
+              else if (e.pointerType !== 'mouse') { onCableTap(e, c.id); hold(e, c.id); }
+              else if (e.button === 0 && e.shiftKey) { e.preventDefault(); e.stopPropagation(); onCableCycle(c.id); }
+              else if (e.button === 0) press.current = { x: e.clientX, y: e.clientY };
             }}>
             <path d={d} className="shadow" />
             <path d={d} stroke={c.color} className="core" />
@@ -206,7 +268,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** When a MIDI controller last moved a knob, to make one undo step per gesture. */
   const midiMoved = useRef(0);
   const learnRef = useLatest(learn);
-  const [opacity, setOpacity] = useState(0.85);
+  /** The open cable menu: where, and for which cable. */
+  const [cableMenu, setCableMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const closeCableMenu = useCallback(() => setCableMenu(null), []);
   const [msg, setMsg] = useState('');
   const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
   const audioOff = !audioOn && engine.isOff();
@@ -214,6 +278,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** The Share link or Export audio dialog, when open. */
   const [dialog, setDialog] = useState<'share' | 'export' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
+  /** The module whose Presets dialog is open, by id, or null. */
+  const [presetFor, setPresetFor] = useState<string | null>(null);
+  const closePresets = useCallback(() => setPresetFor(null), []);
   const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } });
   const rename = useCallback((n: string) => {
     setName(n);
@@ -255,7 +322,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     }
   });
   const color = useRef(FIRST_COLOR);
-  const nextColor = () => CABLE_COLORS[color.current++ % CABLE_COLORS.length];
+  /** The colour for a new cable: the palette's colours in turn. */
+  const nextColor = () => { const pal = getSettings().cablePalette; return pal[color.current++ % pal.length]; };
   const flashTimer = useRef(0);
   const longPress = useRef(0);
   /** The last touch on a jack or cable, to spot a double tap: what was touched, when and where. */
@@ -926,6 +994,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   })();
 
   const menuMod = modMenu ? patch.modules.find(m => m.id === modMenu.mid) : undefined;
+  const menuCable = cableMenu ? patch.cables.find(c => c.id === cableMenu.id) : undefined;
   /** What the open menu acts on: the selection if the module is part of it, else the module alone. */
   const menuIds = !menuMod ? [] : selected.includes(menuMod.id) ? patch.modules.filter(m => selected.includes(m.id)).map(m => m.id) : [menuMod.id];
 
@@ -934,6 +1003,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     const n = ids.length > 1 ? ` ${ids.length} modules` : '';
     const hasClip = !!readClip();
     const subs = patch.modules.filter(m => ids.includes(m.id) && m.sub);
+    // Presets are for one module at a time
+    const presets = ids.length === 1 && patch.modules.some(m => m.id === ids[0] && hasPresets(m));
     return [
       { act: 'copy', label: `Copy${n}`, keys: 'Ctrl+C' },
       { act: 'dup', label: `Duplicate${n}`, keys: 'Ctrl+D' },
@@ -948,7 +1019,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         ...(subs.length === 1 ? [{ act: 'savesub', label: 'Save to My sub-patches' }] : []),
         ...(subs.length === 1 && isSavedSub(subs[0].sub!.name) ? [{ act: 'forgetsub', label: 'Remove from My sub-patches' }] : []),
       ] : []),
-      { act: 'init', label: `Initialize${n}`, sep: true },
+      ...(presets ? [{ act: 'presets', label: 'Presets…', sep: true }] : []),
+      { act: 'init', label: `Initialize${n}`, sep: !presets },
       { act: 'rand', label: `Randomize${n}` },
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
       { act: 'remove', label: `Remove${n || ' module'}`, keys: 'Del' },
@@ -962,6 +1034,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     else if (act === 'paste' || act === 'pastec') pasteMods(last, act === 'pastec');
     else if (act === 'all') setSelected(patchRef.current.modules.map(m => m.id));
     else if (act === 'init' || act === 'rand') setKnobs(ids, act === 'rand');
+    else if (act === 'presets') setPresetFor(ids[0]);
     else if (act === 'remove') removeMods(ids);
     else if (act === 'bypass') toggleBypass(ids);
     else if (act === 'group') groupMods(ids);
@@ -1004,7 +1077,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
-          <label className="op" title="Cable opacity">Cables<input type="range" min={0.2} max={1} step={0.05} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
+          <div className="op">
+            <button className={'cabtoggle' + (settings.showCables ? ' on' : '')} aria-pressed={settings.showCables} onClick={() => setSettings({ showCables: !settings.showCables })}
+              title={!settings.showCables ? 'Show the cables' : 'Hide the cables, to see and reach the panels; the plugs stay, so you still see what is patched'}><i className="swled" />Cables</button>
+            <input type="range" aria-label="Cable opacity" title="Cable opacity" min={CABLE_OPACITY.min} max={CABLE_OPACITY.max} step={CABLE_OPACITY.step}
+              value={settings.cableOpacity} disabled={!settings.showCables} onChange={e => setSettings({ cableOpacity: +e.target.value })} />
+          </div>
           <button className={'power pause' + (audioOn ? ' on' : '')}
             title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
               : audioOff ? 'Resume sound' : 'The browser is holding sound until you click: resume it'}
@@ -1031,7 +1109,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             {shownModules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
               selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
               ports={view.boundary.get(m.id)} />)}
-            <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag} opacity={opacity}
+            <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
+              onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
+              onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)))}
               onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
               onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
               onCableTap={(e, id) => { if (isDoubleTap('cable:' + id, e)) removeCable(id); }} />
@@ -1056,6 +1136,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <li>Drag from an empty jack to another to patch a cable. Outputs sit on dark plates.</li>
             <li>Drag a plugged jack to move that end of its newest cable to another jack; the other end stays put. Let go anywhere else, or press Esc, and the end snaps back to where it was.</li>
             <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
+            <li>Click a cable to give it the next colour, or right-click it (or hold a finger on it) to pick one. Click Cables in the toolbar to hide every cable but its plugs, and again to bring them back.</li>
             <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
             <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
             <li>Right-click a knob, press Enter on it, or hold a finger on it, to type an exact value such as 440, 1.2 kHz or 250 ms. The same box resets the knob and has MIDI learn: press it, then move a knob or slider on your MIDI controller to play that knob from it. A small badge shows the controller number.</li>
@@ -1073,6 +1154,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper patchRef={rootRef} learn={learn} onLearned={learned} onMove={midiMove} />}
+      {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}
+        onColor={col => change(p => recolorCable(p, cableMenu.id, col))} onRemove={() => removeCable(cableMenu.id)} />}
       {menuMod && (
         <ModuleMenu x={modMenu!.x} y={modMenu!.y} color={menuIds.length > 1 ? undefined : defOf(menuMod).color}
           purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
@@ -1082,6 +1165,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       {settingsOpen && <SettingsDialog onClose={closeSettings} delay={engine.outputDelay} sampleRate={engine.ctx.sampleRate} />}
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
+      {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
+        onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {libOpen && <Library ctx={engine.ctx} name={name} patch={root} onLoad={load} onSaved={rename} onClose={closeLib} />}

@@ -4,10 +4,11 @@ import { placeholderFor, restorable } from './placeholder';
 import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, moduleName, sanitizeSub } from './subpatch';
+import { CABLE_COLORS } from './cableColors';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
-/** Colors given to new cables in turn. */
-export const CABLE_COLORS = ['#e8423f', '#f2b134', '#3fb950', '#3d8bfd', '#b15cff', '#ff7ab6', '#2ec4e6'];
+/** The default cable colours, kept in cableColors.ts; re-exported for the code that has always found them here. */
+export { CABLE_COLORS };
 
 /** A short random id with a readable prefix, e.g. "vco-k3j9a". */
 export const uid = (prefix: string) => prefix + '-' + Math.random().toString(36).slice(2, 7);

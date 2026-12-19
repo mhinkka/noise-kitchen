@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AudioDetails } from './audioDetails';
+import { CablePaletteEditor } from './paletteEditor';
 import { CABLE_SAGS, setSettings, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
 /** One choice among a few, as a row of options. */
@@ -92,6 +93,7 @@ export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void
             help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />
           <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}
             help="How far cables droop between jacks. Tight cables hide less of the panels." />
+          <CablePaletteEditor />
           <p className="empty">Settings are kept in this browser and apply to every instrument.</p>
         </section>
       </div>
