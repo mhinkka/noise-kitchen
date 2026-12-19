@@ -1,5 +1,5 @@
 // Restarting the audio (Engine.renew): the rack is built again, the same, on a fresh audio context.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeContext, installFakeAudio } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
@@ -90,46 +90,75 @@ describe('Engine.renew', () => {
 });
 
 describe('restart after the page was away (iPad, iPhone)', () => {
-  /** An output delay watch on a fresh engine, as the iPad has it. */
-  const watch = () => {
-    const { engine } = playing();
-    return { engine, delay: engine.outputDelay! };
-  };
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
 
-  it('waits for the first touch after a long absence, then restarts on a new context', async () => {
-    const { engine, delay } = watch();
-    const before = engine.ctx;
+  /** An output delay watch on a fresh engine, as the iPad has it, and the page coming back after a minute. */
+  const back = () => {
+    const { engine } = playing(), delay = engine.outputDelay!;
     delay.visibility('hidden', 1000);
     delay.visibility('visible', 61000);
-    expect(delay.report().pending).toEqual({ reason: 'wake', delay: null });
-    expect(engine.ctx).toBe(before); // nothing yet: new audio may only start from a touch
-    engine.gesture();
-    await new Promise(r => setTimeout(r, 400));
+    return { engine, delay };
+  };
+
+  it('restarts by itself on a fresh rate once the sound has run 2 s again, without a touch', async () => {
+    const { engine, delay } = back();
+    const before = engine.ctx;
+    expect(delay.report().waking).toBe(true);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(engine.ctx).toBe(before); // too soon: iOS may still be starting the sound
+    await vi.advanceTimersByTimeAsync(1500);
     expect(engine.ctx).not.toBe(before);
     const last = delay.report().restarts[0];
     expect(last.reason).toBe('wake');
-    expect(last.to).not.toBe(last.from); // a fresh sample rate
-    expect(delay.report().pending).toBeNull();
+    expect(last.to).not.toBe(last.from);
+    expect(delay.report().waking).toBe(false);
   });
 
-  it('leaves a short glance away alone', () => {
-    const { delay } = watch();
+  it('counts only the time the sound runs: it waits while iOS holds it', async () => {
+    const { engine } = back();
+    const before = engine.ctx as unknown as FakeContext;
+    await before.suspend();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(engine.ctx).toBe(before);
+    await before.resume(); // the first touch starts the sound again
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(engine.ctx).not.toBe(before);
+  });
+
+  it('leaves a short glance away alone', async () => {
+    const { engine } = playing(), delay = engine.outputDelay!, before = engine.ctx;
     delay.visibility('hidden', 1000);
     delay.visibility('visible', 2500);
-    expect(delay.report().pending).toBeNull();
+    expect(delay.report().waking).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(engine.ctx).toBe(before);
   });
 
-  it('does nothing when Keep the sound in time is off', () => {
-    const { delay } = watch();
+  it('does nothing when Keep the sound in time is off', async () => {
+    const { engine } = playing(), delay = engine.outputDelay!, before = engine.ctx;
     delay.auto = false;
     delay.visibility('hidden', 1000);
     delay.visibility('visible', 61000);
-    expect(delay.report().pending).toBeNull();
+    expect(delay.report().waking).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(engine.ctx).toBe(before);
+  });
+
+  it('leaves the audio alone while it may not restart (sound switched off)', async () => {
+    const { engine } = playing(), delay = engine.outputDelay!;
+    delay.visibility('hidden', 1000);
+    delay.visibility('visible', 61000);
+    engine.setOn(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(delay.report().restarts).toEqual([]);
   });
 
   it('records a restart by hand', async () => {
-    const { delay } = watch();
-    await delay.restart();
+    const { engine } = playing(), delay = engine.outputDelay!;
+    const done = delay.restart();
+    await vi.advanceTimersByTimeAsync(500);
+    await done;
     expect(delay.report().restarts[0]).toMatchObject({ reason: 'hand', delay: null });
   });
 });
