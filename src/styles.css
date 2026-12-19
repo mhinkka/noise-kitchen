@@ -721,10 +721,11 @@ button,select,input{font:inherit;color:inherit}
 .lib .instform .empty{margin:2px 0 10px;font-size:13px}
 .instlabel{display:block;font-size:14px;color:var(--mute);margin:4px 0}
 /* Module chips: the modules an instrument uses, each in its family colour (tooltips and Instrument properties) */
-.modchips{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 12px}
+/* Chips flow like words (see ui/moduleChips.tsx); --md: the deepest nesting of groups, for the line spacing */
+.modchips,.saveform .modchips{display:block;margin:0 0 8px;font:700 12.5px var(--cond);line-height:calc(25px + var(--md,0) * 8px)}
 .modchips.none{color:var(--mute);font-size:14px}
-.modchip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px 1px 5px;border-left:3px solid var(--mc);border-radius:3px;background:color-mix(in srgb,var(--mc) 18%,#1a1b1e);color:#ecebe6;font:700 12.5px/1.5 var(--cond);font-style:normal;letter-spacing:.02em;white-space:nowrap}
-.modchip.sub{border-left-style:double;border-left-width:4px}
+.modchip{display:inline-flex;vertical-align:middle;margin-right:4px;align-items:center;gap:3px;padding:1px 7px 1px 5px;border-left:3px solid var(--mc);border-radius:3px;background:color-mix(in srgb,var(--mc) 18%,#1a1b1e);color:#ecebe6;font:700 12.5px/1.5 var(--cond);font-style:normal;letter-spacing:.02em;white-space:nowrap}
+.modchip.modsub{border-left-style:double;border-left-width:4px}
 .modchip small{font-size:11px;font-weight:600;color:#bfc1c7}
 .tip .tipmods{margin-top:7px;padding-top:6px;border-top:1px solid #2e2f34}
 /* A tooltip with a module list is wider, so opened-up sub-patches take fewer lines; none outgrows the window */
@@ -765,7 +766,11 @@ button,select,input{font:inherit;color:inherit}
 .lib .catpick .catrow button{flex:none}
 .lib .catpick p{margin:6px 0 0}
 /* A sub-patch opened up in a module list (ui/moduleChips.tsx): its own chip, then what is inside */
-.modgroup{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;padding:2px 3px 3px;border-radius:4px;
-  background:color-mix(in srgb,var(--mc) 12%,#141416);border-bottom:2px solid var(--mc);max-width:100%}
-.modgroup>.modchip.sub{border-left-style:solid;background:color-mix(in srgb,var(--mc) 38%,#1a1b1e);text-transform:none}
+/* A sub-patch's group: an inline band around its chips, broken across lines like text, each piece with
+   its own padding, rounded corners and bottom border. --gd: levels of groups it holds, 1 or more */
+.modchips .modgroup{display:inline;padding:calc(var(--gd) * 4px - 1px) 0 calc(var(--gd) * 4px + 3px);margin-right:4px;border-radius:4px;
+  background:color-mix(in srgb,var(--mc) 12%,#141416);border-bottom:2px solid var(--mc);
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
+.modgroup .modgroup{margin-right:0}
+.modgroup>.modchip.modsub{border-left-style:solid;background:color-mix(in srgb,var(--mc) 38%,#1a1b1e);text-transform:none}
 .modgroup .modgroup{background:color-mix(in srgb,var(--mc) 16%,#1a1b1e)}
