@@ -87,7 +87,7 @@ export function InstallLibraries({ ctx, paste, setPaste, onChanged }: {
     setInstalled(rows());
     const n = p.kind === 'subs' ? p.lib.subs.length : p.lib.modules.length;
     const what = p.kind === 'subs' ? `sub-patch${n === 1 ? '' : 'es'}` : `module${n === 1 ? '' : 's'}`;
-    const msg = `${r.replaced ? 'Replaced' : 'Installed'} the library “${p.lib.name}”: its ${n} ${what} ${n === 1 ? 'is' : 'are'} in the Add module menu.`;
+    const msg = `${r.replaced ? 'Replaced' : 'Installed'} the library “${p.lib.name}”: its ${n} ${what} ${n === 1 ? 'is' : 'are'} in the Add module panel.`;
     setNote({ t: msg });
     setPending(null);
     setPaste('');
@@ -108,7 +108,7 @@ export function InstallLibraries({ ctx, paste, setPaste, onChanged }: {
 
   return <>
     <h3>Install a library</h3>
-    <p className="empty">A library file holds sub-patches, or modules written as code. Its contents appear in the Add module menu under the library's name.</p>
+    <p className="empty">A library file holds sub-patches, or modules written as code. Its contents appear in the Add module panel under the library's name.</p>
     <div className="filebtns">
       <label className="filepick">Import file
         <input type="file" accept=".json,application/json" onChange={async e => {

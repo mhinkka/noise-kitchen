@@ -24,7 +24,7 @@ const depth = (u: ModuleUse): number => (u.inner?.length ? 1 + Math.max(0, ...u.
 const chipKey = (u: ModuleUse) => (u.sub === undefined ? '' : 'sub:') + u.name;
 
 /**
- * The tooltip attributes of a module use: a module's as in the Add module menu (what it is for, and how
+ * The tooltip attributes of a module use: a module's as in the Add module panel (what it is for, and how
  * many the instrument has), or a sub-patch's name and size.
  */
 function tipOf(u: ModuleUse) {

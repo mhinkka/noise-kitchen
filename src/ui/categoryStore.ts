@@ -2,6 +2,7 @@
 // saved in this browser, which then have no category.
 import { addOwnCategory, CATEGORIES, removeOwnCategory, sameCategory, tidyOwnCategories } from '../core/categories';
 import { instrumentStore, readLibrary } from './library';
+import { savedChanged } from './savedChanges';
 
 const KEY = 'modsynth.categories.v1';
 
@@ -10,7 +11,7 @@ export function readOwnCategories(): string[] {
   try { return tidyOwnCategories(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return []; }
 }
 
-const write = (list: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; } };
+const write = (list: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); savedChanged(); return true; } catch { return false; } };
 
 /** Every category to choose from: the built-in ones, then your own. */
 export const allCategories = (): string[] => [...CATEGORIES, ...readOwnCategories()];

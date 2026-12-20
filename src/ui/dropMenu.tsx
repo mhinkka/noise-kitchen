@@ -1,7 +1,6 @@
 // A toolbar dropdown menu: a button opening a list of items, where an item can open a sub-menu, and
 // sub-menus can hold further sub-menus. Sub-menus are flyouts beside their entry (or inline on a
-// narrow screen). The menu, and any sub-menu, can have a search box. Used by the Instrument and Add
-// module menus.
+// narrow screen). A sub-menu can have a search box. Used by the Instrument and Song menus.
 //
 // Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
@@ -36,12 +35,12 @@ export interface MenuItem {
   color?: string;
   /** Modules shown in the tooltip under the text, each in its family's colour, such as those an instrument uses. */
   modules?: readonly ModuleUse[];
-  /** A star button at the right edge, for marking the entry a favourite without closing the menu. */
+  /** In a palette (see palette.tsx), a star button at the right edge, for marking the entry a favourite. */
   star?: MenuStar;
   onSelect(): void;
 }
 
-/** A menu entry's star: whether it is on, and what pressing it does. The menu is rebuilt afterwards. */
+/** An entry's star: whether it is on, and what pressing it does. */
 export interface MenuStar { on: boolean; label: string; toggle(): void }
 
 /** An entry that opens a sub-menu of items or further sub-menus. */
@@ -93,8 +92,8 @@ export interface MenuSearch {
 
 /** Gap between a flyout and the screen edge, in pixels. */
 const EDGE = 8;
-/** Below this width, sub-menus open inline under their entry instead of as flyouts. */
-const NARROW = '(max-width: 700px)';
+/** Below this width, sub-menus open inline under their entry instead of as flyouts, and palettes lie over their view. */
+export const NARROW = '(max-width: 700px)';
 
 /** Height of one menu entry, in pixels, for estimating a flyout's height before it is drawn. */
 const ROW = 34;
@@ -134,9 +133,9 @@ function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
   return { position: 'fixed', top, maxHeight: h - top - EDGE, ...side };
 }
 
-/** Moves keyboard focus to the next (step 1) or previous (−1) menu entry inside root, wrapping around. */
-function focusEntry(root: HTMLElement, step: number) {
-  const all = [...root.querySelectorAll<HTMLElement>('input.pm-search, [role=menuitem]')];
+/** Moves keyboard focus to the next (step 1) or previous (−1) entry inside root, wrapping around. which: what counts as one. */
+export function focusEntry(root: HTMLElement, step: number, which = 'input.pm-search, [role=menuitem]') {
+  const all = [...root.querySelectorAll<HTMLElement>(which)];
   const i = all.indexOf(document.activeElement as HTMLElement);
   all[(i + step + all.length) % all.length]?.focus();
 }
@@ -149,14 +148,13 @@ const ROOT = '';
 /**
  * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments).
  * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
- * between entries. With search, a box at the top filters the menu, and a sub-menu with its own search
- * has one at its top too; Enter there picks the first result, or opens it when it is a sub-menu.
+ * between entries. A sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, title, buttonTip, label, entries, search }: {
+export function DropMenu({ button, buttonClass, title, buttonTip, label, entries }: {
   button: React.ReactNode; buttonClass?: string; title?: string;
   /** The page tooltip of the button, in place of title, such as the instrument's own. Hidden while the menu is open. */
   buttonTip?: TipSource;
-  label: string; entries(): MenuEntry[]; search?: MenuSearch;
+  label: string; entries(): MenuEntry[];
 }) {
   const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
   const [searches, setSearches] = useState<Searches>({});
@@ -221,13 +219,9 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
       {narrow && isOpen(depth, e.key) && subList(e, depth)}
     </li>
   ) : (
-    <li key={e.key} role="none" className={(e.sep ? 'pm-sep' : '') + (e.star ? ' pm-starred' : '') || undefined}
+    <li key={e.key} role="none" className={e.sep ? 'pm-sep' : undefined}
       onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
       {item(e)}
-      {e.star && (
-        <button className={'pm-star' + (e.star.on ? ' on' : '')} aria-pressed={e.star.on} aria-label={e.star.label} title={e.star.label}
-          onClick={() => { e.star!.toggle(); setList(entries()); }}>{e.star.on ? '★' : '☆'}</button>
-      )}
     </li>
   ));
 
@@ -277,7 +271,7 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
   /** The open flyouts, one per level of path, each found among the entries of the level before. */
   const flyouts: React.ReactNode[] = [];
   if (list && !narrow) {
-    let items = shownOf(ROOT, list, search);
+    let items = list;
     for (let d = 0; d < path.length; d++) {
       const sub = items.find((e): e is MenuSub => e.kind === 'sub' && e.key === path[d].key);
       if (!sub) break;
@@ -292,7 +286,7 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
         onClick={() => (open ? close() : (setList(entries()), setPath([])))}>
         {button}<span className="pm-caret">▾</span>
       </button>
-      {list && level({ key: ROOT, label, items: list, find: search, depth: 0, className: 'pm-list' })}
+      {list && level({ key: ROOT, label, items: list, depth: 0, className: 'pm-list' })}
       {flyouts}
     </div>
   );

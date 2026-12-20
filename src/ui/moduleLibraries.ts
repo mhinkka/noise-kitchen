@@ -1,6 +1,7 @@
 // Module libraries installed in this browser (see core/moduleLibraryFile.ts). Their modules are
 // registered with the module registry when the page starts and whenever the list changes, so they
-// appear in the Add module menu and play like built-in modules.
+// appear in the Add module panel and play like built-in modules.
+import { savedChanged } from './savedChanges';
 import { librarySlug, libraryType, readModuleLibraryFile, writeModuleLibraryFile, type LibraryModule, type ModuleLibrary } from '../core/moduleLibraryFile';
 import type { CustomType } from '../core/types';
 import { registerModule, unregisterModule } from '../modules';
@@ -29,6 +30,7 @@ function write(list: InstalledModules[]) {
     localStorage.setItem(KEY, JSON.stringify(list.map(l => ({ installed: l.installed, file: writeModuleLibraryFile(l.library) }))));
   } catch { return false; }
   registerInstalledModules();
+  savedChanged();
   return true;
 }
 

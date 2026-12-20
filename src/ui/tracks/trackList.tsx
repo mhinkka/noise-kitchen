@@ -6,8 +6,11 @@ import type { Engine } from '../../audio/Engine';
 import { loopSong, moveTrack, trackName, type Song } from '../../core/song';
 import { gridOf, placedClips, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
-import { AddTrackMenu, type LoadInstrument } from '../presetMenu';
+import { InstrumentPalette } from '../instrumentPalette';
+import { WithPalette } from '../palette';
+import type { LoadInstrument } from '../presetMenu';
 import { setSettings, useSettings } from '../settings';
+import type { Lift } from '../lift';
 import { SongMenu, type SongActions } from '../songMenu';
 import { Lane, type LaneHandlers } from './lane';
 import { pressDrag } from './pressDrag';
@@ -15,6 +18,7 @@ import { AtPlayhead, Ruler } from './ruler';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useDraft, type SongEdits } from './songEdits';
 import { TrackHeader, type TrackActions } from './trackHeader';
+import { TrackRow } from './trackRow';
 import { useClips, type TimelineView } from './useClips';
 import { useTrackLoads } from './useTrackLoads';
 
@@ -33,6 +37,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft;
   const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
+  /** The track being dragged, and where it is held. */
+  const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; trackId?: string; beat?: number } | null>(null);
 
   const [width, setWidth] = useState(0);
@@ -68,17 +74,20 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
     },
   };
 
-  /** A press on a track's grip: the track moves to where the pointer is among the others. */
+  /** A press on a track's grip: the track floats under the pointer, and the others make room for it where it would land. */
   const grip = (e: React.PointerEvent, id: string) => {
     if (e.button !== 0 || !e.isPrimary) return;
+    const from = (e.currentTarget as Element).closest('.trk-row')!.getBoundingClientRect();
+    const grab = { gx: e.clientX - from.left, gy: e.clientY - from.top };
     pressDrag(e, {
-      scroller: scrollerRef.current,
+      scroller: scrollerRef.current, upDown: true,
       move: p => {
+        setLifted({ id, at: { x: p.clientX, y: p.clientY, ...grab } });
         const to = rows().filter(r => r.dataset.track !== id).filter(r => { const b = r.getBoundingClientRect(); return (b.top + b.bottom) / 2 < p.clientY; }).length;
         draft.preview(song.tracks[to].id === id ? null : s => moveTrack(s, id, to));
       },
-      drop: draft.commit,
-      cancel: () => draft.preview(null),
+      drop: () => { setLifted(null); draft.commit(); },
+      cancel: () => { setLifted(null); draft.preview(null); },
     });
   };
 
@@ -101,7 +110,6 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
     <section className={'trk-pane' + (narrow ? ' narrow' : '')} aria-label="Tracks" onKeyDown={e => { if (clips.key(e)) e.preventDefault(); }}>
       <div className="tools viewbar" role="toolbar" aria-label="Tracks">
         <SongMenu song={song} actions={songActions} />
-        <AddTrackMenu onAdd={onAdd} />
         <span className="tspacer" />
         <button className={'tl-metro' + (metronome ? ' on' : '')} aria-pressed={metronome} onClick={() => setSettings({ metronome: !metronome })}
           title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
@@ -120,6 +128,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
           <button className="icon" aria-label="Zoom the timeline in" title="Zoom the timeline in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
         </span>
       </div>
+      <WithPalette palette={<InstrumentPalette onAdd={onAdd} />}>
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1}>
         <div className="tl-body" ref={body} style={{
           width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : zoom}px`,
@@ -127,16 +136,17 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
           <Ruler beats={beats} zoom={zoom} beatsPerBar={song.beatsPerBar} grid={grid} loop={shown.loop} transport={transport} view={view} draft={draft} edits={edits} />
           <ul className="trk-list">
             {shown.tracks.map((t, i) => (
-              <li key={t.id} data-track={t.id} className={'trk-row' + (t.id === shownId ? ' shown' : '') + (t.off ? ' is-off' : '') + (t.mute ? ' is-mute' : '')} style={{ '--trk': t.color } as React.CSSProperties}>
+              <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}>
                 <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} selected={clips.selected} open={open} on={lane}
                   hint={clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
-              </li>
+              </TrackRow>
             ))}
           </ul>
           <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />
         </div>
       </div>
+      </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={[

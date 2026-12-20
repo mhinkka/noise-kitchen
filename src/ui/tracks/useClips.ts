@@ -134,7 +134,7 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
   /** The keys the timeline takes while it has the focus. Returns whether it took this one. */
   const key = (e: React.KeyboardEvent): boolean => {
     const target = e.target as HTMLElement;
-    if (target.closest('input,select,textarea,[role=menu],[role=slider]')) return false;
+    if (target.closest('input,select,textarea,[role=menu],[role=slider],.pal')) return false;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (k === 'd' && !e.shiftKey) duplicate();

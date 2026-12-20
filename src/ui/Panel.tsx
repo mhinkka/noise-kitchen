@@ -1,16 +1,14 @@
 // The frame every module shares: faceplate, screws, header buttons. The body comes from the module's spec.
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo } from 'react';
 import type { ModuleState } from '../core/types';
 import { passesThrough } from '../core/bypass';
 import { groupOf } from '../core/moduleGroups';
 import { specOf } from '../core/subpatch';
 import { Actions, PanelContext } from './context';
+import { useLift, type Lift } from './lift';
 
 /** Width of one rack unit (HP) in pixels. */
 const HP_PX = 15;
-
-/** Where a dragged module is held: the pointer, and the grab point on the module, in screen pixels. */
-export interface Lift { x: number; y: number; gx: number; gy: number }
 
 /** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
 export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn, ports }: {
@@ -19,17 +17,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   ports?: Record<string, string>;
 }) {
   const spec = specOf(mod), { def, doc, Panel: Body } = spec;
-  const el = useRef<HTMLElement>(null);
-  // Draw a dragged module at the pointer, offset from its slot in the rack, which stays empty to show
-  // where it will land. Done before the cables are measured, so its cables follow it.
-  useLayoutEffect(() => {
-    const s = el.current;
-    if (!s) return;
-    s.style.transform = '';
-    if (!lift) return;
-    const r = s.getBoundingClientRect(), z = r.width / s.offsetWidth || 1; // the rack's zoom
-    s.style.transform = `translate(${(lift.x - lift.gx - r.left) / z}px, ${(lift.y - lift.gy - r.top) / z}px)`;
-  }, [lift]);
+  const el = useLift<HTMLElement>(lift);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports }}>

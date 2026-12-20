@@ -1,4 +1,4 @@
-// Favourite and recently added entries of the Add module menu: module types, and saved sub-patches.
+// Favourite and recently added entries of the Add module panel: module types, and saved sub-patches.
 // Pure list rules; ui/moduleFavouriteStore.ts keeps the lists in this browser.
 import type { ModType } from './types';
 

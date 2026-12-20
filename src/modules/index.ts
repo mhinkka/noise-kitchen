@@ -59,7 +59,7 @@ const BUILTIN: Record<BuiltinType, ModuleSpec> = {
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio, sub, missing,
 };
 
-/** Built-in types that are never added from the Add module menu: sub-patches are made from modules, placeholders appear on loading. */
+/** Built-in types that are never added from the Add module panel: sub-patches are made from modules, placeholders appear on loading. */
 const NOT_ADDABLE: readonly ModType[] = ['sub', 'missing'];
 
 /** Modules registered while the app runs, in the order they were registered. */
@@ -105,7 +105,7 @@ export function subscribeModules(cb: () => void) {
 /** A number that changes whenever the registered modules change, for caches built from them. */
 export const modulesVersion = () => version;
 
-/** Every module type that can be added from the Add module menu: built-in ones in their order, then registered ones. */
+/** Every module type that can be added from the Add module panel: built-in ones in their order, then registered ones. */
 export function moduleOrder(): ModType[] {
   return [...(Object.keys(BUILTIN) as BuiltinType[]).filter(t => !NOT_ADDABLE.includes(t)), ...custom.keys()];
 }

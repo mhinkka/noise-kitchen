@@ -1,5 +1,7 @@
 // A list of named things kept in this browser, such as the saved instruments and the saved songs.
 
+import { savedChanged } from './savedChanges';
+
 /** One saved thing: its name, when it was saved (an ISO date), and the thing itself. */
 export interface SavedItem<T> { name: string; saved: string; value: T }
 
@@ -37,7 +39,9 @@ export class SavedStore<T> {
 
   private write(items: SavedItem<T>[]) {
     const raw = items.map(({ value, ...x }) => ({ ...x, [this.field]: value }));
-    try { localStorage.setItem(this.key, JSON.stringify(raw)); return true; } catch { return false; }
+    try { localStorage.setItem(this.key, JSON.stringify(raw)); } catch { return false; }
+    savedChanged();
+    return true;
   }
 }
 

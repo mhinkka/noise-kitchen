@@ -36,6 +36,9 @@ export interface Settings {
   view: View;
   /** The last view that filled the window alone, which a double-click on the divider goes back to. */
   singleView: Exclude<View, 'split'>;
+  /** Whether the Add module and Add track palettes are open. */
+  showModules: boolean;
+  showInstruments: boolean;
   /** The tracks' share of the height while both views show. */
   splitAt: number;
   /** The timeline's zoom, in pixels per beat: one of ZOOMS. */
@@ -72,12 +75,15 @@ export const VIEWS: { id: View; label: string; tip: string }[] = [
 /** How little and how much of the height the tracks can take in the split view. */
 export const SPLIT = { min: 0.1, max: 0.9 };
 
+/** Whether the window is wide enough for the palettes to be open from the start. */
+const roomy = () => globalThis.innerWidth >= 900;
+
 const KEY = 'modsynth.settings.v1';
 /** Where the guide switch was kept before it moved into the settings. */
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', recordSnap: 'off', metronome: true };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', recordSnap: 'off', metronome: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -95,7 +101,7 @@ function load(): Settings {
     if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }

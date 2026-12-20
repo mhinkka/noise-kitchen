@@ -93,7 +93,8 @@ due (`core/songTime.ts`) and hands out each track's notes with exact times. Modu
 and gives the steps due. See decision 14 in docs/decisions.md.
 
 The Tracks view is `ui/tracks/`: `trackList.tsx` lays it out, `useClips.ts` holds what pressing, dragging and keys do to
-clips, `pressDrag.ts` follows one press, and the rules of places and grids are in `core/timeline.ts`. A drag there is a
+clips, `pressDrag.ts` follows one press, `trackRow.tsx` is a row that can float under the pointer
+(`useLift` in `ui/lift.ts`, shared with the modules), and the rules of places and grids are in `core/timeline.ts`. A drag there is a
 **draft** (`useDraft` in `songEdits.ts`): the view draws the changed song, and the song itself changes once, on the
 drop. See decision 15.
 
@@ -190,6 +191,9 @@ The user has asked for these; follow them in every change.
   - `ui/tabs.tsx` gives a dialog tabs.
 - **Toolbars.** What serves both views goes in the header in `App.tsx`, what only concerns the tracks in
   `ui/tracks/trackList.tsx`, and what only concerns the instrument in `ui/rackBar.tsx`. Menus need a `.tools` around them.
+  What is added to a view is in the palette at its left: `ui/modulePalette.tsx` and `ui/instrumentPalette.tsx`, both
+  on `ui/palette.tsx`, whose entries are menu entries. A palette stays on screen, so a store it shows must call
+  `savedChanged()` (`ui/savedChanges.ts`) after writing.
 - **Tooltips.** Any element with `data-tip` (and optionally `data-tip-title`) gets the page's tooltip.
   Do not use `title` for this. A module list in a tooltip goes in `data-tip-mods` (see `tipModules`).
   - `data-tip-md` draws the text as Markdown, in a box that scrolls and that the pointer can use.

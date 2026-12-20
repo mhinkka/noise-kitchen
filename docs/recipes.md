@@ -38,7 +38,7 @@ and `src/modules/mult.tsx` (no knobs) are short and complete.
 2. **Register the type in three places:**
    - Add it to the `BuiltinType` union in `src/core/types.ts`.
    - Add it to a family's `types` in `MODULE_GROUPS` in `src/core/moduleGroups.ts`. This sets its colour
-     and its place in the Add module menu.
+     and its place in the Add module panel.
    - Import it in `src/modules/index.ts` and add it to `BUILTIN`. The key must be the type, so a name
      that is a reserved word is written `switch: sw`.
 
@@ -142,9 +142,10 @@ Build the whole patch flat first, then wrap groups of modules with
 2. Keep its open state in `App.tsx`, next to the other dialogs (`dialog`, `libOpen`, `settingsOpen`),
    and render it near the end of App's JSX. Keep the dialog's own logic in its file.
 
-## Add an Instrument menu entry or an Add module menu entry
+## Add an entry to the Instrument menu or the palettes
 
-Menus are lists of `MenuEntry` (`src/ui/dropMenu.tsx`), built in `src/ui/presetMenu.tsx`:
+Menus are lists of `MenuEntry` (`src/ui/dropMenu.tsx`), built in `src/ui/presetMenu.tsx`. The palettes
+(`modulePalette.tsx`, `instrumentPalette.tsx`) show the same entries, with sub-menus as sections:
 - **An item** is `{ key, label, onSelect, title?, tipTitle?, modules?, star?, badge?, color? }`. Its
   `title` becomes the tooltip.
 - **A sub-menu** is `{ kind: 'sub', key, label, items, search?, empty? }`.

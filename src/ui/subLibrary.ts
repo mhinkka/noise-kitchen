@@ -1,6 +1,7 @@
-// My sub-patches: sub-patches saved in this browser, to add again from the Add module menu.
+// My sub-patches: sub-patches saved in this browser, to add again from the Add module panel.
 import { sanitize, uid } from '../core/patch';
 import type { ModuleState } from '../core/types';
+import { savedChanged } from './savedChanges';
 
 /** A saved sub-patch: its name and the module itself. */
 export interface SavedSub { name: string; saved: string; module: ModuleState }
@@ -18,7 +19,7 @@ export function readSubs(): SavedSub[] {
   } catch { return []; }
 }
 
-const write = (list: SavedSub[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; } };
+const write = (list: SavedSub[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); savedChanged(); return true; } catch { return false; } };
 
 /** Saves a sub-patch under its name, replacing one of the same name; false if storage is unavailable. */
 export function saveSub(m: ModuleState) {

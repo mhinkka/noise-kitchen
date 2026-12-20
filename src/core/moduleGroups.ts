@@ -10,11 +10,11 @@ export interface ModuleGroup {
   label: string;
   /** Hue (0–360), saturation and lightness (%) of the family's middle shade. */
   hue: number; sat: number; light: number;
-  /** Members, in the order the Add module menu lists them. */
+  /** Members, in the order the Add module panel lists them. */
   types: ModType[];
 }
 
-/** Every module family, in the Add module menu's order: from playing, through sound, to output. */
+/** Every module family, in the Add module panel's order: from playing, through sound, to output. */
 export const MODULE_GROUPS: ModuleGroup[] = [
   { id: 'play', label: 'Play and control', hue: 38, sat: 85, light: 56, types: ['keys', 'midicv', 'trackin', 'input', 'scenes'] },
   { id: 'time', label: 'Timing and sequencing', hue: 172, sat: 60, light: 48, types: ['clock', 'div', 'euclid', 'seq', 'seq3', 'turing', 'trigs'] },

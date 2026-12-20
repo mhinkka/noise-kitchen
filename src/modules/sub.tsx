@@ -44,7 +44,7 @@ const sub: ModuleSpec = {
       'Open it (double-click its name, or the “modules inside” button) to see and change the modules inside, right in the rack. The bar at the top, or Esc, takes you back out.',
       'Choose Jacks and knobs in its menu to name it, rename, add or remove its jacks, and pick which knobs inside to show on its panel.',
       'Ungroup (Ctrl+Shift+G) unpacks it back into the rack for good.',
-      'Save to My sub-patches keeps it in this browser; it then appears in the Add module menu, ready to add again.',
+      'Save to My sub-patches keeps it in this browser; it then appears in the Add module panel, ready to add again.',
     ],
     tips: ['A sub-patch can hold other sub-patches.', 'Bypassing a sub-patch bypasses everything inside it.'],
   },

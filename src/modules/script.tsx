@@ -72,7 +72,7 @@ const script: ModuleSpec = {
   def,
   doc: {
     purpose: 'Write your own module in JavaScript.',
-    about: 'A module whose sound is code you write: a JavaScript class that fills its outputs from its inputs and knobs, sample by sample, in the browser\'s audio thread. Start from an example, change it and hear the result. The code is saved with the instrument, so it travels in saved files and share links. A script that works can become a module of its own in the Add module menu, ready to share as a module library file.',
+    about: 'A module whose sound is code you write: a JavaScript class that fills its outputs from its inputs and knobs, sample by sample, in the browser\'s audio thread. Start from an example, change it and hear the result. The code is saved with the instrument, so it travels in saved files and share links. A script that works can become a module of its own in the Add module panel, ready to share as a module library file.',
     params: { a: 'Knob A: knobs.a in the code, 0 to 1.', b: 'Knob B: knobs.b in the code, 0 to 1.', c: 'Knob C: knobs.c in the code, 0 to 1.', d: 'Knob D: knobs.d in the code, 0 to 1.' },
     inputs: Object.fromEntries(IN_IDS.map((id, i) => [id, `ins[${i}] in the code: the voltage arriving here, sample by sample (silence when unpatched).`])),
     outputs: Object.fromEntries(OUT_IDS.map((id, i) => [id, `outs[${i}] in the code: what it writes here, in volts.`])),

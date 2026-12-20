@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { addTrack, songFromPatch } from '../../src/core/song';
 import { renameSong } from '../../src/core/songShare';
 import { instrumentStore, toFile } from '../../src/ui/library';
+import { subscribeSaved } from '../../src/ui/savedChanges';
 import { savedSongs, songFromFile, songToFile } from '../../src/ui/songLibrary';
 import { voicePatch } from '../fixtures';
 
@@ -37,6 +38,20 @@ describe('saved songs', () => {
     expect(savedSongs.read()).toEqual([]);
     full = true;
     expect(savedSongs.save('Dawn', song())).toBe(false);
+  });
+
+  it('tell the panels that show them of every change that was stored', () => {
+    let told = 0;
+    const stop = subscribeSaved(() => { told++; });
+    savedSongs.save('a', song());
+    savedSongs.remove('a');
+    expect(told).toBe(2);
+    full = true;
+    savedSongs.save('b', song());
+    stop();
+    full = false;
+    savedSongs.save('c', song());
+    expect(told).toBe(2);
   });
 
   it('change together with update', () => {

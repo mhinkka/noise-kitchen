@@ -73,7 +73,7 @@ export function ScriptEditor({ code: start, jacks, title, onRun, onRename, onMad
   const install = () => {
     const m = made(), type = addModule(library.trim() || 'My modules', m);
     if (!type) { setNote({ t: 'This browser would not let the page store data. Use Export file instead.', bad: true }); return; }
-    const msg = `Installed ${m.name} in the library “${library.trim() || 'My modules'}”: it is in the Add module menu.`;
+    const msg = `Installed ${m.name} in the library “${library.trim() || 'My modules'}”: it is in the Add module panel.`;
     setNote({ t: msg });
     onMade(msg);
   };
@@ -82,7 +82,7 @@ export function ScriptEditor({ code: start, jacks, title, onRun, onRename, onMad
     const fn = `${m.id}.nk-modules.json`;
     try {
       await saveFile(fn, writeModuleLibraryFile({ name: lib, description: '', modules: [m] }), 'application/json');
-      setNote({ t: `Exported ${fn}. Install it from Add module → Libraries….` });
+      setNote({ t: `Exported ${fn}. Install it from Libraries… in the Add module panel.` });
     } catch { setNote({ t: 'The download was blocked or declined.', bad: true }); }
   };
 
@@ -130,7 +130,7 @@ export function ScriptEditor({ code: start, jacks, title, onRun, onRename, onMad
           </details>
           <details className="script-help">
             <summary>Make it a module</summary>
-            <p>Installs this code as a module of its own in the Add module menu, with knobs A–D (at their settings now) and In and Out jacks up to the last one patched now (all four of each when none is patched). Export it to share it.</p>
+            <p>Installs this code as a module of its own in the Add module panel, with knobs A–D (at their settings now) and In and Out jacks up to the last one patched now (all four of each when none is patched). Export it to share it.</p>
             <div className="script-make">
               <label>Name <input value={name} maxLength={LIMITS.name} placeholder="FUZZ" onChange={e => setName(e.target.value)} /></label>
               <label>Full name <input value={full} maxLength={LIMITS.full} placeholder="Fuzz pedal" onChange={e => setFull(e.target.value)} /></label>

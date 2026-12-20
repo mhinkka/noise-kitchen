@@ -1,4 +1,4 @@
-// The Libraries dialog (Add module → Libraries…): on the left, make a library file from sub-patches in
+// The Libraries dialog (Libraries… in the Add module panel): on the left, make a library file from sub-patches in
 // My sub-patches; on the right, install library files of either kind and manage the installed ones
 // (installLibraries.tsx). Module libraries are made from a SCRIPT module's code editor instead.
 import { useEffect, useState } from 'react';

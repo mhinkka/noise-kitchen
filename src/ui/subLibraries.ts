@@ -1,6 +1,7 @@
 // Sub-patch libraries installed in this browser (see core/subLibraryFile.ts). Each one shows in the
-// Add module menu under its own name, after My sub-patches.
+// Add module panel under its own name, after My sub-patches.
 import { readLibraryFile, writeLibraryFile, type SubLibrary } from '../core/subLibraryFile';
+import { savedChanged } from './savedChanges';
 
 /** An installed library, and when it was installed. */
 export interface InstalledLibrary extends SubLibrary { installed: string }
@@ -24,6 +25,7 @@ function write(list: InstalledLibrary[]) {
   try {
     // Each is kept as its file text (samples stay in the app's sample store), so it is checked the same way on every read
     localStorage.setItem(KEY, JSON.stringify(list.map(l => ({ installed: l.installed, file: writeLibraryFile({ ...l, samples: undefined }) }))));
+    savedChanged();
     return true;
   } catch { return false; }
 }

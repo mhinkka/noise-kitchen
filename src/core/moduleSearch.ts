@@ -1,5 +1,5 @@
 // Finds modules by what a user types: a module name ("vcf"), what it is ("filter"), or what it does
-// ("reverb", "drum", "microphone"), so the Add module menu works without knowing the jargon first.
+// ("reverb", "drum", "microphone"), so the Add module panel works without knowing the jargon first.
 import { getSpec, moduleOrder, modulesVersion } from '../modules';
 import type { ModType } from './types';
 
@@ -54,7 +54,7 @@ function score(e: Entry, word: string): number {
 
 /**
  * The module types matching a query, best first. Every word of the query has to match somewhere;
- * modules with equal scores keep the Add module menu's order.
+ * modules with equal scores keep the Add module panel's order.
  */
 export function searchModules(query: string): ModType[] {
   const words = norm(query).split(' ').filter(Boolean);

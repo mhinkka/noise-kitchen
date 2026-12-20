@@ -43,8 +43,11 @@ import { SettingsDialog } from './ui/settingsDialog';
 import { getSettings, setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
-import { AddModuleMenu, InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
-import { Panel, type Lift } from './ui/Panel';
+import { InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
+import { ModulePalette } from './ui/modulePalette';
+import { WithPalette } from './ui/palette';
+import { Panel } from './ui/Panel';
+import type { Lift } from './ui/lift';
 import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom } from './ui/zoom';
 import { RackBar } from './ui/rackBar';
@@ -235,7 +238,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) { unlock(); return; } // two fingers still scroll and zoom
       const t = e.touches[0], el = e.target as Element | null;
-      if (!el || el.closest?.('button,input,select,textarea,a,.overlay,.trk-pane,.split-bar')) return;
+      if (!el || el.closest?.('button,input,select,textarea,a,.overlay,.trk-pane,.split-bar,.pal')) return;
       if (el.closest?.('.jk,.knob,.mod-head,.kb,.wave') || jackNear(t.clientX, t.clientY)) {
         e.preventDefault();
         lock(el);
@@ -308,6 +311,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
     flash('Added a track with an empty rack. Choose an instrument for it in the Instrument menu, or add modules.');
   };
+  const newTrackRef = useLatest(newTrack);
+  /** The same, for the palette, which is drawn again only when what it is given changes. */
+  const onAddTrack = useCallback<LoadInstrument>((...args) => newTrackRef.current(...args), [newTrackRef]);
   /** Adds a copy of a track after it, and shows it. */
   const copyTrack = (id: string) => {
     const next = duplicateTrack(song, id);
@@ -467,6 +473,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const reveal = useCallback((ids: string[]) => {
     requestAnimationFrame(() => rack.current?.querySelector(`[data-mod="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }));
   }, [rack]);
+  /** Adds a module to the end of the rack and scrolls it into view. */
+  const addModule = useCallback((m: ModuleState) => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); }, [change, reveal]);
+  const onAddModule = useCallback((t: ModType) => addModule(makeModule(t)), [addModule]);
+  const onAddSub = useCallback((m: ModuleState) => { addModule(m); flash(`Added the sub-patch “${m.sub?.name}”.`); }, [addModule, flash]);
+  const openLibraries = useCallback(() => setSubLibsOpen(true), []);
   /** Selects one module and scrolls it into view, as from the load meter's list. */
   const revealOne = useCallback((id: string) => { if (getSettings().view === 'tracks') showView('split'); view.go(SubPath.ROOT); setSelected([id]); reveal([id]); }, [reveal, view]);
 
@@ -889,7 +900,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
 
   const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
 
-  /** How many of each module type the rack holds, for the Add module menu's badges. */
+  /** How many of each module type the rack holds, for the Instrument menu's badges. */
   const rackCounts = useCallback(() => {
     const n = new Map<ModType, number>();
     for (const m of patchRef.current.modules) n.set(m.type, (n.get(m.type) ?? 0) + 1);
@@ -984,7 +995,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       const m = patchRef.current.modules.find(x => x.id === ids[0]);
       if (!m?.sub) return;
       if (act === 'forgetsub') { deleteSub(m.sub.name); flash(`Removed “${m.sub.name}” from My sub-patches.`); }
-      else flash(saveSub(m) ? `Saved “${m.sub.name}” in My sub-patches: it is now in the Add module menu.` : 'This browser would not let the page store data.');
+      else flash(saveSub(m) ? `Saved “${m.sub.name}” in My sub-patches: it is now in the Add module panel.` : 'This browser would not let the page store data.');
     }
   }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub]);
 
@@ -1018,16 +1029,15 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       </header>
       <div className={'main' + (guideOpen ? '' : ' noguide')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={newTrack} />}
+          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar zoom={zoom} zoomTo={zoomTo}>
               <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
-              <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
-                onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />
             </RackBar>
+          <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
             {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
               onEdit={() => setSubEdit({ id: here.last!, isNew: false, at: here.parent() })} />}
@@ -1047,6 +1057,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             </div>
             </div>
           </div>
+          </WithPalette>
           </div>
           </div>
           )} />

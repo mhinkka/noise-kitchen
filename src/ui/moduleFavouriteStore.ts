@@ -1,7 +1,8 @@
-// Favourite and recently added entries of the Add module menu, kept in this browser (localStorage).
+// Favourite and recently added entries of the Add module panel, kept in this browser (localStorage).
 // See core/moduleFavourites.ts for what an entry's key names.
 import { addRecent, parseKey, tidyShortlists, toggleFavourite, type ModuleShortlists, type ShortlistKey } from '../core/moduleFavourites';
 import { isKnownType } from '../modules';
+import { savedChanged } from './savedChanges';
 import { readInstalled } from './subLibraries';
 import { readSubs } from './subLibrary';
 
@@ -29,9 +30,10 @@ const write = (s: ModuleShortlists) => { try { localStorage.setItem(KEY, JSON.st
 export function toggleFavouriteEntry(k: ShortlistKey) {
   const s = readShortlists();
   write({ ...s, favourites: toggleFavourite(s.favourites, k) });
+  savedChanged();
 }
 
-/** Notes that the entry k was just added from the menu. */
+/** Notes that the entry k was just added. Does not tell of the change: see ModulePalette for when it shows. */
 export function noteAdded(k: ShortlistKey) {
   const s = readShortlists();
   write({ ...s, recent: addRecent(s.recent, k) });
