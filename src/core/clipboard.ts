@@ -70,7 +70,7 @@ export function pasteClip(p: Patch, clip: Clip, after: string | null, withCables
   const i = after === null ? -1 : p.modules.findIndex(m => m.id === after);
   const at = i < 0 ? p.modules.length : i + 1;
   return {
-    patch: { modules: [...p.modules.slice(0, at), ...modules, ...p.modules.slice(at)], cables: [...p.cables, ...cables] },
+    patch: { ...p, modules: [...p.modules.slice(0, at), ...modules, ...p.modules.slice(at)], cables: [...p.cables, ...cables] },
     ids: modules.map(m => m.id),
   };
 }

@@ -315,7 +315,7 @@ export function ungroup(p: Patch, id: string, newId: (type: string) => string): 
   }
   const at = p.modules.findIndex(x => x.id === id);
   return {
-    patch: { modules: [...p.modules.slice(0, at), ...modules, ...p.modules.slice(at + 1)], cables },
+    patch: { ...p, modules: [...p.modules.slice(0, at), ...modules, ...p.modules.slice(at + 1)], cables },
     ids: modules.map(x => x.id),
   };
 }
@@ -394,6 +394,7 @@ export function pruneSub(p: Patch, id: string): Patch {
   const kept = new Set(knobs.map(k => k.id));
   const sub: SubPatch = same ? s : { ...s, ins, outs, knobs };
   return {
+    ...p,
     cables,
     modules: p.modules.map(x => (x === m ? { ...m, sub, params: Object.fromEntries(Object.entries(m.params).filter(([k]) => kept.has(k))) } : x)),
   };

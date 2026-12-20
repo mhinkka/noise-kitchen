@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { instrumentName, MAX_DESC, moduleSummary, moduleUseText, withInfo } from '../../src/core/instrumentInfo';
 import { freshIds, makeModule, sanitize } from '../../src/core/patch';
-import { makeSub } from '../../src/core/subpatch';
+import { makeClip, pasteClip } from '../../src/core/clipboard';
+import { makeSub, ungroup } from '../../src/core/subpatch';
+import { SubPath } from '../../src/core/subPath';
 import type { Patch } from '../../src/core/types';
+import { voicePatch } from '../fixtures';
 
 const rack = (): Patch => ({ modules: [makeModule('vco', 'v1'), makeModule('vco', 'v2'), makeModule('vcf', 'f')], cables: [] });
 
@@ -68,5 +71,27 @@ describe('used modules', () => {
     const box = moduleSummary(outer).find(u => u.name === 'BOX')!;
     expect(box.inner!.map(u => u.name)).toEqual(['PAIR']);
     expect(box.inner![0].inner!.map(u => [u.name, u.count])).toEqual([['VCO', 2]]);
+  });
+});
+
+describe('edits that rebuild the rack keep its name, description and category', () => {
+  const info = { name: 'Mine', desc: 'A voice.', category: 'Bass' };
+  const named = (): Patch => ({ ...voicePatch(), ...info });
+  const wrapped = () => makeSub(named(), ['vcf', 'env', 'vca'], 'AMP', 'amp');
+
+  it('wrapping modules into a sub-patch and unpacking it', () => {
+    expect(wrapped()).toMatchObject(info);
+    expect(ungroup(wrapped(), 'amp', t => `${t}-new`).patch).toMatchObject(info);
+  });
+
+  it('removing a module inside a sub-patch that one of its jacks needs', () => {
+    const p = SubPath.of(['amp']).update(wrapped(), q => ({ ...q, modules: q.modules.filter(m => m.id !== 'vca'), cables: [] }));
+    expect(p.modules.find(m => m.id === 'amp')?.sub?.outs).toEqual([]); // the jack went, so the rack was rebuilt
+    expect(p).toMatchObject(info);
+  });
+
+  it('pasting modules', () => {
+    const p = named();
+    expect(pasteClip(p, makeClip(p, ['vco']), null, true).patch).toMatchObject(info);
   });
 });
