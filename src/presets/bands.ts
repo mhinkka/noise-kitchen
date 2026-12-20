@@ -7,7 +7,9 @@ import type { Preset } from './index';
 export const BANDS: Preset[] = [
   {
     name: 'House band', category: 'Bands & grooves',
-    desc: 'Drums, bass and chords from two chained SEQ-3x8s. The first plays a house beat (KICK on steps 1 and 5, a SNARE tuned as a clap on 5, open HAT on the off-beats) and a bass line. Its Reset output, once per pattern, clocks the second, which steps through Am7, Dm7 and Em7 on a MACRO Chord voice. The second sequencer\'s CV 1 is also added to the bass line in a MIX, so the bass follows the chords. Everything meets in MIX-8, with a synced DDL-2 ping-pong on send A and PLATE on send B. Press Run on the first SEQ-3x8: it starts the second one too.',
+    desc: 'Drums, bass and chords from two chained SEQ-3x8s.\n\n' +
+      '- **FIRST SEQ-3x8**: plays a house beat (KICK on steps 1 and 5, a SNARE tuned as a clap on 5, open HAT on the off-beats) and a bass line. Its Reset output, once per pattern, clocks the second.\n- **SECOND SEQ-3x8**: steps through Am7, Dm7 and Em7 on a MACRO Chord voice. Its CV 1 is also added to the bass line in a MIX, so the bass follows the chords.\n- **MIX-8**: everything meets here, with a synced DDL-2 ping-pong on send A and PLATE on send B.\n\n' +
+      '**Play:** press **Run** on the first SEQ-3x8: it starts the second one too.',
     patch: build(
       [['drums', 'seq3', { bpm: 122, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.2917, a5: 0, a6: 0.4167, a7: 0.5, t0: 0, t1: 0, t2: 1, t3: 0, t4: 0, t5: 0, t6: 1, t7: 0 }],
         ['chords', 'seq3', { a0: 0.375, a1: 0.375, a2: 0.0833, a3: 0.0833, a4: 0.1667, a5: 0.1667, a6: 0.0833, a7: 0.0833 }],
@@ -31,7 +33,10 @@ export const BANDS: Preset[] = [
   },
   {
     name: 'Beat repeat', category: 'Bands & grooves',
-    desc: 'A plucked MACRO string line with a kick, through DDL-2 synced to the SEQ-3x8 clock at ×2 (a 32nd note). The gate outputs of steps 7 and 8 hold DDL-2\'s Loop input and, through Mix CV, turn it fully wet, so at the end of every pattern the last fragment repeats as a stutter roll, like a beat-repeat effect. Press Run, then try other ratios with DDL-2\'s Time knob, or move the Loop cables to other steps.',
+    desc: 'A plucked MACRO string line with a kick, through DDL-2 synced to the SEQ-3x8 clock at ×2 (a 32nd note).\n\n' +
+      'The gate outputs of steps 7 and 8 hold DDL-2\'s Loop input and, through Mix CV, turn it fully wet, so at the end of every pattern the last fragment repeats as a stutter roll, like a beat-repeat effect.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:**\n- Set other ratios with DDL-2\'s **Time** knob.\n- Move the Loop cables to other steps.',
     patch: build(
       [['seq', 'seq3', { bpm: 112, a0: 0.5, a1: 0.2917, a2: 0.4167, a3: 0.625, a4: 0.5, a5: 0.7917, a6: 0.4167, a7: 0.2917 }],
         ['osc', 'macro', { model: 11, harm: 0.2, timbre: 0.55, morph: 0.55 }], ['kick', 'kick'],
@@ -44,7 +49,10 @@ export const BANDS: Preset[] = [
   },
   {
     name: 'Mixed band', category: 'Bands & grooves',
-    desc: 'A small band on MIX-8: SEQ-3x8 plays KICK, SNARE and HAT and a bass line, each on its own channel, panned apart. Send A feeds a DELAY and send B a PLATE reverb, shared by the channels through their Aux knobs. Press Run on SEQ-3x8, then try Mute, Solo and the Aux knobs.',
+    desc: 'A small band on MIX-8: SEQ-3x8 plays KICK, SNARE and HAT and a bass line, each on its own channel, panned apart.\n\n' +
+      'Send A feeds a DELAY and send B a PLATE reverb, shared by the channels through their Aux knobs.\n\n' +
+      '**Play:** press **Run** on SEQ-3x8.\n\n' +
+      '**Try:** **Mute**, **Solo** and the **Aux** knobs.',
     patch: build(
       [['seq', 'seq3', { bpm: 112, a0: 0.0, a1: 0.0, a2: 0.5, a3: 0.0, a4: 0.0, a5: 0.4167, a6: 0.5, a7: 0.2917, b0: 0.9, b1: 0.3, b2: 0.6, b3: 0.3, b4: 0.8, b5: 0.3, b6: 0.7, b7: 0.4, t0: 1, t1: 1, t2: 1, t3: 1, t4: 1, t5: 1, t6: 1, t7: 1 }],
         ['kick', 'kick'], ['snare', 'snare'],
@@ -60,7 +68,11 @@ export const BANDS: Preset[] = [
   },
   {
     name: 'Clocked band', category: 'Bands & grooves',
-    desc: 'One CLOCK drives everything in step: ×4 clocks a SEQ-3x8 bass line, ×2 clocks a second SEQ-3x8 that plays a lead at half the speed, ×1 strikes the kick and syncs the DDL-2 echo, and the bass sequencer\'s step 5 plays the snare. CLOCK\'s Reset and Run outputs start both sequencers on step 1 with it. Press Run on CLOCK only, then turn its Tempo.',
+    desc: 'One CLOCK drives everything in step.\n\n' +
+      '- **BASS**: ×4 clocks a SEQ-3x8 bass line.\n- **LEAD**: ×2 clocks a second SEQ-3x8 that plays a lead at half the speed.\n- **KICK**: ×1 strikes the kick and syncs the DDL-2 echo.\n- **SNARE**: the bass sequencer\'s step 5 plays the snare.\n\n' +
+      'CLOCK\'s Reset and Run outputs start both sequencers on step 1 with it.\n\n' +
+      '**Play:** press **Run** on CLOCK only.\n\n' +
+      '**Try:** turn its **Tempo**.',
     patch: build(
       [['clock', 'clock', { bpm: 112 }],
         ['bassseq', 'seq3', { thru: 1, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.25, a5: 0, a6: 0.4167, a7: 0.2917 }],
@@ -79,7 +91,10 @@ export const BANDS: Preset[] = [
   },
   {
     name: 'Ducking pad', category: 'Bands & grooves',
-    desc: 'FOLLOW listens to the kick drum, and its Inv output, which drops when the kick is loud, drives the pad\'s VCA, so the pad ducks on every beat and swells back. EUCLID plays the kick (4 hits in 16) and an off-beat hi-hat. Press Run on EUCLID and hold a key for the pad. Release on FOLLOW sets how fast the pad comes back.',
+    desc: 'FOLLOW listens to the kick drum, and its Inv output, which drops when the kick is loud, drives the pad\'s VCA, so the pad ducks on every beat and swells back.\n\n' +
+      'EUCLID plays the kick (4 hits in 16) and an off-beat hi-hat.\n\n' +
+      '**Play:** press **Run** on EUCLID and hold a key for the pad.\n\n' +
+      '**Try:** turn **Release** on FOLLOW to set how fast the pad comes back.',
     patch: build(
       [KEYS, ['euclid', 'euclid', { bpm: 118, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
         ['kick', 'kick'], ['hat', 'hat', { decay: 0.25 }],
@@ -92,7 +107,10 @@ export const BANDS: Preset[] = [
   },
   {
     name: 'Pumping sidechain', category: 'Bands & grooves',
-    desc: 'The pumping sound of dance music. A held MACRO chord goes through COMP, and KICK is patched into COMP\'s Sidechain, so the chord ducks on every kick and swells back before the next. Press Run on EUCLID. The GR meter shows how far COMP turns the chord down; turn Release to change the swing of the pump.',
+    desc: 'The pumping sound of dance music.\n\n' +
+      'A held MACRO chord goes through COMP, and KICK is patched into COMP\'s Sidechain, so the chord ducks on every kick and swells back before the next. The GR meter shows how far COMP turns the chord down.\n\n' +
+      '**Play:** press **Run** on EUCLID.\n\n' +
+      '**Try:** turn **Release** to change the swing of the pump.',
     patch: build(
       [['euclid', 'euclid', { bpm: 124, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
         ['kick', 'kick'], ['hat', 'hat', { decay: 0.25 }],

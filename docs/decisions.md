@@ -144,3 +144,18 @@ saves the rack with its SCRIPT modules bypassed and asks for a reload.
 same script and stall again straight away.
 
 **Don't.** Save the rack with scripts running after a stall, or reload without warning.
+
+## 13. Descriptions are Markdown, drawn as elements, never HTML
+
+**Decision.** Instrument descriptions are Markdown, drawn by `react-markdown` (with `remark-breaks`, so a
+single line break stays) through `ui/markdown.tsx`. Raw HTML in the text shows as text, links open only
+safe addresses in a new tab, and images are left out.
+
+**Why.** Descriptions arrive in share links and files written by other people. As HTML they could run
+code in the page, and images could load from other sites whenever a shared instrument is opened. Plain
+descriptions read exactly as before, which a test checks for every built-in instrument.
+
+**Don't.**
+- Use `dangerouslySetInnerHTML`, or add `rehype-raw`.
+- Allow `img`.
+- Write a Markdown parser of our own: the user asked for a maintained library.

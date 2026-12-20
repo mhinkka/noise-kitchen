@@ -194,17 +194,29 @@ function switchyard(): Patch {
 export const SUB_PRESETS: Preset[] = [
   {
     name: 'Sub-patch band', category: 'Bands & grooves',
-    desc: 'A whole band in seven modules, made of sub-patches. Press Run on CLOCK. DRUMS holds a EUCLID with KICK, clap and HAT; BASS and LEAD each hold a TURING looper, a QUANT in C minor pentatonic and a VOICE sub-patch of their own (VCO, VCF, ADSR, VCA); FX holds the mixer, a synced ping-pong echo on the lead and a PLATE. Each shows only its main knobs: try Kicks and Hats on DRUMS, Change on LEAD to let the melody wander, and the levels on FX. Double-click a sub-patch\'s name to open it and change what is inside; Esc comes back out.',
+    desc: 'A whole band in seven modules, made of sub-patches.\n\n' +
+      '- **DRUMS**: holds a EUCLID with KICK, clap and HAT.\n- **BASS** and **LEAD**: each hold a TURING looper, a QUANT in C minor pentatonic and a VOICE sub-patch of their own (VCO, VCF, ADSR, VCA).\n- **FX**: holds the mixer, a synced ping-pong echo on the lead and a PLATE.\n\n' +
+      'Each shows only its main knobs. Double-click a sub-patch\'s name to open it and change what is inside; Esc comes back out.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:**\n- Try **Kicks** and **Hats** on DRUMS.\n- Try **Change** on LEAD to let the melody wander.\n- Try the levels on FX.',
     patch: subPatchBand(),
   },
   {
     name: 'Sub-patch song', category: 'Bands & grooves',
-    desc: 'A song in A minor, built from sub-patches. Press Run on CLOCK. CHORDS steps through eight bars of Am7, Dm7 and Em7 and plays them on a MACRO chord voice; everything else follows its Root output. MELODY plays a written eighth-note tune over each chord: its Note 1 to 8 knobs are the tune, so turn them to write your own (QUANT keeps every note in A minor). BELLS improvises a slowly changing counter-melody on a MACRO bell, BASS plays the roots, DRUMS keeps a light beat, and FX adds a synced echo and reverb. The Bar 1 to 8 knobs on CHORDS change the progression. Double-click any part\'s name to open it.',
+    desc: 'A song in A minor, built from sub-patches.\n\n' +
+      '- **CHORDS**: steps through eight bars of Am7, Dm7 and Em7 and plays them on a MACRO chord voice; everything else follows its Root output.\n- **MELODY**: plays a written eighth-note tune over each chord; its Note 1 to 8 knobs are the tune (QUANT keeps every note in A minor).\n- **BELLS**: improvises a slowly changing counter-melody on a MACRO bell.\n- **BASS**: plays the roots.\n- **DRUMS**: keeps a light beat.\n- **FX**: adds a synced echo and reverb.\n\n' +
+      'Double-click any part\'s name to open it.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:**\n- Turn the **Note 1 to 8** knobs on MELODY to write your own tune.\n- Turn the **Bar 1 to 8** knobs on CHORDS to change the progression.',
     patch: subPatchSong(),
   },
   {
     name: 'Switchyard', category: 'Bands & grooves',
-    desc: 'A 16-bar band piece in A minor that changes section every four bars, made of sub-patches around the newer utility modules. Press Run on CLOCK. DIV turns the beat into sixteenths, eighths, bars and four-bar sections. Each section flips SWITCH (Toggle mode): its A/B side swaps the hi-hat from eighths to sixteenths, and its In side hands the soloist\'s notes to a bell in one section and a saw lead in the next, so they trade phrases over the same melody. CHORDS steps an eight-bar progression of Am7, Dm7 and Em7. ARP holds a MULT that spreads the chord root to four VCOs, and a SEQ-SW that steps through them as an arpeggio; the same SEQ-SW sends the beat to the kick and the offbeats to BASS. DRUMS adds a EUCLID clap and rim, and FX a synced echo and plate reverb. Try Random on ARP, Change on SOLOS, or the Bar knobs on CHORDS. Double-click any part\'s name to open it.',
+    desc: 'A 16-bar band piece in A minor that changes section every four bars, made of sub-patches around the newer utility modules.\n\n' +
+      '- **DIV**: turns the beat into sixteenths, eighths, bars and four-bar sections.\n- **SWITCH**: each section flips it (Toggle mode). Its A/B side swaps the hi-hat from eighths to sixteenths, and its In side hands the soloist\'s notes to a bell in one section and a saw lead in the next, so they trade phrases over the same melody.\n- **CHORDS**: steps an eight-bar progression of Am7, Dm7 and Em7.\n- **ARP**: holds a MULT that spreads the chord root to four VCOs, and a SEQ-SW that steps through them as an arpeggio; the same SEQ-SW sends the beat to the kick and the offbeats to BASS.\n- **DRUMS**: adds a EUCLID clap and rim.\n- **FX**: adds a synced echo and plate reverb.\n\n' +
+      'Double-click any part\'s name to open it.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:**\n- Try **Random** on ARP.\n- Try **Change** on SOLOS.\n- Try the **Bar** knobs on CHORDS.',
     patch: switchyard(),
   },
 ];

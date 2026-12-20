@@ -58,12 +58,18 @@ function scriptFilter(): Patch {
 export const SCRIPT_PRESETS: Preset[] = [
   {
     name: 'Script oscillator', category: 'Leads',
-    desc: 'A sound source written in code: SCRIPT runs a morphing oscillator. Play KEYS. Knob A tunes it, B morphs the wave from sine through triangle and saw to square (a slow LFO on In 3 keeps sweeping it), C detunes a second copy for a thicker sound, D sets the vibrato from the LFO on In 2. Its four outputs are the morphing wave, a square an octave below, a sine and a square: MIX has the first two up; raise channels 3 and 4 to add the others. Click Edit code… on SCRIPT to read or change how it works.',
+    desc: 'A sound source written in code: SCRIPT runs a morphing oscillator.\n\n' +
+      'Knob A tunes it, B morphs the wave from sine through triangle and saw to square (a slow LFO on In 3 keeps sweeping it), C detunes a second copy for a thicker sound, D sets the vibrato from the LFO on In 2. Its four outputs are the morphing wave, a square an octave below, a sine and a square: MIX has the first two up.\n\n' +
+      '**Play:** play KEYS.\n\n' +
+      '**Try:**\n- Raise MIX channels **3** and **4** to add the others.\n- Click **Edit code…** on SCRIPT to read or change how it works.',
     patch: scriptOscillator(),
   },
   {
     name: 'Script filter', category: 'Bass',
-    desc: 'A filter written in code: SCRIPT runs a resonant state-variable filter with four outputs at once. Press Run on SEQ. VCO\'s saw goes into In 1 and a second VCO\'s square into In 4. Knob A sets the cutoff, B the resonance, C drives the input into soft distortion, D sets how far the envelope on In 2 opens the filter; an LFO on In 3 rocks the resonance. MIX holds the low-pass (1), band-pass (2), high-pass (3) and notch (4) outputs: raise 3 or 4 and lower 1 to hear the other filter types. Click Edit code… on SCRIPT to read or change the filter.',
+    desc: 'A filter written in code: SCRIPT runs a resonant state-variable filter with four outputs at once.\n\n' +
+      'VCO\'s saw goes into In 1 and a second VCO\'s square into In 4. Knob A sets the cutoff, B the resonance, C drives the input into soft distortion, D sets how far the envelope on In 2 opens the filter; an LFO on In 3 rocks the resonance. MIX holds the low-pass (1), band-pass (2), high-pass (3) and notch (4) outputs.\n\n' +
+      '**Play:** press **Run** on SEQ.\n\n' +
+      '**Try:**\n- On MIX, raise **3** or **4** and lower **1** to hear the other filter types.\n- Click **Edit code…** on SCRIPT to read or change the filter.',
     patch: scriptFilter(),
   },
 ];

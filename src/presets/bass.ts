@@ -7,7 +7,8 @@ import type { Preset } from './index';
 export const BASS: Preset[] = [
   {
     name: 'Transposed sequence', category: 'Bass',
-    desc: 'A MIX used for voltages rather than sound: it adds KEYS V/Oct to SEQ-8\'s V/Oct, so the bass line keeps playing while each key you press moves it to a new root. C plays it as written. Press Run, then play a slow line of single keys.',
+    desc: 'A MIX used for voltages rather than sound: it adds KEYS V/Oct to SEQ-8\'s V/Oct, so the bass line keeps playing while each key you press moves it to a new root. C plays it as written.\n\n' +
+      '**Play:** press **Run**, then play a slow line of single keys.',
     patch: build(
       [KEYS, ['seq', 'seq', { bpm: 116, len: 0.35, p0: 0, p1: 0, p2: 12, p3: 0, p4: 7, p5: 0, p6: 10, p7: 12, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['add', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }], ['vco', 'vco', { freq: -24 }],
@@ -18,7 +19,10 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Growl cascade', category: 'Bass',
-    desc: 'An LFO running at audio rate (55 Hz) goes through ATTEN into the filter cutoff, so the filter opens and closes 55 times a second and the bass growls; ATTEN sets how hard. Then DDL-2 in Cascade mode gives two rhythms of echo at once: Out L carries the first delay and Out R the second one inside its feedback loop. Play low notes and turn ATTEN\'s Atten 1 and the LFO Rate.',
+    desc: 'An LFO running at audio rate (55 Hz) goes through ATTEN into the filter cutoff, so the filter opens and closes 55 times a second and the bass growls; ATTEN sets how hard.\n\n' +
+      'Then DDL-2 in Cascade mode gives two rhythms of echo at once: Out L carries the first delay and Out R the second one inside its feedback loop.\n\n' +
+      '**Play:** play low notes.\n\n' +
+      '**Try:**\n- Turn ATTEN\'s **Atten 1**.\n- Turn the LFO **Rate**.',
     patch: build(
       [KEYS, ['vco1', 'vco', { freq: -24 }], ['vco2', 'vco', { freq: -24, fine: 0.1 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.5 }],
         ['growl', 'lfo', { rate: 55, amp: 1 }], ['atten', 'atten', { att1: 0.6 }],
@@ -39,7 +43,9 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Acid sequence', category: 'Bass',
-    desc: 'A squelchy, high-resonance bass line driven by SEQ-8. Press Run, then turn Cutoff, Res and Drive as it plays.',
+    desc: 'A squelchy, high-resonance bass line driven by SEQ-8.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:** turn **Cutoff**, **Res** and **Drive** as it plays.',
     patch: build(
       [['seq', 'seq', { bpm: 128, len: 0.4, p0: 0, p1: 0, p2: 12, p3: 0, p4: 3, p5: 0, p6: 10, p7: 7, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 260, res: 0.75, cv: 0.5 }], ['env', 'adsr', { a: 0.002, d: 0.2, s: 0.1, r: 0.1 }],
@@ -49,7 +55,10 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Three-row bassline', category: 'Bass',
-    desc: 'SEQ-3x8 plays a bass line: CV 1 is the pitch, CV 2 opens the filter step by step and CV 3 adds resonance accents. Clk thru turns Trig into gates for the ADSR. Press Run, then turn the knobs of each row.',
+    desc: 'SEQ-3x8 plays a bass line.\n\n' +
+      'CV 1 is the pitch, CV 2 opens the filter step by step and CV 3 adds resonance accents. Clk thru turns Trig into gates for the ADSR.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:** turn the knobs of each row.',
     patch: build(
       [['seq', 'seq3', { bpm: 118, thru: 1, a0: 0.0, a1: 0.0, a2: 0.5, a3: 0.0, a4: 0.125, a5: 0.0, a6: 0.625, a7: 0.4167, b0: 0.9, b1: 0.3, b2: 0.6, b3: 0.2, b4: 0.8, b5: 0.3, b6: 1, b7: 0.5, c0: 1, c1: 0, c2: 0, c3: 0.5, c4: 1, c5: 0, c6: 0.5, c7: 0, t0: 1, t1: 1, t2: 1, t3: 0, t4: 1, t5: 1, t6: 1, t7: 1 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 200, res: 0.3, cv: 0.35, drive: 0.3, rescv: 0.5 }],
@@ -59,7 +68,10 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Gliding bassline', category: 'Bass',
-    desc: 'An acid bass line whose notes slide into each other: SLEW sits between SEQ-3x8\'s CV 1 and the VCO, so every jump in pitch becomes a short exponential glide, the portamento of a classic bass synth. Press Run, then turn Rise 1 and Fall 1 for slower or faster slides, or set Rise short and Fall long to glide only downwards.',
+    desc: 'An acid bass line whose notes slide into each other.\n\n' +
+      'SLEW sits between SEQ-3x8\'s CV 1 and the VCO, so every jump in pitch becomes a short exponential glide, the portamento of a classic bass synth.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:**\n- Turn **Rise 1** and **Fall 1** for slower or faster slides.\n- Set **Rise** short and **Fall** long to glide only downwards.',
     patch: build(
       [['seq', 'seq3', { bpm: 124, thru: 1, a0: 0, a1: 0.5, a2: 0, a3: 0.25, a4: 0.5417, a5: 0.125, a6: 0.5, a7: 0.2917, t3: 0 }],
         ['slew', 'slew', { rise1: 0.07, fall1: 0.07, shape1: 1 }],
@@ -70,7 +82,8 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Fuzz bass', category: 'Bass',
-    desc: 'A saw bass driven hard through FOLD\'s Drive for fuzz, then tamed by a low-pass filter that the envelope opens on each note. Turn Drive down for a cleaner growl, or add a little Fold for a buzzier edge.',
+    desc: 'A saw bass driven hard through FOLD\'s Drive for fuzz, then tamed by a low-pass filter that the envelope opens on each note.\n\n' +
+      '**Try:**\n- Turn **Drive** down for a cleaner growl.\n- Add a little **Fold** for a buzzier edge.',
     patch: build(
       [KEYS, ['vco', 'vco', { freq: -24 }], ['fold', 'fold', { fold: 0.05, drive: 0.7 }], ['vcf', 'vcf', { cutoff: 250, res: 0.3, cv: 0.45 }],
         ['env', 'adsr', { a: 0.003, d: 0.3, s: 0.5, r: 0.15 }], ['vca', 'vca', { level: 0.6 }], OUT, SCOPE],
@@ -79,7 +92,10 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Note-synced wobble', category: 'Bass',
-    desc: 'A wobble bass whose wobble starts afresh on every note: SEQ-8\'s Gate goes into the LFO\'s Reset input as well as the ADSR, so each note gets the same filter sweep from the top, however long the LFO cycle. Press Run on SEQ-8, then pull the Reset cable out to hear the wobble drift against the notes.',
+    desc: 'A wobble bass whose wobble starts afresh on every note.\n\n' +
+      'SEQ-8\'s Gate goes into the LFO\'s Reset input as well as the ADSR, so each note gets the same filter sweep from the top, however long the LFO cycle.\n\n' +
+      '**Play:** press **Run** on SEQ-8.\n\n' +
+      '**Try:** pull the **Reset** cable out to hear the wobble drift against the notes.',
     patch: build(
       [['seq', 'seq', { bpm: 100, len: 0.8, p0: -12, p1: -12, p2: 0, p3: -12, p4: -9, p5: -12, p6: -5, p7: -7, g0: 1, g1: 0, g2: 1, g3: 1, g4: 1, g5: 0, g6: 1, g7: 1 }],
         ['lfo', 'lfo', { rate: 3.3 }], ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 260, res: 0.6, cv: 0.55, drive: 0.3 }],

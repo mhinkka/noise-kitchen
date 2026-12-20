@@ -72,12 +72,17 @@ function sceneMelody(): Patch {
 export const SCENE_PRESETS: Preset[] = [
   {
     name: 'Scene morph', category: 'Getting started',
-    desc: 'Three sounds for one riff, kept in SCENES. Press Run on SEQ. Click scene 1, 2 or 3 to switch between a soft pluck, a bright resonant stab and a slow wobbly swell. Then turn Morph: it glides every knob from scene A to scene B, so you hear the filter and envelope travel from one sound to the other. Pick other scenes with A and B, change some knobs and click an empty scene to store your own sound.',
+    desc: 'Three sounds for one riff, kept in SCENES.\n\n' +
+      '**Play:** press **Run** on SEQ, then click scene **1**, **2** or **3** to switch between a soft pluck, a bright resonant stab and a slow wobbly swell.\n\n' +
+      '**Try:**\n- Turn **Morph**: it glides every knob from scene A to scene B, so you hear the filter and envelope travel from one sound to the other.\n- Pick other scenes with **A** and **B**.\n- Change some knobs and click an empty scene to store your own sound.',
     patch: sceneMorph(),
   },
   {
     name: 'Scene melody', category: 'Sequences & arpeggios',
-    desc: 'A groove in A minor whose four scenes are four sections of a song: 1 Calm, 2 Lift, 3 Peak and 4 Night. Press Run on CLOCK. Each scene holds its own tune and bass line (the knobs of SEQ-3x8), rhythm, drum pattern, filter, echo and reverb. Click a scene to jump to it, or set A and B and turn Morph slowly: the notes glide from one tune to the next through QUANT, so every passing note stays in key, while the sound and the drums change along. MIDI-learn Morph to play the song from a controller.',
+    desc: 'A groove in A minor whose four scenes are four sections of a song: 1 Calm, 2 Lift, 3 Peak and 4 Night.\n\n' +
+      'Each scene holds its own tune and bass line (the knobs of SEQ-3x8), rhythm, drum pattern, filter, echo and reverb.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:**\n- Click a scene to jump to it.\n- Set **A** and **B** and turn **Morph** slowly: the notes glide from one tune to the next through QUANT, so every passing note stays in key, while the sound and the drums change along.\n- MIDI-learn **Morph** to play the song from a controller.',
     patch: sceneMelody(),
   },
 ];

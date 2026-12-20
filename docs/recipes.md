@@ -71,6 +71,24 @@ added to `PRESETS` in `presets/index.ts`.
 - **Cables** are `from.port>to.port`, separated by spaces or newlines. The port ids are the ones in the
   module's `def`.
 - **The category** is one of `CATEGORIES` in `src/core/categories.ts`.
+- **The description** is Markdown, shown in the menus' tooltips and in Instrument properties. Write it
+  in this shape, leaving out the parts it has nothing for:
+
+  ```ts
+  desc: 'One or two plain sentences: what it is and how it sounds.\n\n' +
+    'How it works, in a short paragraph; or, when it has several parts, a list:\n- **BASS**: what the part does\n- **DRUMS**: …\n\n' +
+    '**Play:** press **Run** on SEQ-8, then play a few keys.\n\n' +
+    '**Try:**\n- one suggestion per item\n- turn **Decay** for longer notes',
+  ```
+
+  - Section labels are **Play:** and **Try:**. A single suggestion stays on the label's line;
+    two or more become a list.
+  - In Play and Try, put the controls to press or turn in bold (**Run**, **Cutoff**). Module names
+    stay plain capitals (SEQ-8), except as list labels for the parts of a band.
+  - No headings, links, code or pictures: the tooltip is narrow.
+  - Write one block per line of source, joined with `+`. End every block but the last with `\n\n`,
+    and separate list items with `\n`.
+  - `tests/ui/markdown.test.ts` checks that every description reads as well-formed Markdown.
 - **The tests** (`tests/presets.test.ts`) need unique names, a patch that survives `sanitize`
   unchanged, and every module both cabled and leading, through cables, to AUDIO. If `build` logs
   `Preset has invalid cables`, a port id is wrong.

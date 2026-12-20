@@ -2,7 +2,7 @@
 // (applied as you type, and undone with Undo like any other change), the modules it uses, and the
 // instruments saved in this browser (folded away). Export / Import: instrument files and JSON. At the
 // bottom, on both tabs: Save to browser, Share as a link and Export audio.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, moduleSummary, type InstrumentInfo } from '../core/instrumentInfo';
 import { CategoryPicker } from './categoryPicker';
@@ -13,11 +13,16 @@ import { isPresetName } from '../presets';
 import { ModuleChips } from './moduleChips';
 import { ResizeGrip } from './dialogResize';
 import { tabPanelProps, Tabs, type TabDef } from './tabs';
+import { MarkdownBox } from './markdown';
+import { MarkdownDialog } from './markdownDialog';
 import { fromFile, readLibrary, toFile, writeLibrary, type Saved } from './library';
 
 /** The dialog's two tabs: the instrument itself, and files in and out. */
 type Tab = 'general' | 'files';
 const TABS: readonly TabDef<Tab>[] = [{ id: 'general', label: 'General' }, { id: 'files', label: 'Export / Import' }];
+/** The description's two views: the text to edit, and how its Markdown looks. */
+type DescView = 'write' | 'preview';
+const DESC_VIEWS: readonly TabDef<DescView>[] = [{ id: 'write', label: 'Write' }, { id: 'preview', label: 'Preview' }];
 
 const fileName = (n: string) => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'instrument') + '.json';
 const when = (iso: string) => {
@@ -53,6 +58,11 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
   const [paste, setPaste] = useState('');
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   const [tab, setTab] = useState<Tab>('general');
+  /** Write or Preview for the description: Preview when there is one to read, Write for an empty one. */
+  const [descView, setDescView] = useState<DescView>(() => (patch.desc?.trim() ? 'preview' : 'write'));
+  /** Whether the description is open whole in its own window. */
+  const [reading, setReading] = useState(false);
+  const closeReading = useCallback(() => setReading(false), []);
   const nameInput = useRef<HTMLInputElement>(null);
   const nameField = useLiveField((v, fresh) => onInfo({ name: v }, fresh));
   const descField = useLiveField((v, fresh) => onInfo({ desc: v }, fresh));
@@ -60,6 +70,8 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
   /** A built-in instrument is locked: saving it and editing its description wait until it is renamed. */
   const builtin = isPresetName(saveName);
   const modules = moduleSummary(patch);
+  /** A built-in instrument's description cannot be edited, so it only shows as Preview, without the tabs. */
+  const view: DescView = builtin ? 'preview' : descView;
 
   useEffect(() => {
     nameInput.current?.focus();
@@ -112,9 +124,24 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
       <form className="saveform instform" onSubmit={e => { e.preventDefault(); save(); }}>
         <label htmlFor="inst-name">Name</label>
         <input id="inst-name" ref={nameInput} value={typedName} maxLength={MAX_INSTRUMENT_NAME} autoComplete="off" placeholder="Untitled" {...nameField} />
-        <label htmlFor="inst-desc">Description</label>
-        <textarea id="inst-desc" value={patch.desc ?? ''} maxLength={MAX_DESC} rows={5} placeholder="What it is, how to play it, what to try"
-          readOnly={builtin} aria-readonly={builtin} {...descField} />
+        <div className="mdhead">
+          {builtin
+            ? <span className="instlabel">Description</span>
+            : <>
+              <label htmlFor="inst-desc">Description</label>
+              <Tabs<DescView> tabs={DESC_VIEWS} value={view} onChange={setDescView} idBase="instdesc" label="Description" className="mdtabs" />
+            </>}
+        </div>
+        <div className="mdbody" {...(builtin ? {} : tabPanelProps('instdesc', view))}>
+          {view === 'write'
+            ? <>
+              <textarea id="inst-desc" value={patch.desc ?? ''} maxLength={MAX_DESC} rows={5} placeholder="What it is, how to play it, what to try" {...descField} />
+              <p className="mdhint">Markdown works here: **bold**, *italic*, # Heading, - list, [link](https://…). Preview shows the result.</p>
+            </>
+            : patch.desc?.trim()
+              ? <MarkdownBox text={patch.desc} className="mdpreview" onOpen={() => setReading(true)} />
+              : <p className="mdpreview empty">No description yet.</p>}
+        </div>
         <label htmlFor="inst-cat">Category</label>
         <CategoryPicker id="inst-cat" value={patch.category ?? ''} disabled={builtin} onChange={c => onInfo({ category: c }, true)} />
         {builtin
@@ -162,27 +189,30 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
   );
 
   return (
-    <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="lib instprops" role="dialog" aria-modal="true" aria-labelledby="lib-title">
-        <header>
-          <h2 id="lib-title">Instrument properties</h2>
-          <button className="close" onClick={onClose} aria-label="Close">×</button>
-        </header>
-        <Tabs<Tab> tabs={TABS} value={tab} onChange={setTab} idBase="instprops" label="Instrument properties" />
-        <section className="lib-one" {...tabPanelProps('instprops', tab)}>{tab === 'general' ? general : files}</section>
-        <footer className="lib-foot">
-          {note && <p className={'note' + (note.bad ? ' bad' : '')} role="status">{note.t}</p>}
-          <div className="instbtns">
-            <button className="primary" disabled={!saveName || builtin} onClick={save}
-              title={!saveName ? 'Give the instrument a name first' : builtin ? 'A built-in instrument: rename it to save your own version' : exists ? `Replaces the copy of “${saveName}” saved in this browser` : 'Keeps this instrument in this browser, under its name'}>
-              {exists ? 'Replace in browser' : 'Save to browser'}</button>
-            <button onClick={onShare}
-              title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
-            <button onClick={onExportAudio} title="Renders the rack to an audio file, faster than real time, without playing it.">Export audio…</button>
-          </div>
-        </footer>
-        <ResizeGrip min={{ w: 380, h: 420 }} />
+    <>
+      <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="lib instprops" role="dialog" aria-modal="true" aria-labelledby="lib-title">
+          <header>
+            <h2 id="lib-title">Instrument properties</h2>
+            <button className="close" onClick={onClose} aria-label="Close">×</button>
+          </header>
+          <Tabs<Tab> tabs={TABS} value={tab} onChange={setTab} idBase="instprops" label="Instrument properties" />
+          <section className="lib-one" {...tabPanelProps('instprops', tab)}>{tab === 'general' ? general : files}</section>
+          <footer className="lib-foot">
+            {note && <p className={'note' + (note.bad ? ' bad' : '')} role="status">{note.t}</p>}
+            <div className="instbtns">
+              <button className="primary" disabled={!saveName || builtin} onClick={save}
+                title={!saveName ? 'Give the instrument a name first' : builtin ? 'A built-in instrument: rename it to save your own version' : exists ? `Replaces the copy of “${saveName}” saved in this browser` : 'Keeps this instrument in this browser, under its name'}>
+                {exists ? 'Replace in browser' : 'Save to browser'}</button>
+              <button onClick={onShare}
+                title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
+              <button onClick={onExportAudio} title="Renders the rack to an audio file, faster than real time, without playing it.">Export audio…</button>
+            </div>
+          </footer>
+          <ResizeGrip min={{ w: 380, h: 420 }} />
+        </div>
       </div>
-    </div>
+      {reading && <MarkdownDialog title={saveName || 'Description'} text={patch.desc ?? ''} onClose={closeReading} />}
+    </>
   );
 }

@@ -64,13 +64,13 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
   onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
 }) {
   /**
-   * An instrument's entry; its tooltip is its description, if any, and the modules it uses (on a touch
+   * An instrument's entry; its tooltip is its description (Markdown), if any, and the modules it uses (on a touch
    * screen, a long press opens it). info: an
    * example instrument's description and category, kept beside it; your own carry theirs in the rack.
    * prefix keeps the keys of your own apart from example instruments of the same name.
    */
   const inst = (n: string, patch: Patch, info?: { desc: string; category: Category }, prefix = ''): MenuItem => ({
-    key: prefix + n, label: n, title: info?.desc ?? patch.desc, modules: moduleSummary(patch), tipTitle: n, holdTip: true, cur: n === name,
+    key: prefix + n, label: n, title: info?.desc ?? patch.desc, modules: moduleSummary(patch), tipTitle: n, holdTip: true, markdown: true, cur: n === name,
     onSelect: () => onLoad(patch, n, info),
   });
   const preset = (p: Preset) => inst(p.name, p.patch, p);

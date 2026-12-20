@@ -7,7 +7,9 @@ import type { Preset } from './index';
 export const EFFECTS: Preset[] = [
   {
     name: 'Dub filter echo', category: 'Effects & textures',
-    desc: 'Short synth stabs from the keyboard go into DDL-2 in Single mode with high feedback. Its Send goes through a second VCF, swept slowly by an LFO, and back into Return, so each repeat is filtered again and the echoes darken and swirl like a dub delay. Play short notes on the keys.',
+    desc: 'Short synth stabs from the keyboard go into DDL-2 in Single mode with high feedback.\n\n' +
+      'Its Send goes through a second VCF, swept slowly by an LFO, and back into Return, so each repeat is filtered again and the echoes darken and swirl like a dub delay.\n\n' +
+      '**Play:** short notes on the keys.',
     patch: build(
       [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.18, s: 0, r: 0.1 }], ['vca', 'vca'],
         ['echo', 'ddl', { mode: 2, time: 0.6435, fb: 0.7, mix: 0.45 }],
@@ -18,7 +20,10 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Random filter steps', category: 'Effects & textures',
-    desc: 'The sound of old science-fiction computers: S&H samples noise eight times a second and sends each random voltage to the cutoff of a resonant VCF, so the filter jumps to a new place on every step. Hold a key to hear it, and turn the LFO Rate to change the speed.',
+    desc: 'The sound of old science-fiction computers.\n\n' +
+      'S&H samples noise eight times a second and sends each random voltage to the cutoff of a resonant VCF, so the filter jumps to a new place on every step.\n\n' +
+      '**Play:** hold a key to hear it.\n\n' +
+      '**Try:** turn the LFO **Rate** to change the speed.',
     patch: build(
       [KEYS, ['vco', 'vco', { freq: -12 }], ['clock', 'lfo', { rate: 8, amp: 1 }], ['sh', 'sh'],
         ['vcf', 'vcf', { cutoff: 700, res: 0.75, cv: 0.45 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.85, r: 0.4 }], ['vca', 'vca', { level: 0.6 }],
@@ -28,7 +33,10 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Smooth random', category: 'Effects & textures',
-    desc: 'S&H makes a new random voltage every two-thirds of a second, and SLEW turns its jumps into slow curves, so the filter wanders smoothly instead of stepping. SCOPE shows the steps (channel 1) and the smoothed result (channel 2). Hold a note, and turn Rise 1 and Fall 1 to make the movement lazier or more nervous.',
+    desc: 'S&H makes a new random voltage every two-thirds of a second, and SLEW turns its jumps into slow curves, so the filter wanders smoothly instead of stepping.\n\n' +
+      'SCOPE shows the steps (channel 1) and the smoothed result (channel 2).\n\n' +
+      '**Play:** hold a note.\n\n' +
+      '**Try:** turn **Rise 1** and **Fall 1** to make the movement lazier or more nervous.',
     patch: build(
       [KEYS, ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -12, fine: 0.12 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
         ['clock', 'lfo', { rate: 1.5, amp: 1 }], ['sh', 'sh'], ['slew', 'slew', { rise1: 0.5, fall1: 0.5, shape1: 1 }],
@@ -40,7 +48,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Split-band stereo', category: 'Effects & textures',
-    desc: 'One filter, two outputs at once: SVF\'s low-pass goes to the left speaker and its high-pass to the right. A slow LFO sweeps the cutoff, so the sound moves across the stereo field as the split point rises and falls. Play and hold chords.',
+    desc: 'One filter, two outputs at once: SVF\'s low-pass goes to the left speaker and its high-pass to the right.\n\n' +
+      'A slow LFO sweeps the cutoff, so the sound moves across the stereo field as the split point rises and falls.\n\n' +
+      '**Play:** play and hold chords.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
         ['env', 'adsr', { a: 0.05, d: 0.5, s: 0.85, r: 0.8 }], ['vca', 'vca'],
@@ -50,7 +60,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Robot voice', category: 'Effects & textures',
-    desc: 'The choir sample from SAMPLER multiplied by a low, steady VCO sine at about 100 Hz: the voice keeps its vowels but loses its pitch, like a classic science-fiction robot. Play keys, and turn the VCO Freq for a higher or lower robot.',
+    desc: 'The choir sample from SAMPLER multiplied by a low, steady VCO sine at about 100 Hz: the voice keeps its vowels but loses its pitch, like a classic science-fiction robot.\n\n' +
+      '**Play:** play keys.\n\n' +
+      '**Try:** turn the VCO **Freq** for a higher or lower robot.',
     patch: build(
       [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.2, level: 0.9 }, 'builtin:vox'], ['robot', 'vco', { freq: -16 }], ['ring', 'ring'],
         ['dly', 'delay', { time: 0.18, fb: 0.25, mix: 0.2 }], OUT, SCOPE],
@@ -59,14 +71,17 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Reverse swell', category: 'Effects & textures',
-    desc: 'The piano sample played backwards, so each note swells up and stops, with a deep echo. Try the kalimba sample too.',
+    desc: 'The piano sample played backwards, so each note swells up and stops, with a deep echo.\n\n' +
+      '**Try:** the kalimba sample too.',
     patch: build(
       [KEYS, ['smp', 'sampler', { rev: 1, start: 0.35, rel: 0.25, level: 0.9 }, 'builtin:piano'], ['dly', 'delay', { time: 0.5, fb: 0.55, mix: 0.4 }], OUT, SCOPE],
       `keys.voct>smp.voct keys.gate>smp.gate smp.out>dly.in dly.out>out.l smp.out>scope.ch1`),
   },
   {
     name: 'Drum loop auto-wah', category: 'Effects & textures',
-    desc: 'FOLLOW turns the loudness of the drum loop into a voltage that opens a resonant SVF band-pass filter, so every hit makes a "wah". Hold any key to play the loop. Turn FOLLOW Gain for a stronger sweep and Release for a slower one.',
+    desc: 'FOLLOW turns the loudness of the drum loop into a voltage that opens a resonant SVF band-pass filter, so every hit makes a "wah".\n\n' +
+      '**Play:** hold any key to play the loop.\n\n' +
+      '**Try:**\n- Turn FOLLOW **Gain** for a stronger sweep.\n- Turn **Release** for a slower one.',
     patch: build(
       [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.03, level: 0.9 }, 'builtin:drums'], ['follow', 'follow', { gain: 2, att: 0.003, rel: 0.12 }],
         ['svf', 'svf', { cutoff: 300, res: 0.8, cv: 0.6 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 1, master: 1 }], OUT, SCOPE],
@@ -75,7 +90,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Lo-fi drum loop', category: 'Effects & textures',
-    desc: 'The drum loop through FOLD\'s bitcrusher: 6 bits and a 6 kHz sample rate, like an old sampler, with a slow LFO adding a little folding now and then. Hold any key to play the loop. Turn Bits and Rate up to clean it, down to destroy it.',
+    desc: 'The drum loop through FOLD\'s bitcrusher: 6 bits and a 6 kHz sample rate, like an old sampler, with a slow LFO adding a little folding now and then.\n\n' +
+      '**Play:** hold any key to play the loop.\n\n' +
+      '**Try:** turn **Bits** and **Rate** up to clean it, down to destroy it.',
     patch: build(
       [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.03, level: 0.9 }, 'builtin:drums'], ['fold', 'fold', { fold: 0, bits: 6, rate: 6000, cvamt: 0.25 }],
         ['lfo', 'lfo', { rate: 0.2, amp: 1 }], OUT, SCOPE],
@@ -83,7 +100,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Jet flanger loop', category: 'Effects & textures',
-    desc: 'The drum loop through CHORUS in Flanger mode with strong feedback: a slow, whooshing jet sweep across the beat, in stereo. Hold any key to play the loop. Turn Feedback down for a subtler effect.',
+    desc: 'The drum loop through CHORUS in Flanger mode with strong feedback: a slow, whooshing jet sweep across the beat, in stereo.\n\n' +
+      '**Play:** hold any key to play the loop.\n\n' +
+      '**Try:** turn **Feedback** down for a subtler effect.',
     patch: build(
       [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.03, level: 0.9 }, 'builtin:drums'], ['chorus', 'chorus', { mode: 1, rate: 0.12, depth: 0.9, fb: 0.75, mix: 0.5 }],
         OUT, SCOPE],
@@ -91,7 +110,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Mic filter sweep', category: 'Effects & textures',
-    desc: 'Your voice or instrument through a resonant filter swept by a slow LFO, then a stereo echo and reverb. Put on headphones, press On on INPUT and allow the microphone. Turn Res up for a vocal wah, and the LFO Rate for the sweep speed.',
+    desc: 'Your voice or instrument through a resonant filter swept by a slow LFO, then a stereo echo and reverb.\n\n' +
+      '**Play:** put on headphones, press **On** on INPUT and allow the microphone.\n\n' +
+      '**Try:**\n- Turn **Res** up for a vocal wah.\n- Turn the LFO **Rate** for the sweep speed.',
     patch: build(
       [['mic', 'input', { on: 0, gain: 1.5 }], ['vcf', 'vcf', { cutoff: 900, res: 0.6 }], ['lfo', 'lfo', { rate: 0.3, amp: 0.7 }],
         ['ddl', 'ddl', {}], ['plate', 'plate', { dry: 0.85, wet: 0.35, size: 0.6 }], OUT, SCOPE],
@@ -99,14 +120,19 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Mic looper', category: 'Effects & textures',
-    desc: 'Loop your own voice or instrument. Put on headphones, press On on INPUT and allow the microphone. Press Rec on LOOPER, sing or play a phrase, and press Rec again: it repeats at exactly that length. Press Rec to add harmonies on top, Stop to pause and Clear to start over.',
+    desc: 'Loop your own voice or instrument.\n\n' +
+      '**Play:**\n1. Put on headphones, press **On** on INPUT and allow the microphone.\n2. Press **Rec** on LOOPER, and sing or play a phrase.\n3. Press **Rec** again: it repeats at exactly that length.\n\n' +
+      '**Try:**\n- Press **Rec** to add harmonies on top.\n- Press **Stop** to pause and **Clear** to start over.',
     patch: build(
       [['mic', 'input', { on: 0 }], ['loop', 'looper', { fade: 0.9 }], ['plate', 'plate', { dry: 0.9, wet: 0.3, size: 0.6 }], OUT, SCOPE],
       `mic.l>loop.l mic.r>loop.r loop.outl>plate.l loop.outr>plate.r plate.l>out.l plate.r>out.r mic.l>scope.ch1 loop.outl>scope.ch2`),
   },
   {
     name: 'Voice-played synth', category: 'Effects & textures',
-    desc: 'Make sounds and a synth answers. FOLLOW turns the microphone level into an envelope that opens the synth\'s filter and VCA, and each new sound picks a random note in C minor pentatonic through S&H. Hum, clap or tap the desk. Put on headphones, press On on INPUT and allow the microphone. Raise FOLLOW Threshold if background noise triggers notes.',
+    desc: 'Make sounds and a synth answers.\n\n' +
+      'FOLLOW turns the microphone level into an envelope that opens the synth\'s filter and VCA, and each new sound picks a random note in C minor pentatonic through S&H.\n\n' +
+      '**Play:** put on headphones, press **On** on INPUT and allow the microphone. Then hum, clap or tap the desk.\n\n' +
+      '**Try:** raise FOLLOW **Threshold** if background noise triggers notes.',
     patch: build(
       [['mic', 'input', { on: 0, gain: 1.5 }], ['fol', 'follow', { gain: 2, thresh: 1.5, att: 0.005, rel: 0.25 }],
         ['sh', 'sh'], ['atten', 'atten', { att1: 0.25 }], ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
@@ -117,7 +143,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Granular shimmer', category: 'Effects & textures',
-    desc: 'Play the keys: GRAIN records the voice and turns it into a cloud of grains an octave up, while a slow LFO drifts the grains through the last few seconds. Hold a chord, then press Freeze on GRAIN and keep the cloud going while you play on top. Turn Size down for glitter, Density up for a smooth wash, and Pitch to 0 or −12 for a darker cloud.',
+    desc: 'GRAIN records the voice from the keys and turns it into a cloud of grains an octave up, while a slow LFO drifts the grains through the last few seconds.\n\n' +
+      '**Play:** play the keys. Hold a chord, then press **Freeze** on GRAIN and keep the cloud going while you play on top.\n\n' +
+      '**Try:**\n- Turn **Size** down for glitter.\n- Turn **Density** up for a smooth wash.\n- Turn **Pitch** to 0 or −12 for a darker cloud.',
     patch: build(
       [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 1600, res: 0.2 }], ['env', 'adsr', { a: 0.02, d: 0.5, s: 0.5, r: 0.8 }], ['vca', 'vca', { level: 0.6 }],
         ['lfo', 'lfo', { rate: 0.07 }], ['atten', 'atten', { att1: 0.4 }],
@@ -128,7 +156,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Mic grains', category: 'Effects & textures',
-    desc: 'Your voice or instrument as a granular cloud. Put on headphones, press On on INPUT and allow the microphone. Speak or play, then press Freeze on GRAIN to hold those seconds and play with Position, Pitch and Size. A clock into Trig adds rhythmic stutters: press Run on CLOCK. Turn Mix down to hear yourself through the grains.',
+    desc: 'Your voice or instrument as a granular cloud.\n\n' +
+      '**Play:**\n1. Put on headphones, press **On** on INPUT and allow the microphone.\n2. Speak or play.\n3. Press **Freeze** on GRAIN to hold those seconds, and play with **Position**, **Pitch** and **Size**.\n\n' +
+      '**Try:**\n- A clock into Trig adds rhythmic stutters: press **Run** on CLOCK.\n- Turn **Mix** down to hear yourself through the grains.',
     patch: build(
       [['mic', 'input', { on: 0 }], ['clock', 'clock', { bpm: 96 }],
         ['grain', 'grain', { pos: 0.15, size: 0.09, density: 14, pitch: 0, spray: 0.35, spread: 0.8, mix: 0.85 }],
@@ -137,7 +167,9 @@ export const EFFECTS: Preset[] = [
   },
   {
     name: 'Live keys looper', category: 'Effects & textures',
-    desc: 'Loop what you play. A soft KEYS voice goes through LOOPER into the reverb. Press Rec, play a phrase, press Rec again: the phrase repeats at exactly the length you played. Press Rec to overdub harmonies, and turn Fade down so older layers fade as you add new ones. Stop rewinds and Clear starts over.',
+    desc: 'Loop what you play. A soft KEYS voice goes through LOOPER into the reverb.\n\n' +
+      '**Play:**\n1. Press **Rec**.\n2. Play a phrase.\n3. Press **Rec** again: the phrase repeats at exactly the length you played.\n\n' +
+      '**Try:**\n- Press **Rec** to overdub harmonies, and turn **Fade** down so older layers fade as you add new ones.\n- Press **Stop** to rewind and **Clear** to start over.',
     patch: build(
       [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 1800, res: 0.15 }], ['env', 'adsr', { a: 0.01, d: 0.6, s: 0.4, r: 0.6 }], ['vca', 'vca', { level: 0.6 }],
         ['loop', 'looper', { fade: 0.85 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.7, decay: 0.65 }], OUT, SCOPE],

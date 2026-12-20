@@ -5,9 +5,12 @@ import { useRef } from 'react';
 /** One tab: its id and its label. */
 export interface TabDef<T extends string> { id: T; label: string }
 
-/** The tab row. idBase names the tabs and their panel, for screen readers (see tabPanelProps). */
-export function Tabs<T extends string>({ tabs, value, onChange, idBase, label }: {
-  tabs: readonly TabDef<T>[]; value: T; onChange(id: T): void; idBase: string; label: string;
+/**
+ * The tab row. idBase names the tabs and their panel, for screen readers (see tabPanelProps).
+ * className adds a class to the row, for a different look, such as a small switch beside a field.
+ */
+export function Tabs<T extends string>({ tabs, value, onChange, idBase, label, className }: {
+  tabs: readonly TabDef<T>[]; value: T; onChange(id: T): void; idBase: string; label: string; className?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const go = (i: number) => {
@@ -16,7 +19,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, idBase, label }:
     row.current?.querySelector<HTMLButtonElement>(`#${idBase}-tab-${t.id}`)?.focus();
   };
   return (
-    <div className="tabs" role="tablist" aria-label={label} ref={row} onKeyDown={e => {
+    <div className={'tabs' + (className ? ' ' + className : '')} role="tablist" aria-label={label} ref={row} onKeyDown={e => {
       const i = tabs.findIndex(t => t.id === value);
       const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
       if (to !== null) { e.preventDefault(); go(to); }

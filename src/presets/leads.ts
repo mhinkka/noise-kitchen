@@ -7,7 +7,10 @@ import type { Preset } from './index';
 export const LEADS: Preset[] = [
   {
     name: 'Trance gate', category: 'Leads',
-    desc: 'Hold a key and the chord-like detuned saws pulse in sixteenths: LFO Sqr gates the pulse envelope, which opens the filter and a first VCA. A second envelope from KEYS lets the pulses through only while a key is down. Turn LFO Rate to change the speed.',
+    desc: 'Chord-like detuned saws that pulse in sixteenths while you hold a key.\n\n' +
+      'LFO Sqr gates the pulse envelope, which opens the filter and a first VCA. A second envelope from KEYS lets the pulses through only while a key is down.\n\n' +
+      '**Play:** hold a key.\n\n' +
+      '**Try:** turn LFO **Rate** to change the speed.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['vco3', 'vco', { freq: 7 }], ['mix', 'mix', { ...MIX0, l1: 0.55, l2: 0.55, l3: 0.4 }],
         ['vcf', 'vcf', { cutoff: 500, res: 0.35, cv: 0.45 }], ['lfo', 'lfo', { rate: 6, amp: 1 }],
@@ -20,7 +23,8 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'Vowel lead', category: 'Leads',
-    desc: 'MACRO\'s Vowel model sings through A-E-I-O-U as an LFO sweeps Timbre, shaped by an ADSR and echoed. Turn Harmonics for a smaller or larger voice.',
+    desc: 'MACRO\'s Vowel model sings through A-E-I-O-U as an LFO sweeps Timbre, shaped by an ADSR and echoed.\n\n' +
+      '**Try:** turn **Harmonics** for a smaller or larger voice.',
     patch: build(
       [KEYS, ['osc', 'macro', { model: 7, harm: 0.45, timbre: 0.5, morph: 0.1, tcv: 0.9 }], ['lfo', 'lfo', { rate: 0.6, amp: 0.8 }],
         ['env', 'adsr', { a: 0.04, d: 0.3, s: 0.85, r: 0.35 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.36, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
@@ -29,7 +33,9 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'Quantized LFO melody', category: 'Leads',
-    desc: 'Two slow LFOs at different rates are mixed into QUANT, set to C minor pentatonic, so their wandering voltage becomes a melody that always stays in key and takes a long time to repeat. A fast LFO square gates the ADSR. Change the scale on QUANT, or turn its Offset.',
+    desc: 'Two slow LFOs at different rates are mixed into QUANT, set to C minor pentatonic, so their wandering voltage becomes a melody that always stays in key and takes a long time to repeat.\n\n' +
+      'A fast LFO square gates the ADSR.\n\n' +
+      '**Try:**\n- Change the scale on QUANT.\n- Turn QUANT\'s **Offset**.',
     patch: build(
       [['lfo1', 'lfo', { rate: 0.13, amp: 0.3 }], ['lfo2', 'lfo', { rate: 0.31, amp: 0.15 }], ['clock', 'lfo', { rate: 5, amp: 1 }],
         ['mix', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }],
@@ -41,7 +47,9 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'Unison trio', category: 'Leads',
-    desc: 'MULT spreads the keyboard to three oscillators: KEYS V/Oct goes into MULT In A, and A1, A2 and A3 play three VCOs, one an octave down and two slightly detuned against each other, for a thick unison lead. KEYS Gate goes into In B, and B1 and B2 trigger the amplitude and filter envelopes. Since each copy is exact, the three VCOs stay in tune however you play. Try moving a VCO’s cable to A4 and turning its Freq to a fifth (+7) for a chord on every key.',
+    desc: 'MULT spreads the keyboard to three oscillators for a thick unison lead.\n\n' +
+      'KEYS V/Oct goes into MULT In A, and A1, A2 and A3 play three VCOs, one an octave down and two slightly detuned against each other. KEYS Gate goes into In B, and B1 and B2 trigger the amplitude and filter envelopes. Since each copy is exact, the three VCOs stay in tune however you play.\n\n' +
+      '**Try:** move a VCO’s cable to A4 and turn its **Freq** to a fifth (+7) for a chord on every key.',
     patch: build(
       [KEYS, ['mult', 'mult'],
         ['vco1', 'vco', { freq: 0, fine: 0.08 }], ['vco2', 'vco', { freq: 0, fine: -0.08 }], ['vco3', 'vco', { freq: -12, pw: 0.35 }],
@@ -55,7 +63,10 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'Taking turns', category: 'Leads',
-    desc: 'SWITCH in Toggle mode swaps between two sounds on every key you press: KEYS Gate goes into SWITCH Sel, so the first note plays VCO 1’s saw (side A), the next VCO 2’s square an octave up (side B), and so on. Both VCOs follow KEYS V/Oct, and the chosen one goes on through the filter and delay. Play a melody, then press the A/B button to change which sound starts, or switch Toggle off: then B plays only while a key is held.',
+    desc: 'SWITCH in Toggle mode swaps between two sounds on every key you press.\n\n' +
+      'KEYS Gate goes into SWITCH Sel, so the first note plays VCO 1’s saw (side A), the next VCO 2’s square an octave up (side B), and so on. Both VCOs follow KEYS V/Oct, and the chosen one goes on through the filter and delay.\n\n' +
+      '**Play:** play a melody.\n\n' +
+      '**Try:**\n- Press the **A/B** button to change which sound starts.\n- Switch **Toggle** off: then B plays only while a key is held.',
     patch: build(
       [KEYS, ['vco1', 'vco', { freq: 0, fine: 0.05 }], ['vco2', 'vco', { freq: 12, pw: 0.3 }],
         ['switch', 'switch', { tgl: 1 }],
@@ -67,7 +78,9 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'Sync lead', category: 'Leads',
-    desc: 'The tearing hard-sync lead. Two VCOs follow KEYS: the low one (Master) is never heard, it only restarts the other through its Sync input on every cycle. A fast envelope into the synced VCO\'s FM sweeps its pitch up and down, and since the cycle keeps restarting at the master\'s pitch, you hear the harmonics scream instead of the note bending. Turn the synced VCO\'s Freq for different vowels.',
+    desc: 'The tearing hard-sync lead.\n\n' +
+      'Two VCOs follow KEYS: the low one (Master) is never heard, it only restarts the other through its Sync input on every cycle. A fast envelope into the synced VCO\'s FM sweeps its pitch up and down, and since the cycle keeps restarting at the master\'s pitch, you hear the harmonics scream instead of the note bending.\n\n' +
+      '**Try:** turn the synced VCO\'s **Freq** for different vowels.',
     patch: build(
       [KEYS, ['mst', 'vco', { freq: -12 }], ['slv', 'vco', { freq: 7, fm: 0.28 }], ['sweep', 'adsr', { a: 0.001, d: 0.7, s: 0.15, r: 0.4 }],
         ['vcf', 'vcf', { cutoff: 4200, res: 0.12 }], ['env', 'adsr', { a: 0.004, d: 0.3, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }],
@@ -77,7 +90,8 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'MIDI mono lead', category: 'Leads',
-    desc: 'A lead for a MIDI keyboard, with all of its controllers patched. MIDI-CV in Mono mode plays the VCO; the mod wheel fades in vibrato (an LFO through a VCA whose CV is the wheel, into VCO FM), pressure (aftertouch) opens the filter, and pitch bend bends the note by two semitones. Needs a MIDI keyboard and a browser with Web MIDI.',
+    desc: 'A lead for a MIDI keyboard, with all of its controllers patched. Needs a MIDI keyboard and a browser with Web MIDI.\n\n' +
+      'MIDI-CV in Mono mode plays the VCO:\n- **Mod wheel**: fades in vibrato (an LFO through a VCA whose CV is the wheel, into VCO FM).\n- **Pressure** (aftertouch): opens the filter.\n- **Pitch bend**: bends the note by two semitones.',
     patch: build(
       [['midi', 'midicv'], ['lfo', 'lfo', { rate: 5.5 }], ['vib', 'vca', { level: 1 }], ['vco', 'vco', { fm: 0.03 }],
         ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.45 }], ['env', 'adsr', { a: 0.01, d: 0.4, s: 0.7, r: 0.35 }], ['vca', 'vca', { level: 0.7 }],

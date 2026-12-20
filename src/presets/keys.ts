@@ -35,7 +35,8 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'Macro pluck', category: 'Keys & plucks',
-    desc: 'MACRO\'s String model: every key plucks a string, with a little stiffness for a metallic edge and a stereo echo from the two outputs. Morph sets how long it rings.',
+    desc: 'MACRO\'s String model: every key plucks a string, with a little stiffness for a metallic edge and a stereo echo from the two outputs.\n\n' +
+      '**Try:** turn **Morph** to set how long it rings.',
     patch: build(
       [KEYS, ['osc', 'macro', { model: 11, harm: 0.15, timbre: 0.55, morph: 0.75 }],
         ['dlyl', 'delay', { time: 0.28, fb: 0.35, mix: 0.3 }], ['dlyr', 'delay', { time: 0.42, fb: 0.35, mix: 0.3 }], OUT, SCOPE],
@@ -43,7 +44,9 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'Ring bell', category: 'Keys & plucks',
-    desc: 'Two sine waves multiplied: RING outputs only their sum and difference frequencies, which do not fit the harmonic series, so a plain pair of sines becomes a clangorous bell. Both oscillators follow the keyboard; an ADSR with a long decay strikes it. Turn VCO 2 Freq for other metals.',
+    desc: 'Two sine waves multiplied: RING outputs only their sum and difference frequencies, which do not fit the harmonic series, so a plain pair of sines becomes a clangorous bell.\n\n' +
+      'Both oscillators follow the keyboard; an ADSR with a long decay strikes it.\n\n' +
+      '**Try:** turn VCO 2 **Freq** for other metals.',
     patch: build(
       [KEYS, ['car', 'vco'], ['mod', 'vco', { freq: 7.37 }], ['ring', 'ring'],
         ['env', 'adsr', { a: 0.002, d: 1.8, s: 0, r: 1.5 }], ['vca', 'vca'],
@@ -53,7 +56,8 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'Tremolo keys', category: 'Keys & plucks',
-    desc: 'RING as a VCA for a slow wave: an LFO at B with Mix at 50% makes the volume of an electric-piano-like voice pulse up and down, a classic tremolo. Turn Mix for a deeper effect and the LFO Rate for its speed.',
+    desc: 'RING as a VCA for a slow wave: an LFO at B with Mix at 50% makes the volume of an electric-piano-like voice pulse up and down, a classic tremolo.\n\n' +
+      '**Try:**\n- Turn **Mix** for a deeper effect.\n- Turn the LFO **Rate** for its speed.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: 12 }], ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.25 }],
         ['vcf', 'vcf', { cutoff: 1500, res: 0.1, cv: 0.3 }], ['env', 'adsr', { a: 0.003, d: 1.2, s: 0.4, r: 0.5 }], ['vca', 'vca'],
@@ -70,7 +74,9 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'Rise-fall pluck', category: 'Keys & plucks',
-    desc: 'FUNC as an envelope. Each key triggers channel 1, which rises in 2 ms and falls in 0.6 s on an exponential curve. That one shape opens both the VCA and the filter. Try Rise for a softer attack, Fall for the length of the note, and Curve from Log to Exp to hear the shape change.',
+    desc: 'FUNC as an envelope.\n\n' +
+      'Each key triggers channel 1, which rises in 2 ms and falls in 0.6 s on an exponential curve. That one shape opens both the VCA and the filter.\n\n' +
+      '**Try:**\n- Turn **Rise** for a softer attack.\n- Turn **Fall** for the length of the note.\n- Turn **Curve** from Log to Exp to hear the shape change.',
     patch: build(
       [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 200, res: 0.35, cv: 0.6 }], ['func', 'func', { rise1: 0.002, fall1: 0.6, curve1: 0.7 }],
         ['vca', 'vca', { level: 0.8 }], ['dly', 'delay', { time: 0.3, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
@@ -79,7 +85,8 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'West coast pluck', category: 'Keys & plucks',
-    desc: 'West-coast style: a plain triangle goes through FOLD, and the envelope drives both the amount of folding and the VCA. Each note starts bright and metallic and softens as it dies away, without any filter. Turn FOLD\'s Fold and CV amount, and try Bias for a reedier tone.',
+    desc: 'West-coast style: a plain triangle goes through FOLD, and the envelope drives both the amount of folding and the VCA. Each note starts bright and metallic and softens as it dies away, without any filter.\n\n' +
+      '**Try:**\n- Turn FOLD\'s **Fold** and **CV** amount.\n- Try **Bias** for a reedier tone.',
     patch: build(
       [KEYS, ['vco', 'vco'], ['fold', 'fold', { fold: 0.1, cvamt: 0.6 }], ['env', 'adsr', { a: 0.002, d: 0.6, s: 0.1, r: 0.5 }], ['vca', 'vca', { level: 0.8 }],
         ['dly', 'delay', { time: 0.33, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
@@ -88,7 +95,8 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'Phaser keys', category: 'Keys & plucks',
-    desc: 'An FM electric-piano-like tone from MACRO, swirling through CHORUS in Phaser mode, the classic sound of 1970s keyboards. Play chords and slow phrases.',
+    desc: 'An FM electric-piano-like tone from MACRO, swirling through CHORUS in Phaser mode, the classic sound of 1970s keyboards.\n\n' +
+      '**Play:** play chords and slow phrases.',
     patch: build(
       [KEYS, ['ep', 'macro', { model: 2, harm: 0.15, timbre: 0.3, morph: 0, decay: 0.7, color: 0.4 }],
         ['chorus', 'chorus', { mode: 2, rate: 0.3, depth: 0.7, fb: 0.5, mix: 0.5 }], OUT, SCOPE],
@@ -96,7 +104,9 @@ export const KEYS_PLUCKS: Preset[] = [
   },
   {
     name: 'MIDI poly keys', category: 'Keys & plucks',
-    desc: 'Play chords from a MIDI keyboard. MIDI-CV is in Poly mode and gives each held note its own voice: a saw VCO and a plucky ADSR on a VCA. The four are mixed, filtered and widened by CHORUS. The mod wheel opens the filter (MIDI-CV Mod into VCF Cut) and pitch bend bends every voice. Needs a MIDI keyboard and a browser with Web MIDI, such as Chrome, Edge or Firefox.',
+    desc: 'Play chords from a MIDI keyboard. Needs a MIDI keyboard and a browser with Web MIDI, such as Chrome, Edge or Firefox.\n\n' +
+      'MIDI-CV is in Poly mode and gives each held note its own voice: a saw VCO and a plucky ADSR on a VCA. The four are mixed, filtered and widened by CHORUS.\n\n' +
+      '**Play:** the **mod wheel** opens the filter (MIDI-CV Mod into VCF Cut) and **pitch bend** bends every voice.',
     patch: build(
       [['midi', 'midicv', { poly: 1 }], ...midiKeys.mods, ['mix', 'mix', { l1: 0.55, l2: 0.55, l3: 0.55, l4: 0.55, master: 0.36 }],
         ['vcf', 'vcf', { cutoff: 1400, res: 0.2, cv: 0.5 }], ['chorus', 'chorus', { mix: 0.45 }], ['plate', 'plate', { dry: 0.9, wet: 0.35 }], OUT, SCOPE],

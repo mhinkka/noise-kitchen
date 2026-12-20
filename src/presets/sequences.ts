@@ -7,7 +7,9 @@ import type { Preset } from './index';
 export const SEQUENCES: Preset[] = [
   {
     name: 'FM bell sequence', category: 'Sequences & arpeggios',
-    desc: 'SEQ-8 plays MACRO\'s FM model through its built-in low-pass gate: each step strikes a soft bell that rings into the PLATE reverb. Press Run, then turn Timbre for a brighter strike.',
+    desc: 'SEQ-8 plays MACRO\'s FM model through its built-in low-pass gate: each step strikes a soft bell that rings into the PLATE reverb.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:** turn **Timbre** for a brighter strike.',
     patch: build(
       [['seq', 'seq', { bpm: 100, len: 0.3, p0: 12, p1: 19, p2: 15, p3: 22, p4: 12, p5: 24, p6: 19, p7: 17, g0: 1, g1: 1, g2: 1, g3: 1, g4: 1, g5: 0, g6: 1, g7: 1 }],
         ['osc', 'macro', { model: 2, freq: -12, harm: 0.33, timbre: 0.4, morph: 0.15, decay: 0.45, color: 0.7 }],
@@ -16,7 +18,9 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Seven-step arp', category: 'Sequences & arpeggios',
-    desc: 'A seven-step pattern drifting against the beat: SEQ-3x8 sends pitch to MACRO\'s Wavetable model, CV 2 to its Timbre and CV 3 to its Morph, and Trig pings its low-pass gate. The PLATE reverb adds space. Press Run.',
+    desc: 'A seven-step pattern drifting against the beat.\n\n' +
+      'SEQ-3x8 sends pitch to MACRO\'s Wavetable model, CV 2 to its Timbre and CV 3 to its Morph, and Trig pings its low-pass gate. The PLATE reverb adds space.\n\n' +
+      '**Play:** press **Run**.',
     patch: build(
       [['seq', 'seq3', { bpm: 104, steps: 7, thru: 1, a0: 0.0, a1: 0.2917, a2: 0.5, a3: 0.625, a4: 0.7917, a5: 0.5833, a6: 0.4167, a7: 0.0, b0: 0.2, b1: 0.5, b2: 0.8, b3: 0.4, b4: 1, b5: 0.6, b6: 0.3, b7: 0, c0: 0.1, c1: 0.3, c2: 0.5, c3: 0.7, c4: 0.9, c5: 0.6, c6: 0.4, c7: 0 }],
         ['osc', 'macro', { model: 5, harm: 0.5, timbre: 0.1, morph: 0, tcv: 1, mcv: 1, decay: 0.45, color: 0.6 }],
@@ -26,7 +30,9 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Synced ping-pong', category: 'Sequences & arpeggios',
-    desc: 'SEQ-3x8 plays a wavetable arpeggio on MACRO, and its clock drives DDL-2\'s Sync input, so the Ping-pong echoes land on a dotted eighth (÷3, three steps) and bounce between left and right. Press Run, then try the other ratios with the Time knob.',
+    desc: 'SEQ-3x8 plays a wavetable arpeggio on MACRO, and its clock drives DDL-2\'s Sync input, so the Ping-pong echoes land on a dotted eighth (÷3, three steps) and bounce between left and right.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:** turn the **Time** knob to try the other ratios.',
     patch: build(
       [['seq', 'seq3', { bpm: 100, a0: 0.0, a1: 0.2917, a2: 0.5, a3: 0.625, a4: 0.7917, a5: 0.5833, a6: 0.4167, a7: 0.2083, b0: 0.2, b1: 0.5, b2: 0.8, b3: 0.4, b4: 1, b5: 0.6, b6: 0.3, b7: 0.1, c0: 0.1, c1: 0.3, c2: 0.5, c3: 0.7, c4: 0.9, c5: 0.6, c6: 0.4, c7: 0.2 }],
         ['osc', 'macro', { model: 5, harm: 0.5, timbre: 0.1, morph: 0, tcv: 1, mcv: 1, decay: 0.35, color: 0.6 }],
@@ -36,7 +42,10 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Switched arpeggio', category: 'Sequences & arpeggios',
-    desc: 'SEQ-SW plays a chord one note at a time: four VCOs hold C, E♭, G and B♭, and every beat of CLOCK moves the switch on to the next one, so Out walks up the chord. The same beat goes into SEQ-SW In, and the other half sends it to Out 1–4 in step: Out 1 kicks on the first note, Out 3 claps the snare on the third. Press Run on CLOCK, then turn Random on for a melody that never repeats, or Steps down to 3 for a waltz.',
+    desc: 'SEQ-SW plays a chord one note at a time.\n\n' +
+      'Four VCOs hold C, E♭, G and B♭, and every beat of CLOCK moves the switch on to the next one, so Out walks up the chord. The same beat goes into SEQ-SW In, and the other half sends it to Out 1–4 in step: Out 1 kicks on the first note, Out 3 claps the snare on the third.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:**\n- Turn **Random** on for a melody that never repeats.\n- Turn **Steps** down to 3 for a waltz.',
     patch: build(
       [['clock', 'clock', { bpm: 112 }], ['seqsw', 'seqsw'],
         ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -9 }], ['vco3', 'vco', { freq: -5 }], ['vco4', 'vco', { freq: -2 }],
@@ -52,7 +61,8 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Staircase arpeggio', category: 'Sequences & arpeggios',
-    desc: 'S&H samples a slow LFO triangle instead of noise: a fast clock takes snapshots of the smooth sweep, turning it into a staircase that QUANT plays as rising and falling arpeggios in C major. A MACRO wavetable voice is struck on every step. SCOPE shows the smooth wave and its steps. Turn the slow LFO\'s Rate and Amount to reshape the arpeggio.',
+    desc: 'S&H samples a slow LFO triangle instead of noise: a fast clock takes snapshots of the smooth sweep, turning it into a staircase that QUANT plays as rising and falling arpeggios in C major. A MACRO wavetable voice is struck on every step. SCOPE shows the smooth wave and its steps.\n\n' +
+      '**Try:** turn the slow LFO\'s **Rate** and **Amount** to reshape the arpeggio.',
     patch: build(
       [['sweep', 'lfo', { rate: 0.18, amp: 0.4 }], ['clock', 'lfo', { rate: 7, amp: 1 }], ['sh', 'sh'],
         ['quant', 'quant', { n1: 0, n3: 0, n6: 0, n8: 0, n10: 0 }],
@@ -63,7 +73,9 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Filter ping melody', category: 'Sequences & arpeggios',
-    desc: 'No oscillator at all: SVF\'s Res is set so high that each short trigger from SEQ-3x8 makes the filter ring like a struck marimba bar, and CV 1 into V/Oct sets the pitch of each ring. ATTEN sets how hard the triggers strike. Press Run, then turn Res for longer or shorter rings and Cutoff to transpose.',
+    desc: 'No oscillator at all: SVF\'s Res is set so high that each short trigger from SEQ-3x8 makes the filter ring like a struck marimba bar, and CV 1 into V/Oct sets the pitch of each ring. ATTEN sets how hard the triggers strike.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:**\n- Turn **Res** for longer or shorter rings.\n- Turn **Cutoff** to transpose.',
     patch: build(
       [['seq', 'seq3', { bpm: 108, a0: 0, a1: 0.2917, a2: 0.5, a3: 0.1667, a4: 0.375, a5: 0.6667, a6: 0.5, a7: 0.2917 }],
         ['atten', 'atten', { att1: 0.25 }], ['svf', 'svf', { cutoff: 261.6, res: 0.955 }],
@@ -73,7 +85,8 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Kalimba sequence', category: 'Sequences & arpeggios',
-    desc: 'SEQ-8 plays the kalimba sample as a melody, in one-shot mode so every note rings out, with a slow LFO filter sweep and echoes. Press Run.',
+    desc: 'SEQ-8 plays the kalimba sample as a melody, in one-shot mode so every note rings out, with a slow LFO filter sweep and echoes.\n\n' +
+      '**Play:** press **Run**.',
     patch: build(
       [['seq', 'seq', { bpm: 96, len: 0.3, p0: 0, p1: 7, p2: 12, p3: 7, p4: 3, p5: 10, p6: 15, p7: 10, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['smp', 'sampler', { mode: 0, level: 0.9 }, 'builtin:kalimba'], ['lfo', 'lfo', { rate: 0.15, amp: 0.6 }],
@@ -82,7 +95,8 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Euclidean polymeter', category: 'Sequences & arpeggios',
-    desc: 'Three plucked MACRO voices on EUCLID channels of different lengths: 5 hits in 16, 4 in 12 and 3 in 7. Because the lengths differ, the parts slide against each other and the combined pattern takes many bars to repeat. Press Run.',
+    desc: 'Three plucked MACRO voices on EUCLID channels of different lengths: 5 hits in 16, 4 in 12 and 3 in 7. Because the lengths differ, the parts slide against each other and the combined pattern takes many bars to repeat.\n\n' +
+      '**Play:** press **Run**.',
     patch: build(
       [['euclid', 'euclid', { bpm: 100, len1: 16, hits1: 5, rot1: 0, len2: 12, hits2: 4, rot2: 1, len3: 7, hits3: 3, rot3: 0 }],
         ['low', 'macro', { model: 12, freq: -12, harm: 0.3, timbre: 0.4, morph: 0.5 }], ['mid', 'macro', { model: 12, freq: 7, harm: 0.4, timbre: 0.5, morph: 0.4 }],
@@ -94,7 +108,9 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Bar looper', category: 'Sequences & arpeggios',
-    desc: 'Build a track out of loops. CLOCK runs a SEQ-3x8 bass line, and its ÷4 output (once a bar) clocks LOOPER, so every press of Rec waits for the next bar line. Press Run on CLOCK, press Rec on LOOPER, wait a bar or two, and press Rec again: the loop closes on the bar and plays. Now change the sequence or the VCO Freq, press Rec to overdub the new part over the old, and Rec again to stop adding.',
+    desc: 'Build a track out of loops.\n\n' +
+      'CLOCK runs a SEQ-3x8 bass line, and its ÷4 output (once a bar) clocks LOOPER, so every press of Rec waits for the next bar line.\n\n' +
+      '**Play:**\n1. Press **Run** on CLOCK.\n2. Press **Rec** on LOOPER, wait a bar or two, and press **Rec** again: the loop closes on the bar and plays.\n3. Now change the sequence or the VCO **Freq**, and press **Rec** to overdub the new part over the old.\n4. Press **Rec** again to stop adding.',
     patch: build(
       [['clock', 'clock', { bpm: 112 }],
         ['seq', 'seq3', { thru: 1, a0: 0, a1: 0.5, a2: 0.25, a3: 0, a4: 0.4167, a5: 0.25, a6: 0.5833, a7: 0.2917 }],
@@ -105,7 +121,10 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Timed loop canon', category: 'Sequences & arpeggios',
-    desc: 'LOOPER on autopilot: press Run on CLOCK and the patch records, replays and overdubs by itself, in two-bar sections. A second SEQ-3x8, SONG, steps once every two bars (CLOCK ÷8): its row 2 switches the live voice on and off through the MUTE VCA, and its row 1 transposes the riff. The same ÷8 gate presses LOOPER Rec. Bars 1–2 record the riff, bars 3–4 replay it alone, bars 5–6 add the riff a fourth higher, 7–8 replay both, then a fifth and an octave join in. Fade lets the oldest layers die away, so the canon keeps changing. Turn SONG\'s knobs to change the plan.',
+    desc: 'LOOPER on autopilot: the patch records, replays and overdubs by itself, in two-bar sections.\n\n' +
+      'A second SEQ-3x8, SONG, steps once every two bars (CLOCK ÷8): its row 2 switches the live voice on and off through the MUTE VCA, and its row 1 transposes the riff. The same ÷8 gate presses LOOPER Rec. Bars 1–2 record the riff, bars 3–4 replay it alone, bars 5–6 add the riff a fourth higher, 7–8 replay both, then a fifth and an octave join in. Fade lets the oldest layers die away, so the canon keeps changing.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:** turn SONG\'s knobs to change the plan.',
     patch: build(
       [['clock', 'clock', { bpm: 116 }],
         ['seq', 'seq3', { thru: 0, a0: 0, a1: 0.2917, a2: 0.5, a3: 0.2917, a4: 0.4167, a5: 0.2917, a6: 0.125, a7: 0.2917 }],

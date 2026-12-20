@@ -24,4 +24,7 @@ function buildInfo() {
 export default defineConfig({
   plugins: [react(), viteSingleFile()],
   define: { __BUILD__: JSON.stringify(buildInfo()) },
+  // Characters beyond ASCII in the scripts are written as \u escapes, the same characters to the browser.
+  // Some hosts refuse a page holding U+FFFD, which the Markdown libraries use as a literal.
+  esbuild: { charset: 'ascii' },
 });
