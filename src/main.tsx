@@ -1,56 +1,47 @@
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { Engine } from './audio/Engine';
-import { sanitize, tutorialPatch } from './core/patch';
+import { tutorialPatch } from './core/patch';
+import { restoreSong, songFromPatch, type Song } from './core/song';
 import { getSettings, subscribeSettings } from './ui/settings';
 import { registerInstalledModules } from './ui/moduleLibraries';
 import { StallWatch } from './audio/stallWatch';
-import { bypassScripts, playsScripts } from './core/scriptCode';
+import { playsScripts } from './core/scriptCode';
 import { showNotice } from './ui/notice';
 import { installDialogDrag } from './ui/dialogDrag';
-import type { Patch } from './core/types';
+import { SongStore, withOldName } from './ui/songStore';
 import './styles/index.css';
 
-interface Hot { data?: { patch?: unknown }; ready?(cb: (d: { patch?: unknown }) => void): void; snapshot?(fn: () => unknown): void }
+/** What is carried over a hot reload: the song, or the rack of a version before songs. */
+interface HotData { song?: unknown; patch?: unknown }
+interface Hot { data?: HotData; ready?(cb: (d: HotData) => void): void; snapshot?(fn: () => unknown): void }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
-const KEY = 'modsynth.patch.v1';
 
 installDialogDrag();
 
-let current: Patch | null = null;
-let saveTimer = 0;
-/** Set once a script stalled the audio: from then on the rack is saved with its scripts bypassed. */
+const store = new SongStore();
+const onChange = (s: Song) => store.changed(s);
+/** Set once a script stalled the audio. */
 let stalled = false;
-/** Saves the rack now, its scripts bypassed after a stall. */
-const save = (p: Patch) => { try { localStorage.setItem(KEY, JSON.stringify(stalled ? bypassScripts(p) : p)); } catch { /* storage unavailable */ } };
-const onChange = (p: Patch) => {
-  current = p;
-  clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => save(p), 400);
-};
 // A change still waiting to be saved is saved as the page goes away (closed, reloaded, or swapped out on a tablet)
-addEventListener('pagehide', () => { if (current) { clearTimeout(saveTimer); save(current); } });
+addEventListener('pagehide', () => store.flush());
 
 /**
  * A script that loops forever blocks the audio thread, and in some browsers the page with it. So the
- * rack is saved at once with its scripts bypassed, without touching the audio engine (which may be
+ * song is saved at once with its scripts bypassed, without touching the audio engine (which may be
  * stuck), and a notice asks for the app to be opened again (see audio/stallWatch.ts).
  */
 function onStall() {
-  if (stalled || !current || !playsScripts(current)) return;
+  if (stalled || !store.current?.tracks.some(t => !t.off && playsScripts(t.instrument))) return;
   stalled = true;
-  save(current);
+  store.bypassScripts();
   showNotice('A script stopped the audio, maybe by looping forever. Close this tab and open the app again (reloading may not work while the script is stuck). The scripts will be bypassed, so you can fix the code.');
 }
 
-function stored(): Patch | null {
-  try { const s = localStorage.getItem(KEY); return s ? sanitize(JSON.parse(s)) : null; } catch { return null; }
-}
-
-function start(data: { patch?: unknown } = {}) {
-  registerInstalledModules(); // before the saved rack is read, so its modules from libraries are known
-  const initial = sanitize(data?.patch) ?? stored() ?? tutorialPatch(true);
-  hot?.snapshot?.(() => ({ patch: current }));
+function start(data: HotData = {}) {
+  registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
+  const initial = restoreSong(data?.song, data?.patch) ?? store.load() ?? songFromPatch(withOldName(tutorialPatch(true)));
+  hot?.snapshot?.(() => ({ song: store.current }));
   const engine = new Engine(); // created once, outside React rendering
   // Restarting a lagging output is a setting
   const steady = () => { if (engine.outputDelay) engine.outputDelay.auto = getSettings().steadyAudio; };

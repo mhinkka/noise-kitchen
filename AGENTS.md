@@ -62,17 +62,26 @@ interface Cable { id: string; from: End; to: End; color?: string }   // End = { 
   `sanitize`, by the share link's `compact` (`core/shareLink.ts`), and by code that rebuilds a Patch:
   spread `...p` rather than listing fields.
 
+**A song** (`Song` in `core/song.ts`) is what the app works on: its tracks, each owning a copy of one
+instrument (a Patch) with a place in the mix, and a tempo. There is always at least one track. `sanitizeSong`
+is the gate for a song read back, as `sanitize` is for a Patch. A track without a name of its own goes by
+its instrument's (`trackName`).
+
 ## How a change reaches the sound
 
-1. UI code changes the Patch through the undo history (`ui/useHistory.ts`):
+1. UI code changes the song through the undo history (`ui/useHistory.ts`). The rack shows one track's
+   instrument: `ui/useSong.ts` gives it as `root`, with `setRoot` and `changeRoot` that write into the song.
+   The history has:
    - `change(fn)` records one undo step and applies one change.
    - `begin()` and then `set(...)` record one step for a gesture made of many changes, such as a knob
      drag or typing in a field.
-2. `App.tsx` passes every new Patch to `engine.sync(patch)` (`audio/Engine.ts`). The engine compares it
+2. `App.tsx` passes every new song to `engine.syncSong(song)` (`audio/Engine.ts`), which plays all its tracks
+   as one patch whose module ids start with the track's (`engineId`, as `track1|vco1`). The engine compares it
    with the last one: it creates and destroys `AudioModule`s, connects and disconnects cables, and pushes
    changed parameters to `onParam`.
-3. `main.tsx` saves the rack to `localStorage` (`modsynth.patch.v1`) shortly after each change, and
-   restores it at start-up.
+3. `SongStore` (`ui/songStore.ts`) saves the song to `localStorage` (`modsynth.song.v1`) shortly after each
+   change, and restores it at start-up. `modsynth.patch.v1` is the rack of versions before songs: it is read
+   when there is no song, and never written.
 
 Module ids must stay the same for a module to keep its sound state. Loading a whole new rack uses
 `freshIds` so that the engine never reuses an old module by mistake.
@@ -129,6 +138,8 @@ The user has asked for these; follow them in every change.
 
 ## Known traps
 
+- **Module ids repeat between tracks.** Ask the engine about a module with `inEngine(id)` in `App.tsx` or
+  `actions.engineId(id)` in a panel, never with the module's own id.
 - **Global CSS that is too general.** The styles in `src/styles/` are global (`index.css` imports them in order), and some rules match far more
   than they look:
   - `.tip span{display:block}` turns any span inside a tooltip into a block.

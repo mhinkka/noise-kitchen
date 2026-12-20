@@ -1,11 +1,13 @@
 // MIDI-CV: turns a hardware MIDI keyboard into voltages, one voice or four, with pitch bend,
 // mod wheel, pressure and the sustain pedal.
 import { AudioHost, AudioModule } from '../audio/AudioModule';
+import type { NoteReceiver, NoteSource } from '../audio/noteReceiver';
 import { VoiceAllocator } from '../audio/voices';
 import { param, polyPort, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, Led, Outs, T } from '../ui/controls';
+import { useLiveNotes } from '../ui/liveNotes';
 import { useMidiInput } from '../ui/midi';
 import { moduleColor } from '../core/moduleGroups';
 
@@ -18,7 +20,7 @@ const CC_SMOOTH = 0.004;
 const POLY_JACKS = ['pv', 'pg', 'pvel'];
 
 /** MIDI-CV audio: per-voice jacks, and P jacks with all four voices on one cable. Public so the panel can pass it MIDI messages. */
-export class MidiCvAudio extends AudioModule {
+export class MidiCvAudio extends AudioModule implements NoteReceiver {
   private readonly notes: ConstantSourceNode[] = [];
   private readonly vels: ConstantSourceNode[] = [];
   /** Pitch bend as V/Oct, added to every voice's pitch. */
@@ -27,7 +29,6 @@ export class MidiCvAudio extends AudioModule {
   private readonly modOut: ConstantSourceNode;
   private readonly presOut: ConstantSourceNode;
   private readonly voices: VoiceAllocator;
-  private lastVel = 0.8;
   private bend = 0;
 
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
@@ -51,16 +52,14 @@ export class MidiCvAudio extends AudioModule {
     this.modOut = this.output('mod', this.constant(0));
     this.presOut = this.output('pres', this.constant(0));
     this.voices = new VoiceAllocator({
-      play: (i, n, retrigger) => {
-        const t = this.ctx.currentTime;
+      play: (i, n, vel, t) => {
         this.notes[i].offset.setValueAtTime((n - MIDI_C4) / 12, t);
-        if (retrigger) {
-          this.vels[i].offset.setValueAtTime(this.lastVel * 10, t);
-          this.sendGate('g' + (i + 1), true, t);
-          this.sendPolyGate('pg', i, true, t);
-        }
+        if (vel === null) return;
+        this.vels[i].offset.setValueAtTime(vel * 10, t);
+        this.sendGate('g' + (i + 1), true, t);
+        this.sendPolyGate('pg', i, true, t);
       },
-      stop: i => { const t = this.ctx.currentTime; this.sendGate('g' + (i + 1), false, t); this.sendPolyGate('pg', i, false, t); },
+      stop: (i, t) => { this.sendGate('g' + (i + 1), false, t); this.sendPolyGate('pg', i, false, t); },
     }, params.poly >= 0.5 ? VOICES.length : 1);
   }
 
@@ -69,9 +68,28 @@ export class MidiCvAudio extends AudioModule {
     return this.params.poly >= 0.5 || POLY_JACKS.some(p => this.isOutputPatched(p)) ? VOICES.length : 1;
   }
 
-  protected onOutputPatched(port: string) {
-    if (POLY_JACKS.includes(port) && this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices());
+  /** Runs as many voices as wanted now. */
+  private fitVoices() {
+    if (this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices(), this.ctx.currentTime);
   }
+
+  protected onOutputPatched(port: string) {
+    if (POLY_JACKS.includes(port)) this.fitVoices();
+  }
+
+  // Notes from a track come straight in here, so the Channel setting, which is for hardware MIDI, does not filter them
+
+  /** Starts MIDI note n with velocity 0–1. */
+  noteOn(n: number, vel: number, t: number, source: NoteSource) { this.voices.noteOn(n, vel, t, source); }
+
+  /** Releases MIDI note n. */
+  noteOff(n: number, t: number, source: NoteSource) { this.voices.noteOff(n, t, source); }
+
+  /** Releases every note of one source. */
+  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') { this.voices.allOff(t, source); }
+
+  /** Lets go of everything played live, when the panel goes away. */
+  release() { this.allOff(); }
 
   /** Handles one MIDI message from any input. */
   midi(d: Uint8Array) {
@@ -81,12 +99,12 @@ export class MidiCvAudio extends AudioModule {
     if (want && ch !== want) return;
     this.host.resume();
     const t = this.ctx.currentTime;
-    if (cmd === 0x90 && d[2] > 0) { this.lastVel = d[2] / 127; this.voices.noteOn(d[1]); }
-    else if (cmd === 0x80 || cmd === 0x90) this.voices.noteOff(d[1]);
+    if (cmd === 0x90 && d[2] > 0) this.noteOn(d[1], d[2] / 127, t, 'live');
+    else if (cmd === 0x80 || cmd === 0x90) this.noteOff(d[1], t, 'live');
     else if (cmd === 0xb0) {
       if (d[1] === 1) this.modOut.offset.setTargetAtTime(d[2] / 127 * 10, t, CC_SMOOTH);
-      else if (d[1] === 64) this.voices.setSustain(d[2] >= 64);
-      else if (d[1] === 120 || d[1] === 123) this.voices.allOff();
+      else if (d[1] === 64) this.voices.setSustain(d[2] >= 64, t);
+      else if (d[1] === 120 || d[1] === 123) this.allOff(t);
     } else if (cmd === 0xe0) {
       this.bend = Math.max(-1, ((d[2] << 7) | d[1]) / 8192 - 1);
       this.applyBend();
@@ -98,9 +116,9 @@ export class MidiCvAudio extends AudioModule {
   isOn(i: number) { return this.voices.isOn(i); }
 
   protected onParam(k: string, v: number) {
-    if (k === 'poly') { if (this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices()); }
+    if (k === 'poly') this.fitVoices();
     else if (k === 'range') this.applyBend();
-    else if (k === 'ch') this.voices.allOff();
+    else if (k === 'ch') this.allOff();
   }
 
   private applyBend() {
@@ -113,7 +131,8 @@ export class MidiCvAudio extends AudioModule {
 function MidiCvPanel() {
   const audio = useAudio<MidiCvAudio>();
   const { mod } = usePanel();
-  const status = useMidiInput(d => audio()?.midi(d));
+  const player = useLiveNotes(audio);
+  const status = useMidiInput(d => player()?.midi(d));
   return <>
     <Knobs cols={3}>
       <T p="poly" labels={['Mono', 'Poly']} />

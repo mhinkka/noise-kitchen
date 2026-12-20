@@ -9,6 +9,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **48 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar.
 - **100 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **Tracks:** play several instruments at once, each on a track of its own with volume, pan, mute, solo and off. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show. (A timeline for writing notes on the tracks is still to come.)
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
@@ -26,7 +27,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Modules that are not installed** are never lost. An instrument holding a module this app does not know (one from a newer version, or a module library not installed here) loads with a grey placeholder in its place, named after the module, that keeps its settings and the jacks its cables use, so saving and sharing the instrument loses nothing. It makes no sound. Once the module is known, loading the instrument again brings it back.
 - **Scenes:** the SCENES module keeps up to eight snapshots of every knob beside it in the rack. Click a scene to recall it, or pick two as A and B and turn **Morph** to glide every knob from one to the other: filters sweep, and a sequencer's notes move from one tune to the next. Map Morph to a MIDI controller to play it by hand. Run switches and the output volume are never stored. The **Scene morph** (Getting started) and **Scene melody** (Sequences & arpeggios) presets show it off; Scene melody's four scenes are four sections of a song.
 - **Bypass** any module with Ctrl+E or its menu: effects and filters pass their input straight through, other modules go silent, and every setting and cable stays.
-- **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the rack's sound uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules; Settings can hide it.
+- **CPU meter** in the toolbar: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the sound of all tracks uses) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the heaviest modules of the instrument on show; Settings can hide it.
 - **Undo and redo**, up to 200 steps.
 - **Pause** stops all sound, and stays paused after a reload until you press Resume.
 - **Settings** (the cog right of Pause in the toolbar): how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the patching guide and the CPU meter; tooltip speed; how far cables droop; the colours new cables take in turn (add, remove or change them with a colour picker); and **Keep the sound in time**, which watches how far the speakers lag behind the sound being computed and shows a message when that delay has clearly grown (restarting is then up to you, with the button below). Where the browser does not report the speakers' delay (Safari), the delay is read from the drift between the audio clock and the page's clock. A **Restart audio now** button does the same by hand (moving each time to a sample rate not used lately, between 48 and 44.1 kHz, remembered across visits: Safari on iPad keeps an output per sample rate, and one that has fallen behind stays behind even after a reload; MP3 recordings made at the rates between are converted to 48 kHz as they are encoded), for sound that is late or still playing after it was stopped, and **Reload app** reloads the page with the rack kept, for when that is not enough. On an iPad or iPhone the audio also restarts on a fresh sample rate at the first tap after the app opens, and after locking it or switching apps (away more than 3 seconds): iOS can bring the sound back late. Every automatic restart happens at the end of a tap, a click or a key, as the button's does, because only then does iOS let a page start sound properly. **Audio details** under the buttons shows what the watch measures (the delay by each method, how fast the audio clock runs, the latest restarts and why), with a button that copies it as text. **About Noise Kitchen…** in its header shows when the app was built and from which git revision, links to the app on GitHub Pages and its source code, and what the browser supports (microphone permission, sample rate, audio worklets, Web MIDI).
@@ -58,6 +59,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 
 - **Patches:** making modules, fresh ids, and checking loaded patches and their MIDI mappings (`sanitize`).
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
+- **Songs:** tracks and clips, the mix, checking a loaded song, saving it, and taking over the single rack of an older version.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
 - **Module registry and placeholders:** adding and removing module types while the app runs, their families and search, and modules of unknown types kept with their settings and cables (inside sub-patches too), left out of the sound, and brought back once their type is known.
@@ -110,6 +112,9 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
 | Keep a module or saved sub-patch at the top of + Add module | Point at it in the menu and click its ☆; your favourites and what you added last are listed first | Tap its ☆ |
 | Save the instrument in this browser | Ctrl+S (⌘S), or Save to browser in Instrument properties | Save to browser in Instrument properties |
+| Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
+| Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
+| Work on another track's instrument | Click the track's name | Tap the track's name |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
 | Resize Settings or Instrument properties | Drag the grip in the bottom-right corner | Drag the grip with a finger |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
@@ -187,7 +192,8 @@ src/
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text, audio class and panel; index.ts is the module
                     registry, which also takes modules added while the app runs (registerModule)
-  ui/               Controls, menus, dialogs, help, MIDI input, undo history and zoom
+  ui/               Controls, menus, dialogs, help, MIDI input, undo history and zoom; the split view and the
+                    tracks (ui/tracks/)
 tests/              Unit tests (Vitest) for core/, the presets and the output delay watch; fixtures.ts holds shared test patches
 ```
 

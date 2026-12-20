@@ -1,0 +1,56 @@
+// The song being worked on, with undo, and which of its tracks is on show. The rack edits the shown
+// track's instrument through root, setRoot and changeRoot, as if it were the only one: each edit is
+// written back into the song, so undo, saving and the audio engine always work on the whole thing.
+import { useCallback, useState } from 'react';
+import { trackToShow, updateInstrument, type Song, type Track } from '../core/song';
+import type { Patch } from '../core/types';
+import { useLatest } from './hooks';
+import { useHistory, type History } from './useHistory';
+
+/** The song, the track on show, and how to change them. */
+export interface SongView {
+  song: Song;
+  /** The song's undo history. Its undo and redo also show the track they changed. */
+  history: History<Song>;
+  /** The track on show: the first one if the track last shown is gone. */
+  track: Track;
+  /** The same, for callbacks that must not be re-created when it changes. */
+  trackRef: { readonly current: Track };
+  /** Shows a track's instrument in the rack. */
+  show(trackId: string): void;
+  /** The shown track's whole instrument. */
+  root: Patch;
+  /** Changes that instrument without an undo step: use after begin(). */
+  setRoot(next: Patch | ((p: Patch) => Patch)): void;
+  /** Records an undo step and changes that instrument. */
+  changeRoot(fn: (p: Patch) => Patch): void;
+}
+
+/** Keeps a song with undo, and which of its tracks is on show. */
+export function useSong(initial: Song): SongView {
+  const inner = useHistory(initial);
+  const { value: song, set, change, undo: innerUndo, redo: innerRedo } = inner;
+  const [shown, show] = useState(initial.tracks[0].id);
+  const track = song.tracks.find(t => t.id === shown) ?? song.tracks[0];
+  const trackRef = useLatest(track);
+  const songRef = useLatest(song);
+
+  const setRoot = useCallback((next: Patch | ((p: Patch) => Patch)) => {
+    const { id } = trackRef.current;
+    set(s => updateInstrument(s, id, typeof next === 'function' ? next : () => next));
+  }, [set, trackRef]);
+  const changeRoot = useCallback((fn: (p: Patch) => Patch) => {
+    const { id } = trackRef.current;
+    change(s => updateInstrument(s, id, fn));
+  }, [change, trackRef]);
+
+  /** Shows the track an undo or redo changed, so it never happens out of sight. */
+  const follow = useCallback((after: Song | undefined) => {
+    if (after) show(trackToShow(songRef.current, after, trackRef.current.id));
+    return after;
+  }, [songRef, trackRef]);
+  const undo = useCallback(() => follow(innerUndo()), [follow, innerUndo]);
+  const redo = useCallback(() => follow(innerRedo()), [follow, innerRedo]);
+
+  return { song, history: { ...inner, undo, redo }, track, trackRef, show, root: track.instrument, setRoot, changeRoot };
+}

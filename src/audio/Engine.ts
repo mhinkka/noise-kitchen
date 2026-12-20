@@ -2,11 +2,13 @@
 import { isAppleTouch } from './device';
 import { RateRotation } from './rateRotation';
 import { polyLayout, type PolyLayout } from '../core/poly';
+import { songEnginePatch, trackLevels, trackOf, type Song, type TrackLevel } from '../core/song';
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
 import { PolyModule } from './PolyModule';
 import { OutputDelay } from './outputDelay';
+import { TrackBus } from './trackBus';
 
 /** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
 const RENEW_PAUSE_MS = 300;
@@ -36,7 +38,7 @@ export class Engine implements AudioHost {
   private context!: BaseAudioContext;
   /** Work modules are still doing before they sound (see track). */
   private readonly pending = new Set<Promise<unknown>>();
-  /** The master limiter; AUDIO modules connect here. */
+  /** The master limiter; AUDIO modules connect here, or to their track's channel strip. */
   get speakers(): AudioNode { return this.limiter; }
   private limiter!: AudioNode;
   /** Silent destination for analysers. */
@@ -44,6 +46,10 @@ export class Engine implements AudioHost {
   private sink!: AudioNode;
   /** The patch last synced, to build again on a fresh context. */
   private patch: Patch = { modules: [], cables: [] };
+  /** The track levels last synced, likewise. */
+  private levels: readonly TrackLevel[] = [];
+  /** The channel strip of each track, by track id; none while a single rack plays. */
+  private readonly buses = new Map<string, TrackBus>();
   /** Who is told when audio starts or stops (see subscribe); they keep listening across restarts. */
   private readonly stateListeners = new Set<() => void>();
   private readonly stateChanged = () => this.stateListeners.forEach(cb => cb());
@@ -111,13 +117,13 @@ export class Engine implements AudioHost {
    */
   async renew() {
     if (!(this.ctx instanceof AudioContext)) return;
-    const old = this.ctx, patch = this.patch;
+    const old = this.ctx, { patch, levels } = this;
     this.sync({ modules: [], cables: [] });
     old.removeEventListener('statechange', this.stateChanged);
     await old.close().catch(() => {});
     await new Promise(r => setTimeout(r, RENEW_PAUSE_MS));
     this.useContext(Engine.liveContext(this.rates.next(old.sampleRate)));
-    this.sync(patch);
+    this.sync(patch, levels);
     if (this.off) void (this.ctx as AudioContext).suspend().catch(() => {});
     else this.resume();
     this.stateChanged();
@@ -183,9 +189,30 @@ export class Engine implements AudioHost {
     return (m instanceof PolyModule ? m.voices[0] : m) as T | undefined;
   }
 
-  /** Adds, removes, updates and re-cables audio modules so they match the patch. */
-  sync(p: Patch) {
+  /** Makes the running audio match a song: every track's instrument, each through its own channel strip. */
+  syncSong(s: Song) { this.sync(songEnginePatch(s), trackLevels(s)); }
+
+  /** Adds, changes and removes channel strips so they match the levels. */
+  private syncBuses(levels: readonly TrackLevel[]) {
+    const ids = new Set(levels.map(l => l.id));
+    for (const [id, bus] of [...this.buses]) if (!ids.has(id)) { bus.destroy(); this.buses.delete(id); }
+    for (const l of levels) {
+      const bus = this.buses.get(l.id);
+      if (bus) bus.set(l); else this.buses.set(l.id, new TrackBus(this, l));
+    }
+  }
+
+  /** The host a module runs in: its track's channel strip, or the engine itself when it is on no track. */
+  private hostOf(moduleId: string): AudioHost { return this.buses.get(trackOf(moduleId) ?? '') ?? this; }
+
+  /**
+   * Adds, removes, updates and re-cables audio modules so they match the patch. levels: the tracks whose
+   * modules the patch holds (see songEnginePatch); none for a single rack.
+   */
+  sync(p: Patch, levels: readonly TrackLevel[] = []) {
     this.patch = p;
+    this.levels = levels;
+    this.syncBuses(levels); // before the modules, which are built into their track's strip
     const ids = new Set(p.modules.map(m => m.id));
     const want = new Map(p.cables.map(c => [c.id, c]));
     this.layout = polyLayout(p);
@@ -206,8 +233,8 @@ export class Engine implements AudioHost {
     for (const ms of p.modules) {
       let m = this.mods.get(ms.id);
       if (!m) {
-        const Voice = getSpec(ms.type).audio, n = this.layout.voices(ms.id);
-        m = n > 1 ? new PolyModule(this, ms.id, ms.params, Voice, getSpec(ms.type).def, n) : new Voice(this, ms.id, ms.params);
+        const Voice = getSpec(ms.type).audio, n = this.layout.voices(ms.id), host = this.hostOf(ms.id);
+        m = n > 1 ? new PolyModule(host, ms.id, ms.params, Voice, getSpec(ms.type).def, n) : new Voice(host, ms.id, ms.params);
         m.init();
         this.mods.set(ms.id, m);
         this.codes.set(ms.id, ms.code);

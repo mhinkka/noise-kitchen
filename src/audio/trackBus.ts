@@ -1,0 +1,48 @@
+// A track's channel strip: everything its instrument plays passes through its volume and pan on the way to
+// the master limiter. Mute and solo are part of the volume (see trackLevels in core/song.ts).
+import type { TrackLevel } from '../core/song';
+import type { AudioHost } from './AudioModule';
+
+/** How quickly volume and pan follow their controls, in seconds: fast, but without clicks. */
+const SMOOTH = 0.012;
+
+/**
+ * One track's channel strip, and the host its modules run in: the engine's, except that their
+ * speakers are the strip. So an AUDIO module plays into its own track without knowing about tracks.
+ */
+export class TrackBus implements AudioHost {
+  private readonly volume: GainNode;
+  private readonly panner: StereoPannerNode;
+
+  /** Creates the strip on the engine's context, at its level from the start. */
+  constructor(private readonly engine: AudioHost, private level: TrackLevel) {
+    const { ctx } = engine;
+    this.volume = new GainNode(ctx, { gain: level.gain });
+    // Always two channels: a mono signal would otherwise lose 3 dB in the middle
+    this.panner = new StereoPannerNode(ctx, { pan: level.pan, channelCount: 2, channelCountMode: 'explicit' });
+    this.volume.connect(this.panner).connect(engine.speakers);
+  }
+
+  /** Moves the volume and pan to a new level. */
+  set(level: TrackLevel) {
+    const t = this.ctx.currentTime;
+    if (level.gain !== this.level.gain) this.volume.gain.setTargetAtTime(level.gain, t, SMOOTH);
+    if (level.pan !== this.level.pan) this.panner.pan.setTargetAtTime(level.pan, t, SMOOTH);
+    this.level = level;
+  }
+
+  /** Takes the strip out of the sound. */
+  destroy() {
+    this.volume.disconnect();
+    this.panner.disconnect();
+  }
+
+  // The host its modules see
+
+  get ctx() { return this.engine.ctx; }
+  get speakers(): AudioNode { return this.volume; }
+  get silentSink() { return this.engine.silentSink; }
+  resume() { this.engine.resume(); }
+  emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number) { this.engine.emitGate(moduleId, port, on, t, voice); }
+  track(work: Promise<unknown>) { this.engine.track(work); }
+}

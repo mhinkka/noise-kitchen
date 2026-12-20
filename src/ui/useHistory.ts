@@ -17,10 +17,10 @@ export interface History<T> {
   change(fn: (v: T) => T): void;
   /** Forgets the last step recorded by begin() and brings back the redo steps it cleared. */
   discard(): void;
-  /** Goes back one step. */
-  undo(): void;
-  /** Goes forward one undone step. */
-  redo(): void;
+  /** Goes back one step. Returns the value it brought back, or undefined if there was none. */
+  undo(): T | undefined;
+  /** Goes forward one undone step, and returns the value likewise. */
+  redo(): T | undefined;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -58,10 +58,9 @@ export function useHistory<T>(initial: T): History<T> {
     const cur = valueRef.current;
     let next = from.pop();
     while (next === cur) next = from.pop();
-    if (next === undefined) return recount();
-    to.push(cur);
-    setValue(next);
+    if (next !== undefined) { to.push(cur); setValue(next); }
     recount();
+    return next;
   }, [valueRef, recount]);
 
   const undo = useCallback(() => step(past.current, future.current), [step]);

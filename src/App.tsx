@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatest, useRaf } from './ui/hooks';
-import { useHistory } from './ui/useHistory';
+import { useSong } from './ui/useSong';
 import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
 import { instrumentName, tidyCategory, withInfo, type Category, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
-import { bypassedSignal, enginePatch, setBypass } from './core/bypass';
+import { bypassedSignal, setBypass } from './core/bypass';
+import { addTrack, engineId, removeTrack, trackName, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
@@ -42,25 +43,26 @@ import { Panel, type Lift } from './ui/Panel';
 import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
 import { useRectSelect } from './ui/rectSelect';
+import { showView, SplitView, ViewSwitch } from './ui/splitView';
+import { TrackList } from './ui/tracks/trackList';
 import { PatchingGuide } from './ui/patchingGuide';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
 import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
 
-/** Where the instrument's name was kept before it moved into the rack; read once, for racks saved then. */
-const NAME_KEY = 'modsynth.name.v1';
-const storedName = () => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } };
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
 
-/** The whole app: toolbar, rack with cables, tutorial guide and dialogs. */
-export default function App({ engine, initial, onChange }: { engine: Engine; initial: Patch; onChange(p: Patch): void }) {
-  // A rack saved before names were kept in it takes the name saved beside it
-  const history = useHistory(initial.name !== undefined ? initial : withInfo(initial, { name: storedName() }));
-  const { value: root, set: setRoot, begin, change: changeRoot, discard, undo, redo } = history;
+/** The whole app: toolbar, tracks, rack with cables, tutorial guide and dialogs. */
+export default function App({ engine, initial, onChange }: { engine: Engine; initial: Song; onChange(s: Song): void }) {
+  // The rack shows one track's instrument, the root; edits to it go into the song (see useSong)
+  const { song, history, track, trackRef, show: showTrack, root, setRoot, changeRoot } = useSong(initial);
+  const { set: setSong, begin, change: changeSong, discard, undo, redo } = history;
   // The rack shows the rack itself or the inside of a sub-patch; edits go through the view (see useSubView)
   const view = useSubView({ root, setRoot, changeRoot });
   const { here, hereRef, patch, setPatch, change } = view;
+  /** The id the audio engine knows a module of the shown patch by: its track's, then the sub-patches' around it. */
+  const inEngine = useCallback((mid: string) => engineId(trackRef.current.id, hereRef.current.prefix + mid), [trackRef, hereRef]);
   const rootRef = useLatest(root);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useLatest(drag);
@@ -98,6 +100,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
   const closePresets = useCallback(() => setPresetFor(null), []);
+  /** The sub-patch whose Edit dialog is open; isNew when it was just made. */
+  /** at: the path to the patch holding it, which need not be the one shown (Edit from inside the sub-patch). */
+  const [subEdit, setSubEdit] = useState<{ id: string; isNew: boolean; at: SubPath } | null>(null);
   /** The instrument's name, kept in the rack so Undo covers it; Untitled when it has none. */
   const name = instrumentName(root);
   /**
@@ -132,7 +137,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       const m = key.slice(0, portAt), p = key.slice(portAt + 1, dirAt), out = key.slice(dirAt + 1) === 'o';
       // A sub-patch's jack lights by the inner jack behind it; inside a sub-patch, ids get its prefix
       const fe = subIds.has(m) ? flatJack(patchRef.current, m, p, out) : { m, p };
-      const now = fe ? engine.signal(hereRef.current.prefix + fe.m, fe.p, out) : 0;
+      const now = fe ? engine.signal(inEngine(fe.m), fe.p, out) : 0;
       const prev = shownSignal.get(key) ?? 0, v = Math.floor(Math.max(now, prev * 0.85) * 50) / 50; // floor, so a fading light reaches 0
       if (v === prev) continue;
       shownSignal.set(key, v);
@@ -151,8 +156,23 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** The last touch on a jack or cable, to spot a double tap: what was touched, when and where. */
   const lastTap = useRef({ key: '', t: 0, x: 0, y: 0 });
 
-  // The engine plays the patch with bypassed modules taken out (see core/bypass.ts)
-  useEffect(() => { engine.sync(enginePatch(root)); onChange(root); }, [engine, root, onChange]);
+  // The engine plays every track, with bypassed modules taken out (see songEnginePatch)
+  useEffect(() => { engine.syncSong(song); onChange(song); }, [engine, song, onChange]);
+
+  // When another track comes on show, however that happens, leave behind what belonged to the last one's rack
+  const [rackOf, setRackOf] = useState(track.id);
+  if (rackOf !== track.id) {
+    setRackOf(track.id);
+    view.go(SubPath.ROOT);
+    setSelected([]);
+    setModDrag(null);
+    setMoving(null);
+    setModMenu(null);
+    setCableMenu(null);
+    setLearn(null);
+    setPresetFor(null);
+    setSubEdit(null);
+  }
   // Touch: a finger that lands on a jack (even under a cable end), knob, module header, keyboard or
   // sample view drags it instead of scrolling the page. While such a drag lasts, scrolling is locked:
   // the rack gets the touch-lock class (overflow hidden), and touchmove is cancelled both on the window
@@ -199,7 +219,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) { unlock(); return; } // two fingers still scroll and zoom
       const t = e.touches[0], el = e.target as Element | null;
-      if (!el || el.closest?.('button,input,select,textarea,a,.overlay')) return;
+      if (!el || el.closest?.('button,input,select,textarea,a,.overlay,.trk-pane,.split-bar')) return;
       if (el.closest?.('.jk,.knob,.mod-head,.kb,.wave') || jackNear(t.clientX, t.clientY)) {
         e.preventDefault();
         lock(el);
@@ -244,11 +264,28 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     flash(`The sound has fallen ${Math.round(delay * 1000)} ms behind. If it stays behind, press Restart audio now in Settings.`);
   }), [engine, flash]);
 
-  /** Module libraries were installed or removed: check the rack's module types again (not undoable), and say msg. */
+  /** Module libraries were installed or removed: check every track's module types again (not undoable), and say msg. */
   const libraryChanged = useCallback((msg: string) => {
-    setRoot(recheckTypes);
+    setSong(s => updateInstruments(s, recheckTypes));
     flash(msg);
-  }, [setRoot, flash]);
+  }, [setSong, flash]);
+
+  /** Adds a track with an empty rack and shows it, beside its instrument so there is somewhere to build. */
+  const newTrack = () => {
+    const next = addTrack(song, { modules: [], cables: [] });
+    changeSong(() => next);
+    showTrack(next.tracks[next.tracks.length - 1].id);
+    if (settings.view === 'tracks') showView('split');
+    flash('Added a track with an empty rack. Choose an instrument for it in the Instrument menu, or add modules.');
+  };
+  /** Removes a track; if it was on show, the one after it, or else before it, comes on show. */
+  const dropTrack = (id: string) => {
+    const i = song.tracks.findIndex(t => t.id === id), next = song.tracks[i + 1] ?? song.tracks[i - 1];
+    if (!next) return;
+    changeSong(s => removeTrack(s, id));
+    if (id === track.id) showTrack(next.id);
+    flash(`Removed the track “${trackName(song.tracks[i])}”. Undo brings it back.`);
+  };
 
   /**
    * Replaces the whole rack, with its name, description and category, in one undoable step. info: for
@@ -358,7 +395,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     requestAnimationFrame(() => rack.current?.querySelector(`[data-mod="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }));
   }, [rack]);
   /** Selects one module and scrolls it into view, as from the load meter's list. */
-  const revealOne = useCallback((id: string) => { view.go(SubPath.ROOT); setSelected([id]); reveal([id]); }, [reveal, view]);
+  const revealOne = useCallback((id: string) => { if (getSettings().view === 'tracks') showView('split'); view.go(SubPath.ROOT); setSelected([id]); reveal([id]); }, [reveal, view]);
 
   /** Shows the inside of sub-patch id of the shown patch in the rack. */
   const openSub = useCallback((id: string) => {
@@ -412,9 +449,6 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     flash(on ? `Bypassed ${what(ids)}: effects pass their input straight through, other modules are silent. Ctrl+E brings ${ids.length === 1 ? 'it' : 'them'} back.` : `${what(ids)} back in the sound.`);
   }, [patchRef, change, flash, what]);
 
-  /** The sub-patch whose Edit dialog is open; isNew when it was just made. */
-  /** at: the path to the patch holding it, which need not be the one shown (Edit from inside the sub-patch). */
-  const [subEdit, setSubEdit] = useState<{ id: string; isNew: boolean; at: SubPath } | null>(null);
   const closeSubEdit = useCallback(() => setSubEdit(null), []);
   /** The whole patch when the Edit dialog opened, and whether its changes have an undo step yet. */
   const subEditStart = useRef<{ patch: Patch; begun: boolean } | null>(null);
@@ -575,9 +609,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       setMoving(null);
       setModMenu({ x, y, mid });
     },
-    engineId: mid => hereRef.current.prefix + mid,
+    engineId: inEngine,
     openSub,
-  }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, openSub, libraryChanged]);
+  }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -751,7 +785,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     const kd = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu')) return;
       const k = e.key.toLowerCase();
+      // With the rack out of sight, or the keys in the track list, nothing in the rack may change
+      const elsewhere = getSettings().view === 'tracks' || !!(e.target as HTMLElement)?.closest?.('.trk-pane');
       if (!(e.ctrlKey || e.metaKey)) {
+        if (elsewhere) return;
         if (k === 'escape' && learnRef.current) { setLearn(null); flash('MIDI learn cancelled.'); }
         else if (k === 'escape' && selectedRef.current.length) setSelected([]);
         else if (k === 'escape' && !hereRef.current.isRoot) leaveTo(hereRef.current.depth - 1);
@@ -759,12 +796,13 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         return;
       }
       if (e.altKey) return;
+      if (k === 's') { e.preventDefault(); quickSave(); return; }
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
+      if (elsewhere) return;
       // Leave Ctrl+C alone while text is selected, so text can still be copied
       const textSelected = !!getSelection()?.toString();
-      if (k === 's') { e.preventDefault(); quickSave(); }
-      else if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
-      else if (k === 'c' && !textSelected && sel().length) { e.preventDefault(); copyMods(sel()); }
+      if (k === 'c' && !textSelected && sel().length) { e.preventDefault(); copyMods(sel()); }
       else if (k === 'v') { e.preventDefault(); const s = sel(); pasteMods(s.length ? s[s.length - 1] : null, e.shiftKey); }
       else if (k === 'd' && sel().length) { e.preventDefault(); duplicateMods(sel(), e.shiftKey); }
       else if (k === 'e' && sel().length) { e.preventDefault(); toggleBypass(sel()); }
@@ -803,13 +841,14 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     // A sub-patch's jack reads the inner jack behind it; inside a sub-patch, ids get its prefix
     const inner = flatJack(pt, m, p, out);
     const fe = inner && { m: hereRef.current.prefix + inner.m, p: inner.p };
+    const played = (id: string) => engineId(trackRef.current.id, id);
     // A bypassed module's jacks have no cables in the engine: show the signal that passes through them
     const v = !fe ? null : flat.modules.find(x => x.id === fe.m)?.bypass
-      ? (src => src && engine.volts(src.m, src.p, true))(bypassedSignal(flat, fe.m, fe.p, out))
-      : engine.volts(fe.m, fe.p, out);
+      ? (src => src && engine.volts(played(src.m), src.p, true))(bypassedSignal(flat, fe.m, fe.p, out))
+      : engine.volts(played(fe.m), fe.p, out);
     // A plugged jack whose cable bypass took out of the sound reads silent, not unplugged
     return v ?? (pt.cables.some(c => (out ? c.from : c.to).m === m && (out ? c.from : c.to).p === p) ? 0 : null);
-  }, [engine, patchRef, rootRef, hereRef]);
+  }, [engine, patchRef, rootRef, hereRef, trackRef]);
 
   /** The modules in the order shown: while one is dragged, the order it would land in. */
   const shownModules = (() => {
@@ -886,10 +925,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
           <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
-          <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
-            onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />
+          {settings.view !== 'tracks' && <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
+            onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />}
+          <ViewSwitch view={settings.view} />
           <span className="tspacer" />
-          {settings.showCpu && <LoadMeter patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
+          {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />
           <div className="op">
             <button className={'cabtoggle' + (settings.showCables ? ' on' : '')} aria-pressed={settings.showCables} onClick={() => setSettings({ showCables: !settings.showCables })}
@@ -912,26 +952,29 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         </div>
       </header>
       <div className={'main' + (guideOpen ? '' : ' noguide')}>
-        <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
-          {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
-            onEdit={() => setSubEdit({ id: here.last!, isNew: false, at: here.parent() })} />}
-          <div className={'zoombox' + (zoom !== 1 ? ' zoomed' : '')} ref={box}>
-          <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
-            style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}
->
-            {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
-            {shownModules.map(m => <Panel key={m.id} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
-              selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
-              ports={view.boundary.get(m.id)} />)}
-            <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
-              onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
-              onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)))}
-              onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
-              onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
-              onCableTap={(e, id) => { if (isDoubleTap('cable:' + id, e)) removeCable(id); }} />
+        <SplitView view={settings.view} at={settings.splitAt}
+          tracks={<TrackList song={song} shownId={track.id} edits={history} onShow={showTrack} onAdd={newTrack} onRemove={dropTrack} />}
+          instrument={(
+          <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
+            {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
+              onEdit={() => setSubEdit({ id: here.last!, isNew: false, at: here.parent() })} />}
+            <div className={'zoombox' + (zoom !== 1 ? ' zoomed' : '')} ref={box}>
+            <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
+              style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}>
+              {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
+              {shownModules.map(m => <Panel key={`${track.id}:${m.id}`} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
+                selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
+                ports={view.boundary.get(m.id)} />)}
+              <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
+                onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
+                onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)))}
+                onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
+                onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
+                onCableTap={(e, id) => { if (isDoubleTap('cable:' + id, e)) removeCable(id); }} />
+            </div>
+            </div>
           </div>
-          </div>
-        </div>
+          )} />
         {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}

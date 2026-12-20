@@ -4,6 +4,9 @@ import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
 import { CABLE_COLORS } from '../core/cableColors';
 
+/** What fills the window: the tracks, the shown track's instrument, or both with a divider between. */
+export type View = 'tracks' | 'split' | 'instrument';
+
 /** How often scopes, meters, lights and jack readings are redrawn, in frames per second; 0 = never, 'full' = every frame. */
 export type UiRate = 'full' | 30 | 15 | 5 | 0;
 
@@ -28,6 +31,12 @@ export interface Settings {
   steadyAudio: boolean;
   /** Whether all sound is paused (the toolbar's Pause button); kept so a reload stays paused. */
   paused: boolean;
+  /** What fills the window (the toolbar's view buttons). */
+  view: View;
+  /** The last view that filled the window alone, which a double-click on the divider goes back to. */
+  singleView: Exclude<View, 'split'>;
+  /** The tracks' share of the height while both views show. */
+  splitAt: number;
 }
 
 export const UI_RATES: { id: UiRate; label: string }[] = [
@@ -42,12 +51,21 @@ export const CABLE_SAGS = [{ id: 0.4, label: 'Tight' }, { id: 1, label: 'Normal'
 /** The cable opacity slider's range and step. */
 export const CABLE_OPACITY = { min: 0.2, max: 1, step: 0.05 };
 
+/** The views, as the toolbar offers them. */
+export const VIEWS: { id: View; label: string; tip: string }[] = [
+  { id: 'tracks', label: 'Tracks', tip: 'Show only the tracks' },
+  { id: 'split', label: 'Split', tip: 'Show the tracks above the instrument' },
+  { id: 'instrument', label: 'Instrument', tip: 'Show only the instrument' },
+];
+/** How little and how much of the height the tracks can take in the split view. */
+export const SPLIT = { min: 0.1, max: 0.9 };
+
 const KEY = 'modsynth.settings.v1';
 /** Where the guide switch was kept before it moved into the settings. */
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', splitAt: 0.3 };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -57,6 +75,10 @@ function load(): Settings {
     if (!CABLE_SAGS.some(r => r.id === s.cableSag)) s.cableSag = d.cableSag;
     const op = Number(s.cableOpacity);
     s.cableOpacity = Number.isFinite(op) ? Math.min(CABLE_OPACITY.max, Math.max(CABLE_OPACITY.min, op)) : d.cableOpacity;
+    if (!VIEWS.some(v => v.id === s.view)) s.view = d.view;
+    if (s.singleView !== 'tracks') s.singleView = 'instrument';
+    const at = Number(s.splitAt);
+    s.splitAt = Number.isFinite(at) ? Math.min(SPLIT.max, Math.max(SPLIT.min, at)) : d.splitAt;
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
     s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused;
     return s;

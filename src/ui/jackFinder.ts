@@ -16,7 +16,7 @@ export const jackAt = (x: number, y: number) =>
 export const TOUCH_REACH = 26;
 
 /** Controls a touch keeps for itself even when a jack is within reach. */
-export const TOUCH_OWN = 'button,input,select,textarea,a,.overlay,.knob,.kb,.wave,.mod-head,[role=slider]';
+export const TOUCH_OWN = 'button,input,select,textarea,a,.overlay,.knob,.kb,.wave,.mod-head,[role=slider],.trk-pane,.split-bar';
 
 /**
  * The jack nearest a touch point, within a fingertip's reach: fingers rarely land exactly on a 28 px jack.

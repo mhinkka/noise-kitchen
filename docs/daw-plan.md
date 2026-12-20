@@ -5,7 +5,9 @@ and a view of the tracks beside the existing instrument rack. Read [AGENTS.md](.
 layout, the data model and the conventions; [decisions.md](decisions.md) for what must not be
 "simplified"; and [recipes.md](recipes.md) for how modules, settings, dialogs and stores are added.
 
-Status: **not started**. Nothing below exists in the code yet unless a phase says it is done.
+Status: **phases 1, 2 and 4 are done** (the song model, an engine that plays it, and the split view). The app
+works on a song of many tracks, but there is no transport or timeline yet. Nothing else below exists in the
+code unless a phase says it is done.
 
 ## What the user asked for
 
@@ -44,8 +46,8 @@ How to build it:
 - **One interface.** KEYS, MIDI-CV and TRACK IN implement `NoteReceiver`: `noteOn(note, velocity, time)`,
   `noteOff(note, time)`, `allOff(time)`. The transport does not know which one it drives.
 - **Choosing the target** is a pure function in `core/`, with tests for each rule.
-- **Exact times.** KEYS, MIDI-CV and `VoiceAllocator` (`audio/voices.ts`) play every note "now" today. They
-  must take a time, or track notes are up to one 25 ms clock tick off.
+- **Exact times.** KEYS, MIDI-CV and `VoiceAllocator` (`audio/voices.ts`) take the time of each note (done in
+  phase 2). Playing "now" instead would put track notes up to one 25 ms clock tick off.
 - **Live playing over a track** shares the module's voices, so on a mono KEYS the two cut each other off; this
   is accepted at first. Notes remember their source, so that releasing a live key does not end the same
   note held by the track.
@@ -103,7 +105,7 @@ How to build it:
 - **One rack, one Patch.** `App.tsx` holds the rack's Patch in an undo history (`ui/useHistory.ts`,
   snapshots; `change`, `begin` + `set`). Every new Patch goes to `engine.sync(enginePatch(root))`.
 - **The engine** (`audio/Engine.ts`) compares each Patch with the last one by module id. It creates
-  `AudioModule`s, passing **itself** as their `AudioHost` (`new Voice(this, id, params)`). It connects
+  `AudioModule`s, passing **itself**, or their track's `TrackBus`, as their `AudioHost`. It connects
   cables and pushes knob changes to `onParam`.
 - **The AUDIO module** writes to `host.speakers` (`modules/audio.tsx`). The engine's `speakers` is its
   limiter, in front of the real output.
@@ -131,9 +133,11 @@ the foundation. Ship nothing to the user that loses their current rack.
 
 ### Phase 1: the Song model (`src/core/song.ts`)
 
+**Done**, as pure rules with tests. The app uses it since phase 4.
+
 ```ts
 interface Song  { tracks: Track[]; bpm: number; beatsPerBar: number; loop?: { start: number; end: number }; name?: string }
-interface Track { id: string; name: string; color: string; instrument: Patch; clips: Clip[]; vol: number; pan: number; mute?: boolean; solo?: boolean; follow?: boolean }  // follow: sequencers keep to the song (decision 4); missing means on
+interface Track { id: string; name: string; color: string; instrument: Patch; clips: Clip[]; vol: number; pan: number; mute?: boolean; solo?: boolean; off?: boolean; follow?: boolean }  // follow: sequencers keep to the song (decision 4); missing means on
 interface Clip  { id: string; kind: 'notes'; start: number; length: number; notes: Note[] }   // positions in beats
 interface Note  { pitch: number; start: number; length: number; vel: number }  // pitch as MIDI note number
 ```
@@ -144,34 +148,40 @@ interface Note  { pitch: number; start: number; length: number; vel: number }  /
 - **Migration:** today's rack becomes track 1 of a new song. Read `modsynth.patch.v1` once if
   `modsynth.song.v1` is missing. Never delete the old key in the same release.
 - **Engine patch:** `songEnginePatch(song)` puts every track's `enginePatch(instrument)` into one Patch,
-  naming modules `"trackId:moduleId"`. Use a separator that `flatten`'s `/` cannot produce, so ids stay
-  unique and stable: the engine keeps a module's sound state only while its id stays the same.
+  naming modules `"trackId|moduleId"` (`engineId`). The separator is not `/`, which `flatten` uses, nor `:`,
+  which the engine puts between a module and its port in its meter keys. Ids stay unique and stable: the engine keeps a module's sound state only while its id stays the same.
 - Tests in `tests/core/song.test.ts`: migration, sanitizing, unique ids, and that a song with one track
   plays the same modules as today's rack.
 
 ### Phase 2: many instruments at once, each into its own track
 
-- One engine and one AudioContext for all tracks. Sync it with `songEnginePatch`.
-- **A channel strip per track** (`audio/trackBus.ts`): volume, pan, mute and solo, into a master bus,
-  into the limiter. An instrument's AUDIO module must reach its track's strip, not the limiter:
-  give the modules of track T a host whose `speakers` is T's strip input. Since the engine passes
-  itself as host today, add a small `AudioHost` wrapper per track that forwards everything else to the
-  engine. AUDIO needs no change.
-- **Notes from the track** (decision 1). First make KEYS, MIDI-CV and `VoiceAllocator` take notes at exact
-  times through `NoteReceiver`, so that a track can play today's instruments. The transport (phase 3) calls it.
-- **TRACK IN module** (`modules/trackIn.tsx`), after that: outputs V/Oct, Gate, Velocity, and poly pitch,
-  gate and velocity like MIDI-CV. Follow the "Add a module" recipe.
-- **Keyboard and MIDI** go only to the selected track's instrument (or the record-armed one). Today every
-  KEYS module listens to the window, so with several tracks they would all play: gate KEYS's listeners on
-  "this module's track is selected".
-- **CPU:** every track runs all the time. Show load per track (the load meter can already list modules),
-  and let a track be switched off (its modules left out of the engine patch).
+**Done**, with tests. The app plays its song through `engine.syncSong(song)` since phase 4.
+
+- **One engine and one AudioContext for all tracks.** `Engine.syncSong` syncs `songEnginePatch(song)` with
+  `trackLevels(song)`, and rebuilds both after `renew`.
+- **A channel strip per track** (`audio/trackBus.ts`): volume and pan, into the limiter. `TrackBus` is also the
+  `AudioHost` of the track's modules, with the strip as their `speakers`, so AUDIO needed no change. Mute and
+  solo are worked out in `trackLevels`; a muted track stays silent even when soloed.
+- **Notes at exact times** (decision 1): KEYS and MIDI-CV implement `NoteReceiver` (`audio/noteReceiver.ts`).
+  Every note has a source, `'live'` or `'track'`, and each source lets go only of its own notes.
+- **Keyboard and MIDI** reach only the rack on show, because the panels listen, and only shown panels exist. So
+  phase 4 must render only the selected track's rack, and then needs no other check. A panel that goes
+  away lets go of the keys held on it (`ui/liveNotes.ts`).
+- **Switching a track off** (`Track.off`) leaves its modules out of the engine patch.
+
+Left for later phases:
+- **TRACK IN**, and the function that chooses where a track's notes go: phase 3. Without a transport the module
+  would do nothing, but users would already find it in the Add module menu.
+- **Load per track:** shown with the Tracks view in phase 5. `measureLoad(track.instrument, …)` already measures it.
 
 ### Phase 3: transport and scheduling (`audio/transport.ts`)
 
 - A class that keeps play, stop, loop, tempo and the playhead in beats. Schedule notes from the clips
   ahead of time on the 25 ms module clock, at exact AudioContext times. Do not use `setTimeout` for
   timing (decision 6).
+- **TRACK IN module** (`modules/trackIn.tsx`): outputs V/Oct, Gate, Velocity, and poly pitch, gate and velocity
+  like MIDI-CV. Follow the "Add a module" recipe. With it, the pure function in `core/` that chooses which
+  modules a track's notes go to (decision 1).
 - The instruments' sequencers follow the transport by themselves, and TRACK IN gets Clock and Run outputs
   (decision 4).
 - Stopping sends note-off to every voice that is on.
@@ -179,6 +189,18 @@ interface Note  { pitch: number; start: number; length: number; vel: number }  /
   in `core/`, without Web Audio.
 
 ### Phase 4: the split view (`ui/splitView.tsx`)
+
+**Done.** As built:
+
+- The app opens in Instrument only until another view is chosen, so nothing looks different at first.
+- `ui/useSong.ts` holds the song's undo history and the track on show. An undo that changed another track's
+  instrument shows that track. `ui/songStore.ts` saves and loads.
+- `ui/tracks/trackList.tsx` is a first Tracks view: a row per track with mute, solo, off, volume, pan and
+  remove, and *+ Add track*. Phase 5 adds the timeline, renaming, reordering and duplicating.
+- `Track.name` is optional: without one a track goes by its instrument's name (`trackName`).
+- Share links, export and the patching guide work on the instrument on show, not the whole song.
+
+The plan was:
 
 - Tracks above, the selected track's Instrument below, with a draggable divider between them
   (pointer and touch, keyboard arrows on the divider, `role="separator"` with `aria-valuenow`).

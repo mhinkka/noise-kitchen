@@ -1,0 +1,30 @@
+/* The split between the tracks and the instrument, its divider, the toolbar's view buttons, and the track list. */
+.split{display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
+.split-pane{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0}
+/* Hidden, but still laid out at its full width, so cables and scroll position are right when it comes back */
+.split-hid{height:0;overflow:hidden;visibility:hidden}
+.split-bar{height:12px;display:flex;align-items:center;justify-content:center;background:#1b1c1f;border-block:1px solid #000;cursor:row-resize;touch-action:none}
+.split-bar::before{content:'';width:54px;height:4px;border-radius:2px;background:#55575e}
+.split-bar:hover::before,.split-bar.on::before,.split-bar:focus-visible::before{background:var(--acc)}
+@media (pointer:coarse){.split-bar{height:22px}}
+
+.tools .viewsw button{display:flex;align-items:center;justify-content:center;min-width:32px;padding:4px 6px}
+.tools .viewsw button.on{background:#3a3320;border-color:#8a6a22;color:#ffd27a}
+
+.trk-pane{overflow:auto;padding:8px;background:#161618}
+.trk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.trk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:5px 8px 5px 12px;background:#1f2024;border:1px solid #2c2d31;border-left:5px solid var(--trk);border-radius:6px}
+.trk-row.shown{background:#2c2d32;border-color:#55575e;border-left-color:var(--trk)}
+.trk-row.is-off .trk-name{opacity:.5}
+.trk-pane button{min-height:30px;padding:3px 10px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;cursor:pointer}
+.trk-pane button:hover:not(:disabled){background:#34363c}
+.trk-pane button:disabled{opacity:.35;cursor:default}
+.trk-pane .trk-name{flex:1 1 150px;border-color:transparent;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk-row.shown .trk-name{color:#ffd27a}
+.trk-pane .trk-tog{min-width:34px;font-size:13px;font-weight:600}
+.trk-pane .trk-mute.on,.trk-pane .trk-off.on{background:#7a2a28;border-color:#e8423f;color:#fff}
+.trk-pane .trk-solo.on{background:#6a5212;border-color:#f2b134;color:#fff}
+.trk-slide{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
+.trk-slide input{width:90px;accent-color:var(--acc)}
+.trk-pane .trk-add{margin-top:8px}
+@media (pointer:coarse){.trk-pane button{min-height:40px}.trk-slide input{height:32px}}

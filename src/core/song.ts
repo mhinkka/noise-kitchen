@@ -1,0 +1,318 @@
+// The Song: tracks on a timeline, each with its own instrument (a whole Patch) and the clips of notes it
+// plays. Pure rules only: making, changing and checking a song, and the one patch the audio engine plays
+// for all its tracks. Every change returns a new song and leaves the old one untouched, so undo can keep
+// snapshots. See docs/daw-plan.md.
+import { enginePatch } from './bypass';
+import { CABLE_COLORS } from './cableColors';
+import { instrumentName, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
+import { clamp } from './params';
+import { freshIds, sanitize, uid } from './patch';
+import type { Patch } from './types';
+
+/** One note of a clip. start is in beats from the start of the clip; pitch is a MIDI note number; vel is 0–1. */
+export interface Note { pitch: number; start: number; length: number; vel: number }
+
+/**
+ * A stretch of notes on a track's timeline, placed in beats from the start of the song. Notes past its
+ * end are kept but not played, so a clip made shorter and longer again loses nothing.
+ * kind leaves room for other clips, such as audio, without converting saved songs.
+ */
+export interface Clip { id: string; kind: 'notes'; start: number; length: number; notes: Note[] }
+
+/** One track: an instrument of its own, and when it plays. */
+export interface Track {
+  id: string;
+  /** A name of its own; without one the track goes by its instrument's (see trackName). */
+  name?: string;
+  color: string;
+  /** The track's own copy of its instrument. */
+  instrument: Patch;
+  clips: Clip[];
+  /** Volume as a gain: 1 leaves the instrument as loud as it is. */
+  vol: number;
+  /** −1 (left) to 1 (right). */
+  pan: number;
+  mute?: boolean;
+  solo?: boolean;
+  /** Switched off: its instrument is not computed at all, which spares the processor. */
+  off?: boolean;
+  /** Whether the instrument's sequencers keep to the song's tempo; missing means they do (see followsSong). */
+  follow?: boolean;
+}
+
+/** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops, in beats. */
+export interface Song {
+  tracks: Track[];
+  bpm: number;
+  beatsPerBar: number;
+  loop?: { start: number; end: number };
+  name?: string;
+}
+
+/** The tempo a song may have, in beats per minute: the range of the sequencers' own Tempo knobs. */
+export const MIN_BPM = 30, MAX_BPM = 300;
+/** Most beats in a bar. */
+export const MAX_BEATS_PER_BAR = 16;
+/** The loudest a track's volume goes, as a gain. */
+export const MAX_TRACK_VOL = 2;
+/** The last beat a song can reach, and the shortest note or clip, in beats. */
+export const MAX_BEAT = 100_000, MIN_LENGTH = 1 / 64;
+
+const DEFAULT_BPM = 120, DEFAULT_BEATS_PER_BAR = 4, DEFAULT_VEL = 0.8;
+
+/**
+ * Between a track's id and a module's in the engine's patch. Not "/", which flatten uses for modules in
+ * sub-patches, nor ":", which the engine uses between a module and its port.
+ */
+const SEPARATOR = '|';
+/** A track id that can stand before SEPARATOR without being mistaken for something else. */
+const TRACK_ID = /^[\w-]{1,40}$/;
+
+// ---------------------------------------------------------------------------------------------------
+// Making songs and tracks
+
+/** A track playing the instrument, with no clips yet. */
+function makeTrack(instrument: Patch, color: string): Track {
+  return { id: uid('track'), color, instrument, clips: [], vol: 1, pan: 0 };
+}
+
+/** A song whose only track plays the given rack, exactly as it is: its modules keep their ids. */
+export const songFromPatch = (p: Patch): Song =>
+  ({ tracks: [makeTrack(p, CABLE_COLORS[0])], bpm: DEFAULT_BPM, beatsPerBar: DEFAULT_BEATS_PER_BAR });
+
+/**
+ * The song to start with, from what storage holds: the saved song, or else the rack saved before there
+ * were songs, as its only track. Returns null when neither is usable.
+ */
+export function restoreSong(savedSong: unknown, savedPatch: unknown): Song | null {
+  const song = sanitizeSong(savedSong);
+  if (song) return song;
+  const p = sanitize(savedPatch);
+  return p && songFromPatch(p);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Changing tracks
+
+/** The song with a new last track playing a copy of the instrument, whose modules get new ids. */
+export function addTrack(s: Song, instrument: Patch): Song {
+  return { ...s, tracks: [...s.tracks, makeTrack(freshIds(instrument), CABLE_COLORS[s.tracks.length % CABLE_COLORS.length])] };
+}
+
+/** The song without a track. The last one stays, as a song always has a track. */
+export const removeTrack = (s: Song, id: string): Song =>
+  (s.tracks.length > 1 ? { ...s, tracks: s.tracks.filter(t => t.id !== id) } : s);
+
+/** The song with a track moved to place `to`, counted from 0 at the top. */
+export function moveTrack(s: Song, id: string, to: number): Song {
+  const track = s.tracks.find(t => t.id === id);
+  if (!track) return s;
+  const tracks = s.tracks.filter(t => t !== track);
+  tracks.splice(clamp(to, 0, tracks.length), 0, track);
+  return { ...s, tracks };
+}
+
+/** The song with track id replaced by fn(it): the song itself if there is no such track or fn changed nothing. */
+function updateTrack(s: Song, id: string, fn: (t: Track) => Track): Song {
+  const track = s.tracks.find(t => t.id === id);
+  if (!track) return s;
+  const next = fn(track);
+  return next === track ? s : { ...s, tracks: s.tracks.map(t => (t === track ? next : t)) };
+}
+
+/** The name a track goes by: its own, or its instrument's. */
+export const trackName = (t: Track) => t.name?.trim() || instrumentName(t.instrument);
+
+/** The song with a track renamed; a blank name gives it back its instrument's. */
+export const renameTrack = (s: Song, id: string, name: string): Song =>
+  updateTrack(s, id, ({ name: _old, ...t }) => (name.trim() ? { ...t, name: name.slice(0, MAX_INSTRUMENT_NAME) } : t));
+
+/** A track's settings in the mix. */
+export type TrackMix = Pick<Track, 'vol' | 'pan' | 'mute' | 'solo' | 'off'>;
+
+/** The song with some of a track's settings in the mix changed. Switches that are off are left out. */
+export const mixTrack = (s: Song, id: string, change: Partial<TrackMix>): Song =>
+  updateTrack(s, id, t => {
+    const { mute, solo, off, ...rest } = { ...t, ...change };
+    return {
+      ...rest, vol: clamp(rest.vol, 0, MAX_TRACK_VOL), pan: clamp(rest.pan, -1, 1),
+      ...(mute ? { mute } : {}), ...(solo ? { solo } : {}), ...(off ? { off } : {}),
+    };
+  });
+
+/**
+ * The song with a track's instrument replaced by fn(it), as every edit in the rack does. Returns the song
+ * itself if fn changed nothing.
+ */
+export const updateInstrument = (s: Song, id: string, fn: (p: Patch) => Patch): Song =>
+  updateTrack(s, id, t => {
+    const instrument = fn(t.instrument);
+    return instrument === t.instrument ? t : { ...t, instrument };
+  });
+
+/** The song with every track's instrument replaced by fn(it). Returns the song itself if fn changed none. */
+export const updateInstruments = (s: Song, fn: (p: Patch) => Patch): Song =>
+  s.tracks.reduce((song, t) => updateInstrument(song, t.id, fn), s);
+
+/**
+ * The track to show after an undo or redo took the song from before to after: the one shown, unless only
+ * other tracks' instruments changed; then the first of those, so the change is seen.
+ */
+export function trackToShow(before: Song, after: Song, shown: string): string {
+  const was = new Map(before.tracks.map(t => [t.id, t.instrument]));
+  const changed = after.tracks.filter(t => was.get(t.id) !== t.instrument).map(t => t.id);
+  return !changed.length || changed.includes(shown) ? shown : changed[0];
+}
+
+/** Whether the sequencers in a track's instrument keep to the song's tempo. */
+export const followsSong = (t: Track) => t.follow !== false;
+
+// ---------------------------------------------------------------------------------------------------
+// Changing clips
+
+const tidyStart = (beat: number) => clamp(beat, 0, MAX_BEAT);
+const tidyLength = (beats: number) => clamp(beats, MIN_LENGTH, MAX_BEAT);
+
+/** The song with a new clip on a track. */
+export function addClip(s: Song, trackId: string, clip: { start: number; length: number; notes?: Note[] }): Song {
+  const made: Clip = { id: uid('clip'), kind: 'notes', start: tidyStart(clip.start), length: tidyLength(clip.length), notes: clip.notes ?? [] };
+  return updateTrack(s, trackId, t => ({ ...t, clips: [...t.clips, made] }));
+}
+
+/** The song without a clip. */
+export function removeClip(s: Song, clipId: string): Song {
+  const from = s.tracks.find(t => t.clips.some(c => c.id === clipId));
+  return from ? updateTrack(s, from.id, t => ({ ...t, clips: t.clips.filter(c => c.id !== clipId) })) : s;
+}
+
+/** The song with a clip moved to start at a beat, on its own track or another. */
+export function moveClip(s: Song, clipId: string, trackId: string, start: number): Song {
+  const clip = s.tracks.flatMap(t => t.clips).find(c => c.id === clipId);
+  if (!clip || !s.tracks.some(t => t.id === trackId)) return s;
+  const moved = { ...clip, start: tidyStart(start) };
+  // On its own track the clip keeps its place in the list
+  return {
+    ...s,
+    tracks: s.tracks.map(t => {
+      if (!t.clips.includes(clip)) return t.id === trackId ? { ...t, clips: [...t.clips, moved] } : t;
+      return { ...t, clips: t.id === trackId ? t.clips.map(c => (c === clip ? moved : c)) : t.clips.filter(c => c !== clip) };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Playing
+
+/** The id the audio engine knows a track's module by. moduleId is its id in the track's flattened instrument. */
+export const engineId = (trackId: string, moduleId: string) => trackId + SEPARATOR + moduleId;
+
+/** The track an engine id belongs to, or undefined for a module of no track. */
+export function trackOf(id: string): string | undefined {
+  const at = id.indexOf(SEPARATOR);
+  return at < 0 ? undefined : id.slice(0, at);
+}
+
+/** How a track sounds in the mix: its gain, with mute and solo counted in, and its pan. */
+export interface TrackLevel { id: string; gain: number; pan: number }
+
+/**
+ * Every track's level. While any track is soloed, only soloed ones sound; a muted track is silent even
+ * then. A track switched off does not count as soloed, as it could only leave silence.
+ */
+export function trackLevels(s: Song): TrackLevel[] {
+  const solo = s.tracks.some(t => t.solo && !t.off);
+  return s.tracks.map(t => ({ id: t.id, gain: t.mute || (solo && !t.solo) ? 0 : t.vol, pan: t.pan }));
+}
+
+/**
+ * Every track's instrument in one patch, as the audio engine plays it, leaving out tracks switched off. Modules and cables are named by
+ * their track too, so two tracks holding the same instrument do not clash, and a module keeps its id,
+ * and with it its sound, when tracks are added, removed or reordered.
+ */
+export function songEnginePatch(s: Song): Patch {
+  const out: Patch = { modules: [], cables: [] };
+  for (const t of s.tracks) {
+    if (t.off) continue;
+    const p = enginePatch(t.instrument), id = (x: string) => engineId(t.id, x);
+    for (const m of p.modules) out.modules.push({ ...m, id: id(m.id) });
+    for (const c of p.cables) out.cables.push({ ...c, id: id(c.id), from: { ...c.from, m: id(c.from.m) }, to: { ...c.to, m: id(c.to.m) } });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Checking what is read back
+
+/** Data of unknown shape, read field by field. */
+type Raw = Record<string, unknown>;
+const isRaw = (x: unknown): x is Raw => !!x && typeof x === 'object' && !Array.isArray(x);
+const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** The objects in a list, or none if it is not a list. */
+const raws = (x: unknown) => (Array.isArray(x) ? x.filter(isRaw) : []);
+/** x within a–b, or def if it is not a number. */
+const number = (x: unknown, a: number, b: number, def: number) => (isNumber(x) ? clamp(x, a, b) : def);
+
+/** Hands out each usable id once, and a new one in place of an id that is missing, malformed or taken. */
+function idKeeper(prefix: string) {
+  const used = new Set<string>();
+  return (x: unknown) => {
+    let id = typeof x === 'string' && TRACK_ID.test(x) ? x : uid(prefix);
+    while (used.has(id)) id = uid(prefix);
+    used.add(id);
+    return id;
+  };
+}
+
+/** A note with its numbers in range, or null if it has no pitch, start or length. */
+function sanitizeNote(x: Raw): Note | null {
+  if (!isNumber(x.pitch) || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
+  return { pitch: clamp(Math.round(x.pitch), 0, 127), start: tidyStart(x.start), length: tidyLength(x.length), vel: number(x.vel, 0, 1, DEFAULT_VEL) };
+}
+
+/** A clip with only its usable notes, or null if it is of a kind not known here or has no place on the timeline. */
+function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
+  if (x.kind !== 'notes' || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
+  const notes = raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
+  return { id: clipId(x.id), kind: 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes };
+}
+
+/**
+ * Repairs a song loaded from storage or a file: instruments are checked as racks are (see sanitize),
+ * unusable clips and notes are dropped, and numbers are brought into range. A track whose instrument
+ * cannot be read keeps its clips, with an empty rack, and a song without tracks gets one with an empty rack.
+ * Returns null if x is not a song.
+ */
+export function sanitizeSong(x: unknown): Song | null {
+  if (!isRaw(x) || !Array.isArray(x.tracks)) return null;
+  const trackId = idKeeper('track'), clipId = idKeeper('clip');
+  const saved = raws(x.tracks);
+  const tracks = (saved.length ? saved : [{}]).map((t: Raw, i): Track => {
+    const instrument = sanitize(t.instrument) ?? { modules: [], cables: [] };
+    const name = tidyText(t.name, MAX_INSTRUMENT_NAME);
+    return {
+      id: trackId(t.id),
+      ...(name?.trim() ? { name } : {}),
+      color: typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : CABLE_COLORS[i % CABLE_COLORS.length],
+      instrument,
+      clips: raws(t.clips).map(c => sanitizeClip(c, clipId)).filter((c): c is Clip => !!c),
+      vol: number(t.vol, 0, MAX_TRACK_VOL, 1),
+      pan: number(t.pan, -1, 1, 0),
+      ...(t.mute === true ? { mute: true } : {}),
+      ...(t.solo === true ? { solo: true } : {}),
+      ...(t.off === true ? { off: true } : {}),
+      ...(t.follow === false ? { follow: false } : {}),
+    };
+  });
+  const out: Song = {
+    tracks,
+    bpm: number(x.bpm, MIN_BPM, MAX_BPM, DEFAULT_BPM),
+    beatsPerBar: Math.round(number(x.beatsPerBar, 1, MAX_BEATS_PER_BAR, DEFAULT_BEATS_PER_BAR)),
+  };
+  if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
+    const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
+    if (end - start >= MIN_LENGTH) out.loop = { start, end };
+  }
+  const name = tidyText(x.name, MAX_INSTRUMENT_NAME);
+  if (name !== undefined) out.name = name;
+  return out;
+}
