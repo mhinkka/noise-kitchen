@@ -9,7 +9,13 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **49 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar.
 - **101 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
-- **Tracks:** play several instruments at once, each on a track of its own with volume, pan, mute and solo, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show. (A timeline for writing notes on the tracks is still to come.)
+- **Tracks:** play several instruments at once, each on a track of its own with volume, pan, mute and solo, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show.
+- **Timeline:** beside each track's head is its lane, where clips say when it plays. Draw, move, resize, copy and repeat clips, let them snap to the grid, zoom, and loop a part of the song on the strip above the bar numbers. Each track's head also shows which modules play its notes and how much of the computer its sound takes. Tracks can be renamed, coloured, duplicated and reordered, and *+ Add track* starts one from any instrument.
+- **Piano roll:** double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each. Notes sound as you work, and the keys at the left play the instrument. Parts the clip does not play are dark.
+- **Recording:** press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, *Quantize* lines the notes up as you play, and with the loop on you can add more in each round. *R* on a track arms it: the keyboard plays it even if its instrument has no KEYS, only TRACK IN.
+- **Songs:** the Song menu, first in the tracks' toolbar, starts a new song and opens the ones you saved. In *Song properties…* you name the song, save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside. Opening another song can be undone.
+- **Export a song as audio:** *Export audio…* in Song properties renders all its tracks, as they are mixed, to MP3 or WAV, faster than real time. Choose the whole song, the loop, or a number of bars, and how long the end rings out; with 0 seconds a loop repeats without a gap.
+- **A toolbar for each view:** the tracks have their own (Song menu, *+ Add track*, metronome, quantize, snap, zoom), and so does the instrument (Instrument menu, *+ Add module*, zoom, cables). The one at the top holds what serves both.
 - **Song tempo:** press Play in the toolbar, or Space, and the sequencers on every track start together at the song's tempo. SEQ-8, SEQ-3x8, CLOCK, EUCLID and TRIGS follow by themselves if their Run is on, unless a clock is patched into them, and stop with the song; *Follow* on a track lets it keep its own tempo. While the song is stopped, a sequencer runs on its own as before: switch its Run off and on if it stopped with the song. **TRACK IN** gives the song's clock to modules without a tempo, such as TURING and DIV.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
@@ -60,7 +66,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 
 - **Patches:** making modules, fresh ids, and checking loaded patches and their MIDI mappings (`sanitize`).
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
-- **Songs:** tracks and clips, the mix, checking a loaded song, saving it, and taking over the single rack of an older version.
+- **Songs:** tracks and clips, the mix, checking a loaded song, saving it, song files and links, the part an export holds, and taking over the single rack of an older version.
 - **Playing a song:** beats to time with tempo changes and loops, notes starting and ending at exact times, which modules play a track's notes, and sequencers that start, step and stop with the song.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
@@ -101,7 +107,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Add another cable to a plugged jack | Ctrl / ⌘ + drag | Hold for half a second until the jack pulses, then drag |
 | Remove a cable | Right-click the jack, or double-click the cable | Double-tap the jack or the cable |
 | Change a cable's colour | Click the cable for the next colour, or right-click it and pick one | Hold a finger on the cable, then pick a colour |
-| Hide or show all cables | Click *Cables* in the toolbar | Tap *Cables* in the toolbar |
+| Hide or show all cables | Click *Cables* over the rack | Tap *Cables* over the rack |
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
 | Reset a knob | Double-click | – |
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
@@ -113,10 +119,30 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Ungroup a sub-patch | Ctrl+Shift+G, or the module menu | Module menu |
 | Add a module | + Add module, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | + Add module, then tap the search box |
 | Keep a module or saved sub-patch at the top of + Add module | Point at it in the menu and click its ☆; your favourites and what you added last are listed first | Tap its ☆ |
-| Save the instrument in this browser | Ctrl+S (⌘S), or Save to browser in Instrument properties | Save to browser in Instrument properties |
+| Save the song in this browser | Ctrl+S (⌘S) with the tracks or the piano roll in use, or Save to browser in Song properties | Save to browser in Song properties |
+| Save the instrument in this browser | Ctrl+S (⌘S) with the rack in use, or Save to browser in Instrument properties | Save to browser in Instrument properties |
 | Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
 | Play or stop the song | Space, or the play button in the toolbar | The play button |
 | Change the song's tempo | Type it next to the play button and press Enter | Tap the number next to the play button |
+| Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off | The same with a finger |
+| Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
+| Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar | Hold a finger on the lane, New clip here |
+| Select clips | Click; Shift- or Ctrl-click for more; Ctrl+A for all | Tap |
+| Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag | Tap a clip, then drag it |
+| Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
+| Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
+| Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
+| Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | The − / + buttons |
+| Rename, colour, duplicate or remove a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
+| Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |
+| Add a note in the piano roll | Click, or drag to draw its length | Tap |
+| Select notes | Click; Shift- or Ctrl-click for more; Shift or Ctrl + drag a box; Ctrl+A for all; ← / → steps through them | Tap |
+| Move notes | Drag them, or use the arrow keys; Shift + ↑ / ↓ moves an octave; Alt + drag ignores the grid | Tap a note, then drag it |
+| Make notes longer or shorter | Drag their ends, or Shift + ← / → | Tap a note, then drag its ends |
+| Copy, quantize or remove notes | Ctrl / ⌘ + drag or Ctrl+D; Q; Delete or a double-click | Hold a finger on the note |
+| Record | The record button in the toolbar, then play; again to stop | The same |
+| Play a track from the keyboard, ready to record | *R* on the track | The same |
+| Reorder tracks | Drag the dots before the name, or use the arrow keys on them | Drag the dots with a finger |
 | Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
 | Work on another track's instrument | Click the track's name | Tap the track's name |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
@@ -124,7 +150,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
-| Read about the instrument on the rack | Hover over its name in the toolbar | Hold a finger on its name; lifting the finger does not open the menu |
+| Read about the instrument on the rack | Hover over its name over the rack, or over the track's name | Hold a finger on its name; lifting the finger does not open the menu |
 | Read about an instrument in Instruments by Module or by Category | Hover over it: its tooltip shows its description and the modules it uses. Move onto the tooltip to scroll a long description or open it in a separate dialog | Hold a finger on it; lifting the finger does not load it. Tap the tooltip's icon to open the description in a separate dialog |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
 | Module menu | Right-click a module's name | Hold a finger on the name |
@@ -169,7 +195,7 @@ Noise Kitchen runs in current versions of Chrome, Edge, Firefox and Safari, on d
 - **MIDI keyboards** need Web MIDI, which Chrome, Edge and Firefox support and Safari does not.
 - **The microphone (INPUT)** needs a secure page (https or `localhost`). It may not work when the app is embedded in a frame on another site; open it in its own tab instead. Use headphones, or the speakers will feed back into the microphone.
 - **Sound starts after your first click or key press,** because browsers don't allow pages to play audio on their own.
-- **Instruments and settings are saved in the browser** (localStorage) for each web address. Export instruments to move them to another browser or address.
+- **Songs, instruments and settings are saved in the browser** (localStorage) for each web address. Export songs and instruments to move them to another browser or address.
 
 ## Project structure
 

@@ -6,7 +6,7 @@ import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 import type { NoteReceiver } from '../../src/audio/noteReceiver';
 import { Transport } from '../../src/audio/transport';
-import { addClip, engineId, followTrack, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
+import { engineId, followTrack, makeClip, putClip, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
 import { makeModule } from '../../src/core/patch';
 import type { Patch } from '../../src/core/types';
 import { build as buildPreset, type M } from '../../src/presetKit';
@@ -25,7 +25,7 @@ describe('Transport', () => {
   /** A song at 60 bpm, so a beat is a second, with one clip of notes. */
   const song = (notes: Note[], more: Partial<Song> = {}) => {
     const s = { ...setTempo(songFromPatch(voicePatch()), 60), ...more };
-    return addClip(s, s.tracks[0].id, { start: 0, length: 8, notes });
+    return putClip(s, s.tracks[0].id, makeClip(0, 8, notes));
   };
   const load = (s: Song) => transport.setSong(s, songEnginePatch(s));
 
@@ -56,12 +56,34 @@ describe('Transport', () => {
     expect(log).toEqual(['+60@0.050 track', '-60@1.050', '+60@1.050 track', '-60@1.550', '+64@1.550 track', '-64@2.050']);
   });
 
+  it('stops by itself at the beat asked for, once everything up to it has played', () => {
+    load(song([note(60, 1, 5), note(62, 2, 1), note(64, 2.01, 1)]));
+    transport.play(0, 2);
+    run(2);
+    expect(transport.playing).toBe(true);
+    run(3);
+    expect(transport.playing).toBe(false);
+    expect(transport.position()).toBe(2);
+    expect(log).toEqual(['+60@1.050 track', '-60@2.050', 'off@2.075']);
+    // The next Play goes on as ever
+    transport.play();
+    run(6);
+    expect(transport.playing).toBe(true);
+  });
+
   it('ends held notes where the loop goes round, and plays it again', () => {
     load(song([note(60, 1, 5)], { loop: { start: 0, end: 2 } }));
     transport.play();
     run(4);
     expect(log).toEqual(['+60@1.050 track', '-60@2.050', '+60@3.050 track', '-60@4.050']);
     expect(transport.position()).toBeCloseTo(1.95);
+  });
+
+  it('plays on past a loop that is switched off', () => {
+    load(song([note(60, 3, 1)], { loop: { start: 0, end: 2, off: true } }));
+    transport.play();
+    run(4);
+    expect(log[0]).toBe('+60@3.050 track');
   });
 
   it('follows a change of tempo from where it is', () => {
@@ -245,7 +267,7 @@ describe('sequencers in a song', () => {
 
   it('hear the track’s notes through TRACK IN', () => {
     const patch = build([['keys', 'keys'], ['trk', 'trackin'], ['env', 'adsr']], 'trk.gate>env.gate keys.gate>env.gate');
-    const { run, rises, transport, engine, id } = playing(patch, s => addClip(s, s.tracks[0].id, { start: 0, length: 4, notes: [note(60, 0.5, 0.25)] }));
+    const { run, rises, transport, engine, id } = playing(patch, s => putClip(s, s.tracks[0].id, makeClip(0, 4, [note(60, 0.5, 0.25)])));
     transport.play();
     run(1);
     expect(rises('trk', 'gate')).toEqual([0.55]);

@@ -1,6 +1,6 @@
 // Plays a song: keeps the playhead, and hands each track's notes to its instrument a little ahead of time
 // with their exact times. The engine runs it on the module clock, before the modules.
-import { trackOf, followsSong, type Clip, type Song } from '../core/song';
+import { activeLoop, followsSong, trackOf, type Clip, type Song } from '../core/song';
 import { notesStarting, songNoteTargets } from '../core/songPlayback';
 import { beatAt, nextSpans, spanAt, timeOf, type Cursor, type Span } from '../core/songTime';
 import type { Patch } from '../core/types';
@@ -20,6 +20,9 @@ export interface TransportHost {
   receiver(id: string): NoteReceiver | undefined;
 }
 
+/** How long stretches already played are remembered, in seconds, for telling where a note heard a moment ago was. */
+const MEMORY = 1;
+
 /** A track as the transport plays it. targets: the engine ids of the modules that play its notes. */
 interface Part { id: string; clips: readonly Clip[]; targets: readonly string[] }
 /** A note that has been started and not yet ended. end: in beats. */
@@ -30,12 +33,16 @@ export class Transport implements SongClock {
   /** Where scheduling goes on from; time is −1 until it is known (see begin). */
   private cursor: Cursor = { beat: 0, time: -1, jump: true };
   private on = false;
+  private begins?: number;
+  /** The beat to stop at by itself, if any. */
+  private ending?: number;
+  private counting = 0;
   private due: readonly Span[] = [];
   private count = 0;
   /** The latest stretches scheduled, for finding the playhead. */
   private recent: Span[] = [];
   private parts: readonly Part[] = [];
-  private loop: Song['loop'];
+  private range: Song['loop'];
   private tempo = 120;
   private bar = 4;
   private following: ReadonlySet<string> = new Set();
@@ -51,6 +58,14 @@ export class Transport implements SongClock {
   get spans() { return this.due; }
   get serial() { return this.count; }
   get beatsPerBar() { return this.bar; }
+  /** The stretch that loops now, if any. */
+  get loop() { return this.range; }
+  /** When the song last started, on the audio clock; undefined until that is known. */
+  get startsAt() { return this.begins; }
+  /** How many beats were counted in before that. */
+  get countIn() { return this.counting; }
+  /** The beat up to which notes have been handed out, a little ahead of the playhead. */
+  get scheduled() { return this.cursor.beat; }
 
   /** Calls cb when playing starts or stops, the playhead is moved, or the song changes. Returns a function that stops listening. */
   readonly subscribe = (cb: () => void) => {
@@ -65,16 +80,19 @@ export class Transport implements SongClock {
     this.parts = s.tracks.map(t => ({ id: t.id, clips: t.clips, targets: targets.get(t.id) ?? [] }));
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);
-    this.loop = s.loop;
+    this.range = activeLoop(s);
     this.tempo = s.bpm;
     this.bar = s.beatsPerBar;
     this.tell();
   }
 
-  /** Plays on from the playhead. */
-  play() {
+  /** Plays on from the playhead, after a count-in of some beats. until: the beat to stop at by itself. */
+  play(countIn = 0, until?: number) {
     if (this.on) return;
     this.on = true;
+    this.ending = until;
+    this.begins = undefined;
+    this.counting = countIn;
     this.held.clear();
     this.cursor = { beat: this.cursor.beat, time: -1, jump: true };
     this.recent = [];
@@ -104,8 +122,20 @@ export class Transport implements SongClock {
     this.tell();
   }
 
-  position() {
-    return (this.on ? beatAt(this.recent, this.host.now()) : undefined) ?? this.cursor.beat;
+  position() { return this.beatOf(this.host.now()); }
+
+  /** The beat that plays at audio time t, which may lie a little back. Before the song starts, the one it starts on. */
+  beatOf(t: number) { return (this.on ? beatAt(this.recent, t) : undefined) ?? this.cursor.beat; }
+
+  /** How many beats of the count-in are left, or 0. */
+  countdown() {
+    if (!this.on || !this.counting) return 0;
+    return this.begins === undefined ? this.counting : Math.min(this.counting, Math.max(0, Math.ceil((this.begins - this.host.now()) * this.tempo / 60)));
+  }
+
+  /** The modules that play a track's notes. */
+  receivers(trackId: string): NoteReceiver[] {
+    return (this.parts.find(p => p.id === trackId)?.targets ?? []).flatMap(id => this.host.receiver(id) ?? []);
   }
 
   follows(id: string) { return this.following.has(trackOf(id) ?? ''); }
@@ -116,15 +146,32 @@ export class Transport implements SongClock {
   advance(now: number) {
     if (!this.on) return;
     let { cursor } = this;
-    if (cursor.time < 0) cursor = { ...cursor, time: now + LEAD };
+    const { ending } = this;
+    if (ending !== undefined && cursor.beat >= ending) {
+      // Everything up to the end is scheduled: wait for it to have played
+      this.due = [];
+      this.count++;
+      if (now >= cursor.time) this.stop();
+      return;
+    }
+    if (cursor.time < 0) {
+      cursor = { ...cursor, time: now + LEAD + this.counting * 60 / this.tempo };
+      this.begins = cursor.time;
+    }
     // After a hold-up, such as a tab in the background, the song goes on from where it was
     else if (cursor.time < now) cursor = { ...cursor, time: now + 0.01 };
-    const next = nextSpans(cursor, now + LOOKAHEAD, this.tempo, this.loop);
+    const next = nextSpans(cursor, now + LOOKAHEAD, this.tempo, this.range);
+    const last = next.spans[next.spans.length - 1];
+    if (ending !== undefined && last && last.from < ending && last.to >= ending) {
+      last.to = ending; // exactly, so that nothing on that beat starts
+      next.cursor = { beat: ending, time: timeOf(last, ending), jump: false };
+    }
     this.cursor = next.cursor;
     this.due = next.spans;
     this.count++;
-    this.recent = [...this.recent.slice(spanAt(this.recent, now)), ...next.spans];
+    this.recent = [...this.recent.slice(spanAt(this.recent, now - MEMORY)), ...next.spans];
     for (const s of next.spans) this.playSpan(s);
+    if (ending !== undefined && next.cursor.beat >= ending) this.endNotes(() => true, () => next.cursor.time);
   }
 
   /** To be called before the audio context is replaced: the song goes on from the same place on the new one. */
@@ -133,6 +180,8 @@ export class Transport implements SongClock {
     this.sounding = []; // the modules holding them go too
     this.due = [];
     this.recent = [];
+    this.begins = undefined;
+    this.counting = 0;
     this.cursor = { beat, time: -1, jump: true };
   }
 

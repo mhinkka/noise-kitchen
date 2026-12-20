@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
 import { CABLE_COLORS } from '../core/cableColors';
+import { DEFAULT_ROLL_ZOOM, DEFAULT_ZOOM, SNAPS, ZOOMS, type Snap } from '../core/timeline';
 
 /** What fills the window: the tracks, the shown track's instrument, or both with a divider between. */
 export type View = 'tracks' | 'split' | 'instrument';
@@ -37,6 +38,17 @@ export interface Settings {
   singleView: Exclude<View, 'split'>;
   /** The tracks' share of the height while both views show. */
   splitAt: number;
+  /** The timeline's zoom, in pixels per beat: one of ZOOMS. */
+  timelineZoom: number;
+  /** What the timeline's clips snap to. */
+  timelineSnap: Snap;
+  /** The piano roll's zoom, likewise, and what its notes snap to. */
+  rollZoom: number;
+  rollSnap: Snap;
+  /** The grid the starts of recorded notes are moved to; 'off' keeps them as played. */
+  recordSnap: Snap;
+  /** Whether a recording is counted in for a bar and clicked along with. */
+  metronome: boolean;
 }
 
 export const UI_RATES: { id: UiRate; label: string }[] = [
@@ -65,7 +77,7 @@ const KEY = 'modsynth.settings.v1';
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', splitAt: 0.3 };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', recordSnap: 'off', metronome: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -79,8 +91,11 @@ function load(): Settings {
     if (s.singleView !== 'tracks') s.singleView = 'instrument';
     const at = Number(s.splitAt);
     s.splitAt = Number.isFinite(at) ? Math.min(SPLIT.max, Math.max(SPLIT.min, at)) : d.splitAt;
+    if (!ZOOMS.some(z => z === s.timelineZoom)) s.timelineZoom = d.timelineZoom;
+    if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
+    for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome;
     return s;
   } catch { return d; }
 }

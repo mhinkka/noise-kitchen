@@ -177,3 +177,48 @@ descriptions would do nothing.
   sequencer would start by itself.
 - Count steps one by one while the song plays. Work the step out from the beat, so that starting in the middle and
   looping land on the right one.
+
+## 15. A drag on the timeline changes the song only when dropped
+
+**Decision.** While clips, tracks or the loop are dragged, the Tracks view draws the song with the change (`useDraft`
+in `ui/tracks/songEdits.ts`), but the song itself is changed once, on the drop.
+
+**Why.** Every change of the song goes to `engine.syncSong`, which compares the whole engine patch. Doing that at every
+move of the pointer is wasted work, and the song would play clips at places they only pass. A drag is also one undo
+step this way, and Esc leaves nothing to undo.
+
+**Don't.**
+- Use `begin` + `set` for these drags, as knobs do: a knob must be heard while it turns, a clip need not.
+- Make ids inside a draft's function: it runs again at every render. Make the copies when the drag starts.
+
+## 16. Recording listens to the modules, and hands notes on late
+
+**Decision.** The modules that play notes report what is played live on them (`AudioHost.notePlayed`), and the recorder
+keeps what comes from the armed track. A finished note is written into the song only when the song has passed its
+(quantized) start.
+
+**Why.** Notes reach an instrument in many ways: the computer keyboard, the screen, MIDI through KEYS or through MIDI-CV
+with its own channel, or the piano roll's keys. Listening at the module records exactly what was heard, however it was
+played. And a note quantized to a later beat, or to the start of the loop, would otherwise be played by the track right
+after the player played it.
+
+**Don't.**
+- Record in the panels: each would need the same code, and the sustain pedal is known only to the module.
+- Report notes of the sources `track` and `preview`: the song would record itself.
+- Take out the check for the same pitch within a few milliseconds: KEYS and MIDI-CV on one rack both hear one MIDI key.
+- Measure a note's length in beats of the song: it is wrong when the loop goes round while the note is held.
+
+## 17. A song that is opened gets new track ids, and an export plays it on an engine of its own
+
+**Decision.** `freshSong` gives the tracks and clips of every song opened new ids. Export audio renders with a second
+engine, whose transport is told where to stop (`play(0, until)`), and takes the start-up time and the limiter's delay off
+the beginning of the file.
+
+**Why.** The engine knows a module by its track and its id, and keeps the sound of one that stays. Opening an older copy
+of the song being worked on would otherwise leave echoes, envelopes and sequencers as they were. In an export, the first
+beat must be the first sample: a loop with 6 ms of silence before it does not repeat cleanly.
+
+**Don't.**
+- Open a song with `set` and the ids it was saved with.
+- End an export by only cutting the file: a note or step on the last beat would begin, and its start would be heard.
+- Let the song loop while it is rendered. `cutSong` takes the loop away, as the part was chosen already.

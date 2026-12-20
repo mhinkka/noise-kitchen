@@ -1,5 +1,5 @@
-// The toolbar's two dropdowns, both built on DropMenu: the Instrument menu (quick actions, then the
-// instruments saved in this browser, and the presets by module and by category) and the Add module menu.
+// The menus for choosing instruments and modules, built on DropMenu: the Instrument menu (quick actions, then the
+// instruments saved in this browser, and the presets by module and by category), the Add track menu and the Add module menu.
 import { useMemo } from 'react';
 import { groupColor, groupTypes, MODULE_GROUPS, SUB_GROUP } from '../core/moduleGroups';
 import { searchModules } from '../core/moduleSearch';
@@ -65,16 +65,14 @@ export function instrumentTip(name: string, patch: Patch, desc?: string): TipSou
   return { title: desc ?? patch.desc, tipTitle: name, modules: moduleSummary(patch), holdTip: true, markdown: true };
 }
 
+/** Takes a chosen instrument and its name. info: an example instrument's description and category, kept beside it. */
+export type LoadInstrument = (p: Patch, name: string, info?: { desc?: string; category?: Category }) => void;
+
 /**
- * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
- * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
+ * Menu entries for choosing an instrument, shared by the Instrument menu and the Add track menu. onLoad gets the
+ * one chosen; current: the name of the one to mark.
  */
-export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
-  /** The rack's instrument, whose name, description and modules the menu button's tooltip shows. */
-  name: string; patch: Patch;
-  onLoad(p: Patch, name: string, info?: { desc?: string; category?: Category }): void;
-  onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
-}) {
+function instrumentChoices(onLoad: LoadInstrument, current?: string) {
   /**
    * An instrument's entry; its tooltip is its description (Markdown), if any, and the modules it uses (on a touch
    * screen, a long press opens it). info: an
@@ -82,11 +80,9 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
    * prefix keeps the keys of your own apart from example instruments of the same name.
    */
   const inst = (n: string, p: Patch, info?: { desc: string; category: Category }, prefix = ''): MenuItem => ({
-    key: prefix + n, label: n, ...instrumentTip(n, p, info?.desc), cur: n === name,
+    key: prefix + n, label: n, ...instrumentTip(n, p, info?.desc), cur: n === current,
     onSelect: () => onLoad(p, n, info),
   });
-  // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
-  const ownTip = useMemo(() => instrumentTip(name, patch), [name, patch]);
   const preset = (p: Preset) => inst(p.name, p.patch, p);
   const mine = (s: Saved) => inst(s.name, s.patch, undefined, 'my:');
   /** Example instruments, then (under their own heading) yours, each list by name; either may be empty. */
@@ -96,10 +92,56 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
   ];
   /** The instruments in category c, read with cat. */
   const inCat = <T,>(list: T[], cat: (x: T) => string | undefined, c: string) => list.filter(x => { const k = cat(x); return !!k && sameCategory(k, c); });
-  const entries = (): MenuEntry[] => {
-    const counts = inRack(), lib = readLibrary();
+  /** The sub-menu of the instruments saved in this browser. */
+  const saved = (lib: Saved[]): MenuEntry => ({
+    kind: 'sub', key: SAVED, label: SAVED, sep: true, empty: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
+    items: byName(lib).map(mine),
+  });
+  /** The sub-menu of all instruments by category. */
+  const byCategory = (lib: Saved[]): MenuEntry => {
     /** Every category with its instruments: built-in, your own, and any that saved instruments carry. */
     const cats = categoryOrder([...allCategories(), ...lib.flatMap(s => s.patch.category ? [s.patch.category] : [])]);
+    return {
+      kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments, and your own, by their musical role. Give your own a category in Instrument properties.',
+      // Alphabetical, except that Getting started comes first; searched by instrument name
+      items: cats.map((c): MenuEntry => ({
+        kind: 'sub', key: c, label: c, empty: 'No instrument in this category yet. Choose it in Instrument properties.',
+        items: both(inCat(PRESETS, p => p.category, c), inCat(lib, s => s.patch.category, c), 'cat:' + c),
+      })),
+      search: {
+        placeholder: 'Search instruments by name',
+        empty: 'No instrument has that in its name.',
+        // Matching instruments, under the heading of their category; example ones before yours in each
+        find: q => {
+          const has = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
+          return cats.flatMap((c): MenuEntry[] => {
+            const found = [...byName(inCat(PRESETS, p => p.category, c).filter(p => has(p.name))).map(preset),
+              ...byName(inCat(lib, s => s.patch.category, c).filter(s => has(s.name))).map(mine)]
+              .map(e => ({ ...e, key: `q:${c}:${e.key}` }));
+            return found.length ? [{ kind: 'head', key: 'qh:' + c, label: c }, ...found] : [];
+          });
+        },
+      },
+    };
+  };
+  return { both, saved, byCategory };
+}
+
+/**
+ * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
+ * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
+ */
+export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
+  /** The rack's instrument, whose name, description and modules the menu button's tooltip shows. */
+  name: string; patch: Patch;
+  onLoad: LoadInstrument;
+  onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
+}) {
+  const { both, saved, byCategory } = instrumentChoices(onLoad, name);
+  // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
+  const ownTip = useMemo(() => instrumentTip(name, patch), [name, patch]);
+  const entries = (): MenuEntry[] => {
+    const counts = inRack(), lib = readLibrary();
     /** A module's entry in Instruments by Module: a sub-menu of the instruments, example and yours, that use it. */
     const byModule = (t: ModType): MenuEntry => {
       const d = getDef(t), n = counts.get(t) ?? 0, uses = (p: Patch) => p.modules.some(m => m.type === t);
@@ -114,44 +156,34 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
       { key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: () => onAction('manage') },
       { key: 'new', label: 'New empty rack', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
-      {
-        kind: 'sub', key: SAVED, label: SAVED, sep: true, empty: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
-        items: byName(lib).map(mine),
-      },
+      saved(lib),
       {
         kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments, and your own, that use a given module',
         // Family by family under headings, as in the Add module menu, and searched the same way
         items: withHeadings(allTypes(), byModule),
         search: moduleSearch(() => byModule),
       },
-      {
-        kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments, and your own, by their musical role. Give your own a category in Instrument properties.',
-        // Alphabetical, except that Getting started comes first; searched by instrument name
-        items: cats.map((c): MenuEntry => ({
-          kind: 'sub', key: c, label: c, empty: 'No instrument in this category yet. Choose it in Instrument properties.',
-          items: both(inCat(PRESETS, p => p.category, c), inCat(lib, s => s.patch.category, c), 'cat:' + c),
-        })),
-        search: {
-          placeholder: 'Search instruments by name',
-          empty: 'No instrument has that in its name.',
-          // Matching instruments, under the heading of their category; example ones before yours in each
-          find: q => {
-            const has = (n: string) => n.toLowerCase().includes(q.trim().toLowerCase());
-            return cats.flatMap((c): MenuEntry[] => {
-              const found = [...byName(inCat(PRESETS, p => p.category, c).filter(p => has(p.name))).map(preset),
-                ...byName(inCat(lib, s => s.patch.category, c).filter(s => has(s.name))).map(mine)]
-                .map(e => ({ ...e, key: `q:${c}:${e.key}` }));
-              return found.length ? [{ kind: 'head', key: 'qh:' + c, label: c }, ...found] : [];
-            });
-          },
-        },
-      },
+      byCategory(lib),
     ];
   };
   return (
     <DropMenu label="Instrument" buttonClass="inst" buttonTip={ownTip}
       button={<span className="inst-name">{name}</span>} entries={entries} />
   );
+}
+
+/** The Add track button and menu: a track starts with an empty rack, or a copy of an instrument. */
+export function AddTrackMenu({ onAdd }: { onAdd: LoadInstrument }) {
+  const { saved, byCategory } = instrumentChoices(onAdd);
+  const entries = (): MenuEntry[] => {
+    const lib = readLibrary();
+    return [
+      { key: 'new', label: 'Empty rack', sep: true, onSelect: () => onAdd({ modules: [], cables: [] }, '') },
+      byCategory(lib),
+      { ...saved(lib), sep: false } as MenuEntry,
+    ];
+  };
+  return <DropMenu label="Add track" title="Add a track with an instrument of its own" button="+ Add track" entries={entries} />;
 }
 
 /**

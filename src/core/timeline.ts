@@ -1,0 +1,103 @@
+// The rules of the timeline, apart from how it is drawn: its zoom levels and grid, how long it is, and where
+// clips end up when they are moved, resized or copied. Places are in beats. ui/tracks/ draws it.
+import { clamp } from './params';
+import { uid } from './patch';
+import { MIN_LENGTH, songEnd, type Clip, type Song } from './song';
+
+/** The zoom levels, in pixels per beat. Whole numbers, so grid lines stay sharp. */
+export const ZOOMS = [2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128] as const;
+/** The zoom a timeline starts at, and a piano roll. */
+export const DEFAULT_ZOOM = 16, DEFAULT_ROLL_ZOOM = 64;
+
+/** The zoom level dir steps further in (1) or out (−1) than `zoom`, or the last one there is. */
+export function zoomStep(zoom: number, dir: 1 | -1): number {
+  return (dir > 0 ? ZOOMS.find(z => z > zoom) : [...ZOOMS].reverse().find(z => z < zoom)) ?? zoom;
+}
+
+/** What clips snap to. */
+export type Snap = 'bar' | 'beat' | 'half' | 'quarter' | 'off';
+/** The grids to choose from. */
+export const SNAPS: { id: Snap; label: string }[] = [
+  { id: 'bar', label: 'Bar' }, { id: 'beat', label: 'Beat' }, { id: 'half', label: '1/2 beat' }, { id: 'quarter', label: '1/4 beat' }, { id: 'off', label: 'Off' },
+];
+
+/** The size of a grid in beats; 0 for none. */
+export const gridOf = (snap: Snap, beatsPerBar: number) => ({ bar: beatsPerBar, beat: 1, half: 0.5, quarter: 0.25, off: 0 })[snap];
+
+/** The line of the grid nearest to a beat, or the beat itself without a grid. Never before the start of the song. */
+export const snapTo = (beat: number, grid: number) => Math.max(0, grid > 0 ? Math.round(beat / grid) * grid : beat);
+/** The start of the grid step a beat is in, or the beat itself without a grid. */
+export const snapDown = (beat: number, grid: number) => Math.max(0, grid > 0 ? Math.floor(beat / grid + 1e-6) * grid : beat);
+
+/** Free bars shown after the end of the song, and the fewest bars shown at all. */
+const ROOM_AFTER = 8, MIN_BARS = 32;
+
+/** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. */
+export function timelineBeats(s: Song, fill = 0): number {
+  const bars = Math.ceil(Math.max(songEnd(s), s.loop?.end ?? 0) / s.beatsPerBar) + ROOM_AFTER;
+  return Math.max(Math.max(bars, MIN_BARS) * s.beatsPerBar, Math.ceil(fill));
+}
+
+/** Every how many bars the ruler shows a number, so that the numbers are at least `room` pixels apart. */
+export function barStep(barWidth: number, room = 36): number {
+  let step = 1;
+  while (step * barWidth < room) step *= 2;
+  return step;
+}
+
+/** A clip and the track it is on. */
+export interface PlacedClip { trackId: string; clip: Clip }
+
+/** The song's clips with these ids, and their tracks, from the top track down. */
+export const placedClips = (s: Song, ids: readonly string[]): PlacedClip[] =>
+  s.tracks.flatMap(t => t.clips.filter(c => ids.includes(c.id)).map(clip => ({ trackId: t.id, clip })));
+
+/**
+ * Clips moved together, by a number of beats and of tracks down the list (trackIds, in order). They keep their places
+ * relative to each other: the move stops where one of them meets the start of the song or the first or last track.
+ */
+export function shiftClips(placed: readonly PlacedClip[], beats: number, rows: number, trackIds: readonly string[]): PlacedClip[] {
+  if (!placed.length) return [];
+  const at = placed.map(p => trackIds.indexOf(p.trackId));
+  const by = Math.max(beats, -Math.min(...placed.map(p => p.clip.start)));
+  const down = clamp(rows, -Math.min(...at), trackIds.length - 1 - Math.max(...at));
+  return placed.map((p, i) => ({ trackId: trackIds[at[i] + down], clip: { ...p.clip, start: p.clip.start + by } }));
+}
+
+/** Copies of clips, in the same places, with ids of their own. */
+export const copyClips = (placed: readonly PlacedClip[]): PlacedClip[] =>
+  placed.map(p => ({ ...p, clip: { ...p.clip, id: uid('clip') } }));
+
+/** The stretch of the song clips take up together, or undefined for none. */
+export const spanOf = (placed: readonly PlacedClip[]): { start: number; end: number } | undefined =>
+  (placed.length ? {
+    start: Math.min(...placed.map(p => p.clip.start)),
+    end: Math.max(...placed.map(p => p.clip.start + p.clip.length)),
+  } : undefined);
+
+/** Copies of clips placed right after them, as a group, so that duplicating again and again repeats it. */
+export function duplicateClips(placed: readonly PlacedClip[]): PlacedClip[] {
+  const span = spanOf(placed);
+  return span ? copyClips(placed).map(p => ({ ...p, clip: { ...p.clip, start: p.clip.start + span.end - span.start } })) : [];
+}
+
+/** Rounds away the crumbs that moving note starts back and forth leaves. */
+const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
+
+/**
+ * A clip with its start or end moved to a beat, at least `min` beats from its other end. Its notes stay where they are in
+ * the song, and those it no longer covers are kept for when it is made longer again. In a repeating clip, the
+ * repeats stay where they are too.
+ */
+export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = MIN_LENGTH): Clip {
+  if (edge === 'end') return { ...c, length: Math.max(min, beat - c.start) };
+  const end = c.start + c.length, start = clamp(beat, 0, Math.max(0, end - min)), by = start - c.start, { loop } = c;
+  if (!by) return c;
+  const notes = c.notes.map(n => {
+    if (!loop) return { ...n, start: tidy(n.start - by) };
+    if (n.start < 0 || n.start >= loop) return n; // never played, so it must not come round now
+    const at = tidy((((n.start - by) % loop) + loop) % loop);
+    return { ...n, start: at >= loop ? 0 : at };
+  });
+  return { ...c, start, length: end - start, notes };
+}

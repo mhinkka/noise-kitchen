@@ -2,6 +2,8 @@
 // to start sequencers and clocks that are switched off. (Its file format is shared with the AUDIO
 // module's Rec button, in audio/recordSettings.ts.)
 
+import type { SongPart } from '../core/songShare';
+
 /** Longest export, in seconds. */
 export const MAX_SECONDS = 600;
 
@@ -30,4 +32,40 @@ export function loadExportSettings(): ExportSettings {
 /** Keeps the choices in this browser. */
 export function saveExportSettings(s: ExportSettings) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
+}
+
+// ---- For songs ------------------------------------------------------------------------------------
+
+/** Most bars, and the longest ring-out in seconds, of an exported song. */
+export const MAX_BARS = 999, MAX_TAIL = 60;
+
+/** The choices of the dialog that exports a song. */
+export interface SongExportSettings {
+  part: SongPart;
+  /** How many bars, when part is 'bars'. 0 while the field is empty. */
+  bars: number;
+  /** How long the file goes on after the last note, in seconds. */
+  tail: number;
+}
+
+const SONG_KEY = 'modsynth.songExport.v1';
+const SONG_DEFAULTS: SongExportSettings = { part: 'song', bars: 8, tail: 2 };
+const PARTS: readonly unknown[] = ['song', 'loop', 'bars'] satisfies SongPart[];
+
+/** The saved choices, with defaults for anything missing or invalid. */
+export function loadSongExport(): SongExportSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SONG_KEY) ?? '{}') ?? {};
+    const within = (x: unknown, a: number, b: number, def: number) => (typeof x === 'number' && x >= a && x <= b ? x : def);
+    return {
+      part: PARTS.includes(raw.part) ? raw.part : SONG_DEFAULTS.part,
+      bars: Math.round(within(raw.bars, 1, MAX_BARS, SONG_DEFAULTS.bars)),
+      tail: within(raw.tail, 0, MAX_TAIL, SONG_DEFAULTS.tail),
+    };
+  } catch { return { ...SONG_DEFAULTS }; }
+}
+
+/** Keeps the choices in this browser. */
+export function saveSongExport(s: SongExportSettings) {
+  try { localStorage.setItem(SONG_KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
 }

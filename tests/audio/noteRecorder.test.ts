@@ -1,0 +1,211 @@
+// Recording: where played notes end up in the song, the count-in and the metronome, and that only what is
+// played live on the armed track counts.
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { installFakeAudio, type FakeContext } from './fakeAudio';
+import { voicePatch } from '../fixtures';
+import type { Engine as EngineType } from '../../src/audio/Engine';
+import { NoteRecorder, type Recorded } from '../../src/audio/noteRecorder';
+import { TrackPlayer } from '../../src/audio/trackPlayer';
+import { Transport } from '../../src/audio/transport';
+import { setTempo, songEnginePatch, songFromPatch, type Song } from '../../src/core/song';
+
+/** A song at 60 bpm, so a beat is a second. */
+const song = (more: Partial<Song> = {}): Song => ({ ...setTempo(songFromPatch(voicePatch()), 60), ...more });
+
+describe('NoteRecorder', () => {
+  let now: number, delay: number, out: Recorded[];
+  let transport: Transport, recorder: NoteRecorder, track: string;
+  const run = (t: number) => { for (; now < t - 1e-9; now += 0.025) { transport.advance(now); recorder.advance(); } };
+  /** Plays a key on the armed track from time a to b, with the clock running. */
+  const press = (pitch: number, a: number, b: number) => {
+    run(a); recorder.played(`${track}|keys`, pitch, 0.5, a);
+    run(b); recorder.played(`${track}|keys`, pitch, 0, b);
+    run(b + 0.05); // notes are handed on by the clock
+  };
+  /** The notes so far, as pitch@start+length. */
+  const notes = () => out.flatMap(r => r.notes.map(n => `${n.pitch}@${n.start.toFixed(2)}+${n.length.toFixed(2)}`));
+  const load = (s: Song) => { track = s.tracks[0].id; transport.setSong(s, songEnginePatch(s)); recorder.arm(track); };
+  const start = (countIn = 0) => { recorder.start(); transport.play(countIn); };
+
+  beforeEach(() => {
+    now = 0; delay = 0; out = [];
+    transport = new Transport({ now: () => now, receiver: () => undefined });
+    recorder = new NoteRecorder({ now: () => now, delay: () => delay }, transport);
+    recorder.onNotes(r => void out.push(r));
+    load(song());
+  });
+
+  it('places notes in beats of the song, the first of which comes a moment after Play', () => {
+    start();
+    press(60, 1.05, 1.55);
+    expect(notes()).toEqual(['60@1.00+0.50']);
+    expect(out[0]).toMatchObject({ trackId: track, take: 1 });
+    expect(out[0].notes[0].vel).toBe(0.5);
+  });
+
+  it('makes up for the delay of the speakers', () => {
+    delay = 0.1;
+    start();
+    press(60, 1.15, 1.65);
+    expect(notes()).toEqual(['60@1.00+0.50']);
+  });
+
+  it('records only the armed track, and only while recording', () => {
+    transport.play();
+    press(60, 1.05, 1.5);
+    recorder.start();
+    recorder.played('other|keys', 62, 0.5, 1.5);
+    recorder.played('other|keys', 62, 0, 1.6);
+    run(1.7);
+    expect(notes()).toEqual([]);
+    press(64, 2.05, 2.55);
+    expect(notes()).toEqual(['64@2.00+0.50']);
+  });
+
+  it('takes one key heard by two modules as one note', () => {
+    start();
+    run(1);
+    for (const id of ['keys', 'midi']) recorder.played(`${track}|${id}`, 60, 0.5, 1.05);
+    run(1.5);
+    for (const id of ['keys', 'midi']) recorder.played(`${track}|${id}`, 60, 0, 1.55);
+    run(1.6);
+    expect(notes()).toEqual(['60@1.00+0.50']);
+  });
+
+  it('leaves out the count-in, but not a note played just ahead of the first beat', () => {
+    start(4);
+    run(0.1);
+    expect(transport.countdown()).toBe(4);
+    press(60, 1, 1.5);
+    press(62, 3.9, 4.55);
+    expect(notes()).toEqual(['62@0.00+0.50']);
+    expect([transport.countdown(), transport.position()]).toEqual([0, expect.closeTo(0.55, 1)]);
+  });
+
+  it('ends a note where the loop goes round, and goes on recording in the next round', () => {
+    load(song({ loop: { start: 0, end: 2 } }));
+    start();
+    press(60, 1.55, 2.55);
+    press(62, 3.05, 3.55);
+    expect(notes()).toEqual(['60@1.50+0.50', '62@1.00+0.50']);
+  });
+
+  it('hands on a note moved later by the grid only once the song has passed it, so that it is not heard twice', () => {
+    recorder.setGrid(1);
+    start();
+    press(60, 1.6, 1.65); // beat 1.55 → 2
+    expect(notes()).toEqual([]);
+    run(2.1);
+    expect(notes()).toEqual(['60@2.00+0.06']);
+  });
+
+  it('takes a note just ahead of the end of the loop to its start, after the loop has gone round', () => {
+    load(song({ loop: { start: 0, end: 4 } }));
+    recorder.setGrid(1);
+    start();
+    press(60, 3.8, 3.85);
+    expect(notes()).toEqual([]);
+    run(4.5);
+    expect(notes()).toEqual(['60@0.00+0.06']);
+  });
+
+  it('ends with the song, with the notes still held, and tells its listeners', () => {
+    const said: boolean[] = [];
+    recorder.subscribe(() => void said.push(recorder.state().recording));
+    start();
+    run(1);
+    recorder.played(`${track}|keys`, 60, 0.5, 1.05);
+    run(2.05);
+    transport.stop();
+    expect(notes()).toEqual(['60@1.00+1.00']);
+    expect(said).toEqual([true, false]);
+  });
+
+  it('ends when another track is armed, and counts the next recording as another take', () => {
+    start();
+    press(60, 1.05, 1.5);
+    recorder.arm('other');
+    expect(recorder.state()).toEqual({ armed: 'other', recording: false });
+    recorder.arm(track);
+    recorder.start();
+    press(62, 2.05, 2.5);
+    expect(out.map(r => r.take)).toEqual([1, 2]);
+  });
+
+  it('does not start without an armed track', () => {
+    recorder.arm(null);
+    recorder.start();
+    expect(recorder.state().recording).toBe(false);
+  });
+});
+
+describe('recording in the engine', () => {
+  let Engine: typeof EngineType, FakeCtx: typeof FakeContext;
+  beforeAll(async () => {
+    installFakeAudio();
+    ({ FakeContext: FakeCtx } = await import('./fakeAudio'));
+    ({ Engine } = await import('../../src/audio/Engine'));
+  });
+
+  /** An engine playing a song, with its clock at a time. */
+  const make = () => {
+    const engine = new Engine(), s = song(), track = s.tracks[0].id, ctx = FakeCtx.made[FakeCtx.made.length - 1];
+    engine.syncSong(s);
+    const out: string[] = [];
+    engine.recorder.onNotes(r => r.notes.forEach(n => out.push(`${n.pitch}@${n.start.toFixed(2)}`)));
+    engine.recorder.arm(track);
+    const run = (t: number) => { for (; ctx.currentTime < t - 1e-9; ctx.currentTime += 0.025) engine.tick(); };
+    return { engine, track, ctx, out, run };
+  };
+
+  it('records the notes played live on a module, not those of the track or the piano roll', () => {
+    const { engine, track, out, run } = make();
+    const live = new TrackPlayer(engine, 'live'), preview = new TrackPlayer(engine, 'preview');
+    engine.recorder.start();
+    engine.transport.play();
+    run(1.05);
+    live.on(track, 60, 0.8);
+    preview.on(track, 64, 0.8);
+    run(1.5);
+    live.allOff();
+    preview.allOff();
+    run(1.6);
+    expect(out).toEqual(['60@1.00']);
+  });
+
+  it('holds a recorded note for as long as the sustain pedal does', () => {
+    const { engine, track, run } = make();
+    const lengths: number[] = [];
+    engine.recorder.onNotes(r => r.notes.forEach(n => lengths.push(+n.length.toFixed(1))));
+    const keys = engine.receivers(track)[0] as unknown as { noteOn(n: number): void; noteOff(n: number): void; sustain(on: boolean): void };
+    engine.recorder.start();
+    engine.transport.play();
+    run(1.05);
+    keys.noteOn(60);
+    keys.sustain(true);
+    run(1.3);
+    keys.noteOff(60);
+    run(3.05);
+    expect(lengths).toEqual([]);
+    keys.sustain(false);
+    run(3.1);
+    expect(lengths).toEqual([2]);
+  });
+
+  it('clicks for the count-in and every beat of a recording, and not for plain playing', () => {
+    const { engine, ctx, run } = make();
+    const clicks = () => ctx.nodes.filter(n => n.constructor.name === 'OscillatorNode' || n instanceof (globalThis as unknown as { OscillatorNode: new () => object }).OscillatorNode).length;
+    const before = clicks();
+    engine.transport.play();
+    run(2);
+    expect(clicks()).toBe(before);
+    engine.transport.stop();
+    run(2.1);
+    engine.recorder.start();
+    engine.transport.play(4);
+    run(2.2);
+    expect(clicks()).toBe(before + 4);
+    run(8.2); // the count-in ends at about 6.15, so two beats and a little more have been scheduled
+    expect(clicks()).toBe(before + 7);
+  });
+});

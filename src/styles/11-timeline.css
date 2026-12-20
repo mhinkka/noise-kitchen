@@ -1,0 +1,92 @@
+/* The Tracks view: the heads of the tracks, the ruler, and the lanes with their clips. */
+.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:#161618}
+.tl-snap{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
+.tools .tl-snap select{padding:3px 4px;color:var(--ink)}
+.tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
+.tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
+
+.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:var(--ruler);flex:none;background:#1b1c1f;border-bottom:1px solid #000}
+.tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:#1b1c1f;border-right:1px solid #000}
+.narrow .tl-corner{display:none}
+.tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
+.tl-loops{position:relative;height:14px;flex:none;background:#131416;cursor:crosshair}
+.tl-loop{position:absolute;top:2px;bottom:2px;min-width:4px;border-radius:3px;background:#f2b134;cursor:grab}
+.tl-loop.off{background:#5c5d64}
+.tl-loop i{position:absolute;top:0;bottom:0;width:7px;border-radius:3px;background:#0005;cursor:ew-resize}
+.tl-loop i[data-part=start]{left:0}
+.tl-loop i[data-part=end]{right:0}
+.tl-bars{position:relative;flex:1;overflow:hidden;cursor:pointer;background:repeating-linear-gradient(90deg,#55575e 0 1px,#0000 1px var(--bar))}
+.tl-bars span{position:absolute;bottom:2px;padding-left:5px;color:var(--mute);font:600 13px/1 var(--cond);pointer-events:none}
+.tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid #0000;border-top-color:#7dff7a;border-bottom-width:0;pointer-events:none}
+.tl-head{position:absolute;left:0;top:var(--ruler);bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+
+.trk-list{list-style:none;margin:0;padding:0}
+.trk-row{display:flex;border-bottom:1px solid #000}
+.narrow .trk-row{flex-direction:column}
+.trk-head{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;width:var(--head);display:flex;flex-direction:column;gap:5px;padding:5px 6px 6px 5px;background:#1f2024;border-left:5px solid var(--trk);border-right:1px solid #000}
+.trk-row.shown .trk-head{background:#2c2d32}
+.trk-line{display:flex;align-items:center;gap:5px;min-width:0}
+.trk-head button{min-height:28px;padding:2px 8px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;cursor:pointer}
+.trk-head button:hover:not(:disabled){background:#34363c}
+.trk-head button:disabled{opacity:.35;cursor:default}
+.trk-head :is(.trk-grip,.trk-more){flex:none;min-width:24px;padding:0 4px;border-color:#0000;background:none;color:var(--mute)}
+.trk-head .trk-grip:not(:disabled){cursor:grab;touch-action:none}
+.trk-head .trk-name{flex:1 1 0;min-width:0;padding:2px 4px;border-color:#0000;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk-row.shown .trk-name{color:#ffd27a}
+.trk-row.is-off .trk-name{opacity:.5}
+.trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:6px;background:#111214}
+.trk-route{flex:0 1 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
+.trk-head .trk-noroute{color:#ffb35c}
+.trk-load{flex:none;color:#7dff7a;font-size:12px;font-variant-numeric:tabular-nums}
+.trk-load.warn{color:#ffd54a}
+.trk-load.high{color:#ff5a4a}
+/* Buttons with a light, as Cables in the toolbar; Mute and Solo light up in the colours they have on MIX-8 */
+.trk-head .trk-tog{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.trk-head .trk-tog.on{color:#ddd}
+.trk-tog .swled{background:#111;box-shadow:inset 0 0 0 1px #000}
+.trk-tog.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
+.trk-mute.on .swled{background:#ff5a4a;box-shadow:0 0 8px #ff5a4a}
+.trk-solo.on .swled{background:#ffd54a;box-shadow:0 0 8px #ffd54a}
+.trk-mix{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+/* With the whole width to itself, the head gives the sliders a line of their own */
+.narrow .trk-line:has(.trk-mix){flex-wrap:wrap}
+.narrow .trk-mix{flex:1 0 100%;flex-direction:row;gap:14px}
+.narrow .trk-slide{flex:1}
+.trk-slide{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:11px;line-height:13px}
+.trk-slide span{flex:none;width:20px}
+/* The knob is smaller than a row, so that those of Vol and Pan do not overlap; the browser's own are taller */
+.trk-slide{--knob:10px}
+.trk-slide input{flex:1;min-width:0;width:0;height:13px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+.trk-slide input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#5c5d64}
+.trk-slide input::-moz-range-track{height:4px;border-radius:2px;background:#5c5d64}
+.trk-slide input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--knob);height:var(--knob);margin-top:calc((4px - var(--knob))/2);border-radius:50%;background:var(--acc)}
+.trk-slide input::-moz-range-thumb{width:var(--knob);height:var(--knob);border:0;border-radius:50%;background:var(--acc)}
+
+.tl-lane{position:relative;flex:1;min-width:0;min-height:56px;overflow:clip;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  background:repeating-linear-gradient(90deg,#3a3b41 0 1px,#0000 1px var(--bar)),repeating-linear-gradient(90deg,#26272b 0 1px,#0000 1px var(--beat)),#17181a}
+.trk-row.shown .tl-lane{background-color:#1c1d20}
+.tl-hint{position:sticky;left:calc(var(--head) + 12px);z-index:0;display:inline-block;margin:26px 12px 0;color:var(--mute);font-size:13px;pointer-events:none}
+.narrow .tl-hint{left:12px}
+.tl-clip{position:absolute;top:3px;bottom:3px;box-sizing:border-box;min-width:3px;overflow:hidden;border:1px solid color-mix(in srgb,var(--trk) 70%,#000);border-radius:5px;background:color-mix(in srgb,var(--trk) 55%,#1a1b1e);cursor:grab}
+.tl-clip.sel{border-color:#fff;background:color-mix(in srgb,var(--trk) 80%,#1a1b1e);box-shadow:0 0 0 1px #fff;z-index:1}
+/* A finger on a selected clip moves it; anywhere else it scrolls */
+.tl-clip.sel{touch-action:none}
+.tl-clip.open::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:#ffd27a}
+.tl-clip:focus-visible{outline:2px solid #3d8bfd;outline-offset:1px}
+:is(.is-off,.is-mute) .tl-clip{opacity:.45}
+.tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:#fffd;pointer-events:none}
+.tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0000 0 calc(var(--round) - 1px),#fff8 calc(var(--round) - 1px) var(--round))}
+.tl-edge{position:absolute;top:0;bottom:0;width:min(7px,30%);cursor:ew-resize}
+.tl-edge-start{left:0}
+.tl-edge-end{right:0}
+.tl-clip:is(:hover,.sel) .tl-edge{background:#fff3}
+@media (pointer:coarse){
+  .trk-pane{--ruler:56px}
+  .tl-loops{height:24px}
+  .tl-edge{width:min(16px,30%)}
+  .trk-head button{min-height:38px}
+  .trk-slide{--knob:15px}
+  .trk-slide input{height:18px}
+  .narrow .trk-slide{--knob:20px}
+  .narrow .trk-slide input{height:32px}
+}

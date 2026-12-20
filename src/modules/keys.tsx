@@ -1,5 +1,6 @@
 // KEYS: monophonic keyboard controller (computer keys, mouse and MIDI).
 import { useEffect, useRef, useState } from 'react';
+import { KEYMAP, useComputerKeys } from '../ui/computerKeys';
 import { useLiveNotes } from '../ui/liveNotes';
 import { useMidiInput } from '../ui/midi';
 import type { AudioHost } from '../audio/AudioModule';
@@ -58,9 +59,6 @@ export class KeysAudio extends NoteModule {
     this.sendPolyGate('pg', v, false, t);
   }
 
-  /** The sustain pedal (MIDI controller 64). */
-  sustain(down: boolean) { this.voices.setSustain(down, this.ctx.currentTime); }
-
   private setPitch(i: number, n: number, t: number) {
     const v = (n - MIDI_C4) / 12, p = this.pitches[i].offset, glide = this.params.glide;
     p.cancelScheduledValues(t);
@@ -68,8 +66,7 @@ export class KeysAudio extends NoteModule {
   }
 }
 
-// Computer keys → semitones above the keyboard's base C
-const KEYMAP: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17 };
+/** The computer key of each semitone, as shown on the keys. */
 const KEYLABEL = Object.fromEntries(Object.entries(KEYMAP).map(([k, v]) => [v, k.toUpperCase()]));
 const WHITE = [0, 2, 4, 5, 7, 9, 11];
 const OCTAVES = 2;
@@ -84,39 +81,10 @@ function layout() {
 }
 const { whites: WHITES, blacks: BLACKS } = layout();
 
-/** Plays the computer keyboard: A–' and W–P play notes, Z / X shift the octave. */
-function useComputerKeys(base: number, on: (n: number) => void, off: (n: number) => void, shiftOctave: (d: number) => void) {
-  const latestRef = useLatest({ base, on, off, shiftOctave });
-  useEffect(() => {
-    const pressed = new Map<string, number>();
-    const kd = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || t?.closest?.('input,select,textarea,[contenteditable=true]')) return; // typing in a field or code editor
-      const k = e.key.toLowerCase();
-      if (k === 'z' || k === 'x') { latestRef.current.shiftOctave(k === 'z' ? -1 : 1); return; }
-      if (!(k in KEYMAP) || pressed.has(k)) return;
-      const n = latestRef.current.base + KEYMAP[k];
-      pressed.set(k, n);
-      latestRef.current.on(n);
-    };
-    const ku = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase(), n = pressed.get(k);
-      if (n === undefined) return;
-      pressed.delete(k);
-      latestRef.current.off(n);
-    };
-    const blur = () => { for (const n of pressed.values()) latestRef.current.off(n); pressed.clear(); };
-    addEventListener('keydown', kd);
-    addEventListener('keyup', ku);
-    addEventListener('blur', blur);
-    return () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', blur); };
-  }, [latestRef]);
-}
-
 function KeysPanel() {
   const { mod, spec, a } = usePanel();
   const audio = useAudio<KeysAudio>();
-  const player = useLiveNotes(audio);
+  const player = useLiveNotes(audio, ['keys', 'midi']);
   const [down, setDown] = useState<Set<number>>(new Set());
   const base = MIDI_C4 + mod.params.oct * 12;
   const ptr = useRef<number | null>(null);

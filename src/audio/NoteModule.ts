@@ -10,6 +10,10 @@ import { VoiceAllocator } from './voices';
  */
 export abstract class NoteModule extends AudioModule implements NoteReceiver {
   protected readonly voices: VoiceAllocator;
+  /** The pitches played live that still sound, and of those the ones only the sustain pedal holds. */
+  private readonly live = new Set<number>();
+  private readonly pedalled = new Set<number>();
+  private pedal = false;
 
   /** polyVoices: the number of voices when polyphonic; polyJacks: the outputs that carry them all on one cable. */
   constructor(host: AudioHost, id: string, params: Record<string, number>,
@@ -37,15 +41,43 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
 
   /** Starts MIDI note n with velocity 0–1, played live now unless told otherwise. Every new note retriggers a gate. */
   noteOn(n: number, vel = 0.8, t = this.ctx.currentTime, source: NoteSource = 'live') {
-    if (source === 'live') this.host.resume();
+    if (source === 'live') {
+      this.host.resume();
+      this.live.add(n);
+      this.pedalled.delete(n);
+      this.host.notePlayed(this.id, n, vel, t);
+    }
     this.voices.noteOn(n, vel, t, source);
   }
 
   /** Releases MIDI note n. */
-  noteOff(n: number, t = this.ctx.currentTime, source: NoteSource = 'live') { this.voices.noteOff(n, t, source); }
+  noteOff(n: number, t = this.ctx.currentTime, source: NoteSource = 'live') {
+    if (source === 'live' && this.live.has(n)) { if (this.pedal) this.pedalled.add(n); else this.ended(n, t); }
+    this.voices.noteOff(n, t, source);
+  }
+
+  /** The sustain pedal: while down, keys let go of keep sounding. */
+  sustain(down: boolean, t = this.ctx.currentTime) {
+    this.pedal = down;
+    if (!down) for (const n of [...this.pedalled]) this.ended(n, t);
+    this.voices.setSustain(down, t);
+  }
+
+  /** A live note is over: tells so, for a recording. */
+  private ended(n: number, t: number) {
+    this.live.delete(n);
+    this.pedalled.delete(n);
+    this.host.notePlayed(this.id, n, 0, t);
+  }
 
   /** Releases every note of one source. */
-  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') { this.voices.allOff(t, source); }
+  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') {
+    if (source === 'live') {
+      this.pedal = false;
+      for (const n of [...this.live]) this.ended(n, t);
+    }
+    this.voices.allOff(t, source);
+  }
 
   /** Lets go of everything played live, when the panel goes away. */
   release() { this.allOff(); }

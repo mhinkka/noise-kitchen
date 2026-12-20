@@ -2,7 +2,7 @@
 // other people or move them to another browser. Installing one adds its sub-patches to the Add module
 // menu under the library's name. Samples loaded into SAMPLERs inside are embedded, as in instrument files.
 import { sanitize } from './patch';
-import { flatten } from './subpatch';
+import { sampleIds } from './subpatch';
 import type { ModuleState, Patch } from './types';
 
 /** The format name written into library files, so other JSON is not taken for one. */
@@ -31,7 +31,7 @@ export interface SubLibrary {
 /** The ids of uploaded samples used anywhere inside the sub-patches; isBuiltin tells the app's own samples, which need no embedding. */
 export function samplesUsed(subs: LibrarySub[], isBuiltin: (id: string) => boolean): string[] {
   const all: Patch = { modules: subs.map(s => s.module), cables: [] };
-  return [...new Set(flatten(all).modules.map(m => m.sample).filter((id): id is string => !!id && !isBuiltin(id)))];
+  return sampleIds(all).filter(id => !isBuiltin(id));
 }
 
 /** The text of a library file. */

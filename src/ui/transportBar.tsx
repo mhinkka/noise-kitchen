@@ -1,26 +1,28 @@
-// The song's controls in the toolbar: back to the start, play and stop, the playhead's place, and the tempo.
+// The song's controls in the toolbar: back to the start, play and stop, record, loop, the playhead's place, and the tempo.
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
-import { MAX_BPM, MIN_BPM, setTempo, type Song } from '../core/song';
+import { MAX_BPM, MIN_BPM, setTempo, toggleLoop, type Song } from '../core/song';
 import { barBeat } from '../core/songTime';
 import { useRaf } from './hooks';
 import { setSettings } from './settings';
+import type { Recording } from './useRecording';
 
 /** What the bar needs to change the song (see History). */
-interface TempoEdits {
+interface SongEdits {
   /** Records an undo step and changes the song. */
   change(fn: (s: Song) => Song): void;
 }
 
 /** Keys pressed in these are theirs: a field, a control that Space operates, a dialog or a menu. */
-const SPACE_TAKEN = 'input,textarea,select,button,a,[contenteditable=true],[role=slider],[role=dialog],[role=separator],.modmenu';
+const SPACE_TAKEN = 'input,textarea,select,button,a,[contenteditable=true],[role=slider]:not(.tl-bars),[role=dialog],[role=separator],.modmenu';
 
 /** Whether the song is playing, as a hook. */
 const usePlaying = (engine: Engine) => useSyncExternalStore(engine.transport.subscribe, () => engine.transport.playing);
 
 /** The transport's buttons, position and tempo. Space plays and stops too. */
-export function TransportBar({ engine, bpm, edits }: { engine: Engine; bpm: number; edits: TempoEdits }) {
-  const { transport } = engine;
+export function TransportBar({ engine, song, edits, recording }: { engine: Engine; song: Song; edits: SongEdits; recording: Recording }) {
+  const { transport } = engine, { bpm } = song;
+  const looping = !!song.loop && !song.loop.off;
   const playing = usePlaying(engine);
   const place = useRef<HTMLSpanElement>(null);
 
@@ -45,7 +47,8 @@ export function TransportBar({ engine, bpm, edits }: { engine: Engine; bpm: numb
   // Written only when it changes, as it is read at every frame
   const shown = useRef('');
   useRaf(() => {
-    const text = barBeat(transport.position(), transport.beatsPerBar);
+    const left = transport.countdown(); // of the count-in before a recording
+    const text = left ? `−${left}` : barBeat(transport.position(), transport.beatsPerBar);
     if (text !== shown.current && place.current) place.current.textContent = shown.current = text;
   }, true);
 
@@ -57,6 +60,14 @@ export function TransportBar({ engine, bpm, edits }: { engine: Engine; bpm: numb
       <button className={playing ? 'on' : ''} aria-pressed={playing} aria-label={playing ? 'Stop the song' : 'Play the song'} onClick={toggle}
         title={playing ? 'Stop the song (Space). Sequencers that follow it stop too.' : 'Play the song (Space). Sequencers with Run on play in time with it.'}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d={playing ? 'M2 2h6v6H2z' : 'M2.5 1.2 8.8 5 2.5 8.8z'} /></svg>
+      </button>
+      <button className={'rec' + (recording.recording ? ' on' : '')} aria-pressed={recording.recording} aria-label={recording.recording ? 'Stop recording' : 'Record'} onClick={recording.toggle}
+        title={recording.recording ? 'Stop recording. The song plays on.' : 'Record what you play on the computer keyboard, the on-screen keys or MIDI as notes on the track shown'}>
+        <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="currentColor" /></svg>
+      </button>
+      <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop)}
+        title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
+        <svg viewBox="0 0 12 10" width="14" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 1.2 9.8 2.7 8 4.2M9.6 2.7H3.2a2 2 0 0 0-2 2v.4M4 8.8 2.2 7.3 4 5.8M2.4 7.3h6.4a2 2 0 0 0 2-2v-.4" /></svg>
       </button>
       <span className="tport-at" ref={place} title="Where the song is: bar and beat" />
       <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempo(s, v))} />

@@ -1,7 +1,7 @@
 // Playing a song as pure rules: beats to time, loops, the notes and steps in a stretch, and who plays the notes.
 import { describe, expect, it } from 'vitest';
 import { enginePatch } from '../../src/core/bypass';
-import { notesStarting, noteTargets, songNoteTargets } from '../../src/core/songPlayback';
+import { noteRoute, notesStarting, noteTargets, songNoteTargets } from '../../src/core/songPlayback';
 import { barBeat, beatAt, nextSpans, stepsIn, type Cursor } from '../../src/core/songTime';
 import { makeModule } from '../../src/core/patch';
 import { addTrack, songEnginePatch, songFromPatch, type Clip } from '../../src/core/song';
@@ -88,6 +88,30 @@ describe('notesStarting', () => {
   it('takes the first beat of a stretch and leaves its last', () => {
     expect(notesStarting([clip], 4, 5).map(n => n.pitch)).toEqual([60]);
     expect(notesStarting([clip], 5, 6).map(n => n.pitch)).toEqual([62]);
+  });
+});
+
+describe('repeating clips', () => {
+  const clip: Clip = {
+    id: 'c', kind: 'notes', start: 4, length: 5, loop: 2,
+    notes: [{ pitch: 60, start: 0, length: 1, vel: 1 }, { pitch: 62, start: 1.5, length: 4, vel: 1 }, { pitch: 64, start: 2, length: 1, vel: 1 }, { pitch: 65, start: -1, length: 1, vel: 1 }],
+  };
+  const all = [[60, 4, 5], [62, 5.5, 6], [60, 6, 7], [62, 7.5, 8], [60, 8, 9]];
+  const flat = (from: number, to: number) => notesStarting([clip], from, to).map(n => [n.pitch, n.start, n.end]);
+
+  it('play their first beats over and over, each note ending with its round or the clip', () => expect(flat(0, 100)).toEqual(all));
+  it('play every note once however the time is cut up', () => {
+    const got = [];
+    for (let i = 0; i < 1000; i++) got.push(...flat(i / 100, (i + 1) / 100));
+    expect(got).toEqual(all);
+  });
+});
+
+describe('noteRoute', () => {
+  it('names the modules that play the notes, each once', () => {
+    expect(noteRoute(build([['a', 'keys'], ['b', 'keys'], ['vco', 'vco']], 'a.voct>vco.voct'))).toEqual({ names: ['KEYS'], unpatched: false });
+    expect(noteRoute({ modules: [makeModule('vco', 'vco')], cables: [] })).toEqual({ names: [], unpatched: false });
+    expect(noteRoute({ modules: [makeModule('trackin', 't')], cables: [] })).toEqual({ names: [], unpatched: true });
   });
 });
 

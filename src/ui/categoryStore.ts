@@ -1,7 +1,7 @@
 // Your own instrument categories, kept in this browser. Deleting one also takes it off the instruments
 // saved in this browser, which then have no category.
 import { addOwnCategory, CATEGORIES, removeOwnCategory, sameCategory, tidyOwnCategories } from '../core/categories';
-import { readLibrary, writeLibrary } from './library';
+import { instrumentStore, readLibrary } from './library';
 
 const KEY = 'modsynth.categories.v1';
 
@@ -29,12 +29,10 @@ export const savedInCategory = (name: string) => readLibrary().filter(s => s.pat
 /** Deletes a category of your own, and takes it off the saved instruments in it. */
 export function deleteCategory(name: string) {
   write(removeOwnCategory(readOwnCategories(), name));
-  const lib = readLibrary();
-  if (lib.some(s => s.patch.category && sameCategory(s.patch.category, name))) {
-    writeLibrary(lib.map(s => {
-      if (!s.patch.category || !sameCategory(s.patch.category, name)) return s;
-      const { category: _gone, ...patch } = s.patch;
-      return { ...s, patch };
-    }));
-  }
+  if (!savedInCategory(name)) return;
+  instrumentStore.update(p => {
+    if (!p.category || !sameCategory(p.category, name)) return p;
+    const { category: _gone, ...patch } = p;
+    return patch;
+  });
 }

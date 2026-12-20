@@ -1,7 +1,9 @@
 // The rules for playing a song's notes, without any sound: which notes start in a stretch of the song, and
 // which modules play a track's notes. audio/transport.ts runs them, with the time from core/songTime.ts.
 // See docs/daw-plan.md.
+import { enginePatch } from './bypass';
 import { trackOf, type Clip } from './song';
+import { defOf } from './subpatch';
 import type { ModType, Patch } from './types';
 
 /** A clip's note placed in the song: start and end are beats from the start of the song. */
@@ -9,17 +11,24 @@ export interface PlacedNote { pitch: number; vel: number; start: number; end: nu
 
 /**
  * The notes that start from beat `from` up to but not including `to`, in order. A note ends with its clip
- * at the latest, and notes past their clip's end are left out.
+ * at the latest, and in a repeating clip with its round; notes outside their clip are left out.
  */
 export function notesStarting(clips: readonly Clip[], from: number, to: number): PlacedNote[] {
   const out: PlacedNote[] = [];
   for (const c of clips) {
     const clipEnd = c.start + c.length;
     if (c.start >= to || clipEnd <= from) continue;
-    for (const n of c.notes) {
-      const start = c.start + n.start;
-      if (start < from || start >= to || start >= clipEnd) continue;
-      out.push({ pitch: n.pitch, vel: n.vel, start, end: Math.min(start + n.length, clipEnd) });
+    const size = c.loop ?? c.length;
+    // A clip that does not repeat is one round, the first. Rounds outside from–to have no notes to look at
+    const first = Math.max(0, Math.floor((from - c.start) / size));
+    const last = c.loop ? Math.floor((Math.min(to, clipEnd) - c.start) / size) : 0;
+    for (let k = c.loop ? first : 0; k <= last; k++) {
+      const round = c.start + k * size, roundEnd = Math.min(round + size, clipEnd);
+      for (const n of c.notes) {
+        const start = round + n.start;
+        if (n.start < 0 || n.start >= size || start < from || start >= to || start >= clipEnd) continue;
+        out.push({ pitch: n.pitch, vel: n.vel, start, end: Math.min(start + n.length, roundEnd) });
+      }
     }
   }
   return out.sort((a, b) => a.start - b.start);
@@ -40,6 +49,16 @@ export function noteTargets({ modules, cables }: Patch): string[] {
   const ids = (ok: (t: ModType) => boolean) => modules.filter(m => ok(m.type)).map(m => m.id);
   const inputs = ids(t => t === 'trackin').filter(id => patched.has(id));
   return inputs.length ? inputs : ids(t => KEYBOARDS.includes(t));
+}
+
+/**
+ * Where an instrument's track notes go, for showing: the names of the modules that play them, each once.
+ * unpatched: none plays them, but there is a TRACK IN that only needs its note jacks patched.
+ */
+export function noteRoute(instrument: Patch): { names: string[]; unpatched: boolean } {
+  const p = enginePatch(instrument), ids = new Set(noteTargets(p));
+  const names = [...new Set(p.modules.filter(m => ids.has(m.id)).map(m => defOf(m).name))];
+  return { names, unpatched: !names.length && p.modules.some(m => m.type === 'trackin') };
 }
 
 /** noteTargets for every track of a song's engine patch (see songEnginePatch), by track id. */

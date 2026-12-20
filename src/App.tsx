@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
-import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
+import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/patch';
 import { instrumentName, tidyCategory, withInfo, type Category, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
-import { addTrack, engineId, removeTrack, trackName, updateInstruments, type Song } from './core/song';
+import { addTrack, duplicateTrack, engineId, removeTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
-import { isShareHash, readShareHash } from './core/shareLink';
+import { isShareHash, isSongHash, readShareHash, readSongHash } from './core/shareLink';
+import { freshSong, renameSong, songName } from './core/songShare';
 import type { End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, sampleName } from './audio/samples';
@@ -23,10 +24,14 @@ import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, clearMidiCc, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
 import { polyLayout, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
-import { saveToLibrary } from './ui/library';
+import { instrumentStore } from './ui/library';
+import { savedSongs } from './ui/songLibrary';
+import { SongDialog } from './ui/songDialog';
+import { SongExportDialog } from './ui/exportSong';
+import type { SongActions } from './ui/songMenu';
 import { isPresetName } from './presets';
 import { Logo } from './ui/logo';
-import { ShareDialog } from './ui/share';
+import { ShareDialog, ShareSongDialog } from './ui/share';
 import { PresetDialog } from './ui/presetDialog';
 import { CableMenu } from './ui/cableMenu';
 import { nextCableColor, recolorCable } from './core/cableOps';
@@ -35,17 +40,23 @@ import { SubEditor, type SubChange } from './ui/subEditor';
 import { deleteSub, isSavedSub, saveSub } from './ui/subLibrary';
 import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
-import { CABLE_OPACITY, getSettings, setSettings, useSettings } from './ui/settings';
+import { getSettings, setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
-import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
+import { AddModuleMenu, InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
 import { Panel, type Lift } from './ui/Panel';
 import { Tooltip } from './ui/tooltip';
-import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
+import { rackScale, useRackZoom } from './ui/zoom';
+import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
 import { showView, SplitView, ViewSwitch } from './ui/splitView';
 import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
+import { PianoRoll } from './ui/roll/pianoRoll';
+import { ArmedInput } from './ui/armedInput';
+import { useRecording } from './ui/useRecording';
+import { placedClips } from './core/timeline';
+import type { TrackActions } from './ui/tracks/trackHeader';
 import { PatchingGuide } from './ui/patchingGuide';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
@@ -53,6 +64,10 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
+
+/** An instrument under the name it was chosen by. info: an example instrument's description and category; others carry their own. */
+const asChosen = (p: Patch, name: string, info?: { desc?: string; category?: Category }) =>
+  withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '' });
 
 /** The whole app: toolbar, tracks, rack with cables, tutorial guide and dialogs. */
 export default function App({ engine, initial, onChange }: { engine: Engine; initial: Song; onChange(s: Song): void }) {
@@ -95,8 +110,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
   const audioOff = !audioOn && engine.isOff();
   const [libOpen, setLibOpen] = useState(false);
-  /** The Share link or Export audio dialog, when open. */
-  const [dialog, setDialog] = useState<'share' | 'export' | null>(null);
+  /** The Share link or Export audio dialog of the instrument or the song, or Song properties, when open. */
+  const [dialog, setDialog] = useState<'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
@@ -259,6 +274,19 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
 
+  const recording = useRecording({ engine, song, track, edits: history, show: showTrack, flash });
+
+  // The clip whose notes cover the instrument, unless it is gone, as after an undo
+  const [openClip, setOpenClip] = useState<string | null>(null);
+  const roll = openClip && settings.view !== 'instrument' && placedClips(song, [openClip]).length ? openClip : null;
+  const closeRoll = useCallback(() => setOpenClip(null), []);
+  /** Shows a clip's notes, under the tracks. */
+  const editNotes = (id: string) => {
+    setOpenClip(id);
+    showTrack(placedClips(song, [id])[0].trackId);
+    if (settings.view === 'tracks') showView('split');
+  };
+
   // Say so when the audio output was restarted because the sound was lagging (see audio/outputDelay.ts)
   // (A restart because the page came back happens quietly: nothing was heard late yet.)
   useEffect(() => engine.outputDelay?.onLag(delay => {
@@ -271,13 +299,29 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     flash(msg);
   }, [setSong, flash]);
 
-  /** Adds a track with an empty rack and shows it, beside its instrument so there is somewhere to build. */
-  const newTrack = () => {
-    const next = addTrack(song, { modules: [], cables: [] });
+  /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. */
+  const newTrack: LoadInstrument = (p, name, info) => {
+    const next = addTrack(song, name ? asChosen(p, name, info) : p);
     changeSong(() => next);
     showTrack(next.tracks[next.tracks.length - 1].id);
-    if (settings.view === 'tracks') showView('split');
+    if (name) { flash(`Added a track with “${name}”.`); return; }
+    if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
     flash('Added a track with an empty rack. Choose an instrument for it in the Instrument menu, or add modules.');
+  };
+  /** Adds a copy of a track after it, and shows it. */
+  const copyTrack = (id: string) => {
+    const next = duplicateTrack(song, id);
+    changeSong(() => next);
+    showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
+    flash('Duplicated the track, with its instrument and clips.');
+  };
+  /** Adds a TRACK IN at the start of a track's rack, and shows it to be patched. */
+  const addTrackIn = (id: string) => {
+    const m = makeModule('trackin');
+    changeSong(s => updateInstrument(s, id, p => ({ ...p, modules: [m, ...p.modules] })));
+    showTrack(id);
+    if (settings.view === 'tracks') showView('split');
+    flash('Added TRACK IN. Patch its V/Oct and Gate, as from a keyboard, and it plays this track’s notes.');
   };
   /** Removes a track; if it was on show, the one after it, or else before it, comes on show. */
   const dropTrack = (id: string) => {
@@ -287,6 +331,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     if (id === track.id) showTrack(next.id);
     flash(`Removed the track “${trackName(song.tracks[i])}”. Undo brings it back.`);
   };
+  const trackActions: TrackActions = {
+    onArm: recording.arm,
+    // Choosing a track is asking for its instrument
+    onShow: id => { showTrack(id); closeRoll(); },
+    onDuplicate: copyTrack, onRemove: dropTrack, onTrackIn: addTrackIn };
 
   /**
    * Replaces the whole rack, with its name, description and category, in one undoable step. info: for
@@ -294,7 +343,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
    * own. Fresh ids keep the audio engine from reusing old modules.
    */
   const load = useCallback((p: Patch, n: string, info?: { desc?: string; category?: Category }) => {
-    changeRoot(() => withInfo(freshIds(p), { name: n, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '' }));
+    changeRoot(() => asChosen(freshIds(p), n, info));
     view.go(SubPath.ROOT);
     flash(`Loaded “${n}”.`);
   }, [changeRoot, flash, view]);
@@ -306,8 +355,25 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   const quickSave = useCallback(() => {
     if (isUntitled(name)) { setLibOpen(true); return; }
     if (isPresetName(name)) { setLibOpen(true); flash(`“${name}” is a built-in instrument. Give it a name of your own to save it.`); return; }
-    flash(saveToLibrary(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
+    flash(instrumentStore.save(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
   }, [name, root, flash]);
+
+  /** Opens a song in place of the one worked on, from its start, as one undoable step. */
+  const loadSong = useCallback((s: Song) => {
+    engine.transport.stop(); // which also ends a recording
+    engine.transport.seek(0);
+    changeSong(() => freshSong(s));
+  }, [engine, changeSong]);
+  const songActions: SongActions = {
+    onManage: () => setDialog('song'),
+    onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }))); flash('Started a new song. Undo brings back the one you had.'); },
+    onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
+  };
+  /** Saves the song under its name, or opens Song properties to name it. */
+  const saveSong = useCallback(() => {
+    if (!song.name?.trim()) { setDialog('song'); return; }
+    flash(savedSongs.save(song.name, song) ? `Saved the song “${songName(song)}” in this browser.` : 'This browser would not store the song: its space may be full. Use Export file in Song properties instead.');
+  }, [song, flash]);
 
   const menuAction = (a: MenuAction) => {
     if (a === 'manage') setLibOpen(true);
@@ -315,13 +381,19 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     else change(p => ({ ...p, cables: [] }));
   };
 
-  // Opening a share link loads its rack (as an undoable step, so the previous rack is one Undo away),
+  // Opening a share link loads its rack or song (as an undoable step, so what was there is one Undo away),
   // then clears the address so a reload does not load it again over later changes
   useEffect(() => {
     const open = async () => {
-      if (!isShareHash(location.hash)) return;
-      const shared = await readShareHash(location.hash);
+      const { hash } = location;
+      if (!isShareHash(hash) && !isSongHash(hash)) return;
+      const sharedSong = await readSongHash(hash), shared = await readShareHash(hash);
       window.history.replaceState(null, '', location.pathname + location.search);
+      if (sharedSong) {
+        loadSong(sharedSong);
+        flash(`Opened the shared song “${songName(sharedSong)}”. Undo brings back the song you had.`);
+        return;
+      }
       if (!shared) { flash('That share link is damaged: it may have been cut short when it was copied.'); return; }
       load(shared.patch, shared.name);
       flash(`Opened the shared instrument “${shared.name}”. Undo brings back the rack you had.`);
@@ -329,7 +401,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     void open();
     addEventListener('hashchange', open);
     return () => removeEventListener('hashchange', open);
-  }, [load, flash]);
+  }, [load, loadSong, flash]);
 
   /** Whether this touch on key (a jack or cable) follows a touch on the same one closely enough to be a double tap. */
   const isDoubleTap = useCallback((key: string, e: { clientX: number; clientY: number }) => {
@@ -787,7 +859,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu')) return;
       const k = e.key.toLowerCase();
       // With the rack out of sight, or the keys in the track list, nothing in the rack may change
-      const elsewhere = getSettings().view === 'tracks' || !!(e.target as HTMLElement)?.closest?.('.trk-pane');
+      const elsewhere = getSettings().view === 'tracks' || !!(e.target as HTMLElement)?.closest?.('.trk-pane,.roll');
       if (!(e.ctrlKey || e.metaKey)) {
         if (elsewhere) return;
         if (k === 'escape' && learnRef.current) { setLearn(null); flash('MIDI learn cancelled.'); }
@@ -797,7 +869,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         return;
       }
       if (e.altKey) return;
-      if (k === 's') { e.preventDefault(); quickSave(); return; }
+      // Saves what the keys are in: the song among the tracks, the instrument in the rack
+      if (k === 's') { e.preventDefault(); if (elsewhere) saveSong(); else quickSave(); return; }
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
       if (elsewhere) return;
@@ -812,7 +885,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     };
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
-  }, [undo, redo, quickSave, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, groupMods, ungroupMods, selectedRef, patchRef, learnRef, flash, hereRef, leaveTo]);
+  }, [undo, redo, quickSave, saveSong, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, groupMods, ungroupMods, selectedRef, patchRef, learnRef, flash, hereRef, leaveTo]);
 
   const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
 
@@ -925,20 +998,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
-          <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
-          {settings.view !== 'tracks' && <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
-            onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />}
           <ViewSwitch view={settings.view} />
-          <TransportBar engine={engine} bpm={song.bpm} edits={history} />
+          <TransportBar engine={engine} song={song} edits={history} recording={recording} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
-          <ZoomControl zoom={zoom} zoomTo={zoomTo} />
-          <div className="op">
-            <button className={'cabtoggle' + (settings.showCables ? ' on' : '')} aria-pressed={settings.showCables} onClick={() => setSettings({ showCables: !settings.showCables })}
-              title={!settings.showCables ? 'Show the cables' : 'Hide the cables, to see and reach the panels; the plugs stay, so you still see what is patched'}><i className="swled" />Cables</button>
-            <input type="range" aria-label="Cable opacity" title="Cable opacity" min={CABLE_OPACITY.min} max={CABLE_OPACITY.max} step={CABLE_OPACITY.step}
-              value={settings.cableOpacity} disabled={!settings.showCables} onChange={e => setSettings({ cableOpacity: +e.target.value })} />
-          </div>
           <button className={'power pause' + (audioOn ? ' on' : '')}
             title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
               : audioOff ? 'Resume sound' : 'The browser is holding sound until you click: resume it'}
@@ -955,8 +1018,16 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       </header>
       <div className={'main' + (guideOpen ? '' : ' noguide')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList song={song} shownId={track.id} edits={history} onShow={showTrack} onAdd={newTrack} onRemove={dropTrack} />}
+          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={newTrack} />}
           instrument={(
+          <div className="lower-pane">
+          {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} onClose={closeRoll} />}
+          <div className={'rack-pane' + (roll ? ' covered' : '')}>
+            <RackBar zoom={zoom} zoomTo={zoomTo}>
+              <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
+              <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
+                onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />
+            </RackBar>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
             {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
               onEdit={() => setSubEdit({ id: here.last!, isNew: false, at: here.parent() })} />}
@@ -976,7 +1047,10 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             </div>
             </div>
           </div>
+          </div>
+          </div>
           )} />
+        {recording.armed && <ArmedInput engine={engine} trackId={recording.armed} />}
         {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
@@ -996,6 +1070,11 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
+      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onClose={closeDialog}
+        onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
+        onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
+      {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
+      {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />

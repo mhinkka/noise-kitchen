@@ -45,5 +45,6 @@ export class TrackBus implements AudioHost {
   get song() { return this.engine.song; }
   resume() { this.engine.resume(); }
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number) { this.engine.emitGate(moduleId, port, on, t, voice); }
+  notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.engine.notePlayed(moduleId, pitch, vel, t); }
   track(work: Promise<unknown>) { this.engine.track(work); }
 }

@@ -1,0 +1,206 @@
+// The piano roll: the notes of one clip, drawn on a grid of time and pitch. It covers the instrument while a clip is
+// open. This file lays it out; useNotes.ts holds what is done to the notes, and core/notes.ts the rules.
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { TrackPlayer } from '../../audio/trackPlayer';
+import { isBlackKey, isPlayed, MAX_PITCH, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
+import { noteName } from '../../core/params';
+import { trackName, type Clip, type Note, type Song } from '../../core/song';
+import { barBeat } from '../../core/songTime';
+import { barStep, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
+import { useRaf } from '../hooks';
+import { ModuleMenu } from '../moduleMenu';
+import { setSettings, useSettings } from '../settings';
+import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
+import { useDraft, type SongEdits } from '../tracks/songEdits';
+import { pitchOfRow, useNotes, type RollView } from './useNotes';
+
+/** The width of the keys, and the height of a row for a mouse and for fingers, in pixels. */
+const KEYS = 52, ROW = 14, TOUCH_ROW = 22;
+/** MIDI note number of C4, from which note names are counted, and the velocity of the keys at the left. */
+const C4 = 60, KEY_VEL = 0.8;
+/** Every pitch, from the top row down. */
+const PITCHES = Array.from({ length: MAX_PITCH + 1 }, (_, i) => MAX_PITCH - i);
+/** The rows of the top octave as a background, which repeats: black keys darker, and a clearer line under each C. */
+const ROWS = `linear-gradient(${PITCHES.slice(0, 12).map((p, i) => {
+  const at = (px = 0) => `calc(${i + 1}*var(--row) - ${px}px)`;
+  return `${isBlackKey(p) ? '#131416' : '#1c1d20'} calc(${i}*var(--row)) ${at(1)},${p % 12 === 0 ? '#55575e' : '#26272b'} ${at(1)} ${at()}`;
+}).join(',')})`;
+
+/** The keys at the left. Pressing one plays the track's instrument, and is recorded like any other playing. */
+const Keys = memo(function Keys({ onDown }: { onDown(e: React.PointerEvent): void }) {
+  return (
+    <div className="roll-keys" onPointerDown={onDown} aria-hidden="true">
+      {PITCHES.map(p => <div key={p} data-pitch={p} className={isBlackKey(p) ? 'bl' : undefined}>{p % 12 === 0 && noteName(p - C4)}</div>)}
+    </div>
+  );
+});
+
+/** The notes of a clip, for editing. edits: the song's; onClose: shows the instrument again. */
+export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: Engine; song: Song; clipId: string; edits: SongEdits; onClose(): void }) {
+  const { transport } = engine;
+  const { rollZoom: zoom, rollSnap: snap } = useSettings();
+  const { beatsPerBar } = song, grid = gridOf(snap, beatsPerBar);
+  const draft = useDraft(song, edits);
+  const { trackId, clip } = placedClips(song, [clipId])[0];
+  const shown: Clip = placedClips(draft.shown, [clipId])[0]?.clip ?? clip;
+  const track = song.tracks.find(t => t.id === trackId)!;
+  const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [row] = useState(() => (matchMedia('(pointer:coarse)').matches ? TOUCH_ROW : ROW));
+
+  // Notes sound while they are pressed, and the keys at the left are played
+  const [players] = useState(() => ({ hear: new TrackPlayer(engine, 'preview'), keys: new TrackPlayer(engine, 'live') }));
+  useEffect(() => () => { players.hear.allOff(); players.keys.allOff(); }, [players]);
+  const hear = (n: Pick<Note, 'pitch' | 'vel'> | null) => { players.hear.allOff(); if (n) players.hear.on(trackId, n.pitch, n.vel); };
+  const playKey = useCallback((e: React.PointerEvent) => {
+    const pitch = (e.target as HTMLElement).dataset.pitch;
+    if (e.button !== 0 || pitch === undefined) return;
+    players.keys.on(trackId, +pitch, KEY_VEL);
+    const up = () => { players.keys.off(+pitch); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+  }, [players, trackId]);
+
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+    ro.observe(scroller.current!);
+    return () => ro.disconnect();
+  }, []);
+  const range = rollRange(shown, beatsPerBar), { from } = range;
+  const beats = Math.max(range.to - from, (width - KEYS) / zoom), end = playedBeats(shown);
+
+  const view: RollView = {
+    beatAt: x => (x - area.current!.getBoundingClientRect().left) / zoom + from,
+    pitchAt: y => pitchOfRow(y - area.current!.getBoundingClientRect().top, row),
+    get scroller() { return scroller.current; },
+    inset: KEYS,
+  };
+  const notes = useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu: (x, y) => setMenu({ x, y }), onClose });
+  const { selected } = notes;
+
+  // Opens around its notes, or around middle C, at the start of the clip
+  const opened = useRef(false);
+  useLayoutEffect(() => {
+    const s = scroller.current!;
+    if (opened.current) return;
+    opened.current = true;
+    const pitches = clip.notes.map(n => n.pitch).sort((a, b) => a - b), middle = pitches[pitches.length >> 1] ?? C4;
+    s.scrollTop = (MAX_PITCH - middle + 0.5) * row - s.clientHeight / 2;
+    s.scrollLeft = -from * zoom;
+    s.focus({ preventScroll: true });
+  }, [clip, row, from, zoom]);
+
+  const zoomBy = useZoomSteps(scroller, zoom, KEYS, z => setSettings({ rollZoom: z }));
+  /** Where the playhead is among the clip's notes, in pixels, or null while it is not in the clip. */
+  const playheadX = () => {
+    const at = transport.position() - clip.start;
+    return at < 0 || at >= clip.length ? null : ((clip.loop ? at % clip.loop : at) - from) * zoom;
+  };
+  useFollowPlayhead(scroller, transport, KEYS, playheadX);
+  const head = useRef<HTMLElement>(null), headAt = useRef('');
+  useRaf(() => {
+    const x = playheadX(), to = x === null ? 'translateX(-9px)' : `translateX(${x.toFixed(1)}px)`;
+    if (head.current && headAt.current !== to) head.current.style.transform = headAt.current = to;
+  }, true);
+
+  const bar = beatsPerBar * zoom, line = (grid || 1) * zoom;
+  /** Where the first line of a grid of some pixels is, as the clip may start between its lines. */
+  const offset = (size: number) => `${-(((clip.start + from) * zoom) % size)}px 0`;
+  const bars = barStep(bar), firstBar = Math.ceil((clip.start + from) / beatsPerBar - 1e-6);
+  const numbers = Array.from({ length: Math.ceil(beats / beatsPerBar) + 1 }, (_, i) => firstBar + i).filter(n => n >= 0 && n % bars === 0);
+
+  const fresh = useRef(true);
+  const setVel = (vel: number) => {
+    const next = setVelocity(selected, vel);
+    if (fresh.current) { edits.begin(); fresh.current = false; }
+    edits.set(s => replaceNotes(s, clipId, selected, next));
+    notes.select(next);
+    notes.rememberVel(vel);
+  };
+  const again = () => { fresh.current = true; };
+  const says = selected.length === 1 ? `${noteName(selected[0].pitch - C4)} at ${barBeat(clip.start + selected[0].start, beatsPerBar)}`
+    : selected.length ? `${selected.length} notes` : '';
+  const pick = (act: string) => {
+    if (act === 'dup') notes.duplicate();
+    else if (act === 'quantize') notes.quantize();
+    else if (act === 'all') notes.selectAll();
+    else if (act === 'remove') notes.remove();
+  };
+
+  return (
+    <section className="roll" aria-label="Piano roll" style={{ '--trk': track.color, '--row': `${row}px`, '--keys': `${KEYS}px` } as React.CSSProperties}
+      onKeyDown={e => { if (notes.key(e)) { e.preventDefault(); e.stopPropagation(); } }}>
+      <div className="tools viewbar" role="toolbar" aria-label="Piano roll">
+        <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button>
+        <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span>
+        <span className="roll-says" role="status">{says}</span>
+        <span className="tspacer" />
+        <label className="roll-vel" title="Velocity: how hard the selected notes are played">Velocity
+          <input type="range" min={0.01} max={1} step={0.01} value={velocityOf(selected)} disabled={!selected.length} aria-label="Velocity of the selected notes"
+            onPointerDown={again} onFocus={again} onChange={e => setVel(+e.target.value)} />
+        </label>
+        <label className="tl-snap" title="What notes snap to. Hold Alt while dragging to place them freely.">Snap
+          <select value={snap} onChange={e => setSettings({ rollSnap: e.target.value as Snap })}>
+            {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
+        <button disabled={!grid || !clip.notes.length} onClick={notes.quantize} title="Move the starts of the selected notes, or of all, to the grid chosen in Snap (Q)">Quantize</button>
+        <span className="tgroup">
+          <button className="icon" aria-label="Zoom the notes out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
+          <button className="icon" aria-label="Zoom the notes in" title="Zoom in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
+        </span>
+      </div>
+      <div className="roll-scroll" ref={scroller} tabIndex={0} role="group"
+        aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
+        <div className="roll-body" style={{ width: KEYS + beats * zoom }}>
+          <div className="roll-ruler">
+            <div className="roll-corner" />
+            <div className="roll-bars">{numbers.map(n => <span key={n} style={{ left: (n * beatsPerBar - clip.start - from) * zoom }}>{n + 1}</span>)}</div>
+          </div>
+          <div className="roll-main">
+            <Keys onDown={playKey} />
+            <div className="roll-grid" ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
+              style={{
+                height: PITCHES.length * row,
+                backgroundImage: `linear-gradient(90deg,#6b6d76 1px,#0000 1px),linear-gradient(90deg,#34353b 1px,#0000 1px),${ROWS}`,
+                backgroundPosition: `${offset(bar)},${offset(line)},0 0`,
+                backgroundSize: `${bar}px 100%,${line}px 100%,100% calc(12*var(--row))`,
+              }}>
+              {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
+              <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
+              {shown.notes.map((n, i) => (
+                <div key={i} className={'rn' + (selected.includes(n) ? ' sel' : '') + (isPlayed(shown, n) ? '' : ' unplayed')}
+                  style={{ left: (n.start - from) * zoom, width: n.length * zoom, top: (MAX_PITCH - n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
+                  title={`${noteName(n.pitch - C4)}, velocity ${Math.round(n.vel * 100)}%`}
+                  onPointerDown={e => notes.noteDown(e, n, (e.target as HTMLElement).dataset.edge as 'start' | 'end' | undefined)}
+                  onDoubleClick={() => notes.noteDouble(n)}
+                  onContextMenu={() => { if (!selected.includes(n)) notes.select([n]); }}>
+                  <i data-edge="start" /><i data-edge="end" />
+                </div>
+              ))}
+              {!shown.notes.length && <span className="roll-hint">Click to add a note, or drag to draw one.</span>}
+              {notes.box && (
+                <div className="roll-box" style={{
+                  left: (notes.box.a - from) * zoom, width: (notes.box.b - notes.box.a) * zoom,
+                  top: (MAX_PITCH - notes.box.high) * row, height: (notes.box.high - notes.box.low + 1) * row,
+                }} />
+              )}
+              <i className="roll-head" ref={head} aria-hidden="true" />
+            </div>
+          </div>
+        </div>
+      </div>
+      {menu && (
+        <ModuleMenu x={menu.x} y={menu.y} title={says || 'Notes'} onClose={() => setMenu(null)} onPick={pick}
+          items={[
+            { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', disabled: !selected.length },
+            { act: 'quantize', label: selected.length ? 'Quantize' : 'Quantize all', keys: 'Q', disabled: !grid || !clip.notes.length },
+            { act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: !clip.notes.length },
+            { act: 'remove', label: 'Remove', keys: 'Del', disabled: !selected.length, sep: true },
+          ]} />
+      )}
+    </section>
+  );
+}

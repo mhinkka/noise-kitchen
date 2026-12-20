@@ -219,6 +219,9 @@ function expansion(p: Patch) {
 /** Whether the patch holds any sub-patch. */
 export const hasSubs = (p: Patch) => p.modules.some(isSub);
 
+/** The ids of the samples a patch uses, each once, inside sub-patches too. */
+export const sampleIds = (p: Patch): string[] => [...new Set(flatten(p).modules.flatMap(m => m.sample || []))];
+
 /**
  * The patch with every sub-patch replaced by the modules inside it, as the audio engine plays it.
  * Inner modules are named "subId/innerId", so they never clash with the rack's own. Returns p itself

@@ -22,6 +22,8 @@ export interface AudioHost {
    * polyphonic cable the edge belongs to; left out for a mono gate.
    */
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
+  /** Tells of a note played live on a module, for recording it. vel: 0–1, where 0 is the note's release. */
+  notePlayed(moduleId: string, pitch: number, vel: number, t: number): void;
   /**
    * Tells the engine about work a module must finish before it makes its sound, such as loading a
    * sample or an AudioWorklet. An offline render waits for it before it starts.
@@ -108,6 +110,8 @@ export abstract class AudioModule {
 
   /** Whether at least one cable is plugged into the output port. */
   isOutputPatched(port: string) { return this.patchedOut.has(port); }
+  /** Whether a cable is plugged into any output. */
+  anyOutputPatched() { return this.patchedOut.size > 0; }
 
   /**
    * Delivers a gate edge from one source (a cable id, or any name for a panel button) to a gate input.

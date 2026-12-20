@@ -16,7 +16,7 @@ The plan for the next large feature, tracks and a timeline (DAW support), is in
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
-| `npm test` | Vitest, about 750 tests, a few seconds |
+| `npm test` | Vitest, about 1100 tests, a few seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -91,6 +91,27 @@ Whether the song plays, and where, is not part of the song or its undo history: 
 due (`core/songTime.ts`) and hands out each track's notes with exact times. Modules see it as `host.song`
 (`audio/songClock.ts`); a sequencer uses a `SongFollower`, which says whether the song or its own tempo runs it
 and gives the steps due. See decision 14 in docs/decisions.md.
+
+The Tracks view is `ui/tracks/`: `trackList.tsx` lays it out, `useClips.ts` holds what pressing, dragging and keys do to
+clips, `pressDrag.ts` follows one press, and the rules of places and grids are in `core/timeline.ts`. A drag there is a
+**draft** (`useDraft` in `songEdits.ts`): the view draws the changed song, and the song itself changes once, on the
+drop. See decision 15.
+
+The piano roll is `ui/roll/`, built the same way: `pianoRoll.tsx` lays it out over the rack, `useNotes.ts` holds what is
+done to notes, and the rules are in `core/notes.ts`. Notes have no ids; a note is known by being the same object.
+
+**Saving, sharing and exporting:** `ui/savedStore.ts` is the list of named things in the browser behind both
+`ui/library.ts` (instruments) and `ui/songLibrary.ts` (songs), which also read and write the files. The rules for a
+song that leaves or enters are in `core/songShare.ts`, its link in `core/shareLink.ts`. The Instrument and Song
+properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the two audio exports share
+`renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own. A new field of `Song`,
+`Track` or `Clip` must be kept by `sanitizeSong`; files and links then carry it. See decision 17.
+
+**Recording:** every module that plays notes (`NoteModule`) tells its host of the notes played live
+(`AudioHost.notePlayed`). `engine.recorder` (`audio/noteRecorder.ts`) turns those of the armed track into notes with
+their place in the song, and `ui/useRecording.ts` writes them in by the rules of `core/recording.ts`. To play a track's
+instrument from outside its modules use `TrackPlayer`, with the source `live` (recorded) or `preview` (not). See
+decision 16.
 
 Gates and triggers are not audio signals in this app. A gate output calls `sendGate`, the engine hands
 it to the connected `gateInput` handlers with an exact time, and a 25 ms module clock (`tick`,
@@ -167,6 +188,8 @@ The user has asked for these; follow them in every change.
   - Dragging the header moves any such dialog (`ui/dialogDrag.ts`).
   - `<ResizeGrip />` as the dialog's last child makes it resizable (`ui/dialogResize.tsx`).
   - `ui/tabs.tsx` gives a dialog tabs.
+- **Toolbars.** What serves both views goes in the header in `App.tsx`, what only concerns the tracks in
+  `ui/tracks/trackList.tsx`, and what only concerns the instrument in `ui/rackBar.tsx`. Menus need a `.tools` around them.
 - **Tooltips.** Any element with `data-tip` (and optionally `data-tip-title`) gets the page's tooltip.
   Do not use `title` for this. A module list in a tooltip goes in `data-tip-mods` (see `tipModules`).
   - `data-tip-md` draws the text as Markdown, in a box that scrolls and that the pointer can use.

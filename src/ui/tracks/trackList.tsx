@@ -1,74 +1,153 @@
-// The Tracks view: the song's tracks, one row each, with its place in the mix. Choosing a track shows its
-// instrument in the rack. (The timeline beside each row comes later: see docs/daw-plan.md, phase 5.)
-import { useRef } from 'react';
-import { followsSong, followTrack, MAX_TRACK_VOL, mixTrack, trackName, type Song, type Track } from '../../core/song';
+// The Tracks view: the song's tracks, one row each, with its head at the left and its clips on a timeline beside
+// it, under a ruler. Choosing a track shows its instrument in the rack. This file lays the parts out and
+// keeps the scrolling and the zoom; the parts are in the files beside it.
+import { useEffect, useRef, useState } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { loopSong, moveTrack, trackName, type Song } from '../../core/song';
+import { gridOf, placedClips, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { ModuleMenu } from '../moduleMenu';
+import { AddTrackMenu, type LoadInstrument } from '../presetMenu';
+import { setSettings, useSettings } from '../settings';
+import { SongMenu, type SongActions } from '../songMenu';
+import { Lane, type LaneHandlers } from './lane';
+import { pressDrag } from './pressDrag';
+import { AtPlayhead, Ruler } from './ruler';
+import { useFollowPlayhead, useZoomSteps } from './scrolling';
+import { useDraft, type SongEdits } from './songEdits';
+import { TrackHeader, type TrackActions } from './trackHeader';
+import { useClips, type TimelineView } from './useClips';
+import { useTrackLoads } from './useTrackLoads';
 
-/** What the list needs to change the song (see History). */
-interface SongEdits {
-  /** Records an undo step for the changes that follow. */
-  begin(): void;
-  /** Changes the song without an undo step. */
-  set(fn: (s: Song) => Song): void;
-  /** Records an undo step and changes the song. */
-  change(fn: (s: Song) => Song): void;
-}
+/** The width of the track heads, and the width of the view under which they go above their lanes, in pixels. */
+const HEAD = 396, NARROW = 680;
 
-/** A volume or pan slider. All the moves of one drag, or one visit with the keyboard, make one undo step. */
-function MixSlider({ label, track, value, min, max, edits, onValue }: {
-  label: string; track: string; value: number; min: number; max: number; edits: SongEdits; onValue(s: Song, v: number): Song;
+/** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
+export function TrackList({ engine, song, shownId, armed, open, edits, actions, songActions, onOpen, onAdd }: {
+  engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
+  onOpen(clipId: string): void;
+  onAdd: LoadInstrument;
 }) {
-  const fresh = useRef(true);
-  const again = () => { fresh.current = true; };
-  return (
-    <label className="trk-slide"><span>{label}</span>
-      <input type="range" aria-label={`${label} of ${track}`} min={min} max={max} step={0.01} value={value} onPointerDown={again} onFocus={again}
-        onChange={e => {
-          const v = +e.target.value;
-          if (fresh.current) { edits.begin(); fresh.current = false; }
-          edits.set(s => onValue(s, v));
-        }} />
-    </label>
-  );
-}
+  const { transport } = engine;
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, view: shownView } = useSettings();
+  const grid = gridOf(snap, song.beatsPerBar);
+  const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
+  const draft = useDraft(song, edits), { shown } = draft;
+  const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
+  const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; trackId?: string; beat?: number } | null>(null);
 
-/** One track's row. */
-function TrackRow({ track: t, shown, only, edits, onShow, onRemove }: {
-  track: Track; shown: boolean; only: boolean; edits: SongEdits; onShow(): void; onRemove(): void;
-}) {
-  const name = trackName(t);
-  /** A button with a light, for one of the track's settings. set: the song with it switched. */
-  const toggle = (kind: string, on: boolean, text: string, label: string, tip: string, set: (s: Song) => Song) => (
-    <button className={`trk-tog trk-${kind}` + (on ? ' on' : '')} aria-pressed={on} aria-label={`${label} ${name}`} title={tip}
-      onClick={() => edits.change(set)}><i className="swled" />{text}</button>
-  );
-  return (
-    <li className={'trk-row' + (shown ? ' shown' : '') + (t.off ? ' is-off' : '')} style={{ '--trk': t.color } as React.CSSProperties}>
-      <button className="trk-name" aria-current={shown} onClick={onShow} title="Show this track’s instrument. The keyboard and MIDI play it.">{name}</button>
-      {toggle('enabled', !t.off, 'Enabled', 'Enable', t.off ? 'Enabled: this track is off and is not computed. Switch it on to play it.' : 'Enabled: switch off to stop computing this track, which spares the processor',
-        s => mixTrack(s, t.id, { off: !t.off }))}
-      {toggle('mute', !!t.mute, 'M', 'Mute', 'Mute: silence this track', s => mixTrack(s, t.id, { mute: !t.mute }))}
-      {toggle('solo', !!t.solo, 'S', 'Solo', 'Solo: hear only the soloed tracks', s => mixTrack(s, t.id, { solo: !t.solo }))}
-      {toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
-        s => followTrack(s, t.id, !followsSong(t)))}
-      <MixSlider label="Volume" track={name} value={t.vol} min={0} max={MAX_TRACK_VOL} edits={edits} onValue={(s, vol) => mixTrack(s, t.id, { vol })} />
-      <MixSlider label="Pan" track={name} value={t.pan} min={-1} max={1} edits={edits} onValue={(s, pan) => mixTrack(s, t.id, { pan })} />
-      <button className="trk-x" aria-label={`Remove ${name}`} disabled={only} onClick={onRemove}
-        title={only ? 'A song keeps at least one track' : 'Remove this track and its instrument. Undo brings it back.'}>×</button>
-    </li>
-  );
-}
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+    ro.observe(scrollerRef.current!);
+    return () => ro.disconnect();
+  }, []);
+  const narrow = width > 0 && width < NARROW, head = narrow ? 0 : HEAD;
+  const beats = timelineBeats(shown, (width - head) / zoom);
 
-/** The list of tracks, with a button to add one. */
-export function TrackList({ song, shownId, edits, onShow, onAdd, onRemove }: {
-  song: Song; shownId: string; edits: SongEdits; onShow(id: string): void; onAdd(): void; onRemove(id: string): void;
-}) {
+  const rows = () => [...body.current!.querySelectorAll<HTMLElement>('[data-track]')];
+  const view: TimelineView = {
+    beatAt: x => (x - body.current!.getBoundingClientRect().left - head) / zoom,
+    rowAt: y => {
+      const i = rows().findIndex(r => y < r.getBoundingClientRect().bottom);
+      return i < 0 ? song.tracks.length - 1 : i;
+    },
+    get scroller() { return scrollerRef.current; },
+    inset: head,
+    focus: id => requestAnimationFrame(() => (id ? body.current?.querySelector<HTMLElement>(`[data-clip="${id}"]`) : scrollerRef.current)?.focus({ preventScroll: true })),
+  };
+  const clips = useClips({ song, edits, draft, view, grid, onShow: actions.onShow, onOpen,
+    // With the notes of one clip on show, choosing another shows its notes
+    onClick: id => { if (open) onOpen(id); }, onMenu: (x, y, at) => setMenu({ x, y, ...at }) });
+  const lane: LaneHandlers = {
+    ...clips, onOpen,
+    onAdd: (trackId, x) => clips.addAt(trackId, view.beatAt(x)),
+    onMenu: (e, trackId, clip) => {
+      e.preventDefault();
+      if (clip && !clips.selected.includes(clip.id)) clips.select([clip.id]);
+      setMenu({ x: e.clientX, y: e.clientY, ...(clip ? { clipId: clip.id } : { trackId, beat: Math.max(0, view.beatAt(e.clientX)) }) });
+    },
+  };
+
+  /** A press on a track's grip: the track moves to where the pointer is among the others. */
+  const grip = (e: React.PointerEvent, id: string) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    pressDrag(e, {
+      scroller: scrollerRef.current,
+      move: p => {
+        const to = rows().filter(r => r.dataset.track !== id).filter(r => { const b = r.getBoundingClientRect(); return (b.top + b.bottom) / 2 < p.clientY; }).length;
+        draft.preview(song.tracks[to].id === id ? null : s => moveTrack(s, id, to));
+      },
+      drop: draft.commit,
+      cancel: () => draft.preview(null),
+    });
+  };
+
+  const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
+  useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom);
+
+  const span = spanOf(placedClips(song, clips.selected));
+  const pick = (act: string) => {
+    if (act === 'edit') onOpen(menu!.clipId!);
+    else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
+    else if (act === 'play') transport.seek(menu!.beat!);
+    else if (act === 'dup') clips.duplicate();
+    else if (act === 'repeat') clips.toggleRepeat();
+    else if (act === 'loop') edits.change(s => loopSong(s, span!.start, span!.end));
+    else if (act === 'remove') clips.remove();
+  };
+  const bar = song.beatsPerBar * zoom;
+
   return (
-    <section className="trk-pane" aria-label="Tracks">
-      <ul className="trk-list">
-        {song.tracks.map(t => <TrackRow key={t.id} track={t} shown={t.id === shownId} only={song.tracks.length === 1} edits={edits}
-          onShow={() => onShow(t.id)} onRemove={() => onRemove(t.id)} />)}
-      </ul>
-      <button className="trk-add" onClick={onAdd}>+ Add track</button>
+    <section className={'trk-pane' + (narrow ? ' narrow' : '')} aria-label="Tracks" onKeyDown={e => { if (clips.key(e)) e.preventDefault(); }}>
+      <div className="tools viewbar" role="toolbar" aria-label="Tracks">
+        <SongMenu song={song} actions={songActions} />
+        <AddTrackMenu onAdd={onAdd} />
+        <span className="tspacer" />
+        <button className={'tl-metro' + (metronome ? ' on' : '')} aria-pressed={metronome} onClick={() => setSettings({ metronome: !metronome })}
+          title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
+        <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
+          <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
+            {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
+        <label className="tl-snap" title="What clips and the playhead snap to. Hold Alt while dragging to place them freely.">Snap
+          <select value={snap} onChange={e => setSettings({ timelineSnap: e.target.value as Snap })}>
+            {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
+        <span className="tgroup">
+          <button className="icon" aria-label="Zoom the timeline out" title="Zoom the timeline out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
+          <button className="icon" aria-label="Zoom the timeline in" title="Zoom the timeline in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
+        </span>
+      </div>
+      <div className="tl-scroll" ref={scrollerRef} tabIndex={-1}>
+        <div className="tl-body" ref={body} style={{
+          width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : zoom}px`,
+        } as React.CSSProperties}>
+          <Ruler beats={beats} zoom={zoom} beatsPerBar={song.beatsPerBar} grid={grid} loop={shown.loop} transport={transport} view={view} draft={draft} edits={edits} />
+          <ul className="trk-list">
+            {shown.tracks.map((t, i) => (
+              <li key={t.id} data-track={t.id} className={'trk-row' + (t.id === shownId ? ' shown' : '') + (t.off ? ' is-off' : '') + (t.mute ? ' is-mute' : '')} style={{ '--trk': t.color } as React.CSSProperties}>
+                <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} selected={clips.selected} open={open} on={lane}
+                  hint={clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
+              </li>
+            ))}
+          </ul>
+          <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />
+        </div>
+      </div>
+      {menu && (menu.clipId
+        ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
+          items={[
+            { act: 'edit', label: 'Edit the notes', keys: 'Double-click' },
+            { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', sep: true },
+            { act: 'repeat', label: clips.repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
+            { act: 'loop', label: 'Loop the song here', sep: true },
+            { act: 'remove', label: 'Remove', keys: 'Del', sep: true },
+          ]} />
+        : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
+          items={[{ act: 'new', label: 'New clip here', keys: 'Double-click' }, { act: 'play', label: 'Move the playhead here' }]} />)}
     </section>
   );
 }

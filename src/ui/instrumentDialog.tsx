@@ -7,15 +7,19 @@ import { importSamples } from '../audio/samples';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, moduleSummary, type InstrumentInfo } from '../core/instrumentInfo';
 import { CategoryPicker } from './categoryPicker';
 import type { Patch } from '../core/types';
-import { CodeEditor, inEditor } from './codeEditor';
-import { prepareDownloads, saveFile } from './download';
+import { inEditor } from './codeEditor';
+import { prepareDownloads } from './download';
+import { FileTab, type Note } from './fileTab';
+import { useLiveField } from './liveField';
+import { SavedItems } from './savedItems';
+import { sameName } from './savedStore';
 import { isPresetName } from '../presets';
 import { ModuleChips } from './moduleChips';
 import { ResizeGrip } from './dialogResize';
 import { tabPanelProps, Tabs, type TabDef } from './tabs';
 import { MarkdownBox } from './markdown';
 import { MarkdownDialog } from './markdownDialog';
-import { fromFile, readLibrary, toFile, writeLibrary, type Saved } from './library';
+import { fromFile, instrumentStore, toFile } from './library';
 
 /** The dialog's two tabs: the instrument itself, and files in and out. */
 type Tab = 'general' | 'files';
@@ -23,24 +27,6 @@ const TABS: readonly TabDef<Tab>[] = [{ id: 'general', label: 'General' }, { id:
 /** The description's two views: the text to edit, and how its Markdown looks. */
 type DescView = 'write' | 'preview';
 const DESC_VIEWS: readonly TabDef<DescView>[] = [{ id: 'write', label: 'Write' }, { id: 'preview', label: 'Preview' }];
-
-const fileName = (n: string) => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'instrument') + '.json';
-const when = (iso: string) => {
-  const d = new Date(iso);
-  return isNaN(+d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-};
-
-/**
- * A text field of the instrument (name or description) that applies every change at once. The first
- * change after the field gets focus starts a new undo step, so one burst of typing undoes as one.
- */
-function useLiveField(onChange: (v: string, fresh: boolean) => void) {
-  const fresh = useRef(true);
-  return {
-    onFocus: () => { fresh.current = true; },
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { onChange(e.target.value, fresh.current); fresh.current = false; },
-  };
-}
 
 /**
  * The Instrument properties dialog. patch: the whole rack, with its name and description; name: the
@@ -53,10 +39,8 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
   onInfo(info: InstrumentInfo, fresh: boolean): void;
   onLoad(p: Patch, name: string): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
-  const [lib, setLib] = useState<Saved[]>(readLibrary);
-  const [confirmDel, setConfirmDel] = useState<string | null>(null);
-  const [paste, setPaste] = useState('');
-  const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [lib, setLib] = useState(() => instrumentStore.read());
+  const [note, setNote] = useState<Note | null>(null);
   const [tab, setTab] = useState<Tab>('general');
   /** Write or Preview for the description: Preview when there is one to read, Write for an empty one. */
   const [descView, setDescView] = useState<DescView>(() => (patch.desc?.trim() ? 'preview' : 'write'));
@@ -82,34 +66,13 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const exists = lib.some(x => x.name.toLowerCase() === saveName.toLowerCase());
+  const exists = lib.some(x => sameName(x.name, saveName));
   const save = () => {
     if (!saveName || builtin) return;
-    const next = [{ name: saveName, saved: new Date().toISOString(), patch }, ...lib.filter(x => x.name.toLowerCase() !== saveName.toLowerCase())];
-    if (writeLibrary(next)) {
-      setLib(next);
+    if (instrumentStore.save(saveName, patch)) {
+      setLib(instrumentStore.read());
       setNote({ t: `Saved “${saveName}” in this browser.` });
     } else setNote({ t: 'This browser would not let the page store data. Use Export file instead.', bad: true });
-  };
-  const del = (n: string) => {
-    const next = lib.filter(x => x.name !== n);
-    writeLibrary(next);
-    setLib(next);
-    setConfirmDel(null);
-  };
-  const exportFile = async () => {
-    const text = await toFile(name, patch), fn = fileName(name);
-    try {
-      await saveFile(fn, text, 'application/json');
-      setNote({ t: `Exported ${fn}.` });
-    } catch {
-      setNote({ t: 'The download was blocked or declined. Use Copy JSON and paste it into a file instead.', bad: true });
-    }
-  };
-  const copy = async () => {
-    const text = await toFile(name, patch);
-    try { await navigator.clipboard.writeText(text); setNote({ t: 'Instrument JSON copied to the clipboard.' }); }
-    catch { setPaste(text); setNote({ t: 'Copying was blocked, so the JSON is in the box below: select it and copy it yourself.', bad: true }); }
   };
   const importText = async (text: string) => {
     const r = fromFile(text);
@@ -150,43 +113,13 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
         <span className="instlabel">Used modules</span>
         <ModuleChips uses={modules} />
       </form>
-      <details className="set-details saved-details">
-        <summary>Saved in this browser ({lib.length})</summary>
-        {lib.length === 0 && <p className="empty">Nothing saved yet. Instruments you save appear here, in this browser only.</p>}
-        <ul className="saved">
-          {lib.map(s => (
-            <li key={s.name}>
-              <div><b>{s.name}</b><span>{when(s.saved)} · {s.patch.modules.length} modules</span></div>
-              <button onClick={() => { onLoad(s.patch, s.name); onClose(); }}>Load</button>
-              {confirmDel === s.name
-                ? <button className="danger" onClick={() => del(s.name)}>Delete for good</button>
-                : <button onClick={() => setConfirmDel(s.name)} aria-label={`Delete ${s.name}`}>Delete</button>}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <SavedItems items={lib} about={p => `${p.modules.length} modules`} onLoad={x => { onLoad(x.value, x.name); onClose(); }}
+        onDelete={n => { instrumentStore.remove(n); setLib(instrumentStore.read()); }}
+        empty="Nothing saved yet. Instruments you save appear here, in this browser only." />
     </>
   );
-  const files = (
-    <>
-      <p className="empty">Share an instrument, or keep it outside this browser, as a .json file. Samples you loaded go inside the file.</p>
-      <div className="filebtns">
-        <button onClick={exportFile}>Export file</button>
-        <button onClick={copy}>Copy JSON</button>
-        <label className="filepick">Import file
-          <input type="file" accept=".json,application/json" onChange={async e => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) importText(await f.text());
-          }} />
-        </label>
-      </div>
-      <p className="sub">Or paste instrument JSON</p>
-      <CodeEditor className="json-box" language="json" label="Instrument JSON" value={paste} onChange={setPaste}
-        placeholder="Paste instrument JSON here" />
-      <button disabled={!paste.trim()} onClick={() => importText(paste)}>Load pasted JSON</button>
-    </>
-  );
+  const files = <FileTab noun="instrument" name={name} text={() => toFile(name, patch)} onImport={importText} say={setNote}
+    about="Share an instrument, or keep it outside this browser, as a .json file. Samples you loaded go inside the file." />;
 
   return (
     <>

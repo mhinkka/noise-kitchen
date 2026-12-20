@@ -1,0 +1,140 @@
+// Recording what is played on an instrument as notes of its track. Modules say what is played live on them
+// (see AudioHost.notePlayed); this finds where in the song each note was played, and hands it on when it is
+// complete. Who listens writes it into the song (ui/useRecording.ts).
+import { quantizeBeat } from '../core/recording';
+import { trackOf, type Note } from '../core/song';
+import type { Transport } from './transport';
+
+/** The track whose instrument is played and recorded, if any, and whether recording is going on. */
+export interface RecorderState { armed: string | null; recording: boolean }
+/** Complete notes, with their starts in beats from the start of the song. take: counts the recordings made. */
+export interface Recorded { trackId: string; notes: Note[]; take: number }
+
+/** A key held down. time: when it was heard, on the audio clock. */
+interface Held { start: number; time: number; vel: number }
+/** A note that is complete. played: the beat where it was released; next: it belongs to the loop's next round. */
+interface Waiting { note: Note; played: number; next: boolean }
+
+/** The shortest note recorded, in beats: a tap shorter than this is easily lost sight of. */
+const SHORTEST = 1 / 16;
+/** How long before the first beat a note still counts as played on it, in beats. */
+const EARLY = 0.5;
+/** The most the speakers' delay is made up for, in seconds. Longer readings are not to be trusted. */
+const MAX_DELAY = 0.4;
+/** The same pitch twice within this time is one key heard by two modules, such as KEYS and MIDI-CV, in seconds. */
+const SAME_KEY = 0.005;
+
+/** What the recorder needs from the engine. */
+export interface RecorderHost {
+  /** The time on the audio clock. */
+  now(): number;
+  /** How late the speakers are behind that, in seconds: people play along to what they hear. */
+  delay(): number;
+}
+
+/** Records the armed track. The engine tells it every note played live, and runs it on the module clock. */
+export class NoteRecorder {
+  private current: RecorderState = { armed: null, recording: false };
+  private held = new Map<number, Held>();
+  private waiting: Waiting[] = [];
+  private grid = 0;
+  private take = 0;
+  private readonly listeners = new Set<() => void>();
+  private readonly writers = new Set<(r: Recorded) => void>();
+
+  constructor(private readonly host: RecorderHost, private readonly transport: Transport) {
+    // The song stopping ends a recording too
+    transport.subscribe(() => { if (this.current.recording && !transport.playing) this.stop(); });
+  }
+
+  /** What it is doing now: the same object until that changes. */
+  readonly state = () => this.current;
+  /** Calls cb whenever the state changes. Returns a function that stops listening. */
+  readonly subscribe = (cb: () => void) => {
+    this.listeners.add(cb);
+    return () => { this.listeners.delete(cb); };
+  };
+  /** Calls cb with notes as they are complete. Returns a function that stops listening. */
+  readonly onNotes = (cb: (r: Recorded) => void) => {
+    this.writers.add(cb);
+    return () => { this.writers.delete(cb); };
+  };
+  private change(next: Partial<RecorderState>) {
+    this.current = { ...this.current, ...next };
+    this.listeners.forEach(cb => cb());
+  }
+
+  /** The grid the starts of recorded notes are moved to, in beats, or 0 to keep them as played. */
+  setGrid(grid: number) { this.grid = grid; }
+
+  /** Chooses the track to play and record, or none. Another track than before ends a recording. */
+  arm(trackId: string | null) {
+    if (trackId === this.current.armed) return;
+    this.stop();
+    this.change({ armed: trackId });
+  }
+
+  /** Starts recording the armed track. To be called before the transport's play, if the song does not play yet. */
+  start() {
+    if (!this.current.armed || this.current.recording) return;
+    this.held.clear();
+    this.waiting = [];
+    this.take++;
+    this.change({ recording: true });
+  }
+
+  /** Ends the recording, with the notes still held. The song plays on. */
+  stop() {
+    if (!this.current.recording) return;
+    for (const pitch of [...this.held.keys()]) this.end(pitch, this.heardAt(this.host.now()));
+    this.write(() => true);
+    this.change({ recording: false });
+  }
+
+  /** Forgets the keys held, as their times mean nothing once the audio context is replaced. */
+  contextLost() { this.held.clear(); }
+
+  /** A note played live on a module at audio time t; velocity 0 is its release. */
+  played(moduleId: string, pitch: number, vel: number, t: number) {
+    if (!this.current.recording || trackOf(moduleId) !== this.current.armed) return;
+    const time = this.heardAt(t), before = this.held.get(pitch);
+    if (vel <= 0) { this.end(pitch, time); return; }
+    if (before && Math.abs(time - before.time) < SAME_KEY) return;
+    this.end(pitch, time);
+    const { startsAt, bpm } = this.transport;
+    if (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY) return; // during the count-in
+    const from = Math.max(time, startsAt);
+    this.held.set(pitch, { start: this.transport.beatOf(from), time: from, vel });
+  }
+
+  /** Hands on the notes that are due. */
+  advance() {
+    if (!this.waiting.length) return;
+    // A note moved later by the grid, or to the loop's next round, must not be in the song before the song has
+    // passed its place: the track would play what was only just heard
+    const { scheduled } = this.transport;
+    this.write(w => scheduled < w.played || (!w.next && w.note.start <= scheduled));
+  }
+
+  private heardAt(t: number) { return t - Math.min(MAX_DELAY, Math.max(0, this.host.delay())); }
+
+  /** Completes a held note that ended at `time`. */
+  private end(pitch: number, time: number) {
+    const h = this.held.get(pitch);
+    if (!h) return;
+    this.held.delete(pitch);
+    const { loop, bpm } = this.transport, start = quantizeBeat(h.start, this.grid, loop);
+    // Measured in time, as a note held while the loop goes round ends on an earlier beat than it starts
+    let length = Math.max(SHORTEST, (time - h.time) * bpm / 60);
+    if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
+    this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > this.grid / 2 + 1e-6 });
+  }
+
+  private write(due: (w: Waiting) => boolean) {
+    const ready = this.waiting.filter(due);
+    if (!ready.length || !this.current.armed) return;
+    this.waiting = this.waiting.filter(w => !ready.includes(w));
+    const out: Recorded = { trackId: this.current.armed, notes: ready.map(w => w.note), take: this.take };
+    this.writers.forEach(cb => cb(out));
+  }
+}

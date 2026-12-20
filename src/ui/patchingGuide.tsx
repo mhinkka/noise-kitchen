@@ -45,7 +45,7 @@ export function PatchingGuide({ patch, onHide }: { patch: Patch; onHide(): void 
         <li>Drag from an empty jack to another to patch a cable. Outputs sit on dark plates.</li>
         <li>Drag a plugged jack to move that end of its newest cable to another jack; the other end stays put. Let go anywhere else, or press Esc, and the end snaps back to where it was.</li>
         <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
-        <li>Click a cable to give it the next colour, or right-click it (or hold a finger on it) to pick one. Click Cables in the toolbar to hide every cable but its plugs, and again to bring them back.</li>
+        <li>Click a cable to give it the next colour, or right-click it (or hold a finger on it) to pick one. Click Cables over the rack to hide every cable but its plugs, and again to bring them back.</li>
         <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
         <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
         <li>Right-click a knob, press Enter on it, or hold a finger on it, to type an exact value such as 440, 1.2 kHz or 250 ms. The same box resets the knob and has MIDI learn: press it, then move a knob or slider on your MIDI controller to play that knob from it. A small badge shows the controller number.</li>

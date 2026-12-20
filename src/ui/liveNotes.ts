@@ -4,17 +4,34 @@ import type { NoteReceiver } from '../audio/noteReceiver';
 import { useLatest } from './hooks';
 
 /** A module played from its panel. */
-type Player = NoteReceiver & { release(): void };
+type Player = NoteReceiver & { release(): void; anyOutputPatched(): boolean };
+
+/** What a panel listens to for notes: the computer keyboard, or MIDI. */
+export type LiveInput = 'keys' | 'midi';
+
+/** The panels on the rack that play notes now. */
+const panels = new Set<{ hears: readonly LiveInput[]; audio(): Player | undefined }>();
+
+/**
+ * Whether a panel on the rack already plays the notes of an input, so that nothing else has to. One whose module
+ * is patched to nothing does not count, as it could not be heard.
+ */
+export const panelHears = (input: LiveInput) => [...panels].some(p => p.hears.includes(input) && p.audio()?.anyOutputPatched());
 
 /**
  * Wraps a panel's audio getter for playing notes: when the panel goes away (a sub-patch is opened, or
  * another instrument shown) with keys still down, the module lets go of them, as nothing else would.
+ * hears: what the panel listens to.
  */
-export function useLiveNotes<T extends Player>(audio: () => T | undefined): () => T | undefined {
-  const latestRef = useLatest(audio);
+export function useLiveNotes<T extends Player>(audio: () => T | undefined, hears: readonly LiveInput[]): () => T | undefined {
+  const latestRef = useLatest(audio), hearsRef = useLatest(hears);
   // The module itself is kept: once the panel is going, its id may no longer lead to it
   const played = useRef<T | undefined>(undefined);
-  useEffect(() => () => { played.current?.release(); }, []);
+  useEffect(() => {
+    const panel = { hears: hearsRef.current, audio: () => latestRef.current() };
+    panels.add(panel);
+    return () => { panels.delete(panel); played.current?.release(); };
+  }, [latestRef, hearsRef]);
   return useCallback(() => {
     const m = latestRef.current();
     if (m) played.current = m;

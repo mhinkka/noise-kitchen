@@ -1,0 +1,46 @@
+/* The piano roll, which covers the instrument while a clip is open, and the controls for recording. */
+.lower-pane{position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0}
+/* The rack keeps its place and its size under the roll, as KEYS on it may be what is played */
+.rack-pane.covered{visibility:hidden}
+.roll{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;min-height:0;background:#161618}
+.roll-title{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.roll-title i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--trk)}
+.roll-says{min-width:72px;color:var(--mute);font-size:13px}
+.roll-vel{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
+.roll-vel input{width:90px;accent-color:var(--acc)}
+.roll-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;overscroll-behavior:contain;outline:none}
+.roll-scroll:focus-visible{box-shadow:inset 0 0 0 2px #3d8bfd}
+.roll-body{position:relative}
+.roll-ruler{position:sticky;top:0;z-index:4;display:flex;height:20px;background:#1b1c1f;border-bottom:1px solid #000}
+.roll-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--keys);background:#1b1c1f}
+.roll-bars{position:relative;flex:1;overflow:hidden}
+.roll-bars span{position:absolute;bottom:2px;padding-left:5px;color:var(--mute);font:600 13px/1 var(--cond)}
+.roll-main{display:flex}
+.roll-keys{position:sticky;left:0;z-index:3;flex:none;width:var(--keys);box-sizing:border-box;background:#e8e4d8;border-right:1px solid #000;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.roll-keys div{height:var(--row);box-sizing:border-box;padding-right:4px;border-bottom:1px solid #b9b5a8;color:#333;font:600 11px/var(--row) var(--cond);text-align:right}
+.roll-keys .bl{width:62%;background:#1b1b1d;border-color:#1b1b1d}
+.roll-keys div:active{background:var(--trk)}
+.roll-grid{position:relative;flex:1;min-width:0;overflow:clip;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.roll-out{position:absolute;top:0;bottom:0;background:#000a;cursor:default}
+.rn{position:absolute;box-sizing:border-box;min-width:4px;height:calc(var(--row) - 1px);border:1px solid #000a;border-radius:3px;background:color-mix(in srgb,var(--trk) var(--vel),#2a2b30);cursor:grab}
+/* As on the timeline, a finger on a selected note moves it; anywhere else it scrolls */
+.rn.sel{z-index:1;border-color:#fff;box-shadow:0 0 0 1px #fff;touch-action:none}
+.rn.unplayed{opacity:.4}
+.rn i{position:absolute;top:0;bottom:0;width:min(6px,30%);cursor:ew-resize}
+.rn i[data-edge=start]{left:0}
+.rn i[data-edge=end]{right:0}
+.roll-box{position:absolute;z-index:2;border:1px solid #fff;background:#fff2;pointer-events:none}
+.roll-hint{position:sticky;left:calc(var(--keys) + 16px);top:60px;display:inline-block;margin:0 16px;color:var(--mute);font-size:13px;pointer-events:none}
+.roll-head{position:absolute;left:0;top:0;bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+@media (pointer:coarse){.rn i{width:min(12px,30%)}}
+
+/* Recording: the button in the toolbar, each track's, and the metronome */
+.tools .tport .rec{color:#ff5a4a}
+.tools .tport .rec.on{background:#5a1a16;border-color:#ff5a4a;color:#fff;animation:rec-pulse 1.2s ease-in-out infinite}
+@keyframes rec-pulse{50%{background:#2c1513}}
+@media (prefers-reduced-motion:reduce){.tools .tport .rec.on{animation:none}}
+.trk-arm.on .swled{background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+.tools .tl-metro{display:flex;align-items:center;gap:6px;color:var(--mute)}
+.tools .tl-metro.on{color:var(--ink)}
+.tl-metro .swled{background:#111;box-shadow:inset 0 0 0 1px #000}
+.tl-metro.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}

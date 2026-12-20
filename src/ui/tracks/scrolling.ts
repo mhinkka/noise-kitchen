@@ -1,0 +1,63 @@
+// What the timeline and the piano roll share in scrolling: zooming around a place that stays put, and following
+// the playhead.
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import type { Transport } from '../../audio/transport';
+import { zoomStep } from '../../core/timeline';
+import { useLatest, useRaf } from '../hooks';
+
+/** How much wheel, in pixels, makes one zoom step: a notch of a mouse wheel, or a short pinch on a trackpad. */
+const WHEEL_STEP = 60;
+/** How far from the left edge the playhead comes back into view, in pixels. */
+const LEAD_IN = 24;
+
+/**
+ * Zooming a scroller, with Ctrl or ⌘ and the wheel too. zoom: pixels per beat; inset: the width of what covers its
+ * left side; onZoom: keeps a new zoom. Returns a function that zooms a step in (1) or out (−1), keeping the beat at
+ * `at` pixels from the left in place.
+ */
+export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, inset: number, onZoom: (zoom: number) => void) {
+  const keep = useRef<{ beat: number; x: number } | null>(null);
+  const onZoomRef = useLatest(onZoom);
+  const zoomBy = (dir: 1 | -1, at = 0) => {
+    keep.current = { beat: (scroller.current!.scrollLeft + at) / zoom, x: at };
+    onZoomRef.current(zoomStep(zoom, dir));
+  };
+  useLayoutEffect(() => {
+    const k = keep.current;
+    keep.current = null;
+    if (k) scroller.current!.scrollTo({ left: k.beat * zoom - k.x });
+  }, [scroller, zoom]);
+
+  // The wheel with Ctrl is also what a trackpad pinch sends; not passive, to keep the page from zooming
+  const zoomRef = useLatest(zoomBy), insetRef = useLatest(inset);
+  useEffect(() => {
+    const s = scroller.current!;
+    let sum = 0;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      sum += e.deltaY;
+      if (Math.abs(sum) < WHEEL_STEP) return;
+      zoomRef.current(sum < 0 ? 1 : -1, Math.max(0, e.clientX - s.getBoundingClientRect().left - insetRef.current));
+      sum = 0;
+    };
+    s.addEventListener('wheel', wheel, { passive: false });
+    return () => s.removeEventListener('wheel', wheel);
+  }, [scroller, zoomRef, insetRef]);
+  return zoomBy;
+}
+
+/**
+ * While the song plays, keeps the playhead in view when it leaves at either side, unless the view was scrolled away
+ * from it. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
+ */
+export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null) {
+  const inView = useRef(false);
+  useRaf(() => {
+    const s = scroller.current, x = s && transport.playing ? xOf() : null;
+    if (!s || x === null) return;
+    const room = s.clientWidth - inset;
+    if (inView.current && (x > s.scrollLeft + room || x < s.scrollLeft)) s.scrollTo({ left: Math.max(0, x - LEAD_IN) });
+    inView.current = x >= s.scrollLeft && x <= s.scrollLeft + room;
+  }, true);
+}

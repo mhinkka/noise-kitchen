@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { enginePatch } from '../../src/core/bypass';
 import { freshIds } from '../../src/core/patch';
 import {
-  addClip, addTrack, engineId, followsSong, MAX_BPM, MIN_LENGTH, mixTrack, moveClip, moveTrack, removeClip, removeTrack, renameTrack,
-  restoreSong, sanitizeSong, songEnginePatch, songFromPatch, trackLevels, trackName, trackOf, trackToShow,
+  activeLoop, addTrack, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
+  removeClips, removeTrack, renameTrack, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
   updateInstrument, updateInstruments, type Song,
 } from '../../src/core/song';
 import { makeSub } from '../../src/core/subpatch';
@@ -123,25 +123,79 @@ describe('trackToShow', () => {
 describe('clips', () => {
   const note = { pitch: 60, start: 0, length: 1, vel: 0.5 };
   /** The three tracks, with a clip on the first. */
-  const withClip = () => { const s = three(); return addClip(s, s.tracks[0].id, { start: 4, length: 8, notes: [note] }); };
+  const withClip = () => { const s = three(); return putClip(s, s.tracks[0].id, makeClip(4, 8, [note])); };
 
   it('are added in range', () => {
-    const s = three(), t = addClip(s, s.tracks[0].id, { start: -3, length: 0 }).tracks[0];
+    const s = three(), t = putClip(s, s.tracks[0].id, makeClip(-3, 0)).tracks[0];
     expect(t.clips).toMatchObject([{ kind: 'notes', start: 0, length: MIN_LENGTH, notes: [] }]);
   });
 
   it('move along their track and to another, keeping their id and notes', () => {
     const s = withClip(), clip = s.tracks[0].clips[0];
-    expect(moveClip(s, clip.id, s.tracks[0].id, 16).tracks[0].clips).toEqual([{ ...clip, start: 16 }]);
-    const over = moveClip(s, clip.id, s.tracks[2].id, 2);
+    expect(putClip(s, s.tracks[0].id, { ...clip, start: 16 }).tracks[0].clips).toEqual([{ ...clip, start: 16 }]);
+    const over = putClip(s, s.tracks[2].id, { ...clip, start: 2 });
     expect(over.tracks.map(t => t.clips)).toEqual([[], [], [{ ...clip, start: 2 }]]);
-    expect(moveClip(s, clip.id, 'nope', 2)).toBe(s);
+    expect(putClip(s, 'nope', { ...clip, start: 2 })).toBe(s);
+    expect(putClip(s, s.tracks[0].id, clip)).toBe(s);
   });
 
   it('are removed', () => {
     const s = withClip();
-    expect(removeClip(s, s.tracks[0].clips[0].id).tracks[0].clips).toEqual([]);
-    expect(removeClip(s, 'nope')).toBe(s);
+    expect(removeClips(s, [s.tracks[0].clips[0].id]).tracks[0].clips).toEqual([]);
+    expect(removeClips(s, ['nope'])).toBe(s);
+  });
+
+  it('repeat what they play when asked, and stop again', () => {
+    const clip = makeClip(4, 8), loud = repeatClip(clip, true);
+    expect(loud).toEqual({ ...clip, loop: 8 });
+    expect(repeatClip(loud, false)).toEqual(clip);
+    expect(repeatClip(makeClip(0, 0.1), true).loop).toBe(MIN_CLIP_LOOP);
+  });
+
+  it('say where the song ends', () => {
+    expect(songEnd(three())).toBe(0);
+    expect(songEnd(withClip())).toBe(12);
+  });
+});
+
+describe('duplicating and colouring tracks', () => {
+  it('puts an independent copy right after the track', () => {
+    const s = three(), a = s.tracks[0];
+    const full = mixTrack(putClip(s, a.id, makeClip(0, 4)), a.id, { mute: true, vol: 0.5 }), t = duplicateTrack(full, a.id);
+    expect(names(t)).toEqual(['A', 'A', 'B', 'C']);
+    const [from, copy] = t.tracks;
+    expect(copy).toMatchObject({ mute: true, vol: 0.5, clips: [{ start: 0, length: 4 }] });
+    expect(copy.id).not.toBe(from.id);
+    expect(copy.clips[0].id).not.toBe(from.clips[0].id);
+    expect(copy.instrument.modules.some(m => from.instrument.modules.some(x => x.id === m.id))).toBe(false);
+    expect(duplicateTrack(s, 'nope')).toBe(s);
+  });
+
+  it('changes the colour', () => {
+    const s = three(), id = s.tracks[1].id;
+    expect(colorTrack(s, id, '#123456').tracks[1].color).toBe('#123456');
+    expect(colorTrack(s, id, s.tracks[1].color)).toBe(s);
+  });
+});
+
+describe('the loop of the song', () => {
+  it('is set, and refused when it is no stretch', () => {
+    const s = loopSong(three(), 4, 8);
+    expect(s.loop).toEqual({ start: 4, end: 8 });
+    expect(loopSong(s, 8, 8)).toBe(s);
+  });
+
+  it('keeps its stretch while it is off', () => {
+    const s = loopSong(three(), 4, 8), off = toggleLoop(s);
+    expect([activeLoop(s), activeLoop(off), off.loop]).toEqual([{ start: 4, end: 8 }, undefined, { start: 4, end: 8, off: true }]);
+    expect(toggleLoop(off).loop).toEqual({ start: 4, end: 8 });
+    expect(sanitizeSong(stored(off))).toEqual(off);
+  });
+
+  it('starts as the whole song in full bars, or four bars when it is empty', () => {
+    const s = three();
+    expect(toggleLoop(s).loop).toEqual({ start: 0, end: 16 });
+    expect(toggleLoop(putClip(s, s.tracks[0].id, makeClip(16, 5))).loop).toEqual({ start: 0, end: 24 });
   });
 });
 
@@ -218,7 +272,7 @@ describe('sanitizeSong', () => {
   it('keeps a whole song as it was', () => {
     const base = three();
     const s: Song = {
-      ...addClip(base, base.tracks[0].id, { start: 1.5, length: 4, notes: [{ pitch: 64, start: 0.25, length: 0.5, vel: 0.9 }] }),
+      ...putClip(base, base.tracks[0].id, { ...makeClip(1.5, 4, [{ pitch: 64, start: -0.25, length: 0.5, vel: 0.9 }]), loop: 2 }),
       name: 'Song', bpm: 97.5, beatsPerBar: 3, loop: { start: 0, end: 12 },
     };
     s.tracks[1] = { ...s.tracks[1], mute: true, solo: true, off: true, follow: false, vol: 0.5, pan: -0.25 };
@@ -242,7 +296,7 @@ describe('sanitizeSong', () => {
       clip({ notes: [{ pitch: 200, start: -1, length: 1 }, { pitch: 'C4', start: 0, length: 1 }, { pitch: 60, start: 0, length: 0 }, null] }),
       clip({ kind: 'audio' }), clip({ start: null }), clip({ length: 0 }), 7,
     ] }] })!;
-    expect(s.tracks[0].clips).toEqual([clip({ notes: [{ pitch: 127, start: 0, length: 1, vel: 0.8 }] })]);
+    expect(s.tracks[0].clips).toEqual([clip({ notes: [{ pitch: 127, start: -1, length: 1, vel: 0.8 }] })]);
   });
 
   it('gives tracks and clips their own ids where they are missing, repeated or malformed', () => {

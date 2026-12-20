@@ -8,8 +8,10 @@ import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
 import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
-import { OutputDelay } from './outputDelay';
+import { OutputDelay, outputDelayOf } from './outputDelay';
 import { TrackBus } from './trackBus';
+import { Metronome } from './metronome';
+import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
 
 /** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
@@ -71,6 +73,12 @@ export class Engine implements AudioHost {
   /** Plays the song last synced. It keeps its place when the audio restarts. */
   readonly transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id) });
   get song() { return this.transport; }
+  /** Records what is played live into the armed track. */
+  readonly recorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
+  private readonly metronome = new Metronome(this, this.transport);
+  /** Whether the metronome clicks while recording. */
+  setMetronome(on: boolean) { this.clicking = on; }
+  private clicking = true;
   /** Watches how late the speakers are behind the computed sound, and restarts the output when it lags (live only). */
   readonly outputDelay: OutputDelay | null = null;
 
@@ -124,6 +132,7 @@ export class Engine implements AudioHost {
     if (!(this.ctx instanceof AudioContext)) return;
     const old = this.ctx, { patch, levels } = this;
     this.transport.contextLost();
+    this.recorder.contextLost();
     this.sync({ modules: [], cables: [] });
     old.removeEventListener('statechange', this.stateChanged);
     await old.close().catch(() => {});
@@ -153,6 +162,8 @@ export class Engine implements AudioHost {
   tick() {
     const now = this.ctx.currentTime;
     this.transport.advance(now);
+    this.metronome.advance(now, this.clicking && this.recorder.state().recording);
+    this.recorder.advance();
     for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
   }
 
@@ -271,6 +282,14 @@ export class Engine implements AudioHost {
       this.mods.get(c.to.m)?.receiveGate(c.to.p, on, t, voice === undefined ? c.id : `${c.id}:${voice}`, voice);
     }
   }
+
+  /** A note played live on a module, for the recorder (see AudioHost.notePlayed). */
+  notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.recorder.played(moduleId, pitch, vel, t); }
+
+  /** The modules that play a track's notes, for playing it by hand (see TrackPlayer). */
+  receivers(trackId: string) { return this.transport.receivers(trackId); }
+  /** The time on the audio clock. */
+  now() { return this.ctx.currentTime; }
 
   /**
    * Signal strength at a jack, 0–1 (1 = 5 V peak or more), for patched jacks only: an output shows

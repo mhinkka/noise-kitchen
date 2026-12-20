@@ -14,10 +14,12 @@ export interface Note { pitch: number; start: number; length: number; vel: numbe
 
 /**
  * A stretch of notes on a track's timeline, placed in beats from the start of the song. Notes past its
- * end are kept but not played, so a clip made shorter and longer again loses nothing.
+ * end, or before its start (at a negative beat), are kept but not played, so a clip made shorter and
+ * longer again loses nothing.
+ * loop: the clip plays its first `loop` beats over and over until its end; without it, its notes play once.
  * kind leaves room for other clips, such as audio, without converting saved songs.
  */
-export interface Clip { id: string; kind: 'notes'; start: number; length: number; notes: Note[] }
+export interface Clip { id: string; kind: 'notes'; start: number; length: number; notes: Note[]; loop?: number }
 
 /** One track: an instrument of its own, and when it plays. */
 export interface Track {
@@ -40,12 +42,15 @@ export interface Track {
   follow?: boolean;
 }
 
-/** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops, in beats. */
+/** A stretch of the song, in beats, that plays over and over. off: kept, but not in use now. */
+export interface SongLoop { start: number; end: number; off?: boolean }
+
+/** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
   tracks: Track[];
   bpm: number;
   beatsPerBar: number;
-  loop?: { start: number; end: number };
+  loop?: SongLoop;
   name?: string;
 }
 
@@ -57,6 +62,8 @@ export const MAX_BEATS_PER_BAR = 16;
 export const MAX_TRACK_VOL = 2;
 /** The last beat a song can reach, and the shortest note or clip, in beats. */
 export const MAX_BEAT = 100_000, MIN_LENGTH = 1 / 64;
+/** The shortest stretch a clip repeats, in beats. */
+export const MIN_CLIP_LOOP = 0.25;
 
 const DEFAULT_BPM = 120, DEFAULT_BEATS_PER_BAR = 4, DEFAULT_VEL = 0.8;
 
@@ -112,6 +119,18 @@ export function moveTrack(s: Song, id: string, to: number): Song {
   return { ...s, tracks };
 }
 
+/**
+ * The song with a copy of a track right after it: its instrument, its place in the mix and its clips, all
+ * independent of the original. Returns the song itself if there is no such track.
+ */
+export function duplicateTrack(s: Song, id: string): Song {
+  const at = s.tracks.findIndex(t => t.id === id);
+  if (at < 0) return s;
+  const t = s.tracks[at];
+  const copy: Track = { ...t, id: uid('track'), instrument: freshIds(t.instrument), clips: t.clips.map(c => ({ ...c, id: uid('clip') })) };
+  return { ...s, tracks: [...s.tracks.slice(0, at + 1), copy, ...s.tracks.slice(at + 1)] };
+}
+
 /** The song with track id replaced by fn(it): the song itself if there is no such track or fn changed nothing. */
 function updateTrack(s: Song, id: string, fn: (t: Track) => Track): Song {
   const track = s.tracks.find(t => t.id === id);
@@ -126,6 +145,10 @@ export const trackName = (t: Track) => t.name?.trim() || instrumentName(t.instru
 /** The song with a track renamed; a blank name gives it back its instrument's. */
 export const renameTrack = (s: Song, id: string, name: string): Song =>
   updateTrack(s, id, ({ name: _old, ...t }) => (name.trim() ? { ...t, name: name.slice(0, MAX_INSTRUMENT_NAME) } : t));
+
+/** The song with a track in another colour (#rrggbb). */
+export const colorTrack = (s: Song, id: string, color: string): Song =>
+  updateTrack(s, id, t => (t.color === color ? t : { ...t, color }));
 
 /** A track's settings in the mix. */
 export type TrackMix = Pick<Track, 'vol' | 'pan' | 'mute' | 'solo' | 'off'>;
@@ -178,36 +201,70 @@ export const followTrack = (s: Song, id: string, on: boolean): Song =>
 export const followsSong = (t: Track) => t.follow !== false;
 
 // ---------------------------------------------------------------------------------------------------
+// The stretch that loops
+
+/** The stretch the song loops now, if any. */
+export const activeLoop = (s: Song): SongLoop | undefined => (s.loop?.off ? undefined : s.loop);
+
+/** The song looping from one beat to another; the song itself if that is no stretch at all. */
+export function loopSong(s: Song, start: number, end: number): Song {
+  const a = tidyStart(start), b = tidyStart(end);
+  return b - a < MIN_LENGTH ? s : { ...s, loop: { start: a, end: b } };
+}
+
+/**
+ * The song with its loop switched on or off, keeping the stretch for the next time. A song that never had
+ * one loops as a whole, in full bars, or over its first four bars while it has no clips.
+ */
+export function toggleLoop(s: Song): Song {
+  if (!s.loop) return loopSong(s, 0, (Math.ceil(songEnd(s) / s.beatsPerBar) || 4) * s.beatsPerBar);
+  const { off, ...range } = s.loop;
+  return { ...s, loop: off ? range : { ...range, off: true } };
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Changing clips
 
 const tidyStart = (beat: number) => clamp(beat, 0, MAX_BEAT);
 const tidyLength = (beats: number) => clamp(beats, MIN_LENGTH, MAX_BEAT);
 
-/** The song with a new clip on a track. */
-export function addClip(s: Song, trackId: string, clip: { start: number; length: number; notes?: Note[] }): Song {
-  const made: Clip = { id: uid('clip'), kind: 'notes', start: tidyStart(clip.start), length: tidyLength(clip.length), notes: clip.notes ?? [] };
-  return updateTrack(s, trackId, t => ({ ...t, clips: [...t.clips, made] }));
-}
+/** The beat where the last clip ends; 0 without clips. */
+export const songEnd = (s: Song) => s.tracks.reduce((end, t) => t.clips.reduce((e, c) => Math.max(e, c.start + c.length), end), 0);
 
-/** The song without a clip. */
-export function removeClip(s: Song, clipId: string): Song {
-  const from = s.tracks.find(t => t.clips.some(c => c.id === clipId));
-  return from ? updateTrack(s, from.id, t => ({ ...t, clips: t.clips.filter(c => c.id !== clipId) })) : s;
-}
+/** A new clip. */
+export const makeClip = (start: number, length: number, notes: Note[] = []): Clip =>
+  ({ id: uid('clip'), kind: 'notes', start: tidyStart(start), length: tidyLength(length), notes });
 
-/** The song with a clip moved to start at a beat, on its own track or another. */
-export function moveClip(s: Song, clipId: string, trackId: string, start: number): Song {
-  const clip = s.tracks.flatMap(t => t.clips).find(c => c.id === clipId);
-  if (!clip || !s.tracks.some(t => t.id === trackId)) return s;
-  const moved = { ...clip, start: tidyStart(start) };
-  // On its own track the clip keeps its place in the list
+/**
+ * The song with a clip on a track: in place of the clip with the same id, which may be on another track,
+ * or else as a new one. Moving, resizing, drawing and copying clips all come down to this. Returns the song
+ * itself if the clip is there already, or there is no such track.
+ */
+export function putClip(s: Song, trackId: string, clip: Clip): Song {
+  const to = s.tracks.find(t => t.id === trackId);
+  if (!to || to.clips.includes(clip)) return s;
+  const placed = { ...clip, start: tidyStart(clip.start), length: tidyLength(clip.length) };
   return {
     ...s,
     tracks: s.tracks.map(t => {
-      if (!t.clips.includes(clip)) return t.id === trackId ? { ...t, clips: [...t.clips, moved] } : t;
-      return { ...t, clips: t.id === trackId ? t.clips.map(c => (c === clip ? moved : c)) : t.clips.filter(c => c !== clip) };
+      const here = t.clips.some(c => c.id === clip.id);
+      if (t !== to) return here ? { ...t, clips: t.clips.filter(c => c.id !== clip.id) } : t;
+      // On its own track the clip keeps its place in the list
+      return { ...t, clips: here ? t.clips.map(c => (c.id === clip.id ? placed : c)) : [...t.clips, placed] };
     }),
   };
+}
+
+/** The song without the clips with these ids; the song itself if it has none of them. */
+export function removeClips(s: Song, ids: readonly string[]): Song {
+  const gone = (c: Clip) => ids.includes(c.id);
+  if (!s.tracks.some(t => t.clips.some(gone))) return s;
+  return { ...s, tracks: s.tracks.map(t => (t.clips.some(gone) ? { ...t, clips: t.clips.filter(c => !gone(c)) } : t)) };
+}
+
+/** A clip that repeats what it plays now when it is made longer, or one that plays its notes once. */
+export function repeatClip({ loop: _old, ...c }: Clip, on: boolean): Clip {
+  return on ? { ...c, loop: Math.max(MIN_CLIP_LOOP, c.length) } : c;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -276,14 +333,17 @@ function idKeeper(prefix: string) {
 /** A note with its numbers in range, or null if it has no pitch, start or length. */
 function sanitizeNote(x: Raw): Note | null {
   if (!isNumber(x.pitch) || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
-  return { pitch: clamp(Math.round(x.pitch), 0, 127), start: tidyStart(x.start), length: tidyLength(x.length), vel: number(x.vel, 0, 1, DEFAULT_VEL) };
+  return { pitch: clamp(Math.round(x.pitch), 0, 127), start: clamp(x.start, -MAX_BEAT, MAX_BEAT), length: tidyLength(x.length), vel: number(x.vel, 0, 1, DEFAULT_VEL) };
 }
 
 /** A clip with only its usable notes, or null if it is of a kind not known here or has no place on the timeline. */
 function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
   if (x.kind !== 'notes' || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
   const notes = raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
-  return { id: clipId(x.id), kind: 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes };
+  return {
+    id: clipId(x.id), kind: 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes,
+    ...(isNumber(x.loop) && x.loop > 0 ? { loop: clamp(x.loop, MIN_CLIP_LOOP, MAX_BEAT) } : {}),
+  };
 }
 
 /**
@@ -320,7 +380,7 @@ export function sanitizeSong(x: unknown): Song | null {
   };
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
-    if (end - start >= MIN_LENGTH) out.loop = { start, end };
+    if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };
   }
   const name = tidyText(x.name, MAX_INSTRUMENT_NAME);
   if (name !== undefined) out.name = name;

@@ -5,8 +5,8 @@ and a view of the tracks beside the existing instrument rack. Read [AGENTS.md](.
 layout, the data model and the conventions; [decisions.md](decisions.md) for what must not be
 "simplified"; and [recipes.md](recipes.md) for how modules, settings, dialogs and stores are added.
 
-Status: **phases 1 to 4 are done** (the song model, an engine that plays it, the transport, and the split view).
-The app plays a song of many tracks, but there is no timeline yet, so no way to make clips. Nothing else below exists in the
+Status: **all seven phases are done** (the song model, an engine that plays it, the transport, the split view, the
+timeline, the piano roll with recording, and saving, sharing and exporting). What is left is under Later. Nothing else below exists in the
 code unless a phase says it is done.
 
 ## What the user asked for
@@ -230,6 +230,24 @@ The plan was:
 
 ### Phase 5: the Tracks view (`ui/tracks/…`)
 
+**Done**, with tests for the rules. As built:
+
+- The rules are in `core/timeline.ts` (zoom, grid, moving, resizing, duplicating) and `core/song.ts` (`putClip`, which all
+  clip edits come down to, `duplicateTrack`, `toggleLoop`).
+- **A drag is a draft** shown on screen, and one change when dropped, rather than `begin` + `set` (decision record 15).
+- **A clip can repeat:** `Clip.loop` is the length of the round it plays over and over. "Repeat the notes when made longer"
+  in its menu sets it.
+- **Notes outside a clip are kept**, before its start too (at a negative beat), so resizing loses nothing. The piano roll
+  must cope with them.
+- **Overlapping clips** on a track are allowed, and both play.
+- `Song.loop.off` keeps the stretch while the loop is off.
+- The head shows where notes go (`noteRoute`) and the track's load (`useTrackLoads`), and offers to add TRACK IN.
+- **Each view has its own toolbar**, as the user asked; the header keeps what serves both.
+- Left for phase 6: arming a track for recording. Nothing in the UI sets `beatsPerBar` yet.
+
+The plan was:
+
+
 - A row per track: a header (name, colour, instrument chip with its tooltip, where its notes go (decision 1),
   mute, solo, volume, record-arm, Follow song) and its lane on the timeline.
 - A bar ruler, a playhead, snapping to the grid, horizontal zoom.
@@ -240,11 +258,43 @@ The plan was:
 
 ### Phase 6: editing notes and recording
 
+**Done**, with tests for the rules and the recorder. As built:
+
+- **The piano roll** (`ui/roll/`) covers the instrument while a clip is open. The rack stays mounted under it, so that KEYS
+  on it still plays. Choosing a track by its name, or the Instrument view, shows the instrument again.
+- **Notes outside what the clip plays** are drawn dim on a dark ground. They can be moved there, but not drawn there.
+- **One track can be armed, always the one on show,** as that is the one whose panels play. Showing another track moves the
+  arm to it and ends a recording. The arm is not part of the song and is not saved.
+- **Recorded notes** go into the clip that is there, in the round playing then if it repeats, or else into a new clip of
+  whole bars, which grows with the take. A take is one undo step.
+- **Added beyond the plan:** a metronome with a count-in, as nothing else keeps time in an empty song, and recording makes
+  up for the delay of the speakers.
+- Not done: recording knobs, pitch bend or the mod wheel (see Later), and notes in triplets on the grid.
+
+The plan was:
+
+
 - A piano roll for a clip's notes, shown in the lower pane in place of the instrument while a clip is
   open.
 - Recording from the computer keyboard and MIDI into a clip on the armed track, with optional quantize.
 
 ### Phase 7: saving, sharing, exporting
+
+**Done**, with tests for the links, files, stores and the part exported. As built:
+
+- **The Song menu** is in the tracks' toolbar, as the Instrument menu is in the rack's. Ctrl+S saves the song with the
+  tracks or the piano roll in use, and the instrument with the rack in use.
+- **Opening a song** replaces the one worked on in one undo step, and gives its tracks new ids (decision 17). There is no
+  question about unsaved changes, as with instruments: Undo brings the old song back until the page is reloaded.
+- **Links** leave out ids, default knob values and samples. They have no limit, but over 8000 characters the dialog
+  warns that some programs cut them.
+- **Export audio** renders the whole song to the end of its last bar, the loop, or bars from the start, and then a
+  ring-out. At most 10 minutes, as the sound is kept in memory while it is made.
+- Instrument files now also hold the samples used inside sub-patches, which they left out before.
+- Not done: a file for each track (stems), MIDI files, and changing the beats in a bar, which the song has room for.
+
+The plan was:
+
 
 - Songs saved in the browser (a store like `ui/library.ts`, key `modsynth.songs.v1`), files (JSON, with
   each track's samples), and share links (extend `core/shareLink.ts`'s `compact` for songs; a long song

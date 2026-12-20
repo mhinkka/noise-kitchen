@@ -13,14 +13,15 @@ const SETTLE_MS = 1500;
 const WARN = 0.5, HIGH = 0.8;
 
 /** What changes how heavy the rack is: its modules, their bypass, sample and voice-making cables. Not knob moves. */
-const shapeOf = (p: Patch) =>
+export const patchShape = (p: Patch) =>
   p.modules.map(m => `${m.id}${m.bypass ? '!' : ''}${m.sample ?? ''}`).join() + '|' + p.cables.map(c => c.id).join();
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const level = (x: number) => (x >= HIGH ? 'high' : x >= WARN ? 'warn' : 'ok');
+/** How a load is coloured: 'ok', 'warn' when it is getting high, or 'high' when it is too high. */
+export const loadLevel = (x: number) => (x >= HIGH ? 'high' : x >= WARN ? 'warn' : 'ok');
 
 /** The same for every track that is switched on. */
-const songShape = (s: Song) => s.tracks.filter(t => !t.off).map(t => `${t.id}=${shapeOf(t.instrument)}`).join(';');
+const songShape = (s: Song) => s.tracks.filter(t => !t.off).map(t => `${t.id}=${patchShape(t.instrument)}`).join(';');
 
 /**
  * The load meter for a whole song. It measures by rendering half a second of it offline and timing
@@ -98,8 +99,8 @@ export function LoadMeter({ song, patch, sampleRate, onReveal }: { song: Song; p
           <i style={{ width: load === null ? 0 : pct(Math.min(1, load)) }} />
           <i className="ui" style={{ width: pct(Math.min(Math.max(0, 1 - (load ?? 0)), ui)) }} />
         </span>
-        <span className={'loadm-snd ' + (load === null ? '' : level(load))}>Sound {load === null ? '…' : pct(load)}</span>
-        <span className={'loadm-ui ' + level(ui * 2)}>UI {ui > 0 && ui < 0.005 ? '<1%' : pct(ui)}</span>
+        <span className={'loadm-snd ' + (load === null ? '' : loadLevel(load))}>Sound {load === null ? '…' : pct(load)}</span>
+        <span className={'loadm-ui ' + loadLevel(ui * 2)}>UI {ui > 0 && ui < 0.005 ? '<1%' : pct(ui)}</span>
       </button>
       {open && (
         <div className="loadm-pop" role="dialog" aria-label="Load by module">

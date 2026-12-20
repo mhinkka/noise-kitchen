@@ -79,7 +79,7 @@ export class MidiCvAudio extends NoteModule {
     else if (cmd === 0x80 || cmd === 0x90) this.noteOff(d[1], t, 'live');
     else if (cmd === 0xb0) {
       if (d[1] === 1) this.modOut.offset.setTargetAtTime(d[2] / 127 * 10, t, CC_SMOOTH);
-      else if (d[1] === 64) this.voices.setSustain(d[2] >= 64, t);
+      else if (d[1] === 64) this.sustain(d[2] >= 64, t);
       else if (d[1] === 120 || d[1] === 123) this.allOff(t);
     } else if (cmd === 0xe0) {
       this.bend = Math.max(-1, ((d[2] << 7) | d[1]) / 8192 - 1);
@@ -107,7 +107,7 @@ export class MidiCvAudio extends NoteModule {
 function MidiCvPanel() {
   const audio = useAudio<MidiCvAudio>();
   const { mod } = usePanel();
-  const player = useLiveNotes(audio);
+  const player = useLiveNotes(audio, ['midi']);
   const status = useMidiInput(d => player()?.midi(d));
   return <>
     <Knobs cols={3}>
