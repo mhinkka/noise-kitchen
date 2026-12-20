@@ -80,6 +80,6 @@
 .help dd{margin:0;color:#cfcfd4;font-size:15px;line-height:1.5}
 @media(max-width:560px){.help dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
 
-.tip{position:fixed;z-index:80;max-width:300px;padding:8px 11px;border-radius:7px;background:#0d0d0f;border:1px solid #3a3b40;color:#ecebe6;box-shadow:0 8px 24px #000b;pointer-events:none;font-size:14px;line-height:1.45}
+.tip{position:fixed;z-index:80;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;border-radius:7px;background:#0d0d0f;border:1px solid #3a3b40;color:#ecebe6;box-shadow:0 8px 24px #000b;pointer-events:none;font-size:14px;line-height:1.45}
 .tip b{display:block;margin-bottom:2px;font:700 15px/1.2 var(--cond);color:#ffd27a}
 .tip span{display:block}

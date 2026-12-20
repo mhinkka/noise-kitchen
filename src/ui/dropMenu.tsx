@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ModuleUse } from '../core/instrumentInfo';
 import { TIP_MODULES, tipModules } from './moduleChips';
+import { TIP_HOLD } from './holdTip';
 
 /** An entry that does something when chosen. */
 export interface MenuItem {
@@ -22,6 +23,8 @@ export interface MenuItem {
   title?: string;
   /** Tooltip heading; without it the tooltip has none. */
   tipTitle?: string;
+  /** On a touch screen, a long press opens the tooltip instead of choosing the entry (see holdTip.ts). */
+  holdTip?: boolean;
   /** Marks the current choice. */
   cur?: boolean;
   /** Draws a separator below the entry. */
@@ -102,6 +105,7 @@ const tipOf = (e: MenuItem | MenuSub) => {
   return e.title || mods ? {
     'data-tip': e.title ?? '', 'data-tip-title': e.tipTitle, 'data-tip-side': e.kind === 'sub' ? 'left' : 'right',
     ...(mods ? { [TIP_MODULES]: tipModules(mods) } : {}),
+    ...(e.kind !== 'sub' && e.holdTip ? { [TIP_HOLD]: '' } : {}),
   } : {};
 };
 

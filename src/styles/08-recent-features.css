@@ -55,7 +55,7 @@
 .modchip small{font-size:11px;font-weight:600;color:#bfc1c7}
 .tip .tipmods{margin-top:7px;padding-top:6px;border-top:1px solid #2e2f34}
 /* A tooltip with a module list is wider, so opened-up sub-patches take fewer lines; none outgrows the window */
-.tip:has(.tipmods){max-width:400px}
+.tip:has(.tipmods){max-width:min(400px,calc(100vw - 16px))}
 .tip{max-height:calc(100vh - 16px);overflow:hidden}
 .tip .tipmods>b{margin-bottom:5px;font:700 12px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:#ffd27a}
 .tip .tipmods .modchips{margin:0}
@@ -100,3 +100,5 @@
 .modgroup .modgroup{margin-right:0}
 .modgroup>.modchip.modsub{border-left-style:solid;background:color-mix(in srgb,var(--mc) 38%,#1a1b1e);text-transform:none}
 .modgroup .modgroup{background:color-mix(in srgb,var(--mc) 16%,#1a1b1e)}
+/* A long press opens these entries' tooltips (ui/holdTip.ts): no text selection or the phone's own link menu */
+[data-tip-hold]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}

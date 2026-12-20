@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModuleChips, readTipModules } from './moduleChips';
 import { getSettings } from './settings';
+import { watchHoldTips } from './holdTip';
 
 /** Reads the peak voltage at a jack: null when nothing is plugged in. */
 export type JackVolts = (moduleId: string, port: string, out: boolean) => number | null;
@@ -47,6 +48,7 @@ export interface JackTaps {
  * gets it on hover after a short delay, or at once on keyboard focus. Jacks (data-jack, with
  * data-m, data-p and data-dir) also show their live signal strength, read through volts.
  * With taps, a tap on a jack opens its tooltip on a touch screen; the next touch anywhere closes it.
+ * A long press opens the tooltip of an element marked data-tip-hold, such as an instrument in a menu.
  */
 export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps }) {
   const [tip, setTip] = useState<{ title: string; text: string; r: DOMRect; el: HTMLElement } | null>(null);
@@ -101,6 +103,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       const el = find(e.target);
       if (el && (e.target as Element).matches(':focus-visible')) { cur = el; show(el); }
     };
+    // A finger resting on a menu entry opens its tooltip (see holdTip.ts)
+    const stopHolds = watchHoldTips(el => { clearTimeout(timer); cur = el; show(el); });
     addEventListener('pointerover', over);
     addEventListener('pointerdown', down, true);
     addEventListener('pointermove', move, true);
@@ -112,6 +116,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     return () => {
       clearTimeout(timer);
       clearTimeout(tapTimer);
+      stopHolds();
       removeEventListener('pointerover', over);
       removeEventListener('pointerdown', down, true);
       removeEventListener('pointermove', move, true);
@@ -123,7 +128,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     };
   }, [taps]);
 
-  // Place below the control, or above it when there is no room, kept inside the window. With
+  // Place below the control, or above it when there is no room, kept inside the window (over the control
+  // when it fits neither). With
   // data-tip-side (menu entries), place it beside the control instead: on that side ("right" or "left"),
   // else the other side, else below or above.
   useLayoutEffect(() => {
@@ -139,8 +145,9 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       // No room on either side (a narrow window): below or above, as for other controls
     }
     const x = Math.min(Math.max(m, r.left + r.width / 2 - b.width / 2), innerWidth - b.width - m);
-    const below = r.bottom + m;
-    const y = below + b.height < innerHeight - m ? below : Math.max(m, r.top - b.height - m);
+    const below = r.bottom + m, above = r.top - b.height - m;
+    // Too tall for either (a long tooltip on a phone): as low as it fits, over the control, top in view
+    const y = below + b.height < innerHeight - m ? below : above >= m ? above : Math.max(m, innerHeight - b.height - m);
     setPos({ x, y });
   }, [tip]);
 
