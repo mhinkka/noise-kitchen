@@ -8,9 +8,9 @@ const when = (iso: string) => {
   return isNaN(+d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 };
 
-/** What is saved, as a list. about: a few words on each, such as its size; empty: shown while there is nothing. */
-export function SavedItems<T>({ items, empty, about, onLoad, onDelete }: {
-  items: readonly SavedItem<T>[]; empty: string; about(x: T): string; onLoad(item: SavedItem<T>): void; onDelete(name: string): void;
+/** What is saved, as a list. about: a few words on each, such as its size; color: the colour of each; empty: shown while there is nothing. */
+export function SavedItems<T>({ items, empty, about, color, onLoad, onDelete }: {
+  items: readonly SavedItem<T>[]; empty: string; about(x: T): string; color(x: T): string; onLoad(item: SavedItem<T>): void; onDelete(name: string): void;
 }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
@@ -20,6 +20,7 @@ export function SavedItems<T>({ items, empty, about, onLoad, onDelete }: {
       <ul className="saved">
         {items.map(s => (
           <li key={s.name}>
+            <i className="pm-bar" style={{ background: color(s.value) }} />
             <div><b>{s.name}</b><span>{when(s.saved)} · {about(s.value)}</span></div>
             <button onClick={() => onLoad(s)}>Load</button>
             {confirm === s.name

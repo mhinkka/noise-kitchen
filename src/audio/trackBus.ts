@@ -2,6 +2,7 @@
 // the master limiter. Mute and solo are part of the volume (see trackLevels in core/song.ts).
 import type { TrackLevel } from '../core/song';
 import type { AudioHost } from './AudioModule';
+import { LevelTap } from './levelTap';
 
 /** How quickly volume and pan follow their controls, in seconds: fast, but without clicks. */
 const SMOOTH = 0.012;
@@ -13,6 +14,8 @@ const SMOOTH = 0.012;
 export class TrackBus implements AudioHost {
   private readonly volume: GainNode;
   private readonly panner: StereoPannerNode;
+  /** Made when the level is first read. */
+  private tap?: LevelTap;
 
   /** Creates the strip on the engine's context, at its level from the start. */
   constructor(private readonly engine: AudioHost, private level: TrackLevel) {
@@ -31,8 +34,12 @@ export class TrackBus implements AudioHost {
     this.level = level;
   }
 
+  /** How loud the track is on the left and the right, as it goes into the mix; 1 is full scale. */
+  levels() { return (this.tap ??= new LevelTap(this.panner, this.silentSink)).read(); }
+
   /** Takes the strip out of the sound. */
   destroy() {
+    this.tap?.destroy();
     this.volume.disconnect();
     this.panner.disconnect();
   }

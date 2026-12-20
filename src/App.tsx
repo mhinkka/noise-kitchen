@@ -5,13 +5,13 @@ import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/p
 import { instrumentName, tidyCategory, withInfo, type Category, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
-import { addTrack, duplicateTrack, engineId, removeTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
+import { addTrack, duplicateTrack, engineId, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
 import { isShareHash, isSongHash, readShareHash, readSongHash } from './core/shareLink';
-import { describeSong, freshSong, renameSong, songName } from './core/songShare';
+import { categorizeSong, describeSong, freshSong, renameSong, songName } from './core/songShare';
 import type { End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, sampleName } from './audio/samples';
@@ -58,6 +58,8 @@ import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { ArmedInput } from './ui/armedInput';
+import { MasterVolume } from './ui/masterVolume';
+import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
 import { placedClips } from './core/timeline';
 import type { TrackActions } from './ui/tracks/trackHeader';
@@ -342,18 +344,21 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
+    onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
     onDuplicate: copyTrack, onRemove: dropTrack, onTrackIn: addTrackIn };
 
   /**
    * Replaces the whole rack, with its name, description and category, in one undoable step. info: for
    * an example instrument, whose description and category are kept beside it; otherwise the rack's
-   * own. Fresh ids keep the audio engine from reusing old modules.
+   * own. Fresh ids keep the audio engine from reusing old modules. The track goes by the new instrument's name,
+   * as a name of its own was about the old one.
    */
   const load = useCallback((p: Patch, n: string, info?: { desc?: string; category?: Category }) => {
-    changeRoot(() => asChosen(freshIds(p), n, info));
+    const { id } = trackRef.current;
+    changeSong(s => renameTrack(updateInstrument(s, id, () => asChosen(freshIds(p), n, info)), id, ''));
     view.go(SubPath.ROOT);
     flash(`Loaded “${n}”.`);
-  }, [changeRoot, flash, view]);
+  }, [changeSong, trackRef, flash, view]);
 
   /**
    * Saves under the current name in one step. An untitled rack, or a built-in instrument (which must
@@ -787,10 +792,16 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
      * is on its left half, after it on its right half. Moving the dragged modules past a neighbour shifts
      * that neighbour's middle away from the pointer, so the order stays put even when they differ in width.
      */
+    const isBreak = (id: string) => { const m = patchRef.current.modules.find(x => x.id === id); return !!m && !!defOf(m).rowBreak; };
     const reorder = () => {
       if (!d) return;
       const el = (document.elementFromPoint(d.x, d.y) as HTMLElement | null)?.closest<HTMLElement>('[data-mod]');
-      const target = el?.dataset.mod;
+      const target = el?.dataset.mod, [only] = d.ids;
+      // A NEW ROW strip carried along the empty end of a row makes room there for the modules after it
+      if (!target && d.ids.length === 1 && rack.current && isBreak(only)) {
+        d.order = [...stripOrder(rack.current, d.order, only, d.x, d.y, isBreak)];
+        return;
+      }
       if (!target || d.ids.includes(target) || !d.order.includes(target)) return;
       const r = el!.getBoundingClientRect();
       const order = d.order.filter(id => !d!.ids.includes(id));
@@ -1013,6 +1024,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           </span>
           <ViewSwitch view={settings.view} />
           <TransportBar engine={engine} song={song} edits={history} recording={recording} />
+          <MasterVolume engine={engine} song={song} edits={history} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <button className={'power pause' + (audioOn ? ' on' : '')}
@@ -1086,6 +1098,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
         onDesc={(d, fresh) => { if (fresh) begin(); setSong(s => describeSong(s, d)); }}
+        onCategory={c => changeSong(s => categorizeSong(s, c))}
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}

@@ -1,6 +1,6 @@
 // Plays a song: keeps the playhead, and hands each track's notes to its instrument a little ahead of time
 // with their exact times. The engine runs it on the module clock, before the modules.
-import { activeLoop, followsSong, trackOf, type Clip, type Song } from '../core/song';
+import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
 import { notesStarting, songNoteTargets } from '../core/songPlayback';
 import { beatAt, nextSpans, spanAt, timeOf, type Cursor, type Span } from '../core/songTime';
 import type { Patch } from '../core/types';
@@ -18,6 +18,8 @@ export interface TransportHost {
   now(): number;
   /** The running module with this engine id, if it plays notes. */
   receiver(id: string): NoteReceiver | undefined;
+  /** Whether a recording is under way, which may go on past the end of the song. */
+  recording?(): boolean;
 }
 
 /** How long stretches already played are remembered, in seconds, for telling where a note heard a moment ago was. */
@@ -34,8 +36,10 @@ export class Transport implements SongClock {
   private cursor: Cursor = { beat: 0, time: -1, jump: true };
   private on = false;
   private begins?: number;
-  /** The beat to stop at by itself, if any. */
-  private ending?: number;
+  /** The beat play was told to stop at, if any. */
+  private until?: number;
+  /** Where the song's last bar ends; undefined for a song without clips. */
+  private end?: number;
   private counting = 0;
   private due: readonly Span[] = [];
   private count = 0;
@@ -81,16 +85,29 @@ export class Transport implements SongClock {
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);
     this.range = activeLoop(s);
+    this.end = lastBarEnd(s);
     this.tempo = s.bpm;
     this.bar = s.beatsPerBar;
     this.tell();
   }
 
-  /** Plays on from the playhead, after a count-in of some beats. until: the beat to stop at by itself. */
+  /**
+   * The beat to stop at by itself: the one play was told, or else the end of the song's last bar. While a loop still
+   * holds the playhead, while recording, and in a song without clips, it plays on until it is stopped.
+   */
+  private get ending() {
+    if (this.until !== undefined) return this.until;
+    return this.host.recording?.() || (this.range && this.cursor.beat < this.range.end) ? undefined : this.end;
+  }
+
+  /** Whether the playhead is at the end of the song or past it, so that Play has nothing to go on with. */
+  get atEnd() { return this.ending !== undefined && this.position() >= this.ending; }
+
+  /** Plays on from the playhead, after a count-in of some beats. until: the beat to stop at, in place of the song's end. */
   play(countIn = 0, until?: number) {
     if (this.on) return;
     this.on = true;
-    this.ending = until;
+    this.until = until;
     this.begins = undefined;
     this.counting = countIn;
     this.held.clear();

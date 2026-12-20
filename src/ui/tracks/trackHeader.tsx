@@ -2,32 +2,16 @@
 // rename, colour, duplicate, move and remove it.
 import { useMemo, useRef, useState } from 'react';
 import { CABLE_COLOR_NAMES, CABLE_COLORS } from '../../core/cableColors';
-import { instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
+import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
 import { colorTrack, followsSong, followTrack, MAX_TRACK_VOL, mixTrack, moveTrack, renameTrack, trackName, type Song, type Track } from '../../core/song';
 import { noteRoute } from '../../core/songPlayback';
 import { tipAttrs } from '../dropMenu';
+import { LevelMeter } from '../levelMeter';
 import { loadLevel } from '../loadMeter';
+import { MixSlider } from '../mixSlider';
 import { ModuleMenu } from '../moduleMenu';
 import { instrumentTip } from '../presetMenu';
 import type { SongEdits } from './songEdits';
-
-/** A volume or pan slider. All the moves of one drag, or one visit with the keyboard, make one undo step. */
-function MixSlider({ label, short, track, value, min, max, edits, onValue }: {
-  label: string; short: string; track: string; value: number; min: number; max: number; edits: SongEdits; onValue(s: Song, v: number): Song;
-}) {
-  const fresh = useRef(true);
-  const again = () => { fresh.current = true; };
-  return (
-    <label className="trk-slide" title={label}><span>{short}</span>
-      <input type="range" aria-label={`${label} of ${track}`} min={min} max={max} step={0.01} value={value} onPointerDown={again} onFocus={again}
-        onChange={e => {
-          const v = +e.target.value;
-          if (fresh.current) { edits.begin(); fresh.current = false; }
-          edits.set(s => onValue(s, v));
-        }} />
-    </label>
-  );
-}
 
 /** Where the track's notes go, or what is missing for the instrument to play them. */
 function NoteRoute({ track, onTrackIn }: { track: Track; onTrackIn(): void }) {
@@ -42,7 +26,10 @@ function NoteRoute({ track, onTrackIn }: { track: Track; onTrackIn(): void }) {
 
 /** What the head of a row asks of the app. */
 export interface TrackActions {
+  /** A track was chosen, such as by pressing one of its clips. */
   onShow(id: string): void;
+  /** The name on a track was clicked: its instrument is asked for. */
+  onInstrument(id: string): void;
   onDuplicate(id: string): void;
   onRemove(id: string): void;
   /** Adds a TRACK IN to the track's instrument, so that its notes can be patched. */
@@ -51,14 +38,15 @@ export interface TrackActions {
   onArm(id: string): void;
 }
 
-/** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured. */
-export function TrackHeader({ track: t, shown, armed, place, count, load, edits, actions, onGrip }: {
-  track: Track; shown: boolean; armed: boolean; place: number; count: number; load?: number; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
+/** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it. */
+export function TrackHeader({ track: t, shown, armed, place, count, load, loudness, edits, actions, onGrip }: {
+  track: Track; shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
 }) {
-  const name = trackName(t);
+  const name = trackName(t), played = instrumentName(t.instrument);
+  const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
-  const tip = useMemo(() => instrumentTip(instrumentName(t.instrument), t.instrument), [t.instrument]);
+  const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
   const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by));
 
   /** A button with a light, for one of the track's settings. set: the song with it switched, or what else a click does. */
@@ -84,7 +72,8 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, edits,
           }}>⠿</button>
         {renaming
           ? <NameField name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n)); }} />
-          : <button className="trk-name" aria-current={shown} onClick={() => actions.onShow(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>{name}</button>}
+          : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>
+            {name === played ? <>{bar}{name}</> : <>{name}<small>{bar}{played}</small></>}</button>}
         <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />
         {load !== undefined && <span className={'trk-load ' + loadLevel(load)} title="How much of the computer this track’s sound takes, roughly">{Math.round(load * 100)}%</span>}
         <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title="Rename, colour, duplicate, move or remove this track"
@@ -100,10 +89,11 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, edits,
         {toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
           s => followTrack(s, t.id, !followsSong(t)))}
         <div className="trk-mix">
-          <MixSlider label="Volume" short="Vol" track={name} value={t.vol} min={0} max={MAX_TRACK_VOL} edits={edits} onValue={(s, vol) => mixTrack(s, t.id, { vol })} />
-          <MixSlider label="Pan" short="Pan" track={name} value={t.pan} min={-1} max={1} edits={edits} onValue={(s, pan) => mixTrack(s, t.id, { pan })} />
+          <MixSlider label={`Volume of ${name}`} title="Volume" short="Vol" value={t.vol} min={0} max={MAX_TRACK_VOL} edits={edits} onValue={(s, vol) => mixTrack(s, t.id, { vol })} />
+          <MixSlider label={`Pan of ${name}`} title="Pan" short="Pan" value={t.pan} min={-1} max={1} edits={edits} onValue={(s, pan) => mixTrack(s, t.id, { pan })} />
         </div>
       </div>
+      {loudness && <LevelMeter read={() => loudness(t.id)} label={`How loud ${name} is, left and right`} />}
       {menu && (
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}
           items={[

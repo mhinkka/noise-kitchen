@@ -2,7 +2,7 @@
 import { isAppleTouch } from './device';
 import { RateRotation } from './rateRotation';
 import { polyLayout, type PolyLayout } from '../core/poly';
-import { songEnginePatch, trackLevels, trackOf, type Song, type TrackLevel } from '../core/song';
+import { masterVol, songEnginePatch, trackLevels, trackOf, type Song, type TrackLevel } from '../core/song';
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
@@ -10,6 +10,7 @@ import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
 import { OutputDelay, outputDelayOf } from './outputDelay';
 import { TrackBus } from './trackBus';
+import { LevelTap } from './levelTap';
 import { Metronome } from './metronome';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
@@ -20,6 +21,8 @@ const RENEW_PAUSE_MS = 300;
 const TICK_MS = 25;
 /** Samples per signal-level reading (about 5 ms). */
 const METER_SIZE = 256;
+/** How quickly the master volume follows its slider, in seconds: fast, but without clicks. */
+const SMOOTH = 0.012;
 /** The voltage shown as full signal strength: a full-scale audio signal. */
 const FULL_SCALE = 5;
 
@@ -42,9 +45,15 @@ export class Engine implements AudioHost {
   private context!: BaseAudioContext;
   /** Work modules are still doing before they sound (see track). */
   private readonly pending = new Set<Promise<unknown>>();
-  /** The master limiter; AUDIO modules connect here, or to their track's channel strip. */
-  get speakers(): AudioNode { return this.limiter; }
+  /** The master volume, on its way to the limiter; AUDIO modules connect here, or to their track's channel strip. */
+  get speakers(): AudioNode { return this.master; }
+  private master!: GainNode;
+  /** The master volume as a gain, for a fresh context too. */
+  private masterVol = 1;
+  /** The master limiter, the last node before the output. */
   private limiter!: AudioNode;
+  /** Reads what comes out of the limiter; made when its level is first read. */
+  private masterTap?: LevelTap;
   /** Silent destination for analysers. */
   get silentSink(): AudioNode { return this.sink; }
   private sink!: AudioNode;
@@ -71,10 +80,10 @@ export class Engine implements AudioHost {
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
   /** Plays the song last synced. It keeps its place when the audio restarts. */
-  readonly transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id) });
+  readonly transport: Transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording });
   get song() { return this.transport; }
   /** Records what is played live into the armed track. */
-  readonly recorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
+  readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
   private readonly metronome = new Metronome(this, this.transport);
   /** Whether the metronome clicks while recording. */
   setMetronome(on: boolean) { this.clicking = on; }
@@ -113,6 +122,9 @@ export class Engine implements AudioHost {
     const lim = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
     lim.connect(ctx.destination);
     this.limiter = lim;
+    this.master = new GainNode(ctx, { gain: this.masterVol });
+    this.master.connect(lim);
+    this.masterTap = undefined; // the last one went with its context
     const sink = new GainNode(ctx, { gain: 0 });
     sink.connect(ctx.destination);
     this.sink = sink;
@@ -134,6 +146,8 @@ export class Engine implements AudioHost {
     this.transport.contextLost();
     this.recorder.contextLost();
     this.sync({ modules: [], cables: [] });
+    this.masterTap?.destroy();
+    this.master.disconnect();
     old.removeEventListener('statechange', this.stateChanged);
     await old.close().catch(() => {});
     await new Promise(r => setTimeout(r, RENEW_PAUSE_MS));
@@ -207,8 +221,26 @@ export class Engine implements AudioHost {
     return (m instanceof PolyModule ? m.voices[0] : m) as T | undefined;
   }
 
-  /** Makes the running audio match a song: every track's instrument, each through its own channel strip. */
+  /** Sets the master volume, as a gain. It comes before the limiter, which keeps a loud song from clipping. */
+  private setMaster(vol: number) {
+    if (vol === this.masterVol) return;
+    this.masterVol = vol;
+    this.master.gain.setTargetAtTime(vol, this.ctx.currentTime, SMOOTH);
+  }
+
+  /**
+   * How loud a track is, as it goes into the mix, or the whole output without one: the peak of the left and the
+   * right channel, where 1 is full scale. Silent while the sound is off, and for a track that is not played.
+   */
+  loudness(trackId?: string): readonly [number, number] {
+    if (this.ctx.state !== 'running') return [0, 0];
+    if (trackId === undefined) return (this.masterTap ??= new LevelTap(this.limiter, this.sink)).read();
+    return this.buses.get(trackId)?.levels() ?? [0, 0];
+  }
+
+  /** Makes the running audio match a song: every track's instrument, each through its own channel strip, and the master volume. */
   syncSong(s: Song) {
+    this.setMaster(masterVol(s));
     const p = songEnginePatch(s);
     this.sync(p, trackLevels(s));
     this.transport.setSong(s, p);

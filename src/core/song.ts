@@ -4,6 +4,7 @@
 // snapshots. See docs/daw-plan.md.
 import { enginePatch } from './bypass';
 import { CABLE_COLORS } from './cableColors';
+import { tidySongCategory } from './categories';
 import { instrumentName, MAX_DESC, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
 import { clamp } from './params';
 import { freshIds, sanitize, uid } from './patch';
@@ -51,17 +52,21 @@ export interface Song {
   bpm: number;
   beatsPerBar: number;
   loop?: SongLoop;
+  /** The master volume, as a gain; missing means 1 (see masterVol). */
+  vol?: number;
   name?: string;
   /** What it is and what to try, as Markdown. */
   desc?: string;
+  /** What kind of music it is: one of SONG_CATEGORIES, or one of your own. */
+  category?: string;
 }
 
 /** The tempo a song may have, in beats per minute: the range of the sequencers' own Tempo knobs. */
 export const MIN_BPM = 30, MAX_BPM = 300;
 /** Most beats in a bar. */
 export const MAX_BEATS_PER_BAR = 16;
-/** The loudest a track's volume goes, as a gain. */
-export const MAX_TRACK_VOL = 2;
+/** The loudest a track's volume, and the master volume, goes, as a gain. */
+export const MAX_TRACK_VOL = 2, MAX_MASTER_VOL = 2;
 /** The last beat a song can reach, and the shortest note or clip, in beats. */
 export const MAX_BEAT = 100_000, MIN_LENGTH = 1 / 64;
 /** The shortest stretch a clip repeats, in beats. */
@@ -195,6 +200,15 @@ export const setTempo = (s: Song, bpm: number): Song => {
   return next === s.bpm ? s : { ...s, bpm: next };
 };
 
+/** The song's master volume, as a gain. */
+export const masterVol = (s: Song) => s.vol ?? 1;
+
+/** The song at another master volume. At 1 the field is left out, as in songs from before there was one. */
+export const setMasterVol = ({ vol: _old, ...s }: Song, vol: number): Song => {
+  const next = clamp(vol, 0, MAX_MASTER_VOL);
+  return next === 1 ? s : { ...s, vol: next };
+};
+
 /** The song with a track's sequencers keeping to its tempo, or to their own. */
 export const followTrack = (s: Song, id: string, on: boolean): Song =>
   updateTrack(s, id, ({ follow: _old, ...t }) => (on ? t : { ...t, follow: false }));
@@ -219,7 +233,7 @@ export function loopSong(s: Song, start: number, end: number): Song {
  * one loops as a whole, in full bars, or over its first four bars while it has no clips.
  */
 export function toggleLoop(s: Song): Song {
-  if (!s.loop) return loopSong(s, 0, (Math.ceil(songEnd(s) / s.beatsPerBar) || 4) * s.beatsPerBar);
+  if (!s.loop) return loopSong(s, 0, lastBarEnd(s) ?? 4 * s.beatsPerBar);
   const { off, ...range } = s.loop;
   return { ...s, loop: off ? range : { ...range, off: true } };
 }
@@ -232,6 +246,10 @@ const tidyLength = (beats: number) => clamp(beats, MIN_LENGTH, MAX_BEAT);
 
 /** The beat where the last clip ends; 0 without clips. */
 export const songEnd = (s: Song) => s.tracks.reduce((end, t) => t.clips.reduce((e, c) => Math.max(e, c.start + c.length), end), 0);
+
+/** Where the song's last bar ends, in beats: that of the bar its last clip ends in. undefined without clips. */
+export const lastBarEnd = (s: Song): number | undefined =>
+  Math.ceil(songEnd(s) / s.beatsPerBar - 1e-9) * s.beatsPerBar || undefined;
 
 /** A new clip. */
 export const makeClip = (start: number, length: number, notes: Note[] = []): Clip =>
@@ -384,6 +402,10 @@ export function sanitizeSong(x: unknown): Song | null {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };
   }
+  const vol = number(x.vol, 0, MAX_MASTER_VOL, 1);
+  if (vol !== 1) out.vol = vol;
+  const category = tidySongCategory(x.category);
+  if (category) out.category = category;
   const name = tidyText(x.name, MAX_INSTRUMENT_NAME);
   if (name !== undefined) out.name = name;
   const desc = tidyText(x.desc, MAX_DESC);

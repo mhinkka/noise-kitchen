@@ -1,10 +1,5 @@
-// Instrument categories: the built-in ones, which hold the example instruments and cannot be changed,
-// and your own, which you add and delete. Pure rules only; ui/categoryStore.ts keeps your own list.
-
-/** The built-in categories, in the example instruments' order. */
-export const CATEGORIES = ['Getting started', 'Bass', 'Leads', 'Keys & plucks', 'Pads & strings', 'Brass & wind', 'Drums & percussion',
-  'Sequences & arpeggios', 'Bands & grooves', 'Generative', 'Effects & textures'] as const;
-export type Category = typeof CATEGORIES[number];
+// Categories of instruments and of songs: the built-in ones, which hold the examples and cannot be changed, and your
+// own, which you add and delete. Pure rules only; ui/categoryStore.ts keeps your own lists.
 
 /** Longest category name, in characters, and the most categories of your own. */
 export const MAX_CATEGORY = 40, MAX_OWN_CATEGORIES = 40;
@@ -13,43 +8,97 @@ export const MAX_CATEGORY = 40, MAX_OWN_CATEGORIES = 40;
 const norm = (s: string) => s.trim().toLowerCase();
 export const sameCategory = (a: string, b: string) => norm(a) === norm(b);
 
-/** Whether a name is one of the built-in categories. */
-export const isBuiltinCategory = (name: string) => CATEGORIES.some(c => sameCategory(c, name));
+/** The colour of things without a category. */
+const NO_CATEGORY_COLOR = 'hsl(220 6% 60%)';
+/** Colours for categories of your own: six hues, each in two shades. No built-in category has one of them. */
+const OWN_COLORS = [20, 72, 138, 192, 240, 318].flatMap(h => [`hsl(${h} 60% 70%)`, `hsl(${h} 45% 50%)`]);
+/** The colour a name always gets, whatever its case. Two names may share one. */
+const ownColor = (name: string) => OWN_COLORS[[...norm(name)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)!) >>> 0, 7) % OWN_COLORS.length];
 
-/** A category read back from a file, link or storage: a trimmed name within its length, or undefined. */
-export function tidyCategory(x: unknown): string | undefined {
-  if (typeof x !== 'string') return undefined;
-  const s = x.trim().slice(0, MAX_CATEGORY).trim();
-  // A built-in category keeps its own spelling, whatever the case it came in
-  return s ? CATEGORIES.find(c => sameCategory(c, s)) ?? s : undefined;
-}
+/** The rules for the categories of one kind of thing. Your own are passed in and returned as plain lists. */
+export class CategoryRules {
+  /**
+   * builtin: the categories that are always there. colors: the colour of each of them. first: the one menus list
+   * before the others, if any.
+   */
+  constructor(readonly builtin: readonly string[], private readonly colors: Readonly<Record<string, string>>, private readonly first?: string) {}
 
-/** Your own categories read back from storage: tidy names, each once, none built-in, at most MAX_OWN_CATEGORIES. */
-export function tidyOwnCategories(x: unknown): string[] {
-  const out: string[] = [];
-  for (const v of Array.isArray(x) ? x : []) {
-    const c = tidyCategory(v);
-    if (c && !isBuiltinCategory(c) && !out.some(o => sameCategory(o, c)) && out.length < MAX_OWN_CATEGORIES) out.push(c);
+  /**
+   * A category's colour, which is also that of everything in it; grey for no category. One of your own gets its colour
+   * from its name, so it is the same in every browser without being stored.
+   */
+  color(name?: string): string {
+    const c = this.tidy(name);
+    return c ? this.colors[c] ?? ownColor(c) : NO_CATEGORY_COLOR;
   }
-  return out;
+
+  /** Whether a name is one of the built-in categories. */
+  isBuiltin(name: string) { return this.builtin.some(c => sameCategory(c, name)); }
+
+  /** A category read back from a file, link or storage: a trimmed name within its length, or undefined. */
+  tidy(x: unknown): string | undefined {
+    if (typeof x !== 'string') return undefined;
+    const s = x.trim().slice(0, MAX_CATEGORY).trim();
+    // A built-in category keeps its own spelling, whatever the case it came in
+    return s ? this.builtin.find(c => sameCategory(c, s)) ?? s : undefined;
+  }
+
+  /** Your own categories read back from storage: tidy names, each once, none built-in, at most MAX_OWN_CATEGORIES. */
+  tidyOwn(x: unknown): string[] {
+    const out: string[] = [];
+    for (const v of Array.isArray(x) ? x : []) {
+      const c = this.tidy(v);
+      if (c && !this.isBuiltin(c) && !out.some(o => sameCategory(o, c)) && out.length < MAX_OWN_CATEGORIES) out.push(c);
+    }
+    return out;
+  }
+
+  /** Adds a category of your own: the new list, or why it cannot be added. */
+  add(own: readonly string[], name: string): { list: string[] } | { error: string } {
+    const c = this.tidy(name);
+    if (!c) return { error: 'Give the category a name.' };
+    if (this.isBuiltin(c) || own.some(o => sameCategory(o, c))) return { error: `There is already a category “${c}”.` };
+    if (own.length >= MAX_OWN_CATEGORIES) return { error: `You can have up to ${MAX_OWN_CATEGORIES} categories of your own.` };
+    return { list: [...own, c] };
+  }
+
+  /** Your categories without one; built-in ones are never in the list, so they cannot be deleted. */
+  remove(own: readonly string[], name: string) { return own.filter(o => !sameCategory(o, name)); }
+
+  /** Categories in menu order: the first one, then the rest alphabetically. Each appears once. */
+  order(cats: Iterable<string>): string[] {
+    const seen: string[] = [];
+    for (const c of cats) if (!seen.some(s => sameCategory(s, c))) seen.push(c);
+    const { first } = this, leads = (c: string) => first !== undefined && sameCategory(c, first);
+    return [...seen.filter(leads), ...seen.filter(c => !leads(c)).sort((a, b) => a.localeCompare(b))];
+  }
 }
 
-/** Adds a category of your own: the new list, or why it cannot be added. */
-export function addOwnCategory(own: readonly string[], name: string): { list: string[] } | { error: string } {
-  const c = tidyCategory(name);
-  if (!c) return { error: 'Give the category a name.' };
-  if (isBuiltinCategory(c) || own.some(o => sameCategory(o, c))) return { error: `There is already a category “${c}”.` };
-  if (own.length >= MAX_OWN_CATEGORIES) return { error: `You can have up to ${MAX_OWN_CATEGORIES} categories of your own.` };
-  return { list: [...own, c] };
-}
+/** The built-in categories of instruments, in the example instruments' order. */
+export const CATEGORIES = ['Getting started', 'Bass', 'Leads', 'Keys & plucks', 'Pads & strings', 'Brass & wind', 'Drums & percussion',
+  'Sequences & arpeggios', 'Bands & grooves', 'Generative', 'Effects & textures'] as const;
+export type Category = typeof CATEGORIES[number];
+/** Each one's colour, which its instruments have too. */
+const INSTRUMENT_COLORS: Record<Category, string> = {
+  'Getting started': 'hsl(88 60% 58%)', Bass: 'hsl(225 85% 72%)', Leads: 'hsl(355 82% 68%)', 'Keys & plucks': 'hsl(32 92% 60%)',
+  'Pads & strings': 'hsl(265 75% 76%)', 'Brass & wind': 'hsl(50 80% 56%)', 'Drums & percussion': 'hsl(325 75% 70%)',
+  'Sequences & arpeggios': 'hsl(185 65% 52%)', 'Bands & grooves': 'hsl(18 48% 60%)', Generative: 'hsl(155 60% 50%)',
+  'Effects & textures': 'hsl(205 45% 74%)',
+};
+/** The rules for instruments' categories. */
+export const instrumentCategories = new CategoryRules(CATEGORIES, INSTRUMENT_COLORS, CATEGORIES[0]);
+/** An instrument's category read back, or undefined. */
+export const tidyCategory = (x: unknown) => instrumentCategories.tidy(x);
 
-/** Your categories without one; built-in ones are never in the list, so they cannot be deleted. */
-export const removeOwnCategory = (own: readonly string[], name: string) => own.filter(o => !sameCategory(o, name));
-
-/** Categories in menu order: Getting started first, then the rest alphabetically. Each appears once. */
-export function categoryOrder(cats: Iterable<string>): string[] {
-  const seen: string[] = [];
-  for (const c of cats) if (!seen.some(s => sameCategory(s, c))) seen.push(c);
-  const first = seen.filter(c => sameCategory(c, CATEGORIES[0]));
-  return [...first, ...seen.filter(c => !sameCategory(c, CATEGORIES[0])).sort((a, b) => a.localeCompare(b))];
-}
+/** The built-in categories of songs. */
+export const SONG_CATEGORIES = ['Ambient', 'Classical', 'Electronic', 'Folk & traditional', 'Jazz & blues', 'Pop & rock'] as const;
+export type SongCategory = typeof SONG_CATEGORIES[number];
+/** Each one's colour, which its songs have too. */
+const SONG_COLORS: Record<SongCategory, string> = {
+  Ambient: 'hsl(172 55% 50%)', Classical: 'hsl(42 85% 60%)', Electronic: 'hsl(278 70% 69%)',
+  'Folk & traditional': 'hsl(105 48% 54%)', 'Jazz & blues': 'hsl(212 85% 64%)', 'Pop & rock': 'hsl(350 80% 65%)',
+};
+/** The rules for songs' categories. */
+export const songCategories = new CategoryRules(SONG_CATEGORIES, SONG_COLORS);
+/** A song's category read back, or undefined. */
+export const tidySongCategory = (x: unknown) => songCategories.tidy(x);

@@ -1,8 +1,9 @@
 // The Tracks view: the song's tracks, one row each, with its head at the left and its clips on a timeline beside
 // it, under a ruler. Choosing a track shows its instrument in the rack. This file lays the parts out and
 // keeps the scrolling and the zoom; the parts are in the files beside it.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
+import { instrumentName } from '../../core/instrumentInfo';
 import { loopSong, moveTrack, trackName, type Song } from '../../core/song';
 import { gridOf, placedClips, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
@@ -23,7 +24,7 @@ import { useClips, type TimelineView } from './useClips';
 import { useTrackLoads } from './useTrackLoads';
 
 /** The width of the track heads, and the width of the view under which they go above their lanes, in pixels. */
-const HEAD = 396, NARROW = 680;
+const HEAD = 414, NARROW = 680;
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
 export function TrackList({ engine, song, shownId, armed, open, edits, actions, songActions, onOpen, onAdd }: {
@@ -105,6 +106,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
     else if (act === 'remove') clips.remove();
   };
   const bar = song.beatsPerBar * zoom;
+  const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
     <section className={'trk-pane' + (narrow ? ' narrow' : '')} aria-label="Tracks" onKeyDown={e => { if (clips.key(e)) e.preventDefault(); }}>
@@ -128,7 +130,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
           <button className="icon" aria-label="Zoom the timeline in" title="Zoom the timeline in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
         </span>
       </div>
-      <WithPalette palette={<InstrumentPalette onAdd={onAdd} />}>
+      <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1}>
         <div className="tl-body" ref={body} style={{
           width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : zoom}px`,
@@ -137,7 +139,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
           <ul className="trk-list">
             {shown.tracks.map((t, i) => (
               <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}>
-                <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} selected={clips.selected} open={open} on={lane}
                   hint={clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
               </TrackRow>

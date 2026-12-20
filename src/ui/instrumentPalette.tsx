@@ -1,27 +1,51 @@
-// The Add track palette at the left of the tracks: the instruments a new track can play, by category, and your own.
+// The Add track palette at the left of the tracks: the instruments a new track can play, your favourites first, then
+// your own, and all of them by category.
 import { memo, useMemo } from 'react';
+import type { ShortlistKey } from '../core/moduleFavourites';
+import { instrumentCategoryStore } from './categoryStore';
 import type { MenuEntry } from './dropMenu';
-import { readLibrary } from './library';
+import { instrumentShortlists } from './instrumentFavouriteStore';
 import { Palette } from './palette';
-import { instrumentChoices, type LoadInstrument } from './presetMenu';
+import { instrumentChoices, instrumentsToChoose, type LoadInstrument } from './presetMenu';
 import { useSavedVersion } from './savedChanges';
 import { setSettings, useSettings } from './settings';
+import { shortlistEntries, starOf, useRecent } from './shortlists';
 
-const setOpen = (on: boolean) => setSettings({ showInstruments: on });
-
-/** The palette. onAdd adds a track with a copy of the instrument chosen, or with an empty rack when it has no name. */
-export const InstrumentPalette = memo(function InstrumentPalette({ onAdd }: { onAdd: LoadInstrument }) {
+/**
+ * The palette. onAdd adds a track with a copy of the instrument chosen, or with an empty rack when it has no name.
+ * inSong: the names of the instruments the tracks play, one on each line, so that it changes only when they do.
+ */
+export const InstrumentPalette = memo(function InstrumentPalette({ inSong, onAdd }: { inSong: string; onAdd: LoadInstrument }) {
   const { showInstruments: open } = useSettings();
   const version = useSavedVersion();
+  const [recent, refresh] = useRecent(instrumentShortlists);
+  const setOpen = (on: boolean) => { setSettings({ showInstruments: on }); refresh(); };
   const { entries, search } = useMemo(() => {
     void version; // what is saved is read again when it changes
-    const { saved, categories, search } = instrumentChoices(onAdd), lib = readLibrary();
+    const { favourites } = instrumentShortlists.read();
+    /** How many tracks play each instrument, by its name. */
+    const counts = new Map<string, number>();
+    for (const n of inSong.split('\n')) counts.set(n, (counts.get(n) ?? 0) + 1);
+    const list = instrumentChoices(onAdd).map(c => ({
+      ...c,
+      entry: () => {
+        const e = c.entry(), n = counts.get(c.name);
+        return {
+          ...e, star: starOf(instrumentShortlists, favourites, c.key, c.name), badge: n ? `×${n}` : undefined,
+          onSelect: () => { instrumentShortlists.noteAdded(c.key); e.onSelect(); },
+        };
+      },
+    }));
+    const byKey = new Map(list.map(c => [c.key, c]));
+    const all = instrumentsToChoose(list);
+    const short = (k: ShortlistKey, prefix: string) => { const c = byKey.get(k); return c ? { ...all.entryOf(c), key: prefix + c.key } : null; };
     const entries: MenuEntry[] = [
       { key: 'new', label: 'Empty rack', sep: true, title: 'A track with nothing in its rack yet, to build an instrument in.', onSelect: () => onAdd({ modules: [], cables: [] }, '') },
-      saved(lib),
-      ...categories(lib),
+      ...shortlistEntries(favourites, recent, short),
+      all.saved(),
+      ...all.categories(instrumentCategoryStore.all()),
     ];
-    return { entries, search: search(lib) };
-  }, [onAdd, version]);
-  return <Palette label="Add track" tip="Adds a track that plays the instrument you click, in a copy of its own." open={open} onOpen={setOpen} entries={entries} search={search} />;
+    return { entries, search: all.search() };
+  }, [onAdd, version, inSong, recent]);
+  return <Palette label="Add track" tip="Adds a track that plays the instrument you click, in a copy of its own." open={open} onOpen={setOpen} entries={entries} search={search} onLeave={refresh} />;
 });

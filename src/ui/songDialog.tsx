@@ -1,12 +1,15 @@
-// The Song properties dialog, in two tabs. General: the song's name and description (applied as you type, and
-// undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files and JSON. At the
+// The Song properties dialog, in two tabs. General: the song's name, description and category (applied
+// at once, and undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files and JSON. At the
 // bottom, on both tabs: Save to browser, Share as a link and Export audio.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
-import { instrumentName } from '../core/instrumentInfo';
-import { trackName, type Song } from '../core/song';
+import { songCategories } from '../core/categories';
+import { instrumentColor, instrumentName } from '../core/instrumentInfo';
+import { trackName, type Song, type Track } from '../core/song';
 import { MAX_SONG_NAME, partOf, secondsOf, songName } from '../core/songShare';
 import { isExampleSong } from '../songs';
+import { CategoryPicker } from './categoryPicker';
+import { songCategoryStore } from './categoryStore';
 import { inEditor } from './codeEditor';
 import { DescriptionField } from './descriptionField';
 import { ResizeGrip } from './dialogResize';
@@ -36,11 +39,11 @@ export function songSummary(s: Song) {
 }
 
 /**
- * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step); onLoad replaces the
+ * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step), and onCategory the category; onLoad replaces the
  * song. onShare and onExportAudio close this dialog and open the Share or Export audio dialog.
  */
-export function SongDialog({ ctx, song, onName, onDesc, onLoad, onShare, onExportAudio, onClose }: {
-  ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void;
+export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onShare, onExportAudio, onClose }: {
+  ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
   onLoad(s: Song): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [note, setNote] = useState<Note | null>(null);
@@ -73,6 +76,8 @@ export function SongDialog({ ctx, song, onName, onDesc, onLoad, onShare, onExpor
     load(r.song);
   };
 
+  /** The bar in an instrument's colour, before its name. */
+  const bar = (t: Track) => <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
   const general = (
     <>
       <form className="saveform instform" onSubmit={e => { e.preventDefault(); save(); }}>
@@ -80,18 +85,20 @@ export function SongDialog({ ctx, song, onName, onDesc, onLoad, onShare, onExpor
         <input id="song-name" ref={nameInput} value={typed} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" {...nameField} />
         <DescriptionField id="song-desc" title={name || 'Description'} desc={song.desc ?? ''} locked={example}
           placeholder="What it is, how it is made, what to try" onChange={onDesc} />
-        <p className="empty">{example ? 'This is an example song. You can change its tracks freely; give it a name of your own to change its description, and to save it.'
+        <label htmlFor="song-cat">Category</label>
+        <CategoryPicker store={songCategoryStore} id="song-cat" value={song.category ?? ''} disabled={example} onChange={onCategory} />
+        <p className="empty">{example ? 'This is an example song. You can change its tracks freely; give it a name of your own to change its description and category, and to save it.'
           : 'The song is kept in this browser as you work. Save it under a name to come back to it after starting another.'}</p>
         <span className="instlabel">{songSummary(song)}</span>
         <ul className="song-tracks">
           {song.tracks.map(t => (
             <li key={t.id} style={{ '--trk': t.color } as React.CSSProperties} {...tipAttrs(instrumentTip(instrumentName(t.instrument), t.instrument))}>
-              <b>{trackName(t)}</b>{t.name?.trim() && <span>{instrumentName(t.instrument)}</span>}
+              <b>{!t.name?.trim() && bar(t)}{trackName(t)}</b>{t.name?.trim() && <span>{bar(t)}{instrumentName(t.instrument)}</span>}
             </li>
           ))}
         </ul>
       </form>
-      <SavedItems items={saved} onDelete={n => { savedSongs.remove(n); setSaved(savedSongs.read()); }} about={songSummary} onLoad={x => load({ ...x.value, name: x.name })}
+      <SavedItems items={saved} onDelete={n => { savedSongs.remove(n); setSaved(savedSongs.read()); }} about={songSummary} color={s => songCategories.color(s.category)} onLoad={x => load({ ...x.value, name: x.name })}
         empty="Nothing saved yet. Songs you save appear here, in this browser only." />
     </>
   );

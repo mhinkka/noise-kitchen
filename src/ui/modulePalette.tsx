@@ -1,19 +1,20 @@
 // The Add module palette at the left of the rack: every module with its full name, saved sub-patches and
 // libraries, favourites first, and a search box that finds modules by name or by what they do.
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { groupColor, SUB_GROUP } from '../core/moduleGroups';
 import { libSubKey, mySubKey, parseKey, type ShortlistKey } from '../core/moduleFavourites';
 import { moduleSummary } from '../core/instrumentInfo';
 import { moduleCount } from '../core/subLibraryFile';
 import type { ModType, ModuleState } from '../core/types';
 import { getDef } from '../modules';
-import type { MenuEntry, MenuItem, MenuSearch, MenuStar } from './dropMenu';
+import type { MenuEntry, MenuItem, MenuSearch } from './dropMenu';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
-import { noteAdded, readShortlists, toggleFavouriteEntry } from './moduleFavouriteStore';
+import { moduleShortlists } from './moduleFavouriteStore';
 import { moduleTip } from './moduleTip';
 import { Palette } from './palette';
 import { useSavedVersion } from './savedChanges';
 import { setSettings, useSettings } from './settings';
+import { shortlistEntries, starOf, useRecent } from './shortlists';
 import { readInstalled } from './subLibraries';
 import { freshSub, readSubs, type SavedSub } from './subLibrary';
 
@@ -28,17 +29,13 @@ interface PaletteActions {
 
 /** The palette's entries and search. counts: how many of each module the rack holds, for the badges; recent: what was added last. */
 function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly ShortlistKey[], { onAdd, onAddSub, onLibraries }: PaletteActions): { entries: MenuEntry[]; search: MenuSearch } {
-  const { favourites } = readShortlists();
-  /** A star that makes the entry with shortlist key k a favourite, or stops it being one. */
-  const star = (k: ShortlistKey, name: string): MenuStar => {
-    const on = favourites.includes(k);
-    return { on, label: on ? `Remove ${name} from favourites` : `Add ${name} to favourites`, toggle: () => toggleFavouriteEntry(k) };
-  };
+  const { favourites } = moduleShortlists.read();
+  const star = (k: ShortlistKey, name: string) => starOf(moduleShortlists, favourites, k, name);
   /** A module's entry; prefix keeps the keys of its copies under Favourites and Recently added apart. */
   const item = (counts: ReadonlyMap<ModType, number>, prefix = '') => (t: ModType): MenuItem => {
     const d = getDef(t), n = counts.get(t) ?? 0;
     return {
-      key: prefix + t, label: modLabel(t), color: d.color, onSelect: () => { noteAdded(t); onAdd(t); },
+      key: prefix + t, label: modLabel(t), color: d.color, onSelect: () => { moduleShortlists.noteAdded(t); onAdd(t); },
       badge: n ? `×${n}` : undefined, star: star(t, d.name),
       title: moduleTip(t, n).text, tipTitle: moduleTip(t).title,
     };
@@ -46,7 +43,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
   /** A saved sub-patch's entry. k: its shortlist key; key: its menu key; about: where it comes from, for its tooltip. */
   const subItem = (k: ShortlistKey, key: string, s: { name: string; module: ModuleState }, about: string): MenuItem => ({
     key, label: <><b className="pm-mod">{s.name}</b> {moduleCount(s.module)}</>,
-    color: getDef('sub').color, onSelect: () => { noteAdded(k); onAddSub(freshSub(s)); }, star: star(k, s.name),
+    color: getDef('sub').color, onSelect: () => { moduleShortlists.noteAdded(k); onAddSub(freshSub(s)); }, star: star(k, s.name),
     title: `${about}.`, modules: moduleSummary(s.module.sub!.patch), tipTitle: `${s.name} · sub-patch`,
   });
   const mine = (s: SavedSub) => `Your sub-patch, saved ${s.saved.slice(0, 10)}`;
@@ -68,7 +65,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
       s => subItem(libSubKey(l.name, s.name), `lib:${l.name}:${s.name}`, s, fromLib(l.name)), q)),
   ];
   /** The entry for a favourite or recent shortlist key k, under prefix; null if what it names is gone. */
-  const shortEntry = (counts: ReadonlyMap<ModType, number>, prefix: string) => (k: ShortlistKey): MenuItem | null => {
+  const shortEntry = (k: ShortlistKey, prefix: string): MenuItem | null => {
     const t = parseKey(k);
     if (!t) return null;
     if (t.kind === 'type') return item(counts, prefix)(t.type);
@@ -80,18 +77,9 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
     key: 'libraries', label: 'Libraries…', onSelect: onLibraries, sep: true,
     title: 'Install a library of sub-patches or of modules written as code, or make a file of your sub-patches to share.',
   };
-  /** Favourites, then recent additions that are not favourites, each under a heading, before the families. */
-  const shortlists = (counts: ReadonlyMap<ModType, number>): MenuEntry[] => {
-    const favs = favourites.map(shortEntry(counts, 'fav:')).filter((e): e is MenuItem => !!e);
-    const recents = recent.filter(k => !favourites.includes(k)).map(shortEntry(counts, 'rec:')).filter((e): e is MenuItem => !!e);
-    return [
-      ...(favs.length ? [{ kind: 'head' as const, key: 'fav', label: 'Favourites' }, ...favs] : []),
-      ...(recents.length ? [{ kind: 'head' as const, key: 'rec', label: 'Recently added' }, ...recents] : []),
-    ];
-  };
   // Favourites and recent ones first; then family by family under headings; search results keep their headings too, best match first
   return {
-    entries: [...shortlists(counts), ...withHeadings(allTypes(), item(counts)), ...subs(), manage],
+    entries: [...shortlistEntries(favourites, recent, shortEntry), ...withHeadings(allTypes(), item(counts)), ...subs(), manage],
     search: moduleSearch(() => item(counts), subs),
   };
 }
@@ -100,10 +88,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
 export const ModulePalette = memo(function ModulePalette({ inRack, onAdd, onAddSub, onLibraries }: PaletteActions & { inRack: string }) {
   const { showModules: open } = useSettings();
   const version = useSavedVersion();
-  // Adding a module moves it to the top of Recently added. That shows once the mouse has left, as everything
-  // under it would otherwise move away from the pointer between two clicks
-  const [recent, setRecent] = useState(() => readShortlists().recent);
-  const refresh = () => setRecent(readShortlists().recent);
+  const [recent, refresh] = useRecent(moduleShortlists);
   const setOpen = (on: boolean) => { setSettings({ showModules: on }); refresh(); };
   const { entries, search } = useMemo(() => {
     void version; // what is saved is read again when it changes

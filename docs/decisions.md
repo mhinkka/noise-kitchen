@@ -222,3 +222,18 @@ beat must be the first sample: a loop with 6 ms of silence before it does not re
 - Open a song with `set` and the ids it was saved with.
 - End an export by only cutting the file: a note or step on the last beat would begin, and its start would be heard.
 - Let the song loop while it is rendered. `cutSong` takes the loop away, as the part was chosen already.
+
+## 18. The song stops after its last bar, and the master volume belongs to the song
+
+**Decision.** The transport stops at the end of the bar in which the last clip ends (`lastBarEnd`). It plays on while a
+loop is ahead, while recording, and in a song without clips. Play at the end starts from the beginning. The master
+volume is a field of the song (`vol`, left out at 100%), and a gain before the limiter (`Engine.setMaster`).
+
+**Why.** Racks with their own sequencers make music without any clips, so "no clips" cannot mean "nothing to play". A
+recording must be able to make the song longer. The volume is part of how the song is mixed: it is to be the same
+after a reload, in a shared link and in an export. Up to 200% it can push the mix over full scale, which the limiter
+then catches, so it has to come before it.
+
+**Don't.**
+- Keep the master volume in the settings: an export would then not sound like what was heard.
+- Put a level meter's node in the path of the sound. `LevelTap` listens beside it, and is made only when a meter reads it.

@@ -109,6 +109,10 @@ properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the
 `renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own. A new field of `Song`,
 `Track` or `Clip` must be kept by `sanitizeSong`; files and links then carry it. See decision 17.
 
+**Levels:** `engine.loudness(trackId?)` gives the peaks that `ui/levelMeter.tsx` draws, for a track or the whole output.
+Lists of instruments and songs to choose from are made by `Choices` (`ui/choices.ts`), their categories by `CategoryRules`
+and `CategoryStore`, and the stars of both palettes by `ShortlistStore`. See decision 18 for where a song ends.
+
 **Recording:** every module that plays notes (`NoteModule`) tells its host of the notes played live
 (`AudioHost.notePlayed`). `engine.recorder` (`audio/noteRecorder.ts`) turns those of the armed track into notes with
 their place in the song, and `ui/useRecording.ts` writes them in by the rules of `core/recording.ts`. To play a track's

@@ -9,6 +9,7 @@ export const BANDS: Preset[] = [
     name: 'House band', category: 'Bands & grooves',
     desc: 'Drums, bass and chords from two chained SEQ-3x8s.\n\n' +
       '- **FIRST SEQ-3x8**: plays a house beat (KICK on steps 1 and 5, a SNARE tuned as a clap on 5, open HAT on the off-beats) and a bass line. Its Reset output, once per pattern, clocks the second.\n- **SECOND SEQ-3x8**: steps through Am7, Dm7 and Em7 on a MACRO Chord voice. Its CV 1 is also added to the bass line in a MIX, so the bass follows the chords.\n- **MIX-8**: everything meets here, with a synced DDL-2 ping-pong on send A and PLATE on send B.\n\n' +
+      'Two NEW ROW strips give the drums, the bass and chords, and the mixer a row each.\n\n' +
       '**Play:** press **Run** on the first SEQ-3x8: it starts the second one too.',
     patch: build(
       [['drums', 'seq3', { bpm: 122, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.2917, a5: 0, a6: 0.4167, a7: 0.5, t0: 0, t1: 0, t2: 1, t3: 0, t4: 0, t5: 0, t6: 1, t7: 0 }],
@@ -16,9 +17,11 @@ export const BANDS: Preset[] = [
         ['kick', 'kick'],
         ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.95 }],
         ['hat', 'hat', { decay: 0.25 }],
+        ['row2', 'newrow'],
         ['root', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }], ['bass', 'vco', { freq: -36 }],
         ['bassf', 'vcf', { cutoff: 160, res: 0.45, cv: 0.35, drive: 0.3 }], ['bassenv', 'adsr', { a: 0.002, d: 0.16, s: 0.2, r: 0.06 }], ['bassamp', 'vca'],
         ['keys', 'macro', { model: 6, freq: -12, harm: 0.4, timbre: 0.35, morph: 0.4, decay: 0.8, color: 0.5 }],
+        ['row3', 'newrow'],
         ['mixer', 'mix8', { lvl1: 0.9, lvl2: 0.6, pan2: 0.1, a2: 0.15, b2: 0.35, lvl3: 0.5, pan3: 0.4, lvl4: 0.6, lvl5: 0.85, pan5: -0.2, a5: 0.35, b5: 0.45, master: 0.5 }],
         ['echo', 'ddl', { mode: 1, time: 0.7778, fb: 0.45, mix: 1 }], ['plate', 'plate', { dry: 0, wet: 1, size: 0.55, decay: 0.55 }], OUT, SCOPE],
       `drums.run>chords.run drums.reset>chords.clk

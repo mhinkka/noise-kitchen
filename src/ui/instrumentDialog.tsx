@@ -4,8 +4,10 @@
 // bottom, on both tabs: Save to browser, Share as a link and Export audio.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
+import { instrumentCategories } from '../core/categories';
 import { MAX_INSTRUMENT_NAME, moduleSummary, type InstrumentInfo } from '../core/instrumentInfo';
 import { CategoryPicker } from './categoryPicker';
+import { instrumentCategoryStore } from './categoryStore';
 import type { Patch } from '../core/types';
 import { inEditor } from './codeEditor';
 import { DescriptionField } from './descriptionField';
@@ -78,14 +80,14 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
         <DescriptionField id="inst-desc" title={saveName || 'Description'} desc={patch.desc ?? ''} locked={builtin}
           placeholder="What it is, how to play it, what to try" onChange={(v, fresh) => onInfo({ desc: v }, fresh)} />
         <label htmlFor="inst-cat">Category</label>
-        <CategoryPicker id="inst-cat" value={patch.category ?? ''} disabled={builtin} onChange={c => onInfo({ category: c }, true)} />
+        <CategoryPicker store={instrumentCategoryStore} id="inst-cat" value={patch.category ?? ''} disabled={builtin} onChange={c => onInfo({ category: c }, true)} />
         {builtin
           ? <p className="note lock" role="status">This is a built-in instrument. Give it a name of your own to change its description and category, and to save it.</p>
           : <p className="empty">Changes apply at once; Undo takes them back. Saving under a new name keeps the old copy under its old name.</p>}
         <span className="instlabel">Used modules</span>
         <ModuleChips uses={modules} />
       </form>
-      <SavedItems items={lib} about={p => `${p.modules.length} modules`} onLoad={x => { onLoad(x.value, x.name); onClose(); }}
+      <SavedItems items={lib} about={p => `${p.modules.length} modules`} color={p => instrumentCategories.color(p.category)} onLoad={x => { onLoad(x.value, x.name); onClose(); }}
         onDelete={n => { instrumentStore.remove(n); setLib(instrumentStore.read()); }}
         empty="Nothing saved yet. Instruments you save appear here, in this browser only." />
     </>

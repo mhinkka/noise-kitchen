@@ -19,12 +19,22 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   const spec = specOf(mod), { def, doc, Panel: Body } = spec;
   const el = useLift<HTMLElement>(lift);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
+  const cls = 'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '') + (mod.bypass ? ' bypassed' : '');
+  const menu = (e: React.MouseEvent) => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); };
+  // A row break is all handle; the empty line after it makes the next module start a new row
+  if (def.rowBreak) return <>
+    <section ref={el} className={cls + ' rowbreak'} data-mod={mod.id} style={{ '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+      <div className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onContextMenu={menu} data-tip-title={def.name}
+        data-tip={`${doc.purpose} Drag it to move it. To remove it, click it and press Delete, or use its menu: right-click it, or hold a finger on it.`} />
+    </section>
+    <i className="rowbreak-end" />
+  </>;
   return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports }}>
-      <section ref={el} className={'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '') + (mod.bypass ? ' bypassed' : '')} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+      <section ref={el} className={cls} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onDoubleClick={mod.sub ? () => a.openSub(mod.id) : undefined}
-          onContextMenu={e => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); }}>
+          onContextMenu={menu}>
           {mod.bypass && <span className="byp-tag" data-tip={passesThrough(mod.type) ? 'Its input passes straight through, as if the module were not there. Ctrl+E, or Bypass in its menu, brings it back.' : 'It is silent. Ctrl+E, or Bypass in its menu, brings it back.'} data-tip-title="Bypassed">BYP</span>}
           <h3 data-tip="Drag the name to move the module. Click it to select the module (Shift-click for more), right-click it, or hold a finger on it, to copy, paste or duplicate." data-tip-title={`${def.full} · ${groupOf(def.type).label}`}>{def.name}</h3>
           <button className="help-btn" aria-label={`${def.name} documentation`} data-tip={doc.about} data-tip-title={`${def.name} · click for the full guide`}

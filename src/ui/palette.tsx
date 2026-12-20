@@ -53,7 +53,7 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
       <li key={e.key}>
         <button className="pal-entry pal-section" data-entry="" aria-expanded={on} {...tipAttrs({ title: e.title, tipTitle: e.tipTitle }, 'right')}
           onClick={b => { letGo(b); toggle(e.key); }}>
-          <i className="pal-arrow" aria-hidden="true">▸</i><span>{e.show ?? e.label}</span><span className="pm-n">{e.items.filter(x => x.kind !== 'head').length}</span>
+          <i className="pal-arrow" aria-hidden="true">▸</i>{e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.show ?? e.label}</span><span className="pm-n">{e.items.filter(x => x.kind !== 'head').length}</span>
         </button>
         {on && <ul className="pal-inner" aria-label={e.label}>{e.items.length ? e.items.map(entry) : <li className="pm-empty">{e.empty}</li>}</ul>}
       </li>

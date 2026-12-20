@@ -114,8 +114,8 @@ Build the whole patch flat first, then wrap groups of modules with
 
 ## Add an example song
 
-Example songs are in `src/songs/`, one file each, listed in `EXAMPLE_SONGS` in `index.ts` with a name and a
-Markdown description. Write one with the helpers in `songKit.ts`:
+Example songs are in `src/songs/`, one file each, listed in `EXAMPLE_SONGS` in `index.ts` with a name, a
+category (one of `SONG_CATEGORIES` in `core/categories.ts`) and a Markdown description. Write one with the helpers in `songKit.ts`:
 
 - `melody('1/ C4 0.5/ - E4+G4')` writes notes: a number and a slash set the length in beats, `-` is a rest and `+`
   joins a chord. `bars(from, to, notes, every)` puts them in a clip, repeating every so many bars.

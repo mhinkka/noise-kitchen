@@ -71,6 +71,39 @@ describe('Transport', () => {
     expect(transport.playing).toBe(true);
   });
 
+  it('stops by itself after the bar the last clip ends in, and is then at the end', () => {
+    const s = song([]);
+    load({ ...s, tracks: s.tracks.map(t => ({ ...t, clips: [makeClip(0, 1.5, [note(60, 0, 1)])] })) });
+    expect(transport.atEnd).toBe(false);
+    transport.play();
+    run(4);
+    expect(transport.playing).toBe(true); // the clip is over, its bar is not
+    run(4.2);
+    expect(transport.playing).toBe(false);
+    expect(transport.position()).toBe(4);
+    expect(transport.atEnd).toBe(true);
+  });
+
+  it('plays on past the last bar in a song without clips, in a loop, and while recording', () => {
+    const s = song([note(60, 0, 1)]), bare = { ...s, tracks: s.tracks.map(t => ({ ...t, clips: [] })) };
+    let recording = false;
+    transport = new Transport({ now: () => now, receiver: () => undefined, recording: () => recording });
+    const after = (next: Song, seconds: number) => {
+      load(next);
+      transport.stop();
+      transport.seek(0);
+      transport.play();
+      run(now + seconds);
+      return transport.playing;
+    };
+    expect(after(bare, 20)).toBe(true);
+    expect(after({ ...s, loop: { start: 6, end: 8 } }, 20)).toBe(true);
+    recording = true;
+    expect(after(s, 20)).toBe(true);
+    recording = false;
+    expect(after(s, 20)).toBe(false);
+  });
+
   it('ends held notes where the loop goes round, and plays it again', () => {
     load(song([note(60, 1, 5)], { loop: { start: 0, end: 2 } }));
     transport.play();

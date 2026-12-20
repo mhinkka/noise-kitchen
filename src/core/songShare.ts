@@ -1,7 +1,8 @@
 // Getting a song ready to leave this browser or come into it: its name, the short form a share link
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
+import { tidySongCategory } from './categories';
 import { compactPatch } from './compactPatch';
-import { activeLoop, sanitizeSong, songEnd, type Clip, type Note, type Song } from './song';
+import { activeLoop, lastBarEnd, sanitizeSong, type Clip, type Note, type Song } from './song';
 import { MAX_DESC } from './instrumentInfo';
 import { uid } from './patch';
 
@@ -23,6 +24,12 @@ export const renameSong = (s: Song, name: string): Song => {
 export const describeSong = (s: Song, desc: string): Song => {
   const { desc: _old, ...rest } = s;
   return desc.trim() ? { ...rest, desc: desc.slice(0, MAX_DESC) } : rest;
+};
+
+/** The song in another category ('' for none). */
+export const categorizeSong = (s: Song, category: string): Song => {
+  const { category: _old, ...rest } = s, c = tidySongCategory(category);
+  return c ? { ...rest, category: c } : rest;
 };
 
 /**
@@ -72,9 +79,9 @@ export function partOf(s: Song, part: SongPart, bars: number): { from: number; t
     const loop = activeLoop(s);
     return loop ? { from: loop.start, to: loop.end } : null;
   }
-  const end = songEnd(s);
   // To the end of the bar, so that sequencers playing along finish theirs
-  return end ? { from: 0, to: Math.ceil(end / s.beatsPerBar - 1e-9) * s.beatsPerBar } : null;
+  const to = lastBarEnd(s);
+  return to ? { from: 0, to } : null;
 }
 
 /** How long a number of beats lasts, in seconds. */

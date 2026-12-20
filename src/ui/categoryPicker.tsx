@@ -1,53 +1,54 @@
-// The Category field of Instrument properties: choose a category, add one of your own, or delete one
-// of your own. The built-in categories hold the example instruments and cannot be deleted.
+// The Category field of Instrument properties and Song properties: choose a category, add one of your own, or delete one
+// of your own. The built-in categories hold the examples and cannot be deleted.
 import { useRef, useState } from 'react';
-import { CATEGORIES, isBuiltinCategory, MAX_CATEGORY, sameCategory, tidyCategory } from '../core/categories';
-import { createCategory, deleteCategory, readOwnCategories, savedInCategory } from './categoryStore';
+import { MAX_CATEGORY, sameCategory } from '../core/categories';
+import type { CategoryStore } from './categoryStore';
 
 /** The value of the select's last option, which opens the field for a new category. */
 const NEW = '\u0000new';
 
 /**
- * value: the rack's category ('' for none); onChange: set it, as one undoable step. disabled: for a
- * built-in instrument, which cannot be changed until it is renamed.
+ * store: the categories to choose from. value: the one chosen ('' for none); onChange: set it, as one undoable step.
+ * disabled: for a built-in instrument or an example song, which cannot be changed until it is renamed.
  */
-export function CategoryPicker({ id, value, disabled, onChange }: {
-  id: string; value: string; disabled?: boolean; onChange(category: string): void;
+export function CategoryPicker<T extends { category?: string }>({ store, id, value, disabled, onChange }: {
+  store: CategoryStore<T>; id: string; value: string; disabled?: boolean; onChange(category: string): void;
 }) {
-  const [own, setOwn] = useState(readOwnCategories);
+  const [own, setOwn] = useState(store.own);
   const [adding, setAdding] = useState(false);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const current = tidyCategory(value) ?? '';
+  const current = store.rules.tidy(value) ?? '';
   // A category that came with a file or link, and is not in this browser's list, still shows
-  const stray = current && !isBuiltinCategory(current) && !own.some(o => sameCategory(o, current)) ? current : '';
+  const stray = current && !store.rules.isBuiltin(current) && !own.some(o => sameCategory(o, current)) ? current : '';
   const mine = !!current && own.some(o => sameCategory(o, current));
 
   const startAdding = () => { setAdding(true); setError(''); setTyped(''); requestAnimationFrame(() => input.current?.focus()); };
   const add = () => {
-    const r = createCategory(typed);
+    const r = store.create(typed);
     if ('error' in r) { setError(r.error); return; }
-    setOwn(readOwnCategories());
+    setOwn(store.own());
     setAdding(false);
     onChange(r.name);
   };
   const remove = () => {
-    deleteCategory(current);
-    setOwn(readOwnCategories());
+    store.delete(current);
+    setOwn(store.own());
     setConfirm(false);
     onChange('');
   };
-  const used = mine && confirm ? savedInCategory(current) : 0;
+  const used = mine && confirm ? store.count(current) : 0;
 
   return (
     <div className="catpick">
       <div className="catrow">
+        <i className="pm-bar" style={{ background: store.rules.color(current) }} />
         <select id={id} value={current} disabled={disabled}
           onChange={e => { setConfirm(false); if (e.target.value === NEW) startAdding(); else onChange(e.target.value); }}>
           <option value="">None</option>
-          <optgroup label="Built-in">{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</optgroup>
+          <optgroup label="Built-in">{store.rules.builtin.map(c => <option key={c} value={c}>{c}</option>)}</optgroup>
           {(own.length > 0 || stray) && (
             <optgroup label="Your own">
               {own.map(c => <option key={c} value={c}>{c}</option>)}
@@ -58,13 +59,13 @@ export function CategoryPicker({ id, value, disabled, onChange }: {
         </select>
         {mine && !disabled && (confirm
           ? <button type="button" className="danger" onClick={remove}
-            title="Deletes the category; the instruments in it are kept, with no category">Delete for good</button>
+            title={`Deletes the category; the ${store.noun}s in it are kept, with no category`}>Delete for good</button>
           : <button type="button" onClick={() => setConfirm(true)} aria-label={`Delete the category ${current}`}
             title="Delete this category of your own">Delete</button>)}
       </div>
       {confirm && mine && <p className="empty">{used
-        ? `${used} saved instrument${used === 1 ? '' : 's'} in “${current}” will have no category.`
-        : `No saved instrument is in “${current}”.`}</p>}
+        ? `${used} saved ${store.noun}${used === 1 ? '' : 's'} in “${current}” will have no category.`
+        : `No saved ${store.noun} is in “${current}”.`}</p>}
       {adding && !disabled && (
         <div className="catrow">
           <input ref={input} value={typed} maxLength={MAX_CATEGORY} placeholder="New category name" aria-label="New category name"

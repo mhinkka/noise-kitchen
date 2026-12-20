@@ -26,6 +26,7 @@ export const MODULE_GROUPS: ModuleGroup[] = [
   { id: 'mix', label: 'Mixing and dynamics', hue: 82, sat: 55, light: 52, types: ['mix', 'mix8', 'comp'] },
   { id: 'fx', label: 'Effects', hue: 150, sat: 62, light: 52, types: ['chorus', 'delay', 'ddl', 'looper', 'grain', 'plate'] },
   { id: 'out', label: 'Output and display', hue: 195, sat: 8, light: 78, types: ['scope', 'audio'] },
+  { id: 'layout', label: 'Rack layout', hue: 220, sat: 6, light: 55, types: ['newrow'] },
 ];
 
 /** Sub-patches: a family of their own, kept out of MODULE_GROUPS since they are made, not added from the list. */

@@ -18,6 +18,7 @@ const TAGS: Partial<Record<ModType, string>> = {
   seq: 'melody pattern', seq3: 'melody pattern', turing: 'random melody generative',
   keys: 'piano play notes', midicv: 'piano controller', trackin: 'song notes timeline daw sync tempo transport', scenes: 'snapshot memory preset morph crossfade recall store', input: 'microphone mic line voice guitar',
   vco: 'tone sound synth', macro: 'tone sound', noise: 'white pink hiss', plate: 'reverb space room hall',
+  newrow: 'line break wrap layout arrange space',
   delay: 'echo', ddl: 'echo', looper: 'loop record', grain: 'texture cloud freeze',
   scope: 'oscilloscope display waveform', mix: 'volume sum', mix8: 'volume stereo pan', vca: 'volume loudness',
   kick: 'bass drum', hat: 'hihat cymbal', chorus: 'flanger phaser', fold: 'distortion bitcrusher',

@@ -2,7 +2,7 @@
 .tools :is(.pm-list,.pm-sub) button.cur{color:#ffd27a;font-weight:600}
 /* A menu without sub-menus may scroll; one with flyouts must not, or it would clip them */
 .pm-list:not(:has(.pm-cat)){max-height:calc(100vh - 70px);overflow-y:auto}
-.tools :is(.pm-list,.pm-sub) li>button>span:first-child{flex:1}
+.tools :is(.pm-list,.pm-sub) li>button>:is(span:first-child,.pm-bar+span){flex:1}
 .pm-mod{display:inline-block;min-width:72px;color:#ffd27a;font-weight:700}
 /* How many of a module the rack holds: a pill, unlike the plain grey shortcut hints */
 .pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:9px;background:#34363c;border:1px solid #4a4c53;color:#d8dae0;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -20,6 +20,8 @@
 .pm-sub:has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
 /* A module's family colour before its name in menus */
 .pm-bar{flex:none;align-self:stretch;width:4px;min-height:16px;margin:2px 0;border-radius:2px}
+/* The same inside a line of text */
+.pm-bar.pm-inline{display:inline-block;height:1em;min-height:0;margin:0 6px 0 0;vertical-align:-.14em}
 .modmenu-title{display:flex;align-items:center;gap:8px}
 .modmenu-title .pm-bar{align-self:auto;height:16px}
 .overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:#000a}
