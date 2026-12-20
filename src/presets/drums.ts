@@ -161,4 +161,19 @@ export const DRUMS: Preset[] = [
       `euclid.out1>kick.trig euclid.out2>snare.trig euclid.out3>hat.trig kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3
        mix.out>comp.l comp.outl>out.l mix.out>scope.ch1 comp.outl>scope.ch2`),
   },
+  {
+    name: 'Gated tops', category: 'Drums & percussion',
+    desc: 'Snare and hi-hats from the TRIGS grid, for a track: they are heard while the track plays a note, whatever its pitch.\n\n' +
+      'TRACK IN’s gate opens a VCA after the drums. TRIGS keeps to the song by itself.\n\n' +
+      '**Play:** draw a long note on the track where the drums should play, then press Play from its start.\n\n' +
+      '**Try:** click cells on TRIGS to change the beat.',
+    patch: build(
+      [['trk', 'trackin'], ['grid', 'trigs', {
+        run: 1, ...Object.fromEntries(Array.from({ length: 16 }, (_, s) => [[`c0_${s}`, 0], [`c2_${s}`, s % 4 === 2 ? 0 : 1], [`c3_${s}`, s % 4 === 2 ? 1 : 0]]).flat()),
+      }],
+        ['snare', 'snare'], ['hat', 'hat', { decay: 0.04 }], ['open', 'hat', { decay: 0.22, tune: 0.9 }], ['mix', 'mix', { ...MIX0, l1: 0.75, l2: 0.22, l3: 0.4, master: 0.8 }],
+        ['env', 'adsr', { a: 0.001, d: 0.01, s: 1, r: 0.05 }], ['vca', 'vca'], ['plate', 'plate', { dry: 1, wet: 0.12, size: 0.35, decay: 0.35 }], OUT, SCOPE],
+      `grid.o2>snare.trig grid.o3>hat.trig grid.o4>open.trig snare.out>mix.i1 hat.out>mix.i2 open.out>mix.i3
+       mix.out>vca.in trk.gate>env.gate env.env>vca.cv vca.out>plate.l plate.l>out.l plate.r>out.r grid.o2>scope.ch1 vca.out>scope.ch2`),
+  },
 ];

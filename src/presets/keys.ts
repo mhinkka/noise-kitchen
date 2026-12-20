@@ -113,4 +113,24 @@ export const KEYS_PLUCKS: Preset[] = [
       `${midiKeys.wires} midi.mod>vcf.cutoff mix.out>vcf.in vcf.lpf>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r
        mix.out>scope.ch1 midi.mod>scope.ch2`),
   },
+  {
+    name: 'Lute keys', category: 'Keys & plucks',
+    desc: 'A plucked keyboard with four voices on poly cables, somewhere between a harpsichord and a lute.\n\n' +
+      '**Try:**\n- turn **Cutoff** up for a brighter sound\n- turn **D** on ADSR for shorter or longer notes',
+    patch: build(
+      [KEYS, ['vco', 'vco', { pw: 0.25 }], ['vcf', 'vcf', { cutoff: 700, res: 0.15, cv: 0.45 }], ['env', 'adsr', { a: 0.002, d: 1.6, s: 0.08, r: 0.45 }],
+        ['vca', 'vca', { level: 0.6 }], ['chorus', 'chorus', { mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6, decay: 0.55 }], OUT, SCOPE],
+      `keys.pv>vco.voct keys.pg>env.gate vco.tri>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
+       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
+  },
+  {
+    name: 'House stabs', category: 'Keys & plucks',
+    desc: 'Short chords with an echo: four voices on poly cables, closed quickly by the filter.\n\n' +
+      '**Try:**\n- turn **D** on ADSR up for longer chords\n- set **Time** on DELAY to your tempo: it is a dotted eighth note at 124 bpm',
+    patch: build(
+      [KEYS, ['vco', 'vco', { pw: 0.4 }], ['vcf', 'vcf', { cutoff: 600, res: 0.25, cv: 0.45 }], ['env', 'adsr', { a: 0.002, d: 0.22, s: 0.1, r: 0.18 }],
+        ['vca', 'vca', { level: 0.5 }], ['dly', 'delay', { time: 0.363, fb: 0.35, mix: 0.25 }], ['plate', 'plate', { dry: 1, wet: 0.25, size: 0.6 }], OUT, SCOPE],
+      `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
+       vca.out>dly.in dly.out>plate.l plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
+  },
 ];

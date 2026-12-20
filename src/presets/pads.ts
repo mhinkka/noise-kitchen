@@ -3,6 +3,10 @@ import { build } from '../presetKit';
 import { KEYS, OUT, SCOPE, strings, MIX0 } from './parts';
 import type { Preset } from './index';
 
+/** The cables of the strings with a chorus: two saws, filtered and shaped by an envelope, through CHORUS and PLATE. */
+const BOWED = `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv
+  vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`;
+
 /** The built-in instruments in the category Pads & strings. */
 export const PADS: Preset[] = [
   {
@@ -125,8 +129,7 @@ export const PADS: Preset[] = [
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 2500, res: 0.1 }],
         ['env', 'adsr', { a: 0.4, d: 0.5, s: 0.8, r: 1.2 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
         ['plate', 'plate', { dry: 1, wet: 0.45, size: 0.7, decay: 0.6 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv
-       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`),
+      BOWED),
   },
   {
     name: 'Poly cable pad', category: 'Pads & strings',
@@ -148,5 +151,26 @@ export const PADS: Preset[] = [
       [['keys', 'keys', { poly: 1 }], ['lfo', 'lfo', { rate: 0.7 }], ...strings.mods, ['mix', 'mix', { l1: 0.55, l2: 0.55, l3: 0.55, l4: 0.55, master: 0.36 }],
         ['vcf', 'vcf', { cutoff: 2600, res: 0.1 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.75, decay: 0.7 }], OUT, SCOPE],
       `${strings.wires} mix.out>vcf.in vcf.lpf>plate.l plate.l>out.l plate.r>out.r vco1.sqr>scope.ch1 lfo.sin>scope.ch2`),
+  },
+  {
+    name: 'Synth violin', category: 'Pads & strings',
+    desc: 'Chorus strings with a quick attack, for melodies: it keeps up with fast notes.\n\n' +
+      '**Try:** turn **A** on ADSR up for slower, softer bowing.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 2100, res: 0.1 }],
+        ['env', 'adsr', { a: 0.05, d: 0.4, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
+        ['plate', 'plate', { dry: 1, wet: 0.3, size: 0.7, decay: 0.6 }], OUT, SCOPE],
+      BOWED),
+  },
+  {
+    name: 'Synth cello', category: 'Pads & strings',
+    desc: 'A darker, drier relative of Synth violin, for bass lines and low melodies.\n\n' +
+      '**Play:** use the lower octaves.\n\n' +
+      '**Try:** turn **Cutoff** up to bring it forward.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 750, res: 0.1 }],
+        ['env', 'adsr', { a: 0.06, d: 0.6, s: 0.7, r: 0.4 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
+        ['plate', 'plate', { dry: 1, wet: 0.2, size: 0.7, decay: 0.6 }], OUT, SCOPE],
+      BOWED),
   },
 ];

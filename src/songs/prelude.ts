@@ -4,9 +4,7 @@
 // https://www.mutopiaproject.org), which is in the public domain. The last chord leaves out one C of five notes,
 // as the instrument has four voices.
 import type { Note, Song } from '../core/song';
-import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE } from '../presets/parts';
-import { bars, instrument, makeSong, melody } from './songKit';
+import { bars, example, makeSong, melody } from './songKit';
 
 /** The five notes of each bar, from the lowest, four bars to a line. */
 const CHORDS = [
@@ -32,18 +30,9 @@ const closing = (bass: string, tenor: string, run: string): Note[] => [
   ...melody(`4/ ${bass}`), ...melody(`0.25/ - 3.75/ ${tenor}`), ...melody(`0.25/ - - ${run}`),
 ];
 
-const keys = () => instrument('Prelude keys', 'Keys & plucks',
-  'A plucked keyboard with four voices on poly cables, somewhere between a harpsichord and a lute.\n\n' +
-  '**Try:**\n- turn **Cutoff** up for a brighter sound\n- turn **D** on ADSR for shorter or longer notes',
-  build(
-    [KEYS, ['vco', 'vco', { pw: 0.25 }], ['vcf', 'vcf', { cutoff: 700, res: 0.15, cv: 0.45 }], ['env', 'adsr', { a: 0.002, d: 1.6, s: 0.08, r: 0.45 }],
-      ['vca', 'vca', { level: 0.6 }], ['chorus', 'chorus', { mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6, decay: 0.55 }], OUT, SCOPE],
-    `keys.pv>vco.voct keys.pg>env.gate vco.tri>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
-     vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`));
-
 /** The song: a clip for every four bars, and one for the end. */
 export const prelude = (name: string): Song => makeSong(name, 66, [{
-  name: 'Keys', instrument: keys(), vol: 0.7,
+  name: 'Keys', instrument: example('Lute keys'), vol: 0.7,
   clips: [
     ...Array.from({ length: CHORDS.length / 4 }, (_, i) =>
       bars(4 * i, 4 * i + 4, CHORDS.slice(4 * i, 4 * i + 4).flatMap((c, k) => [...half(c, 4 * k), ...half(c, 4 * k + 2)]))),

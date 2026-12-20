@@ -103,4 +103,17 @@ export const BASS: Preset[] = [
       `seq.voct>vco.voct seq.gate>env.gate seq.gate>lfo.reset lfo.saw>vcf.cutoff vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv
        vca.out>out.l lfo.saw>scope.ch1 seq.gate>scope.ch2`),
   },
+  {
+    name: 'Gated acid', category: 'Bass',
+    desc: 'An acid line from SEQ-8, for a track: it plays while the track holds a note, whatever its pitch.\n\n' +
+      'LOGIC lets the sequencer’s gate through only while TRACK IN’s gate is open too. A slow LFO opens and closes the filter.\n\n' +
+      '**Play:** draw a long note on the track where the line should play, then press Play from its start.\n\n' +
+      '**Try:**\n- turn **Cutoff** and **Res** on VCF\n- change the steps on SEQ-8',
+    patch: build(
+      [['trk', 'trackin'], ['seq', 'seq', { run: 1, len: 0.45, p0: 0, p1: 0, p2: 12, p3: 0, p4: 3, p5: 0, p6: 10, p7: 7, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
+        ['and', 'logic'], ['lfo', 'lfo', { rate: 0.05, amp: 0.25 }], ['vco', 'vco', { freq: -12 }], ['vcf', 'vcf', { cutoff: 420, res: 0.7, cv: 0.45 }],
+        ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.1, r: 0.08 }], ['vca', 'vca', { level: 0.8 }], ['dly', 'delay', { time: 0.363, fb: 0.4, mix: 0.3 }], OUT, SCOPE],
+      `trk.gate>and.a seq.gate>and.b and.and>env.gate seq.voct>vco.voct vco.saw>vcf.in lfo.tri>vcf.cutoff env.env>vcf.cutoff
+       vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l vca.out>scope.ch1 env.env>scope.ch2`),
+  },
 ];

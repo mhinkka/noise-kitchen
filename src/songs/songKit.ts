@@ -1,12 +1,10 @@
-// Building blocks for writing the example songs: a short notation for notes, clips, and tracks with the example
-// instruments or ones of their own.
+// Building blocks for writing the example songs: a short notation for notes, clips, and tracks that play the example
+// instruments.
 import { CABLE_COLORS } from '../core/cableColors';
-import { withInfo, type Category } from '../core/instrumentInfo';
+import { withInfo } from '../core/instrumentInfo';
 import { uid } from '../core/patch';
 import { makeClip, type Clip, type Note, type Song, type Track } from '../core/song';
-import type { Scene } from '../core/sceneData';
 import type { Patch } from '../core/types';
-import { withChanges } from '../presetKit';
 import { PRESETS } from '../presets';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -46,16 +44,12 @@ export function bars(from: number, to: number, notes: readonly Note[], every?: n
  */
 export const hold = (from: number, to: number): Clip => bars(from, to, melody('4/ C4'), 1);
 
-/** An example instrument. With changes to its knobs it is another instrument, so it gets a name and description of its own. */
-export function example(name: string, own?: { name: string; desc: string; changes: Scene }): Patch {
+/** An example instrument. credit: whom the notes it plays in the song are from, added to its description. */
+export function example(name: string, credit?: string): Patch {
   const p = PRESETS.find(x => x.name === name);
   if (!p) throw new Error(`No example instrument called ${name}`);
-  return own ? withInfo(withChanges(p.patch, own.changes), { name: own.name, desc: own.desc, category: p.category })
-    : withInfo(p.patch, { name: p.name, desc: p.desc, category: p.category });
+  return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category });
 }
-
-/** An instrument made for a song. */
-export const instrument = (name: string, category: Category, desc: string, patch: Patch): Patch => withInfo(patch, { name, desc, category });
 
 /** What a song's track is written as. */
 interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: number; pan?: number }

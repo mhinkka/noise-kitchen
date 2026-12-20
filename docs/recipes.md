@@ -119,7 +119,8 @@ Markdown description. Write one with the helpers in `songKit.ts`:
 
 - `melody('1/ C4 0.5/ - E4+G4')` writes notes: a number and a slash set the length in beats, `-` is a rest and `+`
   joins a chord. `bars(from, to, notes, every)` puts them in a clip, repeating every so many bars.
-- `example(name)` is an example instrument. Give it a name and description of its own when you change its knobs.
+- `example(name)` is a built-in instrument. A song that needs a new sound gets a new preset (see above), so that it can be
+  used in other songs too.
 - **A sequencer needs a gate.** With its Run on it also plays while the song is stopped, so let the track's note open
   it: TRACK IN's gate into LOGIC or a VCA, and a `hold` clip where it should be heard.
 - **Balance it by measuring.** Render it with `renderSong`, the mix and each track alone, and keep peaks below the limiter.
