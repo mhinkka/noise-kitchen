@@ -1,10 +1,10 @@
 // Presets built around SCRIPT, the module you program yourself: one where the script is the sound
 // source, a morphing oscillator, and one where it shapes the sound, a multimode filter. Both use
 // several of SCRIPT's inputs and outputs and all four of its knobs.
-import type { Patch } from './core/types';
-import type { Preset } from './presets';
-import { build, type M } from './presetKit';
-import { MORPH_OSC, MULTI_FILTER } from './scriptExamples';
+import type { Patch } from '../core/types';
+import type { Preset } from './index';
+import { build, type M } from '../presetKit';
+import { MORPH_OSC, MULTI_FILTER } from '../scriptExamples';
 
 const OUT: M = ['out', 'audio'];
 const SCOPE: M = ['scope', 'scope'];

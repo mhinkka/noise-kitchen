@@ -9,7 +9,7 @@ import { bypassScripts, playsScripts } from './core/scriptCode';
 import { showNotice } from './ui/notice';
 import { installDialogDrag } from './ui/dialogDrag';
 import type { Patch } from './core/types';
-import './styles.css';
+import './styles/index.css';
 
 interface Hot { data?: { patch?: unknown }; ready?(cb: (d: { patch?: unknown }) => void): void; snapshot?(fn: () => unknown): void }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;

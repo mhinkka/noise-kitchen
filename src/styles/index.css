@@ -1,0 +1,11 @@
+/* All the app's styles, in cascade order. The order matters: where two rules are equally specific, the
+   later file wins. New styles go in the file for their feature, or in a new file imported at the end;
+   give new components a class prefix of their own, as rules here are global (see AGENTS.md, Known traps). */
+@import './01-base-toolbar.css';
+@import './02-rack-modules.css';
+@import './03-cables-guide.css';
+@import './04-menus.css';
+@import './05-dialogs-help-tooltip.css';
+@import './06-module-panels.css';
+@import './07-subpatch-scenes-script.css';
+@import './08-recent-features.css';

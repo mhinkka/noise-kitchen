@@ -1,8 +1,8 @@
 // Presets that show off SCENES: one simple voice with three sounds to switch and morph between, and a
 // melodic groove whose scenes hold different tunes, rhythms and mixes.
-import type { Patch } from './core/types';
-import type { Preset } from './presets';
-import { A_MINOR, build, semi, voice, withScenes, type M } from './presetKit';
+import type { Patch } from '../core/types';
+import type { Preset } from './index';
+import { A_MINOR, build, semi, voice, withScenes, type M } from '../presetKit';
 
 const OUT: M = ['out', 'audio'];
 const SCOPE: M = ['scope', 'scope'];

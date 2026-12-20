@@ -1,0 +1,137 @@
+// Built-in instruments, Pads & strings: pads and strings.
+import { build } from '../presetKit';
+import { KEYS, OUT, SCOPE, strings, MIX0 } from './parts';
+import type { Preset } from './index';
+
+/** The built-in instruments in the category Pads & strings. */
+export const PADS: Preset[] = [
+  {
+    name: 'String pad', category: 'Pads & strings',
+    desc: 'Wide detuned saws that fade in slowly and linger, with vibrato and a long echo tail.',
+    patch: build(
+      [KEYS, ['vco1', 'vco', { fine: -0.12, fm: 0.05 }], ['vco2', 'vco', { fine: 0.12, fm: 0.05 }], ['lfo', 'lfo', { rate: 4.8, amp: 0.06 }],
+        ['mix', 'mix', { ...MIX0, l1: 0.65, l2: 0.65 }], ['vcf', 'vcf', { cutoff: 2200, res: 0.08, cv: 0.12 }],
+        ['env', 'adsr', { a: 0.7, d: 1.2, s: 0.85, r: 1.6 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.42, fb: 0.5, mix: 0.35 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct lfo.tri>vco1.fm lfo.tri>vco2.fm vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in
+       vcf.lpf>vca.in vca.out>dly.in dly.out>out.l keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
+  },
+  {
+    name: 'Plate shimmer', category: 'Pads & strings',
+    desc: 'A soft two-oscillator pad with a slow attack, washed through a large, gently moving PLATE reverb in stereo. Play a chord and press Freeze on PLATE to hold it, then play over it.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: 12, fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.35 }],
+        ['vcf', 'vcf', { cutoff: 1400, res: 0.15, cv: 0.2 }], ['env', 'adsr', { a: 0.35, d: 0.8, s: 0.7, r: 1.2 }], ['vca', 'vca'],
+        ['plate', 'plate', { dry: 0.7, wet: 0.65, size: 0.8, decay: 0.7, predelay: 0.03, vhigh: 5000, inlow: 80, mspeed: 0.4, mdepth: 0.7 }],
+        OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.tri>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>plate.l
+       plate.l>out.l plate.r>out.r keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff plate.l>scope.ch1 env.env>scope.ch2`),
+  },
+  {
+    name: 'Macro chords', category: 'Pads & strings',
+    desc: 'MACRO in its Chord model plays a minor seventh chord from every key, with a slow LFO morphing the wave, through a VCA and the PLATE reverb in stereo. Turn Harmonics to change the chord and Timbre for its inversion.',
+    patch: build(
+      [KEYS, ['osc', 'macro', { model: 6, harm: 0.4, timbre: 0.3, morph: 0.55, mcv: 0.5 }], ['lfo', 'lfo', { rate: 0.12, amp: 0.8 }],
+        ['env', 'adsr', { a: 0.25, d: 0.6, s: 0.8, r: 1.2 }], ['vca', 'vca'],
+        ['plate', 'plate', { dry: 0.6, wet: 0.45, size: 0.7, decay: 0.65, vhigh: 6000 }], OUT, SCOPE],
+      `keys.voct>osc.voct lfo.tri>osc.morph osc.out>vca.in keys.gate>env.gate env.env>vca.cv vca.out>plate.l
+       plate.l>out.l plate.r>out.r vca.out>scope.ch1 lfo.tri>scope.ch2`),
+  },
+  {
+    name: 'Mirrored filters', category: 'Pads & strings',
+    desc: 'One LFO is split by ATTEN into two opposite copies: channel 1 sweeps the left filter up while channel 2, inverted, sweeps the right one down, so the sound swirls between the speakers. Turn the Offsets to move both sweeps, or the Attens to change their depth.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
+        ['lfo', 'lfo', { rate: 0.35, amp: 1 }], ['atten', 'atten', { att1: 0.6, off1: 0.5, att2: -0.6, off2: 0.5 }],
+        ['vcfl', 'vcf', { cutoff: 500, res: 0.45, cv: 0.5 }], ['vcfr', 'vcf', { cutoff: 500, res: 0.45, cv: 0.5 }],
+        ['env', 'adsr', { a: 0.08, d: 0.5, s: 0.8, r: 0.8 }], ['vcal', 'vca'], ['vcar', 'vca'], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcfl.in mix.out>vcfr.in
+       lfo.tri>atten.in1 atten.out1>vcfl.cutoff atten.out2>vcfr.cutoff vcfl.lpf>vcal.in vcfr.lpf>vcar.in
+       keys.gate>env.gate env.env>vcal.cv env.env>vcar.cv vcal.out>out.l vcar.out>out.r atten.out1>scope.ch1 atten.out2>scope.ch2`),
+  },
+  {
+    name: 'Auto-pan pad', category: 'Pads & strings',
+    desc: 'Three oscillators on three MIX-8 channels, each opened by one ADSR through the channels\' Lvl CV inputs, so the mixer is also the VCA. Channel 1 sits left, channel 2 right, and an LFO on channel 3\'s Pan input sweeps the upper octave from side to side. Send B adds a PLATE reverb.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.1 }], ['vco3', 'vco', { freq: 12, fine: -0.05 }],
+        ['vcf', 'vcf', { cutoff: 1200, res: 0.2 }], ['lfo', 'lfo', { rate: 0.25, amp: 1 }], ['env', 'adsr', { a: 0.4, d: 0.6, s: 0.8, r: 1.2 }],
+        ['mixer', 'mix8', { lvl1: 0.7, pan1: -0.7, b1: 0.3, lvl2: 0.7, pan2: 0.7, b2: 0.3, lvl3: 0.55, b3: 0.35, retb: 0.5, master: 0.6 }],
+        ['plate', 'plate', { dry: 0, wet: 1, size: 0.7, decay: 0.55 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct keys.voct>vco3.voct keys.gate>env.gate
+       vco1.saw>vcf.in vcf.lpf>mixer.l1 vco2.tri>mixer.l2 vco3.sin>mixer.l3 lfo.sin>mixer.pc3
+       env.env>mixer.lc1 env.env>mixer.lc2 env.env>mixer.lc3
+       mixer.sbl>plate.l mixer.sbr>plate.r plate.l>mixer.rbl plate.r>mixer.rbr
+       mixer.outl>out.l mixer.outr>out.r mixer.outl>scope.ch1 mixer.outr>scope.ch2`),
+  },
+  {
+    name: 'Tape chorus', category: 'Pads & strings',
+    desc: 'A keyboard pad through DDL-2 in Dual mode with short times in Tape mode. A slow LFO moves both delay times in opposite directions (Time CV R follows Time CV L, with its knob reversed), bending the pitch of the two sides apart for a wide, warbling stereo chorus. Press Loop to freeze a chord.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: -12, fine: 0.06 }], ['vcf', 'vcf', { cutoff: 1600, res: 0.15 }],
+        ['env', 'adsr', { a: 0.25, d: 0.5, s: 0.8, r: 0.9 }], ['vca', 'vca'], ['mix', 'mix', { ...MIX0, l1: 0.8, l2: 0.6, master: 1 }],
+        ['lfo', 'lfo', { rate: 0.7, amp: 1 }],
+        ['echo', 'ddl', { mode: 0, time: 0.3356, tl: 0.07, tr: -0.07, fb: 0.15, mix: 0.5 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct keys.gate>env.gate vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in
+       vcf.lpf>vca.in env.env>vca.cv vca.out>echo.inl lfo.sin>echo.tl
+       echo.outl>out.l echo.outr>out.r echo.outl>scope.ch1 echo.outr>scope.ch2`),
+  },
+  {
+    name: 'Lag envelope swell', category: 'Pads & strings',
+    desc: 'SLEW as an envelope: the KEYS gate goes into In 1, so Out 1 rises slowly while a key is held and falls slowly when it is let go. That opens the VCA in place of an ADSR, with Rise as the attack and Fall as the release. Channel 2, fed the same gate through the normalled In 2, has exponential shape and different times and sweeps the filter. Play slow chords.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: 12, fine: 0.1 }], ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.4 }],
+        ['slew', 'slew', { rise1: 1.2, fall1: 2.5, rise2: 2.5, fall2: 1.5, shape2: 1 }],
+        ['vcf', 'vcf', { cutoff: 300, res: 0.25, cv: 0.4 }], ['vca', 'vca', { level: 0.7 }],
+        ['plate', 'plate', { dry: 0.7, wet: 0.45, size: 0.7, decay: 0.6 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.tri>mix.i2 mix.out>vcf.in vcf.lpf>vca.in
+       keys.gate>slew.in1 slew.out1>vca.cv slew.out2>vcf.cutoff vca.out>plate.l plate.l>out.l plate.r>out.r
+       slew.out1>scope.ch1 slew.out2>scope.ch2`),
+  },
+  {
+    name: 'Notch phaser pad', category: 'Pads & strings',
+    desc: 'SVF\'s Notch output removes a band of frequencies, and an LFO slowly sweeps that band up and down. The moving gap in the spectrum gives a swirling, phaser-like pad. Turn Res for a narrower notch, or try the BP output for a vocal sweep instead.',
+    patch: build(
+      [KEYS, ['vco1', 'vco', { fine: -0.1 }], ['vco2', 'vco', { fine: 0.1 }], ['noise', 'noise', { level: 0.3 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6, l3: 0.15 }],
+        ['env', 'adsr', { a: 0.4, d: 0.6, s: 0.85, r: 1.2 }], ['vca', 'vca'],
+        ['lfo', 'lfo', { rate: 0.15, amp: 1 }], ['svf', 'svf', { cutoff: 800, res: 0.45, cv: 0.55 }],
+        ['plate', 'plate', { dry: 0.7, wet: 0.4, size: 0.65, decay: 0.6 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 noise.pink>mix.i3 mix.out>vca.in
+       keys.gate>env.gate env.env>vca.cv vca.out>svf.in lfo.tri>svf.cut svf.notch>plate.l plate.l>out.l plate.r>out.r
+       svf.notch>scope.ch1 lfo.tri>scope.ch2`),
+  },
+  {
+    name: 'Choir pad', category: 'Pads & strings',
+    desc: 'A looping “aah” choir sample, faded in and out by an ADSR through the VCA and softened by the filter, with a long echo.',
+    patch: build(
+      [KEYS, ['smp', 'sampler', { loop: 1, rel: 1.4, level: 0.9 }, 'builtin:vox'], ['vcf', 'vcf', { cutoff: 2400, res: 0.1 }],
+        ['env', 'adsr', { a: 0.45, d: 0.8, s: 0.85, r: 1.3 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.38, fb: 0.45, mix: 0.3 }], OUT, SCOPE],
+      `keys.voct>smp.voct keys.gate>smp.gate keys.gate>env.gate smp.out>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l
+       vca.out>scope.ch1 env.env>scope.ch2`),
+  },
+  {
+    name: 'Chorus strings', category: 'Pads & strings',
+    desc: 'Two slightly detuned saws with a slow attack, made wide and lush by CHORUS in stereo and a plate reverb. Hold chords. Switch CHORUS to Flanger or Phaser to compare the three effects on the same sound.',
+    patch: build(
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 2500, res: 0.1 }],
+        ['env', 'adsr', { a: 0.4, d: 0.5, s: 0.8, r: 1.2 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
+        ['plate', 'plate', { dry: 1, wet: 0.45, size: 0.7, decay: 0.6 }], OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv
+       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`),
+  },
+  {
+    name: 'Poly cable pad', category: 'Pads & strings',
+    desc: 'Chords with one voice chain. The thick cables from KEYS P V/O and P Gate are polyphonic: they carry four voices at once, so the single VCO, VCF, ADSR and VCA each run four voices, and VCA Out sums them into the reverb. Hold three or four keys. A mono cable, like the LFO into the VCF, reaches every voice.',
+    patch: build(
+      [KEYS, ['vco', 'vco', { pw: 0.4 }], ['vcf', 'vcf', { cutoff: 1400, res: 0.25, cv: 0.3 }], ['env', 'adsr', { a: 0.25, d: 0.8, s: 0.7, r: 1.2 }],
+        ['vca', 'vca', { level: 0.45 }], ['lfo', 'lfo', { rate: 0.3 }], ['chorus', 'chorus'], ['plate', 'plate', { dry: 0.8, wet: 0.45, size: 0.7 }], OUT, SCOPE],
+      `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff lfo.sin>vcf.cutoff
+       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
+  },
+  {
+    name: 'Poly PWM strings', category: 'Pads & strings',
+    desc: 'Chords: KEYS is in Poly mode, so each held key gets one of four voices, each with its own VCO, ADSR and VCA, mixed together. Each VCO plays its pulse wave, and one slow LFO moves all four pulse widths through their PW inputs: the shimmering PWM string sound. Hold three or four keys at once.',
+    patch: build(
+      [['keys', 'keys', { poly: 1 }], ['lfo', 'lfo', { rate: 0.7 }], ...strings.mods, ['mix', 'mix', { l1: 0.55, l2: 0.55, l3: 0.55, l4: 0.55, master: 0.36 }],
+        ['vcf', 'vcf', { cutoff: 2600, res: 0.1 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.75, decay: 0.7 }], OUT, SCOPE],
+      `${strings.wires} mix.out>vcf.in vcf.lpf>plate.l plate.l>out.l plate.r>out.r vco1.sqr>scope.ch1 lfo.sin>scope.ch2`),
+  },
+];

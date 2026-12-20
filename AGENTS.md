@@ -1,0 +1,164 @@
+# Noise Kitchen: guide for coding agents
+
+A modular synthesizer in the browser, in the spirit of VCV Rack: modules on a rack, patched with cables.
+It is a single-page app in React 18 and strict TypeScript, built with Vite into one HTML file
+(`vite-plugin-singlefile`) and published on GitHub Pages. There is no server, and everything the user
+keeps lives in `localStorage`. The README is the user guide; this file covers how the code works.
+Step-by-step instructions for common changes are in [docs/recipes.md](docs/recipes.md).
+Why some things are the way they are is in [docs/decisions.md](docs/decisions.md): read the record
+before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
+| `npm test` | Vitest, about 750 tests, a few seconds |
+| `npm run lint` | ESLint: React's rules of hooks |
+| `npm run check` | Type check, lint and tests: run this before calling a change done |
+
+The type check is strict and includes `noUnusedLocals`, so an unused import is an error. A file that
+fails to parse makes Vitest report the whole file as failed; read the first error.
+
+## Layout
+
+| Folder | What lives there | May import |
+|---|---|---|
+| `src/core/` | Pure rules: the Patch model, cables, sub-patches, presets of modules, share links, file formats, search, categories. No React, no Web Audio, no `localStorage`. | `core/` only (and module definitions through `modules/index.ts` where a rule needs a module's ports) |
+| `src/audio/` | The audio engine (`Engine.ts`), the base classes for a module's sound (`AudioModule`, `DspModule`, `PolyModule`), and DSP code (`*Dsp.ts`). | `core/`, `audio/` |
+| `src/modules/` | One file per module type: its definition, documentation, audio class and panel. `index.ts` is the registry. | everything |
+| `src/ui/` | React components, dialogs, menus, stores that read and write `localStorage`. | everything |
+| `src/App.tsx` | Wiring only: the rack, the toolbar, which dialog is open, undo. New features go in their own file. | everything |
+| `src/styles/` | The global styles, one file per area, imported in order by `index.css`. | |
+| `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
+| `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
+
+Keep the split: put a pure rule in `core/` with a test, and the code that stores or shows it in `ui/`.
+For example, `core/moduleFavourites.ts` holds the rules for favourites and `ui/moduleFavouriteStore.ts`
+stores them.
+
+## The data model
+
+Everything about an instrument is one `Patch` (`src/core/types.ts`):
+
+```ts
+interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string }
+interface ModuleState { id: string; type: ModType; params: Record<string, number>; sample?: string; sub?: SubPatch; ... }
+interface Cable { id: string; from: End; to: End; color?: string }   // End = { m: moduleId, p: portId }
+```
+
+- **Knob values** are plain numbers in `params`, keyed by the parameter ids in the module's definition.
+  Buttons are 0/1 parameters.
+- **A sub-patch** is a module of type `sub`. Its `sub` field holds an inner Patch, the jacks it shows
+  (`ins`, `outs`, each tied to an inner module's port) and the knobs it shows. Sub-patches nest.
+  `core/subpatch.ts` holds the rules: `makeSub` (Ctrl+G), `editSub`, `flatten`, `defOf`.
+- **The name, description and category** live in the Patch, so Undo covers them. See
+  `core/instrumentInfo.ts`.
+- **`sanitize(x)`** in `core/patch.ts` is the gate for everything read back from storage, files and
+  links. It drops unknown modules, invalid cables and bad values. Any new Patch field must be kept by
+  `sanitize`, by the share link's `compact` (`core/shareLink.ts`), and by code that rebuilds a Patch:
+  spread `...p` rather than listing fields.
+
+## How a change reaches the sound
+
+1. UI code changes the Patch through the undo history (`ui/useHistory.ts`):
+   - `change(fn)` records one undo step and applies one change.
+   - `begin()` and then `set(...)` record one step for a gesture made of many changes, such as a knob
+     drag or typing in a field.
+2. `App.tsx` passes every new Patch to `engine.sync(patch)` (`audio/Engine.ts`). The engine compares it
+   with the last one: it creates and destroys `AudioModule`s, connects and disconnects cables, and pushes
+   changed parameters to `onParam`.
+3. `main.tsx` saves the rack to `localStorage` (`modsynth.patch.v1`) shortly after each change, and
+   restores it at start-up.
+
+Module ids must stay the same for a module to keep its sound state. Loading a whole new rack uses
+`freshIds` so that the engine never reuses an old module by mistake.
+
+Gates and triggers are not audio signals in this app. A gate output calls `sendGate`, the engine hands
+it to the connected `gateInput` handlers with an exact time, and a 25 ms module clock (`tick`,
+`scanGates`) schedules what comes next. Audio and CV travel through Web Audio nodes.
+
+## Conventions
+
+The user has asked for these; follow them in every change.
+
+- **Object-oriented, modular code.** Follow object-oriented programming principles and modular
+  programming practices in all new code:
+  - A class for anything with state and behaviour, such as an audio module, a store or a watcher. Keep
+    its fields private, and give it a small public interface.
+  - Extend the existing base classes (`AudioModule`, `DspModule`, `PolyModule`) rather than writing a
+    module's plumbing again.
+  - Each module (file) has one job and a clear interface of exports. Depend on interfaces and pure
+    functions, not on another file's internals.
+  - Keep the rules apart from what stores or shows them: pure logic in `core/`, sound in `audio/`,
+    React in `ui/`.
+  - Prefer proven design patterns over ad-hoc structure, and use the ones the code already has:
+    - **Template method**: `AudioModule` runs the life cycle; a module overrides `onParam`, `tick`
+      and `onPatched`.
+    - **Registry**: `modules/index.ts` maps a type to its `ModuleSpec`. Add a type there rather
+      than switching on it elsewhere.
+    - **Observer**: stores such as `ui/settings.ts` keep subscribers, read through
+      `useSyncExternalStore`.
+    - **Memento**: the undo history keeps snapshots of the Patch (`ui/useHistory.ts`).
+    - **Strategy**: pass the varying part in as a function or object, as `JACK_TAPS` does for the
+      tooltip.
+    - **Facade**: `Engine.sync` hides the Web Audio graph behind one call.
+
+    Name the pattern in a comment where it helps a reader. Don't add one where a plain function will
+    do.
+- **One feature per file, with a header comment.** Each file starts with a comment saying what it is
+  for. `App.tsx` only wires features together.
+- **JSDoc on every exported function, type and constant.** Comment logic that is not obvious, saying
+  why, not what.
+- **Share code instead of copying it.** Before writing a second copy of something, move it into a
+  function both places call. For examples, see `ui/moduleTip.ts`, `ui/moduleChips.tsx`, and
+  `ui/gestures.ts`, which holds the gesture timings shared by the rack and the cables.
+- **Plain, user-facing English** in labels, tooltips and module docs: short sentences, no jargon
+  without an explanation.
+- **Settings** live in `ui/settings.ts`. Add a field there with its default and its tidy-up, and it
+  survives a reload.
+- **Storage keys** are `modsynth.<name>.v1`. Read them defensively, as old or broken data must not
+  crash the app.
+- **Built-in example instruments cannot be changed for good.** Saving one, or changing its description
+  or category, waits until it is renamed. See `isPresetName` in `presets/index.ts`.
+- **README.** Update it for anything a user would notice: the feature list, and the keyboard and touch
+  table.
+
+## Known traps
+
+- **Global CSS that is too general.** The styles in `src/styles/` are global (`index.css` imports them in order), and some rules match far more
+  than they look:
+  - `.tip span{display:block}` turns any span inside a tooltip into a block.
+  - `.saveform div{display:flex}` turns any div inside a form into a flex row.
+  - `.sub{margin:4px 0}` hits any element with the class `sub`.
+  - `.lib button:not(.card):not(.close)` and `.tools :is(.pm-list,.pm-sub) button` restyle every button
+    in dialogs and menus.
+
+  Give new components a distinctive class prefix, and check the computed style in the browser when
+  something looks off.
+- **Circular imports between core modules.** A cycle makes a value `undefined` at load time: for
+  example, `CABLE_COLORS is not iterable` broke nine test files. Keep shared constants in leaf files
+  such as `core/cableColors.ts` and `core/categories.ts`.
+- **Names that start with `use`.** The hooks lint rule treats any function named `useX` as a React
+  hook. Do not use that prefix for plain helpers.
+- **Keyboard shortcuts.** The rack's global key handler ignores events from inputs, textareas, selects,
+  `[role=dialog]` and `.modmenu`. A dialog that needs Esc handles it itself.
+- **Dialogs** are `.overlay > .lib[role=dialog][aria-modal=true] > header`.
+  - Dragging the header moves any such dialog (`ui/dialogDrag.ts`).
+  - `<ResizeGrip />` as the dialog's last child makes it resizable (`ui/dialogResize.tsx`).
+  - `ui/tabs.tsx` gives a dialog tabs.
+- **Tooltips.** Any element with `data-tip` (and optionally `data-tip-title`) gets the page's tooltip.
+  Do not use `title` for this. A module list in a tooltip goes in `data-tip-mods` (see `tipModules`).
+
+## Checking a change in the browser
+
+`.claude/launch.json` has two servers:
+- `noise-kitchen` serves the built app on port 4174, so run `npm run build` first.
+- `noise-kitchen-dev` runs the dev server on port 5173.
+
+Without them, `npm run build` and then `npx vite preview` does the same.
+- Wait for the rack to load before clicking.
+- Audio starts only after a click or a key.
+- The rack is restored from `localStorage`, so clear the `modsynth.*` keys to start fresh, or load a
+  preset from the Instrument menu.

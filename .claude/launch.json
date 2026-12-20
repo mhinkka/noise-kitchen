@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "noise-kitchen", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--port", "4174", "--strictPort"], "port": 4174 }
+    { "name": "noise-kitchen", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--port", "4174", "--strictPort"], "port": 4174 },
+    { "name": "noise-kitchen-dev", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5173", "--strictPort"], "port": 5173 }
   ]
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatest, useRaf } from './ui/hooks';
 import { useHistory } from './ui/useHistory';
 import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
@@ -10,7 +10,7 @@ import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
 import { isShareHash, readShareHash } from './core/shareLink';
-import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
+import type { End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, sampleName } from './audio/samples';
 import type { Actions } from './ui/context';
@@ -39,208 +39,19 @@ import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
 import { AddModuleMenu, InstrumentMenu, isUntitled, type MenuAction } from './ui/presetMenu';
 import { Panel, type Lift } from './ui/Panel';
-import { Tooltip, type JackTaps } from './ui/tooltip';
+import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
 import { useRectSelect } from './ui/rectSelect';
+import { PatchingGuide } from './ui/patchingGuide';
+import { Cables, cableTitle, type Drag } from './ui/cables';
+import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
+import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
 
 /** Where the instrument's name was kept before it moved into the rack; read once, for racks saved then. */
 const NAME_KEY = 'modsynth.name.v1';
 const storedName = () => { try { return localStorage.getItem(NAME_KEY) || 'Basic voice'; } catch { return 'Basic voice'; } };
-/** Cable colors start at a random place in the palette, chosen once per page load. */
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
-
-type Pt = { x: number; y: number };
-/** fixed: the end that stays put. moved: the cable being re-plugged, if a plugged end was picked up. */
-interface Drag { fixed: End; fixedOut: boolean; color: string; pt: Pt; moved?: Cable }
-
-/** The jack at a screen point, even when a cable end is drawn on top of it. */
-const jackAt = (x: number, y: number) =>
-  document.elementsFromPoint(x, y).map(e => e.closest<HTMLElement>('[data-jack]')).find(Boolean) ?? null;
-
-/** How far from a jack's centre a fingertip may land and still take hold of it, in pixels. */
-const TOUCH_REACH = 26;
-
-/** How long a finger must rest on a plugged jack before the press adds a new cable instead of moving the old one, in ms. */
-const LONG_PRESS = 450;
-/** How far the finger may drift during that time, in pixels. */
-const LONG_PRESS_SLOP = 10;
-/**
- * How long a mouse click on a cable waits before changing its colour, in ms: long enough for the second
- * click of a double-click (which removes the cable instead) to cancel it.
- */
-const CABLE_CLICK_WAIT = 300;
-/** How far the mouse may move between pressing and releasing for a click on a cable to count, in pixels. */
-const CLICK_SLOP = 4;
-/** Two touches on the same jack or cable within this many ms, this many pixels apart, are a double tap. */
-const DOUBLE_TAP = 400, DOUBLE_TAP_REACH = 24;
-
-/** Controls a touch keeps for itself even when a jack is within reach. */
-const TOUCH_OWN = 'button,input,select,textarea,a,.overlay,.knob,.kb,.wave,.mod-head,[role=slider]';
-
-/**
- * The jack nearest a touch point, within a fingertip's reach: fingers rarely land exactly on a 28 px jack.
- * dir limits it to inputs ('i') or outputs ('o'), as when dropping a cable end.
- */
-function jackNear(x: number, y: number, dir?: 'i' | 'o') {
-  const hit = jackAt(x, y);
-  if (hit && (!dir || hit.dataset.dir === dir)) return hit;
-  let best: HTMLElement | null = null, bestD = TOUCH_REACH;
-  for (const j of document.querySelectorAll<HTMLElement>(dir ? `[data-jack][data-dir="${dir}"]` : '[data-jack]')) {
-    const r = j.getBoundingClientRect();
-    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
-    if (d < bestD) { best = j; bestD = d; }
-  }
-  return best;
-}
-
-/** Taps on jacks open their tooltips on a touch screen, finding jacks as the cable gestures do. */
-const JACK_TAPS: JackTaps = {
-  find: (x, y, t) => (t instanceof Element && t.closest(TOUCH_OWN) ? null : jackNear(x, y)),
-  holdMs: LONG_PRESS, slop: LONG_PRESS_SLOP, doubleMs: DOUBLE_TAP,
-};
-
-/** What a cable connects, for its menu's title: “VCO Saw → VCF In”. */
-function cableTitle(p: Patch, c: Cable) {
-  const end = (e: End, out: boolean) => {
-    const m = p.modules.find(x => x.id === e.m);
-    if (!m) return e.p;
-    const d = defOf(m);
-    return `${d.name} ${(out ? d.outputs : d.inputs).find(x => x.id === e.p)?.label ?? e.p}`;
-  };
-  return `${end(c.from, true)} → ${end(c.to, false)}`;
-}
-
-const keyOf = (e: End, out: boolean) => `${e.m}:${e.p}:${out ? 'o' : 'i'}`;
-
-/** A cable's curve from a to b, drooping by droop (1 = normal, from the settings). */
-function cablePath(a: Pt, b: Pt, droop = 1) {
-  const d = Math.hypot(b.x - a.x, b.y - a.y);
-  const sag = Math.min(30 + d * 0.28, 220) * droop;
-  return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
-}
-
-function Cables({ rack, jacks, cables, poly, drag, onDelete, onJackDown, onCableTap, onCableMenu, onCableCycle }: {
-  rack: React.RefObject<HTMLDivElement>; jacks: Map<string, HTMLElement>; cables: Cable[];
-  /** Channels per jack, so polyphonic cables can be drawn thicker. */
-  poly: PolyLayout;
-  drag: Drag | null; onDelete(id: string): void; onJackDown(e: React.PointerEvent, jack: HTMLElement): void;
-  /** A touch or pen press on a cable away from its plugs. */
-  onCableTap(e: React.PointerEvent, id: string): void;
-  /** A right-click on a cable, or a finger held on it: open its menu at (x, y). */
-  onCableMenu(x: number, y: number, id: string): void;
-  /** A click with the mouse on a cable: give it the next colour. */
-  onCableCycle(id: string): void;
-}) {
-  const { cableSag, cableOpacity, showCables } = useSettings();
-  const [pts, setPts] = useState<Record<string, Pt>>({});
-  const sig = useRef('');
-  // Re-measures jack positions after every render and whenever the rack resizes
-  const measure = () => {
-    const r = rack.current?.getBoundingClientRect();
-    if (!r) return;
-    const z = rackScale(rack.current!); // jack points are in the rack's own, unzoomed pixels
-    const next: Record<string, Pt> = {};
-    for (const [k, el] of jacks) {
-      if (!el.isConnected) continue;
-      const b = el.getBoundingClientRect();
-      next[k] = { x: Math.round((b.left + b.width / 2 - r.left) / z), y: Math.round((b.top + b.height / 2 - r.top) / z) };
-    }
-    const s = JSON.stringify(next);
-    if (s !== sig.current) { sig.current = s; setPts(next); }
-  };
-  useLayoutEffect(measure);
-  const measureRef = useLatest(measure);
-  useEffect(() => {
-    const run = () => measureRef.current();
-    const ro = new ResizeObserver(run);
-    if (rack.current) ro.observe(rack.current);
-    document.fonts?.ready.then(run);
-    return () => ro.disconnect();
-  }, [measureRef, rack]);
-
-  /** A plug; jack names the jack it sits in, so its centre can show that jack's signal. */
-  const plug = (p: Pt, color: string, k: string, jack?: string) => (
-    <g key={k} className="plug" transform={`translate(${p.x} ${p.y})`} data-sig={jack}>
-      <circle r={9} fill={color} stroke="#0008" strokeWidth={1.5} />
-      <circle r={4} className="sig" />
-    </g>
-  );
-  const dragFixed = drag && pts[keyOf(drag.fixed, drag.fixedOut)];
-  /** Opens a cable's menu when a finger rests on it, unless it lifts or moves first. */
-  /** Where the mouse pressed a cable, for telling a click from a drag; null after a touch or a press on a plug. */
-  const press = useRef<Pt | null>(null);
-  /** A colour change waiting to see whether a click is the first of a double-click. */
-  const pendingClick = useRef(0);
-  /**
-   * A click on a cable steps its colour, a moment later unless a second click (a double-click, which
-   * removes it) follows. Touch taps are left out: a finger aimed at a control under a cable lands on
-   * the cable too easily. Shift+click changes the colour at once (see onPointerDown).
-   */
-  const clicked = (e: React.MouseEvent, id: string) => {
-    clearTimeout(pendingClick.current);
-    const p = press.current;
-    if (!p || e.detail !== 1 || e.shiftKey || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_SLOP) return;
-    pendingClick.current = window.setTimeout(() => onCableCycle(id), CABLE_CLICK_WAIT);
-  };
-  const hold = (e: React.PointerEvent, id: string) => {
-    const { clientX: x, clientY: y } = e;
-    const stop = () => { clearTimeout(t); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); removeEventListener('pointermove', move); };
-    const move = (m: PointerEvent) => { if (Math.hypot(m.clientX - x, m.clientY - y) > LONG_PRESS_SLOP) stop(); };
-    const t = setTimeout(() => { stop(); navigator.vibrate?.(15); onCableMenu(x, y, id); }, LONG_PRESS);
-    addEventListener('pointerup', stop);
-    addEventListener('pointercancel', stop);
-    addEventListener('pointermove', move);
-  };
-  return (
-    <svg className={'cables' + (drag ? ' busy' : '') + (showCables ? '' : ' hidden')} style={{ '--op': cableOpacity } as React.CSSProperties} aria-hidden="true">
-      {/* A picked-up cable stays in the page, hidden, until the drag ends: on a touch screen the finger's
-          touch events keep going to the element it first touched, and a removed element no longer passes
-          them on, so the page could not stop them from scrolling the rack. */}
-      {(drag?.moved && !cables.some(c => c.id === drag.moved!.id) ? [...cables, drag.moved] : cables).map(c => {
-        const a = pts[keyOf(c.from, true)], b = pts[keyOf(c.to, false)];
-        if (!a || !b) return null;
-        const d = cablePath(a, b, cableSag);
-        const ghost = c.id === drag?.moved?.id;
-        return (
-          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (poly.outChannels(c.from.m, c.from.p) > 1 ? ' poly' : '')} onDoubleClick={() => { clearTimeout(pendingClick.current); onDelete(c.id); }}
-            onClick={e => clicked(e, c.id)}
-            onContextMenu={e => {
-              if (jackAt(e.clientX, e.clientY)) return; // a jack's own menu: unplug
-              e.preventDefault();
-              e.stopPropagation();
-              onCableMenu(e.clientX, e.clientY, c.id);
-            }}
-            onPointerDown={e => {
-              press.current = null;
-              const j = jackAt(e.clientX, e.clientY);
-              if (j) onJackDown(e, j);
-              else if (e.pointerType !== 'mouse') { onCableTap(e, c.id); hold(e, c.id); }
-              else if (e.button === 0 && e.shiftKey) { e.preventDefault(); e.stopPropagation(); onCableCycle(c.id); }
-              else if (e.button === 0) press.current = { x: e.clientX, y: e.clientY };
-            }}>
-            <path d={d} className="shadow" />
-            <path d={d} stroke={c.color} className="core" />
-            <path d={d} className="hit" />
-            {plug(a, c.color, 'a', keyOf(c.from, true))}{plug(b, c.color, 'b', keyOf(c.to, false))}
-          </g>
-        );
-      })}
-      {drag && dragFixed && (
-        <g className="cable dragging">
-          <path d={drag.fixedOut ? cablePath(dragFixed, drag.pt, cableSag) : cablePath(drag.pt, dragFixed, cableSag)} stroke={drag.color} className="core" />
-          {plug(dragFixed, drag.color, 'a')}{plug(drag.pt, drag.color, 'b')}
-        </g>
-      )}
-    </svg>
-  );
-}
-
-const has = (patch: Patch, ft: ModType, fps: string[], tt: ModType, tp: string, extra?: (c: Cable, flat: Patch) => boolean) => {
-  const p = flatten(patch); // modules inside sub-patches still count
-  const type = (id: string) => p.modules.find(m => m.id === id)?.type;
-  return p.cables.some(c => type(c.from.m) === ft && fps.includes(c.from.p) && type(c.to.m) === tt && c.to.p === tp && (!extra || extra(c, p)));
-};
 
 /** The whole app: toolbar, rack with cables, tutorial guide and dialogs. */
 export default function App({ engine, initial, onChange }: { engine: Engine; initial: Patch; onChange(p: Patch): void }) {
@@ -1064,18 +875,6 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     }
   }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub]);
 
-  const steps = [
-    { t: 'Generate the tone', d: 'Patch VCO Saw (or Sqr) into the VCF In. The filter will sculpt the raw, bright waveform.', ok: has(root, 'vco', ['saw', 'sqr'], 'vcf', 'in') },
-    { t: 'Control the volume', d: 'Patch VCF LPF into VCA In, then VCA Out into AUDIO L.', ok: has(root, 'vcf', ['lpf'], 'vca', 'in') && (has(root, 'vca', ['out'], 'audio', 'l') || has(root, 'vca', ['out'], 'audio', 'r')) },
-    { t: 'Trigger the envelope', d: 'Patch the Gate output of KEYS (or SEQ-8) into ADSR Gate. Also patch KEYS V/Oct into VCO V/Oct so the keys set the pitch.', ok: has(root, 'keys', ['gate'], 'adsr', 'gate') || has(root, 'seq', ['gate'], 'adsr', 'gate') },
-    { t: 'Shape attack, sustain and release', d: 'Patch ADSR Env into VCA CV. The four ADSR knobs now shape how each note fades in, holds and fades out.', ok: has(root, 'adsr', ['env'], 'vca', 'cv') },
-    {
-      t: 'Automate the treble', d: 'Drag a second cable from ADSR Env into the VCF Cut input, then turn up the small VCF Cut CV knob so the envelope sweeps the filter open with every note.',
-      ok: has(root, 'adsr', ['env'], 'vcf', 'cutoff', (c, flat) => (flat.modules.find(m => m.id === c.to.m)?.params.cv ?? 0) > 0.05),
-    },
-  ];
-  const done = steps.filter(s => s.ok).length;
-
   return (
     <div className="app">
       <Defs />
@@ -1133,39 +932,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           </div>
           </div>
         </div>
-        {guideOpen && <aside className="guide" id="guide" aria-label="Patching guide">
-          <button className="close guide-close" aria-label="Hide guide" title="Hide the guide (Settings, the cog in the toolbar, brings it back)" onClick={() => showGuide(false)}>×</button>
-          <h2>Patch a classic subtractive voice</h2>
-          <p className="lead">Play with your computer keyboard (A to ' , sharps on W E T Y U O P) or click the KEYS module, and turn knobs while notes ring.{flatten(root).modules.some(m => m.type === 'seq') && ' Press Run on SEQ-8 to let it play by itself.'}</p>
-          <div className="meter" aria-label={`${done} of 5 steps patched`}><span style={{ width: `${done * 20}%` }} /></div>
-          <ol>
-            {steps.map((s, i) => (
-              <li key={i} className={s.ok ? 'ok' : ''}>
-                <b>{s.t}</b>
-                <span>{s.d}</span>
-              </li>
-            ))}
-          </ol>
-          <h3>Patching</h3>
-          <ul className="tips">
-            <li>Drag from an empty jack to another to patch a cable. Outputs sit on dark plates.</li>
-            <li>Drag a plugged jack to move that end of its newest cable to another jack; the other end stays put. Let go anywhere else, or press Esc, and the end snaps back to where it was.</li>
-            <li>Ctrl or ⌘ drag from a plugged jack to add another cable there; on a touch screen, hold your finger on the jack for half a second, until it pulses, then drag. Every jack can take several cables: an output feeds them all, and an input adds up what arrives (a gate input opens while any of its gates is high).</li>
-            <li>Click a cable to give it the next colour, or right-click it (or hold a finger on it) to pick one. Click Cables in the toolbar to hide every cable but its plugs, and again to bring them back.</li>
-            <li>Right-click a jack to unplug it, or double-click a cable. On a touch screen, double-tap a plugged jack to pull out its newest cable, or double-tap a cable to remove it. Undo brings it back.</li>
-            <li>Drag knobs up and down, Shift for fine, double-click to reset. The mouse wheel works too.</li>
-            <li>Right-click a knob, press Enter on it, or hold a finger on it, to type an exact value such as 440, 1.2 kHz or 250 ms. The same box resets the knob and has MIDI learn: press it, then move a knob or slider on your MIDI controller to play that knob from it. A small badge shows the controller number.</li>
-            <li>Thick cables are polyphonic: they carry several voices at once. Patch KEYS or MIDI-CV P V/O and P Gate into a VCO and an ADSR, and those modules, and the VCF, VCA, FOLD, RING, SLEW and QUANT after them, play every voice. A thin cable into them reaches all voices; a thick one into any other module is summed.</li>
-            <li>+ Add module has a search box: type a module’s name, or what you want it to do, such as “reverb”, “drum” or “echo”, and press Enter to add the first match.</li>
-            <li>Drag a module by its name to move it in the rack: it follows the pointer, and the others make room where it will land. Esc puts it back. Click the name to select the module; Shift-click adds more. Drag a rectangle across the empty rack to select every module it touches (on a touch screen, rest a finger on the empty rack first). Dragging a selected module carries the whole selection.</li>
-            <li>Hover over a jack to see the signal on it right now, in volts (on a touch screen, tap the jack; the next touch closes it). Modules of one family share a colour: reds make sound, blues filter and shape it, purples modulate, greens are effects.</li>
-            <li>Ctrl+E bypasses the selected modules, or the module menu does: effects and filters let their input pass straight through, other modules go silent. The CPU meter in the toolbar shows how heavy the rack is; click it for the heaviest modules.</li>
-            <li>Copy selected modules with Ctrl+C and paste them after the selection with Ctrl+V; Ctrl+D duplicates them. Add Shift to bring their input cables along: the copies then listen to the same sources. Cables between copied modules always come along. Delete removes the selection.</li>
-            <li>Right-click a module name, or hold a finger on it, for a menu that does the same, and also Initialize (every knob back to its default) and Randomize (new random settings; undo if you don’t like them).</li>
-            <li>Zoom the rack from 25% to 200% with the − and + buttons, Ctrl or ⌘ with the mouse wheel, or a two-finger pinch on a touch screen. Click the percentage to go back to 100%.</li>
-            <li>Undo with Ctrl+Z (up to 200 steps) and redo with Ctrl+Y, or use the buttons. A whole knob turn or cable move is one step.</li>
-          </ul>
-        </aside>}
+        {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper patchRef={rootRef} learn={learn} onLearned={learned} onMove={midiMove} />}

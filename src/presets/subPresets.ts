@@ -1,9 +1,9 @@
 // Presets built from sub-patches: whole bands whose rack shows only a few modules, each a sub-patch
 // holding a part. Each is first written as an ordinary patch, then wrapped part by part with the same
 // code that Ctrl+G uses.
-import type { Patch } from './core/types';
-import type { Preset } from './presets';
-import { A_MINOR, build, C_MINOR_PENTA, semi, voice, voiceKnobs, wrap, type M } from './presetKit';
+import type { Patch } from '../core/types';
+import type { Preset } from './index';
+import { A_MINOR, build, C_MINOR_PENTA, semi, voice, voiceKnobs, wrap, type M } from '../presetKit';
 
 const OUT: M = ['out', 'audio'];
 const SCOPE: M = ['scope', 'scope'];

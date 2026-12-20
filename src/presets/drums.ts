@@ -1,0 +1,136 @@
+// Built-in instruments, Drums & percussion: drums and percussion.
+import { build } from '../presetKit';
+import { KEYS, OUT, SCOPE, MIX0 } from './parts';
+import type { Preset } from './index';
+
+/** The built-in instruments in the category Drums & percussion. */
+export const DRUMS: Preset[] = [
+  {
+    name: 'Drum grid beat', category: 'Drums & percussion',
+    desc: 'The easiest way to make a beat. TRIGS is a drum machine grid: each row plays one drum, each column is a sixteenth note. Press Run on TRIGS, then click cells to light or clear them, or drag along a row to paint. Row 1 is KICK, row 2 SNARE, row 3 the closed HAT and row 4 an open HAT. Turn Swing up for a shuffle.',
+    patch: build(
+      [['grid', 'trigs', { bpm: 100, swing: 0.25, c1_14: 1, c3_6: 1, c3_14: 1, c2_6: 0, c2_14: 0, c0_10: 1 }],
+        ['kick', 'kick'], ['snare', 'snare'], ['hat', 'hat'], ['open', 'hat', { decay: 0.4, tune: 0.9 }],
+        ['mix', 'mix', { l1: 0.9, l2: 0.7, l3: 0.45, l4: 0.35, master: 0.8 }], OUT, SCOPE],
+      `grid.o1>kick.trig grid.o2>snare.trig grid.o3>hat.trig grid.o4>open.trig
+       kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3 open.out>mix.i4 mix.out>out.l grid.o1>scope.ch1 mix.out>scope.ch2`),
+  },
+  {
+    name: 'Macro drums', category: 'Drums & percussion',
+    desc: 'One MACRO plays kick, snare and hi-hat: SEQ-8\'s pitch row drives the Model input, so each step picks a drum (0 = kick, 7 = snare, 15 and up = hat) and its gate strikes it. Press Run, then edit the steps to make your own beat.',
+    patch: build(
+      [['seq', 'seq', { bpm: 112, len: 0.2, p0: 0, p1: 24, p2: 7, p3: 24, p4: 0, p5: 0, p6: 7, p7: 24, g0: 1, g1: 1, g2: 1, g3: 1, g4: 1, g5: 1, g6: 1, g7: 1 }],
+        ['osc', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], OUT, SCOPE],
+      `seq.voct>osc.model seq.gate>osc.trig osc.out>out.l osc.out>scope.ch1 seq.gate>scope.ch2`),
+  },
+  {
+    name: 'Step drum machine', category: 'Drums & percussion',
+    desc: 'SEQ-3x8 as a drum machine: step gates 1 and 5 trigger KICK, steps 3 and 7 SNARE, and Trig plays HAT on every step whose trigger button is on. Press Run and switch the trigger buttons to change the hats.',
+    patch: build(
+      [['seq', 'seq3', { bpm: 112, t0: 0, t1: 1, t2: 0, t3: 1, t4: 0, t5: 1, t6: 1, t7: 1 }],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.7, l3: 0.45 }], OUT, SCOPE],
+      `seq.s0>kick.trig seq.s4>kick.trig seq.s2>snare.trig seq.s6>snare.trig seq.trig>hat.trig
+       kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3 mix.out>out.l mix.out>scope.ch1 seq.trig>scope.ch2`),
+  },
+  {
+    name: 'Coin-toss drums', category: 'Drums & percussion',
+    desc: 'An LFO clock goes into COIN, which tosses two coins on every beat. Channel 1 sends most beats to a closed hi-hat and some to a snare; channel 2 (fed by the same clock) fires the kick on about a third of the beats. The groove never quite repeats. Turn the Prob knobs to make it busier or sparser.',
+    patch: build(
+      [['clock', 'lfo', { rate: 6, amp: 1 }], ['coin', 'coin', { prob1: 0.22, prob2: 0.65 }],
+        ['hat', 'hat', { decay: 0.05 }], ['snare', 'snare'],
+        ['kick', 'kick'], ['mix', 'mix', { ...MIX0, l1: 0.45, l2: 0.7, l3: 0.9 }],
+        ['plate', 'plate', { dry: 0.85, wet: 0.2, size: 0.3, decay: 0.35 }], OUT, SCOPE],
+      `clock.sqr>coin.in1 coin.a1>hat.trig coin.b1>snare.trig coin.a2>kick.trig hat.out>mix.i1 snare.out>mix.i2 kick.out>mix.i3
+       mix.out>plate.l plate.l>out.l plate.r>out.r coin.a2>scope.ch1 coin.b1>scope.ch2`),
+  },
+  {
+    name: 'Polyrhythm 4:3', category: 'Drums & percussion',
+    desc: 'Four against three from one CLOCK: ×4 plays a hi-hat in sixteenths while ×3 rings a MACRO Modal bell in triplets over KICK on every beat (×1). The patterns line up again on every beat. Press Run on CLOCK, and look at ×4 and ×3 on SCOPE.',
+    patch: build(
+      [['clock', 'clock', { bpm: 96 }],
+        ['hat', 'hat', { decay: 0.05 }],
+        ['bell', 'macro', { model: 12, freq: 7, harm: 0.35, timbre: 0.6, morph: 0.4 }],
+        ['kick', 'kick'],
+        ['mix', 'mix', { l1: 0.4, l2: 0.6, l3: 0.9, l4: 0, master: 0.8 }],
+        ['plate', 'plate', { dry: 0.85, wet: 0.3, size: 0.45, decay: 0.5 }], OUT, SCOPE],
+      `clock.x4>hat.trig clock.x3>bell.trig clock.x1>kick.trig hat.out>mix.i1 bell.out>mix.i2 kick.out>mix.i3
+       mix.out>plate.l plate.l>out.l plate.r>out.r clock.x4>scope.ch1 clock.x3>scope.ch2`),
+  },
+  {
+    name: 'Divided drums', category: 'Drums & percussion',
+    desc: 'One clock, four speeds: DIV turns CLOCK ×1 into ×4 for the hi-hat, ×1 for the kick, ÷3 for the snare and ÷7 for a MACRO bell. The snare and bell come round on different beats each bar and only meet again after 21 beats, so the groove keeps shifting. CLOCK Reset into DIV Reset lines them up when the clock starts. Press Run on CLOCK, then turn DIV’s Ratio knobs: ÷2 and ÷4 make it steady again, ÷5 and ÷7 make it wander.',
+    patch: build(
+      [['clock', 'clock', { bpm: 104 }],
+        ['div', 'div', { r1: 11, r2: 8, r3: 6, r4: 2 }],
+        ['hat', 'hat', { decay: 0.05 }], ['kick', 'kick'], ['snare', 'snare'],
+        ['bell', 'macro', { model: 12, freq: 12, harm: 0.4, timbre: 0.55, morph: 0.35 }],
+        ['mix', 'mix', { l1: 0.4, l2: 0.9, l3: 0.6, l4: 0.5, master: 0.8 }],
+        ['plate', 'plate', { dry: 0.85, wet: 0.25, size: 0.4, decay: 0.45 }], OUT, SCOPE],
+      `clock.x1>div.clk clock.reset>div.reset div.o1>hat.trig div.o2>kick.trig div.o3>snare.trig div.o4>bell.trig
+       hat.out>mix.i1 kick.out>mix.i2 snare.out>mix.i3 bell.out>mix.i4
+       mix.out>plate.l plate.l>out.l plate.r>out.r div.o3>scope.ch1 div.o4>scope.ch2`),
+  },
+  {
+    name: 'Drum loop', category: 'Drums & percussion',
+    desc: 'A one-bar beat that loops while you hold any key. Turn Pitch to change its speed, Start and End to loop part of it, and the VCF to filter it.',
+    patch: build(
+      [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.03, level: 0.9 }, 'builtin:drums'], ['vcf', 'vcf', { cutoff: 18000, res: 0.15 }], OUT, SCOPE],
+      `keys.gate>smp.gate smp.out>vcf.in vcf.lpf>out.l smp.out>scope.ch1`),
+  },
+  {
+    name: 'Kick drum', category: 'Drums & percussion',
+    desc: 'KICK on its own: press any key to hit it. KEYS V/Oct also goes to Tune, so higher keys play higher drums, from a deep kick on the low keys to toms further up. Turn Decay for a short or booming kick, and Snap for a soft or punchy attack.',
+    patch: build(
+      [KEYS, ['kick', 'kick'], OUT, SCOPE],
+      `keys.gate>kick.trig keys.voct>kick.tune kick.out>out.l kick.out>scope.ch1 keys.gate>scope.ch2`),
+  },
+  {
+    name: 'Snare drum', category: 'Drums & percussion',
+    desc: 'SNARE on its own: press any key to hit it, and higher keys tune it up. Snap sets how much of the rattling snare wires you hear: turn it down for a tom-like knock, up for a bright crack or a clap. Decay sets how long the wires ring.',
+    patch: build(
+      [KEYS, ['snare', 'snare'], ['plate', 'plate', { dry: 0.9, wet: 0.25, size: 0.4, decay: 0.4 }], OUT, SCOPE],
+      `keys.gate>snare.trig keys.voct>snare.tune snare.out>plate.l plate.l>out.l plate.r>out.r snare.out>scope.ch1 keys.gate>scope.ch2`),
+  },
+  {
+    name: 'Hi-hat', category: 'Drums & percussion',
+    desc: 'Closed and open hi-hats: EUCLID plays a closed HAT on 12 of 16 sixteenths and an open HAT on the four off-beats. Press Run on EUCLID. Turn Decay to open or close each hat, Snap from noise to metallic ring, and EUCLID\'s Hits knobs for new patterns.',
+    patch: build(
+      [['euclid', 'euclid', { bpm: 110, len1: 16, hits1: 12, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
+        ['hat1', 'hat', { decay: 0.045, snap: 0.45 }], ['hat2', 'hat', { decay: 0.35, snap: 0.6 }],
+        ['mix', 'mix', { ...MIX0, l1: 0.5, l2: 0.6, master: 0.8 }], OUT, SCOPE],
+      `euclid.out1>hat1.trig euclid.out3>hat2.trig hat1.out>mix.i1 hat2.out>mix.i2 mix.out>out.l mix.out>scope.ch1 hat2.out>scope.ch2`),
+  },
+  {
+    name: 'Logic rhythms', category: 'Drums & percussion',
+    desc: 'Drum patterns made with gate logic from one CLOCK. The kick plays every beat. The clap is ×1 Xor ÷2, which lands on "and-1, 2, and-3, 4". The hi-hats are ×4 And a gate from the comparator, which is high while a slow LFO is above Threshold, so the hats come and go over the bars. Press Run on CLOCK.',
+    patch: build(
+      [['clock', 'clock', { bpm: 112 }], ['logic1', 'logic'], ['logic2', 'logic', { th: 1.5 }], ['lfo', 'lfo', { rate: 0.11, amp: 1 }],
+        ['kick', 'kick'], ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.95 }],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.55, l3: 0.4, master: 0.6 }], OUT, SCOPE],
+      `clock.x1>kick.trig clock.x1>logic1.a clock.d2>logic1.b logic1.xor>clap.trig
+       clock.x4>logic2.a lfo.sin>logic2.in logic2.gt>logic2.b logic2.and>hat.trig
+       kick.out>mix.i1 clap.out>mix.i2 hat.out>mix.i3 mix.out>out.l mix.out>scope.ch1 lfo.sin>scope.ch2`),
+  },
+  {
+    name: 'Euclidean drums', category: 'Drums & percussion',
+    desc: 'A drum machine without step buttons: EUCLID spreads 4 kicks, 2 snares (rotated onto beats 2 and 4) and 11 hi-hats evenly over 16 steps. Press Run, then turn the Hits and Rotate knobs to find new grooves; the rings show each pattern.',
+    patch: build(
+      [['euclid', 'euclid', { bpm: 116, len1: 16, hits1: 4, rot1: 0, len2: 16, hits2: 2, rot2: 4, len3: 16, hits3: 11, rot3: 0 }],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.65, l3: 0.35, master: 0.6 }], OUT, SCOPE],
+      `euclid.out1>kick.trig euclid.out2>snare.trig euclid.out3>hat.trig
+       kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3 mix.out>out.l mix.out>scope.ch1`),
+  },
+  {
+    name: 'Glued drum bus', category: 'Drums & percussion',
+    desc: 'COMP across a whole drum mix: a moderate ratio and a 20 ms attack let each hit\'s click through, then hold the body of the kit together, with Makeup bringing the level back up. Press Run on EUCLID, and compare by turning Ratio down to 1:1, which switches the compression off.',
+    patch: build(
+      [['euclid', 'euclid', { bpm: 96, len1: 16, hits1: 5, rot1: 0, len2: 16, hits2: 2, rot2: 4, len3: 16, hits3: 9, rot3: 1 }],
+        ['kick', 'kick'], ['snare', 'snare'],
+        ['hat', 'hat', { decay: 0.05 }], ['mix', 'mix', { ...MIX0, l1: 0.9, l2: 0.7, l3: 0.45, master: 0.65 }],
+        ['comp', 'comp', { thresh: -20, ratio: 4, att: 0.02, rel: 0.15, makeup: 2 }], OUT, SCOPE],
+      `euclid.out1>kick.trig euclid.out2>snare.trig euclid.out3>hat.trig kick.out>mix.i1 snare.out>mix.i2 hat.out>mix.i3
+       mix.out>comp.l comp.outl>out.l mix.out>scope.ch1 comp.outl>scope.ch2`),
+  },
+];

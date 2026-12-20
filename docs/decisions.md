@@ -1,0 +1,146 @@
+# Design decisions
+
+Choices in Noise Kitchen that look odd, or simpler to undo than they are. Each record says what was
+decided, why, and what breaks if it is "simplified" away. Read the relevant record before changing that
+area, and add a record when you make a choice like these.
+
+## 1. The app is one HTML file with no server
+
+**Decision.** Vite builds everything, including scripts, styles and worklet code, into a single
+`dist/index.html` (`vite-plugin-singlefile`). Everything the user keeps lives in `localStorage`, files
+they export, and share links.
+
+**Why.** The app is hosted as static files (GitHub Pages) and also as a single-file page elsewhere. It
+works offline once loaded and never sends a user's patches anywhere.
+
+**Don't.** Add a backend, load code from a CDN at run time, or split the build into several files
+without checking both kinds of hosting.
+
+## 2. Name, description and category live inside the Patch
+
+**Decision.** `Patch` has optional `name`, `desc` and `category` fields (`core/instrumentInfo.ts`),
+instead of keeping them in separate React state or storage keys. The old separate key
+(`modsynth.name.v1`) is only read once, to move an old name across.
+
+**Why.**
+- **Undo.** The undo history (`ui/useHistory.ts`) takes snapshots of the Patch, so keeping these
+  fields in it is what makes Undo cover typing a name. It also brings back the old name when a
+  loaded instrument is undone.
+- **They travel with the instrument.** Saving, files and share links carry them with no extra code.
+
+**Don't.** Move them back out of the Patch. Any code that rebuilds a Patch must spread `...p`, and
+`sanitize` and the share link's `compact` must keep the fields. Tests check that a description
+survives a share link.
+
+## 3. Restarting audio on a new sample rate (iOS)
+
+**Decision.** When the sound lags behind the hands, the engine closes the audio context and builds the
+whole rack again on a new one (`Engine.renew`). The new context runs at the next sample rate in a long
+rotation between 48 kHz and 44.1 kHz (`audio/rateRotation.ts`), remembered across visits.
+
+**Why.**
+- **iOS keeps the delay.** On an iPad or iPhone, the delay between the computed sound and the speakers
+  can grow, for example after the device was locked. Suspending and resuming does not remove it.
+- **Only a new rate escapes it.** Safari plays a page's audio through a shared output for each sample
+  rate, and that output keeps its delay across new contexts and even page reloads. Only a rate not
+  used lately gets a fresh output.
+
+**Don't.**
+- Replace the rotation with a fixed rate, or the restart with `suspend()`/`resume()`.
+- Assume the sample rate is 44.1 or 48 kHz. Code that writes files must resample:
+  `audio/resampler.ts` does this for MP3, which only stores some rates.
+
+## 4. Automatic audio restarts happen at the end of a tap, click or key
+
+**Decision.** When the delay watch (`audio/outputDelay.ts`) or a return to the app asks for a restart,
+the restart waits for the next pointer-up or key (`Engine.gesture`), not the start of a touch.
+
+**Why.** iOS lets a page start new sound only in response to such a gesture. A restart at any other
+moment can stay silent, or come back late.
+
+**Don't.** Restart audio from a timer or a `visibilitychange` handler directly.
+
+## 5. The delay is measured two ways
+
+**Decision.** `outputDelay.ts` uses `getOutputTimestamp()` where it works. Where it reports 0 (Safari),
+it works the delay out from how far the audio clock drifts from the page's clock.
+
+**Why.** Safari does not report its output delay, and iPads are where the delay grows most.
+
+**Don't.** Remove the clock-drift method as redundant.
+
+## 6. Gates are events, not audio
+
+**Decision.** A gate or trigger is sent as an event with an exact time: `sendGate`, then the engine,
+then the connected `gateInput` handlers. A 25 ms module clock (`tick`, `scanGates`) schedules ahead.
+Audio and CV travel through Web Audio nodes.
+
+**Why.** Reading gates out of an audio signal would need sample-by-sample code in every module and
+would be late by a block or more. Events keep sequencers, drums and envelopes exactly in time.
+
+**Don't.** Patch gates as audio nodes, or move timing to `setTimeout`. Schedule at the time `t` you are
+given.
+
+## 7. Sample-by-sample sound is a self-contained class
+
+**Decision.** A `Dsp` class (`audio/*Dsp.ts`, used through `DspModule`) imports nothing. Its source
+text (`toString()`) is loaded on its own into an AudioWorklet. Where a page may not load a worklet, the
+same class runs on the page in a ScriptProcessor.
+
+**Why.** An AudioWorklet cannot import the app's modules from a single-file build. It gets only the
+class's own text.
+
+**Don't.** Import helpers into a `*Dsp.ts` file. Copy the few lines needed inside the class instead.
+This is the one place where copying is the rule.
+
+## 8. `sanitize` is the only way in
+
+**Decision.** Everything read back from storage, a file, a share link or a library goes through
+`sanitize` (`core/patch.ts`). It drops unknown fields, invalid cables and out-of-range values.
+
+**Why.** Old versions, hand-edited files and other people's links must never crash the app or leave a
+half-broken rack.
+
+**Don't.** Trust parsed JSON directly. Do keep new Patch fields in `sanitize`, as decision 2 explains.
+
+## 9. Unknown modules become placeholders, not gaps
+
+**Decision.** A module whose type this app does not know loads as a grey MISSING panel
+(`core/placeholder.ts`). It keeps the module's settings and the jacks its cables use, and makes no sound.
+
+**Why.** A patch using a module library that is not installed here, or made in a newer version of the
+app, can then be saved and shared without losing anything. Installing the library brings the real
+module back.
+
+**Don't.** Drop unknown modules during `sanitize`.
+
+## 10. Fresh ids when a whole rack is loaded
+
+**Decision.** Loading an instrument gives every module and cable a new id (`freshIds`).
+
+**Why.** The engine matches modules by id between one Patch and the next. A loaded instrument that
+reused an id would inherit the old module's sound state: a running envelope, a loaded sample buffer,
+a sequencer's position.
+
+**Don't.** Load a Patch with its stored ids, except when restoring the rack at start-up.
+
+## 11. Example instruments are locked until renamed
+
+**Decision.** While the rack carries the name of a built-in instrument (`isPresetName`), Save to browser
+is disabled, and its description and category cannot be edited. Ctrl+S opens Instrument properties to
+rename it.
+
+**Why.** It stops a user's changes from being saved under a built-in name, where they would hide or be
+confused with the example. The rack itself can still be played and changed freely.
+
+**Don't.** Allow saving under a built-in name, even if the user asks for a "quick save".
+
+## 12. A stalled script is bypassed before reload
+
+**Decision.** When the audio clock stops moving while it should run (`audio/stallWatch.ts`), the app
+saves the rack with its SCRIPT modules bypassed and asks for a reload.
+
+**Why.** A script that loops forever blocks the audio thread. Reloading without the bypass would run the
+same script and stall again straight away.
+
+**Don't.** Save the rack with scripts running after a stall, or reload without warning.

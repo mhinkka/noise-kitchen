@@ -1,0 +1,146 @@
+# Recipes for common changes
+
+Step-by-step instructions for the changes most often made to Noise Kitchen. Read [AGENTS.md](../AGENTS.md)
+first for the layout, the data model and the conventions. Finish every change with `npm run check`.
+
+## Add a module
+
+Copy a small module that is close to what you need. `src/modules/switch.tsx` (gates, buttons, lights)
+and `src/modules/mult.tsx` (no knobs) are short and complete.
+
+1. **Write `src/modules/<type>.tsx`.** It contains:
+   - **A header comment** saying what the module is.
+   - **The audio class**, extending `AudioModule` (`src/audio/AudioModule.ts`):
+     - In the constructor, create the jacks: `this.input('id')` and `this.output('id', node)` for audio
+       and CV, `this.gateInput('id', (on, t) => …)` and `this.gateOutput('id')` for gates.
+     - Create nodes with `this.gain()` and `this.constant()`, or call `this.own(node)`, so they are
+       cleaned up with the module.
+     - React to knobs in `onParam(key, value)`, and to the 25 ms module clock in `tick(now)`.
+     - Mind that `onParam` can run before the constructor has finished: guard with `if (!this.x) return`.
+
+     For sound computed sample by sample, extend `DspModule` and write a self-contained `Dsp` class in
+     `src/audio/<name>Dsp.ts`. Its source is also loaded alone into an AudioWorklet, so it must not
+     import anything.
+   - **The panel**, a component made of the controls in `src/ui/controls.tsx`:
+     - `K` for a knob, `T` for a button, `J` for a jack.
+     - `Knobs`, `Ins`, `Outs` and `PortRow` lay them out; `Grow` pushes the jacks to the bottom.
+
+     Read the module's audio with `useAudio<MyAudio>()` and redraw lights in `useRaf`.
+   - **The spec**, a `ModuleSpec` with:
+     - **`def`**: type, short name, full name, width in `hp`, `color: moduleColor('<type>')`, `params`
+       (made with `param()` and `toggle()` from `core/params.ts`), `inputs` and `outputs` (made with
+       `port(id, label, 'cv' | 'gate' | 'audio')`).
+     - **`doc`**: `purpose` (one line, shown in menus), `about`, a line for every parameter, input and
+       output, `usage` and `tips`. The documentation is checked by a test: every parameter and port
+       needs its line.
+
+     Export the spec as the file's default export.
+2. **Register the type in three places:**
+   - Add it to the `BuiltinType` union in `src/core/types.ts`.
+   - Add it to a family's `types` in `MODULE_GROUPS` in `src/core/moduleGroups.ts`. This sets its colour
+     and its place in the Add module menu.
+   - Import it in `src/modules/index.ts` and add it to `BUILTIN`. The key must be the type, so a name
+     that is a reserved word is written `switch: sw`.
+
+   `tests/core/moduleRegistry.test.ts` fails if a step is missing.
+3. **Style the panel** in the matching file in `src/styles/` (or a new file imported last in `index.css`), with a class prefix of the module's own: for example
+   `.swleds` and `.swbtns` for SWITCH. Use a darker label colour such as `#3a3b40` on light panels.
+4. **Test** any logic that is not tied to Web Audio, in `tests/audio` or `tests/core`. Put that logic
+   in a plain class, as `audio/switchRouting.ts` does.
+5. **Add at least one example instrument** that uses the module (see below).
+6. **Update the README:** the module list and the module count.
+
+## Add an example instrument (preset)
+
+Presets are in `src/presets/`, one file per category (`bass.ts`, `pads.ts`, …), plus `subPresets.ts`
+(built from sub-patches), `scenePresets.ts` and `scriptPresets.ts`. Each is `{ name, category, desc, patch }`.
+Common parts such as `KEYS`, `OUT`, `SCOPE` and `MIX0` are in `presets/parts.ts`. A new file must be
+added to `PRESETS` in `presets/index.ts`.
+
+```ts
+{
+  name: 'Taking turns', category: 'Leads',
+  desc: 'What it is, what to press first, and what to try.',
+  patch: build(
+    [KEYS, ['vco1', 'vco', { freq: 0 }], ['switch', 'switch', { tgl: 1 }], OUT],
+    `keys.voct>vco1.voct keys.gate>switch.sel vco1.saw>switch.a switch.out>out.l`),
+},
+```
+
+- **Modules** are `[id, type, params?, sample?]`. Any knob you leave out takes its default.
+- **Cables** are `from.port>to.port`, separated by spaces or newlines. The port ids are the ones in the
+  module's `def`.
+- **The category** is one of `CATEGORIES` in `src/core/categories.ts`.
+- **The tests** (`tests/presets.test.ts`) need unique names, a patch that survives `sanitize`
+  unchanged, and every module both cabled and leading, through cables, to AUDIO. If `build` logs
+  `Preset has invalid cables`, a port id is wrong.
+
+Helpers in `src/presetKit.ts`:
+- `voice(prefix, wave, vco, vcf, env, level)` gives a VCO, VCF, ADSR and VCA voice.
+- `semi(n)` turns semitones into a SEQ-3x8 knob value.
+- `C_MINOR_PENTA` and `A_MINOR` are QUANT scales.
+
+### Built from sub-patches
+
+Build the whole patch flat first, then wrap groups of modules with
+`wrap(p, ids, subId, NAME, knobs, labels)`. Wrap the innermost groups first. See `switchyard()` in
+`src/presets/subPresets.ts`.
+
+- **Knobs:** `knobs` lists the knobs to show, as `[innerModule, param, label]`. For a sub-patch inside,
+  use `[innerSub, 'k1', label]`.
+- **Jack labels:** `labels` renames jacks, keyed by their default label (`'In 2'`, `Clk`) or by `'@i1'`
+  and `'@o1'`. Those ids number the jacks in the order the cables cross the group. When labels repeat,
+  print `p.modules.find(m => m.id === subId).sub.ins` in a test to see which is which.
+- **Clocked switches:** a gate at clock start counts. For example, SWITCH in Toggle mode flips at the
+  very first section gate, so start it on the other side.
+
+## Add a setting
+
+1. Add the field to `Settings` in `src/ui/settings.ts`, with a JSDoc line, a default in `load()` and its
+   tidy-up there (for example `s.paused = !!s.paused`). It is then kept across reloads.
+2. Read it in components with `useSettings()`, outside React with `getSettings()`, and change it with
+   `setSettings({ field })`.
+3. Show it in `src/ui/settingsDialog.tsx`, beside related settings.
+4. Mention it in the README's Settings line.
+
+## Add a dialog
+
+1. Write `src/ui/<name>Dialog.tsx`, using the dialog structure every dialog shares:
+
+   ```tsx
+   <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+     <div className="lib small" role="dialog" aria-modal="true" aria-labelledby="x-title">
+       <header><h2 id="x-title">Title</h2><button className="close" onClick={onClose} aria-label="Close">×</button></header>
+       <section className="lib-one">…</section>
+       <ResizeGrip />{/* optional: makes it resizable */}
+     </div>
+   </div>
+   ```
+
+   - Moving by the header comes free.
+   - Handle Esc in the dialog: the rack's key handler ignores keys inside dialogs.
+   - For tabs, use `Tabs` and `tabPanelProps` from `ui/tabs.tsx`. For buttons along the bottom, use a
+     `<footer className="lib-foot">`.
+2. Keep its open state in `App.tsx`, next to the other dialogs (`dialog`, `libOpen`, `settingsOpen`),
+   and render it near the end of App's JSX. Keep the dialog's own logic in its file.
+
+## Add an Instrument menu entry or an Add module menu entry
+
+Menus are lists of `MenuEntry` (`src/ui/dropMenu.tsx`), built in `src/ui/presetMenu.tsx`:
+- **An item** is `{ key, label, onSelect, title?, tipTitle?, modules?, star?, badge?, color? }`. Its
+  `title` becomes the tooltip.
+- **A sub-menu** is `{ kind: 'sub', key, label, items, search?, empty? }`.
+- **A heading** is `{ kind: 'head', key, label }`.
+
+For an Instrument menu action, add a value to `MenuAction` and handle it in `menuAction` in `App.tsx`.
+Module tooltips come from `moduleTip()` in `ui/moduleTip.ts`, and module lists from `moduleSummary()`
+in `core/instrumentInfo.ts`.
+
+## Keep something in the browser
+
+1. Put the pure rules (tidying stored data, adding, removing, limits) in `src/core/<thing>.ts`, with
+   tests.
+2. Put reading and writing in `src/ui/<thing>Store.ts`, under a key `modsynth.<thing>.v1`, inside
+   `try`/`catch`. Storage can be full or blocked, and old data can be malformed.
+
+`ui/categoryStore.ts` with `core/categories.ts` is a small example.
