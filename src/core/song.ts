@@ -164,6 +164,16 @@ export function trackToShow(before: Song, after: Song, shown: string): string {
   return !changed.length || changed.includes(shown) ? shown : changed[0];
 }
 
+/** The song at another tempo, within what songs may have. */
+export const setTempo = (s: Song, bpm: number): Song => {
+  const next = clamp(bpm, MIN_BPM, MAX_BPM);
+  return next === s.bpm ? s : { ...s, bpm: next };
+};
+
+/** The song with a track's sequencers keeping to its tempo, or to their own. */
+export const followTrack = (s: Song, id: string, on: boolean): Song =>
+  updateTrack(s, id, ({ follow: _old, ...t }) => (on ? t : { ...t, follow: false }));
+
 /** Whether the sequencers in a track's instrument keep to the song's tempo. */
 export const followsSong = (t: Track) => t.follow !== false;
 

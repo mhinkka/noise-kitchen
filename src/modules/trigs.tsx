@@ -1,11 +1,13 @@
 // TRIGS: drum trigger grid. Four rows of sixteen steps, one gate output per row.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
-import { param, pct, port, toggle } from '../core/params';
+import { SongFollower, type RunMode } from '../audio/songClock';
+import { param, pct, port, toggle, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { TempoK } from '../ui/tempoKnob';
 import { moduleColor } from '../core/moduleGroups';
 
 const ROWS = 4, STEPS = 16;
@@ -30,8 +32,9 @@ const DEFAULT_GATE = 0.05;
 export class TrigsAudio extends AudioModule {
   /** The step played last, −1 before the first. */
   private pos = -1;
-  /** Internal clock: whether it is running, and when the next step is due. */
-  private running = false;
+  /** What runs the grid while no clock is patched, and when the next step of its own tempo is due. */
+  private mode: RunMode = 'off';
+  private readonly song: SongFollower;
   private next = 0;
   /** Time of the last external clock edge, to size gates to the clock's rate. */
   private lastClock = -1;
@@ -49,28 +52,41 @@ export class TrigsAudio extends AudioModule {
       this.lastClock = t;
       this.advance(t, this.clockGap / 2);
     });
-    this.gateInput('rst', on => { if (on) this.pos = -1; });
+    this.gateInput('rst', on => { if (on) { this.pos = -1; this.song.reset(); } });
+    this.song = new SongFollower(() => host.song, id);
   }
 
-  /** Schedules internal-clock steps that fall in the lookahead window; does nothing while Clock is patched. */
+  /** Schedules the steps that fall in the lookahead window, the song's or its own; does nothing while Clock is patched. */
   tick(now: number) {
-    const P = this.params;
-    if (this.isPatched('clk') || P.run < 0.5) { if (this.running) this.stop(); return; }
-    if (!this.running) { this.running = true; this.pos = -1; this.next = now + 0.05; }
+    const mode = this.song.mode(this.params.run >= 0.5 && !this.isPatched('clk'));
+    if (mode !== this.mode) {
+      if (this.mode !== 'off') this.stop();
+      this.mode = mode;
+      this.pos = -1;
+      this.next = now + 0.05;
+    }
+    if (mode === 'song') for (const s of this.song.steps(4)) { this.pos = wrap(s.n, this.length()) - 1; this.step(s.t, s.dur); }
+    if (mode !== 'free') return;
     if (this.next < now) this.next = now + 0.01;
-    const dur = 60 / P.bpm / 4; // sixteenth notes
+    const dur = 60 / this.params.bpm / 4; // sixteenth notes
     while (this.next < now + LOOKAHEAD) {
-      // Swing delays every second sixteenth by up to a third of a step
-      const odd = (this.pos + 1) % 2 === 1;
-      this.advance(this.next + (odd ? P.swing * dur / 3 : 0), dur / 2);
+      this.step(this.next, dur);
       this.next += dur;
     }
   }
 
+  /** Moves on a step of the tempo, due at t. Swing delays every second one by up to a third of a step. */
+  private step(t: number, dur: number) {
+    const odd = (this.pos + 1) % 2 === 1;
+    this.advance(t + (odd ? this.params.swing * dur / 3 : 0), dur / 2);
+  }
+
+  /** Steps in the pattern. */
+  private length() { return Math.max(1, Math.round(this.params.len)); }
+
   /** Moves to the next step at time t and fires the rows lit there, with gates `gate` seconds long. */
   private advance(t: number, gate: number) {
-    const len = Math.max(1, Math.round(this.params.len));
-    this.pos = (this.pos + 1) % len;
+    this.pos = (this.pos + 1) % this.length();
     this.marks.push([t, this.pos]);
     if (this.marks.length > 2 * STEPS) this.marks.shift();
     for (const r of ROW_IDS) {
@@ -80,9 +96,8 @@ export class TrigsAudio extends AudioModule {
     }
   }
 
-  /** Stops the internal clock and closes every gate. */
+  /** Closes every gate, when the tempo stops. */
   private stop() {
-    this.running = false;
     this.marks = [];
     const now = this.ctx.currentTime;
     for (const r of ROW_IDS) this.sendGate(outOf(r), false, now);
@@ -147,7 +162,7 @@ function TrigsPanel() {
   const { a } = usePanel();
   return <>
     <Knobs cols={4}>
-      <K p="bpm" size="sm" />
+      <TempoK size="sm" clock="clk" />
       <K p="swing" size="sm" />
       <K p="len" size="sm" />
       <T p="run" className="sw run" labels={['Run', 'Stop']} onToggle={() => a.engine.resume()} />
@@ -178,7 +193,7 @@ const trigs: ModuleSpec = {
     purpose: 'A drum machine grid: light cells to make a beat.',
     about: 'A drum machine’s pattern grid. Each of the four rows is one drum, each of the sixteen columns a sixteenth note: light a cell and that row’s output sends a trigger on that step. Patch the rows into KICK, SNARE and HAT and press Run for a beat. Light the cells you want, listen, change one, listen again.',
     params: {
-      bpm: 'Tempo in beats per minute; each step is a sixteenth note. Ignored while Clock is patched.',
+      bpm: 'Tempo in beats per minute; each step is a sixteenth note. While the song plays, the grid keeps to the song’s tempo instead. Ignored while Clock is patched.',
       swing: 'Delays every second step, for a shuffling, less mechanical groove. Around 30–50% gives a classic swing. Only for the built-in tempo.',
       len: 'How many steps play before the pattern starts again. 12 gives a triplet feel; odd lengths make the beat drift against other loops.',
       run: 'Starts and stops the built-in tempo. While Clock is patched, the clock drives the grid instead and Run has no effect.',

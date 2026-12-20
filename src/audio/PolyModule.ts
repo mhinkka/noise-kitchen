@@ -48,6 +48,7 @@ export class PolyModule extends AudioModule {
       get ctx() { return host.ctx; },
       get speakers() { return host.speakers; },
       get silentSink() { return host.silentSink; },
+      get song() { return host.song; },
       resume: () => host.resume(),
       emitGate: (moduleId, port, on, t) => host.emitGate(moduleId, port, on, t, voice),
       track: work => host.track(work),

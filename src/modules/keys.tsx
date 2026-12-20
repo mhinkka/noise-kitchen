@@ -1,10 +1,9 @@
 // KEYS: monophonic keyboard controller (computer keys, mouse and MIDI).
 import { useEffect, useRef, useState } from 'react';
-import type { NoteReceiver, NoteSource } from '../audio/noteReceiver';
-import { VoiceAllocator } from '../audio/voices';
 import { useLiveNotes } from '../ui/liveNotes';
 import { useMidiInput } from '../ui/midi';
-import { AudioHost, AudioModule } from '../audio/AudioModule';
+import type { AudioHost } from '../audio/AudioModule';
+import { NoteModule } from '../audio/NoteModule';
 import { clamp, noteName, param, polyPort, port, sec, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
@@ -27,14 +26,13 @@ const POLY_JACKS = ['pv', 'pg'];
  * Keyboard audio: pitch, gate and velocity voltages, for one voice or four. Each voice has its own jacks,
  * and the P jacks carry all four on one polyphonic cable. Public so its panel can play notes.
  */
-export class KeysAudio extends AudioModule implements NoteReceiver {
+export class KeysAudio extends NoteModule {
   private readonly pitches: ConstantSourceNode[] = [];
   private readonly velocity: ConstantSourceNode;
-  private readonly voices: VoiceAllocator;
 
   /** Creates the V/Oct, Gate and Vel outputs, and the pitch and gate of voices 2–4. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
-    super(host, id, params);
+    super(host, id, params, POLY_VOICES, POLY_JACKS);
     const gates: ConstantSourceNode[] = [];
     for (let i = 0; i < POLY_VOICES; i++) {
       const ports = voicePorts(i);
@@ -45,56 +43,23 @@ export class KeysAudio extends AudioModule implements NoteReceiver {
     this.velocity ??= this.constant(0);
     this.polyOutput('pv', this.pitches);
     this.polyGateOutput('pg', gates);
-    this.voices = new VoiceAllocator({
-      play: (v, n, vel, t) => {
-        this.setPitch(v, n, t);
-        if (vel === null) return;
-        this.velocity.offset.setValueAtTime(vel * 10, t);
-        this.sendGate(voicePorts(v).gate, true, t);
-        this.sendPolyGate('pg', v, true, t);
-      },
-      stop: (v, t) => { this.sendGate(voicePorts(v).gate, false, t); this.sendPolyGate('pg', v, false, t); },
-    }, params.poly >= 0.5 ? POLY_VOICES : 1);
   }
 
-  /** Voices to play: four in Poly mode or while a P jack is patched, otherwise one. */
-  private wantVoices() {
-    return this.params.poly >= 0.5 || POLY_JACKS.some(p => this.isOutputPatched(p)) ? POLY_VOICES : 1;
+  protected play(v: number, n: number, vel: number | null, t: number) {
+    this.setPitch(v, n, t);
+    if (vel === null) return;
+    this.velocity.offset.setValueAtTime(vel * 10, t);
+    this.sendGate(voicePorts(v).gate, true, t);
+    this.sendPolyGate('pg', v, true, t);
   }
 
-  /** Runs as many voices as wanted now. */
-  private fitVoices() {
-    if (this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices(), this.ctx.currentTime);
+  protected stop(v: number, t: number) {
+    this.sendGate(voicePorts(v).gate, false, t);
+    this.sendPolyGate('pg', v, false, t);
   }
-
-  protected onOutputPatched(port: string) {
-    if (POLY_JACKS.includes(port)) this.fitVoices();
-  }
-
-  /** Starts MIDI note n with velocity 0–1, played live now unless told otherwise. Every new key retriggers a gate. */
-  noteOn(n: number, vel = 0.8, t = this.ctx.currentTime, source: NoteSource = 'live') {
-    if (source === 'live') this.host.resume();
-    this.voices.noteOn(n, vel, t, source);
-  }
-
-  /** Releases MIDI note n. */
-  noteOff(n: number, t = this.ctx.currentTime, source: NoteSource = 'live') { this.voices.noteOff(n, t, source); }
 
   /** The sustain pedal (MIDI controller 64). */
   sustain(down: boolean) { this.voices.setSustain(down, this.ctx.currentTime); }
-
-  /** Releases every note of one source. */
-  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') { this.voices.allOff(t, source); }
-
-  /** Lets go of everything played live, when the panel goes away. */
-  release() { this.allOff(); }
-
-  /** Whether any note is sounding. */
-  gateOpen() { return this.voices.anyOn(); }
-
-  protected onParam(k: string) {
-    if (k === 'poly') this.fitVoices();
-  }
 
   private setPitch(i: number, n: number, t: number) {
     const v = (n - MIDI_C4) / 12, p = this.pitches[i].offset, glide = this.params.glide;

@@ -5,8 +5,8 @@ and a view of the tracks beside the existing instrument rack. Read [AGENTS.md](.
 layout, the data model and the conventions; [decisions.md](decisions.md) for what must not be
 "simplified"; and [recipes.md](recipes.md) for how modules, settings, dialogs and stores are added.
 
-Status: **phases 1, 2 and 4 are done** (the song model, an engine that plays it, and the split view). The app
-works on a song of many tracks, but there is no transport or timeline yet. Nothing else below exists in the
+Status: **phases 1 to 4 are done** (the song model, an engine that plays it, the transport, and the split view).
+The app plays a song of many tracks, but there is no timeline yet, so no way to make clips. Nothing else below exists in the
 code unless a phase says it is done.
 
 ## What the user asked for
@@ -175,6 +175,23 @@ Left for later phases:
 - **Load per track:** shown with the Tracks view in phase 5. `measureLoad(track.instrument, …)` already measures it.
 
 ### Phase 3: transport and scheduling (`audio/transport.ts`)
+
+**Done**, with tests. As built:
+
+- `core/songTime.ts` holds the math of time (`nextSpans`, `stepsIn`), and `core/songPlayback.ts` the notes due
+  (`notesStarting`) and the choice of who plays a
+  track's notes (`noteTargets`). `Transport` runs it and survives `Engine.renew`.
+- **Both notes and sequencers work from the same spans**, stretches of song newly due, so they cannot drift apart.
+- **While the song is stopped, sequencers run freely as before** (decision record 14); playing takes them over, and
+  stopping holds them until their Run is switched off and on.
+- KEYS, MIDI-CV and TRACK IN share the base class `audio/NoteModule.ts`.
+- `ui/transportBar.tsx` in the toolbar: to the start, play and stop (also Space), position and tempo. The
+  track list has Follow.
+- Notes already sounding at the place where playing starts are not started late.
+- `Song.loop` is played, but nothing in the UI sets it: its range belongs on phase 5's ruler.
+- Left for phase 5: showing where a track's notes go, and saying so when the instrument takes none.
+
+The plan was:
 
 - A class that keeps play, stop, loop, tempo and the playhead in beats. Schedule notes from the clips
   ahead of time on the 25 ms module clock, at exact AudioContext times. Do not use `setTimeout` for

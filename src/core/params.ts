@@ -8,6 +8,8 @@ const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 
 /** Limits v to the range a–b. */
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** Whole number i brought into 0 to n − 1 by going round and round, also from below 0. */
+export const wrap = (i: number, n: number) => ((i % n) + n) % n;
 
 /** Note name for a number of semitones from C4, e.g. 7 → "G4". */
 export function noteName(semi: number) {

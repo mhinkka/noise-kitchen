@@ -6,9 +6,11 @@ import { songEnginePatch, trackLevels, trackOf, type Song, type TrackLevel } fro
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
+import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
 import { OutputDelay } from './outputDelay';
 import { TrackBus } from './trackBus';
+import { Transport } from './transport';
 
 /** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
 const RENEW_PAUSE_MS = 300;
@@ -66,6 +68,9 @@ export class Engine implements AudioHost {
   /** Analysers on patched outputs, keyed "module:port", created when first read. */
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
+  /** Plays the song last synced. It keeps its place when the audio restarts. */
+  readonly transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id) });
+  get song() { return this.transport; }
   /** Watches how late the speakers are behind the computed sound, and restarts the output when it lags (live only). */
   readonly outputDelay: OutputDelay | null = null;
 
@@ -118,6 +123,7 @@ export class Engine implements AudioHost {
   async renew() {
     if (!(this.ctx instanceof AudioContext)) return;
     const old = this.ctx, { patch, levels } = this;
+    this.transport.contextLost();
     this.sync({ modules: [], cables: [] });
     old.removeEventListener('statechange', this.stateChanged);
     await old.close().catch(() => {});
@@ -143,9 +149,10 @@ export class Engine implements AudioHost {
   /** How often the module clock runs, in seconds: an offline render pauses this often to call tick(). */
   static readonly TICK = TICK_MS / 1000;
 
-  /** Runs the module clock once: modules read gate voltages and schedule what comes next. */
+  /** Runs the module clock once: the song schedules its notes, and modules read gate voltages and schedule what comes next. */
   tick() {
     const now = this.ctx.currentTime;
+    this.transport.advance(now);
     for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
   }
 
@@ -190,7 +197,11 @@ export class Engine implements AudioHost {
   }
 
   /** Makes the running audio match a song: every track's instrument, each through its own channel strip. */
-  syncSong(s: Song) { this.sync(songEnginePatch(s), trackLevels(s)); }
+  syncSong(s: Song) {
+    const p = songEnginePatch(s);
+    this.sync(p, trackLevels(s));
+    this.transport.setSong(s, p);
+  }
 
   /** Adds, changes and removes channel strips so they match the levels. */
   private syncBuses(levels: readonly TrackLevel[]) {

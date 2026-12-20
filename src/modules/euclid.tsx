@@ -1,11 +1,13 @@
 // EUCLID: three Euclidean trigger sequencers. Each spreads its Hits as evenly as it can over its Length steps.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
-import { clamp, param, port, toggle } from '../core/params';
+import { SongFollower, type RunMode } from '../audio/songClock';
+import { clamp, param, port, toggle, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Outs, prepareCanvas, T } from '../ui/controls';
 import { useLatest, useRaf } from '../ui/hooks';
+import { TempoK } from '../ui/tempoKnob';
 import { moduleColor } from '../core/moduleGroups';
 
 const CHANNELS = [1, 2, 3] as const;
@@ -30,7 +32,9 @@ export class EuclidAudio extends AudioModule {
   /** True after a start or reset: the next clock plays step 1 instead of advancing. */
   private fresh = true;
   private next = 0;
-  private running = false;
+  /** What runs the patterns while no clock is patched. */
+  private mode: RunMode = 'off';
+  private readonly song: SongFollower;
   /** Recent step changes as [time, steps], for the display. */
   private marks: [number, number[]][] = [];
 
@@ -40,6 +44,7 @@ export class EuclidAudio extends AudioModule {
     CHANNELS.forEach(c => this.gateOutput('out' + c));
     this.gateInput('clk', (on, t) => this.externalClock(on, Math.max(t, this.ctx.currentTime)));
     this.gateInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
+    this.song = new SongFollower(() => host.song, id);
   }
 
   /** Steps in channel c's pattern, and its hits and rotation. */
@@ -57,23 +62,26 @@ export class EuclidAudio extends AudioModule {
   }
 
   /** Whether the internal clock is running. */
-  isRunning() { return this.running; }
+  isRunning() { return this.mode !== 'off'; }
 
   /** Back to step 1 on the next clock. */
   reset(t = this.ctx.currentTime) {
     this.fresh = true;
+    this.song.reset();
     this.next = Math.max(t, this.ctx.currentTime) + 0.005;
   }
 
-  /** Runs the internal clock, a sixteenth note per step, unless a clock is patched. */
+  /** Runs the patterns, a sixteenth note per step, in time with the song or at its own tempo, unless a clock is patched. */
   tick(now: number) {
-    const run = this.params.run >= 0.5 && !this.isPatched('clk');
-    if (run !== this.running) {
-      this.running = run;
-      if (run) { this.fresh = true; this.next = now + 0.02; }
-      else CHANNELS.forEach(c => this.sendGate('out' + c, false, now));
+    const mode = this.song.mode(this.params.run >= 0.5 && !this.isPatched('clk'));
+    if (mode !== this.mode) {
+      if (this.mode !== 'off') CHANNELS.forEach(c => this.sendGate('out' + c, false, now));
+      this.mode = mode;
+      this.fresh = true;
+      this.next = now + 0.02;
     }
-    if (!run) return;
+    if (mode === 'song') for (const s of this.song.steps(4)) this.advance(s.t, s.dur / 2, s.n);
+    if (mode !== 'free') return;
     if (this.next < now) this.next = now + 0.01;
     const dur = 60 / clamp(this.params.bpm, 10, 1000) / 4;
     while (this.next < now + LOOKAHEAD) {
@@ -82,11 +90,11 @@ export class EuclidAudio extends AudioModule {
     }
   }
 
-  /** A clock at time t: every channel moves on a step and fires if it lands on a hit, for len seconds (or until the clock falls). */
-  private advance(t: number, len?: number) {
+  /** A clock at time t: every channel moves on a step and fires if it lands on a hit, for len seconds (or until the clock falls). at: the step to move to, counted from the start, instead of the next. */
+  private advance(t: number, len?: number, at?: number) {
     const steps = CHANNELS.map((c, i) => {
       const { n, k, r } = this.pattern(c);
-      const s = this.fresh ? 0 : (this.step[i] + 1) % n;
+      const s = at !== undefined ? wrap(at, n) : this.fresh ? 0 : (this.step[i] + 1) % n;
       this.step[i] = s;
       if (isHit(s, n, k, r)) {
         this.sendGate('out' + c, true, t);
@@ -140,7 +148,7 @@ function EuclidPanel() {
   return <>
     <div className="euctop">
       <Rings />
-      <div className="eucclk"><K p="bpm" size="sm" /><T p="run" className="tg" /><Ins><J p="clk" /><J p="reset" /></Ins></div>
+      <div className="eucclk"><TempoK size="sm" clock="clk" /><T p="run" className="tg" /><Ins><J p="clk" /><J p="reset" /></Ins></div>
     </div>
     <Grow />
     {CHANNELS.map(c => (
@@ -175,7 +183,7 @@ const euclid: ModuleSpec = {
     purpose: 'Three rhythm generators that spread hits evenly across a bar.',
     about: 'Three Euclidean rhythm generators. Instead of switching steps on one by one, you say how many steps a pattern has (Length) and how many of them should play (Hits), and the hits are spread as evenly as possible. 4 hits in 16 steps is a four-on-the-floor kick, 3 in 8 is the Cuban tresillo, 5 in 8 the cinquillo, and many traditional rhythms from around the world appear the same way. Rotate shifts the pattern later. The rings show each pattern, outer ring channel 1, with the current step circled. With different lengths, the channels drift against each other and only line up again after many bars.',
     params: {
-      bpm: 'Tempo of the internal clock, which steps once per sixteenth note. Ignored while Clk is patched.',
+      bpm: 'Tempo of the internal clock, which steps once per sixteenth note. While the song plays, the patterns keep to the song’s tempo instead. Ignored while Clk is patched.',
       run: 'Starts and stops the internal clock. With Clk patched, the external clock drives it instead.',
       len1: 'Channel 1 length: the number of steps before the pattern repeats (1–16).',
       hits1: 'Channel 1 hits: how many of those steps play. They are spread as evenly as possible.',

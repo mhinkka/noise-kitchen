@@ -11,20 +11,38 @@
 .tools .viewsw button{display:flex;align-items:center;justify-content:center;min-width:32px;padding:4px 6px}
 .tools .viewsw button.on{background:#3a3320;border-color:#8a6a22;color:#ffd27a}
 
+/* The song's controls in the toolbar */
+.tools .tport{align-items:center}
+.tools .tport button{display:flex;align-items:center;justify-content:center;min-width:34px;padding:4px 6px}
+.tools .tport button.on{background:#1f3a22;border-color:#4b8a4f;color:#7dff7a}
+.tport-at{min-width:52px;text-align:center;font:700 16px var(--cond);font-variant-numeric:tabular-nums}
+.tport-bpm{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
+.tport-bpm input{width:58px;min-height:30px;padding:3px 5px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit;font-size:15px}
+
+/* TRACK IN's position, and a Tempo knob the song has taken over */
+.trkinscreen{height:30px;margin:4px 0 10px;border:3px solid #1b1b1d;border-radius:4px;background:#0b1210}
+.knob.locked{cursor:default}
+.knob.locked svg{opacity:.55}
+
 .trk-pane{overflow:auto;padding:8px;background:#161618}
 .trk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.trk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:5px 8px 5px 12px;background:#1f2024;border:1px solid #2c2d31;border-left:5px solid var(--trk);border-radius:6px}
+.trk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:5px 8px 5px 12px;background:#1f2024;border:1px solid #2c2d31;border-left:5px solid var(--trk);border-radius:6px}
 .trk-row.shown{background:#2c2d32;border-color:#55575e;border-left-color:var(--trk)}
 .trk-row.is-off .trk-name{opacity:.5}
 .trk-pane button{min-height:30px;padding:3px 10px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;cursor:pointer}
 .trk-pane button:hover:not(:disabled){background:#34363c}
 .trk-pane button:disabled{opacity:.35;cursor:default}
-.trk-pane .trk-name{flex:1 1 150px;border-color:transparent;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk-pane .trk-name{flex:1 1 90px;border-color:transparent;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trk-row.shown .trk-name{color:#ffd27a}
-.trk-pane .trk-tog{min-width:34px;font-size:13px;font-weight:600}
-.trk-pane .trk-mute.on,.trk-pane .trk-off.on{background:#7a2a28;border-color:#e8423f;color:#fff}
-.trk-pane .trk-solo.on{background:#6a5212;border-color:#f2b134;color:#fff}
+/* Buttons with a light, as Cables in the toolbar; Mute and Solo light up in the colours they have on MIX-8 */
+.trk-pane .trk-tog{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.trk-pane .trk-tog.on{color:#ddd}
+.trk-tog .swled{background:#111;box-shadow:inset 0 0 0 1px #000}
+.trk-tog.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
+.trk-mute.on .swled{background:#ff5a4a;box-shadow:0 0 8px #ff5a4a}
+.trk-solo.on .swled{background:#ffd54a;box-shadow:0 0 8px #ffd54a}
 .trk-slide{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
-.trk-slide input{width:90px;accent-color:var(--acc)}
+.trk-slide input{width:76px;accent-color:var(--acc)}
+.trk-pane .trk-x{margin-left:auto}
 .trk-pane .trk-add{margin-top:8px}
 @media (pointer:coarse){.trk-pane button{min-height:40px}.trk-slide input{height:32px}}

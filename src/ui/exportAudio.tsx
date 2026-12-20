@@ -10,7 +10,7 @@ import { prepareDownloads, saveFile } from './download';
 import { loadExportSettings, MAX_SECONDS, saveExportSettings } from './exportSettings';
 
 /** Modules that only make sound from someone playing them live, so they are silent in an export. */
-const LIVE: ModType[] = ['keys', 'midicv', 'input'];
+const LIVE: ModType[] = ['keys', 'midicv', 'trackin', 'input'];
 
 /** The Export audio dialog for the rack `patch`, rendered at sampleRate. */
 export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sampleRate: number; onClose(): void }) {

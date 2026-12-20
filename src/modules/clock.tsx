@@ -1,11 +1,13 @@
 // CLOCK: master clock with multiplied and divided outputs, run and reset, and an external clock input.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
+import { SongFollower, type RunMode } from '../audio/songClock';
 import { clamp, param, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
-import { Grow, Ins, J, K, Outs, T } from '../ui/controls';
+import { Grow, Ins, J, Outs, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { TempoK } from '../ui/tempoKnob';
 import { moduleColor } from '../core/moduleGroups';
 
 /** Each clock output: port id, label, and ticks per beat. */
@@ -26,6 +28,9 @@ export class ClockAudio extends AudioModule {
   private n = 0;
   private next = 0;
   private running = false;
+  /** What gives the beats while no external clock is patched. */
+  private mode: RunMode = 'off';
+  private readonly song: SongFollower;
   /** Flipped by each trigger on the Run input, which toggles the run state like the button. */
   private runFlip = false;
   /** External clock: time of its last rising edge, its measured period, and the last pulse of the current beat. */
@@ -44,13 +49,17 @@ export class ClockAudio extends AudioModule {
     this.gateInput('ext', (on, t) => { if (on) this.extEdge(Math.max(t, this.ctx.currentTime)); });
     this.gateInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
     this.gateInput('run', (on, t) => { if (on) { this.runFlip = !this.runFlip; this.tick(Math.max(t, this.ctx.currentTime)); } });
+    this.song = new SongFollower(() => host.song, id);
   }
 
   /** Whether the clock is running, after the button and the Run input. */
   isRunning() { return this.running; }
 
-  /** The tempo in bpm: measured from the external clock while one is patched, otherwise the knob. */
-  bpm() { return this.external() ? (this.period > 0 ? 60 / this.period : 0) : this.params.bpm; }
+  /** The tempo in bpm: measured from the external clock while one is patched, the song's while it plays, otherwise the knob. */
+  bpm() {
+    if (this.external()) return this.period > 0 ? 60 / this.period : 0;
+    return this.mode === 'song' ? this.song.bpm : this.params.bpm;
+  }
 
   /** Whether an external clock is patched. */
   external() { return this.isPatched('ext'); }
@@ -72,14 +81,22 @@ export class ClockAudio extends AudioModule {
 
   /** Follows the run state and schedules the internal clock within the lookahead window. */
   tick(now: number) {
-    const run = (this.params.run >= 0.5) !== this.runFlip;
-    if (run !== this.running) {
+    const on = (this.params.run >= 0.5) !== this.runFlip;
+    // A patched clock wins over the song
+    const mode = this.external() ? (on ? 'free' : 'off') : this.song.mode(on);
+    const run = mode !== 'off', steps = mode === 'song' ? this.song.steps(PPB) : [];
+    if (mode !== this.mode) {
+      if (this.mode !== 'off') RATIOS.forEach(([p]) => this.dropGate(p, now));
+      this.mode = mode;
+      if (run !== this.running) this.pulse('run', now);
       this.running = run;
-      this.pulse('run', now);
-      if (run) { this.n = 0; this.beatEnd = 0; this.next = now + 0.02; this.pulse('reset', this.next); }
-      else RATIOS.forEach(([p]) => this.endGate(p, now));
+      if (run) { this.n = 0; this.beatEnd = 0; this.next = now + 0.02; this.pulse('reset', steps[0]?.t ?? this.next); }
     }
     if (!run) return;
+    if (mode === 'song') {
+      for (const s of steps) { this.n = s.n; this.fire(s.t, s.dur); }
+      return;
+    }
     if (this.external()) { this.schedule(now, this.period / PPB, this.beatEnd); return; }
     if (this.next < now) this.next = now + 0.01;
     this.schedule(now, 60 / clamp(this.params.bpm, 10, 1000) / PPB, Infinity);
@@ -122,11 +139,6 @@ export class ClockAudio extends AudioModule {
     this.sendGate(port, true, t);
     this.sendGate(port, false, t + PULSE);
   }
-
-  private endGate(port: string, t: number) {
-    (this.outputNode(port) as ConstantSourceNode).offset.cancelScheduledValues(t);
-    this.sendGate(port, false, t);
-  }
 }
 
 function ClockPanel() {
@@ -149,7 +161,7 @@ function ClockPanel() {
       <span className="sled clkbeat" ref={beat} title="Beat" />
     </div>
     <div className="clkrow">
-      <K p="bpm" size="lg" />
+      <TempoK size="lg" clock="ext" />
       <div className="clkbtns">
         <div className="clkrun"><T p="run" className="sw run" labels={['Run', 'Run']} onToggle={() => a.engine.resume()} /><span className="sled" ref={runLed} title="Running" /></div>
         <button className="sw" data-tip-title="CLOCK Reset" data-tip={spec.doc.extra?.reset.text} onClick={() => { a.engine.resume(); audio()?.reset(); }}>Reset</button>
@@ -175,12 +187,12 @@ const clock: ModuleSpec = {
     purpose: 'One tempo for the whole rack: steady gates at multiples and divisions of the beat.',
     about: 'A master clock: one tempo for the whole rack, with gates at four multiples and four divisions of the beat. ×1 ticks once per beat (a quarter note); ×4 ticks in sixteenths, the step rate of SEQ-3x8, and ×3 in triplets; ÷2 to ÷8 tick every 2 to 8 beats, for bar-length events. Every output is a square gate, high for half its period, and all of them line up on the first beat after a start or reset. It can also follow an external clock at Ext, multiplying and dividing it the same way.',
     params: {
-      bpm: 'Tempo in beats per minute: the rate of the ×1 output. Ignored while a clock is patched into Ext.',
+      bpm: 'Tempo in beats per minute: the rate of the ×1 output. While the song plays, the clock keeps to the song’s tempo and beat instead. Ignored while a clock is patched into Ext.',
       run: 'Starts and stops the clock. Starting always begins on the first beat, with a trigger at Reset out so other modules start together. The Run input toggles it too.',
     },
     inputs: {
       ext: 'External clock: each rising edge is one beat (×1). The clock measures the time between edges and spreads the multiplied outputs evenly within each beat. While patched, the Tempo knob is ignored.',
-      reset: 'A trigger here goes back to the first beat at once and fires Reset out.',
+      reset: 'A trigger here goes back to the first beat at once and fires Reset out. While the clock keeps to the song, its place comes from the song, and this only fires Reset out.',
       run: 'A trigger here toggles the run state, like the Run button.',
     },
     outputs: {

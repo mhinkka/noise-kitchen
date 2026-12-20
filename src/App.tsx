@@ -44,6 +44,7 @@ import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom, ZoomControl } from './ui/zoom';
 import { useRectSelect } from './ui/rectSelect';
 import { showView, SplitView, ViewSwitch } from './ui/splitView';
+import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
 import { PatchingGuide } from './ui/patchingGuide';
 import { Cables, cableTitle, type Drag } from './ui/cables';
@@ -928,6 +929,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           {settings.view !== 'tracks' && <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
             onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />}
           <ViewSwitch view={settings.view} />
+          <TransportBar engine={engine} bpm={song.bpm} edits={history} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <ZoomControl zoom={zoom} zoomTo={zoomTo} />

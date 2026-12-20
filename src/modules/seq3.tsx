@@ -2,11 +2,13 @@
 // output per step, an internal or external clock, and run, reset and step-count control.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
-import { bip, clamp, noteName, param, port, toggle } from '../core/params';
+import { SongFollower, type RunMode } from '../audio/songClock';
+import { bip, clamp, wrap, noteName, param, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { TempoK } from '../ui/tempoKnob';
 import { moduleColor } from '../core/moduleGroups';
 
 const STEPS = 8;
@@ -39,6 +41,9 @@ export class Seq3Audio extends AudioModule {
   private fresh = true;
   private next = 0;
   private running = false;
+  /** What gives the steps while no clock is patched. */
+  private mode: RunMode = 'off';
+  private readonly song: SongFollower;
   /** Flipped by each trigger on the RUN input, which toggles the run state like the button. */
   private runFlip = false;
   /** Time the last step began, for the step lights. */
@@ -59,6 +64,7 @@ export class Seq3Audio extends AudioModule {
     this.gateInput('clk', (on, t) => this.externalClock(on, t));
     this.gateInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
     this.gateInput('run', (on, t) => { if (on) this.toggleRun(Math.max(t, this.ctx.currentTime)); });
+    this.song = new SongFollower(() => host.song, id);
     this.show(0, this.ctx.currentTime);
   }
 
@@ -76,6 +82,7 @@ export class Seq3Audio extends AudioModule {
   /** Goes back to step 1 at once, as the Reset button and input do. */
   reset(t = this.ctx.currentTime) {
     this.fresh = true;
+    this.song.reset();
     this.next = Math.max(t, this.ctx.currentTime) + 0.005; // the internal clock restarts its phase too
     this.pulse('reset', t);
     this.show(0, t);
@@ -83,25 +90,39 @@ export class Seq3Audio extends AudioModule {
 
   /** Schedules the internal clocks within the lookahead window, and follows the run state. */
   tick(now: number) {
-    const run = (this.params.run >= 0.5) !== this.runFlip;
+    const on = (this.params.run >= 0.5) !== this.runFlip;
+    // A patched clock wins over the song, which then neither steps the sequencer nor stops it
+    const mode = this.isPatched('clk') ? (on ? 'free' : 'off') : this.song.mode(on);
+    const run = mode !== 'off';
+    if (mode !== this.mode) {
+      if (this.mode !== 'off') { this.dropGate('trig', now); this.dropGate('clk', now); }
+      this.mode = mode;
+      this.next = now + 0.02;
+    }
     if (run !== this.running) {
       this.running = run;
       this.pulse('run', now);
-      if (run) this.next = now + 0.02;
-      else { this.endGates('trig', now); this.endGates('clk', now); }
     }
     this.stepsOut.offset.setValueAtTime((this.count() - 1) * STEP_VOLTS, now);
     if (!run || this.isPatched('clk')) return;
+    if (mode === 'song') {
+      for (const s of this.song.steps(4)) this.tempoStep(s.t, s.dur, s.n);
+      return;
+    }
     if (this.next < now) this.next = now + 0.01;
     const dur = 60 / this.tempo() / 4; // one step per sixteenth note
     while (this.next < now + LOOKAHEAD) {
-      const t = this.next;
-      this.clock(t);
-      if (this.params.thru >= 0.5 && this.params['t' + this.step] >= 0.5) this.sendGate('trig', false, t + dur / 2);
-      this.sendGate('clk', true, t);
-      this.sendGate('clk', false, t + dur / 2);
+      this.tempoStep(this.next, dur);
       this.next += dur;
     }
+  }
+
+  /** One step of a tempo, the song's or its own, dur seconds long. at: see clock(). */
+  private tempoStep(t: number, dur: number, at?: number) {
+    this.clock(t, at);
+    if (this.params.thru >= 0.5 && this.params['t' + this.step] >= 0.5) this.sendGate('trig', false, t + dur / 2);
+    this.sendGate('clk', true, t);
+    this.sendGate('clk', false, t + dur / 2);
   }
 
   protected onParam(k: string) {
@@ -125,12 +146,15 @@ export class Seq3Audio extends AudioModule {
     return this.probe[0] || 0;
   }
 
-  /** One clock at time t: plays step 1 after a start or reset, otherwise moves on a step. */
-  private clock(t: number) {
+  /** One clock at time t: plays step 1 after a start or reset, otherwise moves on a step. at: the step to play instead, counted from the start of the song. */
+  private clock(t: number, at?: number) {
     if (!this.running) return;
+    const count = this.count();
     let s = this.fresh ? 0 : this.step + 1;
+    // In a song the place follows from the beat; a step 1 reached by playing on still counts as wrapping round
+    if (at !== undefined) s = wrap(at, count) || (this.fresh ? 0 : count);
     this.fresh = false;
-    if (s >= this.count()) { s = 0; this.pulse('reset', t); } // wrapped round to step 1
+    if (s >= count) { s = 0; this.pulse('reset', t); } // wrapped round to step 1
     this.show(s, t);
     if (this.params['t' + s] >= 0.5) {
       this.sendGate('trig', true, t);
@@ -179,11 +203,6 @@ export class Seq3Audio extends AudioModule {
     this.sendGate(port, true, t);
     this.sendGate(port, false, t + PULSE);
   }
-
-  private endGates(port: string, t: number) {
-    (this.outputNode(port) as ConstantSourceNode).offset.cancelScheduledValues(t);
-    this.sendGate(port, false, t);
-  }
 }
 
 /** Readout under a row 1 knob: the note with Snap on, otherwise the voltage. */
@@ -206,7 +225,7 @@ function Seq3Panel() {
   const P = mod.params;
   return <>
     <div className="s3top">
-      <Knobs cols={4}><K p="bpm" size="sm" /><K p="tcv" size="sm" /><K p="steps" size="sm" /><K p="range" size="sm" /></Knobs>
+      <Knobs cols={4}><TempoK size="sm" clock="clk" /><K p="tcv" size="sm" /><K p="steps" size="sm" /><K p="range" size="sm" /></Knobs>
       <div className="s3btns">
         <T p="run" className="sw run" labels={['Run', 'Run']} onToggle={() => a.engine.resume()} />
         <span className="sled s3run" ref={runLed} title="Running" />
@@ -268,7 +287,7 @@ const seq3: ModuleSpec = {
     purpose: 'Eight steps with three rows of voltages: a melody plus two modulations.',
     about: 'A three-row, eight-step sequencer in the style of a classic Eurorack 3×8 sequencer. Every step has three control voltages (CV 1–3) and a trigger, and each step has its own gate output. It runs from its internal clock or an external one, and can be started, stopped, reset and shortened by voltages, so several can be chained in sync.',
     params: {
-      bpm: 'Tempo of the internal clock in bpm; each step is a sixteenth note. Ignored while a cable is in Clk.',
+      bpm: 'Tempo of the internal clock in bpm; each step is a sixteenth note. While the song plays, the sequencer keeps to the song’s tempo instead, and Tempo CV has no effect. Ignored while a cable is in Clk.',
       tcv: 'Attenuverter for the Tempo input: at +100%, each volt doubles the tempo (1 V/oct).',
       steps: 'Number of steps in the pattern, 1–8. Steps past it are dimmed and skipped.',
       range: 'Voltage range of all the CV knobs: 0–10, ±5, 0–5, ±2, 0–2, ±1, 0–1 or ±10 V. 0–2 V gives two octaves of pitch on CV 1.',

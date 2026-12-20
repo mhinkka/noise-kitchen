@@ -40,11 +40,11 @@ const KNOB_HOLD = 500;
 /**
  * A rotary knob for one parameter: drag, wheel, arrow keys, double-click to reset. Right-click, Enter,
  * or holding a finger still on it calls onEdit, to type a value. midi: the hardware control mapped to it;
- * learning: it is waiting for one.
+ * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing.
  */
-export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onEdit, midi, learning }: {
+export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onEdit, midi, learning, locked }: {
   pd: ParamDef; value: number; size: Size; color: string; tip?: string; tipTitle?: string;
-  onBegin(): void; onChange(v: number): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean;
+  onBegin(): void; onChange(v: number): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean;
 }) {
   const [active, setActive] = useState(false);
   const st = useRef<{ y: number; n: number; x0: number; y0: number; hold: number } | null>(null);
@@ -80,7 +80,8 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
   return (
     <div
       ref={el}
-      className={'knob' + (active ? ' on' : '') + (midi ? ' mapped' : '') + (learning ? ' learning' : '')}
+      className={'knob' + (active ? ' on' : '') + (midi ? ' mapped' : '') + (learning ? ' learning' : '') + (locked ? ' locked' : '')}
+      aria-disabled={locked}
       tabIndex={0}
       role="slider"
       aria-label={pd.label}
@@ -152,12 +153,23 @@ function useParam(p: string) {
   };
 }
 
-/** Knob bound to parameter p of the module being rendered, with its value box and MIDI mapping. */
-export function K({ p, size = 'md' }: { p: string; size?: Size }) {
+/** What a knob shows while something else sets its value: that value, and who sets it, for the tooltip. */
+export interface KnobLock { value: number; tip: string }
+
+const nothing = () => { /* a locked knob does nothing */ };
+
+/**
+ * Knob bound to parameter p of the module being rendered, with its value box and MIDI mapping. lock: shows
+ * another value in place of the parameter's, which is kept for when the lock is gone.
+ */
+export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: KnobLock }) {
   const { mod, spec, a, learn } = usePanel();
   const { pd, value, tip, title } = useParam(p);
   const [editAt, setEditAt] = useState<DOMRect | null>(null);
   const midi = mod.midi?.[p];
+  if (lock) {
+    return <Knob pd={pd} value={lock.value} size={size} color={spec.def.color} tip={lock.tip} tipTitle={title} onBegin={nothing} onChange={nothing} locked />;
+  }
   return <>
     <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p}
       tip={tip} tipTitle={title} onBegin={a.begin} onChange={v => a.setParam(mod.id, p, v)} onEdit={setEditAt} />

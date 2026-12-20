@@ -1,0 +1,255 @@
+// The transport: notes reach their module at exact times, and end when they should. Then the sequencers,
+// which step with the song while it plays, stop with it, and otherwise run as they always have.
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { installFakeAudio, type FakeContext } from './fakeAudio';
+import { voicePatch } from '../fixtures';
+import type { Engine as EngineType } from '../../src/audio/Engine';
+import type { NoteReceiver } from '../../src/audio/noteReceiver';
+import { Transport } from '../../src/audio/transport';
+import { addClip, engineId, followTrack, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
+import { makeModule } from '../../src/core/patch';
+import type { Patch } from '../../src/core/types';
+import { build as buildPreset, type M } from '../../src/presetKit';
+
+/** A patch of modules, with cables written as in the presets, if any. */
+const build = (mods: M[], cables = ''): Patch =>
+  (cables ? buildPreset(mods, cables) : { modules: mods.map(([id, type, params]) => makeModule(type, id, params)), cables: [] });
+const note = (pitch: number, start: number, length: number): Note => ({ pitch, start, length, vel: 1 });
+
+describe('Transport', () => {
+  let now: number, log: string[];
+  let transport: Transport;
+  const at = (t: number) => t.toFixed(3);
+  /** Plays until time t, at the pace of the module clock. */
+  const run = (t: number) => { for (; now < t - 1e-9; now += 0.025) transport.advance(now); };
+  /** A song at 60 bpm, so a beat is a second, with one clip of notes. */
+  const song = (notes: Note[], more: Partial<Song> = {}) => {
+    const s = { ...setTempo(songFromPatch(voicePatch()), 60), ...more };
+    return addClip(s, s.tracks[0].id, { start: 0, length: 8, notes });
+  };
+  const load = (s: Song) => transport.setSong(s, songEnginePatch(s));
+
+  beforeEach(() => {
+    now = 0;
+    log = [];
+    const receiver: NoteReceiver = {
+      noteOn: (n, _v, t, src) => void log.push(`+${n}@${at(t)} ${src}`),
+      noteOff: (n, t) => void log.push(`-${n}@${at(t)}`),
+      allOff: t => void log.push(`off@${at(t)}`),
+    };
+    transport = new Transport({ now: () => now, receiver: id => (id.endsWith('|keys') ? receiver : undefined) });
+  });
+
+  it('plays notes at exact times, from a moment after Play', () => {
+    load(song([note(60, 0, 0.5), note(62, 1.03, 0.5)]));
+    run(1);
+    expect(log).toEqual([]);
+    transport.play();
+    run(4);
+    expect(log).toEqual(['+60@1.050 track', '-60@1.550', '+62@2.080 track', '-62@2.580']);
+  });
+
+  it('ends a note before the same pitch starts again, and at once where two meet', () => {
+    load(song([note(60, 0, 2), note(60, 1, 0.5), note(64, 1.5, 0.5)]));
+    transport.play();
+    run(3);
+    expect(log).toEqual(['+60@0.050 track', '-60@1.050', '+60@1.050 track', '-60@1.550', '+64@1.550 track', '-64@2.050']);
+  });
+
+  it('ends held notes where the loop goes round, and plays it again', () => {
+    load(song([note(60, 1, 5)], { loop: { start: 0, end: 2 } }));
+    transport.play();
+    run(4);
+    expect(log).toEqual(['+60@1.050 track', '-60@2.050', '+60@3.050 track', '-60@4.050']);
+    expect(transport.position()).toBeCloseTo(1.95);
+  });
+
+  it('follows a change of tempo from where it is', () => {
+    const s = song([note(60, 2, 1)]);
+    load(s);
+    transport.play();
+    run(1);
+    load(setTempo(s, 120));
+    run(3);
+    // Beats up to 1.07 were already scheduled (the last tick was at 0.975), the rest go twice as fast
+    expect(log[0]).toBe(`+60@${at(1.095 + (2 - 1.045) / 2)} track`);
+  });
+
+  it('stops where it is, releases every note after the last one scheduled, and plays on from there', () => {
+    load(song([note(60, 0, 4), note(62, 2, 1)]));
+    transport.play();
+    run(1);
+    transport.stop();
+    const beat = transport.position();
+    expect(beat).toBeCloseTo(0.95);
+    expect(log[1]).toMatch(/^off@1\.0/);
+    run(3);
+    expect(log).toHaveLength(2);
+    expect(transport.position()).toBe(beat);
+    transport.play();
+    run(6);
+    expect(log[2]).toBe(`+62@${at(3.05 + 2 - beat)} track`);
+  });
+
+  it('moves the playhead, also while playing', () => {
+    load(song([note(60, 4, 1)]));
+    transport.play();
+    run(1);
+    transport.seek(4);
+    expect(transport.position()).toBe(4);
+    run(1.5);
+    expect(log.filter(l => l[0] === '+')).toHaveLength(1);
+    transport.seek(-3);
+    expect(transport.position()).toBe(0);
+  });
+
+  it('keeps its place over a restart of the audio, whose clock starts again from zero', () => {
+    load(song([note(60, 4, 1)]));
+    transport.play();
+    run(3);
+    const beat = transport.position();
+    transport.contextLost();
+    now = 0;
+    run(2);
+    expect(transport.playing).toBe(true);
+    expect(log).toEqual([`+60@${at(0.05 + 4 - beat)} track`]);
+  });
+});
+
+describe('sequencers in a song', () => {
+  let Engine: typeof EngineType;
+  beforeAll(async () => {
+    installFakeAudio();
+    ({ Engine } = await import('../../src/audio/Engine'));
+  });
+
+  /** An engine playing a patch as a song at 60 bpm, so a sixteenth is 0.25 s, recording every gate sent. */
+  function playing(patch: Patch, change = (s: Song) => s) {
+    const engine = new Engine(), s = change(setTempo(songFromPatch(patch), 60));
+    const gates: { m: string; p: string; on: boolean; t: number }[] = [];
+    const emit = engine.emitGate.bind(engine);
+    engine.emitGate = (m, p, on, t, v) => { gates.push({ m: m.split('|')[1], p, on, t }); emit(m, p, on, t, v); };
+    engine.syncSong(s);
+    const ctx = engine.ctx as unknown as FakeContext;
+    const run = (seconds: number) => {
+      const end = ctx.currentTime + seconds;
+      for (; ctx.currentTime < end - 1e-9; ctx.currentTime += 0.025) engine.tick();
+    };
+    /** When a jack's gates rose, to the millisecond, and forgets them. */
+    const rises = (m: string, p: string) => {
+      const r = gates.filter(g => g.m === m && g.p === p && g.on).map(g => Math.round(g.t * 1000) / 1000);
+      gates.length = 0;
+      return r;
+    };
+    return { engine, s, run, rises, transport: engine.transport, id: (m: string) => engineId(s.tracks[0].id, m) };
+  }
+
+  const ALL_ON = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['g' + i, 1]));
+  const seq8 = (run: number) => build([['seq', 'seq', { run, bpm: 120, ...ALL_ON }]]);
+
+  it('run at their own tempo, as ever, until the song plays', () => {
+    const { run, rises } = playing(seq8(1));
+    run(1);
+    const r = rises('seq', 'gate');
+    expect(r.slice(0, 3)).toEqual([0.05, 0.175, 0.3]);
+  });
+
+  it('step with the song while it plays, and stop with it', () => {
+    const { run, rises, transport } = playing(seq8(1));
+    run(1);
+    rises('seq', 'gate');
+    transport.play();
+    run(1);
+    expect(rises('seq', 'gate')).toEqual([1.05, 1.3, 1.55, 1.8, 2.05]);
+    transport.stop();
+    run(1);
+    expect(rises('seq', 'gate')).toEqual([]);
+  });
+
+  it('run by themselves again once Run is switched off and on', () => {
+    const { engine, s, run, rises, transport } = playing(seq8(1));
+    transport.play();
+    run(1);
+    transport.stop();
+    run(0.5);
+    rises('seq', 'gate');
+    for (const on of [0, 1]) {
+      engine.syncSong({ ...s, tracks: [{ ...s.tracks[0], instrument: seq8(on) }] });
+      run(0.5);
+    }
+    expect(rises('seq', 'gate').length).toBeGreaterThan(2);
+  });
+
+  it('stay silent in a song while their Run is off', () => {
+    const { run, rises, transport } = playing(seq8(0));
+    transport.play();
+    run(1);
+    expect(rises('seq', 'gate')).toEqual([]);
+  });
+
+  it('keep their own tempo on a track that does not follow the song, playing or not', () => {
+    const { run, rises, transport } = playing(seq8(1), s => followTrack(s, s.tracks[0].id, false));
+    transport.play();
+    run(1);
+    transport.stop();
+    run(1);
+    const r = rises('seq', 'gate');
+    expect(r.length).toBeGreaterThan(15);
+    expect(r[1] - r[0]).toBeCloseTo(0.125);
+  });
+
+  it('start at the step they would have reached', () => {
+    const { engine, run, transport, id } = playing(build([['trigs', 'trigs', { run: 1 }], ['euclid', 'euclid', { run: 1, len1: 16 }], ['seq3', 'seq3', { run: 1 }]]));
+    transport.seek(5.5); // step 22: 6 of 16, and of 8
+    transport.play();
+    run(0.2);
+    expect(engine.get<never>(id('trigs')) && (engine.get(id('trigs')) as unknown as { current(): number }).current()).toBe(6);
+    expect((engine.get(id('euclid')) as unknown as { current(): number[] }).current()[0]).toBe(6);
+    expect((engine.get(id('seq3')) as unknown as { current(): number }).current()).toBe(6);
+  });
+
+  it('give CLOCK the song’s beat, and what it clocks with it', () => {
+    const { run, rises, transport } = playing(build([['clock', 'clock', { run: 1, bpm: 200 }], ['seq3', 'seq3', { run: 1 }]], 'clock.x4>seq3.clk'));
+    run(0.5);
+    transport.seek(3);
+    transport.play();
+    rises('clock', 'x1');
+    run(1.9);
+    expect(rises('clock', 'x1')).toEqual([0.55, 1.55]);
+    run(1);
+    const steps = rises('seq3', 'clk');
+    expect(steps.length).toBeGreaterThan(2);
+    expect(steps[1] - steps[0]).toBeCloseTo(0.25);
+  });
+
+  it('let a patched clock win over the song', () => {
+    const { run, rises, transport } = playing(build([['lfo', 'lfo'], ['euclid', 'euclid', { run: 1, hits1: 16 }], ['trigs', 'trigs', { run: 1 }]], 'lfo.sqr>euclid.clk lfo.sqr>trigs.clk'));
+    transport.play();
+    run(1);
+    expect([...rises('euclid', 'out1'), ...rises('trigs', 'o1')]).toEqual([]);
+  });
+
+  it('get Clock and Run from TRACK IN, only while the song plays', () => {
+    const { run, rises, transport } = playing(build([['trk', 'trackin', { rate: 1 }]]));
+    run(0.5);
+    expect(rises('trk', 'clk')).toEqual([]);
+    transport.play();
+    run(1);
+    expect(rises('trk', 'clk')).toEqual([0.55, 1.05, 1.55]);
+    transport.stop();
+    run(0.5);
+    transport.play();
+    run(0.5);
+    expect(rises('trk', 'run')).toHaveLength(1);
+  });
+
+  it('hear the track’s notes through TRACK IN', () => {
+    const patch = build([['keys', 'keys'], ['trk', 'trackin'], ['env', 'adsr']], 'trk.gate>env.gate keys.gate>env.gate');
+    const { run, rises, transport, engine, id } = playing(patch, s => addClip(s, s.tracks[0].id, { start: 0, length: 4, notes: [note(60, 0.5, 0.25)] }));
+    transport.play();
+    run(1);
+    expect(rises('trk', 'gate')).toEqual([0.55]);
+    expect((engine.get(id('keys')) as unknown as { gateOpen(): boolean }).gateOpen()).toBe(false);
+    expect((engine.get(id('trk')) as unknown as { gateOpen(): boolean }).gateOpen()).toBe(false);
+  });
+});

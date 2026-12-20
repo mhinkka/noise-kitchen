@@ -6,10 +6,11 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 
 ## Features
 
-- **48 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
+- **49 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out.
 - **Patch cables** that droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar.
-- **100 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
-- **Tracks:** play several instruments at once, each on a track of its own with volume, pan, mute, solo and off. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show. (A timeline for writing notes on the tracks is still to come.)
+- **101 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers. Each one explains how it works and what to try next.
+- **Tracks:** play several instruments at once, each on a track of its own with volume, pan, mute and solo, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show. (A timeline for writing notes on the tracks is still to come.)
+- **Song tempo:** press Play in the toolbar, or Space, and the sequencers on every track start together at the song's tempo. SEQ-8, SEQ-3x8, CLOCK, EUCLID and TRIGS follow by themselves if their Run is on, unless a clock is patched into them, and stop with the song; *Follow* on a track lets it keep its own tempo. While the song is stopped, a sequencer runs on its own as before: switch its Run off and on if it stopped with the song. **TRACK IN** gives the song's clock to modules without a tempo, such as TURING and DIV.
 - **Built-in help** for every module, knob and jack, plus a step-by-step patching guide. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for.
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
@@ -60,6 +61,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Patches:** making modules, fresh ids, and checking loaded patches and their MIDI mappings (`sanitize`).
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
 - **Songs:** tracks and clips, the mix, checking a loaded song, saving it, and taking over the single rack of an older version.
+- **Playing a song:** beats to time with tempo changes and loops, notes starting and ending at exact times, which modules play a track's notes, and sequencers that start, step and stop with the song.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
 - **Module registry and placeholders:** adding and removing module types while the app runs, their families and search, and modules of unknown types kept with their settings and cables (inside sub-patches too), left out of the sound, and brought back once their type is known.
@@ -113,6 +115,8 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Keep a module or saved sub-patch at the top of + Add module | Point at it in the menu and click its ☆; your favourites and what you added last are listed first | Tap its ☆ |
 | Save the instrument in this browser | Ctrl+S (⌘S), or Save to browser in Instrument properties | Save to browser in Instrument properties |
 | Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
+| Play or stop the song | Space, or the play button in the toolbar | The play button |
+| Change the song's tempo | Type it next to the play button and press Enter | Tap the number next to the play button |
 | Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
 | Work on another track's instrument | Click the track's name | Tap the track's name |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
@@ -147,7 +151,7 @@ The modules share the voltage conventions of hardware modular synths:
 
 | Group | Modules |
 |---|---|
-| Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **INPUT** audio input (microphone or line) · **SCENES** knob snapshots and morph |
+| Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **TRACK IN** the track's notes and the song's clock · **INPUT** audio input (microphone or line) · **SCENES** knob snapshots and morph |
 | Timing and sequencing | **CLOCK** master clock · **DIV** clock divider and multiplier · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid |
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap |
@@ -188,6 +192,8 @@ src/
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
     PolyModule.ts     Runs a module as several voices for polyphonic cables
     DspModule.ts      Base class for modules with sample-level DSP (AudioWorklet)
+    transport.ts      Plays the song: the playhead, and each track's notes scheduled ahead
+    NoteModule.ts     Base class of the modules that play notes: KEYS, MIDI-CV and TRACK IN
     offline.ts        Renders a patch faster than real time: audio export and the CPU meter
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text, audio class and panel; index.ts is the module

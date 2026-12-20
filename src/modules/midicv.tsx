@@ -1,8 +1,7 @@
 // MIDI-CV: turns a hardware MIDI keyboard into voltages, one voice or four, with pitch bend,
 // mod wheel, pressure and the sustain pedal.
-import { AudioHost, AudioModule } from '../audio/AudioModule';
-import type { NoteReceiver, NoteSource } from '../audio/noteReceiver';
-import { VoiceAllocator } from '../audio/voices';
+import type { AudioHost } from '../audio/AudioModule';
+import { NoteModule } from '../audio/NoteModule';
 import { param, polyPort, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
@@ -19,8 +18,11 @@ const CC_SMOOTH = 0.004;
 /** The polyphonic jacks, which carry all four voices on one cable. */
 const POLY_JACKS = ['pv', 'pg', 'pvel'];
 
-/** MIDI-CV audio: per-voice jacks, and P jacks with all four voices on one cable. Public so the panel can pass it MIDI messages. */
-export class MidiCvAudio extends AudioModule implements NoteReceiver {
+/**
+ * MIDI-CV audio: per-voice jacks, and P jacks with all four voices on one cable. Public so the panel can
+ * pass it MIDI messages. Notes from a track do not come as messages, so Channel does not filter them.
+ */
+export class MidiCvAudio extends NoteModule {
   private readonly notes: ConstantSourceNode[] = [];
   private readonly vels: ConstantSourceNode[] = [];
   /** Pitch bend as V/Oct, added to every voice's pitch. */
@@ -28,11 +30,10 @@ export class MidiCvAudio extends AudioModule implements NoteReceiver {
   private readonly bendOut: ConstantSourceNode;
   private readonly modOut: ConstantSourceNode;
   private readonly presOut: ConstantSourceNode;
-  private readonly voices: VoiceAllocator;
   private bend = 0;
 
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
-    super(host, id, params);
+    super(host, id, params, VOICES.length, POLY_JACKS);
     this.bendPitch = this.constant(0);
     const pitches: GainNode[] = [], gates: ConstantSourceNode[] = [];
     for (const v of VOICES) {
@@ -51,45 +52,20 @@ export class MidiCvAudio extends AudioModule implements NoteReceiver {
     this.bendOut = this.output('bend', this.constant(0));
     this.modOut = this.output('mod', this.constant(0));
     this.presOut = this.output('pres', this.constant(0));
-    this.voices = new VoiceAllocator({
-      play: (i, n, vel, t) => {
-        this.notes[i].offset.setValueAtTime((n - MIDI_C4) / 12, t);
-        if (vel === null) return;
-        this.vels[i].offset.setValueAtTime(vel * 10, t);
-        this.sendGate('g' + (i + 1), true, t);
-        this.sendPolyGate('pg', i, true, t);
-      },
-      stop: (i, t) => { this.sendGate('g' + (i + 1), false, t); this.sendPolyGate('pg', i, false, t); },
-    }, params.poly >= 0.5 ? VOICES.length : 1);
   }
 
-  /** Voices to play: four in Poly mode or while a P jack is patched, otherwise one. */
-  private wantVoices() {
-    return this.params.poly >= 0.5 || POLY_JACKS.some(p => this.isOutputPatched(p)) ? VOICES.length : 1;
+  protected play(i: number, n: number, vel: number | null, t: number) {
+    this.notes[i].offset.setValueAtTime((n - MIDI_C4) / 12, t);
+    if (vel === null) return;
+    this.vels[i].offset.setValueAtTime(vel * 10, t);
+    this.sendGate('g' + (i + 1), true, t);
+    this.sendPolyGate('pg', i, true, t);
   }
 
-  /** Runs as many voices as wanted now. */
-  private fitVoices() {
-    if (this.wantVoices() !== this.voices.count) this.voices.setCount(this.wantVoices(), this.ctx.currentTime);
+  protected stop(i: number, t: number) {
+    this.sendGate('g' + (i + 1), false, t);
+    this.sendPolyGate('pg', i, false, t);
   }
-
-  protected onOutputPatched(port: string) {
-    if (POLY_JACKS.includes(port)) this.fitVoices();
-  }
-
-  // Notes from a track come straight in here, so the Channel setting, which is for hardware MIDI, does not filter them
-
-  /** Starts MIDI note n with velocity 0–1. */
-  noteOn(n: number, vel: number, t: number, source: NoteSource) { this.voices.noteOn(n, vel, t, source); }
-
-  /** Releases MIDI note n. */
-  noteOff(n: number, t: number, source: NoteSource) { this.voices.noteOff(n, t, source); }
-
-  /** Releases every note of one source. */
-  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') { this.voices.allOff(t, source); }
-
-  /** Lets go of everything played live, when the panel goes away. */
-  release() { this.allOff(); }
 
   /** Handles one MIDI message from any input. */
   midi(d: Uint8Array) {
@@ -116,8 +92,8 @@ export class MidiCvAudio extends AudioModule implements NoteReceiver {
   isOn(i: number) { return this.voices.isOn(i); }
 
   protected onParam(k: string, v: number) {
-    if (k === 'poly') this.fitVoices();
-    else if (k === 'range') this.applyBend();
+    super.onParam(k, v);
+    if (k === 'range') this.applyBend();
     else if (k === 'ch') this.allOff();
   }
 

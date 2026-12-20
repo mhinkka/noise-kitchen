@@ -86,6 +86,12 @@ its instrument's (`trackName`).
 Module ids must stay the same for a module to keep its sound state. Loading a whole new rack uses
 `freshIds` so that the engine never reuses an old module by mistake.
 
+Whether the song plays, and where, is not part of the song or its undo history: `engine.transport`
+(`audio/transport.ts`) keeps it. At every tick, before the modules, it works out the stretches of the song newly
+due (`core/songTime.ts`) and hands out each track's notes with exact times. Modules see it as `host.song`
+(`audio/songClock.ts`); a sequencer uses a `SongFollower`, which says whether the song or its own tempo runs it
+and gives the steps due. See decision 14 in docs/decisions.md.
+
 Gates and triggers are not audio signals in this app. A gate output calls `sendGate`, the engine hands
 it to the connected `gateInput` handlers with an exact time, and a 25 ms module clock (`tick`,
 `scanGates`) schedules what comes next. Audio and CV travel through Web Audio nodes.
@@ -98,7 +104,7 @@ The user has asked for these; follow them in every change.
   programming practices in all new code:
   - A class for anything with state and behaviour, such as an audio module, a store or a watcher. Keep
     its fields private, and give it a small public interface.
-  - Extend the existing base classes (`AudioModule`, `DspModule`, `PolyModule`) rather than writing a
+  - Extend the existing base classes (`AudioModule`, `DspModule`, `NoteModule`, `PolyModule`) rather than writing a
     module's plumbing again.
   - Each module (file) has one job and a clear interface of exports. Depend on interfaces and pure
     functions, not on another file's internals.

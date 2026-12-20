@@ -116,6 +116,18 @@ export const GENERATIVE: Preset[] = [
        vca.out>dly.in dly.out>plate.l plate.l>out.l plate.r>out.r tur.cv>scope.ch1 tur.gate>scope.ch2`),
   },
   {
+    name: 'In time with the song', category: 'Generative',
+    desc: 'A random melody that keeps to the song instead of a clock of its own: TRACK IN hands the song’s beat to TURING, and QUANT keeps the tune in C minor pentatonic.\n\n' +
+      '**Play:** press **Play** in the toolbar, or Space. Change the tempo there and the melody follows.\n\n' +
+      '**Try:**\n- Turn **Clock** on TRACK IN for notes twice or half as fast.\n- Add a track with a drum pattern: the two stay together.',
+    patch: build(
+      [['trk', 'trackin', { rate: 1 }], ['tur', 'turing', { len: 8, change: 0.05, range: 2 }], ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+        ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.3, s: 0.25, r: 0.3 }],
+        ['vca', 'vca', { level: 0.6 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6 }], OUT, SCOPE],
+      `trk.clk>tur.clk tur.cv>quant.in quant.out>vco.voct tur.gate>env.gate vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
+       vca.out>plate.l plate.l>out.l plate.r>out.r tur.cv>scope.ch1 tur.gate>scope.ch2`),
+  },
+  {
     name: 'Turing bass and lead', category: 'Generative',
     desc: 'Two TURING random loopers on one CLOCK: a four-step bass on quarter notes and a sixteen-step lead on sixteenths, both in C minor pentatonic.\n\n' +
       'The lead plays its Gate steps and a soft hi-hat plays its Inv steps, so the two always interlock.\n\n' +

@@ -1,5 +1,6 @@
 // Base class for the audio side of every module.
 import type { ModuleState } from '../core/types';
+import type { SongClock } from './songClock';
 
 /** Called when a gate goes high (on) or low, at audio-clock time t. */
 export type GateHandler = (on: boolean, t: number) => void;
@@ -12,6 +13,8 @@ export interface AudioHost {
   readonly speakers: AudioNode;
   /** A silent destination that keeps analysers running without being heard. */
   readonly silentSink: AudioNode;
+  /** The song playing around the module, for sequencers that keep to it (see SongFollower). */
+  readonly song: SongClock;
   /** Starts audio if the browser has it suspended. */
   resume(): void;
   /**
@@ -242,6 +245,12 @@ export abstract class AudioModule {
   protected sendGate(port: string, on: boolean, t: number) {
     (this.outputs.get(port) as ConstantSourceNode).offset.setValueAtTime(on ? 10 : 0, t);
     this.host.emitGate(this.id, port, on, t);
+  }
+
+  /** Lowers a gate output at time t, dropping everything scheduled on it after that. */
+  protected dropGate(port: string, t: number) {
+    (this.outputs.get(port) as ConstantSourceNode).offset.cancelScheduledValues(t);
+    this.sendGate(port, false, t);
   }
 
   /**

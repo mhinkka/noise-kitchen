@@ -159,3 +159,21 @@ descriptions read exactly as before, which a test checks for every built-in inst
 - Use `dangerouslySetInnerHTML`, or add `rehype-raw`.
 - Allow `img`.
 - Write a Markdown parser of our own: the user asked for a maintained library.
+
+## 14. Sequencers follow the song only while it plays
+
+**Decision.** While the song plays, the sequencers on a track that follows it take their steps from the song.
+Stopping the song stops them, and holds them although their Run is still on. While the song is stopped, any
+sequencer that is not held runs at its own tempo, as it did before there were songs. Switching Run off lets
+go of the hold (`SongFollower` in `audio/songClock.ts`).
+
+**Why.** The user decided that sequencers start and stop with the song by themselves. Taken alone, that would
+silence every existing instrument with a sequencer until Play is pressed, and "press Run" in the examples'
+descriptions would do nothing.
+
+**Don't.**
+- Make Run depend on the song playing.
+- Keep the hold inside the module: the modules are built again when the audio restarts (record 3), and a held
+  sequencer would start by itself.
+- Count steps one by one while the song plays. Work the step out from the beat, so that starting in the middle and
+  looping land on the right one.
