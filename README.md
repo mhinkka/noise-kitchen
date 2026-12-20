@@ -13,7 +13,7 @@ Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, fil
 - **Timeline:** beside each track's head is its lane, where clips say when it plays. Draw, move, resize, copy and repeat clips, let them snap to the grid, zoom, and loop a part of the song on the strip above the bar numbers. Each track's head also shows which modules play its notes and how much of the computer its sound takes. Tracks can be renamed, coloured, duplicated and reordered, and *Add track* starts one from any instrument.
 - **Piano roll:** double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each. Notes sound as you work, and the keys at the left play the instrument. Parts the clip does not play are dark.
 - **Recording:** press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, *Quantize* lines the notes up as you play, and with the loop on you can add more in each round. *R* on a track arms it: the keyboard plays it even if its instrument has no KEYS, only TRACK IN.
-- **Songs:** the Song menu, first in the tracks' toolbar, starts a new song and opens the ones you saved. In *Song properties…* you name the song, save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside. Opening another song can be undone.
+- **Songs:** the Song menu, first in the tracks' toolbar, starts a new song, opens the ones you saved, and has four **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, a house track arranged with clips, and an ambient piece whose bells choose their own notes. In *Song properties…* you name the song, save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside. Opening another song can be undone.
 - **Export a song as audio:** *Export audio…* in Song properties renders all its tracks, as they are mixed, to MP3 or WAV, faster than real time. Choose the whole song, the loop, or a number of bars, and how long the end rings out; with 0 seconds a loop repeats without a gap.
 - **Panels for adding things:** at the left of the rack, *Add module* lists every module, with your favourites first and a search box; at the left of the tracks, *Add track* lists the instruments a new track can play, by category. Click one to add it. The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. On a phone a panel opens over the view and closes when you have chosen.
 - **A toolbar for each view:** the tracks have their own (Song menu, metronome, quantize, snap, zoom), and so does the instrument (Instrument menu, zoom, cables). The one at the top holds what serves both.
@@ -290,6 +290,13 @@ A **module library** file names the modules' knobs, jacks and help, with the cod
 ## Built with
 
 [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, [CodeMirror](https://codemirror.net/) for editing code and JSON, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding. Tested with [Vitest](https://vitest.dev/).
+
+## Credits
+
+The classical example songs take their notes from the [Mutopia Project](https://www.mutopiaproject.org/):
+
+- **Canon in D** (J. Pachelbel): [*Canon per 3 Violini e Basso*](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2047), edited by Michael Fischer v. Mollard, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from MIDI, played by Noise Kitchen's instruments, with the last note held longer.
+- **Prelude in C** (J. S. Bach, BWV 846): [edition by Tobias Erbsland](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5), public domain.
 
 ## License
 

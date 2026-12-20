@@ -1,0 +1,75 @@
+// Every example song must load cleanly, be heard, and fit the instruments that play it.
+import { describe, expect, it, vi } from 'vitest';
+import { enginePatch } from '../src/core/bypass';
+import { sanitizeSong, songEnd, type Song } from '../src/core/song';
+import { noteRoute, noteTargets, notesStarting } from '../src/core/songPlayback';
+import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
+import { melody } from '../src/songs/songKit';
+
+const SONGS = EXAMPLE_SONGS.map(s => [s.name, s] as const);
+const song = (name: string): Song => EXAMPLE_SONGS.find(s => s.name === name)!.make();
+/** Every note of a track as it plays. */
+const played = (s: Song, track: number) => notesStarting(s.tracks[track].clips, 0, songEnd(s));
+
+describe('example songs', () => {
+  it('have names of their own, which are recognised', () => {
+    expect(new Set(EXAMPLE_SONGS.map(s => s.name)).size).toBe(EXAMPLE_SONGS.length);
+    expect(isExampleSong(' canon IN d ')).toBe(true);
+    expect(isExampleSong('Canon in D 2')).toBe(false);
+  });
+
+  it.each(SONGS)('%s loads unchanged, with valid cables', (name, s) => {
+    const warn = vi.spyOn(console, 'warn');
+    const made = s.make();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    expect(made.name).toBe(name);
+    expect(sanitizeSong(JSON.parse(JSON.stringify(made)))).toEqual(made);
+  });
+
+  it.each(SONGS)('%s has every note inside its clip, and an instrument to play it', (_, s) => {
+    for (const t of s.make().tracks) {
+      expect(noteRoute(t.instrument).names, t.name).toHaveLength(1);
+      for (const c of t.clips) for (const n of c.notes) {
+        expect(n.start, t.name).toBeGreaterThanOrEqual(0);
+        expect(n.start + n.length, t.name).toBeLessThanOrEqual((c.loop ?? c.length) + 1e-9);
+      }
+    }
+  });
+
+  it.each(SONGS)('%s never asks for more voices than an instrument has', (_, s) => {
+    const made = s.make();
+    made.tracks.forEach((t, i) => {
+      const p = enginePatch(t.instrument), id = noteTargets(p)[0], m = p.modules.find(x => x.id === id)!;
+      const voices = m.params.poly || p.cables.some(c => c.from.m === id && c.from.p === 'pv') ? 4 : 1;
+      const notes = played(made, i);
+      for (const n of notes) expect(notes.filter(x => x.start <= n.start && x.end > n.start + 1e-6).length, `${t.name} at beat ${n.start}`).toBeLessThanOrEqual(voices);
+    });
+  });
+});
+
+describe('Canon in D', () => {
+  it('has three violins that play the same, two bars apart, up to the closing chord', () => {
+    const s = song('Canon in D');
+    const [a, b, c] = [0, 1, 2].map(i => played(s, i).filter(n => n.start < 224).map(n => [n.pitch, n.start - 8 * (i + 1), n.end - 8 * (i + 1)]));
+    expect(a.length).toBe(592);
+    expect(b).toEqual(a.slice(0, b.length));
+    expect(c).toEqual(a.slice(0, c.length));
+    expect([b.length, c.length]).toEqual([576, 560]);
+  });
+});
+
+describe('Prelude in C', () => {
+  it('has the notes of the score: sixteen to a bar, and a chord at the end', () => {
+    const s = song('Prelude in C'), notes = played(s, 0);
+    expect(notes).toHaveLength(34 * 16 + 4);
+    expect(notes.slice(0, 8).map(n => n.pitch)).toEqual([60, 64, 67, 72, 76, 67, 72, 76]);
+  });
+});
+
+describe('melody', () => {
+  it('reads lengths, rests and chords', () => {
+    expect(melody('1/ C4 0.5/ - F#4+A4').map(n => [n.pitch, n.start, n.length])).toEqual([[60, 0, 1], [66, 1.5, 0.5], [69, 1.5, 0.5]]);
+    expect(() => melody('H4')).toThrow('Not a note');
+  });
+});

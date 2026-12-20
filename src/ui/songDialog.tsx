@@ -6,6 +6,7 @@ import { importSamples } from '../audio/samples';
 import { instrumentName } from '../core/instrumentInfo';
 import { trackName, type Song } from '../core/song';
 import { MAX_SONG_NAME, partOf, secondsOf, songName } from '../core/songShare';
+import { isExampleSong } from '../songs';
 import { inEditor } from './codeEditor';
 import { ResizeGrip } from './dialogResize';
 import { prepareDownloads } from './download';
@@ -44,7 +45,7 @@ export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, 
   const nameInput = useRef<HTMLInputElement>(null);
   const nameField = useLiveField(onName);
   const [saved, setSaved] = useState(() => savedSongs.read());
-  const typed = song.name ?? '', name = typed.trim(), exists = saved.some(x => sameName(x.name, name));
+  const typed = song.name ?? '', name = typed.trim(), exists = saved.some(x => sameName(x.name, name)), example = isExampleSong(name);
 
   useEffect(() => {
     nameInput.current?.focus();
@@ -56,7 +57,7 @@ export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, 
   }, [onClose]);
 
   const save = () => {
-    if (!name) return;
+    if (!name || example) return;
     setNote(savedSongs.save(name, song) ? { t: `Saved “${name}” in this browser.` }
       : { t: 'This browser would not store the song: its space may be full. Use Export file instead.', bad: true });
     setSaved(savedSongs.read());
@@ -74,7 +75,8 @@ export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, 
       <form className="saveform instform" onSubmit={e => { e.preventDefault(); save(); }}>
         <label htmlFor="song-name">Name</label>
         <input id="song-name" ref={nameInput} value={typed} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" {...nameField} />
-        <p className="empty">The song is kept in this browser as you work. Save it under a name to come back to it after starting another.</p>
+        <p className="empty">{example ? 'This is an example song. You can change it freely; give it a name of your own to save it.'
+          : 'The song is kept in this browser as you work. Save it under a name to come back to it after starting another.'}</p>
         <span className="instlabel">{songSummary(song)}</span>
         <ul className="song-tracks">
           {song.tracks.map(t => (
@@ -103,8 +105,8 @@ export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, 
         <footer className="lib-foot">
           {note && <p className={'note' + (note.bad ? ' bad' : '')} role="status">{note.t}</p>}
           <div className="instbtns">
-            <button className="primary" disabled={!name} onClick={save}
-              title={!name ? 'Give the song a name first' : exists ? `Replaces the copy of “${name}” saved in this browser` : 'Keeps this song in this browser, under its name'}>
+            <button className="primary" disabled={!name || example} onClick={save}
+              title={!name ? 'Give the song a name first' : example ? 'Example songs keep their names. Give it one of your own to save it.' : exists ? `Replaces the copy of “${name}” saved in this browser` : 'Keeps this song in this browser, under its name'}>
               {exists ? 'Replace in browser' : 'Save to browser'}</button>
             <button onClick={onShare} title="A link that opens this song, with its instruments and notes, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
             <button onClick={onExportAudio} title="Renders the song to an audio file, faster than real time, without playing it.">Export audio…</button>

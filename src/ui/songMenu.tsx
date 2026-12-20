@@ -1,6 +1,7 @@
-// The Song menu in the tracks' toolbar: the song's properties, a new song, and the songs saved in this browser.
+// The Song menu in the tracks' toolbar: the song's properties, a new song, the songs saved in this browser, and the examples.
 import type { Song } from '../core/song';
 import { songName } from '../core/songShare';
+import { EXAMPLE_SONGS } from '../songs';
 import { DropMenu, type MenuEntry } from './dropMenu';
 import { songSummary } from './songDialog';
 import { savedSongs } from './songLibrary';
@@ -10,7 +11,7 @@ export interface SongActions {
   /** Opens Song properties. */
   onManage(): void;
   onNew(): void;
-  /** Opens a saved song in place of the one worked on. */
+  /** Opens a saved or example song in place of the one worked on. */
   onLoad(s: Song): void;
 }
 
@@ -25,6 +26,13 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
       items: savedSongs.read().sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })).map(s => ({
         key: s.name, label: s.name, title: songSummary(s.value), tipTitle: s.name, cur: s.name === name,
         onSelect: () => actions.onLoad({ ...s.value, name: s.name }),
+      })),
+    },
+    {
+      kind: 'sub', key: 'examples', label: 'Example songs', title: 'Finished songs to play, take apart and change. Undo brings back the song you had.',
+      items: EXAMPLE_SONGS.map(s => ({
+        key: s.name, label: s.name, title: s.desc, tipTitle: s.name, markdown: true, holdTip: true, cur: s.name === name,
+        onSelect: () => actions.onLoad(s.make()),
       })),
     },
   ];

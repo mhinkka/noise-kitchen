@@ -34,6 +34,7 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 | `src/App.tsx` | Wiring only: the rack, the toolbar, which dialog is open, undo. New features go in their own file. | everything |
 | `src/styles/` | The global styles, one file per area, imported in order by `index.css`. | |
 | `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
+| `src/songs/` | The example songs, one file each, written with `songKit.ts`. `index.ts` lists them. | |
 | `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
 
 Keep the split: put a pure rule in `core/` with a test, and the code that stores or shows it in `ui/`.
@@ -161,6 +162,7 @@ The user has asked for these; follow them in every change.
   crash the app.
 - **Built-in example instruments cannot be changed for good.** Saving one, or changing its description
   or category, waits until it is renamed. See `isPresetName` in `presets/index.ts`.
+  The same goes for the example songs: `isExampleSong` in `songs/index.ts`.
 - **README.** Update it for anything a user would notice: the feature list, and the keyboard and touch
   table.
 

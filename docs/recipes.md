@@ -112,6 +112,23 @@ Build the whole patch flat first, then wrap groups of modules with
 - **Clocked switches:** a gate at clock start counts. For example, SWITCH in Toggle mode flips at the
   very first section gate, so start it on the other side.
 
+## Add an example song
+
+Example songs are in `src/songs/`, one file each, listed in `EXAMPLE_SONGS` in `index.ts` with a name and a
+Markdown description. Write one with the helpers in `songKit.ts`:
+
+- `melody('1/ C4 0.5/ - E4+G4')` writes notes: a number and a slash set the length in beats, `-` is a rest and `+`
+  joins a chord. `bars(from, to, notes, every)` puts them in a clip, repeating every so many bars.
+- `example(name)` is an example instrument. Give it a name and description of its own when you change its knobs.
+- **A sequencer needs a gate.** With its Run on it also plays while the song is stopped, so let the track's note open
+  it: TRACK IN's gate into LOGIC or a VCA, and a `hold` clip where it should be heard.
+- **Balance it by measuring.** Render it with `renderSong`, the mix and each track alone, and keep peaks below the limiter.
+- **Notes taken from a published edition** need a licence that allows it, and the credit it asks for: in the file, in
+  the song's description and instruments, and in the README.
+
+`tests/songs.test.ts` checks that a song survives `sanitizeSong`, that each track has a module to play its notes, and that
+it never needs more voices than the instrument has.
+
 ## Add a setting
 
 1. Add the field to `Settings` in `src/ui/settings.ts`, with a JSDoc line, a default in `load()` and its

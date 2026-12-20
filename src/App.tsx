@@ -30,6 +30,7 @@ import { SongDialog } from './ui/songDialog';
 import { SongExportDialog } from './ui/exportSong';
 import type { SongActions } from './ui/songMenu';
 import { isPresetName } from './presets';
+import { isExampleSong } from './songs';
 import { Logo } from './ui/logo';
 import { ShareDialog, ShareSongDialog } from './ui/share';
 import { PresetDialog } from './ui/presetDialog';
@@ -378,6 +379,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** Saves the song under its name, or opens Song properties to name it. */
   const saveSong = useCallback(() => {
     if (!song.name?.trim()) { setDialog('song'); return; }
+    if (isExampleSong(song.name)) { setDialog('song'); flash(`“${songName(song)}” is an example song. Give it a name of your own to save it.`); return; }
     flash(savedSongs.save(song.name, song) ? `Saved the song “${songName(song)}” in this browser.` : 'This browser would not store the song: its space may be full. Use Export file in Song properties instead.');
   }, [song, flash]);
 
