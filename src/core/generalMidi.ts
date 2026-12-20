@@ -31,6 +31,20 @@ export const GM_FAMILIES: readonly GmFamily[] = [
 
 /** How many programs a family holds. */
 const FAMILY_SIZE = 8;
+/** The note of the first drum of General MIDI's drum map; the others follow, a note for each. */
+export const GM_FIRST_DRUM = 35;
+/** The drums by name, from that note on. */
+export const GM_DRUM_NAMES: readonly string[] = [
+  'Acoustic Bass Drum', 'Bass Drum 1', 'Side Stick', 'Acoustic Snare', 'Hand Clap', 'Electric Snare', 'Low Floor Tom', 'Closed Hi-Hat',
+  'High Floor Tom', 'Pedal Hi-Hat', 'Low Tom', 'Open Hi-Hat', 'Low-Mid Tom', 'Hi-Mid Tom', 'Crash Cymbal 1', 'High Tom', 'Ride Cymbal 1',
+  'Chinese Cymbal', 'Ride Bell', 'Tambourine', 'Splash Cymbal', 'Cowbell', 'Crash Cymbal 2', 'Vibraslap', 'Ride Cymbal 2', 'High Bongo',
+  'Low Bongo', 'Mute High Conga', 'Open High Conga', 'Low Conga', 'High Timbale', 'Low Timbale', 'High Agogo', 'Low Agogo', 'Cabasa', 'Maracas',
+  'Short Whistle', 'Long Whistle', 'Short Guiro', 'Long Guiro', 'Claves', 'High Wood Block', 'Low Wood Block', 'Mute Cuica', 'Open Cuica',
+  'Mute Triangle', 'Open Triangle',
+];
+/** The drum a note plays, or undefined for a note that has none. */
+export const gmDrumName = (note: number): string | undefined => GM_DRUM_NAMES[note - GM_FIRST_DRUM];
+
 /** The drum kit's name, and that of its group in lists. */
 export const GM_DRUMS = 'Drum kit';
 

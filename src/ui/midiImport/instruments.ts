@@ -28,7 +28,7 @@ export class MidiInstruments {
   /** The instrument with a key, if there is one. */
   get(key: string) { return this.byKey.get(key); }
 
-  /** The key of the instrument that stands for a program, the user's own first, or else of the nearest; '' when none will do. */
+  /** The key of the instrument that stands for a program, the user's own first, or else of the nearest; '' when there is none at all. */
   nearest(gm: GmProgram): string {
     const able = [...this.byKey.values()].filter(c => c.gm), to = nearestGm(gm, able.map(c => c.gm!)), fits = able.filter(c => c.gm === to);
     return (fits.find(c => c.mine) ?? fits[0])?.key ?? '';

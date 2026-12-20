@@ -10,7 +10,7 @@ import { asChosen, instrumentTip } from '../presetMenu';
 import { minutes } from '../songDialog';
 import { MidiInstruments } from './instruments';
 
-/** What is chosen for a part: whether it comes along, and the key of its instrument, '' for none. */
+/** What is chosen for a part: whether it comes along, and the key of its instrument. */
 interface Pick { on: boolean; key: string }
 
 /** A part's program and how much it plays, such as "41 · Violin, 240 notes". */
@@ -35,16 +35,14 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
 
   const played = useMemo(() => file.parts.flatMap((part, i) => {
     const c = instruments.get(picks[i].key);
-    // Without an instrument its notes are kept, on a track that is switched off
-    return picks[i].on ? [{ part, instrument: c ? asChosen(c.value, c.name, c.info) : { modules: [], cables: [], name: GM_DRUMS, gm: part.gm }, ...(c ? {} : { off: true }) }] : [];
+    return picks[i].on && c ? [{ part, instrument: asChosen(c.value, c.name, c.info) }] : [];
   }), [file, picks, instruments]);
   const whole = useMemo(() => songOfParts(file, fileName, file.parts.map(part => ({ part, instrument: { modules: [], cables: [] } }))), [file, fileName]);
-  const heavy = useMemo(() => voicesAtOnce(played.filter(p => !p.off).map(p => p.part)) > MAX_LIVE_VOICES, [played]);
+  const heavy = useMemo(() => voicesAtOnce(played.map(p => p.part)) > MAX_LIVE_VOICES, [played]);
 
   const chosen = file.parts.flatMap((p, i) => (picks[i].on ? [{ p, c: instruments.get(picks[i].key) }] : []));
-  const near = chosen.filter(({ p, c }) => c && c.gm !== p.gm).length, silent = chosen.some(({ c }) => !c);
+  const near = chosen.filter(({ p, c }) => c && c.gm !== p.gm).length;
   const remarks = [
-    ...(silent ? ['There is no drum kit to play the drums yet. Their notes are kept on a track that is switched off, unless you choose an instrument.'] : []),
     ...(near ? [`${near === 1 ? 'One part is' : `${near} parts are`} played by an instrument other than the file asks for, marked with ≈. To begin with, that is the nearest one there is.`] : []),
     ...(heavy ? ['Many notes sound at once, which may be too much for this computer to play without crackling. Leave some parts out, or export the song as audio, which always works.'] : []),
     ...file.remarks,
@@ -76,7 +74,6 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
                   <span className="midi-near" aria-hidden="true">{c && c.gm !== p.gm ? '≈' : ''}</span>
                   <select value={key} disabled={!on} aria-label={`Instrument for ${p.name}`} onChange={e => set(i, { key: e.target.value })}
                     {...(c ? tipAttrs(instrumentTip(c.name, c.value, c.info)) : {})}>
-                    {p.gm === 'drums' && <option value="">No instrument yet</option>}
                     {instruments.groups.map(g => (
                       <optgroup key={g.label} label={g.label}>{g.choices.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
                     ))}

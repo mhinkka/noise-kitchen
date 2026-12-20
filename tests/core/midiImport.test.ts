@@ -94,15 +94,15 @@ describe('songs of parts', () => {
   it('counts the voices that sound at once, eight to an instrument at most', () => {
     const chord = (n: number) => part(1, ...Array.from({ length: n }, () => note(0)), note(1));
     expect(voicesAtOnce([chord(3), chord(20), part(1, note(1))])).toBe(11);
-    expect(voicesAtOnce([])).toBe(0);
+    expect(voicesAtOnce([{ ...chord(3), gm: 'drums' }])).toBe(0);
   });
 
   it('makes a song that reads back as it is, and adds tracks to another', () => {
     const m = song(track([0, on(0, 60)], [96, off(0, 60)]), track([0, on(9, 36)], [96, off(9, 36)]));
-    const played = m.parts.map(p => ({ part: p, instrument: voicePatch(), ...(p.gm === 'drums' ? { off: true } : {}) }));
+    const played = m.parts.map(p => ({ part: p, instrument: voicePatch() }));
     const s = songOfParts(m, 'Mine', played);
     expect(sanitizeSong(JSON.parse(JSON.stringify(s)))).toEqual(s);
-    expect(s.tracks.map(t => [t.name, t.off])).toEqual([['Acoustic Grand Piano', undefined], ['Drum kit', true]]);
+    expect(s.tracks.map(t => t.name)).toEqual(['Acoustic Grand Piano', 'Drum kit']);
     const base = songFromPatch(voicePatch()), more = addParts(base, played);
     expect([more.tracks.length, more.tracks[0] === base.tracks[0], more.bpm]).toEqual([3, true, base.bpm]);
     expect(new Set(more.tracks.map(t => t.color)).size).toBe(3);

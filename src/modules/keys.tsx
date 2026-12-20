@@ -1,6 +1,6 @@
 // KEYS: monophonic keyboard controller (computer keys, mouse and MIDI).
 import { useEffect, useRef, useState } from 'react';
-import { KEYMAP, useComputerKeys } from '../ui/computerKeys';
+import { keyLabel, useComputerKeys } from '../ui/computerKeys';
 import { useLiveNotes } from '../ui/liveNotes';
 import { useMidiInput } from '../ui/midi';
 import type { AudioHost } from '../audio/AudioModule';
@@ -67,8 +67,6 @@ export class KeysAudio extends NoteModule {
   }
 }
 
-/** The computer key of each semitone, as shown on the keys. */
-const KEYLABEL = Object.fromEntries(Object.entries(KEYMAP).map(([k, v]) => [v, k.toUpperCase()]));
 const WHITE = [0, 2, 4, 5, 7, 9, 11];
 const OCTAVES = 2;
 
@@ -135,12 +133,12 @@ function KeysPanel() {
     <div className="kb" role="group" aria-label="Keyboard" data-tip={spec.doc.usage[1]} data-tip-title="Keyboard">
       {WHITES.map(s => (
         <div key={s} className={'wk' + (down.has(base + s) ? ' dn' : '')} {...key(s)}>
-          <i>{KEYLABEL[s] ?? ''}</i>{s % 12 === 0 && <b>{noteName(base + s - MIDI_C4)}</b>}
+          <i>{keyLabel(s)}</i>{s % 12 === 0 && <b>{noteName(base + s - MIDI_C4)}</b>}
         </div>
       ))}
       {BLACKS.map(([s, i]) => (
         <div key={s} className={'bk' + (down.has(base + s) ? ' dn' : '')} style={{ left: `calc(${((i + 1) / WHITES.length) * 100}% - 3.4%)` }} {...key(s)}>
-          <i>{KEYLABEL[s] ?? ''}</i>
+          <i>{keyLabel(s)}</i>
         </div>
       ))}
     </div>

@@ -118,6 +118,13 @@
 .grainbtns{display:flex;flex-direction:column;justify-content:center;gap:4px}
 .grainbtns .tg{height:22px;margin:0;font-size:11px}
 
+/* KIT: a pad for every drum */
+.kitpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin:4px 2px}
+.kitpads button{position:relative;overflow:hidden;height:23px;min-width:0;padding:0 1px;border:1px solid #1b1b1d;border-radius:4px;background:linear-gradient(180deg,#56575c,#2a2b2f);color:#f2f2f4;font:600 11px/1 var(--cond);white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.kitpads button:active{background:#2a2b2f}
+.kitpads i{position:absolute;inset:0;background:#ffb02ecc;opacity:0;pointer-events:none}
+.kitpads button:focus-visible{outline:2px solid #3d8bfd;outline-offset:1px}
+
 /* TRIGS: drum trigger grid */
 .trgrid{display:flex;flex-direction:column;gap:3px;padding:4px 0 2px;border-top:1px solid #0002}
 .trlights{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:0 0 0 16px}

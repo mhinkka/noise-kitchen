@@ -9,8 +9,8 @@ Why some things are the way they are is in [docs/decisions.md](docs/decisions.md
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
 [docs/daw-plan.md](docs/daw-plan.md). The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
-[docs/midi-plan.md](docs/midi-plan.md); its phases 1 to 3 are built: `Patch.gm`, the General MIDI program an
-instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, and opening files (see below).
+[docs/midi-plan.md](docs/midi-plan.md); its phases 1 to 4 are built: `Patch.gm`, the General MIDI program an
+instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), and the drum kit KIT (decision 24).
 
 ## Commands
 
@@ -18,7 +18,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
-| `npm test` | Vitest, about 1280 tests, a few seconds |
+| `npm test` | Vitest, about 1300 tests, a few seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -120,7 +120,7 @@ with `tests/midiBytes.ts`. See decision 23.
 Lists of instruments and songs to choose from are made by `Choices` (`ui/choices.ts`), their categories by `CategoryRules`
 and `CategoryStore`, and the stars of both palettes by `ShortlistStore`. See decision 18 for where a song ends.
 
-**Recording:** every module that plays notes (`NoteModule`) tells its host of the notes played live
+**Recording:** every module that plays notes (`NoteModule` and KIT, through `LiveNotes`) tells its host of the notes played live
 (`AudioHost.notePlayed`). `engine.recorder` (`audio/noteRecorder.ts`) turns those of the armed track into notes with
 their place in the song, and `ui/useRecording.ts` writes them in by the rules of `core/recording.ts`. To play a track's
 instrument from outside its modules use `TrackPlayer`, with the source `live` (recorded) or `preview` (not). See

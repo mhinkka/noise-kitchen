@@ -6,11 +6,11 @@ import { instrumentChoices, type InstrumentChoice } from '../../src/ui/presetMen
 const builtin = instrumentChoices(() => {});
 
 describe('MidiInstruments', () => {
-  it('offers something that plays notes for every program but the drums', () => {
+  it('offers something that plays notes for every program and the drums', () => {
     const all = new MidiInstruments(builtin);
     for (let gm = 1; gm <= 128; gm++) expect(all.get(all.nearest(gm))?.gm, `program ${gm}`).toBeDefined();
     expect(all.get(all.nearest(74))?.name).toBe('Flute');
-    expect(all.nearest('drums')).toBe('');
+    expect(all.nearest('drums')).toBe('GM drum kit');
   });
 
   it('prefers the user\'s own instrument for a program, and leaves out those that play no notes', () => {

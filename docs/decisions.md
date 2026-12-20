@@ -309,7 +309,6 @@ in `remarks`, in words for the user.
 - A broken file gives what could be read before the damage, and says so. Only a file without any notes is refused.
 - The tempo is the one that lasts for most of the music, not the first: many files begin with a tempo that lasts one beat.
 - Tracks are turned down together until their loudest moment fits (`headroom`). MIDI files set every channel near full volume.
-- A part without an instrument that can play it keeps its notes, on a track that is switched off.
 
 **Why.** The rules can be tested without a browser, on files the tests write themselves (`tests/midiBytes.ts`). Files found on the
 web are somebody's arrangement, so none is in the repository.
@@ -317,3 +316,24 @@ web are somebody's arrangement, so none is in the repository.
 **Don't.**
 - Trust a length in a file: every read is checked against the end of the data.
 - Add a message to `remarks` for what nobody would hear missing, such as reverb sends.
+
+## 24. The drum kit is one processor, and its notes reach it as voltages
+
+**Decision.** KIT is a single `DspModule` with one self-contained class, `KitDsp`. A table (`drums`) says for each note from 35
+to 81 which parts its sound is made of, and one voice knows how to play them all. A note travels on one of eight input
+channels, as a voltage that jumps from 0 to the note number plus half its velocity, for a millisecond. The trigger jacks are
+read from the same inputs.
+
+**Why.** 47 modules would cost the sound thread far more: sixteen drums at once take about 2% of it here. Messages to a processor arrive some
+blocks late and at no exact time, and when a song is rendered to a file they may not arrive in time at all. A voltage is
+scheduled like any other and lands on its sample.
+
+**Consequences.**
+- `level` in the table was set by measuring: each drum's peak at full velocity is the one meant for it. Measure again after
+  changing a recipe. The tests only check that the peaks are within bounds.
+- KIT cannot extend `NoteModule`, which has its voices in Web Audio. What both need for recording is in `LiveNotes`.
+- Kick, snare, hats and the rest leave the mix while their own jack is patched, so that nothing is heard twice.
+
+**Don't.**
+- Send notes with `postMessage`. Only the lights of the pads come that way, from the processor.
+- Make KIT end a drum when its key is let go. Drums ring out; the end of a note matters only to a recording.

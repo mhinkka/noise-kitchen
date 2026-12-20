@@ -3,8 +3,45 @@ import { build } from '../presetKit';
 import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
+/** A row of drums for the tour's sequencers: a step for each MIDI note, or 0 for a rest, on the 0–10 V range above note 36. A rest is a note above the last drum. */
+const drumRow = (row: string, notes: readonly number[]) => Object.fromEntries(notes.map((n, i) => [row + i, ((n || 84) - 36) / 120]));
+/** Cells of TRIGS lit at these steps and at no others. */
+const cells = (rows: readonly (readonly number[])[]) =>
+  Object.fromEntries(rows.flatMap((on, r) => Array.from({ length: 16 }, (_, s) => [`c${r}_${s}`, on.includes(s) ? 1 : 0])));
+
 /** The built-in instruments in the category Drums & percussion. */
 export const DRUMS: Preset[] = [
+  {
+    name: 'GM drum kit', category: 'Drums & percussion', gm: 'drums',
+    desc: 'A whole drum kit: KIT plays a drum of its own for each note, in General MIDI\'s order. This is what plays the drums of a MIDI file.\n\n' +
+      'The low keys are the kit itself: bass drums, snares, hi-hats, toms and cymbals. Further up are bongos, congas, timbales and other hand percussion.\n\n' +
+      '**Play:** press the pads, or the keys **A** to **\\\'**. **Z** and **X** move on to other drums.\n\n' +
+      '**Try:**\n- Put it on a track, and record yourself or write a beat in the piano roll.\n- Turn **Tune** and **Decay** for a tighter or a bigger kit.',
+    patch: build([['kit', 'kit'], OUT, SCOPE], 'kit.l>out.l kit.r>out.r kit.l>scope.ch1 kit.r>scope.ch2'),
+  },
+  {
+    name: 'Drum kit tour', category: 'Drums & percussion',
+    desc: 'Shows what KIT can do: a steady beat, and over it four sections of two bars, each with other drums.\n\n' +
+      '- **1 KICK AND SNARE**: ghost notes and hand claps\n- **2 HI-HATS**: each closed hat cuts off the open one before it\n- **3 TOMS AND CYMBALS**: a fill around the kit\n- **4 HAND PERCUSSION**: congas, bongos, cowbell, claves and maracas\n\n' +
+      'TRIGS plays the beat into the trigger jacks. The sections come through **Gate** and **V/Oct**, where each voltage is a drum: SEQ-SW picks one of four sequencer rows every two bars. Another row goes to **Vel** for the accents.\n\n' +
+      'Kick, snare and hi-hats have jacks of their own, so COMP, PLATE and CHORUS each treat one of them. The other drums stay in the stereo mix.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Try:**\n- Click cells on TRIGS to change the beat.\n- Turn **Tune**, **Decay** and **Tone** on KIT.\n- Click a step of SEQ-SW to jump to its section.',
+    patch: build(
+      [['clock', 'clock', { bpm: 104 }],
+        ['beat', 'trigs', cells([[0, 8, 10], [4, 12], [0, 4, 8, 12], []])],
+        ['rows', 'seq3', { run: 1, range: 0, ...drumRow('a', [0, 0, 36, 38, 39, 0, 36, 38]), ...drumRow('b', [0, 42, 46, 44, 0, 42, 46, 44]), ...drumRow('c', [0, 50, 48, 47, 49, 45, 43, 41]) }],
+        ['more', 'seq3', { run: 1, range: 0, ...drumRow('a', [0, 63, 64, 60, 61, 56, 75, 70]), ...Object.fromEntries([9, 5, 7, 5.5, 8.5, 5, 7, 6].map((v, i) => ['b' + i, v / 10])) }],
+        ['pick', 'seqsw'], ['kit', 'kit', { drum: 36 }],
+        ['comp', 'comp', { thresh: -20, ratio: 4, att: 0.01, rel: 0.12, makeup: 3 }], ['plate', 'plate', { dry: 1, wet: 0.3, size: 0.45, decay: 0.45 }],
+        ['chorus', 'chorus', { rate: 0.25, depth: 0.6 }], OUT, SCOPE],
+      `clock.x4>beat.clk clock.x4>rows.clk clock.x4>more.clk clock.d8>pick.clk
+       clock.reset>beat.rst clock.reset>rows.reset clock.reset>more.reset clock.reset>pick.reset
+       beat.o1>kit.kick beat.o2>kit.snare beat.o3>kit.closed beat.o4>kit.open
+       rows.cv1>pick.i1 rows.cv2>pick.i2 rows.cv3>pick.i3 more.cv1>pick.i4 pick.out>kit.voct rows.trig>kit.gate more.cv2>kit.vel
+       kit.l>out.l kit.r>out.r kit.kicko>comp.l comp.outl>out.l comp.outl>out.r kit.snareo>plate.l plate.l>out.l plate.r>out.r
+       kit.hatso>chorus.l chorus.outl>out.l chorus.outr>out.r pick.out>scope.ch1 kit.perco>scope.ch2`),
+  },
   {
     name: 'Drum grid beat', category: 'Drums & percussion',
     desc: 'The easiest way to make a beat. TRIGS is a drum machine grid: each row plays one drum, each column is a sixteenth note.\n\n' +

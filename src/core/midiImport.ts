@@ -181,9 +181,9 @@ const MAX_VOICES = 8;
 /** About how many voices an ordinary computer can play at once; see "The processor" in docs/midi-plan.md. */
 export const MAX_LIVE_VOICES = 32;
 
-/** The most notes that sound at once, where a part counts no more than an instrument can play. */
+/** The most notes that sound at once, where a part counts no more than an instrument can play, and the drums, which take little, not at all. */
 export function voicesAtOnce(parts: readonly MidiPart[]): number {
-  const steps = parts.flatMap((p, part) => p.notes.flatMap(n => [{ at: n.start, part, by: 1 }, { at: n.start + n.length, part, by: -1 }]))
+  const steps = parts.flatMap((p, part) => (p.gm === 'drums' ? [] : p.notes).flatMap(n => [{ at: n.start, part, by: 1 }, { at: n.start + n.length, part, by: -1 }]))
     .sort((a, b) => a.at - b.at || a.by - b.by);
   const held = parts.map(() => 0);
   let now = 0, most = 0;
@@ -196,15 +196,15 @@ export function voicesAtOnce(parts: readonly MidiPart[]): number {
   return most;
 }
 
-/** A part with the instrument that plays it. off: its track starts switched off. */
-export interface PlayedPart { part: MidiPart; instrument: Patch; off?: boolean }
+/** A part with the instrument that plays it. */
+export interface PlayedPart { part: MidiPart; instrument: Patch }
 
 /** Tracks for some parts, coloured in turn from a place in the colours. */
 function tracksOf(played: readonly PlayedPart[], beatsPerBar: number, firstColor: number): Track[] {
-  const down = headroom(played.filter(p => !p.off).map(p => p.part));
-  return played.map(({ part, instrument, off }, i) => ({
+  const down = headroom(played.map(p => p.part));
+  return played.map(({ part, instrument }, i) => ({
     id: uid('track'), name: part.name, color: CABLE_COLORS[(firstColor + i) % CABLE_COLORS.length], instrument: freshIds(instrument),
-    clips: clipsOf(part.notes, beatsPerBar), vol: Math.round(part.vol * down * 100) / 100, pan: Math.round(part.pan * 100) / 100, ...(off ? { off } : {}),
+    clips: clipsOf(part.notes, beatsPerBar), vol: Math.round(part.vol * down * 100) / 100, pan: Math.round(part.pan * 100) / 100,
   }));
 }
 

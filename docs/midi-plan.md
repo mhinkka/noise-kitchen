@@ -1,7 +1,7 @@
 # Plan: opening MIDI files, with General MIDI instruments
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must
-not be "simplified". Status: **phases 1 to 3 are built**; the rest is not. The user has agreed to all the decisions.
+not be "simplified". Status: **phases 1 to 4 are built**; the rest is not. The user has agreed to all the decisions.
 
 ## What the user asked for
 
@@ -381,10 +381,10 @@ Each ends with `npm run check`, a look and a listen in the browser, the README, 
 3. **Opening files** (*built*, see decision 23)**.** The reader (`core/midiFile.ts`) and the mapping (`core/midiImport.ts`), both pure; the dialog
    (`ui/midiImport/`). Until phase 5 a program without an instrument gets the nearest one in its family, and it says so.
    Test with files built in the tests, plus broken ones: cut short, with wrong lengths, and empty.
-4. **KIT**, and two instruments with it: *GM drum kit*, which is played from a track, and a showcase (*Drum kit tour*),
+4. **KIT** (*built*, see decision 24), and two instruments with it: *GM drum kit*, which is played from a track, and a showcase (*Drum kit tour*),
    which plays by itself: a groove whose sections bring out the kick and snare, the hi-hats with their choke, the toms and
    cymbals, and the hand percussion, with the kit's separate outputs treated differently. It explains the kit in its
-   description. Only *GM drum kit* is marked `'drums'`. Until then channel 10 comes in on a track that is switched off, with a note saying why, unless an instrument is chosen for it.
+   description. Only *GM drum kit* is marked `'drums'`.
 5. **The 105 instruments**, in four batches that can each be listened to: keys, mallets and organs (2–24) · guitars,
    basses, strings and voices (25–56) · winds and leads (57–88) · pads, effects and the rest (89–128). One file for each
    batch in `src/presets/gm/`. Match their levels at the end.

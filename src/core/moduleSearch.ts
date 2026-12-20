@@ -21,7 +21,7 @@ const TAGS: Partial<Record<ModType, string>> = {
   newrow: 'line break wrap layout arrange space',
   delay: 'echo', ddl: 'echo', looper: 'loop record', grain: 'texture cloud freeze',
   scope: 'oscilloscope display waveform', mix: 'volume sum', mix8: 'volume stereo pan', vca: 'volume loudness',
-  kick: 'bass drum', hat: 'hihat cymbal', chorus: 'flanger phaser', fold: 'distortion bitcrusher',
+  kick: 'bass drum', kit: 'drum machine percussion gm cymbal tom', hat: 'hihat cymbal', chorus: 'flanger phaser', fold: 'distortion bitcrusher',
 };
 
 /** The searchable text of one module type. */

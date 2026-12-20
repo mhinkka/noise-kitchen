@@ -37,11 +37,11 @@ export function notesStarting(clips: readonly Clip[], from: number, to: number):
 /** The jacks of TRACK IN that carry the track's notes; its others are for timing. */
 const NOTE_JACKS: readonly string[] = ['voct', 'gate', 'vel', 'pv', 'pg', 'pvel'];
 /** Modules a track plays when no TRACK IN takes its notes. */
-const KEYBOARDS: readonly ModType[] = ['keys', 'midicv'];
+const KEYBOARDS: readonly ModType[] = ['keys', 'midicv', 'kit'];
 
 /**
  * The ids of the modules that play a track's notes: every TRACK IN with a note jack patched, or if there
- * is none, every KEYS and MIDI-CV. A TRACK IN used only for its Clock or Run leaves the notes to the keyboards.
+ * is none, every KEYS, MIDI-CV and KIT. A TRACK IN used only for its Clock or Run leaves the notes to the keyboards.
  * modules, cables: the instrument as the engine plays it, with sub-patches opened up (see enginePatch).
  */
 export function noteTargets({ modules, cables }: Patch): string[] {

@@ -6,6 +6,11 @@ import { useLatest } from './hooks';
 /** Computer keys → semitones above the keyboard's base C. */
 export const KEYMAP: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17 };
 
+/** The computer key that plays a number of semitones above the base, as a letter, or undefined for none. */
+export function keyLabel(semitones: number): string | undefined {
+  return Object.keys(KEYMAP).find(k => KEYMAP[k] === semitones)?.toUpperCase();
+}
+
 /** Calls on and off with the MIDI notes of the computer keys pressed and released; base is the note of A. */
 export function useComputerKeys(base: number, on: (n: number) => void, off: (n: number) => void, shiftOctave: (d: number) => void) {
   const latestRef = useLatest({ base, on, off, shiftOctave });

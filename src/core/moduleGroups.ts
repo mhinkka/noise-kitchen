@@ -19,7 +19,7 @@ export const MODULE_GROUPS: ModuleGroup[] = [
   { id: 'play', label: 'Play and control', hue: 38, sat: 85, light: 56, types: ['keys', 'midicv', 'trackin', 'input', 'scenes'] },
   { id: 'time', label: 'Timing and sequencing', hue: 172, sat: 60, light: 48, types: ['clock', 'div', 'euclid', 'seq', 'seq3', 'turing', 'trigs'] },
   { id: 'source', label: 'Sound sources', hue: 2, sat: 78, light: 58, types: ['vco', 'macro', 'sampler', 'noise'] },
-  { id: 'drums', label: 'Drums', hue: 328, sat: 72, light: 62, types: ['kick', 'snare', 'hat'] },
+  { id: 'drums', label: 'Drums', hue: 328, sat: 72, light: 62, types: ['kick', 'snare', 'hat', 'kit'] },
   { id: 'mod', label: 'Modulation', hue: 272, sat: 68, light: 66, types: ['lfo', 'func', 'adsr', 'follow', 'sh', 'slew'] },
   { id: 'util', label: 'Utilities', hue: 220, sat: 18, light: 62, types: ['quant', 'atten', 'mult', 'switch', 'seqsw', 'logic', 'coin', 'script'] },
   { id: 'filter', label: 'Filters and shaping', hue: 212, sat: 85, light: 60, types: ['vcf', 'svf', 'fold', 'ring', 'vca'] },

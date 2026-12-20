@@ -123,6 +123,7 @@ describe('noteTargets', () => {
     expect(noteTargets(rack('keys.voct>vco.voct'))).toEqual(['keys', 'midi']);
     expect(noteTargets(rack('trk.clk>tur.clk'))).toEqual(['keys', 'midi']);
   });
+  it('counts KIT among the keyboards', () => expect(noteTargets(build([['kit', 'kit'], ['out', 'audio']], 'kit.l>out.l'))).toEqual(['kit']));
   it('is only TRACK IN once a note jack is patched', () => {
     for (const c of ['trk.voct>vco.voct', 'trk.gate>env.gate', 'trk.pv>vco.voct']) expect(noteTargets(rack(c))).toEqual(['trk']);
   });
