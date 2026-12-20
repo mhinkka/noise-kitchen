@@ -1,5 +1,6 @@
 // The toolbar's two dropdowns, both built on DropMenu: the Instrument menu (quick actions, then the
 // instruments saved in this browser, and the presets by module and by category) and the Add module menu.
+import { useMemo } from 'react';
 import { groupColor, groupTypes, MODULE_GROUPS, SUB_GROUP } from '../core/moduleGroups';
 import { searchModules } from '../core/moduleSearch';
 import { moduleCount } from '../core/subLibraryFile';
@@ -9,7 +10,7 @@ import { categoryOrder, sameCategory } from '../core/categories';
 import { PRESETS, type Category, type Preset } from '../presets';
 import { allCategories } from './categoryStore';
 import { moduleTip } from './moduleTip';
-import { DropMenu, type MenuEntry, type MenuItem, type MenuSearch, type MenuStar } from './dropMenu';
+import { DropMenu, type MenuEntry, type MenuItem, type MenuSearch, type MenuStar, type TipSource } from './dropMenu';
 import { readLibrary, type Saved } from './library';
 import { moduleSummary } from '../core/instrumentInfo';
 import { readInstalled } from './subLibraries';
@@ -56,11 +57,22 @@ const modLabel = (t: ModType) => { const d = getDef(t); return <><b className="p
 export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
 
 /**
+ * An instrument's tooltip: its name, its description (Markdown) if any, and the modules it uses. On a
+ * touch screen a long press opens it. desc: an example instrument's description, kept beside it; any
+ * other instrument carries its own in the rack.
+ */
+export function instrumentTip(name: string, patch: Patch, desc?: string): TipSource {
+  return { title: desc ?? patch.desc, tipTitle: name, modules: moduleSummary(patch), holdTip: true, markdown: true };
+}
+
+/**
  * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
  * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
  */
-export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
-  name: string; onLoad(p: Patch, name: string, info?: { desc?: string; category?: Category }): void;
+export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
+  /** The rack's instrument, whose name, description and modules the menu button's tooltip shows. */
+  name: string; patch: Patch;
+  onLoad(p: Patch, name: string, info?: { desc?: string; category?: Category }): void;
   onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
 }) {
   /**
@@ -69,10 +81,12 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
    * example instrument's description and category, kept beside it; your own carry theirs in the rack.
    * prefix keeps the keys of your own apart from example instruments of the same name.
    */
-  const inst = (n: string, patch: Patch, info?: { desc: string; category: Category }, prefix = ''): MenuItem => ({
-    key: prefix + n, label: n, title: info?.desc ?? patch.desc, modules: moduleSummary(patch), tipTitle: n, holdTip: true, markdown: true, cur: n === name,
-    onSelect: () => onLoad(patch, n, info),
+  const inst = (n: string, p: Patch, info?: { desc: string; category: Category }, prefix = ''): MenuItem => ({
+    key: prefix + n, label: n, ...instrumentTip(n, p, info?.desc), cur: n === name,
+    onSelect: () => onLoad(p, n, info),
   });
+  // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
+  const ownTip = useMemo(() => instrumentTip(name, patch), [name, patch]);
   const preset = (p: Preset) => inst(p.name, p.patch, p);
   const mine = (s: Saved) => inst(s.name, s.patch, undefined, 'my:');
   /** Example instruments, then (under their own heading) yours, each list by name; either may be empty. */
@@ -135,7 +149,7 @@ export function InstrumentMenu({ name, onLoad, onAction, inRack }: {
     ];
   };
   return (
-    <DropMenu label="Instrument" buttonClass="inst" title="Load a preset or saved instrument, or open Instrument properties to name, save, share or export this one"
+    <DropMenu label="Instrument" buttonClass="inst" buttonTip={ownTip}
       button={<span className="inst-name">{name}</span>} entries={entries} />
   );
 }

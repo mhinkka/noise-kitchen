@@ -99,19 +99,29 @@ const NARROW = '(max-width: 700px)';
 /** Height of one menu entry, in pixels, for estimating a flyout's height before it is drawn. */
 const ROW = 34;
 
+/** What a tooltip shows, and how it opens: the tooltip fields of a menu entry. */
+export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'modules' | 'holdTip' | 'markdown'>;
+
 /**
- * The page tooltip's attributes for a menu entry (see Tooltip), placed beside the menu so it hides no
- * entries: to the right, or to the left for an entry whose sub-menu opens on the right.
+ * The page tooltip's attributes for tip (see Tooltip), or none when it has nothing to show. side places
+ * it beside its control, as for menu entries; without it, the tooltip goes below or above.
  */
-const tipOf = (e: MenuItem | MenuSub) => {
-  const mods = e.kind !== 'sub' && e.modules?.length ? e.modules : null;
-  return e.title || mods ? {
-    'data-tip': e.title ?? '', 'data-tip-title': e.tipTitle, 'data-tip-side': e.kind === 'sub' ? 'left' : 'right',
+export function tipAttrs(tip: TipSource, side?: 'left' | 'right') {
+  const mods = tip.modules?.length ? tip.modules : null;
+  return tip.title || mods ? {
+    'data-tip': tip.title ?? '', 'data-tip-title': tip.tipTitle, 'data-tip-side': side,
     ...(mods ? { [TIP_MODULES]: tipModules(mods) } : {}),
-    ...(e.kind !== 'sub' && e.holdTip ? { [TIP_HOLD]: '' } : {}),
-    ...(e.kind !== 'sub' && e.markdown ? { [TIP_MARKDOWN]: '' } : {}),
+    ...(tip.holdTip ? { [TIP_HOLD]: '' } : {}),
+    ...(tip.markdown ? { [TIP_MARKDOWN]: '' } : {}),
   } : {};
-};
+}
+
+/**
+ * A menu entry's tooltip, placed beside the menu so it hides no entries: to the right, or to the left
+ * for an entry whose sub-menu opens on the right.
+ */
+const tipOf = (e: MenuItem | MenuSub) =>
+  tipAttrs(e.kind === 'sub' ? { title: e.title, tipTitle: e.tipTitle } : e, e.kind === 'sub' ? 'left' : 'right');
 
 /** Places a flyout of n entries beside the entry at rect: to its right (or left if there is no room), kept on screen. */
 function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
@@ -142,8 +152,11 @@ const ROOT = '';
  * between entries. With search, a box at the top filters the menu, and a sub-menu with its own search
  * has one at its top too; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, title, label, entries, search }: {
-  button: React.ReactNode; buttonClass?: string; title?: string; label: string; entries(): MenuEntry[]; search?: MenuSearch;
+export function DropMenu({ button, buttonClass, title, buttonTip, label, entries, search }: {
+  button: React.ReactNode; buttonClass?: string; title?: string;
+  /** The page tooltip of the button, in place of title, such as the instrument's own. Hidden while the menu is open. */
+  buttonTip?: TipSource;
+  label: string; entries(): MenuEntry[]; search?: MenuSearch;
 }) {
   const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
   const [searches, setSearches] = useState<Searches>({});
@@ -275,7 +288,7 @@ export function DropMenu({ button, buttonClass, title, label, entries, search }:
 
   return (
     <div className="pmenu" ref={root}>
-      <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} title={title}
+      <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} {...(buttonTip ? (open ? {} : tipAttrs(buttonTip)) : { title })}
         onClick={() => (open ? close() : (setList(entries()), setPath([])))}>
         {button}<span className="pm-caret">▾</span>
       </button>

@@ -885,7 +885,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
             <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
           </span>
-          <InstrumentMenu name={name} onLoad={load} onAction={menuAction} inRack={rackCounts} />
+          <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
           <AddModuleMenu onLibraries={() => setSubLibsOpen(true)} onAdd={t => change(p => ({ ...p, modules: [...p.modules, makeModule(t)] }))} inRack={rackCounts}
             onAddSub={m => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); flash(`Added the sub-patch “${m.sub?.name}”.`); }} />
           <span className="tspacer" />
