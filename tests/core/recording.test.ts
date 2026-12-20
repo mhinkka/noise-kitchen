@@ -47,5 +47,11 @@ describe('recordNote', () => {
     expect(record(withClips(makeClip(4, 4)), note(1), note(5), note(9))).toEqual([[4, 4, [1]], [0, 4, [1]], [8, 4, [1]]]);
   });
 
+  it('goes into the clip asked for, also under another, and else where it would', () => {
+    const a = makeClip(0, 4), b = makeClip(0, 4), s = withClips(a, b);
+    const at = (into?: string) => recordNote(s, id, note(1), [], 'x', into).tracks[0].clips.map(c => c.notes.length);
+    expect([at(a.id), at(b.id), at(), at('gone')]).toEqual([[1, 0], [0, 1], [0, 1], [0, 1]]);
+  });
+
   it('does nothing without its track', () => expect(recordNote(base, 'gone', note(0), [], 'x')).toBe(base));
 });

@@ -237,3 +237,19 @@ then catches, so it has to come before it.
 **Don't.**
 - Keep the master volume in the settings: an export would then not sound like what was heard.
 - Put a level meter's node in the path of the sound. `LevelTap` listens beside it, and is made only when a meter reads it.
+
+## 19. The piano roll plays a passage on the song's own transport
+
+**Decision.** The piano roll's play and record buttons run a `Passage` (`core/passage.ts`) on the one `Transport`
+(`playPassage`): some beats, once, without the song's loop, and then the playhead goes back to where the song stood.
+With *Other tracks* off, their notes and sequencers are left out, and their channel strips are silent too
+(`trackLevels(song, only)`). A recording gets the same beats as its bounds (`NoteRecorder.start(bounds)`).
+
+**Why.** A second transport would play the same modules as the first, and each would end the other's notes. Leaving out
+the notes alone would not silence a sequencer that keeps its own tempo, and silencing the strips alone would let the
+tails of notes nobody heard come through when the passage ends.
+
+**Don't.**
+- Leave the beat to stop at behind when a passage ends: the toolbar's Play would take it for the end of the song.
+- Start a passage sooner than the release of what played before it: that release would end its first notes.
+- Move a note quantized to the end of the passage back inside: it was meant for the beat after it.

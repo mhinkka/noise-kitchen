@@ -132,6 +132,33 @@ describe('NoteRecorder', () => {
     expect(out.map(r => r.take)).toEqual([1, 2]);
   });
 
+  it('records only the beats of a passage, and ends with it', () => {
+    const part = { from: 4, to: 6 };
+    transport.playPassage(part);
+    recorder.start(part);
+    press(60, 0.02, 0.5);
+    press(62, 1.05, 1.3);
+    run(1.8);
+    recorder.played(`${track}|keys`, 64, 0.5, 1.85); // still held at the end
+    run(3);
+    expect(notes()).toEqual(['60@4.00+0.45', '62@5.00+0.25', '64@5.80+0.20']);
+    expect([recorder.state().recording, transport.position()]).toEqual([false, 0]);
+    press(65, 3.1, 3.5);
+    expect(notes()).toHaveLength(3);
+  });
+
+  it('keeps the grid inside the passage: early notes go to its start, and those meant for after it are left out', () => {
+    load(song({ loop: { start: 0, end: 6 } }));
+    recorder.setGrid(1);
+    const part = { from: 4.5, to: 6 };
+    transport.playPassage(part);
+    recorder.start(part);
+    press(60, 0.1, 0.3); // beat 4.55
+    press(62, 1.45, 1.5); // beat 5.9, whose nearest line is 6
+    run(3);
+    expect(notes()).toEqual(['60@5.00+0.20']);
+  });
+
   it('does not start without an armed track', () => {
     recorder.arm(null);
     recorder.start();

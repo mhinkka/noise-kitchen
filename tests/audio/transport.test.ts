@@ -158,6 +158,58 @@ describe('Transport', () => {
     expect(transport.position()).toBe(0);
   });
 
+  describe('playing a passage', () => {
+    it('plays it once, whatever the song loops, and puts the playhead back', () => {
+      load(song([note(60, 0, 1), note(62, 2, 5), note(64, 4, 1)], { loop: { start: 0, end: 3 } }));
+      transport.seek(1);
+      transport.playPassage({ from: 2, to: 4 });
+      expect([transport.position(), transport.loop]).toEqual([2, undefined]);
+      run(4);
+      expect(log.slice(1, 3)).toEqual(['+62@0.050 track', '-62@2.050']);
+      expect(log.filter(l => l[0] === '+')).toHaveLength(1);
+      expect([transport.playing, transport.passage, transport.position(), transport.atEnd]).toEqual([false, undefined, 1, false]);
+      expect(transport.loop).toMatchObject({ start: 0, end: 3 });
+    });
+
+    it('leaves the song to play on as ever, to its own end', () => {
+      load(song([note(60, 7, 1)]));
+      transport.playPassage({ from: 0, to: 1 });
+      run(2);
+      transport.play();
+      run(11);
+      expect(log).toContain('+60@9.050 track');
+      expect([transport.playing, transport.position(), transport.atEnd]).toEqual([false, 8, true]);
+    });
+
+    it('takes over from the song, after its notes have ended, and is ended by moving the playhead', () => {
+      load(song([note(60, 0, 4)]));
+      transport.play();
+      run(1);
+      const beat = transport.position();
+      log = [];
+      transport.playPassage({ from: 0, to: 4 });
+      run(1.5);
+      const [off, on] = log.map(l => +l.split('@')[1].split(' ')[0]);
+      expect(on).toBeGreaterThanOrEqual(off);
+      transport.stop();
+      expect(transport.position()).toBe(beat);
+      transport.playPassage({ from: 0, to: 4 });
+      transport.seek(6);
+      expect([transport.playing, transport.position()]).toEqual([false, 6]);
+    });
+
+    it('can leave out the other tracks, also while it plays', () => {
+      const s = song([note(60, 0, 0.5), note(62, 2, 0.5)]);
+      load(s);
+      transport.playPassage({ from: 0, to: 4, only: 'another' });
+      run(1);
+      expect(log.filter(l => l[0] === '+')).toEqual([]);
+      transport.limitPassage();
+      run(3);
+      expect(log.filter(l => l[0] === '+')).toEqual(['+62@2.050 track']);
+    });
+  });
+
   it('keeps its place over a restart of the audio, whose clock starts again from zero', () => {
     load(song([note(60, 4, 1)]));
     transport.play();
@@ -218,6 +270,16 @@ describe('sequencers in a song', () => {
     expect(rises('seq', 'gate')).toEqual([1.05, 1.3, 1.55, 1.8, 2.05]);
     transport.stop();
     run(1);
+    expect(rises('seq', 'gate')).toEqual([]);
+  });
+
+  it('step in a passage of their own track, and wait in one of another', () => {
+    const { run, rises, transport, s } = playing(seq8(1));
+    transport.playPassage({ from: 0, to: 1, only: s.tracks[0].id });
+    run(1.5);
+    expect(rises('seq', 'gate')).toEqual([0.05, 0.3, 0.55, 0.8]);
+    transport.playPassage({ from: 0, to: 1, only: 'another' });
+    run(0.5);
     expect(rises('seq', 'gate')).toEqual([]);
   });
 

@@ -48,6 +48,8 @@ export interface Settings {
   /** The piano roll's zoom, likewise, and what its notes snap to. */
   rollZoom: number;
   rollSnap: Snap;
+  /** Whether the other tracks are heard when the piano roll plays its clip. */
+  rollOthers: boolean;
   /** The grid the starts of recorded notes are moved to; 'off' keeps them as played. */
   recordSnap: Snap;
   /** Whether a recording is counted in for a bar and clicked along with. */
@@ -83,7 +85,7 @@ const KEY = 'modsynth.settings.v1';
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', recordSnap: 'off', metronome: true };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollOthers: true, recordSnap: 'off', metronome: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -101,7 +103,7 @@ function load(): Settings {
     if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.rollOthers = !!s.rollOthers; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }

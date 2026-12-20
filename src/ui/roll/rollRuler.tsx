@@ -1,0 +1,39 @@
+// The bar numbers over the piano roll. Dragging along them chooses the bars and beats to play and record.
+import { rangeBetween, type BeatRange } from '../../core/passage';
+import type { Clip } from '../../core/song';
+import { pressDrag } from '../tracks/pressDrag';
+import type { RollView } from './useNotes';
+
+/** The ruler. numbers: the bars to number, counted from 0; left: where a beat of the clip is, in pixels. */
+export function RollRuler({ clip, view, grid, numbers, beatsPerBar, zoom, left, range, onChoose }: {
+  clip: Clip; view: RollView; grid: number; numbers: readonly number[]; beatsPerBar: number; zoom: number;
+  left(beat: number): number; range?: BeatRange; onChoose(range?: BeatRange): void;
+}) {
+  const { beatAt, scroller, inset } = view;
+  /** Draws a range, or moves the end of the one there. A click chooses the whole clip again. */
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const edge = (e.target as HTMLElement).dataset.edge, was = range;
+    const fixed = was && edge ? (edge === 'start' ? was.to : was.from) : beatAt(e.clientX);
+    pressDrag(e, {
+      scroller, inset,
+      click: () => { if (!edge) onChoose(undefined); },
+      move: p => {
+        const at = beatAt(p.clientX);
+        // An end that is dragged snaps to the line nearest it, so that a range can be made smaller from either side
+        const to = edge && grid && !p.altKey ? Math.round((clip.start + at) / grid) * grid - clip.start : at;
+        onChoose(rangeBetween(clip, fixed, to, p.altKey ? 0 : grid) ?? was);
+      },
+      cancel: () => onChoose(was),
+    });
+  };
+  return (
+    <div className="roll-ruler">
+      <div className="roll-corner" />
+      <div className="roll-bars" onPointerDown={down} title={range ? 'These bars and beats are played and recorded. Drag to choose others, or click for the whole clip.' : 'Drag to choose the bars and beats to play and record'}>
+        {range && <div className="roll-range" style={{ left: left(range.from), width: (range.to - range.from) * zoom }}><i data-edge="start" /><i data-edge="end" /></div>}
+        {numbers.map(n => <span key={n} style={{ left: left(n * beatsPerBar - clip.start) }}>{n + 1}</span>)}
+      </div>
+    </div>
+  );
+}

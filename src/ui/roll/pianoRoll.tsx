@@ -5,6 +5,7 @@ import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
 import { isBlackKey, isPlayed, MAX_PITCH, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
 import { noteName } from '../../core/params';
+import { rangeOfNotes } from '../../core/passage';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { barStep, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
@@ -13,6 +14,10 @@ import { ModuleMenu } from '../moduleMenu';
 import { setSettings, useSettings } from '../settings';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
+import type { Recording } from '../useRecording';
+import { PassageBar } from './passageBar';
+import { RollRuler } from './rollRuler';
+import { usePassage } from './usePassage';
 import { pitchOfRow, useNotes, type RollView } from './useNotes';
 
 /** The width of the keys, and the height of a row for a mouse and for fingers, in pixels. */
@@ -36,8 +41,10 @@ const Keys = memo(function Keys({ onDown }: { onDown(e: React.PointerEvent): voi
   );
 });
 
-/** The notes of a clip, for editing. edits: the song's; onClose: shows the instrument again. */
-export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: Engine; song: Song; clipId: string; edits: SongEdits; onClose(): void }) {
+/** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows the instrument again. */
+export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
+  engine: Engine; song: Song; clipId: string; edits: SongEdits; recording: Recording; onClose(): void;
+}) {
   const { transport } = engine;
   const { rollZoom: zoom, rollSnap: snap } = useSettings();
   const { beatsPerBar } = song, grid = gridOf(snap, beatsPerBar);
@@ -79,6 +86,16 @@ export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: En
   };
   const notes = useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu: (x, y) => setMenu({ x, y }), onClose });
   const { selected } = notes;
+  const passage = usePassage(engine, clip, trackId, recording), { range: chosen } = passage;
+  const length = chosen ? +(chosen.to - chosen.from).toFixed(2) : 0;
+  /** Chooses the beats of the selected notes to play and record, or the whole clip without any. */
+  const chooseNotes = () => passage.choose(rangeOfNotes(clip, selected, grid));
+  const key = (e: React.KeyboardEvent) => {
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest('input,select,textarea,button,[role=menu]');
+    if (plain && e.shiftKey && e.code === 'Space') { if (!e.repeat) passage.play(); return true; }
+    if (plain && !e.shiftKey && e.key.toLowerCase() === 'r') { chooseNotes(); return true; }
+    return notes.key(e);
+  };
 
   // Opens around its notes, or around middle C, at the start of the clip
   const opened = useRef(false);
@@ -125,16 +142,18 @@ export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: En
   const pick = (act: string) => {
     if (act === 'dup') notes.duplicate();
     else if (act === 'quantize') notes.quantize();
+    else if (act === 'range') chooseNotes();
     else if (act === 'all') notes.selectAll();
     else if (act === 'remove') notes.remove();
   };
 
   return (
     <section className="roll" aria-label="Piano roll" style={{ '--trk': track.color, '--row': `${row}px`, '--keys': `${KEYS}px` } as React.CSSProperties}
-      onKeyDown={e => { if (notes.key(e)) { e.preventDefault(); e.stopPropagation(); } }}>
+      onKeyDown={e => { if (key(e)) { e.preventDefault(); e.stopPropagation(); } }}>
       <div className="tools viewbar" role="toolbar" aria-label="Piano roll">
         <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button>
         <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span>
+        <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, beatsPerBar)}`} />
         <span className="roll-says" role="status">{says}</span>
         <span className="tspacer" />
         <label className="roll-vel" title="Velocity: how hard the selected notes are played">Velocity
@@ -155,10 +174,8 @@ export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: En
       <div className="roll-scroll" ref={scroller} tabIndex={0} role="group"
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
         <div className="roll-body" style={{ width: KEYS + beats * zoom }}>
-          <div className="roll-ruler">
-            <div className="roll-corner" />
-            <div className="roll-bars">{numbers.map(n => <span key={n} style={{ left: (n * beatsPerBar - clip.start - from) * zoom }}>{n + 1}</span>)}</div>
-          </div>
+          <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} beatsPerBar={beatsPerBar} zoom={zoom} left={beat => (beat - from) * zoom}
+            range={chosen} onChoose={passage.choose} />
           <div className="roll-main">
             <Keys onDown={playKey} />
             <div className="roll-grid" ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
@@ -170,6 +187,7 @@ export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: En
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
+              {chosen && <div className="roll-part" style={{ left: (chosen.from - from) * zoom, width: (chosen.to - chosen.from) * zoom }} />}
               {shown.notes.map((n, i) => (
                 <div key={i} className={'rn' + (selected.includes(n) ? ' sel' : '') + (isPlayed(shown, n) ? '' : ' unplayed')}
                   style={{ left: (n.start - from) * zoom, width: n.length * zoom, top: (MAX_PITCH - n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
@@ -197,6 +215,7 @@ export function PianoRoll({ engine, song, clipId, edits, onClose }: { engine: En
           items={[
             { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', disabled: !selected.length },
             { act: 'quantize', label: selected.length ? 'Quantize' : 'Quantize all', keys: 'Q', disabled: !grid || !clip.notes.length },
+            { act: 'range', label: selected.length ? 'Choose these beats to play' : 'Choose the whole clip to play', keys: 'R', disabled: !selected.length && !chosen },
             { act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: !clip.notes.length },
             { act: 'remove', label: 'Remove', keys: 'Del', disabled: !selected.length, sep: true },
           ]} />

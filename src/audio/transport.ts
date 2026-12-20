@@ -2,6 +2,7 @@
 // with their exact times. The engine runs it on the module clock, before the modules.
 import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
 import { notesStarting, songNoteTargets } from '../core/songPlayback';
+import type { Passage } from '../core/passage';
 import { beatAt, nextSpans, spanAt, timeOf, type Cursor, type Span } from '../core/songTime';
 import type { Patch } from '../core/types';
 import type { NoteReceiver } from './noteReceiver';
@@ -47,6 +48,11 @@ export class Transport implements SongClock {
   private recent: Span[] = [];
   private parts: readonly Part[] = [];
   private range: Song['loop'];
+  /** The passage playing in place of the song, and where the song stood before it. */
+  private part?: Passage;
+  private home = 0;
+  /** When the last release of every note takes effect: what starts again after it must not start before it. */
+  private quiet = 0;
   private tempo = 120;
   private bar = 4;
   private following: ReadonlySet<string> = new Set();
@@ -62,8 +68,10 @@ export class Transport implements SongClock {
   get spans() { return this.due; }
   get serial() { return this.count; }
   get beatsPerBar() { return this.bar; }
-  /** The stretch that loops now, if any. */
-  get loop() { return this.range; }
+  /** The stretch that loops now, if any. A passage does not loop. */
+  get loop() { return this.part ? undefined : this.range; }
+  /** The passage playing now, if it is not the song that plays. */
+  get passage() { return this.part; }
   /** When the song last started, on the audio clock; undefined until that is known. */
   get startsAt() { return this.begins; }
   /** How many beats were counted in before that. */
@@ -116,10 +124,30 @@ export class Transport implements SongClock {
     this.tell();
   }
 
+  /**
+   * Plays a passage once, after a count-in of some beats, in place of anything that plays. The song does not loop in it,
+   * and has its playhead back where it was when the passage ends or is stopped.
+   */
+  playPassage(p: Passage, countIn = 0) {
+    this.stop();
+    this.home = this.cursor.beat;
+    this.cursor = { beat: p.from, time: -1, jump: true };
+    this.part = p;
+    this.play(countIn, p.to);
+  }
+
+  /** Changes which track the passage playing lets be heard: one, or all without it. */
+  limitPassage(only?: string) {
+    if (!this.part || this.part.only === only) return;
+    this.part = { ...this.part, only };
+    this.tell();
+  }
+
   /** Stops, leaving the playhead where it is, and releases every note. Sequencers that follow the song stop too. */
   stop() {
     if (!this.on) return;
-    const beat = this.position();
+    const beat = this.part ? this.home : this.position();
+    if (this.part) this.part = this.until = undefined;
     this.on = false;
     this.releaseAll();
     this.due = [];
@@ -130,8 +158,9 @@ export class Transport implements SongClock {
     this.tell();
   }
 
-  /** Moves the playhead to a beat, playing on from there if the song plays. */
+  /** Moves the playhead to a beat, playing on from there if the song plays. A passage ends, as it has its own place. */
   seek(beat: number) {
+    if (this.part) this.stop();
     this.releaseAll();
     // What is already scheduled still plays, so the new place follows it
     this.cursor = { beat: Math.max(0, beat), time: this.cursor.time, jump: true };
@@ -156,6 +185,9 @@ export class Transport implements SongClock {
   }
 
   follows(id: string) { return this.following.has(trackOf(id) ?? ''); }
+  plays(id: string) { return this.on && this.hears(trackOf(id)); }
+  /** Whether a track is heard, as far as the passage playing decides. */
+  private hears(trackId?: string) { return this.part?.only === undefined || this.part.only === trackId; }
   isHeld(id: string) { return this.held.has(id); }
   release(id: string) { this.held.delete(id); }
 
@@ -172,12 +204,12 @@ export class Transport implements SongClock {
       return;
     }
     if (cursor.time < 0) {
-      cursor = { ...cursor, time: now + LEAD + this.counting * 60 / this.tempo };
+      cursor = { ...cursor, time: Math.max(now + LEAD, this.quiet) + this.counting * 60 / this.tempo };
       this.begins = cursor.time;
     }
     // After a hold-up, such as a tab in the background, the song goes on from where it was
     else if (cursor.time < now) cursor = { ...cursor, time: now + 0.01 };
-    const next = nextSpans(cursor, now + LOOKAHEAD, this.tempo, this.range);
+    const next = nextSpans(cursor, now + LOOKAHEAD, this.tempo, this.loop);
     const last = next.spans[next.spans.length - 1];
     if (ending !== undefined && last && last.from < ending && last.to >= ending) {
       last.to = ending; // exactly, so that nothing on that beat starts
@@ -197,6 +229,7 @@ export class Transport implements SongClock {
     this.sounding = []; // the modules holding them go too
     this.due = [];
     this.recent = [];
+    this.quiet = 0; // the new clock starts over
     this.begins = undefined;
     this.counting = 0;
     this.cursor = { beat, time: -1, jump: true };
@@ -206,7 +239,7 @@ export class Transport implements SongClock {
   private playSpan(s: Span) {
     if (s.jump) this.endNotes(() => true, () => s.time);
     for (const p of this.parts) {
-      if (!p.targets.length) continue;
+      if (!p.targets.length || !this.hears(p.id)) continue;
       for (const n of notesStarting(p.clips, s.from, s.to)) {
         // Notes end before others start, also when the same pitch is played again before its end
         this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => timeOf(s, Math.min(x.end, n.start)));
@@ -227,7 +260,7 @@ export class Transport implements SongClock {
 
   /** Releases every note, after the last one already scheduled to start. */
   private releaseAll() {
-    const t = Math.max(this.host.now(), this.cursor.time);
+    const t = this.quiet = Math.max(this.host.now(), this.cursor.time);
     for (const id of new Set([...this.sounding.flatMap(n => n.targets), ...this.parts.flatMap(p => p.targets)])) {
       this.host.receiver(id)?.allOff(t, 'track');
     }

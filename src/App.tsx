@@ -1046,7 +1046,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} />}
           instrument={(
           <div className="lower-pane">
-          {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} onClose={closeRoll} />}
+          {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar zoom={zoom} zoomTo={zoomTo}>
               <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
@@ -1075,7 +1075,8 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           </div>
           </div>
           )} />
-        {recording.armed && <ArmedInput engine={engine} trackId={recording.armed} />}
+        {/* With the piano roll open, its track is played from the keyboards too */}
+        {(recording.armed || roll) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
         {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}

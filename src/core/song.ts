@@ -305,10 +305,12 @@ export interface TrackLevel { id: string; gain: number; pan: number }
 /**
  * Every track's level. While any track is soloed, only soloed ones sound; a muted track is silent even
  * then. A track switched off does not count as soloed, as it could only leave silence.
+ * only: a track to hear by itself, whatever is muted or soloed.
  */
-export function trackLevels(s: Song): TrackLevel[] {
+export function trackLevels(s: Song, only?: string): TrackLevel[] {
   const solo = s.tracks.some(t => t.solo && !t.off);
-  return s.tracks.map(t => ({ id: t.id, gain: t.mute || (solo && !t.solo) ? 0 : t.vol, pan: t.pan }));
+  const silent = (t: Track) => (only !== undefined ? t.id !== only : t.mute || (solo && !t.solo));
+  return s.tracks.map(t => ({ id: t.id, gain: silent(t) ? 0 : t.vol, pan: t.pan }));
 }
 
 /**

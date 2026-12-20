@@ -2,6 +2,7 @@
 // (see AudioHost.notePlayed); this finds where in the song each note was played, and hands it on when it is
 // complete. Who listens writes it into the song (ui/useRecording.ts).
 import { quantizeBeat } from '../core/recording';
+import type { BeatRange } from '../core/passage';
 import { trackOf, type Note } from '../core/song';
 import type { Transport } from './transport';
 
@@ -39,6 +40,8 @@ export class NoteRecorder {
   private waiting: Waiting[] = [];
   private grid = 0;
   private take = 0;
+  /** The beats of the song that are recorded, if not all. */
+  private bounds?: BeatRange;
   private readonly listeners = new Set<() => void>();
   private readonly writers = new Set<(r: Recorded) => void>();
 
@@ -74,12 +77,13 @@ export class NoteRecorder {
     this.change({ armed: trackId });
   }
 
-  /** Starts recording the armed track. To be called before the transport's play, if the song does not play yet. */
-  start() {
+  /** Starts recording the armed track. To be called before the transport's play, if the song does not play yet. bounds: the beats of the song to record, if not all. */
+  start(bounds?: BeatRange) {
     if (!this.current.armed || this.current.recording) return;
     this.held.clear();
     this.waiting = [];
     this.take++;
+    this.bounds = bounds;
     this.change({ recording: true });
   }
 
@@ -104,7 +108,9 @@ export class NoteRecorder {
     const { startsAt, bpm } = this.transport;
     if (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY) return; // during the count-in
     const from = Math.max(time, startsAt);
-    this.held.set(pitch, { start: this.transport.beatOf(from), time: from, vel });
+    const start = this.transport.beatOf(from);
+    if (this.bounds && start >= this.bounds.to) return;
+    this.held.set(pitch, { start, time: from, vel });
   }
 
   /** Hands on the notes that are due. */
@@ -123,10 +129,13 @@ export class NoteRecorder {
     const h = this.held.get(pitch);
     if (!h) return;
     this.held.delete(pitch);
-    const { loop, bpm } = this.transport, start = quantizeBeat(h.start, this.grid, loop);
+    const { bounds } = this, { bpm } = this.transport, loop = bounds ? undefined : this.transport.loop;
+    const start = Math.max(bounds?.from ?? 0, quantizeBeat(h.start, this.grid, loop));
+    if (bounds && start >= bounds.to) return; // meant for the beat after the last
     // Measured in time, as a note held while the loop goes round ends on an earlier beat than it starts
     let length = Math.max(SHORTEST, (time - h.time) * bpm / 60);
     if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
+    if (bounds) length = Math.min(length, Math.max(SHORTEST, bounds.to - start));
     this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > this.grid / 2 + 1e-6 });
   }
 

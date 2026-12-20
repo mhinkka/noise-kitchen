@@ -1,4 +1,4 @@
-// The computer keyboard and MIDI for an armed track whose instrument has no keyboard of its own on the rack, such
+// The computer keyboard and MIDI for an armed track, or the one open in the piano roll, whose instrument has no keyboard of its own on the rack, such
 // as one played through TRACK IN, or with its KEYS inside a sub-patch. Draws nothing.
 import { useEffect, useState } from 'react';
 import type { Engine } from '../audio/Engine';

@@ -101,6 +101,7 @@ drop. See decision 15.
 
 The piano roll is `ui/roll/`, built the same way: `pianoRoll.tsx` lays it out over the rack, `useNotes.ts` holds what is
 done to notes, and the rules are in `core/notes.ts`. Notes have no ids; a note is known by being the same object.
+Its own play and record buttons (`passageBar.tsx`, `usePassage.ts`) run a passage of the song on the same transport: see decision 19.
 
 **Saving, sharing and exporting:** `ui/savedStore.ts` is the list of named things in the browser behind both
 `ui/library.ts` (instruments) and `ui/songLibrary.ts` (songs), which also read and write the files. The rules for a
