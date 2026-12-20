@@ -1,0 +1,40 @@
+// The instruments a song plays, drawn as a row of chips in its tooltip: one per track, in the track's
+// colour, each carrying that instrument's own tooltip (description and modules), which the page's tooltip
+// opens beside it when the pointer is on the chip. The counterpart of moduleChips.tsx for songs.
+import type { InstrumentUse } from '../core/songInstruments';
+import { TIP_MODULES, tipModules } from './moduleChips';
+import { TIP_MARKDOWN } from './tooltip';
+
+/** The chips for a song's instruments, labelled with their tracks' names. */
+export function InstrumentChips({ uses }: { uses: readonly InstrumentUse[] }) {
+  return (
+    <div className="modchips instchips">
+      {uses.map((u, i) => (
+        <i key={i} className="modchip instchip" style={{ '--mc': u.color } as React.CSSProperties} {...chipTip(u)}>
+          {u.track}{u.track !== u.name && <small>{u.name}</small>}
+        </i>
+      ))}
+    </div>
+  );
+}
+
+/** A chip's tooltip attributes: the instrument's name, its description as Markdown, and its modules. */
+function chipTip(u: InstrumentUse) {
+  return {
+    'data-tip': u.desc ?? '', 'data-tip-title': u.name, [TIP_MARKDOWN]: '',
+    ...(u.modules.length ? { [TIP_MODULES]: tipModules(u.modules) } : {}),
+  };
+}
+
+/** The data attribute that hands a song's instruments to the page's tooltip, beside data-tip. */
+export const TIP_INSTRUMENTS = 'data-tip-insts';
+
+/** The instrument list as that attribute's value. */
+export const tipInstruments = (uses: readonly InstrumentUse[]) => JSON.stringify(uses);
+
+/** The instrument list an element hands to the tooltip, or null when it has none (or it is damaged). */
+export function readTipInstruments(el: HTMLElement): InstrumentUse[] | null {
+  const raw = el.getAttribute(TIP_INSTRUMENTS);
+  if (!raw) return null;
+  try { const x = JSON.parse(raw); return Array.isArray(x) && x.length ? x : null; } catch { return null; }
+}

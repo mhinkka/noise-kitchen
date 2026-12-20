@@ -10,8 +10,10 @@ import { isExampleSong } from '../songs';
 import { inEditor } from './codeEditor';
 import { ResizeGrip } from './dialogResize';
 import { prepareDownloads } from './download';
+import { tipAttrs } from './dropMenu';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
+import { instrumentTip } from './presetMenu';
 import { SavedItems } from './savedItems';
 import { sameName } from './savedStore';
 import { savedSongs, songFromFile, songToFile } from './songLibrary';
@@ -80,7 +82,7 @@ export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, 
         <span className="instlabel">{songSummary(song)}</span>
         <ul className="song-tracks">
           {song.tracks.map(t => (
-            <li key={t.id} style={{ '--trk': t.color } as React.CSSProperties}>
+            <li key={t.id} style={{ '--trk': t.color } as React.CSSProperties} {...tipAttrs(instrumentTip(instrumentName(t.instrument), t.instrument))}>
               <b>{trackName(t)}</b>{t.name?.trim() && <span>{instrumentName(t.instrument)}</span>}
             </li>
           ))}

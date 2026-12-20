@@ -203,6 +203,10 @@ The user has asked for these; follow them in every change.
   - The tooltip cannot show a tooltip over itself, so a control inside it uses `title`.
   - `tipAttrs` in `ui/dropMenu.tsx` builds these attributes; `instrumentTip` in `ui/presetMenu.tsx`
     gives any instrument's tooltip, used by the menu entries and the toolbar's instrument name.
+    `songTip` in `ui/songMenu.tsx` gives a song's, with its instruments in `data-tip-insts`
+    (`ui/instrumentChips.tsx`).
+  - In a tooltip the pointer can use (Markdown or instruments), a chip with `data-tip` opens a second,
+    smaller tooltip beside it (`tipinner`), on hover or a tap.
 - **Markdown.** Show user text with `Markdown`, or with `MarkdownBox` (a height limit, a scrollbar and
   a button to open it in `MarkdownDialog`), from `ui/markdown.tsx`. Never put user text into the page as
   HTML. See decision 13 in docs/decisions.md.

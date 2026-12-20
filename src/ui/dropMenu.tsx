@@ -6,7 +6,9 @@
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
 import { useEffect, useRef, useState } from 'react';
 import type { ModuleUse } from '../core/instrumentInfo';
+import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
+import { TIP_INSTRUMENTS, tipInstruments } from './instrumentChips';
 import { TIP_HOLD } from './holdTip';
 import { TIP_MARKDOWN } from './tooltip';
 
@@ -35,6 +37,8 @@ export interface MenuItem {
   color?: string;
   /** Modules shown in the tooltip under the text, each in its family's colour, such as those an instrument uses. */
   modules?: readonly ModuleUse[];
+  /** Instruments shown in the tooltip, such as a song's, each with a tooltip of its own. */
+  instruments?: readonly InstrumentUse[];
   /** In a palette (see palette.tsx), a star button at the right edge, for marking the entry a favourite. */
   star?: MenuStar;
   onSelect(): void;
@@ -99,17 +103,18 @@ export const NARROW = '(max-width: 700px)';
 const ROW = 34;
 
 /** What a tooltip shows, and how it opens: the tooltip fields of a menu entry. */
-export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'modules' | 'holdTip' | 'markdown'>;
+export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown'>;
 
 /**
  * The page tooltip's attributes for tip (see Tooltip), or none when it has nothing to show. side places
  * it beside its control, as for menu entries; without it, the tooltip goes below or above.
  */
 export function tipAttrs(tip: TipSource, side?: 'left' | 'right') {
-  const mods = tip.modules?.length ? tip.modules : null;
-  return tip.title || mods ? {
+  const mods = tip.modules?.length ? tip.modules : null, insts = tip.instruments?.length ? tip.instruments : null;
+  return tip.title || mods || insts ? {
     'data-tip': tip.title ?? '', 'data-tip-title': tip.tipTitle, 'data-tip-side': side,
     ...(mods ? { [TIP_MODULES]: tipModules(mods) } : {}),
+    ...(insts ? { [TIP_INSTRUMENTS]: tipInstruments(insts) } : {}),
     ...(tip.holdTip ? { [TIP_HOLD]: '' } : {}),
     ...(tip.markdown ? { [TIP_MARKDOWN]: '' } : {}),
   } : {};

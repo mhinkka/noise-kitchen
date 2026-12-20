@@ -1,0 +1,27 @@
+// The instruments a song plays, one per track, as song tooltips list them: each with its track's name and
+// colour, and what its own tooltip needs (description and modules).
+import { instrumentName, moduleSummary, type ModuleUse } from './instrumentInfo';
+import { trackName, type Song } from './song';
+
+/** One track's instrument, as a song's tooltip shows it. */
+export interface InstrumentUse {
+  /** The track's name: its own, or its instrument's. */
+  track: string;
+  /** The instrument's name. */
+  name: string;
+  /** The track's colour. */
+  color: string;
+  /** The instrument's description (Markdown), if it has one. */
+  desc?: string;
+  /** The modules the instrument uses. */
+  modules: ModuleUse[];
+}
+
+/** The instruments of a song's tracks, in track order. */
+export function songInstruments(s: Song): InstrumentUse[] {
+  return s.tracks.map(t => ({
+    track: trackName(t), name: instrumentName(t.instrument), color: t.color,
+    ...(t.instrument.desc?.trim() ? { desc: t.instrument.desc } : {}),
+    modules: moduleSummary(t.instrument),
+  }));
+}
