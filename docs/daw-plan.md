@@ -22,17 +22,81 @@ Status: **not started**. Nothing below exists in the code yet unless a phase say
 An "instrument" here is what the app already has: one rack, that is one `Patch` (`src/core/types.ts`),
 with its name, description and category inside it.
 
-## Decisions still open
+## Decisions made
 
-These were proposed to the user but not answered yet. **Ask the user before starting phase 1**, offering the
-recommended option first. The plan below assumes the recommendations.
+### 1. How a track's notes reach its instrument
 
-| # | Question | Recommended | Alternative |
-|---|---|---|---|
-| 1 | How do a track's notes reach its instrument? | A new module, **TRACK IN**, with V/Oct, Gate, Velocity and poly outputs like KEYS and MIDI-CV. The instrument stays a normal patch, and the user sees where its notes come from. | Drive KEYS / MIDI-CV behind the scenes. |
-| 2 | Does a track own its instrument, or link to a shared one? | **Owns a copy.** Start it from a preset or a saved instrument; save it back as one. Undo, files and links stay simple. | Link to a saved instrument by name. |
-| 3 | What do clips hold at first? | **Notes only** (MIDI-like). Audio clips later. | Notes and audio from the start. |
-| 4 | Do the instruments' own sequencers follow the song tempo? | **Yes, by default**, through Clock and Run outputs on the transport and the TRACK IN module. | Each instrument keeps its own tempo. |
+**Decided by the user:** through a **TRACK IN** module if the instrument uses one; otherwise the track drives
+the instrument's KEYS and MIDI-CV modules by itself. Existing instruments then work on a track unchanged.
+
+The rule, in order:
+1. If a TRACK IN has at least one **note output patched** (V/Oct, Gate, Velocity or a poly jack), the track's
+   notes go only to TRACK IN.
+2. Otherwise they go to **every** KEYS and MIDI-CV in the instrument, also inside sub-patches, as all of them
+   respond together to live playing today.
+3. If there is none of these, the track header says that the instrument takes no notes, and offers to add
+   TRACK IN.
+
+Rule 1 asks for a patched note output, not just the module. Otherwise adding an unconnected TRACK IN would
+silence the instrument. It also lets TRACK IN's Clock and Run sync a sequencer while KEYS plays the notes.
+
+How to build it:
+- **One interface.** KEYS, MIDI-CV and TRACK IN implement `NoteReceiver`: `noteOn(note, velocity, time)`,
+  `noteOff(note, time)`, `allOff(time)`. The transport does not know which one it drives.
+- **Choosing the target** is a pure function in `core/`, with tests for each rule.
+- **Exact times.** KEYS, MIDI-CV and `VoiceAllocator` (`audio/voices.ts`) play every note "now" today. They
+  must take a time, or track notes are up to one 25 ms clock tick off.
+- **Live playing over a track** shares the module's voices, so on a mono KEYS the two cut each other off; this
+  is accepted at first. Notes remember their source, so that releasing a live key does not end the same
+  note held by the track.
+- **MIDI-CV's channel setting** applies to hardware MIDI only: track notes ignore it.
+- **Velocity.** KEYS has one velocity output for all its voices; MIDI-CV has one per voice, and TRACK IN should too.
+- **Show the target** in the track header, such as "Notes → KEYS".
+
+### 2. A track owns its instrument
+
+**Decided by the user:** each track holds its **own copy** of its instrument (`Track.instrument`, a whole
+`Patch`), not a link to a saved one.
+
+- A track starts from a built-in example, a saved instrument or an empty rack. Loading one copies it in,
+  with fresh ids (decision record 10).
+- Changing a track's instrument changes neither the saved instrument nor any other track. The user can save it
+  back to the library as an instrument.
+- Undo, files and share links cover the whole song with no references to look up.
+- The price: improving a saved instrument does not update the songs that use it. The user loads it into the
+  track again.
+
+### 3. Clips hold notes only, at first
+
+**Decided by the user:** the first version has **note clips** only. Audio clips come later.
+
+- **Why:** notes are tiny, while recorded audio would soon fill `localStorage` and cannot fit in a share link.
+  Notes also follow a tempo change, where audio would need time-stretching.
+- **Leave room for audio:** every clip has a `kind`, `'notes'` for now, so audio clips can be added without
+  converting saved songs. `sanitizeSong` drops clips of a kind it does not know.
+- Until then, SAMPLER and LOOPER inside an instrument cover recorded sound.
+
+### 4. Sequencers follow the song by themselves
+
+**Decided by the user:** an instrument's own sequencers follow the song's tempo automatically, with no patching.
+
+The rule:
+- **Modules with their own Tempo and Run** (SEQ-8, SEQ-3x8, CLOCK, EUCLID, TRIGS) take the song's tempo, and start
+  and stop with it. Only those with **Run** on play.
+- **A patched clock input wins:** a module clocked by a cable keeps following that cable.
+- **"Follow song" per track** (`Track.follow`), on by default. Off gives the instrument its own tempo back.
+- **Clock and Run outputs on TRACK IN** serve modules without a tempo of their own, such as TURING, DIV and
+  LOOPER.
+
+Why not patching only: SEQ-8 has no clock input, and every existing instrument with a sequencer would need
+rewiring.
+
+How to build it:
+- The five modules get tempo, running state and position from one shared interface, rather than each reading
+  the transport in its own way. Without a song position (Follow song off) they work as today.
+- Starting from the middle of the song starts each sequencer at the step it would have reached.
+- While a module follows, its panel shows the song's tempo in place of its Tempo knob's value. The knob's own
+  value is kept for when Follow song is off.
 
 ## How the code works today (what the plan builds on)
 
@@ -69,8 +133,8 @@ the foundation. Ship nothing to the user that loses their current rack.
 
 ```ts
 interface Song  { tracks: Track[]; bpm: number; beatsPerBar: number; loop?: { start: number; end: number }; name?: string }
-interface Track { id: string; name: string; color: string; instrument: Patch; clips: Clip[]; vol: number; pan: number; mute?: boolean; solo?: boolean }
-interface Clip  { id: string; start: number; length: number; notes: Note[] }   // positions in beats
+interface Track { id: string; name: string; color: string; instrument: Patch; clips: Clip[]; vol: number; pan: number; mute?: boolean; solo?: boolean; follow?: boolean }  // follow: sequencers keep to the song (decision 4); missing means on
+interface Clip  { id: string; kind: 'notes'; start: number; length: number; notes: Note[] }   // positions in beats
 interface Note  { pitch: number; start: number; length: number; vel: number }  // pitch as MIDI note number
 ```
 
@@ -93,9 +157,10 @@ interface Note  { pitch: number; start: number; length: number; vel: number }  /
   give the modules of track T a host whose `speakers` is T's strip input. Since the engine passes
   itself as host today, add a small `AudioHost` wrapper per track that forwards everything else to the
   engine. AUDIO needs no change.
-- **TRACK IN module** (`modules/trackIn.tsx`, if decision 1 is accepted): outputs V/Oct, Gate, Velocity,
-  and poly pitch and gate like KEYS. Follow the "Add a module" recipe. The transport (phase 3) calls it
-  with notes at exact times.
+- **Notes from the track** (decision 1). First make KEYS, MIDI-CV and `VoiceAllocator` take notes at exact
+  times through `NoteReceiver`, so that a track can play today's instruments. The transport (phase 3) calls it.
+- **TRACK IN module** (`modules/trackIn.tsx`), after that: outputs V/Oct, Gate, Velocity, and poly pitch,
+  gate and velocity like MIDI-CV. Follow the "Add a module" recipe.
 - **Keyboard and MIDI** go only to the selected track's instrument (or the record-armed one). Today every
   KEYS module listens to the window, so with several tracks they would all play: gate KEYS's listeners on
   "this module's track is selected".
@@ -107,8 +172,8 @@ interface Note  { pitch: number; start: number; length: number; vel: number }  /
 - A class that keeps play, stop, loop, tempo and the playhead in beats. Schedule notes from the clips
   ahead of time on the 25 ms module clock, at exact AudioContext times. Do not use `setTimeout` for
   timing (decision 6).
-- Clock and Run outputs, through TRACK IN or a TRANSPORT module, so SEQ, CLOCK and the drum modules can
-  follow the song tempo (decision 4).
+- The instruments' sequencers follow the transport by themselves, and TRACK IN gets Clock and Run outputs
+  (decision 4).
 - Stopping sends note-off to every voice that is on.
 - Tests: scheduling math (which notes fall in a window, loop wrap-around, tempo changes) as pure code
   in `core/`, without Web Audio.
@@ -126,8 +191,8 @@ interface Note  { pitch: number; start: number; length: number; vel: number }  /
 
 ### Phase 5: the Tracks view (`ui/tracks/…`)
 
-- A row per track: a header (name, colour, instrument chip with its tooltip, mute, solo, volume,
-  record-arm) and its lane on the timeline.
+- A row per track: a header (name, colour, instrument chip with its tooltip, where its notes go (decision 1),
+  mute, solo, volume, record-arm, Follow song) and its lane on the timeline.
 - A bar ruler, a playhead, snapping to the grid, horizontal zoom.
 - Clips that can be drawn, moved, resized, copied and looped. Each gesture is one undo step (`begin` +
   `set`).
