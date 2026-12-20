@@ -126,6 +126,7 @@ Markdown description. Write one with the helpers in `songKit.ts`:
 - **Balance it by measuring.** Render it with `renderSong`, the mix and each track alone, and keep peaks below the limiter.
 - **Notes taken from a published edition** need a licence that allows it, and the credit it asks for: in the file, in
   the song's description and instruments, and in the README.
+- **The description** is kept in the song, and follows the same style as an instrument's (see above).
 
 `tests/songs.test.ts` checks that a song survives `sanitizeSong`, that each track has a module to play its notes, and that
 it never needs more voices than the instrument has.

@@ -21,8 +21,8 @@ export interface SongActions {
  * A song's tooltip: its name, its description (Markdown) or a few words on it, and its instruments, each of
  * which opens its own tooltip. On a touch screen a long press opens it.
  */
-export function songTip(name: string, song: Song, desc?: string): TipSource {
-  return { title: desc ?? songSummary(song), tipTitle: name, instruments: songInstruments(song), holdTip: true, markdown: true };
+export function songTip(name: string, song: Song): TipSource {
+  return { title: song.desc ?? songSummary(song), tipTitle: name, instruments: songInstruments(song), holdTip: true, markdown: true };
 }
 
 /** The Song button and menu; the button shows the song's name, and its tooltip is the song's. */
@@ -43,7 +43,7 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
     {
       kind: 'sub', key: 'examples', label: 'Example songs', title: 'Finished songs to play, take apart and change. Undo brings back the song you had.',
       items: EXAMPLE_SONGS.map(s => ({
-        key: s.name, label: s.name, ...songTip(s.name, s.make(), s.desc), cur: s.name === name,
+        key: s.name, label: s.name, ...songTip(s.name, s.make()), cur: s.name === name,
         onSelect: () => actions.onLoad(s.make()),
       })),
     },

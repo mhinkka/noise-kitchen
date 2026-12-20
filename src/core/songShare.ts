@@ -2,6 +2,7 @@
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
 import { compactPatch } from './compactPatch';
 import { activeLoop, sanitizeSong, songEnd, type Clip, type Note, type Song } from './song';
+import { MAX_DESC } from './instrumentInfo';
 import { uid } from './patch';
 
 /** The name shown for a song without one. */
@@ -16,6 +17,12 @@ export const songName = (s: Song) => s.name?.trim() || UNTITLED_SONG;
 export const renameSong = (s: Song, name: string): Song => {
   const { name: _old, ...rest } = s;
   return name ? { ...rest, name: name.slice(0, MAX_SONG_NAME) } : rest;
+};
+
+/** The song with another description, in Markdown. A blank one leaves it without. */
+export const describeSong = (s: Song, desc: string): Song => {
+  const { desc: _old, ...rest } = s;
+  return desc.trim() ? { ...rest, desc: desc.slice(0, MAX_DESC) } : rest;
 };
 
 /**

@@ -1,5 +1,5 @@
-// The Song properties dialog, in two tabs. General: the song's name (applied as you type, and undone with
-// Undo), its tracks, and the songs saved in this browser. Export / Import: song files and JSON. At the
+// The Song properties dialog, in two tabs. General: the song's name and description (applied as you type, and
+// undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files and JSON. At the
 // bottom, on both tabs: Save to browser, Share as a link and Export audio.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
@@ -8,6 +8,7 @@ import { trackName, type Song } from '../core/song';
 import { MAX_SONG_NAME, partOf, secondsOf, songName } from '../core/songShare';
 import { isExampleSong } from '../songs';
 import { inEditor } from './codeEditor';
+import { DescriptionField } from './descriptionField';
 import { ResizeGrip } from './dialogResize';
 import { prepareDownloads } from './download';
 import { tipAttrs } from './dropMenu';
@@ -35,11 +36,11 @@ export function songSummary(s: Song) {
 }
 
 /**
- * The Song properties dialog. onName changes the name (fresh: start a new undo step); onLoad replaces the
+ * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step); onLoad replaces the
  * song. onShare and onExportAudio close this dialog and open the Share or Export audio dialog.
  */
-export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, onClose }: {
-  ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void;
+export function SongDialog({ ctx, song, onName, onDesc, onLoad, onShare, onExportAudio, onClose }: {
+  ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void;
   onLoad(s: Song): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [note, setNote] = useState<Note | null>(null);
@@ -77,7 +78,9 @@ export function SongDialog({ ctx, song, onName, onLoad, onShare, onExportAudio, 
       <form className="saveform instform" onSubmit={e => { e.preventDefault(); save(); }}>
         <label htmlFor="song-name">Name</label>
         <input id="song-name" ref={nameInput} value={typed} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" {...nameField} />
-        <p className="empty">{example ? 'This is an example song. You can change it freely; give it a name of your own to save it.'
+        <DescriptionField id="song-desc" title={name || 'Description'} desc={song.desc ?? ''} locked={example}
+          placeholder="What it is, how it is made, what to try" onChange={onDesc} />
+        <p className="empty">{example ? 'This is an example song. You can change its tracks freely; give it a name of your own to change its description, and to save it.'
           : 'The song is kept in this browser as you work. Save it under a name to come back to it after starting another.'}</p>
         <span className="instlabel">{songSummary(song)}</span>
         <ul className="song-tracks">

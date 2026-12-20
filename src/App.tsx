@@ -11,7 +11,7 @@ import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
 import { isShareHash, isSongHash, readShareHash, readSongHash } from './core/shareLink';
-import { freshSong, renameSong, songName } from './core/songShare';
+import { describeSong, freshSong, renameSong, songName } from './core/songShare';
 import type { End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, sampleName } from './audio/samples';
@@ -1085,6 +1085,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
       {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
+        onDesc={(d, fresh) => { if (fresh) begin(); setSong(s => describeSong(s, d)); }}
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Markdown } from '../../src/ui/markdown';
 import { PRESETS } from '../../src/presets';
+import { EXAMPLE_SONGS } from '../../src/songs';
 
 /** The HTML a description becomes, without its wrapper. */
 const html = (text: string) => renderToStaticMarkup(createElement(Markdown, { text })).replace(/^<div class="md">|<\/div>$/g, '');
@@ -30,7 +31,8 @@ describe('Markdown descriptions', () => {
     expect(out).toContain('&lt;script&gt;');
   });
 
-  it.each(PRESETS.map(p => [p.name, p.desc] as const))('%s has a well-formed description in the house style', (_, desc) => {
+  const songs = EXAMPLE_SONGS.map(s => [s.name, s.make().desc ?? ''] as const);
+  it.each([...PRESETS.map(p => [p.name, p.desc] as const), ...songs])('%s has a well-formed description in the house style', (_, desc) => {
     const out = html(desc);
     expect(out).toMatch(/^<p>/); // it opens with a plain summary
     // Every mark was read: none is left over as text

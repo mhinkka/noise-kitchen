@@ -147,7 +147,7 @@ same script and stall again straight away.
 
 ## 13. Descriptions are Markdown, drawn as elements, never HTML
 
-**Decision.** Instrument descriptions are Markdown, drawn by `react-markdown` (with `remark-breaks`, so a
+**Decision.** Descriptions of instruments and songs are Markdown, drawn by `react-markdown` (with `remark-breaks`, so a
 single line break stays) through `ui/markdown.tsx`. Raw HTML in the text shows as text, links open only
 safe addresses in a new tab, and images are left out.
 

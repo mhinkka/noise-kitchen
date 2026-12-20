@@ -4,7 +4,7 @@
 // snapshots. See docs/daw-plan.md.
 import { enginePatch } from './bypass';
 import { CABLE_COLORS } from './cableColors';
-import { instrumentName, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
+import { instrumentName, MAX_DESC, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
 import { clamp } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import type { Patch } from './types';
@@ -52,6 +52,8 @@ export interface Song {
   beatsPerBar: number;
   loop?: SongLoop;
   name?: string;
+  /** What it is and what to try, as Markdown. */
+  desc?: string;
 }
 
 /** The tempo a song may have, in beats per minute: the range of the sequencers' own Tempo knobs. */
@@ -384,5 +386,7 @@ export function sanitizeSong(x: unknown): Song | null {
   }
   const name = tidyText(x.name, MAX_INSTRUMENT_NAME);
   if (name !== undefined) out.name = name;
+  const desc = tidyText(x.desc, MAX_DESC);
+  if (desc?.trim()) out.desc = desc;
   return out;
 }

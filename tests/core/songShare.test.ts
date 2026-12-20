@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { isShareHash, isSongHash, readShareHash, readSongHash, songUrl } from '../../src/core/shareLink';
 import { addTrack, loopSong, makeClip, mixTrack, putClip, sanitizeSong, songFromPatch, toggleLoop, type Song } from '../../src/core/song';
-import { cutSong, freshSong, partOf, renameSong, secondsOf, songName } from '../../src/core/songShare';
+import { cutSong, describeSong, freshSong, partOf, renameSong, secondsOf, songName } from '../../src/core/songShare';
 import { notesStarting } from '../../src/core/songPlayback';
 import { makeSub, sampleIds } from '../../src/core/subpatch';
 import { makeModule } from '../../src/core/patch';
@@ -17,7 +17,7 @@ function song(): Song {
   s = mixTrack(s, s.tracks[1].id, { vol: 0.5, pan: -0.25, mute: true });
   s = putClip(s, s.tracks[0].id, makeClip(0, 4, [{ pitch: 60, start: 0.25, length: 1, vel: 0.8 }, { pitch: 64, start: 3, length: 4, vel: 0.5 }]));
   s = putClip(s, s.tracks[1].id, { ...makeClip(4, 6, [{ pitch: 36, start: 0, length: 1, vel: 1 }]), loop: 2 });
-  return renameSong(loopSong(s, 4, 8), 'My song');
+  return describeSong(renameSong(loopSong(s, 4, 8), 'My song'), 'What it is.');
 }
 
 /** A song without the ids of its tracks and clips, which are made anew for every copy. */
@@ -52,6 +52,15 @@ describe('a song in a share link', () => {
     // Odd data inside is repaired as in a file
     const odd = await readSongHash('#sj' + btoa(JSON.stringify({ tracks: [null, { clips: [null, { kind: 'notes', start: 0, length: 4, notes: [[60, 0, 1], ['x'], null] }] }] })));
     expect(odd!.tracks[0].clips[0].notes).toEqual([{ pitch: 60, start: 0, length: 1, vel: 0.8 }]);
+  });
+});
+
+describe('a song’s description', () => {
+  it('can be changed and taken away', () => {
+    const s = song();
+    expect(describeSong(s, '**New**').desc).toBe('**New**');
+    expect('desc' in describeSong(s, '  ')).toBe(false);
+    expect(describeSong(s, 'x'.repeat(5000)).desc).toHaveLength(2000);
   });
 });
 
