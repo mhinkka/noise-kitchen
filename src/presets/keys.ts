@@ -1,76 +1,77 @@
 // Built-in instruments, Keys & plucks: keys and plucked sounds.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, midiKeys, MIX0 } from './parts';
+import { KEYS, KEYS8, OUT, SCOPE, midiKeys, touch } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Keys & plucks. */
 export const KEYS_PLUCKS: Preset[] = [
   {
-    name: 'Plucked string', category: 'Keys & plucks',
-    desc: 'Harp-like pluck: a bright saw that the envelope closes quickly, with no sustain and a short echo.',
+    name: 'Plucked string', category: 'Keys & plucks', gm: 47,
+    desc: 'Harp-like pluck: a bright saw that the envelope closes quickly, with no sustain and a short echo.\n\nIt plays chords of up to eight notes, and harder notes are louder: KEYS sends every voice’s velocity to the last VCA.',
     patch: build(
-      [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 180, res: 0.3, cv: 0.7 }], ['env', 'adsr', { a: 0.001, d: 0.7, s: 0, r: 0.7 }],
-        ['vca', 'vca'], ['dly', 'delay', { time: 0.3, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
-      `keys.voct>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l keys.gate>env.gate
-       env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
+      [KEYS8, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 180, res: 0.3, cv: 0.7 }], ['env', 'adsr', { a: 0.001, d: 0.7, s: 0, r: 0.7 }],
+        ['vca', 'vca'], touch(0.75), ['dly', 'delay', { time: 0.3, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
+      `keys.pv>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>out.l keys.pg>env.gate
+       env.env>vca.cv env.env>vcf.cutoff vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
-    name: 'Drawbar organ', category: 'Keys & plucks',
-    desc: 'Three sine oscillators at the fundamental, octave and twelfth with a touch of square, gated on and off like an organ.',
+    name: 'Drawbar organ', category: 'Keys & plucks', gm: 17,
+    desc: 'Three sine oscillators at the fundamental, octave and twelfth with a touch of square, gated on and off like an organ. It plays chords.\n\nThe three small VCAs are its drawbars: each sets how loud one of the higher tones is in every voice.\n\n**Try:** turn their **Level** knobs for other organ sounds.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: 12 }], ['vco3', 'vco', { freq: 19.02 }],
-        ['mix', 'mix', { l1: 0.8, l2: 0.12, l3: 0.55, l4: 0.35, master: 0.7 }], ['env', 'adsr', { a: 0.005, d: 0.05, s: 1, r: 0.06 }],
-        ['vca', 'vca'], ['dly', 'delay', { time: 0.12, fb: 0.15, mix: 0.12 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct keys.voct>vco3.voct vco1.sin>mix.i1 vco1.sqr>mix.i2 vco2.sin>mix.i3 vco3.sin>mix.i4
-       mix.out>vca.in vca.out>dly.in dly.out>out.l keys.gate>env.gate env.env>vca.cv vca.out>scope.ch1 env.env>scope.ch2`),
+        ['edge', 'vca', { level: 0.15 }], ['oct', 'vca', { level: 0.69 }], ['fifth', 'vca', { level: 0.44 }], ['env', 'adsr', { a: 0.005, d: 0.05, s: 1, r: 0.06 }],
+        ['vca', 'vca'], touch(0.26), ['dly', 'delay', { time: 0.12, fb: 0.15, mix: 0.12 }], OUT, SCOPE],
+      `keys.pv>vco1.voct keys.pv>vco2.voct keys.pv>vco3.voct vco1.sin>vca.in vco1.sqr>edge.in edge.out>vca.in vco2.sin>oct.in oct.out>vca.in
+       vco3.sin>fifth.in fifth.out>vca.in vca.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>out.l keys.pg>env.gate env.env>vca.cv vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
-    name: 'Electric bell', category: 'Keys & plucks',
-    desc: 'FM tone: a sine modulator at a 3.5 ratio bends a sine carrier into a metallic bell that rings out.',
+    name: 'Electric bell', category: 'Keys & plucks', gm: 99,
+    desc: 'FM tone: a sine modulator at a 3.5 ratio bends a sine carrier into a metallic bell that rings out. It plays chords, and harder notes are louder.',
     patch: build(
-      [KEYS, ['mod', 'vco', { freq: 21.69 }], ['car', 'vco', { fm: 0.3 }], ['env', 'adsr', { a: 0.002, d: 2, s: 0, r: 1.5 }],
-        ['vca', 'vca'], ['dly', 'delay', { time: 0.45, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
-      `keys.voct>mod.voct keys.voct>car.voct mod.sin>car.fm car.sin>vca.in vca.out>dly.in dly.out>out.l
-       keys.gate>env.gate env.env>vca.cv vca.out>scope.ch1 env.env>scope.ch2`),
+      [KEYS8, ['mod', 'vco', { freq: 21.69 }], ['car', 'vco', { fm: 0.3 }], ['env', 'adsr', { a: 0.002, d: 2, s: 0, r: 1.5 }],
+        ['vca', 'vca'], touch(0.69), ['dly', 'delay', { time: 0.45, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
+      `keys.pv>mod.voct keys.pv>car.voct mod.sin>car.fm car.sin>vca.in vca.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>out.l
+       keys.pg>env.gate env.env>vca.cv vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
-    name: 'Macro pluck', category: 'Keys & plucks',
-    desc: 'MACRO\'s String model: every key plucks a string, with a little stiffness for a metallic edge and a stereo echo from the two outputs.\n\n' +
+    name: 'Macro pluck', category: 'Keys & plucks', gm: 26,
+    desc: 'MACRO\'s String model: every key plucks a string, with a little stiffness for a metallic edge and a stereo echo from the two outputs.\n\nIt plays chords: the thick cables from KEYS run four strings at once. Each of the last two VCAs makes harder notes louder on its side.\n\n' +
       '**Try:** turn **Morph** to set how long it rings.',
     patch: build(
       [KEYS, ['osc', 'macro', { model: 11, harm: 0.15, timbre: 0.55, morph: 0.75 }],
-        ['dlyl', 'delay', { time: 0.28, fb: 0.35, mix: 0.3 }], ['dlyr', 'delay', { time: 0.42, fb: 0.35, mix: 0.3 }], OUT, SCOPE],
-      `keys.voct>osc.voct keys.gate>osc.trig osc.out>dlyl.in osc.aux>dlyr.in dlyl.out>out.l dlyr.out>out.r osc.out>scope.ch1`),
+        touch(), ['velr', 'vca', { level: 1.25 }], ['dlyl', 'delay', { time: 0.28, fb: 0.35, mix: 0.3 }], ['dlyr', 'delay', { time: 0.42, fb: 0.35, mix: 0.3 }], OUT, SCOPE],
+      `keys.pv>osc.voct keys.pg>osc.trig osc.out>vel.in osc.aux>velr.in keys.pvel>vel.cv keys.pvel>velr.cv vel.out>dlyl.in velr.out>dlyr.in
+       dlyl.out>out.l dlyr.out>out.r vel.out>scope.ch1`),
   },
   {
-    name: 'Ring bell', category: 'Keys & plucks',
+    name: 'Ring bell', category: 'Keys & plucks', gm: 15,
     desc: 'Two sine waves multiplied: RING outputs only their sum and difference frequencies, which do not fit the harmonic series, so a plain pair of sines becomes a clangorous bell.\n\n' +
-      'Both oscillators follow the keyboard; an ADSR with a long decay strikes it.\n\n' +
+      'Both oscillators follow the keyboard; an ADSR with a long decay strikes it. Every key has a bell of its own, so chords ring on together.\n\n' +
       '**Try:** turn VCO 2 **Freq** for other metals.',
     patch: build(
-      [KEYS, ['car', 'vco'], ['mod', 'vco', { freq: 7.37 }], ['ring', 'ring'],
-        ['env', 'adsr', { a: 0.002, d: 1.8, s: 0, r: 1.5 }], ['vca', 'vca'],
+      [KEYS8, ['car', 'vco'], ['mod', 'vco', { freq: 7.37 }], ['ring', 'ring'],
+        ['env', 'adsr', { a: 0.002, d: 1.8, s: 0, r: 1.5 }], ['vca', 'vca'], touch(0.75),
         ['plate', 'plate', { dry: 0.75, wet: 0.4, size: 0.6, decay: 0.6 }], OUT, SCOPE],
-      `keys.voct>car.voct keys.voct>mod.voct car.sin>ring.a mod.sin>ring.b ring.out>vca.in keys.gate>env.gate env.env>vca.cv
-       vca.out>plate.l plate.l>out.l plate.r>out.r ring.out>scope.ch1 mod.sin>scope.ch2`),
+      `keys.pv>car.voct keys.pv>mod.voct car.sin>ring.a mod.sin>ring.b ring.out>vca.in keys.pg>env.gate env.env>vca.cv
+       vca.out>vel.in keys.pvel>vel.cv vel.out>plate.l plate.l>out.l plate.r>out.r vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
-    name: 'Tremolo keys', category: 'Keys & plucks',
-    desc: 'RING as a VCA for a slow wave: an LFO at B with Mix at 50% makes the volume of an electric-piano-like voice pulse up and down, a classic tremolo.\n\n' +
+    name: 'Tremolo keys', category: 'Keys & plucks', gm: 5,
+    desc: 'RING as a VCA for a slow wave: an LFO at B with Mix at 50% makes the volume of an electric-piano-like voice pulse up and down, a classic tremolo. The keys play chords; the tremolo, after the echo, moves them all together.\n\n' +
       '**Try:**\n- Turn **Mix** for a deeper effect.\n- Turn the LFO **Rate** for its speed.',
     patch: build(
-      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: 12 }], ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.25 }],
-        ['vcf', 'vcf', { cutoff: 1500, res: 0.1, cv: 0.3 }], ['env', 'adsr', { a: 0.003, d: 1.2, s: 0.4, r: 0.5 }], ['vca', 'vca'],
-        ['lfo', 'lfo', { rate: 5, amp: 1 }], ['ring', 'ring', { mix: 0.5 }], ['dly', 'delay', { time: 0.3, fb: 0.2, mix: 0.15 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.tri>mix.i1 vco2.sin>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate
-       env.env>vca.cv env.env>vcf.cutoff vca.out>ring.a lfo.sin>ring.b ring.out>dly.in dly.out>out.l ring.out>scope.ch1 lfo.sin>scope.ch2`),
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { freq: 12 }], ['tine', 'vca', { level: 0.36 }],
+        ['vcf', 'vcf', { cutoff: 1500, res: 0.1, cv: 0.3 }], ['env', 'adsr', { a: 0.003, d: 1.2, s: 0.4, r: 0.5 }], ['vca', 'vca'], touch(0.53),
+        ['dly', 'delay', { time: 0.3, fb: 0.2, mix: 0.15 }], ['lfo', 'lfo', { rate: 5, amp: 1 }], ['ring', 'ring', { mix: 0.5 }], OUT, SCOPE],
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.tri>vcf.in vco2.sin>tine.in tine.out>vcf.in vcf.lpf>vca.in keys.pg>env.gate
+       env.env>vca.cv env.env>vcf.cutoff vca.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>ring.a lfo.sin>ring.b ring.out>out.l ring.out>scope.ch1 lfo.sin>scope.ch2`),
   },
   {
-    name: 'Sampled piano', category: 'Keys & plucks',
-    desc: 'The built-in piano sample played across the keyboard by V/Oct, with a gentle release and a little room echo.',
+    name: 'Sampled piano', category: 'Keys & plucks', gm: 1,
+    desc: 'The built-in piano sample played across the keyboard by V/Oct, with a gentle release and a little room echo.\n\nIt plays chords of up to eight notes, and harder notes are louder.',
     patch: build(
-      [KEYS, ['smp', 'sampler', { rel: 0.35, level: 0.85 }, 'builtin:piano'], ['dly', 'delay', { time: 0.22, fb: 0.2, mix: 0.14 }], OUT, SCOPE],
-      `keys.voct>smp.voct keys.gate>smp.gate smp.out>dly.in dly.out>out.l smp.out>scope.ch1`),
+      [KEYS8, ['smp', 'sampler', { rel: 0.35, level: 0.85 }, 'builtin:piano'], touch(0.88), ['dly', 'delay', { time: 0.22, fb: 0.2, mix: 0.14 }], OUT, SCOPE],
+      `keys.pv>smp.voct keys.pg>smp.gate smp.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>out.l vel.out>scope.ch1`),
   },
   {
     name: 'Rise-fall pluck', category: 'Keys & plucks',
@@ -94,13 +95,13 @@ export const KEYS_PLUCKS: Preset[] = [
        vca.out>dly.in dly.out>out.l vca.out>scope.ch1 env.env>scope.ch2`),
   },
   {
-    name: 'Phaser keys', category: 'Keys & plucks',
+    name: 'Phaser keys', category: 'Keys & plucks', gm: 6,
     desc: 'An FM electric-piano-like tone from MACRO, swirling through CHORUS in Phaser mode, the classic sound of 1970s keyboards.\n\n' +
       '**Play:** play chords and slow phrases.',
     patch: build(
-      [KEYS, ['ep', 'macro', { model: 2, harm: 0.15, timbre: 0.3, morph: 0, decay: 0.7, color: 0.4 }],
+      [KEYS, ['ep', 'macro', { model: 2, harm: 0.15, timbre: 0.3, morph: 0, decay: 0.7, color: 0.4 }], touch(0.63),
         ['chorus', 'chorus', { mode: 2, rate: 0.3, depth: 0.7, fb: 0.5, mix: 0.5 }], OUT, SCOPE],
-      `keys.voct>ep.voct keys.gate>ep.trig ep.out>chorus.l chorus.outl>out.l chorus.outr>out.r chorus.outl>scope.ch1`),
+      `keys.pv>ep.voct keys.pg>ep.trig ep.out>vel.in keys.pvel>vel.cv vel.out>chorus.l chorus.outl>out.l chorus.outr>out.r chorus.outl>scope.ch1`),
   },
   {
     name: 'MIDI poly keys', category: 'Keys & plucks',
@@ -114,14 +115,14 @@ export const KEYS_PLUCKS: Preset[] = [
        mix.out>scope.ch1 midi.mod>scope.ch2`),
   },
   {
-    name: 'Lute keys', category: 'Keys & plucks',
+    name: 'Lute keys', category: 'Keys & plucks', gm: 7,
     desc: 'A plucked keyboard with four voices on poly cables, somewhere between a harpsichord and a lute.\n\n' +
       '**Try:**\n- turn **Cutoff** up for a brighter sound\n- turn **D** on ADSR for shorter or longer notes',
     patch: build(
       [KEYS, ['vco', 'vco', { pw: 0.25 }], ['vcf', 'vcf', { cutoff: 700, res: 0.15, cv: 0.45 }], ['env', 'adsr', { a: 0.002, d: 1.6, s: 0.08, r: 0.45 }],
-        ['vca', 'vca', { level: 0.6 }], ['chorus', 'chorus', { mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6, decay: 0.55 }], OUT, SCOPE],
+        ['vca', 'vca', { level: 0.6 }], touch(), ['chorus', 'chorus', { mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6, decay: 0.55 }], OUT, SCOPE],
       `keys.pv>vco.voct keys.pg>env.gate vco.tri>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
-       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
+       vca.out>vel.in keys.pvel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vel.out>scope.ch2`),
   },
   {
     name: 'House stabs', category: 'Keys & plucks',

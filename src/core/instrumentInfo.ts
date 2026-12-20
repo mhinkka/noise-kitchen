@@ -2,6 +2,7 @@
 // summary of the modules an instrument uses, for menu tooltips and the Instrument properties dialog.
 import { defOf, isSub } from './subpatch';
 import { instrumentCategories, tidyCategory } from './categories';
+import { tidyGm, type GmProgram } from './generalMidi';
 import type { ModType, Patch } from './types';
 
 /** Instrument categories live in core/categories.ts; re-exported here for the code that uses both. */
@@ -22,11 +23,14 @@ export const instrumentName = (p: Patch) => p.name?.trim() || UNTITLED;
 /** An instrument's colour, shown as a bar before its name: its category's, or grey without one. */
 export const instrumentColor = (p: Patch) => instrumentCategories.color(p.category);
 
-/** What can be changed about an instrument: its name, description and category ('' for none). */
-export interface InstrumentInfo { name?: string; desc?: string; category?: string }
+/** What can be changed about an instrument: its name, description, category ('' for none) and General MIDI program (null for none). */
+export interface InstrumentInfo { name?: string; desc?: string; category?: string; gm?: GmProgram | null }
+
+/** The details an example instrument keeps beside its rack. */
+export type ExampleInfo = Pick<InstrumentInfo, 'desc' | 'category' | 'gm'>;
 
 /**
- * Patch p with a new name, description or category. An empty description and no category are left
+ * Patch p with a new name, description, category or MIDI program. An empty description, no category and no program are left
  * out, so instruments without them look the same as before they existed.
  */
 export function withInfo(p: Patch, info: InstrumentInfo): Patch {
@@ -34,6 +38,7 @@ export function withInfo(p: Patch, info: InstrumentInfo): Patch {
   if (info.name !== undefined) out.name = info.name.slice(0, MAX_INSTRUMENT_NAME);
   if (info.desc !== undefined) { if (info.desc.trim()) out.desc = info.desc.slice(0, MAX_DESC); else delete out.desc; }
   if (info.category !== undefined) { const c = tidyCategory(info.category); if (c) out.category = c; else delete out.category; }
+  if (info.gm !== undefined) { const g = tidyGm(info.gm); if (g) out.gm = g; else delete out.gm; }
   return out;
 }
 

@@ -18,6 +18,8 @@ export interface SongActions {
   onNew(): void;
   /** Opens a saved or example song in place of the one worked on. */
   onLoad(s: Song): void;
+  /** Opens a MIDI file, asking for one unless it is given. */
+  onMidi(file?: File): void;
 }
 
 /**
@@ -52,7 +54,8 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
     const all = songsToChoose(actions.onLoad, name);
     return [
       { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: actions.onManage },
-      { key: 'new', label: 'New song', title: 'Starts over with one track. Undo brings back the song you had.', sep: true, onSelect: actions.onNew },
+      { key: 'new', label: 'New song', title: 'Starts over with one track. Undo brings back the song you had.', onSelect: actions.onNew },
+      { key: 'midi', label: 'Open MIDI file…', title: 'Makes a song of a .mid file, with an instrument for each of its parts. You can also drop the file on the tracks.', sep: true, onSelect: () => actions.onMidi() },
       all.saved(),
       {
         kind: 'sub', key: 'by-category', label: 'Songs by Category', title: 'Example songs to play, take apart and change, and your own, by the kind of music. Give your own a category in Song properties. Undo brings back the song you had.',

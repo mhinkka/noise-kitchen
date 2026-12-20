@@ -101,9 +101,9 @@ function inTurn<T>(measure: () => Promise<T>): Promise<T> {
   return mine;
 }
 
-/** How long a patch takes to compute, as a share of real time, for a render of `seconds` without the module clock. */
+/** How long a patch takes to compute with every voice sounding, as a share of real time, for a render of `seconds` without the module clock. */
 const costOf = (patch: Patch, seconds: number, sampleRate: number) => inTurn(async () => {
-  const { ctx } = await offlineEngine(rack(patch), seconds, sampleRate);
+  const { ctx } = await offlineEngine(e => { e.neverRest(); rack(patch)(e); }, seconds, sampleRate);
   const t0 = performance.now();
   await ctx.startRendering();
   return (performance.now() - t0) / 1000 / seconds;

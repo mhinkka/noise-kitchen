@@ -26,7 +26,9 @@ class VcoAudio extends DspModule {
     if (k === 'freq' || k === 'fine') this.setDsp({ hz: this.base() });
   }
 
-  protected onDspReady() { this.setDsp({ hz: this.base() }); }
+  protected onOutputPatched(port: string, on: boolean) { if (port === 'sin') this.setDsp({ sine: on ? 1 : 0 }); }
+
+  protected onDspReady() { this.setDsp({ hz: this.base(), sine: this.isOutputPatched('sin') ? 1 : 0 }); }
 }
 
 function VcoPanel() {
@@ -41,7 +43,7 @@ function VcoPanel() {
 
 const vco: ModuleSpec = {
   def: {
-    type: 'vco', name: 'VCO', full: 'Oscillator', hp: 13, color: moduleColor('vco'), poly: true,
+    type: 'vco', name: 'VCO', full: 'Oscillator', hp: 13, color: moduleColor('vco'), poly: true, rests: true,
     params: [
       param('freq', 'Freq', -48, 48, 0, { fmt: v => hz(C4 * 2 ** (v / 12)) }),
       param('fine', 'Fine', -1, 1, 0, { fmt: v => (v > 0 ? '+' : '') + Math.round(v * 100) + ' ct' }),

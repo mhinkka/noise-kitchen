@@ -18,6 +18,8 @@ export class PolyModule extends AudioModule {
   private readonly outs = new Map<string, AudioNode>();
   private readonly patchedIns = new Set<string>();
   private readonly patchedOuts = new Set<string>();
+  /** Which voices rest. */
+  private readonly resting: boolean[];
 
   /**
    * Builds n voices of Voice and the splitters and mergers between them and the jacks.
@@ -26,6 +28,7 @@ export class PolyModule extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>, Voice: AudioModuleClass, def: ModuleDef, readonly n: number) {
     super(host, id, params);
     this.voices = Array.from({ length: n }, (_, i) => new Voice(PolyModule.voiceHost(host, i), id, params));
+    this.resting = this.voices.map(() => false);
     const ctx = host.ctx;
     for (const { id: port } of def.inputs) {
       // Discrete channels: an n-channel cable arrives as it is, a narrower one fills the first channels
@@ -52,6 +55,7 @@ export class PolyModule extends AudioModule {
       resume: () => host.resume(),
       emitGate: (moduleId, port, on, t) => host.emitGate(moduleId, port, on, t, voice),
       notePlayed: (moduleId, pitch, vel, t) => host.notePlayed(moduleId, pitch, vel, t),
+      stirred: moduleId => host.stirred(moduleId),
       track: work => host.track(work),
     };
   }
@@ -93,6 +97,21 @@ export class PolyModule extends AudioModule {
   scanGates(now: number) { for (const v of this.voices) v.scanGates(now); }
 
   tick(now: number) { for (const v of this.voices) v.tick(now); }
+
+  /** Stops computing a voice while nobody can hear it, or goes on with it (see VoiceRest). */
+  restVoice(voice: number, on: boolean) {
+    if (this.resting[voice] === on) return;
+    this.resting[voice] = on;
+    const v = this.voices[voice];
+    for (const [port, merge] of this.outs) {
+      const node = v.outputNode(port);
+      if (on) node?.disconnect(merge); else node?.connect(merge, 0, voice);
+    }
+    v.rest(on);
+  }
+
+  /** Busy while any voice is, such as a SAMPLER recording a take. */
+  busy() { return this.voices.some(v => v.busy()); }
 
   destroy() {
     for (const v of this.voices) v.destroy();

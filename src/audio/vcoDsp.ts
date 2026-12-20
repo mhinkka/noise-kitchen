@@ -3,9 +3,9 @@
 // samples around it, which removes most of the aliasing a naive jump would fold back. To place the
 // first half of that smoothing before a jump found in the current sample, the output runs one sample late.
 
-/** Oscillator processor. Settings: hz (base frequency), fm (FM amount), pw (pulse width 0–1), pwm (PW CV amount). */
+/** Oscillator processor. Settings: hz (base frequency), fm (FM amount), pw (pulse width 0–1), pwm (PW CV amount), sine (0 leaves the sine out, which saves a third of the work). */
 export class VcoDsp {
-  p = { hz: 261.63, fm: 0, pw: 0.5, pwm: 0 };
+  p = { hz: 261.63, fm: 0, pw: 0.5, pwm: 0, sine: 1 };
   private phase = 0;
   private hz = 261.63;
   private lastSync = 0;
@@ -29,12 +29,15 @@ export class VcoDsp {
     const JUMP_LEVEL = 0.848; // saw and pulse relative to sine and triangle, as the browser's built-in waves had
     const PEAK = 5; // volts
     const p = this.p, sr = this.sr, maxHz = sr * 0.45;
-    const held = this.held;
+    const held = this.held, sine = p.sine >= 0.5;
+    let lastV = 0, ratio = 1; // the pitch input, and how far it moves the frequency
     let phase = this.phase, hz = this.hz, lastSync = this.lastSync;
     for (let i = 0; i < sin.length; i++) {
       hz += (p.hz - hz) * this.glide;
       const v = (voct ? voct[i] : 0) + (fm ? fm[i] * p.fm : 0);
-      const f = Math.min(maxHz, Math.max(0.01, hz * Math.pow(2, Number.isFinite(v) ? Math.max(-12, Math.min(12, v)) : 0)));
+      // Most pitches stand still for a whole note, so the power is worked out again only when they move
+      if (v !== lastV) { lastV = v; ratio = Math.pow(2, Number.isFinite(v) ? Math.max(-12, Math.min(12, v)) : 0); }
+      const f = Math.min(maxHz, Math.max(0.01, hz * ratio));
       const inc = f / sr;
       const cv = pwIn ? pwIn[i] : 0;
       const pw = Math.min(0.98, Math.max(0.02, p.pw + (Number.isFinite(cv) ? cv : 0) / 10 * p.pwm));
@@ -70,7 +73,7 @@ export class VcoDsp {
       tri[i] = held[1] * PEAK;
       if (saw) saw[i] = held[2] * PEAK * JUMP_LEVEL;
       if (pul) pul[i] = (held[3] - (2 * pw - 1)) * PEAK * JUMP_LEVEL; // without the DC a narrow pulse carries
-      held[0] = Math.sin(2 * Math.PI * phase);
+      held[0] = sine ? Math.sin(2 * Math.PI * phase) : 0;
       held[1] = phase < 0.5 ? 4 * phase - 1 : 3 - 4 * phase;
       held[2] = ySaw;
       held[3] = yPul;

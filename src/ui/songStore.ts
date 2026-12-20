@@ -4,6 +4,7 @@ import { withInfo } from '../core/instrumentInfo';
 import { bypassScripts } from '../core/scriptCode';
 import { restoreSong, updateInstruments, type Song } from '../core/song';
 import type { Patch } from '../core/types';
+import { withBuiltinGm } from '../presets';
 
 const KEY = 'modsynth.song.v1';
 /** The single rack saved before there were songs. Only read, so an older version of the app still finds it. */
@@ -31,6 +32,10 @@ export class SongStore {
   private song: Song | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private scriptsOff = false;
+  private kept = true;
+
+  /** onKept is told when the browser stops storing the song, as when its storage is full, and when it does again. */
+  constructor(private readonly onKept: (kept: boolean) => void = () => {}) {}
 
   /** The song as last changed, or null before the first change. */
   get current() { return this.song; }
@@ -38,7 +43,7 @@ export class SongStore {
   /** The saved song, or one made of the rack saved by an older version; null when neither can be read. */
   load(): Song | null {
     const saved = read(KEY), song = restoreSong(saved, null);
-    if (song) return song;
+    if (song) return updateInstruments(song, withBuiltinGm);
     const old = restoreSong(null, read(OLD_RACK_KEY));
     return old && updateInstruments(old, withOldName);
   }
@@ -55,7 +60,11 @@ export class SongStore {
     clearTimeout(this.timer);
     if (!this.song) return;
     const s = this.scriptsOff ? updateInstruments(this.song, bypassScripts) : this.song;
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
+    let kept = true;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { kept = false; }
+    if (kept === this.kept) return;
+    this.kept = kept;
+    this.onKept(kept);
   }
 
   /** From now on saves the song with its scripts bypassed, starting at once (see audio/stallWatch.ts). */

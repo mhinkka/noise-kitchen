@@ -1,6 +1,6 @@
 // Built-in instruments, Bass: bass instruments.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0 } from './parts';
+import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Bass. */
@@ -33,12 +33,12 @@ export const BASS: Preset[] = [
        vca.out>echo.inl echo.outl>out.l echo.outr>out.r vca.out>scope.ch1 atten.out1>scope.ch2`),
   },
   {
-    name: 'Fat bass', category: 'Bass',
+    name: 'Fat bass', category: 'Bass', gm: 39,
     desc: 'Saw and square two octaves down, slightly detuned, through a resonant filter with a snappy envelope.',
     patch: build(
       [KEYS, ['vco1', 'vco', { freq: -24 }], ['vco2', 'vco', { freq: -24, fine: 0.1 }], ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.55 }],
-        ['vcf', 'vcf', { cutoff: 160, res: 0.45, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.25, s: 0.35, r: 0.12 }], ['vca', 'vca'], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.sqr>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>out.l
+        ['vcf', 'vcf', { cutoff: 160, res: 0.45, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.25, s: 0.35, r: 0.12 }], ['vca', 'vca'], touch(), OUT, SCOPE],
+      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.sqr>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>vel.in keys.vel>vel.cv vel.out>out.l
        keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
   },
   {
@@ -81,14 +81,14 @@ export const BASS: Preset[] = [
        vca.out>dly.in dly.out>out.l seq.cv1>scope.ch1 slew.out1>scope.ch2`),
   },
   {
-    name: 'Fuzz bass', category: 'Bass',
+    name: 'Fuzz bass', category: 'Bass', gm: 40,
     desc: 'A saw bass driven hard through FOLD\'s Drive for fuzz, then tamed by a low-pass filter that the envelope opens on each note.\n\n' +
       '**Try:**\n- Turn **Drive** down for a cleaner growl.\n- Add a little **Fold** for a buzzier edge.',
     patch: build(
       [KEYS, ['vco', 'vco', { freq: -24 }], ['fold', 'fold', { fold: 0.05, drive: 0.7 }], ['vcf', 'vcf', { cutoff: 250, res: 0.3, cv: 0.45 }],
-        ['env', 'adsr', { a: 0.003, d: 0.3, s: 0.5, r: 0.15 }], ['vca', 'vca', { level: 0.6 }], OUT, SCOPE],
+        ['env', 'adsr', { a: 0.003, d: 0.3, s: 0.5, r: 0.15 }], ['vca', 'vca', { level: 0.6 }], touch(), OUT, SCOPE],
       `keys.voct>vco.voct vco.saw>fold.in fold.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff
-       vca.out>out.l vca.out>scope.ch1 fold.out>scope.ch2`),
+       vca.out>vel.in keys.vel>vel.cv vel.out>out.l vel.out>scope.ch1 fold.out>scope.ch2`),
   },
   {
     name: 'Note-synced wobble', category: 'Bass',

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
 import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/patch';
-import { instrumentName, tidyCategory, withInfo, type Category, type InstrumentInfo } from './core/instrumentInfo';
+import { instrumentName, withInfo, type ExampleInfo, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { addTrack, duplicateTrack, engineId, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
@@ -28,6 +28,8 @@ import { instrumentStore } from './ui/library';
 import { savedSongs } from './ui/songLibrary';
 import { SongDialog } from './ui/songDialog';
 import { SongExportDialog } from './ui/exportSong';
+import { MidiDialog } from './ui/midiImport/midiDialog';
+import { useMidiImport } from './ui/midiImport/useMidiImport';
 import type { SongActions } from './ui/songMenu';
 import { isPresetName } from './presets';
 import { isExampleSong } from './songs';
@@ -44,7 +46,7 @@ import { SettingsDialog } from './ui/settingsDialog';
 import { getSettings, setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
-import { InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
+import { asChosen, InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
 import { ModulePalette } from './ui/modulePalette';
 import { WithPalette } from './ui/palette';
 import { Panel } from './ui/Panel';
@@ -70,10 +72,6 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
-
-/** An instrument under the name it was chosen by. info: an example instrument's description and category; others carry their own. */
-const asChosen = (p: Patch, name: string, info?: { desc?: string; category?: Category }) =>
-  withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '' });
 
 /** The whole app: toolbar, tracks, rack with cables, tutorial guide and dialogs. */
 export default function App({ engine, initial, onChange }: { engine: Engine; initial: Song; onChange(s: Song): void }) {
@@ -348,12 +346,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     onDuplicate: copyTrack, onRemove: dropTrack, onTrackIn: addTrackIn };
 
   /**
-   * Replaces the whole rack, with its name, description and category, in one undoable step. info: for
-   * an example instrument, whose description and category are kept beside it; otherwise the rack's
+   * Replaces the whole rack, with its name and other details, in one undoable step. info: for
+   * an example instrument, whose details are kept beside it; otherwise the rack's
    * own. Fresh ids keep the audio engine from reusing old modules. The track goes by the new instrument's name,
    * as a name of its own was about the old one.
    */
-  const load = useCallback((p: Patch, n: string, info?: { desc?: string; category?: Category }) => {
+  const load = useCallback((p: Patch, n: string, info?: ExampleInfo) => {
     const { id } = trackRef.current;
     changeSong(s => renameTrack(updateInstrument(s, id, () => asChosen(freshIds(p), n, info)), id, ''));
     view.go(SubPath.ROOT);
@@ -376,10 +374,12 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     engine.transport.seek(0);
     changeSong(() => freshSong(s));
   }, [engine, changeSong]);
+  const midi = useMidiImport(flash, closeDialog);
   const songActions: SongActions = {
     onManage: () => setDialog('song'),
     onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }))); flash('Started a new song. Undo brings back the one you had.'); },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
+    onMidi: f => void midi.open(f),
   };
   /** Saves the song under its name, or opens Song properties to name it. */
   const saveSong = useCallback(() => {
@@ -1096,13 +1096,16 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
-      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onClose={closeDialog}
+      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
         onDesc={(d, fresh) => { if (fresh) begin(); setSong(s => describeSong(s, d)); }}
         onCategory={c => changeSong(s => categorizeSong(s, c))}
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
+      {midi.opened && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} onClose={midi.close}
+        onOpen={s => { songActions.onLoad(s); midi.close(); }}
+        onAdd={(add, n) => { changeSong(add); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />

@@ -1,6 +1,6 @@
 // Built-in instruments, Drums & percussion: drums and percussion.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0 } from './parts';
+import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Drums & percussion. */
@@ -94,14 +94,14 @@ export const DRUMS: Preset[] = [
       `keys.gate>smp.gate smp.out>vcf.in vcf.lpf>out.l smp.out>scope.ch1`),
   },
   {
-    name: 'Kick drum', category: 'Drums & percussion',
+    name: 'Kick drum', category: 'Drums & percussion', gm: 118,
     desc: 'KICK on its own, from a deep kick on the low keys to toms further up.\n\n' +
       'KEYS V/Oct also goes to Tune, so higher keys play higher drums.\n\n' +
       '**Play:** press any key to hit it.\n\n' +
       '**Try:**\n- Turn **Decay** for a short or booming kick.\n- Turn **Snap** for a soft or punchy attack.',
     patch: build(
-      [KEYS, ['kick', 'kick'], OUT, SCOPE],
-      `keys.gate>kick.trig keys.voct>kick.tune kick.out>out.l kick.out>scope.ch1 keys.gate>scope.ch2`),
+      [KEYS, ['kick', 'kick'], touch(), OUT, SCOPE],
+      `keys.gate>kick.trig keys.voct>kick.tune kick.out>vel.in keys.vel>vel.cv vel.out>out.l vel.out>scope.ch1 keys.gate>scope.ch2`),
   },
   {
     name: 'Snare drum', category: 'Drums & percussion',

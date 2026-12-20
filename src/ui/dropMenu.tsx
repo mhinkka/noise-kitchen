@@ -25,6 +25,8 @@ export interface MenuItem {
   title?: string;
   /** Tooltip heading; without it the tooltip has none. */
   tipTitle?: string;
+  /** A short line under the tooltip's heading, such as an instrument's General MIDI program. */
+  subtitle?: string;
   /** On a touch screen, a long press opens the tooltip instead of choosing the entry (see holdTip.ts). */
   holdTip?: boolean;
   /** The tooltip text is Markdown, such as an instrument's description. */
@@ -103,7 +105,7 @@ export const NARROW = '(max-width: 700px)';
 const ROW = 34;
 
 /** What a tooltip shows, and how it opens: the tooltip fields of a menu entry. */
-export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown'>;
+export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown'>;
 
 /**
  * The page tooltip's attributes for tip (see Tooltip), or none when it has nothing to show. side places
@@ -111,8 +113,8 @@ export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'modules' | 'instr
  */
 export function tipAttrs(tip: TipSource, side?: 'left' | 'right') {
   const mods = tip.modules?.length ? tip.modules : null, insts = tip.instruments?.length ? tip.instruments : null;
-  return tip.title || mods || insts ? {
-    'data-tip': tip.title ?? '', 'data-tip-title': tip.tipTitle, 'data-tip-side': side,
+  return tip.title || tip.subtitle || mods || insts ? {
+    'data-tip': tip.title ?? '', 'data-tip-title': tip.tipTitle, 'data-tip-side': side, 'data-tip-sub': tip.subtitle,
     ...(mods ? { [TIP_MODULES]: tipModules(mods) } : {}),
     ...(insts ? { [TIP_INSTRUMENTS]: tipInstruments(insts) } : {}),
     ...(tip.holdTip ? { [TIP_HOLD]: '' } : {}),

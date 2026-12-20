@@ -36,6 +36,7 @@ export class MacroDsp {
   private lastModel = -1;
   private age = 1e9; // samples since the last trigger
   private lpg = 0; private lpgLp = 0; private fmFb = 0; private bp1 = 0; private pg = 1; private pk = 1;
+  private hushed = 0; // samples for which a struck sound has been too quiet to hear, while only Trig can bring it back
   // Results of the last svf() call
   private lp = 0; private bp = 0; private hp = 0;
 
@@ -94,6 +95,14 @@ export class MacroDsp {
     const bow = p.trigOn ? 0 : 1;
     this.lastSemis = semis; this.lastModel = model;
     const percussive = model >= 11;
+    // A struck sound that has died away: nothing to compute until Trig rises
+    if (!p.trigOn || p.levelOn) this.hushed = 0;
+    if (this.hushed > sr / 2) {
+      let high = this.trigHigh, struck = false;
+      if (trig) for (let i = 0; i < n && !struck; i++) { if (high) high = trig[i] > 0.1; else struck = trig[i] >= 1; }
+      if (!struck) { this.trigHigh = high; outL.fill(0); outR.fill(0); return; }
+      this.hushed = 0;
+    }
     const lpgDecay = Math.exp(-1 / ((0.02 * 2 ** (p.decay * 7)) * sr));
     const TAU = 2 * Math.PI;
     const BOW_STRING = 0.12, BOW_MODAL = 0.03; // continuous excitation levels while Trig is unpatched
@@ -322,6 +331,7 @@ export class MacroDsp {
       }
       outL[i] = out * 5;
       outR[i] = aux * 5;
+      if (fired || (!percussive && this.lpg > 1e-5) || Math.abs(out) > 1e-5 || Math.abs(aux) > 1e-5) this.hushed = 0; else this.hushed++;
     }
   }
 

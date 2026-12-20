@@ -24,6 +24,7 @@ const POLY_JACKS = ['pv', 'pg', 'pvel'];
  */
 export class MidiCvAudio extends NoteModule {
   private readonly notes: ConstantSourceNode[] = [];
+  private readonly gates: ConstantSourceNode[] = [];
   private readonly vels: ConstantSourceNode[] = [];
   /** Pitch bend as V/Oct, added to every voice's pitch. */
   private readonly bendPitch: ConstantSourceNode;
@@ -35,7 +36,7 @@ export class MidiCvAudio extends NoteModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params, VOICES.length, POLY_JACKS);
     this.bendPitch = this.constant(0);
-    const pitches: GainNode[] = [], gates: ConstantSourceNode[] = [];
+    const pitches: GainNode[] = [];
     for (const v of VOICES) {
       const pitch = this.output('v' + v, this.gain(1));
       const note = this.constant(0);
@@ -43,11 +44,11 @@ export class MidiCvAudio extends NoteModule {
       this.bendPitch.connect(pitch);
       this.notes.push(note);
       pitches.push(pitch);
-      gates.push(this.gateOutput('g' + v));
+      this.gates.push(this.gateOutput('g' + v));
       this.vels.push(this.output('vel' + v, this.constant(0)));
     }
     this.polyOutput('pv', pitches);
-    this.polyGateOutput('pg', gates);
+    this.polyGateOutput('pg', this.gates);
     this.polyOutput('pvel', this.vels);
     this.bendOut = this.output('bend', this.constant(0));
     this.modOut = this.output('mod', this.constant(0));
@@ -58,14 +59,10 @@ export class MidiCvAudio extends NoteModule {
     this.notes[i].offset.setValueAtTime((n - MIDI_C4) / 12, t);
     if (vel === null) return;
     this.vels[i].offset.setValueAtTime(vel * 10, t);
-    this.sendGate('g' + (i + 1), true, t);
-    this.sendPolyGate('pg', i, true, t);
+    this.setGate(i, this.gates[i], 'g' + (i + 1), true, t);
   }
 
-  protected stop(i: number, t: number) {
-    this.sendGate('g' + (i + 1), false, t);
-    this.sendPolyGate('pg', i, false, t);
-  }
+  protected stop(i: number, t: number) { this.setGate(i, this.gates[i], 'g' + (i + 1), false, t); }
 
   /** Handles one MIDI message from any input. */
   midi(d: Uint8Array) {

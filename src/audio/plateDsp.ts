@@ -24,6 +24,8 @@ interface Line { b: Float32Array; w: number }
  * control voltages (Size, Decay, Freeze), and writes the wet stereo signal only.
  */
 export class PlateDsp {
+  /** Longer than any of its delays, so a silent output means an empty tank. */
+  readonly ringsOut = 1;
   /** Current settings; assign fields to change them. */
   p: PlateSettings = {
     predelay: 0, size: 0.5, diffusion: 1, decay: 0.7, inlow: 10, inhigh: 20000, vlow: 10, vhigh: 8000,

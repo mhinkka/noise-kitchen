@@ -48,7 +48,7 @@ export const hold = (from: number, to: number): Clip => bars(from, to, melody('4
 export function example(name: string, credit?: string): Patch {
   const p = PRESETS.find(x => x.name === name);
   if (!p) throw new Error(`No example instrument called ${name}`);
-  return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category });
+  return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category, gm: p.gm });
 }
 
 /** What a song's track is written as. */

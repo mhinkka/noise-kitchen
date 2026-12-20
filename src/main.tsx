@@ -9,6 +9,10 @@ import { StallWatch } from './audio/stallWatch';
 import { playsScripts } from './core/scriptCode';
 import { showNotice } from './ui/notice';
 import { installDialogDrag } from './ui/dialogDrag';
+import { saveFile } from './ui/download';
+import { fileName } from './ui/fileTab';
+import { songToFile } from './ui/songLibrary';
+import { songName } from './core/songShare';
 import { SongStore, withOldName } from './ui/songStore';
 import './styles/index.css';
 
@@ -19,7 +23,15 @@ const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 installDialogDrag();
 
-const store = new SongStore();
+/** Takes away the notice that the song is not kept, while there is one. */
+let keptAgain: (() => void) | undefined;
+const store = new SongStore(kept => {
+  keptAgain?.();
+  keptAgain = kept ? undefined : showNotice('This browser has no room for the song, so your latest changes are lost when the page closes. Export the song as a file to keep it, or make room by deleting saved songs or instruments.', {
+    label: 'Export song',
+    run: () => { const s = store.current; if (s) void songToFile(s).then(text => saveFile(fileName(songName(s), 'song'), text, 'application/json')).catch(() => {}); },
+  });
+});
 const onChange = (s: Song) => store.changed(s);
 /** Set once a script stalled the audio. */
 let stalled = false;

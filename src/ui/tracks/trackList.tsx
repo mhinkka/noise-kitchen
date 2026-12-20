@@ -12,6 +12,7 @@ import { WithPalette } from '../palette';
 import type { LoadInstrument } from '../presetMenu';
 import { setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
+import { useFileDrop } from '../midiImport/useMidiImport';
 import { SongMenu, type SongActions } from '../songMenu';
 import { Lane, type LaneHandlers } from './lane';
 import { pressDrag } from './pressDrag';
@@ -95,6 +96,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom);
 
+  const drop = useFileDrop(songActions.onMidi);
   const span = spanOf(placedClips(song, clips.selected));
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
@@ -109,7 +111,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
-    <section className={'trk-pane' + (narrow ? ' narrow' : '')} aria-label="Tracks" onKeyDown={e => { if (clips.key(e)) e.preventDefault(); }}>
+    <section className={'trk-pane' + (narrow ? ' narrow' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (clips.key(e)) e.preventDefault(); }}>
       <div className="tools viewbar" role="toolbar" aria-label="Tracks">
         <SongMenu song={song} actions={songActions} />
         <span className="tspacer" />

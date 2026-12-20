@@ -10,6 +10,8 @@
  * (one octave per volt). Output channels: L, R.
  */
 export class ChorusDsp {
+  /** Longer than its delay lines. */
+  readonly ringsOut = 0.2;
   /** Settings: the knobs, then whether R is patched. */
   p = { mode: 0, rate: 0.4, depth: 0.5, fb: 0.3, mix: 0.5, inROn: 0 };
   private readonly sr: number;

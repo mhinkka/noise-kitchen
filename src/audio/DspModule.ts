@@ -9,6 +9,11 @@ export interface Dsp {
   process(ins: ArrayLike<Float32Array>, outL: Float32Array, outR: Float32Array, more: Float32Array[]): void;
   /** Silences all internal state at once. */
   clear(): void;
+  /**
+   * For effects that only answer what comes in: once the inputs have been at 0 V, and the outputs too quiet to hear,
+   * for this many seconds, nothing more will come out. The processor is then left alone until something comes in.
+   */
+  readonly ringsOut?: number;
   /** Set by the host: sends a message back to the module (onDspMessage). Processors that report state call it. */
   post?: (msg: object) => void;
 }
@@ -35,15 +40,25 @@ function register(ctx: BaseAudioContext, name: string, dsp: DspClass | DspSource
   if (!p) {
     const src = `const Dsp = (${'source' in dsp ? dsp.source : dsp.toString()});
 registerProcessor(${JSON.stringify(name)}, class extends AudioWorkletProcessor {
-  constructor() {
+  static get parameterDescriptors() { return [{ name: 'awake', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }]; }
+  constructor(options) {
     super();
     this.dsp = new Dsp(sampleRate);
+    Object.assign(this.dsp.p, options.processorOptions);
     this.dsp.post = m => this.port.postMessage(m);
+    this.quiet = 0;
     this.port.onmessage = e => { if (e.data === 'clear') this.dsp.clear(); else Object.assign(this.dsp.p, e.data); };
   }
-  process(inputs, outputs) {
+  process(inputs, outputs, params) {
+    if (params.awake[0] < 0.5) return true; // resting: the outputs are silent as they come
     const out = outputs[0];
-    this.dsp.process(inputs[0] || [], out[0], out[1] || out[0], out.slice(2));
+    const ins = inputs[0] || [], limit = (this.dsp.ringsOut || Infinity) * sampleRate;
+    if (limit < Infinity) {
+      if (!ins.every(c => c.every(v => v === 0))) this.quiet = 0;
+      else if (this.quiet >= limit) return true;
+    }
+    this.dsp.process(ins, out[0], out[1] || out[0], out.slice(2));
+    if (limit < Infinity) this.quiet = out.every(c => c.every(v => v < 5e-5 && v > -5e-5)) ? this.quiet + out[0].length : 0;
     return true;
   }
 });`;
@@ -66,6 +81,11 @@ export abstract class DspModule extends AudioModule {
   protected readonly dspOut: ChannelSplitterNode;
   private send: (msg: object | 'clear') => void = () => {};
   private gone = false;
+  private resting = false;
+  /** The node running the processor, once it runs. */
+  private processor?: AudioNode;
+  /** Stops and starts the processor, once it runs. */
+  private setAwake: (on: boolean) => void = () => {};
 
   private dsp: DspClass | DspSource | null = null;
 
@@ -91,6 +111,15 @@ export abstract class DspModule extends AudioModule {
     this.host.track(register(this.ctx, name, dsp).then(ok => { if (!this.gone) this.start(ok, name); }));
   }
 
+  /** Stops the processor, which keeps its state and goes on from there. */
+  rest(on: boolean) {
+    if (on === this.resting) return;
+    this.resting = on;
+    this.setAwake(!on);
+    // Connected to nothing, most browsers do not call it at all
+    if (on) this.processor?.disconnect(this.host.silentSink); else this.processor?.connect(this.host.silentSink);
+  }
+
   /** Stops the processor along with every other node. */
   destroy() { this.gone = true; super.destroy(); }
 
@@ -105,14 +134,21 @@ export abstract class DspModule extends AudioModule {
   }
 
   private start(worklet: boolean, name: string) {
-    const initial = Object.fromEntries(this.settings.map(k => [k, this.params[k]]));
+    // Everything it must know from the start goes in with its making. A message would come some blocks late, and
+    // until then a MACRO, say, would not know that Trig is patched, and strike by itself.
+    const initial: Record<string, unknown> = Object.fromEntries(this.settings.map(k => [k, this.params[k]]));
+    this.send = msg => { if (msg !== 'clear') Object.assign(initial, msg); };
+    this.onDspReady();
     let node: AudioNode;
     if (worklet) {
       const w = new AudioWorkletNode(this.ctx, name, {
-        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [this.outCount], channelCount: this.channels, channelCountMode: 'explicit',
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [this.outCount], channelCount: this.channels, channelCountMode: 'explicit', processorOptions: initial,
       });
       this.send = msg => w.port.postMessage(msg);
       w.port.onmessage = e => { if (!this.gone) this.onDspMessage(e.data); };
+      // A parameter, not a message: it arrives with the next block, so a note played by hand is not late
+      const awake = w.parameters.get('awake')!;
+      this.setAwake = on => { awake.value = on ? 1 : 0; };
       node = w;
     } else if (this.dsp && 'source' in this.dsp) {
       // Code given as text only runs in a worklet; here the module stays silent and says why
@@ -120,6 +156,7 @@ export abstract class DspModule extends AudioModule {
       return;
     } else {
       const dsp = new (this.dsp as DspClass)(this.ctx.sampleRate);
+      Object.assign(dsp.p, initial);
       dsp.post = m => { if (!this.gone) this.onDspMessage(m); };
       this.send = msg => { if (msg === 'clear') dsp.clear(); else Object.assign(dsp.p, msg); };
       const sp = this.ctx.createScriptProcessor(1024, this.channels, this.outCount);
@@ -127,18 +164,19 @@ export abstract class DspModule extends AudioModule {
       sp.onaudioprocess = e => {
         for (let c = 0; c < this.channels; c++) ins[c] = e.inputBuffer.getChannelData(c);
         const out = Array.from({ length: this.outCount }, (_, c) => e.outputBuffer.getChannelData(c));
-        dsp.process(ins, out[0], out[1], out.slice(2));
+        if (this.resting) for (const o of out) o.fill(0);
+        else dsp.process(ins, out[0], out[1], out.slice(2));
       };
       node = sp;
     }
     this.own(node);
-    this.send(initial);
-    this.onDspReady();
+    this.setAwake(!this.resting);
     this.dspIn.connect(node).connect(this.dspOut);
-    node.connect(this.host.silentSink); // keeps it running even with nothing patched to the outputs
+    this.processor = node;
+    if (!this.resting) node.connect(this.host.silentSink); // keeps it running even with nothing patched to the outputs
   }
 
-  /** Called once the processor is running, to send settings that are not knobs. */
+  /** Called as the processor is about to be made, to send settings that are not knobs. */
   protected onDspReady() { /* nothing by default */ }
 
   /** Receives a message the processor sent with post(). */

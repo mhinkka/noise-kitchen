@@ -1,13 +1,17 @@
 // Songs saved in this browser, and song files: reading, writing, export and import. The Song properties
 // dialog and the Song menu use these. (The song being worked on is kept by songStore.ts.)
-import { sanitizeSong, type Song } from '../core/song';
+import { sanitizeSong, updateInstruments, type Song } from '../core/song';
+import { withBuiltinGm } from '../presets';
 import { embedSamples } from './fileSamples';
 import { SavedStore } from './savedStore';
 
 const FORMAT = 'noise-kitchen-song', VERSION = 1;
 
+/** A song read back, checked; its built-in instruments get their General MIDI programs if it is from before those. */
+const readSong = (x: unknown) => { const s = sanitizeSong(x); return s && updateInstruments(s, withBuiltinGm); };
+
 /** The songs saved in this browser. */
-export const savedSongs = new SavedStore<Song>('modsynth.songs.v1', 'song', sanitizeSong);
+export const savedSongs = new SavedStore<Song>('modsynth.songs.v1', 'song', readSong);
 
 /** Song file text. Uploaded samples its instruments use are embedded, so the file is self-contained. */
 export async function songToFile(song: Song) {
@@ -25,6 +29,6 @@ export function songFromFile(text: string): { song: Song; samples?: unknown } | 
       ? { error: 'That is an instrument, not a song. Import it in Instrument properties.' } : bad;
   }
   if (typeof x.version === 'number' && x.version > VERSION) return { error: 'That song was saved by a newer version of Noise Kitchen. Reload the app to update it.' };
-  const song = sanitizeSong(x.song);
+  const song = readSong(x.song);
   return song ? { song, samples: x.samples } : bad;
 }

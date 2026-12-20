@@ -1,6 +1,7 @@
 // The instruments a song plays, drawn as a row of chips in its tooltip: one per track, in the track's
 // colour, with a bar in the colour of the instrument's category, each carrying that instrument's own tooltip (description and modules), which the page's tooltip
 // opens beside it when the pointer is on the chip. The counterpart of moduleChips.tsx for songs.
+import { gmLabel } from '../core/generalMidi';
 import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
 import { TIP_MARKDOWN } from './tooltip';
@@ -21,10 +22,10 @@ export function InstrumentChips({ uses }: { uses: readonly InstrumentUse[] }) {
 /** The bar in the instrument's colour, before its name. */
 const bar = (u: InstrumentUse) => <i className="pm-bar pm-inline" style={{ background: u.tint }} />;
 
-/** A chip's tooltip attributes: the instrument's name, its description as Markdown, and its modules. */
+/** A chip's tooltip attributes: the instrument's name, its General MIDI program, its description as Markdown, and its modules. */
 function chipTip(u: InstrumentUse) {
   return {
-    'data-tip': u.desc ?? '', 'data-tip-title': u.name, [TIP_MARKDOWN]: '',
+    'data-tip': u.desc ?? '', 'data-tip-title': u.name, 'data-tip-sub': u.gm ? gmLabel(u.gm) : undefined, [TIP_MARKDOWN]: '',
     ...(u.modules.length ? { [TIP_MODULES]: tipModules(u.modules) } : {}),
   };
 }

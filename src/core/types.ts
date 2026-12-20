@@ -2,6 +2,7 @@
 // Voltages follow VCV Rack conventions: audio ±5 V, envelopes 0–10 V, gates 0/10 V, pitch 1 V/oct (0 V = C4).
 import type { ComponentType } from 'react';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
+import type { GmProgram } from './generalMidi';
 import type { MissingModule } from './placeholder';
 import type { Scene } from './sceneData';
 import type { SubPatch } from './subpatch';
@@ -29,11 +30,17 @@ export interface ParamDef {
 
 /**
  * Static description of a module: its look, controls and jacks. poly: the module can run several voices,
- * one per channel of a polyphonic cable patched into it (see core/poly.ts).
+ * one per channel of a polyphonic cable patched into it (see core/poly.ts). polyWidth: how many channels its
+ * polyphonic outputs carry at the given settings, for a module where that can be changed; otherwise the port says.
  */
 export interface ModuleDef {
   type: ModType; name: string; full: string; hp: number; color: string;
   params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[]; poly?: boolean;
+  /** May stop computing while nobody hears it, and go on from there: nothing it does in the meantime matters later. */
+  rests?: boolean;
+  /** The input whose voltage lets the others through: while that is patched and at 0 V, nothing comes out. */
+  openedBy?: string;
+  polyWidth?(params: Readonly<Record<string, number>>): number;
   /** For a module added at run time: the id of the family it belongs with in menus (see core/moduleGroups.ts); others go under Custom. */
   family?: string;
   /** A bare strip, without a name, buttons or jacks, after which the rack starts a new row. */
@@ -97,7 +104,7 @@ export interface Cable { id: string; from: End; to: End; color: string }
 
 /**
  * A complete rack: modules in panel order, and the cables between them. The whole rack also carries
- * the instrument's name, description and category (see core/instrumentInfo.ts), so Undo covers them; inside a
+ * the instrument's name, description, category and General MIDI program (see core/instrumentInfo.ts), so Undo covers them; inside a
  * sub-patch they are unused.
  */
-export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string }
+export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string; gm?: GmProgram }

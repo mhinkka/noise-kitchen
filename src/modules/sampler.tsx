@@ -438,7 +438,7 @@ function SamplerPanel() {
 
 const sampler: ModuleSpec = {
   def: {
-    type: 'sampler', name: 'SAMPLER', full: 'Sample player', hp: 16, color: moduleColor('sampler'),
+    type: 'sampler', name: 'SAMPLER', full: 'Sample player', hp: 16, color: moduleColor('sampler'), poly: true,
     params: [
       param('pitch', 'Pitch', -24, 24, 0, { fmt: v => (v > 0.05 ? '+' : '') + v.toFixed(1) + ' st' }),
       param('start', 'Start', 0, 1, 0),

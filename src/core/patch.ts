@@ -5,6 +5,7 @@ import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, moduleName, sanitizeSub } from './subpatch';
 import { CABLE_COLORS } from './cableColors';
+import { tidyGm } from './generalMidi';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, tidyCategory, tidyText } from './instrumentInfo';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
@@ -122,6 +123,8 @@ export function sanitize(x: unknown): Patch | null {
   if (desc?.trim()) out.desc = desc;
   const category = tidyCategory(p.category);
   if (category) out.category = category;
+  const gm = tidyGm(p.gm);
+  if (gm) out.gm = gm;
   return out;
 }
 

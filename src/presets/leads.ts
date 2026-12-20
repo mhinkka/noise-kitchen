@@ -1,6 +1,6 @@
 // Built-in instruments, Leads: lead voices.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0 } from './parts';
+import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Leads. */
@@ -22,13 +22,13 @@ export const LEADS: Preset[] = [
        vca2.out>scope.ch1 pulse.env>scope.ch2`),
   },
   {
-    name: 'Vowel lead', category: 'Leads',
+    name: 'Vowel lead', category: 'Leads', gm: 86,
     desc: 'MACRO\'s Vowel model sings through A-E-I-O-U as an LFO sweeps Timbre, shaped by an ADSR and echoed.\n\n' +
       '**Try:** turn **Harmonics** for a smaller or larger voice.',
     patch: build(
       [KEYS, ['osc', 'macro', { model: 7, harm: 0.45, timbre: 0.5, morph: 0.1, tcv: 0.9 }], ['lfo', 'lfo', { rate: 0.6, amp: 0.8 }],
-        ['env', 'adsr', { a: 0.04, d: 0.3, s: 0.85, r: 0.35 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.36, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
-      `keys.voct>osc.voct lfo.tri>osc.timbre osc.out>vca.in keys.gate>env.gate env.env>vca.cv vca.out>dly.in dly.out>out.l
+        ['env', 'adsr', { a: 0.04, d: 0.3, s: 0.85, r: 0.35 }], ['vca', 'vca'], touch(), ['dly', 'delay', { time: 0.36, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
+      `keys.voct>osc.voct lfo.tri>osc.timbre osc.out>vca.in keys.gate>env.gate env.env>vca.cv vca.out>vel.in keys.vel>vel.cv vel.out>dly.in dly.out>out.l
        vca.out>scope.ch1 lfo.tri>scope.ch2`),
   },
   {
@@ -46,7 +46,7 @@ export const LEADS: Preset[] = [
        plate.l>out.l plate.r>out.r clock.sqr>env.gate env.env>vca.cv env.env>vcf.cutoff mix.out>scope.ch1 quant.out>scope.ch2`),
   },
   {
-    name: 'Unison trio', category: 'Leads',
+    name: 'Unison trio', category: 'Leads', gm: 82,
     desc: 'MULT spreads the keyboard to three oscillators for a thick unison lead.\n\n' +
       'KEYS V/Oct goes into MULT In A, and A1, A2 and A3 play three VCOs, one an octave down and two slightly detuned against each other. KEYS Gate goes into In B, and B1 and B2 trigger the amplitude and filter envelopes. Since each copy is exact, the three VCOs stay in tune however you play.\n\n' +
       '**Try:** move a VCO’s cable to A4 and turn its **Freq** to a fifth (+7) for a chord on every key.',
@@ -55,11 +55,11 @@ export const LEADS: Preset[] = [
         ['vco1', 'vco', { freq: 0, fine: 0.08 }], ['vco2', 'vco', { freq: 0, fine: -0.08 }], ['vco3', 'vco', { freq: -12, pw: 0.35 }],
         ['mix', 'mix', { l1: 0.7, l2: 0.7, l3: 0.6, l4: 0, master: 0.7 }],
         ['vcf', 'vcf', { cutoff: 600, res: 0.35, cv: 0.45 }],
-        ['fenv', 'adsr', { a: 0.005, d: 0.4, s: 0.3, r: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.75, r: 0.35 }], ['vca', 'vca', { level: 0.8 }],
+        ['fenv', 'adsr', { a: 0.005, d: 0.4, s: 0.3, r: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.75, r: 0.35 }], ['vca', 'vca', { level: 0.8 }], touch(),
         ['dly', 'delay', { time: 0.32, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
       `keys.voct>mult.ina keys.gate>mult.inb mult.a1>vco1.voct mult.a2>vco2.voct mult.a3>vco3.voct mult.b1>env.gate mult.b2>fenv.gate
        vco1.saw>mix.i1 vco2.saw>mix.i2 vco3.sqr>mix.i3 mix.out>vcf.in fenv.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
-       vca.out>dly.in dly.out>out.l vca.out>scope.ch1 fenv.env>scope.ch2`),
+       vca.out>vel.in keys.vel>vel.cv vel.out>dly.in dly.out>out.l vel.out>scope.ch1 fenv.env>scope.ch2`),
   },
   {
     name: 'Taking turns', category: 'Leads',

@@ -23,14 +23,14 @@ export interface PolyLayout {
  * module. Counts only ever grow, and are capped at MAX_VOICES, so feedback loops settle.
  */
 export function polyLayout(p: Patch): PolyLayout {
-  const types = new Map(p.modules.map(m => [m.id, m.type]));
+  const types = new Map(p.modules.map(m => [m.id, m.type])), params = new Map(p.modules.map(m => [m.id, m.params]));
   const voices = new Map<string, number>();
   const isPoly = (id: string) => { const t = types.get(id); return !!t && !!getDef(t).poly; };
   const outChannels = (id: string, port: string) => {
     const t = types.get(id);
     if (!t) return 1;
-    const fixed = getDef(t).outputs.find(o => o.id === port)?.poly;
-    return fixed ?? (isPoly(id) ? voices.get(id) ?? 1 : 1);
+    const def = getDef(t), fixed = def.outputs.find(o => o.id === port)?.poly;
+    return (fixed && def.polyWidth?.(params.get(id) ?? {})) ?? fixed ?? (isPoly(id) ? voices.get(id) ?? 1 : 1);
   };
   for (let changed = true, round = 0; changed && round < MAX_VOICES + 2; round++) {
     changed = false;

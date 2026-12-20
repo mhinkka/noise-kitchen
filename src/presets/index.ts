@@ -1,6 +1,7 @@
 // The built-in instruments in the Instrument menu: the list of them all, and which names are theirs.
 // Each category has its own file here; instruments built from sub-patches, scenes or scripts have theirs.
 import { CATEGORIES, type Category } from '../core/instrumentInfo';
+import type { GmProgram } from '../core/generalMidi';
 import type { Patch } from '../core/types';
 import { GETTING_STARTED } from './gettingStarted';
 import { BANDS } from './bands';
@@ -17,8 +18,11 @@ import { SCENE_PRESETS } from './scenePresets';
 import { SCRIPT_PRESETS } from './scriptPresets';
 import { SUB_PRESETS } from './subPresets';
 
-/** A ready-made instrument in the Instrument menu. category: its musical role, independent of the modules it uses. */
-export interface Preset { name: string; category: Category; desc: string; patch: Patch }
+/**
+ * A ready-made instrument in the Instrument menu. category: its musical role, independent of the modules it uses.
+ * gm: the General MIDI program it stands for; only one of them has each number.
+ */
+export interface Preset { name: string; category: Category; gm?: GmProgram; desc: string; patch: Patch }
 
 /** Musical categories of instruments, kept in core/instrumentInfo.ts; re-exported for the code that has always found them here. */
 export { CATEGORIES, type Category };
@@ -41,10 +45,20 @@ export const PRESETS: Preset[] = [
   ...SCRIPT_PRESETS,
 ];
 
-const presetNames = new Set(PRESETS.map(p => p.name.trim().toLowerCase()));
+/** The built-in instruments by name, ignoring case. */
+const presetsByName = new Map(PRESETS.map(p => [p.name.trim().toLowerCase(), p]));
 
 /**
  * Whether a name is a built-in instrument's. A rack under such a name is that instrument, which
  * cannot be changed for good: it can be saved, or its description edited, only once it is renamed.
  */
-export const isPresetName = (name: string) => presetNames.has(name.trim().toLowerCase());
+export const isPresetName = (name: string) => presetsByName.has(name.trim().toLowerCase());
+
+/**
+ * A rack under a built-in instrument's name, with that instrument's General MIDI program if it has none: songs saved
+ * before programs were kept get them this way. Any other rack comes back as it is.
+ */
+export function withBuiltinGm(p: Patch): Patch {
+  const gm = p.gm ? undefined : presetsByName.get((p.name ?? '').trim().toLowerCase())?.gm;
+  return gm ? { ...p, gm } : p;
+}

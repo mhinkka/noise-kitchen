@@ -8,7 +8,9 @@ Step-by-step instructions for common changes are in [docs/recipes.md](docs/recip
 Why some things are the way they are is in [docs/decisions.md](docs/decisions.md): read the record
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
-[docs/daw-plan.md](docs/daw-plan.md).
+[docs/daw-plan.md](docs/daw-plan.md). The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
+[docs/midi-plan.md](docs/midi-plan.md); its phases 1 to 3 are built: `Patch.gm`, the General MIDI program an
+instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, and opening files (see below).
 
 ## Commands
 
@@ -16,7 +18,7 @@ The plan for the next large feature, tracks and a timeline (DAW support), is in
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
-| `npm test` | Vitest, about 1100 tests, a few seconds |
+| `npm test` | Vitest, about 1280 tests, a few seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -110,6 +112,10 @@ properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the
 `renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own. A new field of `Song`,
 `Track` or `Clip` must be kept by `sanitizeSong`; files and links then carry it. See decision 17.
 
+**Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiImport.ts` makes parts and then tracks of them, and
+`ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files
+with `tests/midiBytes.ts`. See decision 23.
+
 **Levels:** `engine.loudness(trackId?)` gives the peaks that `ui/levelMeter.tsx` draws, for a track or the whole output.
 Lists of instruments and songs to choose from are made by `Choices` (`ui/choices.ts`), their categories by `CategoryRules`
 and `CategoryStore`, and the stars of both palettes by `ShortlistStore`. See decision 18 for where a song ends.
@@ -119,6 +125,9 @@ and `CategoryStore`, and the stars of both palettes by `ShortlistStore`. See dec
 their place in the song, and `ui/useRecording.ts` writes them in by the rules of `core/recording.ts`. To play a track's
 instrument from outside its modules use `TrackPlayer`, with the source `live` (recorded) or `preview` (not). See
 decision 16.
+
+**Resting voices:** voices of polyphonic modules that nobody can hear are not computed (`core/voiceRest.ts`,
+`audio/voiceRest.ts`). See decision 22 before marking a module `rests`.
 
 Gates and triggers are not audio signals in this app. A gate output calls `sendGate`, the engine hands
 it to the connected `gateInput` handlers with an exact time, and a 25 ms module clock (`tick`,

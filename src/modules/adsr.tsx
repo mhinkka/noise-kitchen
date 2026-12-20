@@ -13,6 +13,8 @@ const PEAK = 10, OVERSHOOT = 12;
 /** The stage CV inputs; their times are capped at MAX_TIME seconds. */
 const CV_INPUTS = ['acv', 'dcv', 'scv', 'rcv'];
 const MAX_TIME = 30;
+/** A decay or release this many times its length is over: the level is then 78 dB down, below anything that is heard. */
+const FADED = 3;
 
 /** Where a sounding envelope is: its stage and the seconds since that stage's gate edge. */
 export interface EnvPosition { stage: 'held' | 'released'; t: number }
@@ -38,7 +40,12 @@ export class AdsrAudio extends AudioModule {
     super(host, id, params);
     this.src = this.output('env', this.constant(0));
     this.gateInput('gate', (on, t) => (on ? this.attack(t) : this.release(t)));
-    for (const p of CV_INPUTS) this.cvs.set(p, this.analyser(this.input(p), 32));
+    for (const p of CV_INPUTS) this.input(p);
+  }
+
+  /** The stage CVs are only listened to while they are patched, as there is an envelope for every voice of a song. */
+  protected onPatched(port: string, on: boolean) {
+    if (on && CV_INPUTS.includes(port) && !this.cvs.has(port)) this.cvs.set(port, this.analyser(this.inputNode(port)!, 32));
   }
 
   /** The voltage now at a stage's CV input, 0 when unpatched. */
@@ -65,6 +72,14 @@ export class AdsrAudio extends AudioModule {
     return { stage: 'held', t: t - c.tOn };
   }
 
+  /** Idle once its last release, or a decay to nothing under a held key, has died away and no note is due. */
+  idleAt(now: number) {
+    const c = this.c;
+    if (c.tOn < 0) return true;
+    if (now < c.tOn) return false; // a note is due
+    return c.tOff >= c.tOn ? now > c.tOff + c.R * FADED : c.S === 0 && now > c.tOn + c.A + c.D * FADED;
+  }
+
   private valueAt(t: number) {
     const c = this.c;
     const rel = (t0: number, v: number, R: number) => v * Math.exp(-((t - t0) * 3) / R);
@@ -86,6 +101,7 @@ export class AdsrAudio extends AudioModule {
     p.setValueAtTime(v0, t);
     p.setTargetAtTime(OVERSHOOT, t, c.tc);
     p.setTargetAtTime(c.S, t + c.A, c.D / 3);
+    this.host.stirred(this.id);
   }
 
   private release(t: number) {

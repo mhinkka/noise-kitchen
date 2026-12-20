@@ -89,7 +89,7 @@ function MacroPanel() {
 
 const macro: ModuleSpec = {
   def: {
-    type: 'macro', name: 'MACRO', full: 'Macro oscillator', hp: 22, color: moduleColor('macro'),
+    type: 'macro', name: 'MACRO', full: 'Macro oscillator', hp: 22, color: moduleColor('macro'), poly: true,
     params: [
       param('model', 'Model', 0, 15, 0, { step: 1, fmt: v => MODELS[Math.round(v)] ?? '' }),
       param('freq', 'Freq', -48, 48, 0, { step: 1, fmt: noteName }),

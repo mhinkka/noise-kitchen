@@ -7,14 +7,15 @@ import { saveFile } from './download';
 /** A message at the bottom of a dialog. bad: something went wrong. */
 export interface Note { t: string; bad?: boolean }
 
-const fileName = (n: string, noun: string) => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || noun) + '.json';
+/** The name of an exported file: what it holds, in plain letters, or else the noun. */
+export const fileName = (n: string, noun: string) => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || noun) + '.json';
 
 /**
  * noun: what goes in and out, "instrument" or "song". name: its name, for the file's. text: makes the file's
- * text; onImport: takes a file's, or the text pasted. say: shows a message in the dialog.
+ * text; onImport: takes a file's, or the text pasted. say: shows a message in the dialog. children: further buttons.
  */
-export function FileTab({ noun, name, about, text, onImport, say }: {
-  noun: string; name: string; about: string; text(): Promise<string>; onImport(text: string): void; say(n: Note): void;
+export function FileTab({ noun, name, about, text, onImport, say, children }: {
+  noun: string; name: string; about: string; text(): Promise<string>; onImport(text: string): void; say(n: Note): void; children?: React.ReactNode;
 }) {
   const [paste, setPaste] = useState('');
   const title = noun[0].toUpperCase() + noun.slice(1);
@@ -45,6 +46,7 @@ export function FileTab({ noun, name, about, text, onImport, say }: {
             if (f) onImport(await f.text());
           }} />
         </label>
+        {children}
       </div>
       <p className="sub">Or paste {noun} JSON</p>
       <CodeEditor className="json-box" language="json" label={`${title} JSON`} value={paste} onChange={setPaste}

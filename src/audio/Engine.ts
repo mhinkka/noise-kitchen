@@ -14,6 +14,7 @@ import { LevelTap } from './levelTap';
 import { Metronome } from './metronome';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
+import { VoiceRest } from './voiceRest';
 
 /** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
 const RENEW_PAUSE_MS = 300;
@@ -68,6 +69,8 @@ export class Engine implements AudioHost {
   private readonly stateChanged = () => this.stateListeners.forEach(cb => cb());
   private readonly mods = new Map<string, AudioModule>();
   private readonly cables = new Map<string, Cable>();
+  /** Stops computing the voices nobody can hear. */
+  private readonly voiceRest = new VoiceRest(this.mods, () => this.ctx.currentTime);
   /**
    * The DelayNode each audio cable runs through. Its delay is 0, which adds nothing, except where
    * cables form a loop: there the browser delays it by one block, as Web Audio requires. Without it
@@ -180,6 +183,7 @@ export class Engine implements AudioHost {
     this.metronome.advance(now, this.clicking && this.recorder.state().recording);
     this.recorder.advance();
     for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
+    this.voiceRest.update();
   }
 
   /** Notes work a module must finish before it sounds (see AudioHost.track). */
@@ -310,6 +314,7 @@ export class Engine implements AudioHost {
       m.update(ms);
     }
     for (const c of p.cables) if (!this.cables.has(c.id)) this.plug(c);
+    this.voiceRest.setPatch(p, this.layout);
   }
 
   /** The code each running module was built with (SCRIPT modules), to build it again when the code changes. */
@@ -331,6 +336,12 @@ export class Engine implements AudioHost {
 
   /** A note played live on a module, for the recorder (see AudioHost.notePlayed). */
   notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.recorder.played(moduleId, pitch, vel, t); }
+
+  /** An envelope has been given a note (see AudioHost.stirred). */
+  stirred(moduleId: string) { this.voiceRest.stirred(moduleId); }
+
+  /** Computes every voice from the next sync on, heard or not: for measuring how heavy a patch can get. */
+  neverRest() { this.voiceRest.enabled = false; }
 
   /** The modules that play a track's notes, for playing it by hand (see TrackPlayer). */
   receivers(trackId: string) { return this.transport.receivers(trackId); }

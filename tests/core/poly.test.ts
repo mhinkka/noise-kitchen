@@ -1,7 +1,7 @@
 // Polyphonic cables: how many voices each module runs and each cable carries.
 import { describe, expect, it } from 'vitest';
 import { MAX_VOICES, polyLayout } from '../../src/core/poly';
-import { POLY_VOICES } from '../../src/modules/keys';
+import { MANY_VOICES, POLY_VOICES } from '../../src/core/voiceCount';
 import { build } from '../../src/presetKit';
 import { voicePatch } from '../fixtures';
 
@@ -23,6 +23,16 @@ describe('polyLayout', () => {
     // AUDIO is not poly: it hears the sum of the voices on one channel
     expect(l.voices('out')).toBe(1);
     expect(l.inChannels('out', 'l')).toBe(1);
+  });
+
+  it('carries eight voices once the keyboard is set to, and MACRO and SAMPLER play them', () => {
+    for (const from of ['keys', 'trackin'] as const) {
+      const at = (v8: number) => polyLayout(build([['k', from, { v8 }], ['m', 'macro'], ['s', 'sampler'], ['vel', 'vca'], ['out', 'audio']],
+        'k.pv>m.voct k.pg>m.trig k.pv>s.voct k.pg>s.gate m.out>vel.in s.out>vel.in k.pvel>vel.cv vel.out>out.l'));
+      for (const id of ['m', 's', 'vel']) expect([at(0).voices(id), at(1).voices(id)], id).toEqual([POLY_VOICES, MANY_VOICES]);
+      expect(at(1).outChannels('k', 'pvel')).toBe(MANY_VOICES);
+      expect(at(1).outChannels('k', 'voct')).toBe(1);
+    }
   });
 
   it('settles on feedback loops without exceeding the voice limit', () => {

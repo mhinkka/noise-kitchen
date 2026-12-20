@@ -1,6 +1,7 @@
 // The instruments a song plays, one per track, as song tooltips list them: each with its track's name and
 // colour, and what its own tooltip needs (description and modules).
 import { instrumentColor, instrumentName, moduleSummary, type ModuleUse } from './instrumentInfo';
+import type { GmProgram } from './generalMidi';
 import { trackName, type Song } from './song';
 
 /** One track's instrument, as a song's tooltip shows it. */
@@ -15,6 +16,8 @@ export interface InstrumentUse {
   tint: string;
   /** The instrument's description (Markdown), if it has one. */
   desc?: string;
+  /** The General MIDI program it stands for, if any. */
+  gm?: GmProgram;
   /** The modules the instrument uses. */
   modules: ModuleUse[];
 }
@@ -24,6 +27,7 @@ export function songInstruments(s: Song): InstrumentUse[] {
   return s.tracks.map(t => ({
     track: trackName(t), name: instrumentName(t.instrument), color: t.color, tint: instrumentColor(t.instrument),
     ...(t.instrument.desc?.trim() ? { desc: t.instrument.desc } : {}),
+    ...(t.instrument.gm ? { gm: t.instrument.gm } : {}),
     modules: moduleSummary(t.instrument),
   }));
 }

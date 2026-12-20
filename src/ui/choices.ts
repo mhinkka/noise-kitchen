@@ -4,8 +4,8 @@
 import { sameCategory, type CategoryRules } from '../core/categories';
 import type { MenuEntry, MenuItem, MenuSearch, MenuSub } from './dropMenu';
 
-/** One thing to choose. mine: saved by the user, rather than an example. entry makes its menu entry, whose key is unique among them. */
-export interface Choice<T> { name: string; category?: string; mine?: boolean; value: T; entry(): MenuItem }
+/** One thing to choose. mine: saved by the user, rather than an example. matches: whether a search finds it by something other than its name. entry makes its menu entry, whose key is unique among them. */
+export interface Choice<T> { name: string; category?: string; mine?: boolean; value: T; matches?(text: string): boolean; entry(): MenuItem }
 
 /** What the lists say. saved: the heading over the user's own; none: shown while there are none of those. */
 export interface ChoiceWords { saved: string; none: string; placeholder: string; noMatch: string; emptyCategory: string }
@@ -49,7 +49,7 @@ export class Choices<T> {
     return this.order(also).map(c => ({ kind: 'sub', key: c, label: c, color: this.rules.color(c), empty: this.words.emptyCategory, items: this.within(c).entries('cat:' + c) }));
   }
 
-  /** Finds things by name, under the heading of their category: examples before the user's own in each, and those without a category last. */
+  /** Finds things by name (or by what else they match), under the heading of their category: examples before the user's own in each, and those without a category last. */
   search(): MenuSearch {
     const under = (label: string, some: Choices<T>, category?: string): MenuEntry[] => {
       const items = [...some.items(false), ...some.items(true)];
@@ -59,7 +59,7 @@ export class Choices<T> {
       placeholder: this.words.placeholder,
       empty: this.words.noMatch,
       find: q => {
-        const text = q.trim().toLowerCase(), found = this.where(c => c.name.toLowerCase().includes(text));
+        const text = q.trim().toLowerCase(), found = this.where(c => c.name.toLowerCase().includes(text) || !!c.matches?.(text));
         return [...found.order([]).flatMap(c => under(c, found.within(c), c)), ...under(this.words.saved, found.where(c => !c.category))];
       },
     };

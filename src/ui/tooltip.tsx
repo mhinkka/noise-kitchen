@@ -53,11 +53,11 @@ export interface JackTaps {
   doubleMs: number;
 }
 
-/** A tooltip to show: its heading and text, the control it belongs to, and where that control is. */
-interface Shown { title: string; text: string; r: DOMRect; el: HTMLElement }
+/** A tooltip to show: its heading, the line under it and its text, the control it belongs to, and where that control is. */
+interface Shown { title: string; sub: string; text: string; r: DOMRect; el: HTMLElement }
 
 /** What an element's data-tip attributes say to show. */
-const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', text: el.dataset.tip ?? '', r: el.getBoundingClientRect(), el });
+const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', sub: el.dataset.tipSub ?? '', text: el.dataset.tip ?? '', r: el.getBoundingClientRect(), el });
 
 /**
  * Where a tooltip of size b goes for a control at r: below it, or above when there is no room, kept inside
@@ -130,7 +130,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       const chip = el && box.current?.contains(el) ? el : null;
       if (chip === innerEl) return;
       innerEl = chip;
-      setInner(chip && (chip.dataset.tip || chip.hasAttribute('data-tip-mods')) ? shownOf(chip) : null);
+      setInner(chip && (chip.dataset.tip || chip.dataset.tipSub || chip.hasAttribute('data-tip-mods')) ? shownOf(chip) : null);
     };
     const hide = () => { clearTimeout(timer); clearTimeout(leaveTimer); cur = null; live = false; innerEl = null; setInner(null); setTip(null); };
     hideRef.current = hide;
@@ -235,9 +235,10 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
   const read = () => { if (tip) setReading({ title: tip.title, text: tip.text }); hideRef.current(); };
   return (
     <>
-      {tip && (tip.text || mods || insts) && (
+      {tip && (tip.text || tip.sub || mods || insts) && (
         <div ref={box} className={'tip' + (md || insts ? ' live' : '')} role="tooltip" style={pos ? { left: pos.x, top: pos.y } : { visibility: 'hidden', left: 0, top: 0 }}>
           {tip.title && <b>{tip.title}</b>}
+          {tip.sub && <span className="tipsub">{tip.sub}</span>}
           {tip.text && (md ? <MarkdownBox text={tip.text} className="tipmd" onOpen={read} inTooltip /> : <span>{tip.text}</span>)}
           {insts && <div className="tipmods"><b>Instruments</b><InstrumentChips uses={insts} /></div>}
           {mods && <div className="tipmods"><b>Modules</b><ModuleChips uses={mods} /></div>}
@@ -247,6 +248,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       {inner && (
         <div ref={innerBox} className="tip tipinner" role="tooltip" style={innerPos ? { left: innerPos.x, top: innerPos.y } : { visibility: 'hidden', left: 0, top: 0 }}>
           {inner.title && <b>{inner.title}</b>}
+          {inner.sub && <span className="tipsub">{inner.sub}</span>}
           {inner.text && (inner.el.hasAttribute(TIP_MARKDOWN) ? <div className="tipinner-md"><Markdown text={inner.text} /></div> : <span>{inner.text}</span>)}
           {innerMods && <div className="tipmods"><b>Modules</b><ModuleChips uses={innerMods} /></div>}
         </div>

@@ -253,3 +253,67 @@ tails of notes nobody heard come through when the passage ends.
 - Leave the beat to stop at behind when a passage ends: the toolbar's Play would take it for the end of the song.
 - Start a passage sooner than the release of what played before it: that release would end its first notes.
 - Move a note quantized to the end of the passage back inside: it was meant for the beat after it.
+
+## 20. General MIDI programs are counted from 1, and belong to the instrument
+
+**Decision.** `Patch.gm` is the General MIDI program an instrument stands for: 1–128, or `'drums'` for the drum kit. Each
+number has one built-in instrument (a test holds this); users' own may have any. Songs saved before the field existed get
+the numbers of their built-in instruments when they are read (`withBuiltinGm`).
+
+**Why.** GM's own list and most keyboards count from 1, and the number is shown to users. Drums have no program number in
+GM: they are what is on channel 10.
+
+**Don't.**
+- Use the 0–127 of MIDI files anywhere but in the code that reads the file.
+- Let the number change the sound or the category: it only says what the instrument stands for.
+
+## 21. Keyboards always make eight voices, and the cable says how many are used
+
+**Decision.** KEYS and TRACK IN compute eight voices at all times. Their Voices button (`v8`, see `core/voiceCount.ts`) only
+changes how many channels their polyphonic jacks carry (`ModuleDef.polyWidth`), and so how many voices run downstream. A
+gate voltage is low for a millisecond before every new note (`NoteModule.setGate`).
+
+**Why.** The voices of a keyboard are a few constant voltages, which cost next to nothing, while the modules they play cost a
+lot. The keyboard itself then never has to be built again. The millisecond is for inputs that read a voltage, such as
+MACRO's Trig: without it, a note struck while the last one sounds would not strike. Gate inputs get events and need no gap.
+
+**Don't.**
+- Make eight voices the default: it doubles the cost of every module along the cable.
+- Use Vel in an instrument that plays chords: it is the newest note's, and would change the loudness of all the others.
+
+## 22. Voices that nobody can hear are not computed
+
+**Decision.** A voice of a polyphonic module stops while everything it makes ends in a VCA whose CV comes only from an ADSR
+that has run out (`core/voiceRest.ts` has the rule, `audio/voiceRest.ts` applies it). Such modules are marked `rests` in their
+definition, and a VCA's `openedBy` names the input that opens it. The ADSR says when it is idle (`idleAt`) and tells its host the
+moment a gate changes that (`stirred`), so the voice wakes before its note. A resting voice is unplugged from its jack, and
+its processor is stopped by the parameter `awake`. MACRO sleeps by itself until Trig rises, and effects with `ringsOut` (PLATE,
+CHORUS) once they are fed silence and have rung out.
+
+**Why.** Every voice used to cost the same whether it sounded or not, and a song with many tracks is mostly silent voices. The
+rule follows the cables, not the sound: a quiet moment in a sound is never mistaken for its end. An oscillator goes on from where
+it stopped, so two detuned ones meet a note at another point of their beating, as they do from note to note anyway.
+
+**Don't.**
+- Mark a module `rests` if what it does while unheard matters later: LFO, SLEW, sequencers, delays.
+- Wake a voice with a message to its processor. Messages arrive some blocks late; a parameter comes with the next one.
+- Send a processor's first settings as messages either: they go in with its making (`DspModule.start`).
+- Patch SCOPE to an oscillator in a built-in instrument that plays chords: what is seen must be computed. Show the last VCA.
+
+## 23. A MIDI file is worked out first, and becomes a song afterwards
+
+**Decision.** Opening a file has three steps that know nothing of each other: `core/midiFile.ts` turns bytes into events,
+`core/midiImport.ts` turns events into parts and remarks (`midiSong`), and `songOfParts` or `addParts` turns the chosen parts,
+each with an instrument, into tracks. The dialog (`ui/midiImport/`) sits between the last two. What a song cannot hold is said
+in `remarks`, in words for the user.
+- A broken file gives what could be read before the damage, and says so. Only a file without any notes is refused.
+- The tempo is the one that lasts for most of the music, not the first: many files begin with a tempo that lasts one beat.
+- Tracks are turned down together until their loudest moment fits (`headroom`). MIDI files set every channel near full volume.
+- A part without an instrument that can play it keeps its notes, on a track that is switched off.
+
+**Why.** The rules can be tested without a browser, on files the tests write themselves (`tests/midiBytes.ts`). Files found on the
+web are somebody's arrangement, so none is in the repository.
+
+**Don't.**
+- Trust a length in a file: every read is checked against the end of the data.
+- Add a message to `remarks` for what nobody would hear missing, such as reverb sends.

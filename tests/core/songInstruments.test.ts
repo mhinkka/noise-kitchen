@@ -27,6 +27,8 @@ describe('songInstruments', () => {
     const [lead, bass] = songInstruments(song());
     expect(lead.desc).toBe('A **bright** lead');
     expect(bass).not.toHaveProperty('desc');
+    expect(bass).not.toHaveProperty('gm');
+    expect(songInstruments(songFromPatch({ ...voicePatch(), gm: 39 }))[0].gm).toBe(39);
     expect(lead.modules.length).toBeGreaterThan(0);
   });
 });

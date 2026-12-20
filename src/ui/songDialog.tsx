@@ -30,7 +30,7 @@ const TABS: readonly TabDef<Tab>[] = [{ id: 'general', label: 'General' }, { id:
 const trackCount = (s: Song) => `${s.tracks.length} track${s.tracks.length === 1 ? '' : 's'}`;
 
 /** A time as minutes and seconds, such as "1:05". */
-const minutes = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
+export const minutes = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, '0')}`;
 
 /** A few words on a song: its tracks, tempo, and how long its clips last. */
 export function songSummary(s: Song) {
@@ -40,11 +40,11 @@ export function songSummary(s: Song) {
 
 /**
  * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step), and onCategory the category; onLoad replaces the
- * song. onShare and onExportAudio close this dialog and open the Share or Export audio dialog.
+ * song. onMidi asks for a MIDI file and opens it. onShare and onExportAudio close this dialog and open the Share or Export audio dialog.
  */
-export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onShare, onExportAudio, onClose }: {
+export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMidi, onShare, onExportAudio, onClose }: {
   ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
-  onLoad(s: Song): void; onShare(): void; onExportAudio(): void; onClose(): void;
+  onLoad(s: Song): void; onMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [note, setNote] = useState<Note | null>(null);
   const [tab, setTab] = useState<Tab>('general');
@@ -103,7 +103,9 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onSh
     </>
   );
   const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song)} onImport={importText} say={setNote}
-    about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded." />;
+    about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file from elsewhere opens as a song too.">
+    <button onClick={() => onMidi()}>Open MIDI file…</button>
+  </FileTab>;
 
   return (
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>

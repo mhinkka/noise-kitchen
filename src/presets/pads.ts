@@ -1,23 +1,23 @@
 // Built-in instruments, Pads & strings: pads and strings.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, strings, MIX0 } from './parts';
+import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
-/** The cables of the strings with a chorus: two saws, filtered and shaped by an envelope, through CHORUS and PLATE. */
+/** The cables of the solo strings: two saws, filtered and shaped by an envelope and the velocity, through CHORUS and PLATE. */
 const BOWED = `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv
-  vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`;
+  vca.out>vel.in keys.vel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`;
 
 /** The built-in instruments in the category Pads & strings. */
 export const PADS: Preset[] = [
   {
-    name: 'String pad', category: 'Pads & strings',
-    desc: 'Wide detuned saws that fade in slowly and linger, with vibrato and a long echo tail.',
+    name: 'String pad', category: 'Pads & strings', gm: 50,
+    desc: 'Wide detuned saws that fade in slowly and linger, with vibrato and a long echo tail. It plays chords.',
     patch: build(
       [KEYS, ['vco1', 'vco', { fine: -0.12, fm: 0.05 }], ['vco2', 'vco', { fine: 0.12, fm: 0.05 }], ['lfo', 'lfo', { rate: 4.8, amp: 0.06 }],
-        ['mix', 'mix', { ...MIX0, l1: 0.65, l2: 0.65 }], ['vcf', 'vcf', { cutoff: 2200, res: 0.08, cv: 0.12 }],
-        ['env', 'adsr', { a: 0.7, d: 1.2, s: 0.85, r: 1.6 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.42, fb: 0.5, mix: 0.35 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct lfo.tri>vco1.fm lfo.tri>vco2.fm vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in
-       vcf.lpf>vca.in vca.out>dly.in dly.out>out.l keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
+        ['vcf', 'vcf', { cutoff: 2200, res: 0.08, cv: 0.12 }],
+        ['env', 'adsr', { a: 0.7, d: 1.2, s: 0.85, r: 1.6 }], ['vca', 'vca'], touch(0.44), ['dly', 'delay', { time: 0.42, fb: 0.5, mix: 0.35 }], OUT, SCOPE],
+      `keys.pv>vco1.voct keys.pv>vco2.voct lfo.tri>vco1.fm lfo.tri>vco2.fm vco1.saw>vcf.in vco2.saw>vcf.in vcf.lpf>vca.in
+       vca.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>out.l keys.pg>env.gate env.env>vca.cv env.env>vcf.cutoff vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
     name: 'Plate shimmer', category: 'Pads & strings',
@@ -112,64 +112,66 @@ export const PADS: Preset[] = [
        svf.notch>scope.ch1 lfo.tri>scope.ch2`),
   },
   {
-    name: 'Choir pad', category: 'Pads & strings',
-    desc: 'A looping “aah” choir sample, faded in and out by an ADSR through the VCA and softened by the filter, with a long echo.',
+    name: 'Choir pad', category: 'Pads & strings', gm: 53,
+    desc: 'A looping “aah” choir sample, faded in and out by an ADSR through the VCA and softened by the filter, with a long echo. It plays chords: each key has a voice of its own.',
     patch: build(
       [KEYS, ['smp', 'sampler', { loop: 1, rel: 1.4, level: 0.9 }, 'builtin:vox'], ['vcf', 'vcf', { cutoff: 2400, res: 0.1 }],
-        ['env', 'adsr', { a: 0.45, d: 0.8, s: 0.85, r: 1.3 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.38, fb: 0.45, mix: 0.3 }], OUT, SCOPE],
-      `keys.voct>smp.voct keys.gate>smp.gate keys.gate>env.gate smp.out>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l
-       vca.out>scope.ch1 env.env>scope.ch2`),
+        ['env', 'adsr', { a: 0.45, d: 0.8, s: 0.85, r: 1.3 }], ['vca', 'vca'], touch(2), ['dly', 'delay', { time: 0.38, fb: 0.45, mix: 0.3 }], OUT, SCOPE],
+      `keys.pv>smp.voct keys.pg>smp.gate keys.pg>env.gate smp.out>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv
+       vel.out>dly.in dly.out>out.l vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
-    name: 'Chorus strings', category: 'Pads & strings',
+    name: 'Chorus strings', category: 'Pads & strings', gm: 49,
     desc: 'Two slightly detuned saws with a slow attack, made wide and lush by CHORUS in stereo and a plate reverb.\n\n' +
       '**Play:** hold chords.\n\n' +
       '**Try:** switch CHORUS to **Flanger** or **Phaser** to compare the three effects on the same sound.',
     patch: build(
-      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 2500, res: 0.1 }],
-        ['env', 'adsr', { a: 0.4, d: 0.5, s: 0.8, r: 1.2 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['vcf', 'vcf', { cutoff: 2500, res: 0.1 }],
+        ['env', 'adsr', { a: 0.4, d: 0.5, s: 0.8, r: 1.2 }], ['vca', 'vca'], touch(0.41), ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
         ['plate', 'plate', { dry: 1, wet: 0.45, size: 0.7, decay: 0.6 }], OUT, SCOPE],
-      BOWED),
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>vcf.in vco2.saw>vcf.in vcf.lpf>vca.in keys.pg>env.gate env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv
+       vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`),
   },
   {
-    name: 'Poly cable pad', category: 'Pads & strings',
+    name: 'Poly cable pad', category: 'Pads & strings', gm: 91,
     desc: 'Chords with one voice chain.\n\n' +
-      'The thick cables from KEYS P V/O and P Gate are polyphonic: they carry four voices at once, so the single VCO, VCF, ADSR and VCA each run four voices, and VCA Out sums them into the reverb. A mono cable, like the LFO into the VCF, reaches every voice.\n\n' +
+      'The thick cables from KEYS P V/O and P Gate are polyphonic: they carry four voices at once, so the single VCO, VCF, ADSR and VCA each run four voices. P Vel carries how hard each key was struck to the second VCA, whose Out sums the voices into the chorus and reverb. A mono cable, like the LFO into the VCF, reaches every voice.\n\n' +
       '**Play:** hold three or four keys.',
     patch: build(
       [KEYS, ['vco', 'vco', { pw: 0.4 }], ['vcf', 'vcf', { cutoff: 1400, res: 0.25, cv: 0.3 }], ['env', 'adsr', { a: 0.25, d: 0.8, s: 0.7, r: 1.2 }],
-        ['vca', 'vca', { level: 0.45 }], ['lfo', 'lfo', { rate: 0.3 }], ['chorus', 'chorus'], ['plate', 'plate', { dry: 0.8, wet: 0.45, size: 0.7 }], OUT, SCOPE],
+        ['vca', 'vca', { level: 0.45 }], touch(), ['lfo', 'lfo', { rate: 0.3 }], ['chorus', 'chorus'], ['plate', 'plate', { dry: 0.8, wet: 0.45, size: 0.7 }], OUT, SCOPE],
       `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff lfo.sin>vcf.cutoff
-       vca.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
+       vca.out>vel.in keys.pvel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vel.out>scope.ch2`),
   },
   {
-    name: 'Poly PWM strings', category: 'Pads & strings',
-    desc: 'Chords: KEYS is in Poly mode, so each held key gets one of four voices, each with its own VCO, ADSR and VCA, mixed together.\n\n' +
-      'Each VCO plays its pulse wave, and one slow LFO moves all four pulse widths through their PW inputs: the shimmering PWM string sound.\n\n' +
+    name: 'Poly PWM strings', category: 'Pads & strings', gm: 51,
+    desc: 'Chords on poly cables: each held key gets one of four voices.\n\n' +
+      'The VCO plays its pulse wave, and one slow LFO moves the pulse width of every voice through the PW input: the shimmering PWM string sound.\n\n' +
       '**Play:** hold three or four keys at once.',
     patch: build(
-      [['keys', 'keys', { poly: 1 }], ['lfo', 'lfo', { rate: 0.7 }], ...strings.mods, ['mix', 'mix', { l1: 0.55, l2: 0.55, l3: 0.55, l4: 0.55, master: 0.36 }],
-        ['vcf', 'vcf', { cutoff: 2600, res: 0.1 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.75, decay: 0.7 }], OUT, SCOPE],
-      `${strings.wires} mix.out>vcf.in vcf.lpf>plate.l plate.l>out.l plate.r>out.r vco1.sqr>scope.ch1 lfo.sin>scope.ch2`),
+      [KEYS, ['lfo', 'lfo', { rate: 0.7 }], ['vco', 'vco', { freq: -12, pw: 0.5, pwm: 0.55 }], ['env', 'adsr', { a: 0.35, d: 0.6, s: 0.85, r: 1.4 }],
+        ['vca', 'vca', { level: 0.8 }], touch(0.25), ['vcf', 'vcf', { cutoff: 2600, res: 0.1 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.75, decay: 0.7 }], OUT, SCOPE],
+      `keys.pv>vco.voct keys.pg>env.gate lfo.sin>vco.pw vco.sqr>vca.in env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv
+       vel.out>vcf.in vcf.lpf>plate.l plate.l>out.l plate.r>out.r vel.out>scope.ch1 lfo.sin>scope.ch2`),
   },
   {
-    name: 'Synth violin', category: 'Pads & strings',
+    name: 'Synth violin', category: 'Pads & strings', gm: 41,
     desc: 'Chorus strings with a quick attack, for melodies: it keeps up with fast notes.\n\n' +
       '**Try:** turn **A** on ADSR up for slower, softer bowing.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 2100, res: 0.1 }],
-        ['env', 'adsr', { a: 0.05, d: 0.4, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
+        ['env', 'adsr', { a: 0.05, d: 0.4, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }], touch(), ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
         ['plate', 'plate', { dry: 1, wet: 0.3, size: 0.7, decay: 0.6 }], OUT, SCOPE],
       BOWED),
   },
   {
-    name: 'Synth cello', category: 'Pads & strings',
+    name: 'Synth cello', category: 'Pads & strings', gm: 43,
     desc: 'A darker, drier relative of Synth violin, for bass lines and low melodies.\n\n' +
       '**Play:** use the lower octaves.\n\n' +
       '**Try:** turn **Cutoff** up to bring it forward.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 750, res: 0.1 }],
-        ['env', 'adsr', { a: 0.06, d: 0.6, s: 0.7, r: 0.4 }], ['vca', 'vca', { level: 1 }], ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
+        ['env', 'adsr', { a: 0.06, d: 0.6, s: 0.7, r: 0.4 }], ['vca', 'vca', { level: 1 }], touch(), ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
         ['plate', 'plate', { dry: 1, wet: 0.2, size: 0.7, decay: 0.6 }], OUT, SCOPE],
       BOWED),
   },

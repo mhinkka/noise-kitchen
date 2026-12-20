@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { instrumentName, MAX_DESC, moduleSummary, moduleUseText, withInfo } from '../../src/core/instrumentInfo';
 import { freshIds, makeModule, sanitize } from '../../src/core/patch';
+import { compactPatch } from '../../src/core/compactPatch';
 import { makeClip, pasteClip } from '../../src/core/clipboard';
 import { makeSub, ungroup } from '../../src/core/subpatch';
 import { SubPath } from '../../src/core/subPath';
@@ -50,6 +51,16 @@ describe('instrument category', () => {
   });
 });
 
+describe('General MIDI program', () => {
+  it('is set and cleared, and survives saving and share links', () => {
+    const p = withInfo(rack(), { gm: 41 }), copy = (x: Patch) => sanitize(JSON.parse(JSON.stringify(x)))!;
+    expect([copy(p).gm, copy(compactPatch(p)).gm, copy(withInfo(p, { gm: 'drums' })).gm]).toEqual([41, 41, 'drums']);
+    expect(withInfo(p, { name: 'x' }).gm).toBe(41);
+    expect('gm' in withInfo(p, { gm: null })).toBe(false);
+    expect('gm' in sanitize({ ...rack(), gm: 200 })!).toBe(false);
+  });
+});
+
 describe('used modules', () => {
   it('list each kind once with its count and colour, in rack order', () => {
     const uses = moduleSummary(rack());
@@ -74,8 +85,8 @@ describe('used modules', () => {
   });
 });
 
-describe('edits that rebuild the rack keep its name, description and category', () => {
-  const info = { name: 'Mine', desc: 'A voice.', category: 'Bass' };
+describe('edits that rebuild the rack keep its name, description, category and program', () => {
+  const info = { name: 'Mine', desc: 'A voice.', category: 'Bass', gm: 39 };
   const named = (): Patch => ({ ...voicePatch(), ...info });
   const wrapped = () => makeSub(named(), ['vcf', 'env', 'vca'], 'AMP', 'amp');
 

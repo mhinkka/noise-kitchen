@@ -22,5 +22,5 @@ export const house = (name: string): Song => makeSong(name, 124, [
   { name: 'Stabs', instrument: example('House stabs'), clips: [bars(8, 24, STABS, 4), bars(32, 48, STABS, 4)], vol: 0.6, pan: -0.2 },
   { name: 'Acid', instrument: example('Gated acid'), clips: [hold(16, 24), hold(40, 54)], vol: 0.6, pan: 0.25 },
   { name: 'Pad', instrument: example('Poly PWM strings'), clips: [bars(24, 32, PADS, 4), bars(32, 48, PADS, 4)], vol: 0.3 },
-  { name: 'Bell', instrument: example('Electric bell'), clips: [bars(24, 32, TUNE, 4), bars(40, 48, TUNE, 4)], vol: 0.3, pan: 0.2 },
+  { name: 'Bell', instrument: example('Electric bell'), clips: [bars(24, 32, TUNE, 4), bars(40, 48, TUNE, 4)], vol: 0.55, pan: 0.2 },
 ]);

@@ -48,7 +48,7 @@ function RingPanel() {
 
 const ring: ModuleSpec = {
   def: {
-    type: 'ring', name: 'RING', full: 'Ring modulator', hp: 7, color: moduleColor('ring'), poly: true,
+    type: 'ring', name: 'RING', full: 'Ring modulator', hp: 7, color: moduleColor('ring'), poly: true, rests: true,
     params: [
       param('mix', 'Mix', 0, 1, 1, { fmt: pct }),
       param('offset', 'Offset', -5, 5, 0, { fmt: v => (v > 0.005 ? '+' : '') + v.toFixed(2) + ' V' }),

@@ -4,7 +4,8 @@ import { sanitize } from '../src/core/patch';
 import { defOf, flatten } from '../src/core/subpatch';
 import { levels } from '../src/core/subPath';
 import type { Patch } from '../src/core/types';
-import { CATEGORIES, isPresetName, PRESETS } from '../src/presets';
+import { tidyGm } from '../src/core/generalMidi';
+import { CATEGORIES, isPresetName, PRESETS, withBuiltinGm } from '../src/presets';
 
 /** The modules from which a chain of cables leads into one of the given modules. */
 function feeding(p: Patch, into: Set<string>): Set<string> {
@@ -21,6 +22,31 @@ describe('presets', () => {
     const names = PRESETS.map(p => p.name);
     expect(new Set(names).size).toBe(names.length);
     for (const p of PRESETS) expect(CATEGORIES, p.name).toContain(p.category);
+  });
+
+  it('have General MIDI programs that exist, each on one of them only', () => {
+    const numbers = PRESETS.flatMap(p => p.gm ?? []);
+    expect(numbers.map(tidyGm)).toEqual(numbers);
+    expect(new Set(numbers).size).toBe(numbers.length);
+    expect(numbers.length).toBe(23);
+  });
+
+  it('follow how hard a note is played when they have a General MIDI program', () => {
+    for (const p of PRESETS.filter(x => x.gm)) {
+      const { cables } = p.patch, has = (from: string, to: string) => cables.some(c => `${c.from.m}.${c.from.p}` === from && c.to.m === to);
+      const chords = has('keys.pvel', 'vel');
+      expect(chords || has('keys.vel', 'vel'), p.name).toBe(true);
+      // Chords take all three thick cables: a mono pitch or gate beside them would play every voice alike
+      expect(cables.filter(c => c.from.m === 'keys' && c.to.m !== 'scope').every(c => c.from.p.startsWith('p') === chords), p.name).toBe(true);
+    }
+  });
+
+  it('give their program to a rack saved under their name before programs were kept, and to no other', () => {
+    const p = { modules: [], cables: [] };
+    expect(withBuiltinGm({ ...p, name: 'synth violin' }).gm).toBe(41);
+    expect(withBuiltinGm({ ...p, name: 'Synth violin', gm: 42 }).gm).toBe(42);
+    const mine = { ...p, name: 'My violin' };
+    expect(withBuiltinGm(mine)).toBe(mine);
   });
 
   it.each(PRESETS.map(p => [p.name, p] as const))('%s loads unchanged', (_, preset) => {

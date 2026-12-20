@@ -5,13 +5,13 @@ import { NoteModule } from '../audio/NoteModule';
 import { SongFollower } from '../audio/songClock';
 import { moduleColor } from '../core/moduleGroups';
 import { param, polyPort, port } from '../core/params';
+import { MANY_VOICES, POLY_VOICES, voiceCount, voicesParam } from '../core/voiceCount';
 import { barBeat } from '../core/songTime';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
-import { Grow, J, K, Knobs, LabeledLed, Outs } from '../ui/controls';
+import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 
-const VOICES = 4;
 const MIDI_C4 = 60;
 /** The polyphonic jacks, which carry all the voices on one cable. */
 const POLY_JACKS = ['pv', 'pg', 'pvel'];
@@ -26,16 +26,15 @@ export class TrackInAudio extends NoteModule {
   private readonly song: SongFollower;
   private running = false;
 
-  /** Creates the jacks. V/Oct, Gate and Vel are voice 1's. */
+  /** Creates the jacks. V/Oct, Gate and Vel are voice 1's. It always makes eight voices; a cable takes the channels it carries. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
-    super(host, id, params, VOICES, POLY_JACKS);
-    const constants = () => Array.from({ length: VOICES }, () => this.constant(0));
+    super(host, id, params, 1, POLY_JACKS);
+    const constants = () => Array.from({ length: MANY_VOICES }, () => this.constant(0));
     this.pitches = constants();
-    this.gates = constants();
+    this.gates = [this.gateOutput('gate'), ...constants().slice(1)];
     this.vels = constants();
     this.output('voct', this.pitches[0]);
     this.output('vel', this.vels[0]);
-    this.gateOutput('gate');
     this.polyOutput('pv', this.pitches);
     this.polyGateOutput('pg', this.gates);
     this.polyOutput('pvel', this.vels);
@@ -53,11 +52,7 @@ export class TrackInAudio extends NoteModule {
 
   protected stop(i: number, t: number) { this.gate(i, false, t); }
 
-  private gate(i: number, on: boolean, t: number) {
-    this.gates[i].offset.setValueAtTime(on ? 10 : 0, t);
-    this.sendPolyGate('pg', i, on, t);
-    if (!i) this.sendGate('gate', on, t);
-  }
+  private gate(i: number, on: boolean, t: number) { this.setGate(i, this.gates[i], i ? undefined : 'gate', on, t); }
 
   /** Follows the song with Clock and Run. They keep to it even when the track's sequencers do not. */
   tick(now: number) {
@@ -90,6 +85,7 @@ function TrackInPanel() {
       <LabeledLed label="Note" get={() => (audio()?.gateOpen() ? 1 : 0)} />
       <K p="rate" size="sm" />
     </Knobs>
+    <Knobs cols={1}><T p="v8" labels={['4 voices', '8 voices']} /></Knobs>
     <Grow />
     <Outs cols={3}>
       <J p="voct" out /><J p="gate" out /><J p="vel" out />
@@ -102,11 +98,12 @@ function TrackInPanel() {
 const trackin: ModuleSpec = {
   def: {
     type: 'trackin', name: 'TRACK IN', full: 'Track notes and clock', hp: 11, color: moduleColor('trackin'),
-    params: [param('rate', 'Clock', 0, RATES.length - 1, 2, { step: 1, norand: true, fmt: v => '×' + (RATES[Math.round(v)] ?? 4) })],
+    params: [param('rate', 'Clock', 0, RATES.length - 1, 2, { step: 1, norand: true, fmt: v => '×' + (RATES[Math.round(v)] ?? 4) }), voicesParam],
+    polyWidth: voiceCount,
     inputs: [],
     outputs: [
       port('voct', 'V/Oct', 'cv'), port('gate', 'Gate', 'gate'), port('vel', 'Vel', 'cv'),
-      polyPort('pv', 'P V/O', 'cv', VOICES), polyPort('pg', 'P Gate', 'gate', VOICES), polyPort('pvel', 'P Vel', 'cv', VOICES),
+      polyPort('pv', 'P V/O', 'cv', POLY_VOICES), polyPort('pg', 'P Gate', 'gate', POLY_VOICES), polyPort('pvel', 'P Vel', 'cv', POLY_VOICES),
       port('clk', 'Clock', 'gate'), port('run', 'Run', 'gate'),
     ],
   },
@@ -115,14 +112,15 @@ const trackin: ModuleSpec = {
     about: 'Connects an instrument to the track it is on. Its note jacks carry the notes written on the track, and Clock and Run follow the song, so modules without a tempo of their own can play in time with it. You do not need it for notes alone: a track plays the instrument’s KEYS and MIDI-CV by itself. Once a note jack here is patched, the track’s notes come only through TRACK IN, and KEYS and MIDI-CV are left for playing live.',
     params: {
       rate: 'How fast Clock ticks: once per beat (×1) up to eight times (×8). ×4 is sixteenth notes, the step rate of most sequencers.',
+      v8: 'How many notes at once the P jacks carry: four, or eight for long releases and big chords, so that notes are not cut off. Every module along the thick cables then runs eight voices, which takes twice the processor time.',
     },
     inputs: {},
     outputs: {
       voct: 'Pitch of the track’s notes, 1 V per octave with 0 V at C4. One note at a time, the newest winning, unless a P jack is patched; then it is voice 1.',
       gate: '10 V while a note plays. Patch it into ADSR Gate.',
       vel: 'Velocity of the latest note, 0–10 V.',
-      pv: 'Polyphonic pitch: four voices on one thick cable, for chords. Patch it into a VCO and that VCO, with the modules after it, plays four notes at once.',
-      pg: 'Polyphonic gate: the gates of all four voices on one cable.',
+      pv: 'Polyphonic pitch: four or eight voices on one thick cable, for chords. Patch it into a VCO and that VCO, with the modules after it, plays as many notes at once.',
+      pg: 'Polyphonic gate: the gates of all voices on one cable.',
       pvel: 'Polyphonic velocity: each voice’s velocity on its own channel, 0–10 V.',
       clk: 'Gates in time with the song while it plays, at the rate set by the Clock knob. Patch it into TURING Clk, DIV Clock or LOOPER Clock.',
       run: '10 V while the song plays. It rises with the first clock, so it can go into a Reset input to start something over each time the song starts.',

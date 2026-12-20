@@ -24,6 +24,8 @@ export interface AudioHost {
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
   /** Tells of a note played live on a module, for recording it. vel: 0–1, where 0 is the note's release. */
   notePlayed(moduleId: string, pitch: number, vel: number, t: number): void;
+  /** Tells that a module idle until now (see AudioModule.idleAt) is not any more, at once when its gate opens. */
+  stirred(moduleId: string): void;
   /**
    * Tells the engine about work a module must finish before it makes its sound, such as loading a
    * sample or an AudioWorklet. An offline render waits for it before it starts.
@@ -159,6 +161,15 @@ export abstract class AudioModule {
 
   /** Called about every 25 ms with the audio clock time, for modules that schedule ahead. */
   tick(_now: number) { /* most modules need no clock */ }
+
+  /**
+   * Whether every output is at 0 V at time now and stays there until the next gate, as an envelope's that has run out.
+   * A module that says so must call host.stirred() when a gate changes it.
+   */
+  idleAt(_now: number) { return false; }
+
+  /** Stops computing, or goes on, for modules marked rests in their definition (see VoiceRest). What is connected to nothing costs nothing. */
+  rest(_on: boolean) { /* a module of browser nodes rests by itself once its outputs are unplugged */ }
 
   /** Stops and disconnects every node the module created. */
   destroy() {

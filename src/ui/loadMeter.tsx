@@ -129,7 +129,7 @@ export function LoadMeter({ song, patch, sampleRate, onReveal }: { song: Song; p
             )}
           </ol>
           <p className="loadm-note">Sound is measured by rendering each module on its own; UI is the time each module's live display takes to redraw, over the last second. UI runs beside the sound, not in it, but when it is high sequencer timing can slip: set Live displays slower in Settings.</p>
-          <p className="loadm-note">Rough figures: a module also costs more with more voices, and the browser shares the work with other tabs. Bypassed modules cost nothing and are left out.</p>
+          <p className="loadm-note">Rough figures, as when every voice sounds: voices of polyphonic modules rest while they are silent. A module also costs more with more voices, and the browser shares the work with other tabs. Bypassed modules cost nothing and are left out.</p>
         </div>
       )}
     </div>

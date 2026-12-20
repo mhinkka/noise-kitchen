@@ -1,16 +1,18 @@
 // The Instrument menu, built on DropMenu: quick actions, then the instruments saved in this browser, and the presets
-// by module and by category. Also what choosing an instrument is made of, shared with the Add track palette.
+// by module, by category and by General MIDI program. Also what choosing an instrument is made of, shared with the Add track palette.
 import { useMemo } from 'react';
 import type { ModType, Patch } from '../core/types';
 import { getDef } from '../modules';
-import { instrumentCategories } from '../core/categories';
-import { PRESETS, type Category } from '../presets';
+import { instrumentCategories, tidyCategory } from '../core/categories';
+import { gmLabel, gmMatches, type GmProgram } from '../core/generalMidi';
+import { PRESETS } from '../presets';
 import { instrumentCategoryStore } from './categoryStore';
 import { Choices, type Choice } from './choices';
 import { moduleTip } from './moduleTip';
 import { DropMenu, type MenuEntry, type TipSource } from './dropMenu';
 import { readLibrary } from './library';
-import { moduleSummary } from '../core/instrumentInfo';
+import { moduleSummary, withInfo, type ExampleInfo } from '../core/instrumentInfo';
+import { gmMenu } from './gmMenu';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 
 /** The Instrument menu's quick actions. */
@@ -20,27 +22,35 @@ export type MenuAction = 'manage' | 'new' | 'clear';
 export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
 
 /**
- * An instrument's tooltip: its name, its description (Markdown) if any, and the modules it uses. On a
- * touch screen a long press opens it. desc: an example instrument's description, kept beside it; any
- * other instrument carries its own in the rack.
+ * An instrument's tooltip: its name, its General MIDI program and description (Markdown) if any, and the modules it
+ * uses. On a touch screen a long press opens it. info: an example instrument's details, kept beside it; any other
+ * instrument carries its own in the rack.
  */
-export function instrumentTip(name: string, patch: Patch, desc?: string): TipSource {
-  return { title: desc ?? patch.desc, tipTitle: name, modules: moduleSummary(patch), holdTip: true, markdown: true };
+export function instrumentTip(name: string, patch: Patch, info?: ExampleInfo): TipSource {
+  const gm = info?.gm ?? patch.gm;
+  return { title: info?.desc ?? patch.desc, tipTitle: name, subtitle: gm ? gmLabel(gm) : undefined, modules: moduleSummary(patch), holdTip: true, markdown: true };
 }
 
-/** Takes a chosen instrument and its name. info: an example instrument's description and category, kept beside it. */
-export type LoadInstrument = (p: Patch, name: string, info?: { desc?: string; category?: Category }) => void;
+/** Takes a chosen instrument and its name. info: an example instrument's details, kept beside it. */
+export type LoadInstrument = (p: Patch, name: string, info?: ExampleInfo) => void;
 
-/** An instrument to choose. key: what its menu entry and its star are known by. */
-export interface InstrumentChoice extends Choice<Patch> { key: string }
+/** An instrument to choose. key: what its menu entry and its star are known by. gm: the General MIDI program it stands for. info: an example instrument's details. */
+export interface InstrumentChoice extends Choice<Patch> { key: string; gm?: GmProgram; info?: ExampleInfo }
+
+/** An instrument under the name it was chosen by. info: an example instrument's details; others carry their own. */
+export const asChosen = (p: Patch, name: string, info?: ExampleInfo) =>
+  withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '', gm: info?.gm ?? p.gm ?? null });
 
 /** Every instrument, built-in and saved in this browser. onLoad gets the one chosen; current: the name of the one to mark. */
 export function instrumentChoices(onLoad: LoadInstrument, current?: string): InstrumentChoice[] {
-  /** info: an example instrument's description and category, kept beside it; your own carry theirs in the rack. */
-  const choice = (key: string, name: string, value: Patch, mine: boolean, info?: { desc: string; category: Category }): InstrumentChoice => ({
-    key, name, value, mine, category: info?.category ?? value.category,
-    entry: () => ({ key, label: name, ...instrumentTip(name, value, info?.desc), cur: name === current, onSelect: () => onLoad(value, name, info) }),
-  });
+  /** info: an example instrument's details, kept beside it; your own carry theirs in the rack. */
+  const choice = (key: string, name: string, value: Patch, mine: boolean, info?: ExampleInfo): InstrumentChoice => {
+    const gm = info?.gm ?? value.gm;
+    return {
+      key, name, value, mine, gm, info, category: info?.category ?? value.category, matches: text => gmMatches(gm, text),
+      entry: () => ({ key, label: name, ...instrumentTip(name, value, info), cur: name === current, onSelect: () => onLoad(value, name, info) }),
+    };
+  };
   return [
     ...PRESETS.map(p => choice(p.name, p.name, p.patch, false, p)),
     ...readLibrary().map(s => choice('my:' + s.name, s.name, s.patch, true)),
@@ -50,7 +60,7 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
 /** The lists made of them, in the words for instruments. */
 export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Choices(list, instrumentCategories, {
   saved: 'My instruments', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
-  placeholder: 'Search instruments by name', noMatch: 'No instrument has that in its name.',
+  placeholder: 'Name or MIDI program', noMatch: 'No instrument has that in its name or MIDI program.',
   emptyCategory: 'No instrument in this category yet. Choose it in Instrument properties.',
 });
 
@@ -67,7 +77,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
   // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
   const ownTip = useMemo(() => instrumentTip(name, patch), [name, patch]);
   const entries = (): MenuEntry[] => {
-    const counts = inRack(), all = instrumentsToChoose(instrumentChoices(onLoad, name));
+    const counts = inRack(), list = instrumentChoices(onLoad, name), all = instrumentsToChoose(list);
     /** A module's entry in Instruments by Module: a sub-menu of the instruments, example and yours, that use it. */
     const byModule = (t: ModType): MenuEntry => {
       const d = getDef(t), n = counts.get(t) ?? 0, uses = (p: Patch) => p.modules.some(m => m.type === t);
@@ -93,6 +103,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
         kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments, and your own, by their musical role. Give your own a category in Instrument properties.',
         items: all.categories(instrumentCategoryStore.all()), search: all.search(),
       },
+      gmMenu(list.flatMap(c => (c.gm ? [{ gm: c.gm, item: all.entryOf(c) }] : [])), instrumentsToChoose(list.filter(c => c.gm)).search()),
     ];
   };
   return (

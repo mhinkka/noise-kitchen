@@ -7,6 +7,7 @@ import { importSamples } from '../audio/samples';
 import { instrumentCategories } from '../core/categories';
 import { MAX_INSTRUMENT_NAME, moduleSummary, type InstrumentInfo } from '../core/instrumentInfo';
 import { CategoryPicker } from './categoryPicker';
+import { GmPicker } from './gmPicker';
 import { instrumentCategoryStore } from './categoryStore';
 import type { Patch } from '../core/types';
 import { inEditor } from './codeEditor';
@@ -81,8 +82,10 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
           placeholder="What it is, how to play it, what to try" onChange={(v, fresh) => onInfo({ desc: v }, fresh)} />
         <label htmlFor="inst-cat">Category</label>
         <CategoryPicker store={instrumentCategoryStore} id="inst-cat" value={patch.category ?? ''} disabled={builtin} onChange={c => onInfo({ category: c }, true)} />
+        <label htmlFor="inst-gm" data-tip-title="MIDI program" data-tip="Which instrument of General MIDI this one stands for. General MIDI is the standard list of 128 instruments that MIDI files choose from by number. It does not change the sound; search finds the instrument by the number and the name.">MIDI program</label>
+        <GmPicker id="inst-gm" value={patch.gm} disabled={builtin} onChange={gm => onInfo({ gm }, true)} />
         {builtin
-          ? <p className="note lock" role="status">This is a built-in instrument. Give it a name of your own to change its description and category, and to save it.</p>
+          ? <p className="note lock" role="status">This is a built-in instrument. Give it a name of your own to change its description, category and MIDI program, and to save it.</p>
           : <p className="empty">Changes apply at once; Undo takes them back. Saving under a new name keeps the old copy under its old name.</p>}
         <span className="instlabel">Used modules</span>
         <ModuleChips uses={modules} />

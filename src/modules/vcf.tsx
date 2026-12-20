@@ -86,7 +86,7 @@ function VcfPanel() {
 
 const vcf: ModuleSpec = {
   def: {
-    type: 'vcf', name: 'VCF', full: 'Filter', hp: 14, color: moduleColor('vcf'), poly: true,
+    type: 'vcf', name: 'VCF', full: 'Filter', hp: 14, color: moduleColor('vcf'), poly: true, rests: true,
     params: [
       param('cutoff', 'Cutoff', 20, 18000, 1200, { exp: true, fmt: hz }),
       param('res', 'Res', 0, 1, 0.2),

@@ -44,6 +44,18 @@ describe('SongStore', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('tells once when the browser stops storing the song, and when it does again', () => {
+    const told: boolean[] = [], a = new SongStore(kept => told.push(kept)), { setItem } = localStorage;
+    a.changed(song());
+    a.flush();
+    localStorage.setItem = () => { throw new Error('full'); };
+    a.flush();
+    a.flush();
+    localStorage.setItem = setItem;
+    a.flush();
+    expect(told).toEqual([false, true]);
+  });
+
   it('makes the rack of an older version the only track, and leaves the old copy as it was', () => {
     const old = JSON.stringify({ ...voicePatch(), name: 'Mine', desc: 'Old' });
     store.set(RACK, old);

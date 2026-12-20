@@ -53,7 +53,9 @@ and `src/modules/mult.tsx` (no knobs) are short and complete.
 ## Add an example instrument (preset)
 
 Presets are in `src/presets/`, one file per category (`bass.ts`, `pads.ts`, …), plus `subPresets.ts`
-(built from sub-patches), `scenePresets.ts` and `scriptPresets.ts`. Each is `{ name, category, desc, patch }`.
+(built from sub-patches), `scenePresets.ts` and `scriptPresets.ts`. Each is `{ name, category, desc, patch }`, with `gm`
+when it stands for a General MIDI program (1–128, as in GM's own list; one built-in instrument for each number).
+Such an instrument ends in `touch()` from `presets/parts.ts`, a VCA that follows the velocity.
 Common parts such as `KEYS`, `OUT`, `SCOPE` and `MIX0` are in `presets/parts.ts`. A new file must be
 added to `PRESETS` in `presets/index.ts`.
 
