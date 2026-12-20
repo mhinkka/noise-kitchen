@@ -7,6 +7,8 @@ keeps lives in `localStorage`. The README is the user guide; this file covers ho
 Step-by-step instructions for common changes are in [docs/recipes.md](docs/recipes.md).
 Why some things are the way they are is in [docs/decisions.md](docs/decisions.md): read the record
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
+The plan for the next large feature, tracks and a timeline (DAW support), is in
+[docs/daw-plan.md](docs/daw-plan.md).
 
 ## Commands
 
