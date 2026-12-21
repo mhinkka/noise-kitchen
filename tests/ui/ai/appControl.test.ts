@@ -13,12 +13,13 @@ function fakeEngine() {
     playing: false, atEnd: false,
     play() { this.playing = true; did.push('play'); }, stop() { this.playing = false; did.push('stop'); }, seek(b: number) { did.push(`seek ${b}`); },
   };
-  return { engine: { transport, setOn: (on: boolean) => did.push(`on ${on}`) } as unknown as Engine, did };
+  const recorder = { on: false, state() { return { recording: this.on, armed: null }; } };
+  return { engine: { transport, recorder, setOn: (on: boolean) => did.push(`on ${on}`) } as unknown as Engine, did, recorder };
 }
 
 /** The Facade over a song, with App's setters recording what they are asked. */
 function control(song: Song = songFromPatch({ name: 'Lead', modules: [makeModule('vco', 'vco1')], cables: [] })) {
-  const did: string[] = [], { engine, did: played } = fakeEngine();
+  const did: string[] = [], { engine, did: played, recorder } = fakeEngine();
   let now = song, drawn = 0;
   const actions: AppActions = {
     engine,
@@ -26,6 +27,7 @@ function control(song: Song = songFromPatch({ name: 'Lead', modules: [makeModule
     reveal: id => did.push(`reveal ${id}`), openRoll: c => did.push(`roll ${c}`), openDialog: (d, m) => did.push(`dialog ${d}${m ? ` ${m}` : ''}`),
     zoomTo: z => did.push(`zoom ${z}`), changeSong: (fn, label) => { now = fn(now); did.push(`song: ${label}`); },
     openTransaction: () => did.push('open'), commit: label => did.push(`commit ${label}`),
+    record: (_, label) => did.push(`deed ${label}`), loadSong: s => s, recording: () => ({ armed: null, recording: false, toggle: () => { recorder.on = true; did.push('record'); }, passage: () => {}, arm: () => {} }),
   };
   const app = new AppControl({
     world: () => ({ song: now, shownTrack: now.tracks[0].id, path: SubPath.ROOT, moduleType: () => 'vcf' }),
@@ -36,6 +38,28 @@ function control(song: Song = songFromPatch({ name: 'Lead', modules: [makeModule
 }
 
 describe('the assistant’s control of the UI', () => {
+  it('records the track asked for, and the microphone only with the user’s yes', async () => {
+    const withMic = songFromPatch({ name: 'Voice', modules: [makeModule('vco', 'vco1')], cables: [] });
+    const t = { ...withMic.tracks[0], mic: true };
+    const { app, did } = control({ ...withMic, tracks: [t] });
+    const asked: string[] = [];
+    const no = await app.run('transport', { action: 'record' }, async q => { asked.push(q); return false; });
+    expect(no).toMatchObject({ error: true });
+    expect(no.text).toMatch(/did not allow/);
+    expect(did).not.toContain('record');
+    const yes = await app.run('transport', { action: 'record', bar: 2 }, async () => true);
+    expect(yes).toMatchObject({ error: false, chip: 'Recorded on “Voice” from 2.1' });
+    expect(did).toEqual([`track ${t.id}`, 'record']);
+    expect(asked[0]).toMatch(/microphone on “Voice”/);
+  });
+
+  it('records notes without asking', async () => {
+    const { app, did } = control();
+    const r = await app.run('transport', { action: 'record' }, async () => { throw new Error('asked'); });
+    expect(r.error).toBe(false);
+    expect(did.at(-1)).toBe('record');
+  });
+
   it('offers set_ui and transport, and changes no key, model or MIDI device', () => {
     expect(UI_TOOLS.map(t => t.name)).toEqual(['set_ui', 'transport']);
     expect(AppControl.owns('set_ui') && AppControl.owns('transport') && !AppControl.owns('read_song')).toBe(true);
@@ -95,7 +119,4 @@ describe('the assistant’s control of the UI', () => {
     expect(did).toEqual(['song: Looped 2.1 to 4.1', 'song: Turned the loop off']);
   });
 
-  it('cannot record', async () => {
-    expect(await control().app.run('transport', { action: 'record' })).toMatchObject({ error: true });
-  });
 });

@@ -3,7 +3,7 @@
 // right, so that a call does all it asks or nothing. ui/ai/appControl.ts carries the steps out. Recording is not offered: it waits for
 // the approvals of phase 5. See "The tools" in docs/ai-plan.md.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import type { Song } from '../song';
+import { trackName, type Song } from '../song';
 import { SubPath } from '../subPath';
 import type { ModType, Patch } from '../types';
 import { moduleLabel } from './songReader';
@@ -57,7 +57,9 @@ export type TransportStep =
   | { do: 'stop' }
   | { do: 'seek'; beat: number }
   | { do: 'loop'; start: number; end: number }
-  | { do: 'loopOn'; on: boolean };
+  | { do: 'loopOn'; on: boolean }
+  /** Records the track, from a place or from where the playhead is. */
+  | { do: 'record'; track: string; from?: number };
 
 /** What set_ui and transport read of the app to check an input. */
 export interface UiWorld {
@@ -104,11 +106,12 @@ export function uiTools(settings: Readonly<Record<string, SettingRule>>): BetaTo
     {
       name: 'transport',
       eager_input_streaming: true,
-      description: 'Plays or stops the song, moves the playhead, or sets the loop. Places are bars counted from 1, with decimals for a part of a bar (2.5 is halfway through bar 2). It cannot record. Setting the loop is a change to the song that Undo takes back.',
+      description: 'Plays or stops the song, moves the playhead, sets the loop, or records. Places are bars counted from 1, with decimals for a part of a bar (2.5 is halfway through bar 2). Setting the loop is a change to the song that Undo takes back. record shows the track and records what the user plays on it (their MIDI keyboard, the on-screen keys, or, for a track that records the microphone, their voice or instrument), from bar if given, until stop; the notes recorded are an undo step of their own. Recording from the microphone first asks the user\'s yes in the panel. Record only when the user asks to.',
       input_schema: {
         type: 'object', additionalProperties: false, required: ['action'],
         properties: {
-          action: { type: 'string', enum: ['play', 'stop', 'moveTo', 'loop', 'loopOff'], description: 'play (from bar, if given), stop, moveTo bar, loop from bar to toBar (switching the loop on), or loopOff.' },
+          action: { type: 'string', enum: ['play', 'stop', 'moveTo', 'loop', 'loopOff', 'record'], description: 'play (from bar, if given), stop (which also ends a recording), moveTo bar, loop from bar to toBar (switching the loop on), loopOff, or record (the track given or the one on show, from bar if given).' },
+          track: { type: 'string', description: 'For record: the track (id or name); the one on the rack if left out.' },
           bar: { type: 'number', description: 'Where: for play and moveTo, and where a loop starts.' },
           toBar: { type: 'number', description: 'Where a loop ends: the loop plays up to it, not including it (bar 1 to 5 is four bars).' },
         },
@@ -230,9 +233,9 @@ function beatOf(name: string, bar: unknown, s: Song): number {
 }
 
 /** The step of a transport input, checked; throws a ToolInputError when it is wrong. */
-export function planTransport(input: unknown, s: Song): TransportStep {
+export function planTransport(input: unknown, s: Song, shownTrack = s.tracks[0]?.id): TransportStep {
   const i = objectOf(input);
-  checkTypes('transport', i, { action: 'string', bar: 'number', toBar: 'number' });
+  checkTypes('transport', i, { action: 'string', bar: 'number', toBar: 'number', track: 'string' });
   const has = (k: string) => i[k] !== undefined && i[k] !== null;
   switch (i.action) {
     case 'play': return has('bar') ? { do: 'play', from: beatOf('bar', i.bar, s) } : { do: 'play' };
@@ -248,7 +251,12 @@ export function planTransport(input: unknown, s: Song): TransportStep {
       return { do: 'loop', start, end };
     }
     case 'loopOff': return { do: 'loopOn', on: false };
-    default: throw new ToolInputError('“action” must be one of play, stop, moveTo, loop, loopOff.');
+    case 'record': {
+      const t = has('track') ? trackIn(s, i.track as string) : s.tracks.find(x => x.id === shownTrack) ?? s.tracks[0];
+      if (t.off) throw new ToolInputError(`“${trackName(t)}” is switched off; switch it on (edit_song mix off: false) to record on it.`);
+      return has('bar') ? { do: 'record', track: t.id, from: beatOf('bar', i.bar, s) } : { do: 'record', track: t.id };
+    }
+    default: throw new ToolInputError('“action” must be one of play, stop, moveTo, loop, loopOff, record.');
   }
 }
 
@@ -286,5 +294,9 @@ export function transportText(st: TransportStep, s: Song): string {
     case 'seek': return `Moved to ${placeText(st.beat, s)}`;
     case 'loop': return `Looped ${placeText(st.start, s)} to ${placeText(st.end, s)}`;
     case 'loopOn': return st.on ? 'Turned the loop on' : 'Turned the loop off';
+    case 'record': {
+      const t = s.tracks.find(x => x.id === st.track);
+      return `Recorded on “${t ? trackName(t) : '?'}”${st.from === undefined ? '' : ` from ${placeText(st.from, s)}`}`;
+    }
   }
 }

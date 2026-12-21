@@ -74,6 +74,8 @@ export interface Settings {
   aiEffort: Effort;
   /** Whether the assistant's panel is open (it shows only while there is a key). */
   assistantOpen: boolean;
+  /** Whether the assistant may search the web (decision 53). Off at first: searches cost extra, and an organization may not allow them. */
+  aiWebSearch: boolean;
   /** The tracks whose rows of lines are shown in the tracks view, by id (see ui/useLines.ts). */
   lineTracks: string[];
   /** The rows of lines folded to a thin strip, by track and knob (see ui/useLines.ts). */
@@ -121,7 +123,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, aiWebSearch: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -143,7 +145,7 @@ function load(): Settings {
     if (s.faders !== 'shown') s.faders = 'tracks';
     for (const k of ['lineTracks', 'lineFolds'] as const) s[k] = keptIds(s[k]);
     s.takeShift = TAKE_SHIFTS.some(o => o.id === s.takeShift) ? s.takeShift : 0;
-    s.aiModel = modelOf(s.aiModel).id; s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen;
+    s.aiModel = modelOf(s.aiModel).id; s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch;
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide;
     for (const k of ['cablePalette', 'trackPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
     s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.recordKnobs = !!s.recordKnobs; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;

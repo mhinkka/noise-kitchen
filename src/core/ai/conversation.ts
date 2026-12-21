@@ -4,8 +4,12 @@
 import type { Change } from './operations';
 import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 
-/** A piece of what the panel shows: Claude's text (Markdown), a tool it used, or a note from the app, such as an error. */
-export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: string } | { kind: 'note'; text: string; problem?: boolean } | ({ kind: 'change' } & Change);
+/**
+ * A piece of what the panel shows: Claude's text (Markdown), a tool it used, a note from the app (such as an error), a change it made to the
+ * song, or a question for the user's yes, with their answer once given.
+ */
+export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: string } | { kind: 'note'; text: string; problem?: boolean } | ({ kind: 'change' } & Change)
+  | { kind: 'approval'; text: string; answer?: 'yes' | 'no' };
 
 /** One entry of the panel: what the user asked, or Claude's answer with what it cost. */
 export interface ShownEntry { role: 'user' | 'assistant'; parts: ShownPart[]; cost?: number }

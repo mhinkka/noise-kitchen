@@ -31,9 +31,9 @@ describe('the Content Security Policy', () => {
     expect(p).toContain("object-src 'none'");
   });
 
-  it('lets MIDI links and the Claude API be fetched over https only', () => {
-    expect(policyFor([])).toContain('connect-src https://api.anthropic.com blob: data:');
-    expect(policyFor([])).not.toMatch(/connect-src[^;]*http:/);
+  it('lets the page connect to the Claude API alone on the web', () => {
+    const connect = /connect-src ([^;]*)/.exec(policyFor([]))![1].split(' ');
+    expect(connect).toEqual(['https://api.anthropic.com', 'blob:', 'data:']);
   });
 
   it('puts the policy after the charset and before everything else, once', () => {

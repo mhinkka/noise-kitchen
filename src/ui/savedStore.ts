@@ -35,6 +35,19 @@ export class SavedStore<T> implements Removable {
     return this.write([{ name: n, saved: new Date().toISOString(), value }, ...this.read().filter(x => !sameName(x.name, n))]);
   }
 
+  /**
+   * Saves as save does, and gives what takes the save back: the one it replaced returns to its place in the list, or the new one goes.
+   * Null if the browser would not store it. See ui/savings.ts.
+   */
+  saveUndoably(name: string, value: T): (() => boolean) | null {
+    const before = this.read(), n = name.trim().slice(0, MAX_SAVED_NAME), i = before.findIndex(x => sameName(x.name, n));
+    if (!this.save(name, value)) return null;
+    return () => {
+      const now = this.read().filter(x => !sameName(x.name, n));
+      return this.write(i < 0 ? now : [...now.slice(0, i), before[i], ...now.slice(i)]);
+    };
+  }
+
   /** Forgets the thing of this name; see Removable. What is given puts it back in its place in the list. */
   takeOut(name: string): PutBack | null {
     const items = this.read(), i = items.findIndex(x => x.name === name);

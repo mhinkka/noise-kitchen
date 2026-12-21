@@ -778,3 +778,38 @@ would otherwise fold into the assistant's step, and Undo would take both back.
 *Consequences.* A new kind of change the assistant should make is an operation in `operations.ts` with a line in the tool's description. What
 cannot be undone (deleting what is saved, recording) is not an operation: it waits for the approvals of phase 5. Whatever opens a transaction
 must be sure to commit it, or the song stays locked.
+
+## 52. The assistant's library is undoable; only what cannot be undone asks, on a card in the answer
+
+*Context.* Phase 5 of docs/ai-plan.md: the assistant saves, opens and deletes songs and instruments, and records; the user decided that
+anything that cannot be undone waits for their yes, and everything else runs at once (plan decision 4).
+
+*Decision.* The `library` tool (`core/ai/libraryTools.ts`) plans its operations against the names saved as each earlier operation leaves
+them, refuses to save over or delete the examples, and is carried out by `ui/ai/libraryControl.ts` through the same `SongEditor` as the edit
+tools, so all of it falls into the answer's one undo step. Deleting already was a Deed (`deleteSaved`); saving is made one, `Saving`
+(`ui/savings.ts`, over `SavedStore.saveUndoably`), which puts back the one saved over in its place, or takes out the one saved new: so
+nothing of the library needs a question. Opening a song is the Song menu's `loadSong`, a change of the song. The user's own Save buttons save
+as before, as an Undo that unsaves would surprise them. `transport` records (`record`), as the Record button does, on the track given; notes
+recorded are the recording's own undo step, as by hand. Recording from the microphone asks first: the loop gives every tool an `approve`
+(`ui/ai/assistantLoop.ts`) that puts a card in the answer and waits for **Allow** or **Don't**; Stop answers no. A yes holds for that one
+thing only, and the card keeps the answer in the conversation.
+
+*Consequences.* A new tool step that cannot be undone calls `approve` before doing anything, and says a no back to Claude as an error. MIDI
+and audio devices, the key and the assistant's own settings stay out of its reach.
+
+## 53. Web search is the user's choice, and found out to be refused rather than asked about
+
+*Context.* The user asked for web search as an option, off when the organization does not allow it, with a tooltip that says so. An
+organization's admin turns web search on or off in the Claude Console (Settings → Capabilities); no free request tells the page which.
+
+*Decision.* A setting, `aiWebSearch`, off at first, adds Anthropic's server tool (`web_search_20260318`, at most 5 searches a request) to the
+request (`requestFor`). The searches run on Anthropic's servers, so the page's `connect-src` stays Anthropic's API alone. A request with it
+that is refused as not valid or not allowed (400, 403) is asked once more without it; if that one is answered, web search was the cause:
+`webSearchAccess` (`ui/ai/webSearchAccess.ts`) notes that it is refused for the key in use, the answer says so, and Settings greys out the
+switch with a tooltip saying why and what an admin can do. This tells the cause apart by trying, not by reading the error's wording
+(decision 49). Another key starts afresh. Each search is a chip in the answer, and its price, $10 per 1,000 searches, is added to the cost
+shown (`WEB_SEARCH_PRICE` in `core/ai/cost.ts`).
+
+*Consequences.* The tool list changes when the switch does, which starts the prompt cache again: a toggle, not something set per question.
+An API key is billed to the Console account's credit, never to a Claude subscription (Pro, Max, Team), so the cost shown in dollars is the
+only measure the page can give: the API reports no balance or quota to a key.

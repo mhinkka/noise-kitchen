@@ -7,6 +7,12 @@ import { ToolInputError } from '../../core/ai/toolInput';
 import type { Song } from '../../core/song';
 import type { ToolOutcome } from './assistantLoop';
 
+/**
+ * Work that has been checked and planned, ready to be done: what it will change, the ids of what it will make, and doing it. carryOut may
+ * change the song through setSong, or through the app (a song opened, a deed recorded): either way, it is part of the answer's step.
+ */
+export interface Ready { changes: Change[]; made?: Record<string, string>; carryOut(setSong: (s: Song) => void): void }
+
 /** What the editor reads and changes of the app. */
 export interface EditSource {
   song(): Song;
@@ -29,15 +35,23 @@ export class SongEditor {
   constructor(private readonly app: EditSource) {}
 
   /** Runs one edit tool. A wrong input changes nothing and is said back to Claude. */
-  async run(name: string, input: unknown): Promise<ToolOutcome> {
-    try {
+  run(name: string, input: unknown): Promise<ToolOutcome> {
+    return this.apply(() => {
       const r = runEdit(name, input, this.app.song(), this.app.shownTrack(), this.app.world());
+      return { changes: r.changes, made: r.made, carryOut: set => set(r.song) };
+    });
+  }
+
+  /** Plans work, and once it is checked, does it within the answer's transaction. A ToolInputError from either is said back to Claude. */
+  async apply(plan: () => Ready): Promise<ToolOutcome> {
+    try {
+      const r = plan();
       if (!this.#open) { this.app.openTransaction(); this.#open = true; }
-      this.app.setSong(r.song, answerLabel(r.changes));
       this.#changes.push(...r.changes);
+      r.carryOut(s => this.app.setSong(s, answerLabel(r.changes)));
       await this.app.rendered();
       return {
-        text: JSON.stringify({ done: r.changes.map(c => c.text), ...(Object.keys(r.made).length ? { idsOfWhatWasMade: r.made } : {}) }),
+        text: JSON.stringify({ done: r.changes.map(c => c.text), ...(r.made && Object.keys(r.made).length ? { idsOfWhatWasMade: r.made } : {}) }),
         error: false, chip: '', changes: r.changes,
       };
     } catch (e) {

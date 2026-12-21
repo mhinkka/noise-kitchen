@@ -461,7 +461,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     goTo: path => { view.go(path); setSelected([]); },
     openRoll: id => { setOpenClip(id); const placed = id ? placedClips(song, [id])[0] : undefined; if (placed) showTrack(placed.trackId); },
     changeSong: (fn, label) => history.change(fn, label),
-    openTransaction: history.openTransaction, commit: history.commit,
+    openTransaction: history.openTransaction, commit: history.commit, record: recordDeed, loadSong, recording: () => recording,
     openDialog: (d, module) => {
       if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setPresetFor(null); setSubEdit(null); if (welcomeOpen) closeWelcome(); }
       else if (d === 'settings') setSettingsOpen(true);

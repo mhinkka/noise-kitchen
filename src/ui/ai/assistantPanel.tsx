@@ -14,10 +14,30 @@ export type ShowChange = (c: Change) => void;
 /** A piece of an answer other than a change. */
 type Plain = Exclude<ShownPart, { kind: 'change' }>;
 
+/** Gives the user's answer to the approval waiting; null when none can be answered (the answer has ended). */
+type Decide = ((yes: boolean) => void) | null;
+
+/** A question for the user's yes, before the assistant does something that cannot be undone. */
+function Approval({ text, answer, decide }: { text: string; answer?: 'yes' | 'no'; decide: Decide }) {
+  return (
+    <div className={'ai-approval' + (answer ? ` ${answer}` : '')} role={answer || !decide ? undefined : 'alertdialog'} aria-label="The assistant asks">
+      <p>{text}</p>
+      {answer ? <b>{answer === 'yes' ? 'You allowed this.' : 'You declined this.'}</b>
+        : decide ? (
+          <span>
+            <button type="button" className="ai-allow" onClick={() => decide(true)}>Allow</button>
+            <button type="button" onClick={() => decide(false)}>Don’t</button>
+          </span>
+        ) : <b>Not answered.</b>}
+    </div>
+  );
+}
+
 /** One piece of an answer, other than a change. */
-function Part({ p }: { p: Plain }) {
+function Part({ p, decide }: { p: Plain; decide: Decide }) {
   if (p.kind === 'text') return <Markdown text={p.text} className="ai-text" />;
   if (p.kind === 'tool') return <span className="ai-tool">{p.text}</span>;
+  if (p.kind === 'approval') return <Approval text={p.text} answer={p.answer} decide={decide} />;
   return <p className={'ai-note' + (p.problem ? ' problem' : '')}>{p.text}</p>;
 }
 
@@ -52,11 +72,11 @@ function partsOf(parts: readonly ShownPart[]): (Plain | { kind: 'changes'; list:
 }
 
 /** A question or an answer. live: the answer still coming. */
-function Entry({ e, live, onShow }: { e: ShownEntry; live?: boolean; onShow: ShowChange }) {
+function Entry({ e, live, onShow, decide = null }: { e: ShownEntry; live?: boolean; onShow: ShowChange; decide?: Decide }) {
   if (e.role === 'user') return <div className="ai-q">{e.parts.map(p => p.text).join('\n')}</div>;
   return (
     <div className="ai-a">
-      {partsOf(e.parts).map((p, i) => (p.kind === 'changes' ? <Changes key={i} list={p.list} onShow={onShow} /> : <Part key={i} p={p} />))}
+      {partsOf(e.parts).map((p, i) => (p.kind === 'changes' ? <Changes key={i} list={p.list} onShow={onShow} /> : <Part key={i} p={p} decide={decide} />))}
       {live && <span className="ai-busy">{e.parts.length ? '…' : 'Thinking…'}</span>}
       {!live && e.cost !== undefined && e.cost > 0 && <span className="ai-cost">{costText(e.cost)}</span>}
     </div>
@@ -107,7 +127,7 @@ export function AssistantPanel({ loop, onShow, onClose }: { loop: AssistantLoop;
             step that Undo takes back.</p>
         )}
         {chat.shown.map((e, i) => <Entry key={i} e={e} onShow={onShow} />)}
-        {live && <Entry e={live} live onShow={onShow} />}
+        {live && <Entry e={live} live onShow={onShow} decide={yes => loop.decide(yes)} />}
       </div>
       <form className="ai-ask" onSubmit={e => { e.preventDefault(); send(); }}>
         <textarea ref={field} value={text} rows={3} placeholder="Ask the assistant… (Enter sends, Shift+Enter starts a new line)" aria-label="Ask the assistant"

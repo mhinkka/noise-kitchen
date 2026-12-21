@@ -20,10 +20,16 @@ export function Choice<T extends string | number>({ label, help, value, options,
 }
 
 /** A setting that is on or off. */
-export function Toggle({ label, help, value, onChange }: { label: string; help: string; value: boolean; onChange(v: boolean): void }) {
+export function Toggle({ label, help, value, onChange, disabled, tip }: {
+  label: string; help: string; value: boolean; onChange(v: boolean): void;
+  /** Greyed out, as it cannot be turned on now; tip should say why. */
+  disabled?: boolean;
+  /** The row's tooltip, for what the help leaves out. */
+  tip?: string;
+}) {
   return (
-    <label className="set-row set-check">
-      <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} />
+    <label className={'set-row set-check' + (disabled ? ' set-off' : '')} data-tip={tip} data-tip-title={tip ? label : undefined}>
+      <input type="checkbox" checked={value} disabled={disabled} onChange={e => onChange(e.target.checked)} />
       <span><b>{label}</b><span className="empty">{help}</span></span>
     </label>
   );

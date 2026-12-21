@@ -3,10 +3,18 @@
 // the same policy folded, and the model and effort. See decisions 2, 3 and 8 of docs/ai-plan.md.
 import { useState } from 'react';
 import { EFFORTS, offeredModels, usableModel } from '../../core/ai/models';
-import { Choice } from '../settingRows';
+import { WEB_SEARCH_PRICE } from '../../core/ai/cost';
+import { Choice, Toggle } from '../settingRows';
 import { setSettings, useSettings } from '../settings';
 import { aiKey, useAiKey } from './aiKey';
+import { useWebSearchRefused } from './webSearchAccess';
 import { ClearConversation } from './assistantPanel';
+
+/** What the tooltip of Web search says of organizations. */
+const WEB_SEARCH_TIP = 'The searches are made by Anthropic’s servers, not by this page, and billed to your Claude account. Web search must be allowed for your organization: an admin turns it on in the Claude Console, under Settings → Capabilities. If it is not allowed, the assistant finds out at your next question, answers without it, and this switch is turned off until you give a key again.';
+
+/** The tooltip once the API has refused web search for the key. */
+const WEB_SEARCH_REFUSED = 'Your organization does not allow web search with this key: the API refused a question with it, and answered without it. An admin can turn web search on in the Claude Console, under Settings → Capabilities. Then forget the key and give it again here to try once more.';
 
 /** Where keys are made. */
 const CONSOLE_KEYS = 'https://platform.claude.com/settings/keys';
@@ -60,7 +68,7 @@ function KeyField({ checking, problem }: { checking: boolean; problem?: string }
 
 /** The section in Settings. */
 export function AssistantSettings() {
-  const state = useAiKey(), s = useSettings();
+  const state = useAiKey(), s = useSettings(), searchRefused = useWebSearchRefused();
   if (state.status !== 'ready') {
     return (
       <fieldset className="set-row">
@@ -87,6 +95,10 @@ export function AssistantSettings() {
         help={`${model.about} Costs $${model.input} per million tokens read and $${model.output} per million written.`} />
       <Choice label="Effort" value={effort.id} options={EFFORTS.map(e => ({ id: e.id, label: e.label }))} onChange={v => setSettings({ aiEffort: v })}
         help={`How long the assistant thinks before it answers. ${effort.about}`} />
+      <Toggle label="Web search" value={s.aiWebSearch && !searchRefused} disabled={searchRefused} onChange={v => setSettings({ aiWebSearch: v })}
+        help={searchRefused ? 'Not allowed for this key: see the tooltip.'
+          : `Lets the assistant search the web for what the app’s guide does not answer, such as music theory or a sound to imitate, and link the pages it used. Each search costs about $${WEB_SEARCH_PRICE} on top of the tokens it reads.`}
+        tip={searchRefused ? WEB_SEARCH_REFUSED : WEB_SEARCH_TIP} />
       <fieldset className="set-row">
         <legend>Conversation</legend>
         <p className="ai-key-row">

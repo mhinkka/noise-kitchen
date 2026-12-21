@@ -1,6 +1,6 @@
 # Plan: a Claude assistant in the app
 
-Phases 0 to 4 are built (decisions 46 to 51 in docs/decisions.md): the key, the model and the effort are given in Settings, and the assistant is a chat that reads the app, explains, changes what the user sees, plays the song, and changes songs and instruments, each answer one undo step. In the app it is called the **Assistant**. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
+Phases 0 to 5 are built (decisions 46 to 52 in docs/decisions.md): the key, the model and the effort are given in Settings, and the assistant is a chat that reads the app, explains, changes what the user sees, plays and records the song, changes songs and instruments, and saves, opens and deletes them, each answer one undo step; what cannot be undone (recording from the microphone) waits for the user's yes. In the app it is called the **Assistant**. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
 
 ## What the user asked for
 
@@ -186,7 +186,7 @@ What the app needs today, found in the code:
 | `font-src` | `https://fonts.gstatic.com` | The fonts themselves. |
 | `img-src` | `'self'` `data:` `blob:` | The icon and pictures made in the page. |
 | `media-src` | `blob:` `data:` | Recordings and samples played back. |
-| `connect-src` | `https:` `blob:` `data:` | MIDI links fetch from any `https` site (decision 43 in docs/decisions.md), and samples and files from `blob:` and `data:`. The Claude API, `https://api.anthropic.com`, is among them. |
+| `connect-src` | `https://api.anthropic.com` `blob:` `data:` | The Claude API, and nothing else on the web; samples and files from `blob:` and `data:`. It was any `https:` while MIDI links fetched from any site; they were taken out (decision 43 in docs/decisions.md). |
 | `worker-src` | `blob:` | Worklets, where a browser asks this instead of `script-src`. |
 | `object-src`, `base-uri`, `form-action` | `'none'` | Never used; closes old ways in. |
 

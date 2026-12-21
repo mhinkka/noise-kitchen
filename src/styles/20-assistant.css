@@ -50,3 +50,12 @@
 .ai-veil-card button{min-height:32px;padding:4px 12px;border-radius:6px;border:1px solid #ff6b5e;background:#3a1f1c;color:#ff9a90;cursor:pointer}
 body.ai-veiled .ai-panel{position:relative;z-index:71}
 @media(max-width:1000px){body.ai-veiled .ai-panel{position:fixed}}
+
+/* A question for the user's yes before something that cannot be undone (assistantPanel.tsx) */
+.ai-approval{align-self:stretch;padding:8px 10px;border-radius:8px;border:1px solid #d9a441;background:#2b2412;color:#f3e2bd;font-size:13px}
+.ai-approval p{margin:0 0 6px}
+.ai-approval span{display:flex;gap:8px}
+.ai-approval button{min-height:32px;padding:4px 14px;border-radius:6px;border:1px solid #6b5a33;background:#3a3220;color:inherit;cursor:pointer}
+.ai-approval .ai-allow{border-color:#d9a441;background:#5a4515;color:#ffe3a3;font-weight:600}
+.ai-approval b{font-weight:600;color:#d9c38c}
+.ai-approval.no{border-color:#5a4a2a;opacity:.8}

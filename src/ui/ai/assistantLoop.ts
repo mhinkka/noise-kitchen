@@ -19,10 +19,23 @@ export type Streamer = (params: BetaMessageStreamParams, signal: AbortSignal, on
 export interface ToolOutcome { text: string; error: boolean; chip?: string; changes?: Change[] }
 
 /** Runs a tool, at once or once the app has drawn what it changed. */
-export type ToolRunner = (name: string, input: unknown) => ToolOutcome | Promise<ToolOutcome>;
+export type ToolRunner = (name: string, input: unknown, approve: Approve) => ToolOutcome | Promise<ToolOutcome>;
+
+/**
+ * Asks the user's yes for something that cannot be undone, with a card in the answer, and resolves to their answer: false after Stop, or
+ * if they decline. A yes holds for that one thing only (decision 4 of docs/ai-plan.md).
+ */
+export type Approve = (question: string) => Promise<boolean>;
 
 /** What one request is made with, read afresh for each, as the user may change the model or effort between answers. */
-export interface AskSettings { model: ClaudeModel; effort: Effort; system: string; tools: BetaMessageStreamParams['tools'] }
+export interface AskSettings {
+  model: ClaudeModel; effort: Effort; system: string; tools: BetaMessageStreamParams['tools'];
+  /** Whether Claude may search the web, with the server's tool (decision 53). */
+  webSearch?: boolean;
+}
+
+/** The server's web search, run by Anthropic: nothing of it passes through the page. A few searches per request at most, as each costs. */
+export const WEB_SEARCH_TOOL = { type: 'web_search_20260318', name: 'web_search', max_uses: 5 } as const;
 
 /** What the loop is given. */
 export interface LoopParts {
@@ -31,6 +44,8 @@ export interface LoopParts {
   describeUi(): string;
   /** Called when an answer ends, however it ends, before it is kept: where the answer's changes become one undo step (decision 51). */
   ended?(): void;
+  /** Called when a request was refused with web search and answered without it: the organization does not allow it (decision 53). */
+  webSearchRefused?(): void;
 }
 
 /** How many rounds of tools one answer may use, so that it cannot run away. */
@@ -52,7 +67,7 @@ export function requestFor(api: BetaMessageParam[], s: AskSettings): BetaMessage
   return {
     model: s.model.id, max_tokens: MAX_TOKENS,
     system: [{ type: 'text', text: s.system, cache_control: { type: 'ephemeral' } }],
-    tools: s.tools, messages: api,
+    tools: s.webSearch ? [...(s.tools ?? []), WEB_SEARCH_TOOL] : s.tools, messages: api,
     thinking: { type: 'adaptive' }, output_config: { effort: s.effort },
     // The newest message is cached too, so the next request reads the whole conversation so far from the cache
     cache_control: { type: 'ephemeral' },
@@ -80,6 +95,7 @@ function toolText(name: string, input: unknown): string {
 export class AssistantLoop {
   #live: LiveAnswer = null;
   #abort: AbortController | null = null;
+  #decide: ((yes: boolean) => void) | null = null;
   readonly #listeners = new Set<() => void>();
 
   constructor(private readonly parts: LoopParts) {}
@@ -93,7 +109,17 @@ export class AssistantLoop {
   subscribe = (fn: () => void) => { this.#listeners.add(fn); return () => { this.#listeners.delete(fn); }; };
 
   /** Stops the answer running: what it said so far is kept. */
-  stop() { this.#abort?.abort(); }
+  stop() { this.#abort?.abort(); this.decide(false); }
+
+  /** Whether an approval is waiting for the user. */
+  get asking() { return this.#decide !== null; }
+
+  /** The user's answer to the approval waiting, if any. */
+  decide(yes: boolean) {
+    const d = this.#decide;
+    this.#decide = null;
+    d?.(yes);
+  }
 
   /** Asks a question and runs the answer to its end. Does nothing while another answer runs. */
   async ask(question: string): Promise<void> {
@@ -115,16 +141,24 @@ export class AssistantLoop {
     show();
 
     try {
-      for (let round = 0, retries = 0; ; ) {
-        const settings = this.parts.settings();
+      // without: web search is left out after a request with it was refused, to find out whether it was the cause
+      for (let round = 0, retries = 0, without = false; ; ) {
+        const settings = this.parts.settings(), searching = !!settings.webSearch && !without;
         let msg: BetaMessage;
         try {
-          msg = await this.parts.stream(requestFor(api, settings), abort.signal, t => { streamed += t; show(); });
+          msg = await this.parts.stream(requestFor(api, { ...settings, webSearch: searching }), abort.signal, t => { streamed += t; show(); });
           retries = 0;
+          if (without) {
+            without = false;
+            this.parts.webSearchRefused?.();
+            note('Your organization does not allow web search with this key, so the assistant answered without it. An admin can allow it in the Claude Console.');
+          }
         } catch (e) {
           streamed = '';
           const f = e instanceof AskFailure ? e : new AskFailure({ offline: true });
           if (f.how === 'garbled' && retries++ < MAX_RETRIES) continue;
+          // A request refused as not allowed, or not valid, with web search may be refused for it alone: asked once more without it
+          if (searching && f.how === 'failed' && (f.failure.status === 400 || f.failure.status === 403)) { without = true; continue; }
           note(f.how === 'stopped' ? 'Stopped.' : f.how === 'garbled' ? 'The answer could not be read. Ask again.' : problemText(f.failure), f.how !== 'stopped');
           break;
         }
@@ -145,7 +179,17 @@ export class AssistantLoop {
         // One after another, as each may change what the next reads; every call gets its result, even after Stop, so that the conversation stays whole
         const results: BetaToolResultBlockParam[] = [];
         for (const u of uses) {
-          const r = await this.parts.runTool(u.name, u.input);
+          const approve: Approve = question => {
+            if (abort.signal.aborted) return Promise.resolve(false);
+            const card: ShownPart & { kind: 'approval' } = { kind: 'approval', text: question };
+            answer.push(card);
+            const answered = new Promise<boolean>(res => {
+              this.#decide = yes => { card.answer = yes ? 'yes' : 'no'; show(); res(yes); };
+            });
+            show();
+            return answered;
+          };
+          const r = await this.parts.runTool(u.name, u.input, approve);
           // A failed call says nothing in the panel: Claude corrects it and tries again
           const chip = r.chip ?? (r.error ? null : toolText(u.name, u.input));
           if (chip) answer.push({ kind: 'tool', text: chip });
@@ -171,6 +215,10 @@ export class AssistantLoop {
   #took(content: readonly BetaContentBlock[], answer: ShownPart[]) {
     for (const b of content) {
       if (b.type === 'text' && b.text.trim()) answer.push({ kind: 'text', text: b.text });
+      else if (b.type === 'server_tool_use' && b.name === 'web_search') {
+        const q = (b.input as { query?: unknown } | null)?.query;
+        answer.push({ kind: 'tool', text: typeof q === 'string' ? `Searched the web for “${q}”` : 'Searched the web' });
+      }
       else if (b.type === 'compaction') answer.push({ kind: 'note', text: 'The assistant summarised the older part of the conversation to keep it short.' });
     }
   }

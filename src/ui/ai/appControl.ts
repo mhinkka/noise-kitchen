@@ -3,7 +3,7 @@
 // A new view or dialog is added here once. See "The tools" and decision 11 in docs/ai-plan.md.
 import type { Engine } from '../../audio/Engine';
 import { LANE_KINDS } from '../../core/lanes';
-import { loopSong, toggleLoop, type Song } from '../../core/song';
+import { loopSong, toggleLoop, trackName, type Song } from '../../core/song';
 import type { SubPath } from '../../core/subPath';
 import { SNAPS, ZOOMS } from '../../core/timeline';
 import type { ModType } from '../../core/types';
@@ -13,7 +13,9 @@ import { ToolInputError } from '../../core/ai/toolInput';
 import { playSong } from '../playSong';
 import { CABLE_OPACITY, CABLE_SAGS, getSettings, setSettings, SPLIT, TIP_DELAYS, UI_RATES, type Settings } from '../settings';
 import { showView } from '../splitView';
-import type { ToolOutcome } from './assistantLoop';
+import type { Recording } from '../useRecording';
+import type { Deed } from '../useHistory';
+import type { Approve, ToolOutcome } from './assistantLoop';
 
 /** What App gives the assistant to change the UI: its own setters, so that the assistant does what the user's clicks do. */
 export interface AppActions {
@@ -37,6 +39,12 @@ export interface AppActions {
   openTransaction(): void;
   /** Ends it as one undo step with this label. */
   commit(label: string): void;
+  /** Records a deed done outside the song (a save, a deletion) as a step of its history. */
+  record(deed: Deed, label: string): void;
+  /** Opens a song in place of the one open, as the Song menu does; gives the song as opened. */
+  loadSong(s: Song): Song;
+  /** Recording, as the Record button does it, as of the latest render. */
+  recording(): Recording;
 }
 
 /** The settings Claude may change: what the user changes in Settings and the toolbars, never the key, the model, or MIDI devices. */
@@ -82,9 +90,9 @@ export class AppControl {
   static owns(name: string) { return UI_TOOLS.some(t => t.name === name); }
 
   /** Runs set_ui or transport. A wrong input changes nothing and is said back to Claude. */
-  async run(name: string, input: unknown): Promise<ToolOutcome> {
+  async run(name: string, input: unknown, approve: Approve = async () => false): Promise<ToolOutcome> {
     try {
-      const chip = name === 'set_ui' ? this.#ui(input) : this.#transport(input);
+      const chip = name === 'set_ui' ? this.#ui(input) : await this.#transport(input, approve);
       await this.app.rendered();
       return { text: JSON.stringify({ done: chip, stateNow: this.app.describe() }), error: false, chip };
     } catch (e) {
@@ -127,9 +135,9 @@ export class AppControl {
     }
   }
 
-  #transport(input: unknown): string {
-    const { song } = this.app.world(), act = this.app.actions(), { transport } = act.engine;
-    const st = planTransport(input, song), said = transportText(st, song);
+  async #transport(input: unknown, approve: Approve): Promise<string> {
+    const { song, shownTrack } = this.app.world(), act = this.app.actions(), { transport } = act.engine;
+    const st = planTransport(input, song, shownTrack), said = transportText(st, song);
     switch (st.do) {
       case 'play': playSong(act.engine, st.from); break;
       case 'stop': if (transport.playing) transport.stop(); break;
@@ -140,7 +148,26 @@ export class AppControl {
         if (on !== st.on) act.changeSong(toggleLoop, loopToggled(song));
         break;
       }
+      case 'record': await this.#record(st.track, st.from, approve); break;
     }
     return said;
+  }
+
+  /** Records a track as the Record button does; the microphone only with the user's yes, as using it cannot be undone. */
+  async #record(trackId: string, from: number | undefined, approve: Approve) {
+    const act = this.app.actions(), t = this.app.world().song.tracks.find(x => x.id === trackId)!;
+    if (act.engine.recorder.state().recording) throw new ToolInputError('A recording is already running: stop it first.');
+    if (t.mic && !await approve(`Record from your microphone on “${trackName(t)}”? The browser may ask you to let the page use it, and it listens until the recording stops.`)) {
+      throw new ToolInputError('The user did not allow recording from the microphone, so nothing was recorded. Do not ask again unless they ask you to.');
+    }
+    // The Record button records the track on show, as the app reads it after the next render
+    act.showTrack(t.id);
+    await this.app.rendered();
+    if (from !== undefined) act.engine.transport.seek(from);
+    act.recording().toggle();
+    await this.app.rendered();
+    if (!t.mic && !act.engine.recorder.state().recording) {
+      throw new ToolInputError(`Recording did not start on “${trackName(t)}”: its instrument may take no notes (it needs KEYS, or TRACK IN with V/Oct and Gate patched). The app said why.`);
+    }
   }
 }

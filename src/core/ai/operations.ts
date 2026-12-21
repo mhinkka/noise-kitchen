@@ -16,6 +16,7 @@ import { defOf, makeSub } from '../subpatch';
 import { SubPath } from '../subPath';
 import type { ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
+import { Fields, operationsOf } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** One thing a call did, in the user's words, with what it names, so that the panel's Changes list can show it. */
@@ -48,81 +49,6 @@ export interface EditResult { song: Song; changes: Change[]; made: Record<string
 const MAX_NOTES = 4000;
 /** The longest a song may be for Claude's places, in bars. */
 const MAX_BAR = 10_000;
-
-/** Reads one operation's fields, each checked, and refuses fields it does not take (a misspelt field would otherwise be ignored). */
-class Fields {
-  readonly #used = new Set<string>(['op']);
-
-  constructor(private readonly o: Record<string, unknown>, private readonly where: string) {}
-
-  /** Whether a field was given. */
-  has(k: string) { return this.o[k] !== undefined && this.o[k] !== null; }
-
-  /** A field as given, for one whose checks depend on more than its type (a pitch, a knob's value). */
-  raw(k: string): unknown { this.#used.add(k); return this.o[k]; }
-
-  #fail(k: string, what: string): never { throw new ToolInputError(`${this.where}: “${k}” must be ${what}.`); }
-
-  str(k: string): string {
-    this.#used.add(k);
-    const v = this.o[k];
-    if (typeof v !== 'string') this.#fail(k, 'a string');
-    return v;
-  }
-  optStr(k: string): string | undefined { return this.has(k) ? this.str(k) : undefined; }
-
-  num(k: string, min: number, max: number): number {
-    this.#used.add(k);
-    const v = this.o[k];
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) this.#fail(k, `a number from ${min} to ${max}`);
-    return v;
-  }
-  optNum(k: string, min: number, max: number): number | undefined { return this.has(k) ? this.num(k, min, max) : undefined; }
-
-  optBool(k: string): boolean | undefined {
-    if (!this.has(k)) return undefined;
-    this.#used.add(k);
-    if (typeof this.o[k] !== 'boolean') this.#fail(k, 'true or false');
-    return this.o[k] as boolean;
-  }
-
-  list(k: string): unknown[] {
-    this.#used.add(k);
-    const v = this.o[k];
-    if (!Array.isArray(v)) this.#fail(k, 'a list');
-    return v;
-  }
-  strings(k: string): string[] {
-    const v = this.list(k);
-    if (!v.every(x => typeof x === 'string')) this.#fail(k, 'a list of strings');
-    return v as string[];
-  }
-  object(k: string): Record<string, unknown> | undefined {
-    if (!this.has(k)) return undefined;
-    this.#used.add(k);
-    const v = this.o[k];
-    if (typeof v !== 'object' || Array.isArray(v)) this.#fail(k, 'an object');
-    return v as Record<string, unknown>;
-  }
-
-  /** Refuses the fields given that this operation did not read; one given as null counts as left out. */
-  done() {
-    const extra = Object.keys(this.o).filter(k => !this.#used.has(k) && this.has(k));
-    if (extra.length) throw new ToolInputError(`${this.where} takes no ${extra.map(k => `“${k}”`).join(', ')}.`);
-  }
-}
-
-/** Each operation as an object with its name in `op`. */
-function operationsOf(ops: unknown): { op: string; f: Fields }[] {
-  if (!Array.isArray(ops) || !ops.length) throw new ToolInputError('“operations” must be a list of at least one operation.');
-  return ops.map((o, i) => {
-    if (!o || typeof o !== 'object' || Array.isArray(o) || typeof (o as { op?: unknown }).op !== 'string') {
-      throw new ToolInputError(`Operation ${i + 1} must be an object with its name in “op”.`);
-    }
-    const op = (o as { op: string }).op;
-    return { op, f: new Fields(o as Record<string, unknown>, `Operation ${i + 1} (${op})`) };
-  });
-}
 
 /** A bar counted from 1, with decimals for a part of it, as beats from the start of the song. */
 const beatAt = (s: Song, bar: number) => (bar - 1) * s.beatsPerBar;

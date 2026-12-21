@@ -42,6 +42,7 @@ describe('the cost of an answer', () => {
   it('counts cached input at its own prices', () => {
     expect(requestCost({ input_tokens: 1e6, output_tokens: 0 }, opus)).toBeCloseTo(4);
     expect(requestCost({ input_tokens: 0, output_tokens: 1e6 }, opus)).toBeCloseTo(20);
+    expect(requestCost({ input_tokens: 0, output_tokens: 0, server_tool_use: { web_search_requests: 3 } }, opus)).toBeCloseTo(0.03);
     expect(requestCost({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6 }, opus)).toBeCloseTo(0.4 + 5);
   });
   it('sums the steps of a request that reports them, as a compaction does', () => {

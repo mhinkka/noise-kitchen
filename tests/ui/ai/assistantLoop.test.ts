@@ -1,5 +1,5 @@
 import type { BetaContentBlock, BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AskFailure } from '../../../src/core/ai/apiProblems';
 import { CLAUDE_MODELS } from '../../../src/core/ai/models';
 import { AssistantLoop, MAX_ROUNDS, requestFor, type AskSettings, type Streamer, type ToolRunner } from '../../../src/ui/ai/assistantLoop';
@@ -107,6 +107,62 @@ describe('the assistant’s loop', () => {
     ]);
     await loop.ask('Again');
     expect(ends).toBe(2);
+  });
+
+  it('asks the user’s yes on a card, waits for it, and takes Stop as a no', async () => {
+    const { stream } = scripted([
+      () => message([use('t1', 'transport', {})], 'tool_use'), () => message([text('Recording.')]),
+      () => message([use('t2', 'transport', {})], 'tool_use'), () => message([text('Fine.')]),
+    ]);
+    const store = new ConversationStore(), answers: boolean[] = [];
+    const loop = new AssistantLoop({
+      stream, store, settings: () => SETTINGS, describeUi: () => '',
+      runTool: async (_n, _i, approve) => { const yes = await approve('Record from your microphone?'); answers.push(yes); return { text: yes ? 'ok' : 'declined', error: !yes }; },
+    });
+    const first = loop.ask('Record me');
+    await vi.waitFor(() => expect(loop.asking).toBe(true));
+    expect(loop.live!.parts).toContainEqual({ kind: 'approval', text: 'Record from your microphone?' });
+    loop.decide(true);
+    await first;
+    expect(store.get().shown[1].parts[0]).toEqual({ kind: 'approval', text: 'Record from your microphone?', answer: 'yes' });
+    const second = loop.ask('Again');
+    await vi.waitFor(() => expect(loop.asking).toBe(true));
+    loop.stop();
+    await second;
+    expect(answers).toEqual([true, false]);
+    expect(loop.asking).toBe(false);
+  });
+
+  it('offers web search when allowed, and leaves it out for good once a request with it is refused and one without is not', async () => {
+    const searched = { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'acid bass' } } as unknown as BetaContentBlock;
+    const { stream, asked } = scripted([
+      () => message([searched, text('Found it.')]),
+      () => { throw new AskFailure({ status: 400, type: 'invalid_request_error' }); },
+      () => message([text('Without.')]),
+    ]);
+    let refused = 0;
+    const store = new ConversationStore();
+    const loop = new AssistantLoop({
+      stream, store, describeUi: () => '', runTool: () => ({ text: '', error: false }),
+      settings: () => ({ ...SETTINGS, webSearch: refused === 0 }), webSearchRefused: () => { refused++; },
+    });
+    await loop.ask('What is acid bass?');
+    expect(store.get().shown[1].parts[0]).toEqual({ kind: 'tool', text: 'Searched the web for “acid bass”' });
+    await loop.ask('Again');
+    expect(asked.map(p => (p.tools ?? []).some(t => 'name' in t && t.name === 'web_search'))).toEqual([true, true, false]);
+    expect(refused).toBe(1);
+    expect(store.get().shown[3].parts.map(x => x.text)).toEqual([expect.stringMatching(/does not allow web search/), 'Without.']);
+  });
+
+  it('blames no web search when the request without it fails too', async () => {
+    const no = () => { throw new AskFailure({ status: 400, type: 'invalid_request_error' }); };
+    const { stream } = scripted([no, no]);
+    let refused = 0;
+    const store = new ConversationStore();
+    const loop = new AssistantLoop({ stream, store, describeUi: () => '', runTool: () => ({ text: '', error: false }), settings: () => ({ ...SETTINGS, webSearch: true }), webSearchRefused: () => { refused++; } });
+    await loop.ask('Hi');
+    expect(refused).toBe(0);
+    expect(store.get().shown[1].parts[0]).toMatchObject({ kind: 'note', problem: true });
   });
 
   it('keeps no refused answer, and says so', async () => {

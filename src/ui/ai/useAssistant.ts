@@ -16,11 +16,14 @@ import { getSettings } from '../settings';
 import type { History } from '../useHistory';
 import { aiKey } from './aiKey';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
+import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
 import { assistantPrompt, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
+import { libraryWork } from './libraryControl';
 import { SongEditor } from './songEditor';
-import { AssistantLoop, type Streamer } from './assistantLoop';
+import { webSearchAccess } from './webSearchAccess';
+import { AssistantLoop, type Approve, type Streamer } from './assistantLoop';
 import { conversation } from './conversationStore';
 
 /** What the app tells the assistant of itself. dialog: the title of the dialog open, if any; msg: the message shown now. */
@@ -68,7 +71,7 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
   const loop = a.song.loop && !a.song.loop.off ? `${barBeat(a.song.loop.start, bar)} to ${barBeat(a.song.loop.end, bar)}` : null;
   return {
     song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: Math.ceil(songEnd(a.song) / bar), bpm: Math.round(t.bpm), beatsPerBar: bar },
-    transport: { playing: t.playing, position: barBeat(t.position(), bar), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0) },
+    transport: { playing: t.playing, position: barBeat(t.position(), bar), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0), recording: a.engine.recorder.state().recording },
     view: { shown: s.view, mixer: s.mixer },
     track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },
     selectedModules: (a.here.in(a.root)?.modules ?? []).filter(m => a.selected.includes(m.id)).map(m => ({ id: m.id, name: moduleLabel(m) })),
@@ -154,9 +157,15 @@ class AppBridge {
     rendered: this.rendered,
   });
 
-  /** Runs any of the assistant's tools. */
-  runTool = (name: string, input: unknown) =>
-    (AppControl.owns(name) ? this.control.run(name, input) : isEditTool(name) ? this.editor.run(name, input) : runReadTool(this.reader, name, input));
+  /** Runs any of the assistant's tools; approve asks the user's yes for what cannot be undone. */
+  runTool = (name: string, input: unknown, approve: Approve) =>
+    (AppControl.owns(name) ? this.control.run(name, input, approve)
+      : isEditTool(name) ? this.editor.run(name, input)
+        : name === LIBRARY_TOOL.name ? this.editor.apply(() => libraryWork(input, {
+          song: () => this.view.song, shownTrack: () => this.view.trackId,
+          record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),
+        }))
+          : runReadTool(this.reader, name, input));
 
   /** Shows in the app what a change names: its clip in the piano roll, or its module on the rack, or its track. A change undone since shows nothing. */
   show = (c: Change) => {
@@ -167,7 +176,7 @@ class AppBridge {
 }
 
 /** Every tool, in a fixed order so that the start of each request stays cached. */
-const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS];
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL];
 
 /** The assistant: its loop, and what shows a change it made. */
 export interface Assistant { loop: AssistantLoop; show(c: Change): void }
@@ -180,10 +189,14 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
     stream, store: conversation,
     runTool: bridge.runTool,
     ended: () => bridge.editor.ended(),
+    webSearchRefused: () => webSearchAccess.refuse(),
     describeUi: () => describeUi(bridge.ui()),
     settings: () => {
       const s = getSettings(), state = aiKey.state;
-      return { model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: TOOLS };
+      return {
+        model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: TOOLS,
+        webSearch: s.aiWebSearch && !webSearchAccess.refused,
+      };
     },
   }));
   return useMemo(() => ({ loop, show: bridge.show }), [loop, bridge]);

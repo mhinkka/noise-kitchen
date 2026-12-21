@@ -104,9 +104,9 @@ describe('transport', () => {
     expect(planTransport({ action: 'loop' }, song)).toEqual({ do: 'loopOn', on: true });
     expect(planTransport({ action: 'loopOff' }, song)).toEqual({ do: 'loopOn', on: false });
   });
-  it('refuses what it cannot do, recording included', () => {
+  it('refuses what it cannot do', () => {
     for (const [input, message] of [
-      [{ action: 'record' }, /must be one of/], [{ action: 'moveTo' }, /needs a bar/], [{ action: 'play', bar: 0 }, /bar from 1/],
+      [{ action: 'rewind' }, /must be one of/], [{ action: 'record', track: 'Bass' }, /no track/], [{ action: 'moveTo' }, /needs a bar/], [{ action: 'play', bar: 0 }, /bar from 1/],
       [{ action: 'loop', bar: 4, toBar: 2 }, /after bar/], [{ action: 'loop', bar: 4 }, /both bar and toBar/], [{ action: 'stop', at: 1 }, /takes no “at”/],
     ] as const) expect(() => planTransport(input, song)).toThrow(message);
   });

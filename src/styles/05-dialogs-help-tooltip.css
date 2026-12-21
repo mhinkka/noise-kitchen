@@ -54,6 +54,7 @@
 .set-opts input{position:absolute;opacity:0;pointer-events:none}
 .set-opts label:has(input:focus-visible){outline:2px solid #f2b134;outline-offset:2px}
 .set-check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.set-check.set-off{opacity:.6;cursor:help}
 .lib .set-check input{flex:none;width:20px;min-height:20px;margin-top:2px;accent-color:#f2b134}
 .set-check b{display:block;font:700 17px/1.2 var(--cond)}
 .set-check .empty{display:block;margin:4px 0 0}
