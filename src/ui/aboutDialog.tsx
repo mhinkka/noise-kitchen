@@ -1,9 +1,11 @@
 // The About dialog, opened from Settings: what the app is, which build is running, where it lives on
 // GitHub, and what this browser offers it.
-import { BUILD, REPO_URL, shortRevision, SITE_URL } from '../buildInfo';
+import { useState } from 'react';
+import { BUILD, LICENSES, REPO_URL, shortRevision, SITE_URL } from '../buildInfo';
 import { isBuiltinType, moduleOrder } from '../modules';
 import { PRESETS } from '../presets';
 import { AppIntro } from './appIntro';
+import { MarkdownDialog } from './markdownDialog';
 import { MIC_TEXT, useMicPermission, type MicPermission } from './micPermission';
 import { OutLink } from './outLink';
 
@@ -31,6 +33,7 @@ function browserSupport(mic: MicPermission | null, sampleRate?: number) {
 export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRate?: number }) {
   const builtin = moduleOrder().filter(isBuiltinType).length;
   const mic = useMicPermission();
+  const [licenses, setLicenses] = useState(false);
   const rows: [string, React.ReactNode][] = [
     ['Built', builtAt(BUILD.time)],
     ['Revision', BUILD.commit
@@ -61,10 +64,11 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
           <dl className="about-facts">
             {browserSupport(mic, sampleRate).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
-          <p className="empty">Built with React, TypeScript and Vite, the Web Audio API, Web MIDI, CodeMirror and lamejs. Everything runs in this page: instruments, samples and settings stay in this browser.</p>
-          <div className="about-bar"><button className="primary" onClick={onClose}>Close</button></div>
+          <p className="empty">Built with React, TypeScript and Vite, the Web Audio API, Web MIDI, CodeMirror and other libraries. MP3 files are made by lamejs, a version of LAME used under the GNU LGPL 3. Everything runs in this page: instruments, samples and settings stay in this browser.</p>
+          <div className="about-bar"><button onClick={() => setLicenses(true)}>Licenses…</button><button className="primary" onClick={onClose}>Close</button></div>
         </section>
       </div>
+      {licenses && <MarkdownDialog title="Licenses" text={LICENSES} onClose={() => setLicenses(false)} />}
     </div>
   );
 }

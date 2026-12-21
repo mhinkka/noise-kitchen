@@ -462,3 +462,16 @@ saves every example song, opens the file again and compares the notes, tempos an
 **Consequences.**
 - Notes that only hold a gate, for a sequencer behind TRACK IN, say nothing in a MIDI file. Such tracks are left out to begin with (`onlyStarts`).
 - What sequencers play is not written. It is made in the sound engine, and exists only as voltages.
+
+## 33. The licenses of the libraries are inside the page
+
+**Decision.** `tools/thirdPartyLicenses.ts` reads the lock file and collects the license text of every library the app needs when it runs. `vite.config.ts` puts
+the result into the page, and the About dialog shows it.
+
+**Why.** MIT and ISC ask that their notice goes with every copy. The build is one file that can be copied by itself, so a file beside it would get lost. lamejs is
+under the LGPL 3, which also asks for a notice that it is used, the texts of the LGPL and the GPL (`tools/licenses/`), and a way to use another version of it: the
+app's source code is public, so anybody can replace the package and build the app.
+
+**Consequences.**
+- The page is about 160 KB larger.
+- A new library is picked up by itself. `tests/licenses.test.ts` fails when it has no license text, or a license other than MIT and ISC: read what that one asks for first.

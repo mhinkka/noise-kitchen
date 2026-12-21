@@ -329,7 +329,7 @@ A **module library** file names the modules' knobs, jacks and help, with the cod
 
 ## Built with
 
-[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, [CodeMirror](https://codemirror.net/) for editing code and JSON, and [lamejs](https://github.com/breezystack/lamejs) for MP3 encoding. Tested with [Vitest](https://vitest.dev/).
+[React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Vite](https://vitejs.dev/) with [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile), the Web Audio API (AudioWorklet), Web MIDI, [CodeMirror](https://codemirror.net/) for editing code and JSON, and [lamejs](https://github.com/gideonstele/lamejs) for MP3 encoding. Tested with [Vitest](https://vitest.dev/).
 
 ## Credits
 
@@ -346,4 +346,6 @@ The classical example songs and the ragtime take their notes from the [Mutopia P
 
 ## License
 
-Noise Kitchen is licensed under the [Apache License 2.0](LICENSE).
+Copyright 2026 Markku Hinkka. Noise Kitchen is licensed under the [Apache License 2.0](LICENSE); see also [NOTICE](NOTICE).
+
+The libraries built into it keep their own licenses: MIT or ISC, except lamejs, the MP3 encoder, which is used unchanged under the [GNU LGPL 3.0](tools/licenses/LGPL-3.0.txt). All their texts are in the app: *Settings → About Noise Kitchen… → Licenses…*. To use a version of lamejs of your own, replace the package and run `npm run build`.

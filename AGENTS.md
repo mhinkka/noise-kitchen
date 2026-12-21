@@ -37,7 +37,7 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 | `src/styles/` | The global styles, one file per area, imported in order by `index.css`. | |
 | `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, `gm/` for the General MIDI programs, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
 | `src/songs/` | The example songs, one file each, written with `songKit.ts`. `index.ts` lists them. | |
-| `tools/` | Development only: `gmLevels.ts` measures the loudness and tuning of the General MIDI instruments in the browser, `midiToScore.ts` turns a MIDI file into the note text of an example song. | everything |
+| `tools/` | Development only: `gmLevels.ts` measures the loudness and tuning of the General MIDI instruments in the browser, `midiToScore.ts` turns a MIDI file into the note text of an example song. `thirdPartyLicenses.ts` gives the build the licenses of its libraries, shown from About (decision 33). | everything |
 | `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
 
 Keep the split: put a pure rule in `core/` with a test, and the code that stores or shows it in `ui/`.

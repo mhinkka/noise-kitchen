@@ -4,9 +4,13 @@
 export interface BuildInfo { time: string; commit: string; changed: boolean }
 
 declare const __BUILD__: BuildInfo | undefined;
+declare const __LICENSES__: string | undefined;
 
 /** This build. Outside a Vite build (the unit tests) it reads as unknown. */
 export const BUILD: BuildInfo = typeof __BUILD__ !== 'undefined' ? __BUILD__ : { time: '', commit: '', changed: false };
+
+/** The licences of the libraries in this build, as Markdown (tools/thirdPartyLicenses.ts). Empty outside a Vite build. */
+export const LICENSES: string = typeof __LICENSES__ !== 'undefined' ? __LICENSES__ : '';
 
 /** The project's source code on GitHub. */
 export const REPO_URL = 'https://github.com/mhinkka/noise-kitchen';

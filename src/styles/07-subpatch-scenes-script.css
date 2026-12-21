@@ -113,7 +113,7 @@
 .about-facts code{font:13px ui-monospace,Consolas,monospace}
 .about a{color:#f2b134}
 .about-links{display:flex;flex-direction:column;gap:4px;margin:12px 0 0;font-size:14px}
-.about-bar{display:flex;justify-content:flex-end;margin-top:12px}
+.about-bar{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .about-facts + .empty{margin-top:12px}
 .head-actions{display:flex;align-items:center;gap:8px}
 .about-btn{white-space:nowrap}

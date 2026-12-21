@@ -2,6 +2,8 @@ import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { REPO_URL } from './src/buildInfo';
+import { licenseText } from './tools/thirdPartyLicenses';
 
 /** Runs a git command, or gives '' where git or the repository is missing. */
 function git(args: string) {
@@ -23,7 +25,9 @@ function buildInfo() {
 
 export default defineConfig({
   plugins: [react(), viteSingleFile()],
-  define: { __BUILD__: JSON.stringify(buildInfo()) },
+  define: { __BUILD__: JSON.stringify(buildInfo()), __LICENSES__: JSON.stringify(licenseText(import.meta.dirname, REPO_URL)) },
+  // Everything is in one file, so there is nothing to load ahead
+  build: { modulePreload: { polyfill: false } },
   // Characters beyond ASCII in the scripts are written as \u escapes, the same characters to the browser.
   // Some hosts refuse a page holding U+FFFD, which the Markdown libraries use as a literal.
   esbuild: { charset: 'ascii' },
