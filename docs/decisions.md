@@ -716,3 +716,22 @@ then *Forget the key*, the model and the effort, which are ordinary settings (`a
 request, never keeping a copy. Remembering the key on the device, encrypted, may come later (decision 2 of the plan). The SDK's license is
 listed in About by itself, from the lock file (decision 33).
 
+## 49. The assistant's chat: what it reads, how it asks, and what is kept
+
+*Context.* Phase 2 of docs/ai-plan.md: a chat that explains the app and reads the user's work, before Claude may change anything.
+
+*Decision.* The loop is `AssistantLoop` (`ui/ai/assistantLoop.ts`), given how to ask Claude (`Streamer`), how to run a tool, the settings and the
+description of the UI (Strategy), so tests answer from a script. Each question starts with the state of the UI in `<app_state>` (`core/ai/uiState.ts`,
+built by `snapshot` in `ui/ai/useAssistant.ts`), and the system prompt (the rules, the module list and the README) never changes within a session,
+so it stays cached; the request also caches the conversation so far. The five read tools (`core/ai/tools.ts`) are not `strict`: their input streams
+early (`eager_input_streaming`), so `checkInput` checks it before a tool runs, and a wrong input goes back to Claude as an error to correct. A cut-off
+answer with a tool call, or a refused one, runs no tool; a refused answer is not kept, so the conversation stays one the API accepts. An answer the
+SDK cannot read is asked for again twice. Opus and Sonnet 5.5 ask for the server's fallback on a refusal; Haiku 5.5 has none. The API compacts the
+conversation from 100,000 input tokens. The conversation is kept in `modsynth.aiChat.v1` as the messages sent to the API (unchanged, as thinking
+must be passed back as it came) and what the panel shows: `forKeeping` drops what is older than the latest compaction, and at 1 MB the panel's
+oldest entries, then the messages themselves, with a note. Costs are worked out from the usage reported, at the model's prices
+(`core/ai/cost.ts`).
+
+*Consequences.* Phase 3 adds tools that change the UI to `READ_TOOLS`' list, and phase 4 those that change the song; each new tool needs its check in
+`checkInput` and a chip text in the loop. A change of the system prompt or the tools makes the next request write the cache afresh.
+

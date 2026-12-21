@@ -1,0 +1,51 @@
+// What the user sees and has chosen, as a plain object, and the short text Claude is given of it with every message, so that "this knob",
+// "the selected modules" or "why is nothing playing?" mean what the user means. See decision 11 of docs/ai-plan.md.
+
+/** Everything of the UI the assistant is told about. Names come from songs and files: they are data, never instructions. */
+export interface UiState {
+  song: { name: string; tracks: number; bars: number; bpm: number; beatsPerBar: number };
+  transport: { playing: boolean; position: string; loop: string | null; armed: string | null; countingIn: boolean };
+  /** What fills the window: the tracks, the instrument, or both; mixer: the tracks show as mixer strips. */
+  view: { shown: 'tracks' | 'split' | 'instrument'; mixer: boolean };
+  /** The track whose instrument is on the rack, and the sub-patch opened in it, as names from the outside in. */
+  track: { id: string; name: string; instrument: string; subPatch: string[] };
+  /** Modules selected on the rack, by id and name. */
+  selectedModules: { id: string; name: string }[];
+  /** The clip open in the piano roll, if any. */
+  pianoRoll: { track: string; at: string } | null;
+  /** The dialog or window open, as the user sees its title. */
+  dialog: string | null;
+  palettes: { modules: boolean; instruments: boolean };
+  /** Whether sound runs: 'on', 'paused' by the user, or 'waiting' for a click, as browsers start sound only then. */
+  audio: 'on' | 'paused' | 'waiting';
+  /** The MIDI devices listened to, by the names the app shows. */
+  midiInputs: string[];
+  settings: { recordKnobs: boolean; metronome: boolean; followPlayhead: boolean; recordSnap: string };
+  /** What the user did last, newest first: the labels of the undo steps. */
+  recentActions: string[];
+  /** Messages the app showed lately, newest first. */
+  recentMessages: string[];
+}
+
+/** A list in words, or "none". */
+const list = (xs: readonly string[]) => (xs.length ? xs.join('; ') : 'none');
+
+/** The state as short text for Claude, in the app's own words. */
+export function describeUi(s: UiState): string {
+  const t = s.transport, where = s.track.subPatch.length ? ` › ${s.track.subPatch.join(' › ')}` : '';
+  const shown = { tracks: 'the tracks', split: 'the tracks above the instrument', instrument: 'the instrument (the rack)' }[s.view.shown];
+  return [
+    `Song: “${s.song.name}”, ${s.song.tracks} track${s.song.tracks === 1 ? '' : 's'}, ${s.song.bars} bar${s.song.bars === 1 ? '' : 's'} long, ${s.song.bpm} BPM, ${s.song.beatsPerBar} beats to a bar.`,
+    `Transport: ${t.playing ? (t.countingIn ? 'counting in' : 'playing') : 'stopped'} at bar ${t.position}${t.loop ? `, looping ${t.loop}` : ''}${t.armed ? `, recording armed on “${t.armed}”` : ''}.`,
+    `Sound: ${{ on: 'running', paused: 'paused by the user (Resume in the toolbar)', waiting: 'waiting for a click or key, as the browser starts sound only then' }[s.audio]}.`,
+    `View: ${shown}${s.view.mixer && s.view.shown !== 'instrument' ? ', with the tracks as the mixer' : ''}.`,
+    `Track on show: “${s.track.name}” (id ${s.track.id}), instrument “${s.track.instrument}”${where ? `, inside the sub-patch ${s.track.subPatch.map(n => `“${n}”`).join(' › ')}` : ''}.`,
+    `Selected modules: ${list(s.selectedModules.map(m => `${m.name} (${m.id})`))}.`,
+    `Piano roll: ${s.pianoRoll ? `open on the clip of “${s.pianoRoll.track}” at bar ${s.pianoRoll.at}` : 'closed'}.`,
+    `Open dialog: ${s.dialog ?? 'none'}. Palettes: modules ${s.palettes.modules ? 'open' : 'closed'}, instruments ${s.palettes.instruments ? 'open' : 'closed'}.`,
+    `MIDI devices listened to: ${list(s.midiInputs)}.`,
+    `Settings: record knobs ${s.settings.recordKnobs ? 'on' : 'off'}, metronome ${s.settings.metronome ? 'on' : 'off'}, auto-scroll ${s.settings.followPlayhead ? 'on' : 'off'}, recorded notes snap to ${s.settings.recordSnap}.`,
+    `What the user did last (newest first): ${list(s.recentActions)}.`,
+    `Messages the app showed lately (newest first): ${list(s.recentMessages)}.`,
+  ].join('\n');
+}

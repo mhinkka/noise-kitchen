@@ -30,6 +30,8 @@ export interface History<T> {
   undoLabel?: string;
   /** What Redo would do again. */
   redoLabel?: string;
+  /** The labels of the latest n steps that can be undone, newest first: what was done last. */
+  recent(n: number): string[];
 }
 
 /**
@@ -60,11 +62,12 @@ export function useHistory<T>(initial: T): History<T> {
   const redo = useCallback(() => move('redo'), [move]);
 
   // The labels depend on the value too: a step that changed nothing is skipped
+  const recent = useCallback((n: number) => stack.recentLabels(n), [stack]);
   const undoLabel = useMemo(() => (counts.past ? stack.undoLabel(value) : undefined), [stack, counts, value]);
   const redoLabel = useMemo(() => (counts.future ? stack.redoLabel(value) : undefined), [stack, counts, value]);
 
   return useMemo(() => ({
     value, set: setValue, begin, change, record, discard, undo, redo,
-    canUndo: counts.past > 0, canRedo: counts.future > 0, undoLabel, redoLabel,
-  }), [value, begin, change, record, discard, undo, redo, counts, undoLabel, redoLabel]);
+    canUndo: counts.past > 0, canRedo: counts.future > 0, undoLabel, redoLabel, recent,
+  }), [value, begin, change, record, discard, undo, redo, counts, undoLabel, redoLabel, recent]);
 }

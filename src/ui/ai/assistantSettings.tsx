@@ -5,6 +5,7 @@ import { EFFORTS, offeredModels, usableModel } from '../../core/ai/models';
 import { Choice } from '../settingRows';
 import { setSettings, useSettings } from '../settings';
 import { aiKey, useAiKey } from './aiKey';
+import { ClearConversation } from './assistantPanel';
 
 /** Where keys are made. */
 const CONSOLE_KEYS = 'https://platform.claude.com/settings/keys';
@@ -57,6 +58,13 @@ export function AssistantSettings() {
         help={`${model.about} Costs $${model.input} per million tokens read and $${model.output} per million written.`} />
       <Choice label="Claude's effort" value={effort.id} options={EFFORTS.map(e => ({ id: e.id, label: e.label }))} onChange={v => setSettings({ aiEffort: v })}
         help={`How long Claude thinks before it answers. ${effort.about}`} />
+      <fieldset className="set-row">
+        <legend>Conversation</legend>
+        <p className="ai-key-row">
+          <span className="empty">Kept in this browser until you clear it, so you can go on after a reload. Open the assistant with the Claude button in the toolbar, or Ctrl+I.</span>
+          <ClearConversation />
+        </p>
+      </fieldset>
     </>
   );
 }

@@ -1,0 +1,139 @@
+// The assistant's tools that read the app (Command pattern: a name, a JSON schema, and what it does), and the check of each input
+// before it runs: with eager input streaming the API does not check inputs itself, and a cut-off input can still parse. The app is read
+// through AppReader (a Facade that ui/ai/appReader.ts gives), so the tools are tested without React. See "The tools" in docs/ai-plan.md.
+import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { describeInstrument, describePatch, describeSong, describeClip, describeTrack, moduleLabel } from './songReader';
+import { describeUi, type UiState } from './uiState';
+import { trackName, type Song, type Track } from '../song';
+import type { Patch } from '../types';
+
+/** What the tools read of the app. */
+export interface AppReader {
+  song(): Song;
+  /** The id of the track whose instrument is on the rack. */
+  shownTrack(): string;
+  ui(): UiState;
+  /** The modules on the rack now (inside the sub-patch opened, if any) and the ids of those selected. */
+  rack(): { patch: Patch; selected: readonly string[] };
+  /** A module's documentation by its type or name, a section of the user guide by its heading, or the lists of both. */
+  docs(module: string | null, topic: string | null): unknown;
+  /** The songs and instruments saved in this browser, the examples, and the module libraries. */
+  saved(): unknown;
+}
+
+/** The longest result sent back, in characters, so that one answer does not fill the conversation. */
+export const MAX_RESULT = 24_000;
+
+/** An input property that may be left out. */
+const optional = (type: 'string' | 'boolean', description: string) => ({ type, description });
+
+/** The tools, in a fixed order so that the request's start stays the same and is cached. */
+export const READ_TOOLS: BetaTool[] = [
+  {
+    name: 'read_app', eager_input_streaming: true,
+    description: 'The state of the UI in more detail than the description sent with each message: every module on the rack now with its knob values as shown, the cables, and what is selected.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'read_song', eager_input_streaming: true,
+    description: 'The song: name, tempo, bars, loop and every track with its instrument, volume, pan, sends and clips (summarised). Give a track (its id or name) to see all its clips, and a clip id to see its notes.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: { track: optional('string', 'A track id or name, for all its clips.'), clip: optional('string', 'A clip id, for its notes.') },
+    },
+  },
+  {
+    name: 'read_instrument', eager_input_streaming: true,
+    description: 'A track’s instrument: its modules with their knob values as shown, and its cables. Without a track, the one on the rack.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: { track: optional('string', 'A track id or name.'), openSubPatches: optional('boolean', 'Also list the modules inside sub-patches.') },
+    },
+  },
+  {
+    name: 'read_docs', eager_input_streaming: true,
+    description: 'Documentation: a module’s (by type or name, such as VCF), with what each knob and jack does, or a section of the user guide by its heading. With neither, the lists of modules and of sections.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: { module: optional('string', 'A module type or name.'), topic: optional('string', 'A heading of the user guide.') },
+    },
+  },
+  {
+    name: 'list_saved', eager_input_streaming: true,
+    description: 'The songs and instruments saved in this browser, the example songs and instruments, and the module libraries installed.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+];
+
+/** A tool's input once checked: each name of its schema with a value of its type, or null when left out. */
+type Checked = Record<string, string | boolean | null>;
+
+/** Checks an input against its tool's schema: an object with only the properties listed, each of its type. */
+export function checkInput(name: string, input: unknown): { ok: true; value: Checked } | { ok: false; error: string } {
+  const tool = READ_TOOLS.find(t => t.name === name);
+  if (!tool) return { ok: false, error: `There is no tool called ${name}.` };
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'The input must be an object.' };
+  const props = (tool.input_schema.properties ?? {}) as Record<string, { type: string }>, value: Checked = {};
+  for (const [k, v] of Object.entries(input)) {
+    if (!(k in props)) return { ok: false, error: `${name} takes no “${k}”.` };
+    if (v !== null && typeof v !== props[k].type) return { ok: false, error: `“${k}” must be a ${props[k].type}.` };
+  }
+  for (const k of Object.keys(props)) value[k] = (input as Record<string, string | boolean | null>)[k] ?? null;
+  return { ok: true, value };
+}
+
+/** A track by id or name (case ignored). */
+function findTrack(s: Song, key: string): Track | undefined {
+  const k = key.trim().toLowerCase();
+  return s.tracks.find(t => t.id.toLowerCase() === k) ?? s.tracks.find(t => trackName(t).toLowerCase() === k);
+}
+
+/** Thrown for an input that names something that is not there; its message goes back to Claude. */
+export class ToolInputError extends Error {}
+
+/** What a tool returns for a checked input. */
+function run(app: AppReader, name: string, i: Checked): unknown {
+  const s = app.song();
+  const trackOf = (key: string | boolean | null) => {
+    if (key === null) return s.tracks.find(t => t.id === app.shownTrack()) ?? s.tracks[0];
+    const t = findTrack(s, String(key));
+    if (!t) throw new ToolInputError(`There is no track “${key}”. The tracks are: ${s.tracks.map(x => `${trackName(x)} (${x.id})`).join(', ')}.`);
+    return t;
+  };
+  switch (name) {
+    case 'read_app': {
+      const { patch, selected } = app.rack();
+      return { description: describeUi(app.ui()), rack: describePatch(patch), selected: patch.modules.filter(m => selected.includes(m.id)).map(moduleLabel) };
+    }
+    case 'read_song': {
+      if (i.clip !== null) {
+        for (const t of s.tracks) {
+          const c = t.clips.find(x => x.id === i.clip);
+          if (c) return { track: trackName(t), clip: describeClip(c, s, true) };
+        }
+        throw new ToolInputError(`There is no clip “${i.clip}”. read_song with a track lists its clips.`);
+      }
+      return i.track !== null ? describeTrack(trackOf(i.track), s, true) : describeSong(s);
+    }
+    case 'read_instrument': {
+      const t = trackOf(i.track);
+      return { track: trackName(t), trackId: t.id, ...describeInstrument(t.instrument, i.openSubPatches === true) };
+    }
+    case 'read_docs': return app.docs(i.module as string | null, i.topic as string | null);
+    case 'list_saved': return app.saved();
+    default: throw new ToolInputError(`There is no tool called ${name}.`);
+  }
+}
+
+/** Runs a tool: its result as text, cut at MAX_RESULT, and whether it failed (an input that is wrong, said so that Claude can correct it). */
+export function runReadTool(app: AppReader, name: string, input: unknown): { text: string; error: boolean } {
+  const checked = checkInput(name, input);
+  if (!checked.ok) return { text: checked.error, error: true };
+  try {
+    const text = JSON.stringify(run(app, name, checked.value));
+    return { text: text.length > MAX_RESULT ? `${text.slice(0, MAX_RESULT)}… (cut: ask for less, such as one track or clip)` : text, error: false };
+  } catch (e) {
+    if (e instanceof ToolInputError) return { text: e.message, error: true };
+    throw e;
+  }
+}

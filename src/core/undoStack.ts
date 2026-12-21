@@ -60,6 +60,9 @@ export class UndoStack<T> {
   /** The label of the step Redo would do again. */
   redoLabel(current: T): string | undefined { return UndoStack.next(this.future, current)?.label; }
 
+  /** The labels of the latest steps that can be undone, newest first: what was done last. */
+  recentLabels(n: number): string[] { return this.past.slice(-n).reverse().map(s => s.label); }
+
   /** How many steps there are to undo and to redo, counting those that may turn out to have changed nothing. */
   get counts(): { past: number; future: number } { return { past: this.past.length, future: this.future.length }; }
 

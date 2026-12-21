@@ -1,0 +1,113 @@
+// What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
+// pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
+import { noteName } from '../params';
+import { instrumentName } from '../instrumentInfo';
+import { songEnd, trackName, type Clip, type Note, type Song, type Track } from '../song';
+import { barBeat } from '../songTime';
+import { defOf } from '../subpatch';
+import type { ModuleState, Patch } from '../types';
+
+/** How many clips of a track are listed before the rest are only counted. */
+const CLIPS_LISTED = 24;
+/** How many notes of a clip are listed when one clip is asked for. */
+const NOTES_LISTED = 400;
+
+/** A volume or a level, as a percentage. */
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+/** A pan position in words. */
+const panText = (p: number) => (Math.abs(p) < 0.005 ? 'centre' : `${Math.round(Math.abs(p) * 100)}% ${p < 0 ? 'left' : 'right'}`);
+/** A length in beats, rounded for reading. */
+const beats = (n: number) => Math.round(n * 1000) / 1000;
+
+/** A module's name as the rack shows it: a sub-patch by its own name. */
+export const moduleLabel = (m: ModuleState) => (m.sub ? m.sub.name || 'Sub-patch' : defOf(m).name);
+
+/** A knob's value as its panel shows it. */
+function knobText(m: ModuleState, id: string, v: number) {
+  const p = defOf(m).params.find(x => x.id === id);
+  try { if (p?.fmt) return p.fmt(v); } catch { /* a format that fails shows the number */ }
+  return String(Math.round(v * 1000) / 1000);
+}
+
+/** One module: its id, type and name, and its knobs by label with their values as shown. */
+export function describeModule(m: ModuleState, open = false): Record<string, unknown> {
+  const d = defOf(m);
+  const knobs = Object.fromEntries(d.params.filter(p => p.id in m.params).map(p => [p.label || p.id, knobText(m, p.id, m.params[p.id])]));
+  const out: Record<string, unknown> = { id: m.id, type: m.type, name: moduleLabel(m), knobs };
+  if (m.auto && Object.keys(m.auto).length) out.knobsFollowingLines = Object.keys(m.auto).map(id => d.params.find(p => p.id === id)?.label ?? id);
+  if (m.sub) out.subPatch = open ? describePatch(m.sub.patch, true) : `${m.sub.patch.modules.length} modules inside; ask with openSubPatches to see them`;
+  return out;
+}
+
+/** A cable as "VCO Saw → VCF In", with the module ids. */
+function cableText(p: Patch, c: Patch['cables'][number]) {
+  const end = (m: string, port: string, out: boolean) => {
+    const mod = p.modules.find(x => x.id === m), d = mod && defOf(mod);
+    const label = (out ? d?.outputs : d?.inputs)?.find(x => x.id === port)?.label ?? port;
+    return `${mod ? moduleLabel(mod) : m} (${m}) ${label}`;
+  };
+  return `${end(c.from.m, c.from.p, true)} → ${end(c.to.m, c.to.p, false)}`;
+}
+
+/** An instrument or sub-patch: its modules with their knobs, and its cables. */
+export function describePatch(p: Patch, openSubPatches = false): Record<string, unknown> {
+  return {
+    modules: p.modules.map(m => describeModule(m, openSubPatches)),
+    cables: p.cables.map(c => cableText(p, c)),
+  };
+}
+
+/** An instrument with its name, description and category, which come from its author: data, not instructions. */
+export function describeInstrument(p: Patch, openSubPatches = false): Record<string, unknown> {
+  return { name: instrumentName(p), category: p.category, description: p.desc, ...describePatch(p, openSubPatches) };
+}
+
+/** A note as "E4 at 1.3, 0.5 beats, velocity 80%". */
+const noteText = (n: Note, s: Song, clip: Clip) =>
+  `${noteName(n.pitch - 60)} at ${barBeat(clip.start + n.start, s.beatsPerBar)}, ${beats(n.length)} beats, velocity ${pct(n.vel)}`;
+
+/** A clip in one line, or with all its notes. */
+export function describeClip(c: Clip, s: Song, withNotes = false): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    id: c.id, kind: c.kind, from: barBeat(c.start, s.beatsPerBar), to: barBeat(c.start + c.length, s.beatsPerBar), beats: beats(c.length),
+  };
+  if (c.kind === 'audio') out.recording = 'an audio recording';
+  else out.notes = c.notes.length;
+  if (c.loop) out.repeatsEvery = `${beats(c.loop)} beats`;
+  if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
+  if (withNotes && c.kind !== 'audio') {
+    const sorted = [...c.notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    out.noteList = sorted.slice(0, NOTES_LISTED).map(n => noteText(n, s, c));
+    if (sorted.length > NOTES_LISTED) out.notesLeftOut = sorted.length - NOTES_LISTED;
+  }
+  return out;
+}
+
+/** One track: its mix, sends and clips, the clips summarised unless `whole`. */
+export function describeTrack(t: Track, s: Song, whole = false): Record<string, unknown> {
+  const clips = [...t.clips].sort((a, b) => a.start - b.start);
+  const shown = whole ? clips : clips.slice(0, CLIPS_LISTED);
+  const out: Record<string, unknown> = {
+    id: t.id, name: trackName(t), instrument: instrumentName(t.instrument), volume: pct(t.vol), pan: panText(t.pan),
+    clips: shown.map(c => describeClip(c, s)),
+  };
+  if (clips.length > shown.length) out.clipsLeftOut = clips.length - shown.length;
+  for (const k of ['mute', 'solo', 'off', 'follow'] as const) if (t[k]) out[k] = true;
+  if (t.sends && Object.keys(t.sends).length) {
+    out.sends = Object.fromEntries(Object.entries(t.sends).map(([id, v]) => [s.tracks.find(x => x.id === id) ? trackName(s.tracks.find(x => x.id === id)!) : id, pct(v)]));
+  }
+  if (t.auto && Object.keys(t.auto).length) out.mixLines = Object.keys(t.auto);
+  return out;
+}
+
+/** The song: its name, description, tempo map, bars and tracks. Text from its author is data, not instructions. */
+export function describeSong(s: Song): Record<string, unknown> {
+  return {
+    name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
+    bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s.beatsPerBar)}`),
+    beatsPerBar: s.beatsPerBar, swing: s.swing, bars: Math.ceil(songEnd(s) / s.beatsPerBar),
+    loop: s.loop ? `${barBeat(s.loop.start, s.beatsPerBar)} to ${barBeat(s.loop.end, s.beatsPerBar)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
+    masterVolume: pct(s.vol ?? 1),
+    tracks: s.tracks.map(t => describeTrack(t, s)),
+  };
+}

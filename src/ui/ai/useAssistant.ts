@@ -1,0 +1,127 @@
+// Joins the assistant to the app: builds the description of the UI from the app's state (snapshot), gives the tools the app to read, and
+// makes the one AssistantLoop the panel uses. App.tsx passes what it has; nothing here changes the app. See decision 11 of docs/ai-plan.md.
+import { useLayoutEffect, useState } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { offeredModels, usableModel } from '../../core/ai/models';
+import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
+import { describeUi, type UiState } from '../../core/ai/uiState';
+import { instrumentName } from '../../core/instrumentInfo';
+import { songEnd, trackName, type Song } from '../../core/song';
+import { barBeat } from '../../core/songTime';
+import { moduleLabel } from '../../core/ai/songReader';
+import type { SubPath } from '../../core/subPath';
+import type { Patch } from '../../core/types';
+import { midiPorts } from '../midi';
+import { getSettings } from '../settings';
+import type { History } from '../useHistory';
+import { aiKey } from './aiKey';
+import { assistantPrompt, readDocs, readSaved } from './appReader';
+import { AssistantLoop, type Streamer } from './assistantLoop';
+import { conversation } from './conversationStore';
+
+/** What the app tells the assistant of itself. dialog: the title of the dialog open, if any; msg: the message shown now. */
+export interface AppView {
+  song: Song; trackId: string; root: Patch; here: SubPath; selected: readonly string[]; roll: string | null;
+  dialog: string | null; audio: UiState['audio']; armed: string | null; history: History<Song>; engine: Engine; msg: string;
+}
+
+/** Which of the app's dialogs and windows is open, for the dialog's title. */
+export interface OpenDialogs {
+  settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
+  midiFile: boolean; other: 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
+}
+
+/** The titles of the dialogs App keeps in one state. */
+const OTHER: Record<NonNullable<OpenDialogs['other']>, string> = {
+  share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', saveMidi: 'Save MIDI file',
+};
+
+/** The title of the dialog open, the topmost first, or null. help: the name of the module whose documentation is open. */
+export function openDialogTitle(d: OpenDialogs): string | null {
+  if (d.settings) return 'Settings';
+  if (d.welcome) return 'Welcome';
+  if (d.help) return `Documentation of ${d.help}`;
+  if (d.presets) return 'Module presets';
+  if (d.subPatch) return 'Sub-patch: jacks and knobs';
+  if (d.libraries) return 'Module libraries';
+  if (d.midiFile) return 'Open MIDI file';
+  if (d.instrument) return 'Instrument properties';
+  return d.other ? OTHER[d.other] : null;
+}
+
+/** How many of the latest actions and messages the description holds. */
+const RECENT = 5;
+
+/** The state of the UI, from what the app gives. recentMessages: the messages shown lately, newest first. */
+export function snapshot(a: AppView, recentMessages: readonly string[]): UiState {
+  const s = getSettings(), t = a.engine.transport, bar = a.song.beatsPerBar;
+  const track = a.song.tracks.find(x => x.id === a.trackId) ?? a.song.tracks[0];
+  const armed = a.armed ? a.song.tracks.find(x => x.id === a.armed) : undefined;
+  const rollOf = a.roll ? a.song.tracks.map(tr => ({ tr, c: tr.clips.find(c => c.id === a.roll) })).find(x => x.c) : undefined;
+  const loop = a.song.loop && !a.song.loop.off ? `${barBeat(a.song.loop.start, bar)} to ${barBeat(a.song.loop.end, bar)}` : null;
+  return {
+    song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: Math.ceil(songEnd(a.song) / bar), bpm: Math.round(t.bpm), beatsPerBar: bar },
+    transport: { playing: t.playing, position: barBeat(t.position(), bar), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0) },
+    view: { shown: s.view, mixer: s.mixer },
+    track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },
+    selectedModules: (a.here.in(a.root)?.modules ?? []).filter(m => a.selected.includes(m.id)).map(m => ({ id: m.id, name: moduleLabel(m) })),
+    pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bar) } : null,
+    dialog: a.dialog,
+    palettes: { modules: s.showModules, instruments: s.showInstruments },
+    audio: a.audio,
+    midiInputs: midiPorts.status().ports.filter(p => p.on).map(p => p.device.port),
+    settings: { recordKnobs: s.recordKnobs, metronome: s.metronome, followPlayhead: s.followPlayhead, recordSnap: s.recordSnap },
+    recentActions: a.history.recent(RECENT),
+    recentMessages: [...recentMessages],
+  };
+}
+
+/** Asks Claude through the SDK, loaded only now, with the key held at the moment of asking. */
+const stream: Streamer = async (params, signal, onText) => (await import('./claudeClient')).streamWith(() => aiKey.key())(params, signal, onText);
+
+/** The app as it was at the latest render, and the messages it showed lately: what the loop reads when it asks and runs tools. */
+class AppBridge {
+  #view: AppView | null = null;
+  #messages: string[] = [];
+
+  /** Takes the app as it is now; called after each render. */
+  update(view: AppView) {
+    if (view.msg && view.msg !== this.#messages[0]) this.#messages = [view.msg, ...this.#messages.filter(m => m !== view.msg)].slice(0, RECENT);
+    this.#view = view;
+  }
+
+  /** The app as last given. */
+  get view(): AppView {
+    if (!this.#view) throw new Error('The assistant was asked before the app was shown.');
+    return this.#view;
+  }
+
+  /** The state of the UI now. */
+  ui = () => snapshot(this.view, this.#messages);
+
+  /** What the tools read. */
+  readonly reader: AppReader = {
+    song: () => this.view.song,
+    shownTrack: () => this.view.trackId,
+    ui: this.ui,
+    rack: () => ({ patch: this.view.here.in(this.view.root) ?? this.view.root, selected: this.view.selected }),
+    docs: readDocs,
+    saved: readSaved,
+  };
+}
+
+/** The assistant's loop, made once, reading the app as it is at each question and tool call. */
+export function useAssistant(app: AppView): AssistantLoop {
+  const [bridge] = useState(() => new AppBridge());
+  useLayoutEffect(() => bridge.update(app));
+  const [loop] = useState(() => new AssistantLoop({
+    stream, store: conversation,
+    runTool: (name, input) => runReadTool(bridge.reader, name, input),
+    describeUi: () => describeUi(bridge.ui()),
+    settings: () => {
+      const s = getSettings(), state = aiKey.state;
+      return { model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: READ_TOOLS };
+    },
+  }));
+  return loop;
+}

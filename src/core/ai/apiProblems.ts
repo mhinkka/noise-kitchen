@@ -32,3 +32,12 @@ export function problemKind(f: ApiFailure): ProblemKind {
 
 /** What the user is told of a failure. */
 export const problemText = (f: ApiFailure) => SAID[problemKind(f)];
+
+/**
+ * A request that did not end in an answer. stopped: the user pressed Stop; garbled: the answer could not be read (a tool input that is not
+ * JSON, or a connection dropped mid-answer), which is worth asking again; otherwise `failure` says what went wrong.
+ */
+export class AskFailure extends Error {
+  constructor(readonly failure: ApiFailure, readonly how: 'stopped' | 'garbled' | 'failed' = 'failed') { super(how); }
+}
+

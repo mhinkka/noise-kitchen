@@ -14,6 +14,11 @@ import { addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrac
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { addedModules } from './core/undoLabels';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
+import { useAiKey } from './ui/ai/aiKey';
+import { AssistantButton } from './ui/ai/assistantButton';
+import { AssistantPanel } from './ui/ai/assistantPanel';
+import { openDialogTitle, useAssistant } from './ui/ai/useAssistant';
+import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
@@ -445,6 +450,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     return opened;
   }, [engine, changeSong]);
   const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
+  // The assistant reads the app as it is at each question; it shows, and asks Claude, only while there is a key
+  const aiShown = useAiKey().status === 'ready' && settings.assistantOpen;
+  const assistant = useAssistant({
+    song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
+    audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
+    dialog: openDialogTitle({ settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
+      presets: !!presetFor, subPatch: !!subEdit, midiFile: !!midi.opened, other: dialog }),
+  });
   const songActions: SongActions = {
     onManage: () => setDialog('song'),
     onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }), getSettings().trackPalette)); flash('Started a new song. Undo brings back the one you had.'); },
@@ -1132,6 +1145,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           <MasterVolume engine={engine} song={song} edits={history} lines={lines.open} />
           <BackToLine engine={engine} />
           <span className="tspacer" />
+          <AssistantButton />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <button className={'power pause' + (audioOn ? ' on' : '')}
             title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
@@ -1147,7 +1161,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           </button>
         </div>
       </header>
-      <div className={'main' + (guided ? '' : ' noguide')}>
+      <div className={'main' + (guided ? '' : ' noguide') + (aiShown ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
           tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} lines={lines.open} flash={flash} />}
           instrument={(
@@ -1188,6 +1202,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
+        {aiShown && <AssistantPanel loop={assistant} onClose={() => setSettings({ assistantOpen: false })} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}

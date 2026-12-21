@@ -1,0 +1,158 @@
+import type { BetaContentBlock, BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AskFailure } from '../../../src/core/ai/apiProblems';
+import { CLAUDE_MODELS } from '../../../src/core/ai/models';
+import { AssistantLoop, MAX_ROUNDS, requestFor, type AskSettings, type Streamer } from '../../../src/ui/ai/assistantLoop';
+import { CHAT_KEY, ConversationStore } from '../../../src/ui/ai/conversationStore';
+
+/** A localStorage in memory. */
+function memoryStorage() {
+  const kept = new Map<string, string>();
+  globalThis.localStorage = {
+    getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: k => { kept.delete(k); },
+    clear: () => kept.clear(), key: i => [...kept.keys()][i] ?? null, get length() { return kept.size; },
+  } as Storage;
+  return kept;
+}
+
+/** A message as the API would answer. */
+const message = (content: unknown[], stop: BetaMessage['stop_reason'] = 'end_turn'): BetaMessage => ({
+  id: 'msg', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: content as BetaContentBlock[], stop_reason: stop,
+  usage: { input_tokens: 1000, output_tokens: 100 },
+} as unknown as BetaMessage);
+const text = (t: string) => ({ type: 'text', text: t, citations: null });
+const use = (id: string, name: string, input: unknown) => ({ type: 'tool_use', id, name, input });
+
+/** A streamer that answers from a script, one step per request, and records what it was asked. */
+function scripted(steps: ((p: BetaMessageStreamParams, signal: AbortSignal, onText: (t: string) => void) => BetaMessage | Promise<BetaMessage>)[]) {
+  const asked: BetaMessageStreamParams[] = [];
+  const stream: Streamer = async (p, signal, onText) => {
+    asked.push(structuredClone(p));
+    const step = steps.shift();
+    if (!step) throw new Error('The script ran out');
+    return step(p, signal, onText);
+  };
+  return { stream, asked };
+}
+
+const SETTINGS: AskSettings = { model: CLAUDE_MODELS[0], effort: 'medium', system: 'You help.', tools: [] };
+let kept: Map<string, string>;
+beforeEach(() => { kept = memoryStorage(); });
+afterEach(() => { delete (globalThis as { localStorage?: Storage }).localStorage; });
+
+function loopWith(stream: Streamer, runTool = (name: string) => ({ text: `${name} result`, error: false })) {
+  const store = new ConversationStore();
+  const loop = new AssistantLoop({ stream, store, runTool, settings: () => SETTINGS, describeUi: () => 'Song: “Tune”.' });
+  return { loop, store };
+}
+
+describe('the assistant’s loop', () => {
+  it('sends the state of the UI with the question, streams the answer and keeps it', async () => {
+    const { stream, asked } = scripted([(_, __, onText) => { onText('Hel'); onText('lo'); return message([text('Hello')]); }]);
+    const { loop, store } = loopWith(stream), seen: string[] = [];
+    loop.subscribe(() => { const t = loop.live?.parts.at(-1); if (t?.kind === 'text') seen.push(t.text); });
+    await loop.ask('  What is this?  ');
+    expect(asked[0].messages[0]).toEqual({ role: 'user', content: [{ type: 'text', text: '<app_state>\nSong: “Tune”.\n</app_state>' }, { type: 'text', text: 'What is this?' }] });
+    expect(seen).toEqual(['Hel', 'Hello']);
+    const c = store.get();
+    expect(c.shown.map(e => e.parts.map(p => p.text).join())).toEqual(['What is this?', 'Hello']);
+    expect(c.api).toHaveLength(2);
+    expect(c.cost).toBeCloseTo((1000 * 4 + 100 * 20) / 1e6);
+    expect(JSON.parse(kept.get(CHAT_KEY)!).api).toHaveLength(2);
+    expect(loop.running).toBe(false);
+    expect(loop.live).toBeNull();
+  });
+
+  it('runs the tools asked for and sends back their results, then goes on', async () => {
+    const { stream, asked } = scripted([
+      () => message([text('Let me look.'), use('t1', 'read_song', {}), use('t2', 'read_docs', { module: 'VCF' })], 'tool_use'),
+      () => message([text('It is a filter.')]),
+    ]);
+    const ran: string[] = [];
+    const { loop, store } = loopWith(stream, name => { ran.push(name); return { text: name === 'read_docs' ? 'No such module' : 'song', error: name === 'read_docs' }; });
+    await loop.ask('What does VCF do?');
+    expect(ran).toEqual(['read_song', 'read_docs']);
+    expect(asked[1].messages.at(-1)).toEqual({ role: 'user', content: [
+      { type: 'tool_result', tool_use_id: 't1', content: 'song' },
+      { type: 'tool_result', tool_use_id: 't2', content: 'No such module', is_error: true },
+    ] });
+    expect(store.get().shown[1].parts.map(p => `${p.kind}: ${p.text}`)).toEqual([
+      'text: Let me look.', 'tool: Read the song', 'tool: Read the documentation of “VCF”', 'text: It is a filter.',
+    ]);
+  });
+
+  it('keeps no refused answer, and says so', async () => {
+    const { stream } = scripted([() => message([use('t1', 'read_song', {})], 'refusal')]);
+    const { loop, store } = loopWith(stream);
+    await loop.ask('Something');
+    expect(store.get().api).toHaveLength(1);
+    expect(store.get().shown[1].parts).toEqual([{ kind: 'note', text: expect.stringMatching(/declined/), problem: true }]);
+  });
+
+  it('does not run a tool whose input was cut off', async () => {
+    const ran: string[] = [];
+    const { stream } = scripted([() => message([use('t1', 'read_song', { track: 'Ba' })], 'max_tokens')]);
+    const { loop, store } = loopWith(stream, n => { ran.push(n); return { text: '', error: false }; });
+    await loop.ask('Something');
+    expect(ran).toEqual([]);
+    expect(store.get().shown[1].parts[0]).toMatchObject({ kind: 'note', problem: true });
+  });
+
+  it('stops when asked, keeping the question', async () => {
+    const { stream } = scripted([(_, signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new AskFailure({}, 'stopped'))))]);
+    const { loop, store } = loopWith(stream);
+    const asking = loop.ask('Long question');
+    expect(loop.running).toBe(true);
+    loop.stop();
+    await asking;
+    expect(store.get().shown[1].parts).toEqual([{ kind: 'note', text: 'Stopped.', problem: false }]);
+    expect(store.get().api).toHaveLength(1);
+  });
+
+  it('says plainly when the account has no credit, and asks again for an answer it could not read', async () => {
+    const { stream, asked } = scripted([
+      () => { throw new AskFailure({}, 'garbled'); },
+      () => { throw new AskFailure({ status: 402, type: 'billing_error' }); },
+    ]);
+    const { loop, store } = loopWith(stream);
+    await loop.ask('Hi');
+    expect(asked).toHaveLength(2);
+    expect(store.get().shown[1].parts[0].text).toMatch(/no credit left/);
+  });
+
+  it('stops after its greatest number of rounds of tools', async () => {
+    const { stream, asked } = scripted(Array.from({ length: MAX_ROUNDS + 5 }, (_, i) => () => message([use(`t${i}`, 'read_app', {})], 'tool_use')));
+    const { loop, store } = loopWith(stream);
+    await loop.ask('Look forever');
+    expect(asked).toHaveLength(MAX_ROUNDS);
+    expect(store.get().shown[1].parts.at(-1)?.text).toMatch(/Stopped after/);
+  });
+
+  it('asks nothing while another answer runs, or for an empty question', async () => {
+    const { stream, asked } = scripted([() => new Promise(r => setTimeout(() => r(message([text('Done')])), 5))]);
+    const { loop } = loopWith(stream);
+    const first = loop.ask('One');
+    await loop.ask('Two');
+    await loop.ask('   ');
+    await first;
+    expect(asked).toHaveLength(1);
+  });
+});
+
+describe('a request to Claude', () => {
+  it('caches the system prompt and the conversation, and sends the effort, compaction and the fallback', () => {
+    const r = requestFor([{ role: 'user', content: 'Hi' }], SETTINGS);
+    expect(r).toMatchObject({
+      model: 'claude-opus-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' },
+      system: [{ type: 'text', text: 'You help.', cache_control: { type: 'ephemeral' } }],
+      context_management: { edits: [{ type: 'compact_20260112' }] }, fallbacks: 'default',
+      betas: ['compact-2026-01-12', 'server-side-fallback-2026-07-01'],
+    });
+    expect(r).not.toHaveProperty('tool_choice');
+  });
+  it('sends no fallback with Claude Haiku 5.5, which has none', () => {
+    const r = requestFor([], { ...SETTINGS, model: CLAUDE_MODELS.find(m => m.id === 'claude-haiku-5-5')! });
+    expect(r).not.toHaveProperty('fallbacks');
+    expect(r.betas).toEqual(['compact-2026-01-12']);
+  });
+});
