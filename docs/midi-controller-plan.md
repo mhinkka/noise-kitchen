@@ -1,7 +1,7 @@
 # Plan: playing the app from a MIDI controller
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be
-"simplified". Status: **phases 1 and 2 are built**, but have only been tried with made-up messages, not with a real controller.
+"simplified". Status: **phases 1 to 3 are built**, but have only been tried with made-up messages, not with a real controller.
 
 ## What the user asked for
 
@@ -16,6 +16,7 @@ The user is getting an Arturia MiniLab 3 and wants the app to work with it as sm
   The rest of the app must never ask which model it has.
 - `MidiDevice.action` turns a message into a `ControlAction` (`controlAction.ts`), which `ui/controller/controllerInput.tsx` carries out.
 - `core/controllerKnobs.ts` says which knobs of an instrument the controller moves: the user's choices (`ModuleState.ctl`), then suggestions.
+- `MidiDevice.parts` and `tips` are what `ui/controller/controllerGuide.tsx` tells the user about the device.
 - `ui/midiPorts.ts` holds the ports, `ui/midi.ts` the app's one instance and its hooks.
 
 ## What the MiniLab 3 sends
@@ -45,8 +46,8 @@ exact port names on Windows.
    mappings made with MIDI learn come first. A bar over the rack names them. The faders set the volume of four tracks, or of the track shown and
    the master volume. The main knob goes through the tracks; a click opens the list of instruments, where it turns through them and a click loads
    one. The transport pads play, stop, record, loop and tap the tempo. The app sends MIDI clock, so the arpeggiator keeps time with the song.
-3. **A quick start.** The Welcome dialog offers *Play with a MIDI keyboard*, by the device's name when access is allowed already. It opens a new
-   song in the split view: an instrument ready to be played, a drum kit if the device has pads, recording armed, and a panel that shows what each
+3. **A quick start. Built.** The Welcome dialog offers *Play with a MIDI keyboard*, by the device's name when access is allowed already. It opens a new
+   song in the split view: an instrument ready to be played, a drum kit for the pads (also for a device the app does not know, which may have some), recording armed, and a panel that shows what each
    control does. Users who do not see the Welcome dialog get a short offer the first time a device is noticed.
 4. **The controller shows what happens.** Names and values on its display, colours on its pads. Arturia does not publish these messages: they come
    from [scripts others have taken apart](https://gist.github.com/Janiczek/04a87c2534b9d1435a1d8159c742d260), may work only in DAW mode, and need the

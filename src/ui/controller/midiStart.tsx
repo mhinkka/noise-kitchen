@@ -1,0 +1,31 @@
+// The Welcome dialog's way to start with a MIDI keyboard: by its name once it is connected, or how to connect one.
+import { midiPorts, useMidiStatus, usePlayedDevice } from '../midi';
+
+/** onStart opens the quick start. Shows nothing where the browser has no MIDI. */
+export function MidiStart({ onStart }: { onStart(): void }) {
+  const { state } = useMidiStatus(), device = usePlayedDevice();
+  if (state === 'none') return null;
+  if (device) {
+    return (
+      <section className="welcome-start welcome-midi">
+        <div>
+          <h4>Play with your {device.name}</h4>
+          <p className="welcome-desc">It is connected. Opens a new song with an instrument for the keys and a drum kit for the pads, ready to record, and shows what each control does.</p>
+        </div>
+        <button className="primary" onClick={onStart}>Start playing</button>
+      </section>
+    );
+  }
+  const text = {
+    idle: 'Let the browser use it, and start with an instrument ready to play.',
+    asking: 'Your browser asks whether this page may use MIDI devices. Allow it, and the app finds your keyboard.',
+    refused: 'The browser does not let this page use MIDI. Allow it in the browser’s settings for this site, then try again.',
+    open: 'Plug it in: the app finds it by itself.',
+  }[state];
+  return (
+    <section className="welcome-start welcome-midi">
+      <div><h4>Have a MIDI keyboard?</h4><p className="welcome-desc">{text}</p></div>
+      {(state === 'idle' || state === 'refused') && <button onClick={() => void midiPorts.open(true)}>{state === 'idle' ? 'Connect' : 'Try again'}</button>}
+    </section>
+  );
+}

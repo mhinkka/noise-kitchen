@@ -9,6 +9,7 @@ import { PRESETS, type Preset } from '../presets';
 import { EXAMPLE_SONGS } from '../songs';
 import { AppIntro } from './appIntro';
 import type { Choices } from './choices';
+import { MidiStart } from './controller/midiStart';
 import { DropMenu, type TipSource } from './dropMenu';
 import { Markdown } from './markdown';
 import { OutLink } from './outLink';
@@ -44,8 +45,8 @@ function Start<T>({ title, name, color, desc, tip, choices, button, onStart }: {
   );
 }
 
-/** onSong opens a song and plays it; onInstrument opens an instrument in a new song. Both leave closing to this dialog. */
-export function WelcomeDialog({ onSong, onInstrument, onClose }: { onSong(s: Song): void; onInstrument(p: Preset): void; onClose(): void }) {
+/** onSong opens a song and plays it; onInstrument opens an instrument in a new song; onMidi opens a song to play from a MIDI keyboard. All leave closing to this dialog. */
+export function WelcomeDialog({ onSong, onInstrument, onMidi, onClose }: { onSong(s: Song): void; onInstrument(p: Preset): void; onMidi(): void; onClose(): void }) {
   const [song, setSong] = useState(() => EXAMPLE_SONGS.find(s => s.name === FIRST_SONG)!.make());
   const [inst, setInst] = useState(() => PRESETS.find(p => p.name === FIRST_INSTRUMENT)!);
   const tune = songName(song);
@@ -69,6 +70,7 @@ export function WelcomeDialog({ onSong, onInstrument, onClose }: { onSong(s: Son
           <AppIntro>
             <p className="empty">Then make songs with what you build: tracks, a timeline, a piano roll and a mixer turn it into a small music studio. There is nothing to install and no account.</p>
           </AppIntro>
+          <MidiStart onStart={() => { onMidi(); onClose(); }} />
           <div className="welcome-starts">
             <Start title="Hear a song" name={tune} color={songCategories.color(song.category)} desc={song.desc} tip={songTip(tune, song)}
               choices={songsToChoose(setSong, tune)}

@@ -1,15 +1,34 @@
 // What the app needs to know about a MIDI device, as a class that fits any of them. A device the app knows better has a
 // subclass in a file of its own, listed in index.ts: nothing about one model may be anywhere else.
-import { midiChannel, midiKind, MIDI, type MidiData } from '../midiMessage';
+import { CC, midiChannel, midiKind, MIDI, type MidiData } from '../midiMessage';
 import type { ControlAction } from './controlAction';
+
+/** A group of controls on a device, and what the app does with them, for showing to the user. */
+export interface DevicePart { name: string; does: string; has(d: MidiData): boolean }
+
+/** Whether a message is of a certain controller. */
+export const isControl = (d: MidiData, ...ccs: number[]) => midiKind(d) === MIDI.control && ccs.includes(d[1]);
 
 /** A MIDI device, through one of its ports: many show up as several. This one stands for any device the app does not know. */
 export class MidiDevice {
   /** The channel the pads play drums on. Ten is the drum channel of General MIDI, which most pads are set to. */
   protected readonly padChannel: number = 10;
+  /** Whether the app knows this model, rather than taking it as any other. */
+  readonly known: boolean = false;
   /** How many knobs and faders it has whose messages the app knows (see action). */
   readonly knobs: number = 0;
   readonly faders: number = 0;
+
+  /** Its controls, in the order to try them. */
+  readonly parts: readonly DevicePart[] = [
+    { name: 'Keys', does: 'Play the instrument you see.', has: d => !this.isPad(d) && (midiKind(d) === MIDI.noteOn || midiKind(d) === MIDI.noteOff) },
+    { name: 'Pads', does: 'If it has pads that send on channel 10, they play the drum kit in the song, whatever the keys play.', has: d => this.isPad(d) },
+    { name: 'Pitch and modulation wheels', does: 'Bend the notes, and add vibrato or what else the instrument does with it.', has: d => midiKind(d) === MIDI.bend || isControl(d, CC.modulation) },
+    { name: 'Sustain pedal', does: 'Holds the notes after you let go of the keys.', has: d => isControl(d, CC.sustain) },
+    { name: 'Knobs and sliders', does: 'Move what you teach them: right-click a knob on screen, choose MIDI learn, then turn one here.', has: d => midiKind(d) === MIDI.control && !isControl(d, CC.modulation, CC.sustain) && d[1] < CC.mode },
+  ];
+  /** What else is good to know about using it with the app. */
+  readonly tips: readonly string[] = [];
 
   /** port: the name of the port, as the browser gives it. */
   constructor(readonly port: string) {}
@@ -31,6 +50,9 @@ export class MidiDevice {
 
   /** The control on the device that sends a message, as printed on it, such as "Knob 1", if known. */
   controlName(d: MidiData): string | undefined { return this.isPad(d) && midiKind(d) !== MIDI.pressure ? 'Pad' : undefined; }
+
+  /** The part a message comes from, if it is one shown to the user. */
+  partOf(d: MidiData): DevicePart | undefined { return this.parts.find(p => p.has(d)); }
 
   /** What a control asks of the app, or undefined for a message that is not one of a control the app knows. */
   action(_d: MidiData): ControlAction | undefined { return undefined; }

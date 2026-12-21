@@ -142,7 +142,8 @@ decision 16.
 **MIDI devices:** `ui/midiPorts.ts` is the only code that talks to Web MIDI (`useMidiInput` in `ui/midi.ts` listens). It gives each message with a `MidiDevice`
 (`core/midiDevices/`). Whatever is specific to a model goes in its subclass there, such as `miniLab3.ts`, and nowhere else. The pads play the track with a KIT
 (`ui/padInput.tsx`). The other controls of a known controller are carried out in `ui/controller/`, and `core/controllerKnobs.ts` says which knobs of an instrument
-it moves. `audio/midiClock.ts` sends the tempo. See decisions 29 and 30, and [docs/midi-controller-plan.md](docs/midi-controller-plan.md) for the phases to come.
+it moves. `audio/midiClock.ts` sends the tempo. What a panel tells the user about a device's controls is in its class too (`MidiDevice.parts`), and the quick start is
+`ui/controller/quickStart.ts` with `midiStart.tsx` (Welcome) and `deviceOffer.tsx`. See decisions 29 and 30, and [docs/midi-controller-plan.md](docs/midi-controller-plan.md) for the phases to come.
 
 **Resting voices:** voices of polyphonic modules that nobody can hear are not computed (`core/voiceRest.ts`,
 `audio/voiceRest.ts`). See decision 22 before marking a module `rests`.

@@ -3,6 +3,7 @@ import { MidiDevice } from './midiDevice';
 import { MiniLab3 } from './miniLab3';
 
 export { MidiDevice };
+export type { DevicePart } from './midiDevice';
 export type { ControlAction, TransportButton } from './controlAction';
 
 /** A class of devices, which knows its own by the name of the port. */

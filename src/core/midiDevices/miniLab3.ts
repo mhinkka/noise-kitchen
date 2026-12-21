@@ -3,9 +3,9 @@
 // them, not Arturia's own: for its Arturia mode https://openaudiovisual.com/controllers/arturia-minilab3/, for its DAW mode
 // the scripts for Live (https://github.com/gluon/AbletonLive12_MIDIRemoteScripts) and Logic
 // (https://github.com/elewarr/MiniLab3.device). Arturia's MIDI Control Center can change them.
-import { MIDI, midiKind, type MidiData } from '../midiMessage';
+import { CC, MIDI, midiKind, type MidiData } from '../midiMessage';
 import type { ControlAction, TransportButton } from './controlAction';
-import { MidiDevice } from './midiDevice';
+import { isControl, MidiDevice, type DevicePart } from './midiDevice';
 
 /** The controller numbers of its knobs and faders from left to right, in its Arturia mode and in its DAW mode. */
 const KNOBS = [[74, 71, 76, 77, 93, 18, 19, 16], [86, 87, 89, 90, 110, 111, 116, 117]];
@@ -30,8 +30,24 @@ export class MiniLab3 extends MidiDevice {
   static matches(port: string) { return /mini\s*lab\s*3/i.test(port); }
 
   protected readonly padChannel = 10;
+  readonly known = true;
   readonly knobs = 8;
   readonly faders = 4;
+  readonly parts: readonly DevicePart[] = [
+    { name: 'Keys', does: 'Play the instrument you see.', has: d => !this.isPad(d) && (midiKind(d) === MIDI.noteOn || midiKind(d) === MIDI.noteOff) },
+    { name: 'Pads', does: 'Play the drum kit in the song, whatever the keys play. Bank B has more drums.', has: d => this.isPad(d) },
+    { name: 'Eight knobs', does: 'Move the knobs named in the bar over the rack. To choose others, right-click a knob on screen.', has: d => this.action(d)?.kind === 'knob' },
+    { name: 'Four faders', does: 'Set the volume of the first four tracks. In Settings they can be given to the track you see.', has: d => this.action(d)?.kind === 'fader' },
+    { name: 'Main knob', does: 'Turn it to go through the tracks. Click it for a list of instruments, turn to choose, and click to load.', has: d => isControl(d, ...TURN, ...SHIFT_TURN, ...CLICK) },
+    { name: 'Touch strips', does: 'One bends the notes. The other adds vibrato, or what else the instrument does with modulation.', has: d => midiKind(d) === MIDI.bend || isControl(d, CC.modulation) },
+    { name: 'Transport pads', does: 'In its DAW mode, some pads play, stop, record, loop and tap the tempo.', has: d => this.action(d)?.kind === 'transport' },
+    { name: 'Sustain pedal', does: 'If you plug one in, it holds the notes after you let go of the keys.', has: d => isControl(d, CC.sustain) },
+  ];
+  readonly tips = [
+    'Hold Shift and press pad 3 to change to its DAW mode, whose pads can run the song.',
+    'The song’s tempo is sent to its arpeggiator. If that does not keep time, set the MiniLab’s own Sync to USB or Auto.',
+    'If a knob or fader does nothing at first, keep turning: it takes over when it meets the knob on screen.',
+  ];
 
   get name() { return 'MiniLab 3'; }
 

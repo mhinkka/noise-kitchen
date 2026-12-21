@@ -25,6 +25,12 @@ export const useMidiStatus = () => useSyncExternalStore(midiPorts.subscribe, mid
 /** The first device played from that passes a test, such as one with knobs the app knows, or undefined. */
 export const useControllerDevice = (test: (d: MidiDevice) => boolean) => useMidiStatus().ports.find(p => p.on && test(p.device))?.device;
 
+/** The device the user plays from: one the app knows, or else the first that is on. */
+export function usePlayedDevice(): MidiDevice | undefined {
+  const on = useMidiStatus().ports.filter(p => p.on);
+  return (on.find(p => p.device.known) ?? on[0])?.device;
+}
+
 /** The inputs in a line, for a panel. */
 function statusLine({ state, ports }: MidiStatus) {
   if (state === 'none') return 'MIDI: not supported here';

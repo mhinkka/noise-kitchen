@@ -66,6 +66,10 @@ import { ArmedInput } from './ui/armedInput';
 import { PadInput } from './ui/padInput';
 import { ControllerInput } from './ui/controller/controllerInput';
 import { ControllerView } from './ui/controller/controllerView';
+import { ControllerGuide } from './ui/controller/controllerGuide';
+import { DeviceOffer } from './ui/controller/deviceOffer';
+import { quickStartSong } from './ui/controller/quickStart';
+import { usePlayedDevice } from './ui/midi';
 import { KnobBar } from './ui/controller/knobBar';
 import { useMidiClock } from './ui/useMidiClock';
 import { chooseKnob } from './core/controllerKnobs';
@@ -147,7 +151,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, [begin, setRoot]);
   const closeLib = useCallback(() => setLibOpen(false), []);
   const settings = useSettings();
-  const guideOpen = settings.showGuide;
+  const played = usePlayedDevice();
+  /** The MIDI device whose controls are explained in place of the patching guide, if any. */
+  const guided = settings.controllerGuide ? played : undefined;
+  const guideOpen = settings.showGuide && !guided;
   /** Shows or hides the guide panel; the choice is kept with the other settings. */
   const showGuide = (on: boolean) => setSettings({ showGuide: on });
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -397,11 +404,13 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flash(instrumentStore.save(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
   }, [name, root, flash]);
 
-  /** Opens a song in place of the one worked on, from its start, as one undoable step. */
+  /** Opens a song in place of the one worked on, from its start, as one undoable step. Returns it as it was opened, with ids of its own. */
   const loadSong = useCallback((s: Song) => {
     engine.transport.stop(); // which also ends a recording
     engine.transport.seek(0);
-    changeSong(() => freshSong(s));
+    const opened = freshSong(s);
+    changeSong(() => opened);
+    return opened;
   }, [engine, changeSong]);
   const midi = useMidiImport(flash, closeDialog);
   const songActions: SongActions = {
@@ -420,6 +429,15 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     showView('instrument');
     soundOn();
     flash(`Opened “${n}” in a new song. Undo brings back the song you had.`);
+  };
+  /** Opens a song to play from a MIDI keyboard: its first track armed, and beside it what the controls do. */
+  const midiStart = () => {
+    const [keys] = loadSong(quickStartSong()).tracks;
+    recording.arm(keys.id);
+    showView('split');
+    setSettings({ controllerGuide: true });
+    soundOn();
+    flash('Ready to play. The red button records you. Undo brings back the song you had.');
   };
   /** Saves the song under its name, or opens Song properties to name it. */
   const saveSong = useCallback(() => {
@@ -1085,7 +1103,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           </button>
         </div>
       </header>
-      <div className={'main' + (guideOpen ? '' : ' noguide')}>
+      <div className={'main' + (guideOpen || guided ? '' : ' noguide')}>
         <SplitView view={settings.view} at={settings.splitAt}
           tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} />}
           instrument={(
@@ -1125,6 +1143,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <PadInput engine={engine} song={song} shown={track.id} />
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} onKnob={midiMove} flash={flash} />
+        {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
         {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
@@ -1157,7 +1176,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onAdd={(add, n) => { changeSong(add); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
-      {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onClose={closeWelcome} />}
+      {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onClose={closeWelcome} />}
+      <DeviceOffer covered={welcomeOpen} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>

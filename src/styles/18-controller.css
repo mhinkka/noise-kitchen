@@ -18,3 +18,15 @@
 .cbrowse .pm-bar{align-self:center;height:16px;min-height:0;margin:0}
 .kedit select{flex:1;min-width:0;padding:6px 8px;border:1px solid #3a3b40;border-radius:6px;background:#141518;color:#fff;font:inherit}
 .kedit-row label{display:flex;flex:1;align-items:center;gap:8px;white-space:nowrap}
+/* The quick start: its offer (deviceOffer.tsx), its place in the Welcome dialog (midiStart.tsx) and the panel of controls (controllerGuide.tsx) */
+.cdev-offer{position:fixed;z-index:45;right:16px;bottom:16px;width:min(360px,calc(100% - 32px));padding:14px 16px;border:1px solid #f2b134;border-radius:12px;background:#1c1d20;box-shadow:0 12px 40px #000c;font-size:14.5px;line-height:1.45}
+.cdev-offer>b{font:700 20px/1.1 var(--cond)}
+.cdev-offer>p{margin:6px 0 12px;color:#b7b7be}
+.cdev-offer>div{display:flex;flex-wrap:wrap;gap:8px}
+.cdev-offer>div button{min-height:40px;padding:6px 14px;border:1px solid #3a3b40;border-radius:6px;background:#2a2b2f;cursor:pointer}
+.cdev-offer>div .primary{border-color:#f2b134;background:#f2b134;color:#1a1408;font-weight:600}
+.cdev-offer>.close{float:right;width:32px;height:32px;margin:-6px -8px 0 0;padding:0;border:0;background:none;color:#9a9aa2;font-size:22px;line-height:1;cursor:pointer}
+.welcome-start.welcome-midi{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:12px}
+.welcome-midi>div{flex:1 1 260px}
+.welcome-midi .welcome-desc{margin:4px 0 0}
+.guide ol li.cdev-now{border-color:#f2b134;background:#3a3016}

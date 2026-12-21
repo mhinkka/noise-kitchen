@@ -34,6 +34,7 @@ Noise Kitchen is also a small music studio (a DAW, or digital audio workstation)
 - **Polyphonic cables:** one thick cable carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 - **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen. It takes over once it has reached the position of the knob, so the sound does not jump.
 - **Keys and pads at once:** the pads of a MIDI controller play the track with the drum kit while its keys play the track you see. The sustain pedal and the pitch and modulation wheels work on every track. *Settings* lists the MIDI devices, lets you choose which ones to play from, and shows what they send.
+- **Quick start with a MIDI keyboard:** the Welcome dialog, or a short offer the first time a device is noticed, opens a new song with an instrument for the keys and a drum kit for the pads, ready to record. A panel beside the rack says what each control does, and ticks it when the app hears it. Settings shows the panel again.
 - **Arturia MiniLab 3:** plug it in and it works. Its eight knobs move the knobs that matter most in the instrument you see, named in a bar over the rack, and you can choose others: right-click a knob on screen. The faders set the volume of the tracks. The main knob goes through the tracks; click it for a list of instruments, turn, and click to load one. In its DAW mode the pads also play, stop, record, loop and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it.
 - **Module presets:** save a module's settings under a name from its menu (*Presets…*), and load them into any module of the same type, in any rack. A SAMPLER preset keeps its sample, and a SCRIPT preset its code and name. Presets are kept in this browser.
 - **Exact values:** type a value into any knob (440, 1.2 kHz, 250 ms), and Initialize or Randomize a module's knobs from its menu.
@@ -129,6 +130,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
 | Choose what a MiniLab 3 knob moves | Right-click the knob on screen, then pick *Knob 1* to *8* | Hold the knob on screen, then pick *Knob 1* to *8* |
+| See what the controls of a MIDI device do | Settings (cog) → *Show what each control does* | Settings (cog) → *Show what each control does* |
 | Choose MIDI devices, or see what one sends | Settings (cog) → *MIDI devices* | Settings (cog) → *MIDI devices* |
 | Initialize or randomize a module | Module menu | Module menu |
 | Bypass modules | Ctrl+E for the selection, or the module menu | Module menu |

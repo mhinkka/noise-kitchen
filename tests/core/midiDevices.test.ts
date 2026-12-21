@@ -26,6 +26,14 @@ describe('midi devices', () => {
     expect([cc(118, 127), cc(118, 0), cc(107, 127), cc(107, 0)]).toEqual([{ kind: 'choose' }, { kind: 'none' }, { kind: 'transport', button: 'play' }, { kind: 'none' }]);
     expect([cc(1, 5), cc(64, 127), d.action([0x90, 74, 5]), deviceFor('Other').action([0xb0, 74, 5])]).toEqual([undefined, undefined, undefined, undefined]);
   });
+  it('explains the part each message comes from', () => {
+    const part = (port: string) => (...m: number[]) => deviceFor(port).partOf(m)?.name;
+    const mini = part('Minilab3 MIDI'), other = part('Other');
+    expect([mini(0x90, 60, 9), mini(0x99, 36, 9), mini(0xb0, 74, 9), mini(0xb0, 82, 9), mini(0xb0, 118, 127), mini(0xb0, 118, 0), mini(0xb0, 1, 9), mini(0xb0, 107, 127), mini(0xb0, 64, 127), mini(0xb0, 27, 127)])
+      .toEqual(['Keys', 'Pads', 'Eight knobs', 'Four faders', 'Main knob', 'Main knob', 'Touch strips', 'Transport pads', 'Sustain pedal', undefined]);
+    expect([other(0x90, 60, 9), other(0x99, 36, 9), other(0xe0, 0, 9), other(0xb0, 64, 9), other(0xb0, 74, 9), other(0xb0, 123, 0)])
+      .toEqual(['Keys', 'Pads', 'Pitch and modulation wheels', 'Sustain pedal', 'Knobs and sliders', undefined]);
+  });
   it('tells pads from keys by the channel, and leaves controls alone', () => {
     for (const d of [deviceFor('Minilab3 MIDI'), deviceFor('Other')])
       expect([[0x99, 36, 9], [0x89, 36, 0], [0xa9, 36, 9], [0x90, 36, 9], [0xb9, 74, 9]].map(m => d.isPad(m))).toEqual([true, true, true, false, false]);
