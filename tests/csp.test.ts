@@ -32,7 +32,7 @@ describe('the Content Security Policy', () => {
   });
 
   it('lets MIDI links and the Claude API be fetched over https only', () => {
-    expect(policyFor([])).toContain('connect-src https: blob: data:');
+    expect(policyFor([])).toContain('connect-src https://api.anthropic.com blob: data:');
     expect(policyFor([])).not.toMatch(/connect-src[^;]*http:/);
   });
 

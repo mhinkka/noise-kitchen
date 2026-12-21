@@ -3,23 +3,60 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { costText } from '../../core/ai/cost';
 import type { ShownEntry, ShownPart } from '../../core/ai/conversation';
+import type { Change } from '../../core/ai/operations';
 import { Markdown } from '../markdown';
 import type { AssistantLoop } from './assistantLoop';
 import { conversation } from './conversationStore';
 
-/** One piece of an answer. */
-function Part({ p }: { p: ShownPart }) {
+/** Shows in the app what a change names (a track, a module or a clip). */
+export type ShowChange = (c: Change) => void;
+
+/** A piece of an answer other than a change. */
+type Plain = Exclude<ShownPart, { kind: 'change' }>;
+
+/** One piece of an answer, other than a change. */
+function Part({ p }: { p: Plain }) {
   if (p.kind === 'text') return <Markdown text={p.text} className="ai-text" />;
   if (p.kind === 'tool') return <span className="ai-tool">{p.text}</span>;
   return <p className={'ai-note' + (p.problem ? ' problem' : '')}>{p.text}</p>;
 }
 
+/** The changes Claude made in a row, as a list whose lines show what they name. */
+function Changes({ list, onShow }: { list: Change[]; onShow: ShowChange }) {
+  return (
+    <div className="ai-changes">
+      <b>Changes</b>
+      <ul>
+        {list.map((c, i) => (
+          <li key={i}>
+            {c.track || c.clip
+              ? <button type="button" onClick={() => onShow(c)} data-tip="Show it">{c.text}</button>
+              : <span>{c.text}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** An answer's parts, with each run of changes gathered into one list. */
+function partsOf(parts: readonly ShownPart[]): (Plain | { kind: 'changes'; list: Change[] })[] {
+  const out: (Plain | { kind: 'changes'; list: Change[] })[] = [];
+  for (const p of parts) {
+    if (p.kind !== 'change') { out.push(p); continue; }
+    const { kind: _k, ...c } = p, last = out[out.length - 1];
+    if (last?.kind === 'changes') last.list.push(c);
+    else out.push({ kind: 'changes', list: [c] });
+  }
+  return out;
+}
+
 /** A question or an answer. live: the answer still coming. */
-function Entry({ e, live }: { e: ShownEntry; live?: boolean }) {
+function Entry({ e, live, onShow }: { e: ShownEntry; live?: boolean; onShow: ShowChange }) {
   if (e.role === 'user') return <div className="ai-q">{e.parts.map(p => p.text).join('\n')}</div>;
   return (
     <div className="ai-a">
-      {e.parts.map((p, i) => <Part key={i} p={p} />)}
+      {partsOf(e.parts).map((p, i) => (p.kind === 'changes' ? <Changes key={i} list={p.list} onShow={onShow} /> : <Part key={i} p={p} />))}
       {live && <span className="ai-busy">{e.parts.length ? '…' : 'Thinking…'}</span>}
       {!live && e.cost !== undefined && e.cost > 0 && <span className="ai-cost">{costText(e.cost)}</span>}
     </div>
@@ -40,7 +77,7 @@ export function ClearConversation({ disabled }: { disabled?: boolean }) {
 }
 
 /** The panel. onClose hides it; the conversation stays. */
-export function AssistantPanel({ loop, onClose }: { loop: AssistantLoop; onClose(): void }) {
+export function AssistantPanel({ loop, onShow, onClose }: { loop: AssistantLoop; onShow: ShowChange; onClose(): void }) {
   const chat = useSyncExternalStore(conversation.subscribe, () => conversation.get());
   const live = useSyncExternalStore(loop.subscribe, () => loop.live);
   const running = live !== null;
@@ -55,24 +92,25 @@ export function AssistantPanel({ loop, onClose }: { loop: AssistantLoop; onClose
   const send = () => { if (!text.trim() || running) return; void loop.ask(text); setText(''); };
 
   return (
-    <aside className="ai-panel" aria-label="Claude assistant">
+    <aside className="ai-panel" aria-label="Assistant">
       <header className="ai-head">
-        <b>Claude</b>
-        {chat.cost > 0 && <span className="ai-total" data-tip="The estimated cost of the whole conversation, from the tokens Claude reported.">{costText(chat.cost)}</span>}
+        <b>Assistant</b>
+        {chat.cost > 0 && <span className="ai-total" data-tip="The estimated cost of the whole conversation, from the tokens the assistant reported.">{costText(chat.cost)}</span>}
         <span className="ai-gap" />
         <ClearConversation disabled={running || !chat.shown.length} />
         <button className="ai-x" aria-label="Close the assistant" data-tip="Close (Ctrl+I). The conversation is kept." onClick={onClose}>×</button>
       </header>
       <div className="ai-list" ref={list}>
         {!chat.shown.length && !live && (
-          <p className="ai-hello">Ask how to do something, what a module does, or why something sounds as it does. Claude sees what you see in the app,
-            can read your song and instruments, and can show you where things are and play the song, but cannot change your music yet.</p>
+          <p className="ai-hello">Ask how to do something, what a module does, or why something sounds as it does. It sees what you see in the app,
+            can read and change your song and its instruments, show you where things are, and play the song. Everything it changes in one answer is one
+            step that Undo takes back.</p>
         )}
-        {chat.shown.map((e, i) => <Entry key={i} e={e} />)}
-        {live && <Entry e={live} live />}
+        {chat.shown.map((e, i) => <Entry key={i} e={e} onShow={onShow} />)}
+        {live && <Entry e={live} live onShow={onShow} />}
       </div>
       <form className="ai-ask" onSubmit={e => { e.preventDefault(); send(); }}>
-        <textarea ref={field} value={text} rows={3} placeholder="Ask Claude… (Enter sends, Shift+Enter starts a new line)" aria-label="Ask Claude"
+        <textarea ref={field} value={text} rows={3} placeholder="Ask the assistant… (Enter sends, Shift+Enter starts a new line)" aria-label="Ask the assistant"
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         {running

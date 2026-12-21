@@ -22,11 +22,17 @@ const beats = (n: number) => Math.round(n * 1000) / 1000;
 /** A module's name as the rack shows it: a sub-patch by its own name. */
 export const moduleLabel = (m: ModuleState) => (m.sub ? m.sub.name || 'Sub-patch' : defOf(m).name);
 
-/** A knob's value as its panel shows it. */
+/**
+ * A knob's value as its panel shows it, followed by the number it is set to in brackets where the two differ ("1.20 kHz [1200]"): the
+ * number is what edit_instrument's setKnob takes.
+ */
 function knobText(m: ModuleState, id: string, v: number) {
-  const p = defOf(m).params.find(x => x.id === id);
-  try { if (p?.fmt) return p.fmt(v); } catch { /* a format that fails shows the number */ }
-  return String(Math.round(v * 1000) / 1000);
+  const p = defOf(m).params.find(x => x.id === id), raw = String(Math.round(v * 1000) / 1000);
+  try {
+    const shown = p?.fmt?.(v);
+    if (shown !== undefined && shown !== raw) return `${shown} [${raw}]`;
+  } catch { /* a format that fails shows the number */ }
+  return raw;
 }
 
 /** One module: its id, type and name, and its knobs by label with their values as shown. */
@@ -62,9 +68,8 @@ export function describeInstrument(p: Patch, openSubPatches = false): Record<str
   return { name: instrumentName(p), category: p.category, description: p.desc, ...describePatch(p, openSubPatches) };
 }
 
-/** A note as "E4 at 1.3, 0.5 beats, velocity 80%". */
-const noteText = (n: Note, s: Song, clip: Clip) =>
-  `${noteName(n.pitch - 60)} at ${barBeat(clip.start + n.start, s.beatsPerBar)}, ${beats(n.length)} beats, velocity ${pct(n.vel)}`;
+/** A note as "E4 at 0.5 for 0.5, velocity 80%": its place and length in beats from the clip's start, as edit_song takes them. */
+const noteText = (n: Note) => `${noteName(n.pitch - 60).replace('♯', '#')} at ${beats(n.start)} for ${beats(n.length)}, velocity ${pct(n.vel)}`;
 
 /** A clip in one line, or with all its notes. */
 export function describeClip(c: Clip, s: Song, withNotes = false): Record<string, unknown> {
@@ -77,7 +82,8 @@ export function describeClip(c: Clip, s: Song, withNotes = false): Record<string
   if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
   if (withNotes && c.kind !== 'audio') {
     const sorted = [...c.notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
-    out.noteList = sorted.slice(0, NOTES_LISTED).map(n => noteText(n, s, c));
+    out.noteFormat = `pitch at beat for length, velocity: in beats from the clip’s start, ${s.beatsPerBar} beats to a bar`;
+    out.noteList = sorted.slice(0, NOTES_LISTED).map(noteText);
     if (sorted.length > NOTES_LISTED) out.notesLeftOut = sorted.length - NOTES_LISTED;
   }
   return out;

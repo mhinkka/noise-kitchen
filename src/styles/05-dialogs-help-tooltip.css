@@ -91,6 +91,12 @@
 .ai-key-row input{flex:1;min-width:200px;font:14px var(--mono,monospace)}
 .ai-key-row .empty{flex:1;margin:0}
 .ai-key-problem{margin:8px 0 0;color:#ff8a7a;font-size:14px}
+.ai-policy{margin:8px 0;padding:8px 12px;border-radius:6px;border:1px solid #8a6a2a;background:#2a2314;color:#e8dcc0;font-size:13px;line-height:1.45}
+.ai-policy b{display:block;color:#ffd27a;font-size:14px}
+.ai-policy p{margin:6px 0 0}
+.ai-policy ul{margin:4px 0 0;padding-left:18px}
+.ai-policy-fold{margin-top:8px;font-size:13px}
+.ai-policy-fold summary{cursor:pointer;color:#ffd27a}
 /* Settings' General tab: a button with a line beside it */
 .set-btn-row{display:flex;align-items:center;gap:12px;margin:0 0 10px}
 .set-btn-row .empty{flex:1;margin:0}

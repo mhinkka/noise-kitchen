@@ -1,0 +1,75 @@
+// The assistant's tools that change the song and its instruments: edit_song and edit_instrument (Command pattern). Each takes a list of
+// operations (core/ai/operations.ts), so that one call makes a whole change and the tool list stays short and cached. Operations are
+// described in the tool's text rather than as a schema for each, as the inputs are checked in code (decision 49).
+import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import type { Song } from '../song';
+import { editInstrument, editSong, type EditResult, type EditWorld } from './operations';
+import { ToolInputError } from './toolInput';
+
+/** The two tools, in a fixed order. */
+export const EDIT_TOOLS: BetaTool[] = [
+  {
+    name: 'edit_song', eager_input_streaming: true,
+    description: `Changes the song: its tracks, mix, tempo and clips with their notes. The operations are done in order, and all of them or, if any is wrong, none. Everything you change while answering one message is one step that the user's Undo takes back. Returns what was done and the ids of what was made. Places are bars counted from 1 (decimals for a part of a bar); notes are placed in beats from their clip's start.
+Operations, each an object with "op":
+- addTrack {instrument?: an example or saved instrument's name, or "empty"; name?}
+- removeTrack {track}, renameTrack {track, name}, moveTrack {track, position: from 1}, duplicateTrack {track}, colorTrack {track, color: "#rrggbb"}
+- setInstrument {track, instrument}: replaces the track's instrument with a copy of an example or saved one
+- mix {track, volume?: percent 0 to 200, pan?: -100 (left) to 100, mute?, solo?, off?: switched off, not computed}
+- send {track, to: an effect track (one whose instrument holds RETURN), amount: percent 0 to 100}
+- tempo {bpm}, masterVolume {volume: percent 0 to 200}, songInfo {name?, description?: Markdown, category?}
+- addClip {track, bar, bars?: length in bars (1 if left out), notes?}
+- removeClip {clip}, moveClip {clip, bar?, bars?: new length, track?: another track}
+- setNotes {clip, notes}: replaces all its notes; addNotes {clip, notes}
+A note is {pitch: "C4", "F#3", "Bb2" or 0 to 127 (C4 is 60), beat: from the clip's start, length: in beats, velocity?: percent 1 to 100, 80 if left out}. Tracks are named by id or name, clips by id (read_song gives them).`,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['operations'],
+      properties: { operations: { type: 'array', items: { type: 'object' }, description: 'The operations, in order.' } },
+    },
+  },
+  {
+    name: 'edit_instrument', eager_input_streaming: true,
+    description: `Changes one track's instrument: its modules, knobs and cables, at the rack's level or inside a sub-patch. The operations are done in order, and all or none. Undo takes back everything changed in one answer, as one step. Read the instrument first (read_instrument), and the module's documentation (read_docs) for what its knobs and jacks do.
+Operations, each an object with "op":
+- addModule {type: a module type or name, id?: an id of your own (letters, digits, - and _) so that later operations can name it, knobs?: {knob: value}}
+- removeModule {module}: with its cables
+- setKnob {module, knob: its label or id, value: the number in brackets in read_instrument, in the knob's own range}
+- bypass {module, on?: true to bypass (the default), false to bring it back}
+- connect {from: "module.output", to: "module.input"}: jacks by id or label, such as "vco1.saw" to "vcf1.in"; an input can take several cables
+- disconnect {from?, to?}: removes the cables between them, or all on the one given
+- makeSubPatch {modules: ids, name, id?}: puts modules into a new sub-patch
+- instrumentInfo {name?, description?: Markdown, category?}: the instrument's own, at any level
+Modules are named by id.`,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['operations'],
+      properties: {
+        track: { type: 'string', description: 'The track (id or name) whose instrument to change; the one on the rack if left out.' },
+        subPatch: { type: 'array', items: { type: 'string' }, description: 'To change inside a sub-patch: the ids of the sub-patch modules from the rack inwards.' },
+        operations: { type: 'array', items: { type: 'object' }, description: 'The operations, in order.' },
+      },
+    },
+  },
+];
+
+/** Whether a tool is one of these. */
+export const isEditTool = (name: string) => EDIT_TOOLS.some(t => t.name === name);
+
+/** Runs edit_song or edit_instrument on a song; shownTrack: the track on the rack. Throws a ToolInputError for an input that is wrong. */
+export function runEdit(name: string, input: unknown, song: Song, shownTrack: string, w: EditWorld): EditResult {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ToolInputError('The input must be an object.');
+  const i = input as Record<string, unknown>;
+  const allowed = name === 'edit_song' ? ['operations'] : ['operations', 'track', 'subPatch'];
+  const extra = Object.keys(i).filter(k => !allowed.includes(k) && i[k] !== null && i[k] !== undefined);
+  if (extra.length) throw new ToolInputError(`${name} takes no ${extra.map(k => `“${k}”`).join(', ')}.`);
+  if (name === 'edit_song') return editSong(song, i.operations, w);
+  if (i.track !== undefined && i.track !== null && typeof i.track !== 'string') throw new ToolInputError('“track” must be a string.');
+  const path = i.subPatch ?? [];
+  if (!Array.isArray(path) || !path.every(x => typeof x === 'string')) throw new ToolInputError('“subPatch” must be a list of module ids.');
+  return editInstrument(song, (i.track as string | undefined) ?? shownTrack, path, i.operations, w);
+}
+
+/** The label of one undo step for all an answer changed: its first change, and how many more. */
+export function answerLabel(changes: readonly { text: string }[]): string {
+  if (!changes.length) return 'Assistant’s changes';
+  return `Assistant: ${changes[0].text}${changes.length > 1 ? ` and ${changes.length - 1} more` : ''}`;
+}

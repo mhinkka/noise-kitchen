@@ -618,6 +618,9 @@ for `localStorage`. Through the strip a recording has volume, pan, lanes and sen
 
 ## 43. A link may name a MIDI file, which is fetched with limits and only ever read as MIDI
 
+*Withdrawn.* MIDI links were taken out again: most sites that keep MIDI files do not let other sites read them (CORS), so few links
+worked, and without them the page's `connect-src` can name Anthropic's API alone (decision 46). What follows is kept as the record.
+
 *Context.* `?midi=<address>` opens a MIDI file from elsewhere on the web as a new song and plays it, for quick links to play any file.
 Anyone can make such a link, so the person who opens it must not be exposed to more than by opening the file themselves.
 
@@ -673,9 +676,9 @@ policy, so an injected script could load more code from anywhere or run text as 
 `<meta http-equiv="Content-Security-Policy">` right after the charset of `dist/index.html` (GitHub Pages cannot send headers). Scripts run only
 when they are the page's own inline script, allowed by its SHA-256 hash, or a `blob:` (the audio worklets made from text); there is no
 `'unsafe-eval'`, as user scripts run in the audio worklet and `syntaxError` in `core/scriptCode.ts` leaves its check to the worklet when the page
-forbids compiling. Styles may be inline (React's `style` attributes) and from Google Fonts, fonts only from Google Fonts. `connect-src` is any
-`https:`, with `blob:` and `data:`, because MIDI links fetch from any site (decision 43); so the policy does not stop a stolen key from being
-sent out, but makes it much harder to get a script in. Only the build has it: the dev server's hot reload needs what it refuses. A link with
+forbids compiling. Styles may be inline (React's `style` attributes) and from Google Fonts, fonts only from Google Fonts. `connect-src` was any
+`https:` while MIDI links fetched from any site (decision 43); since they were taken out it is only `https://api.anthropic.com`, with `blob:`
+and `data:`, so the page cannot send anything, a key included, to another site. Only the build has it: the dev server's hot reload needs what it refuses. A link with
 `?midi=http://…` on the plain-`http` local preview is now refused; on the secure page it is upgraded to `https`, as before.
 
 *Consequences.* A new kind of thing the page loads (a worker from a file, a picture from a site, a font from elsewhere) must be added to
@@ -753,3 +756,25 @@ label. Playing shares `playSong` with the Play button. Recording is not offered:
 *Consequences.* A new view, dialog or setting the user can change needs a place in `uiTools.ts` and `AppControl`. Sound still starts only after
 the user's click or key, which the system prompt tells Claude to ask for when the state says the sound is waiting.
 
+
+## 51. One answer's changes are one undo step, made in a transaction the user cannot edit into
+
+*Context.* Phase 4 of docs/ai-plan.md: the assistant changes songs and instruments. The user asked for one undoable step per action of the
+assistant, with a label (plan decision 5), and an answer may make many tool calls, each with several operations.
+
+*Decision.* The undo history has transactions (`UndoStack.openTransaction`, `commit`, `cancel` in `core/undoStack.ts`, a Composite of what
+happens while it is open): changes made while one is open fold into a single step, deeds done outside the song (deletions) are gathered into it,
+and Undo and Redo are refused until it ends. The transaction opens **lazily**, at the answer's first edit (`SongEditor` in
+`ui/ai/songEditor.ts`), so a question that only reads never holds the song; it is committed when the answer ends in any way (done, Stop, an
+error, the round limit), through the loop's `ended` hook, with the label `Assistant: <first change> and N more`. The two tools, `edit_song`
+and `edit_instrument` (`core/ai/editTools.ts`), take a list of operations (`core/ai/operations.ts`), pure functions over the app's own rules
+(`addTrack`, `mixTrack`, `putClip`, `makeSub`, `setBypass`…) that check every field, refuse fields they do not know, and end in
+`sanitizeSong`; a call with one wrong operation changes nothing, and its error lists what is there (tracks, modules, knobs with their ranges,
+jacks). Knobs take their raw values, which read_instrument now shows in brackets; notes are placed in beats from the clip's start. Every change
+says what it names (track, module with its sub-patch path, clip), so the panel lists them under the answer as **Changes**, whose lines show it.
+While the transaction is open, a veil (`ui/ai/assistantVeil.tsx`) covers the page but the panel, and holds back keys outside it: an edit by hand
+would otherwise fold into the assistant's step, and Undo would take both back.
+
+*Consequences.* A new kind of change the assistant should make is an operation in `operations.ts` with a line in the tool's description. What
+cannot be undone (deleting what is saved, recording) is not an operation: it waits for the approvals of phase 5. Whatever opens a transaction
+must be sure to commit it, or the song stays locked.

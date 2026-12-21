@@ -21,8 +21,8 @@ export function AssistantButton() {
   if (!on) return null;
   return (
     <button className={'ai-btn' + (assistantOpen ? ' on' : '')} aria-pressed={assistantOpen} onClick={() => toggle(assistantOpen)}
-      data-tip="Ask Claude how to do something, or what a module does. Claude sees what you see in the app. (Ctrl+I)" data-tip-title="Claude assistant">
-      Claude
+      data-tip="Ask the assistant how to do something, or what a module does. It sees what you see in the app. (Ctrl+I)" data-tip-title="Assistant">
+      Assistant
     </button>
   );
 }

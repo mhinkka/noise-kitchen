@@ -1,6 +1,6 @@
 # Plan: a Claude assistant in the app
 
-Phases 0 to 3 are built (decisions 46 to 50 in docs/decisions.md): the key, the model and the effort are given in Settings, and the assistant is a chat that reads the app, explains, changes what the user sees and plays the song, but does not change the music yet. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
+Phases 0 to 4 are built (decisions 46 to 51 in docs/decisions.md): the key, the model and the effort are given in Settings, and the assistant is a chat that reads the app, explains, changes what the user sees, plays the song, and changes songs and instruments, each answer one undo step. In the app it is called the **Assistant**. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
 
 ## What the user asked for
 
@@ -190,10 +190,8 @@ What the app needs today, found in the code:
 | `worker-src` | `blob:` | Worklets, where a browser asks this instead of `script-src`. |
 | `object-src`, `base-uri`, `form-action` | `'none'` | Never used; closes old ways in. |
 
-- `connect-src` cannot be narrowed to Anthropic alone while MIDI links open any `https` file. So the policy does not stop a stolen key
-  from being sent out; what it does is make injecting a script in the first place much harder (no foreign scripts, no `eval`, no inline
-  scripts but the app's own), which is where the protection of the key lies. If MIDI links are later limited to a list of sites, `connect-src`
-  can be narrowed with them.
+- `connect-src` names Anthropic's API alone, since MIDI links were taken out (decision 43), so the page cannot send a key to another site;
+  and injecting a script in the first place is much harder (no foreign scripts, no `eval`, no inline scripts but the app's own).
 - The policy is added only to the build; the dev server keeps working without it (its hot reload needs inline scripts and `ws:`).
 - A test reads `dist/index.html` and checks that the policy is there and that the hash matches the inline script, so a change to the build
   cannot break the page silently. Each browser check of the built app (port 4174) is also a check that nothing it loads is blocked: the

@@ -17,6 +17,7 @@ import { UndoButtons, useToldUndo } from './ui/undoButtons';
 import { useAiKey } from './ui/ai/aiKey';
 import { AssistantButton } from './ui/ai/assistantButton';
 import { AssistantPanel } from './ui/ai/assistantPanel';
+import { AssistantVeil } from './ui/ai/assistantVeil';
 import { openDialogTitle, useAssistant } from './ui/ai/useAssistant';
 import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
@@ -72,9 +73,6 @@ import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
 import { showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
-import { useMidiLink } from './ui/midiLinkOpen';
-import { songOfParts } from './core/midiImport';
-import { MidiInstruments } from './ui/midiImport/instruments';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
@@ -463,6 +461,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     goTo: path => { view.go(path); setSelected([]); },
     openRoll: id => { setOpenClip(id); const placed = id ? placedClips(song, [id])[0] : undefined; if (placed) showTrack(placed.trackId); },
     changeSong: (fn, label) => history.change(fn, label),
+    openTransaction: history.openTransaction, commit: history.commit,
     openDialog: (d, module) => {
       if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setPresetFor(null); setSubEdit(null); if (welcomeOpen) closeWelcome(); }
       else if (d === 'settings') setSettingsOpen(true);
@@ -483,14 +482,6 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const soundOn = () => { engine.setOn(true); setSettings({ paused: false }); };
   /** Opens a song from the Welcome dialog and plays it. */
   const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(); playWhenReady(); };
-  // A link with ?midi= opens that file as a new song, with the instruments the MIDI dialog would first choose, and plays it
-  useMidiLink(r => {
-    if ('error' in r) { flash(r.error); return; }
-    const played = new MidiInstruments().defaults(r.file.parts);
-    if (!played.length) { flash('No instrument here can play that MIDI file.'); return; }
-    welcomeSong(songOfParts(r.file, r.name, played, getSettings().trackPalette));
-    if (engine.ctx.state !== 'running') flash(`Opened “${r.name}”. Click anywhere or press a key to hear it: the browser waits for that before it plays sound.`);
-  }, name => flash(`Fetching the MIDI file “${name}”…`));
   /** Opens an instrument from there, alone in a new song. */
   const welcomeInstrument = ({ patch: p, name: n, ...info }: Preset) => {
     loadSong(songFromPatch(asChosen(freshIds(p), n, info), getSettings().trackPalette));
@@ -1217,7 +1208,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
-        {aiShown && <AssistantPanel loop={assistant} onClose={() => setSettings({ assistantOpen: false })} />}
+        {aiShown && <AssistantPanel loop={assistant.loop} onShow={assistant.show} onClose={() => setSettings({ assistantOpen: false })} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}
@@ -1250,6 +1241,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onAdd={(add, n) => { changeSong(add, `Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”`); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
+      <AssistantVeil on={history.transacting} onStop={() => assistant.loop.stop()} />
       {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => songActions.onMidi()} onClose={closeWelcome} />}
       <DeviceOffer covered={welcomeOpen} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />

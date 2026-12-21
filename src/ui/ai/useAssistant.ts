@@ -1,6 +1,6 @@
 // Joins the assistant to the app: builds the description of the UI from the app's state (snapshot), gives the tools the app to read, and
 // makes the one AssistantLoop the panel uses. App.tsx passes what it has; nothing here changes the app. See decision 11 of docs/ai-plan.md.
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { offeredModels, usableModel } from '../../core/ai/models';
 import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
@@ -15,8 +15,11 @@ import { midiPorts } from '../midi';
 import { getSettings } from '../settings';
 import type { History } from '../useHistory';
 import { aiKey } from './aiKey';
+import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
+import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
-import { assistantPrompt, moduleTypeOf, readDocs, readSaved } from './appReader';
+import { assistantPrompt, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
+import { SongEditor } from './songEditor';
 import { AssistantLoop, type Streamer } from './assistantLoop';
 import { conversation } from './conversationStore';
 
@@ -112,6 +115,12 @@ class AppBridge {
     return this.#view;
   }
 
+  /** What App gives to change it, as of the latest render. */
+  get actions(): AppActions {
+    if (!this.#actions) throw new Error('The assistant was asked before the app was shown.');
+    return this.#actions;
+  }
+
   /** The state of the UI now. */
   ui = () => snapshot(this.view, this.#messages);
 
@@ -128,33 +137,54 @@ class AppBridge {
   /** What changes the UI. */
   readonly control = new AppControl({
     world: () => ({ song: this.view.song, shownTrack: this.view.trackId, path: this.view.here, moduleType: moduleTypeOf }),
-    actions: () => {
-      if (!this.#actions) throw new Error('The assistant was asked before the app was shown.');
-      return this.#actions;
-    },
+    actions: () => this.actions,
     describe: () => describeUi(this.ui()),
     rendered: this.rendered,
   });
 
   /** Runs any of the assistant's tools. */
-  runTool = (name: string, input: unknown) => (AppControl.owns(name) ? this.control.run(name, input) : runReadTool(this.reader, name, input));
+  /** What changes the song. */
+  readonly editor = new SongEditor({
+    song: () => this.view.song,
+    shownTrack: () => this.view.trackId,
+    world: () => ({ instrument: instrumentNamed, moduleType: moduleTypeOf, trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
+    setSong: (s, label) => this.actions.changeSong(() => s, label),
+    openTransaction: () => this.actions.openTransaction(),
+    commit: label => this.actions.commit(label),
+    rendered: this.rendered,
+  });
+
+  /** Runs any of the assistant's tools. */
+  runTool = (name: string, input: unknown) =>
+    (AppControl.owns(name) ? this.control.run(name, input) : isEditTool(name) ? this.editor.run(name, input) : runReadTool(this.reader, name, input));
+
+  /** Shows in the app what a change names: its clip in the piano roll, or its module on the rack, or its track. A change undone since shows nothing. */
+  show = (c: Change) => {
+    const input = c.clip && this.view.song.tracks.some(t => t.clips.some(x => x.id === c.clip)) ? { pianoRoll: c.clip }
+      : c.module ? { track: c.track, subPatch: c.path ?? [], showModule: c.module } : { track: c.track, view: getSettings().view === 'instrument' ? 'split' : undefined };
+    void this.control.run('set_ui', input);
+  };
 }
 
 /** Every tool, in a fixed order so that the start of each request stays cached. */
-const TOOLS = [...READ_TOOLS, ...UI_TOOLS];
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS];
+
+/** The assistant: its loop, and what shows a change it made. */
+export interface Assistant { loop: AssistantLoop; show(c: Change): void }
 
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
-export function useAssistant(app: AppView, actions: AppActions): AssistantLoop {
+export function useAssistant(app: AppView, actions: AppActions): Assistant {
   const [bridge] = useState(() => new AppBridge());
   useLayoutEffect(() => bridge.update(app, actions));
   const [loop] = useState(() => new AssistantLoop({
     stream, store: conversation,
     runTool: bridge.runTool,
+    ended: () => bridge.editor.ended(),
     describeUi: () => describeUi(bridge.ui()),
     settings: () => {
       const s = getSettings(), state = aiKey.state;
       return { model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: TOOLS };
     },
   }));
-  return loop;
+  return useMemo(() => ({ loop, show: bridge.show }), [loop, bridge]);
 }

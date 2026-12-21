@@ -67,3 +67,68 @@ describe('UndoStack', () => {
     expect(u.undoLabel(3)).toBe('Second');
   });
 });
+
+describe('a transaction', () => {
+  /** A deed that writes what it does into one shared log, and can refuse to undo. */
+  const named = (log: string[], name: string, ok = true): Deed => ({
+    undo: () => { log.push(`undo ${name}`); return ok; }, redo: () => { log.push(`redo ${name}`); return true; },
+  });
+
+  it('is one step for every change and deed while it is open', () => {
+    const u = new UndoStack<string>(), log: string[] = [];
+    u.openTransaction('a');
+    u.begin('a', 'Added a track');
+    u.record(named(log, 'delete'), 'Deleted “Pad”');
+    u.begin('b', 'Turned a knob');
+    expect(u.transacting).toBe(true);
+    expect(u.undo('c')).toBeUndefined();
+    u.commit('c', 'Assistant: Added a track and 2 more');
+    expect(u.transacting).toBe(false);
+    expect(u.counts).toEqual({ past: 1, future: 0 });
+    expect(u.undo('c')).toEqual({ label: 'Assistant: Added a track and 2 more', value: 'a', done: true });
+    expect(u.redo('a')).toEqual({ label: 'Assistant: Added a track and 2 more', value: 'c', done: true });
+    expect(log).toEqual(['undo delete', 'redo delete']);
+  });
+
+  it('undoes its deeds the last first, and redoes them the first first', () => {
+    const u = new UndoStack<string>(), log: string[] = [];
+    u.openTransaction('a');
+    u.record(named(log, 'one'), 'One');
+    u.record(named(log, 'two'), 'Two');
+    u.commit('a', 'Both');
+    u.undo('a');
+    u.redo('a');
+    expect(log).toEqual(['undo two', 'undo one', 'redo one', 'redo two']);
+  });
+
+  it('is kept whole when a deed cannot be undone, to be tried again', () => {
+    const u = new UndoStack<string>(), log: string[] = [];
+    u.openTransaction('a');
+    u.record(named(log, 'one'), 'One');
+    u.record(named(log, 'two', false), 'Two');
+    u.commit('b', 'Both');
+    expect(u.undo('b')).toEqual({ label: 'Both', done: false });
+    expect(log).toEqual(['undo two']);
+    expect(u.undoLabel('b')).toBe('Both');
+  });
+
+  it('records nothing when it changed nothing, and keeps redo then', () => {
+    const u = new UndoStack<string>();
+    u.begin('a', 'First');
+    u.undo('b');
+    u.openTransaction('a');
+    u.commit('a', 'Nothing');
+    expect(u.counts).toEqual({ past: 0, future: 1 });
+  });
+
+  it('can be cancelled, taking back its deeds and giving the value from before', () => {
+    const u = new UndoStack<string>(), log: string[] = [];
+    u.openTransaction('a');
+    u.record(named(log, 'one'), 'One');
+    expect(u.cancel()).toBe('a');
+    expect(log).toEqual(['undo one']);
+    expect(u.counts).toEqual({ past: 0, future: 0 });
+    expect(u.cancel()).toBeUndefined();
+  });
+});
+

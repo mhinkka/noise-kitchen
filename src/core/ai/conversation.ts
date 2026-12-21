@@ -1,10 +1,11 @@
 // The conversation with the assistant: the messages as sent to the API, kept unchanged as the API needs them back, and what the panel shows
 // beside them. Kept under a size limit for localStorage, by leaving out what comes before a compaction block, which the API leaves out anyway.
 // See decision 9 of docs/ai-plan.md.
+import type { Change } from './operations';
 import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 
 /** A piece of what the panel shows: Claude's text (Markdown), a tool it used, or a note from the app, such as an error. */
-export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: string } | { kind: 'note'; text: string; problem?: boolean };
+export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: string } | { kind: 'note'; text: string; problem?: boolean } | ({ kind: 'change' } & Change);
 
 /** One entry of the panel: what the user asked, or Claude's answer with what it cost. */
 export interface ShownEntry { role: 'user' | 'assistant'; parts: ShownPart[]; cost?: number }

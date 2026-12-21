@@ -15,7 +15,6 @@ import { songToFile } from './ui/songLibrary';
 import { songName } from './core/songShare';
 import { isShareHash, isSongHash } from './core/shareLink';
 import { WelcomeState } from './ui/welcomeState';
-import { opensMidiLink } from './ui/midiLinkOpen';
 import { SongStore, withOldName } from './ui/songStore';
 import './styles/index.css';
 
@@ -58,7 +57,7 @@ function start(data: HotData = {}) {
   const kept = restoreSong(data?.song, data?.patch) ?? store.load();
   const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette);
   const welcome = new WelcomeState(), { hash } = location;
-  const greet = welcome.due(!kept, isShareHash(hash) || isSongHash(hash) || opensMidiLink());
+  const greet = welcome.due(!kept, isShareHash(hash) || isSongHash(hash));
   hot?.snapshot?.(() => ({ song: store.current }));
   const engine = new Engine(); // created once, outside React rendering
   // Restarting a lagging output is a setting

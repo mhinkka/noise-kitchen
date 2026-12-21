@@ -32,6 +32,15 @@ export interface History<T> {
   redoLabel?: string;
   /** The labels of the latest n steps that can be undone, newest first: what was done last. */
   recent(n: number): string[];
+  /**
+   * Opens a transaction (Composite): every change and deed from now until commit() is one step, and Undo and Redo wait. Does nothing if
+   * one is open. See decision 51.
+   */
+  openTransaction(): void;
+  /** Ends the transaction as one step with this label (none if it changed nothing). */
+  commit(label: string): void;
+  /** Whether a transaction is open. */
+  transacting: boolean;
 }
 
 /**
@@ -44,6 +53,7 @@ export function useHistory<T>(initial: T): History<T> {
   // One stack for the hook's life; its steps change, the object never does
   const [stack] = useState(() => new UndoStack<T>());
   const [counts, setCounts] = useState({ past: 0, future: 0 });
+  const [transacting, setTransacting] = useState(false);
   const recount = useCallback(() => setCounts(stack.counts), [stack]);
 
   const begin = useCallback((label: string) => { stack.begin(valueRef.current, label); recount(); }, [stack, valueRef, recount]);
@@ -59,6 +69,8 @@ export function useHistory<T>(initial: T): History<T> {
     return m?.value;
   }, [stack, valueRef, recount]);
   const undo = useCallback(() => move('undo'), [move]);
+  const openTransaction = useCallback(() => { stack.openTransaction(valueRef.current); setTransacting(true); }, [stack, valueRef]);
+  const commit = useCallback((label: string) => { stack.commit(valueRef.current, label); setTransacting(false); recount(); }, [stack, valueRef, recount]);
   const redo = useCallback(() => move('redo'), [move]);
 
   // The labels depend on the value too: a step that changed nothing is skipped
@@ -68,6 +80,6 @@ export function useHistory<T>(initial: T): History<T> {
 
   return useMemo(() => ({
     value, set: setValue, begin, change, record, discard, undo, redo,
-    canUndo: counts.past > 0, canRedo: counts.future > 0, undoLabel, redoLabel, recent,
-  }), [value, begin, change, record, discard, undo, redo, counts, undoLabel, redoLabel, recent]);
+    canUndo: !transacting && counts.past > 0, canRedo: !transacting && counts.future > 0, undoLabel, redoLabel, recent, openTransaction, commit, transacting,
+  }), [value, begin, change, record, discard, undo, redo, counts, undoLabel, redoLabel, recent, openTransaction, commit, transacting]);
 }

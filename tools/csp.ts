@@ -19,8 +19,8 @@ export const CSP_DIRECTIVES: readonly (readonly [string, string])[] = [
   // The icons; pictures made in the page.
   ['img-src', "'self' data: blob:"],
   ['media-src', 'blob: data:'],
-  // MIDI links fetch from any https site (decision 43), samples and files come from blob: and data:.
-  ['connect-src', 'https: blob: data:'],
+  // The assistant talks to Anthropic's API only (decision 48); samples and files come from blob: and data:.
+  ['connect-src', 'https://api.anthropic.com blob: data:'],
   ['manifest-src', "'self'"],
   ['object-src', "'none'"],
   ['base-uri', "'none'"],

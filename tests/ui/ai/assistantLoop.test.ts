@@ -90,6 +90,25 @@ describe('the assistant’s loop', () => {
     expect(store.get().shown[1].parts.map(p => p.text)).toEqual(['Showed the tracks', 'There.']);
   });
 
+  it('lists the changes a tool made, and ends every answer once, also one that failed', async () => {
+    const { stream } = scripted([
+      () => message([use('t1', 'edit_song', {})], 'tool_use'), () => message([text('Done.')]),
+      () => { throw new AskFailure({ offline: true }); },
+    ]);
+    let ends = 0;
+    const store = new ConversationStore();
+    const loop = new AssistantLoop({
+      stream, store, settings: () => SETTINGS, describeUi: () => '', ended: () => { ends++; },
+      runTool: () => ({ text: 'done', error: false, chip: '', changes: [{ text: 'Set the tempo to 90 BPM' }, { text: 'Added the track “Bass”', track: 't2' }] }),
+    });
+    await loop.ask('Faster, and a bass');
+    expect(store.get().shown[1].parts).toEqual([
+      { kind: 'change', text: 'Set the tempo to 90 BPM' }, { kind: 'change', text: 'Added the track “Bass”', track: 't2' }, { kind: 'text', text: 'Done.' },
+    ]);
+    await loop.ask('Again');
+    expect(ends).toBe(2);
+  });
+
   it('keeps no refused answer, and says so', async () => {
     const { stream } = scripted([() => message([use('t1', 'read_song', {})], 'refusal')]);
     const { loop, store } = loopWith(stream);

@@ -9,14 +9,14 @@ export type ProblemKind = 'offline' | 'key' | 'forbidden' | 'credit' | 'spendLim
 
 /** What the user is told for each kind. */
 const SAID: Record<ProblemKind, string> = {
-  offline: 'Claude could not be reached. Check the internet connection, then try again.',
-  key: 'Claude does not accept this key. Check it, or enter another.',
+  offline: 'The assistant could not be reached. Check the internet connection, then try again.',
+  key: 'The Claude API does not accept this key. Check it, or enter another.',
   forbidden: 'This key is not allowed to do this. Check its permissions in the Claude Console.',
   credit: 'Your Claude account has no credit left. Add some in the Claude Console, then ask again.',
   spendLimit: 'Your Claude account has reached its monthly spending limit. Raise it in the Claude Console, or wait until it resets.',
-  tooMany: 'Claude is getting too many requests from your key. Wait a moment and ask again.',
-  busy: 'Claude is busy right now. Try again in a little while.',
-  other: 'Something went wrong in asking Claude. Try again in a little while.',
+  tooMany: 'The assistant is getting too many requests from your key. Wait a moment and ask again.',
+  busy: 'The assistant is busy right now. Try again in a little while.',
+  other: 'Something went wrong in asking the assistant. Try again in a little while.',
 };
 
 /** The kind of a failure. */

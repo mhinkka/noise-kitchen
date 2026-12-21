@@ -25,6 +25,7 @@ function control(song: Song = songFromPatch({ name: 'Lead', modules: [makeModule
     showTrack: id => did.push(`track ${id}`), goTo: p => did.push(`go ${p.ids.join('/')}`), select: ids => did.push(`select ${ids}`),
     reveal: id => did.push(`reveal ${id}`), openRoll: c => did.push(`roll ${c}`), openDialog: (d, m) => did.push(`dialog ${d}${m ? ` ${m}` : ''}`),
     zoomTo: z => did.push(`zoom ${z}`), changeSong: (fn, label) => { now = fn(now); did.push(`song: ${label}`); },
+    openTransaction: () => did.push('open'), commit: label => did.push(`commit ${label}`),
   };
   const app = new AppControl({
     world: () => ({ song: now, shownTrack: now.tracks[0].id, path: SubPath.ROOT, moduleType: () => 'vcf' }),

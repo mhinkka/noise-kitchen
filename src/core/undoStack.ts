@@ -4,8 +4,14 @@
 /** Something done outside the value that Undo takes back. undo and redo say whether they could; if not, the step stays to be tried again. */
 export interface Deed { undo(): boolean; redo(): boolean }
 
-/** One step: the value as it was before the change, or a deed; and what the change did, in the user's words. */
-export type UndoStep<T> = { label: string } & ({ value: T } | { deed: Deed });
+/**
+ * One step: the value as it was before the change, or a deed; and what the change did, in the user's words. A transaction's step
+ * (Composite) holds both the value from before and the deeds done meanwhile, in the order they were done.
+ */
+export type UndoStep<T> = { label: string } & ({ value: T; deeds?: Deed[] } | { deed: Deed });
+
+/** A transaction open: the value when it began and the deeds done since. */
+interface Open<T> { value: T; deeds: Deed[] }
 
 /** What undo or redo did: the step's label, and the value to show, or none when the step was a deed. */
 export interface UndoMove<T> {
@@ -29,17 +35,45 @@ export class UndoStack<T> {
   private future: UndoStep<T>[] = [];
   /** What the last begin() cleared, for discard(). */
   private clearedFuture: UndoStep<T>[] = [];
+  /** The transaction open, if any: while it is, every change and deed joins it. */
+  private open: Open<T> | null = null;
 
   constructor(private readonly max = MAX_UNDO_STEPS) {}
 
-  /** Records the value as it is before the changes that follow, with what they will do. Clears redo. */
-  begin(current: T, label: string): void { this.push({ value: current, label }); }
+  /** Records the value as it is before the changes that follow, with what they will do. Clears redo. In a transaction, the changes join it. */
+  begin(current: T, label: string): void { if (!this.open) this.push({ value: current, label }); }
 
-  /** Records a deed that was just done. Clears redo. */
-  record(deed: Deed, label: string): void { this.push({ deed, label }); }
+  /** Records a deed that was just done. Clears redo. In a transaction, the deed joins it. */
+  record(deed: Deed, label: string): void {
+    if (this.open) this.open.deeds.push(deed);
+    else this.push({ deed, label });
+  }
+
+  /** Whether a transaction is open. */
+  get transacting() { return this.open !== null; }
+
+  /** Opens a transaction: what changes from now until commit() is one step. Does nothing if one is open. */
+  openTransaction(current: T): void { this.open ??= { value: current, deeds: [] }; }
+
+  /** Ends the transaction as one step with this label, unless it changed nothing. Clears redo if it did. */
+  commit(current: T, label: string): void {
+    const t = this.open;
+    this.open = null;
+    if (t && (t.deeds.length || t.value !== current)) this.push({ value: t.value, deeds: t.deeds, label });
+  }
+
+  /** Ends the transaction by taking back its deeds, the last first, and returns the value to go back to; undefined if none was open. */
+  cancel(): T | undefined {
+    const t = this.open;
+    this.open = null;
+    if (!t) return undefined;
+    for (const d of [...t.deeds].reverse()) d.undo();
+    return t.value;
+  }
 
   /** Forgets the last snapshot recorded by begin() and brings back the redo steps it cleared. A deed done since stays. */
   discard(): void {
+    if (this.open) return;
     let i = this.past.length - 1;
     while (i >= 0 && 'deed' in this.past[i]) i--;
     const last = i === this.past.length - 1;
@@ -48,11 +82,11 @@ export class UndoStack<T> {
     this.clearedFuture = [];
   }
 
-  /** Takes back the last step that changed something. */
-  undo(current: T): UndoMove<T> | undefined { return this.move(this.past, this.future, 'undo', current); }
+  /** Takes back the last step that changed something. Nothing while a transaction is open. */
+  undo(current: T): UndoMove<T> | undefined { return this.open ? undefined : this.move(this.past, this.future, 'undo', current); }
 
-  /** Does again the last step undone. */
-  redo(current: T): UndoMove<T> | undefined { return this.move(this.future, this.past, 'redo', current); }
+  /** Does again the last step undone. Nothing while a transaction is open. */
+  redo(current: T): UndoMove<T> | undefined { return this.open ? undefined : this.move(this.future, this.past, 'redo', current); }
 
   /** The label of the step Undo would take back, or undefined if there is none. */
   undoLabel(current: T): string | undefined { return UndoStack.next(this.past, current)?.label; }
@@ -77,22 +111,43 @@ export class UndoStack<T> {
   private static next<T>(steps: readonly UndoStep<T>[], current: T): UndoStep<T> | undefined {
     for (let i = steps.length - 1; i >= 0; i--) {
       const s = steps[i];
-      if (!('value' in s) || s.value !== current) return s;
+      if (!UndoStack.idle(s, current)) return s;
     }
     return undefined;
   }
 
+  /** Whether a step would change nothing: a snapshot, without deeds, of the value as it is. */
+  private static idle<T>(s: UndoStep<T>, current: T) { return 'value' in s && s.value === current && !s.deeds?.length; }
+
   /** Moves one real step from one stack to the other, dropping snapshots identical to the current value. */
   private move(from: UndoStep<T>[], to: UndoStep<T>[], way: keyof Deed, current: T): UndoMove<T> | undefined {
     let next = from.pop();
-    while (next && 'value' in next && next.value === current) next = from.pop();
+    while (next && UndoStack.idle(next, current)) next = from.pop();
     if (!next) return undefined;
     if ('deed' in next) {
       const done = next.deed[way]();
       (done ? to : from).push(next);
       return { label: next.label, done };
     }
-    to.push({ value: current, label: next.label });
+    if (next.deeds?.length && !UndoStack.runAll(next.deeds, way)) {
+      from.push(next);
+      return { label: next.label, done: false };
+    }
+    to.push({ value: current, label: next.label, ...(next.deeds?.length ? { deeds: next.deeds } : {}) });
     return { label: next.label, value: next.value, done: true };
+  }
+
+  /**
+   * Undoes a transaction's deeds, the last first, or redoes them, the first first. If one fails, those already done are put back as they
+   * were, so that the step can be tried again whole.
+   */
+  private static runAll(deeds: readonly Deed[], way: keyof Deed): boolean {
+    const order = way === 'undo' ? [...deeds].reverse() : deeds, back = way === 'undo' ? 'redo' : 'undo';
+    for (let i = 0; i < order.length; i++) {
+      if (order[i][way]()) continue;
+      for (let j = i - 1; j >= 0; j--) order[j][back]();
+      return false;
+    }
+    return true;
   }
 }

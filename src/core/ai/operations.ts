@@ -1,0 +1,448 @@
+// What the assistant's edit_song and edit_instrument operations do to a song: pure functions over the rules the app already has (addTrack,
+// mixTrack, putClip, setSend, makeSub, setBypass…), each checking its own input and saying what it did in a line that names the track,
+// clip or module. A call applies its operations in order to a copy, and passes the result through sanitizeSong, the gate of every song,
+// before anything is used: one wrong operation and nothing changes. See decisions 4, 5 and 12 of docs/ai-plan.md, and decision 51.
+import { setBypass } from '../bypass';
+import { tidyCategory } from '../categories';
+import { CABLE_COLORS } from '../cableColors';
+import { MAX_DESC, MAX_INSTRUMENT_NAME, withInfo } from '../instrumentInfo';
+import { freshIds, makeModule, uid } from '../patch';
+import { isEffectTrack, setSend } from '../sends';
+import {
+  addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, MAX_MASTER_VOL, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
+  renameTrack, sanitizeSong, setMasterVol, setTempo, trackName, updateInstrument, updateTrack, type Clip, type Note, type Song, type Track,
+} from '../song';
+import { defOf, makeSub } from '../subpatch';
+import { SubPath } from '../subPath';
+import type { ModType, ModuleState, Patch, PortDef } from '../types';
+import { moduleLabel } from './songReader';
+import { ToolInputError, trackIn } from './toolInput';
+
+/** One thing a call did, in the user's words, with what it names, so that the panel's Changes list can show it. */
+export interface Change {
+  text: string;
+  /** The track it was done to. */
+  track?: string;
+  /** A module of that track's instrument, by its id at the rack's level or inside the sub-patch at `path`. */
+  module?: string;
+  path?: string[];
+  /** A clip it made or changed. */
+  clip?: string;
+}
+
+/** What the operations need from outside the song: the instruments to add by name, and module types by name. */
+export interface EditWorld {
+  /** A saved or example instrument by name (case ignored), without lines, or undefined. */
+  instrument(name: string): Patch | undefined;
+  /** A module type by its type or name, or undefined. */
+  moduleType(key: string): ModType | undefined;
+  /** The colours new tracks and cables take in turn. */
+  trackPalette: readonly string[];
+  cablePalette: readonly string[];
+}
+
+/** What a call did: the song after it, its changes, and the ids of what it made, for Claude to name them later. */
+export interface EditResult { song: Song; changes: Change[]; made: Record<string, string> }
+
+/** The most notes one operation may write, far beyond a clip played by hand: a limit to a runaway input. */
+const MAX_NOTES = 4000;
+/** The longest a song may be for Claude's places, in bars. */
+const MAX_BAR = 10_000;
+
+/** Reads one operation's fields, each checked, and refuses fields it does not take (a misspelt field would otherwise be ignored). */
+class Fields {
+  readonly #used = new Set<string>(['op']);
+
+  constructor(private readonly o: Record<string, unknown>, private readonly where: string) {}
+
+  /** Whether a field was given. */
+  has(k: string) { return this.o[k] !== undefined && this.o[k] !== null; }
+
+  /** A field as given, for one whose checks depend on more than its type (a pitch, a knob's value). */
+  raw(k: string): unknown { this.#used.add(k); return this.o[k]; }
+
+  #fail(k: string, what: string): never { throw new ToolInputError(`${this.where}: “${k}” must be ${what}.`); }
+
+  str(k: string): string {
+    this.#used.add(k);
+    const v = this.o[k];
+    if (typeof v !== 'string') this.#fail(k, 'a string');
+    return v;
+  }
+  optStr(k: string): string | undefined { return this.has(k) ? this.str(k) : undefined; }
+
+  num(k: string, min: number, max: number): number {
+    this.#used.add(k);
+    const v = this.o[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) this.#fail(k, `a number from ${min} to ${max}`);
+    return v;
+  }
+  optNum(k: string, min: number, max: number): number | undefined { return this.has(k) ? this.num(k, min, max) : undefined; }
+
+  optBool(k: string): boolean | undefined {
+    if (!this.has(k)) return undefined;
+    this.#used.add(k);
+    if (typeof this.o[k] !== 'boolean') this.#fail(k, 'true or false');
+    return this.o[k] as boolean;
+  }
+
+  list(k: string): unknown[] {
+    this.#used.add(k);
+    const v = this.o[k];
+    if (!Array.isArray(v)) this.#fail(k, 'a list');
+    return v;
+  }
+  strings(k: string): string[] {
+    const v = this.list(k);
+    if (!v.every(x => typeof x === 'string')) this.#fail(k, 'a list of strings');
+    return v as string[];
+  }
+  object(k: string): Record<string, unknown> | undefined {
+    if (!this.has(k)) return undefined;
+    this.#used.add(k);
+    const v = this.o[k];
+    if (typeof v !== 'object' || Array.isArray(v)) this.#fail(k, 'an object');
+    return v as Record<string, unknown>;
+  }
+
+  /** Refuses the fields given that this operation did not read; one given as null counts as left out. */
+  done() {
+    const extra = Object.keys(this.o).filter(k => !this.#used.has(k) && this.has(k));
+    if (extra.length) throw new ToolInputError(`${this.where} takes no ${extra.map(k => `“${k}”`).join(', ')}.`);
+  }
+}
+
+/** Each operation as an object with its name in `op`. */
+function operationsOf(ops: unknown): { op: string; f: Fields }[] {
+  if (!Array.isArray(ops) || !ops.length) throw new ToolInputError('“operations” must be a list of at least one operation.');
+  return ops.map((o, i) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o) || typeof (o as { op?: unknown }).op !== 'string') {
+      throw new ToolInputError(`Operation ${i + 1} must be an object with its name in “op”.`);
+    }
+    const op = (o as { op: string }).op;
+    return { op, f: new Fields(o as Record<string, unknown>, `Operation ${i + 1} (${op})`) };
+  });
+}
+
+/** A bar counted from 1, with decimals for a part of it, as beats from the start of the song. */
+const beatAt = (s: Song, bar: number) => (bar - 1) * s.beatsPerBar;
+
+/** The pitch of a note name such as C4, F#3 or Bb2 (C4 is 60), or of a number 0 to 127. */
+export function pitchOf(x: unknown): number | undefined {
+  if (typeof x === 'number') return Number.isInteger(x) && x >= 0 && x <= 127 ? x : undefined;
+  if (typeof x !== 'string') return undefined;
+  const m = /^\s*([A-Ga-g])([#♯b♭]?)(-?\d)\s*$/.exec(x);
+  if (!m) return undefined;
+  const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase() as 'c'];
+  const p = (Number(m[3]) + 1) * 12 + base + (m[2] === '#' || m[2] === '♯' ? 1 : m[2] ? -1 : 0);
+  return p >= 0 && p <= 127 ? p : undefined;
+}
+
+/** Notes as Claude gives them: pitch, beat from the clip's start, length in beats, velocity as a percentage (80 if left out). */
+function notesOf(list: unknown[], where: string): Note[] {
+  if (list.length > MAX_NOTES) throw new ToolInputError(`${where}: at most ${MAX_NOTES} notes at a time.`);
+  return list.map((n, i) => {
+    const f = new Fields((n && typeof n === 'object' && !Array.isArray(n) ? n : {}) as Record<string, unknown>, `${where}, note ${i + 1}`);
+    const raw = f.raw('pitch'), pitch = pitchOf(raw);
+    if (pitch === undefined) throw new ToolInputError(`${where}, note ${i + 1}: “${String(raw)}” is not a pitch; give one as C4, F#3, Bb2 or 0 to 127.`);
+    const note: Note = { pitch, start: f.num('beat', -1000, 1_000_000), length: f.num('length', 1 / 64, 10_000), vel: (f.optNum('velocity', 1, 100) ?? 80) / 100 };
+    f.done();
+    return note;
+  });
+}
+
+/** The clip with this id, and its track. */
+function clipIn(s: Song, id: string): { track: Track; clip: Clip } {
+  for (const track of s.tracks) {
+    const clip = track.clips.find(c => c.id === id);
+    if (clip) return { track, clip };
+  }
+  throw new ToolInputError(`There is no clip “${id}”. read_song with a track lists its clips.`);
+}
+
+/** “Bass”, as tracks are named in a change. */
+const quote = (t: Track) => `“${trackName(t)}”`;
+
+/** Applies edit_song's operations in order. */
+export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
+  let s = song;
+  const changes: Change[] = [], made: Record<string, string> = {};
+  for (const { op, f } of operationsOf(ops)) {
+    const track = (k = 'track') => trackIn(s, f.str(k));
+    switch (op) {
+      case 'addTrack': {
+        const name = f.optStr('instrument'), own = f.optStr('name');
+        const p = name === undefined || name.trim().toLowerCase() === 'empty' ? { modules: [], cables: [] } : w.instrument(name);
+        if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
+        s = addTrack(s, p, w.trackPalette);
+        let t = s.tracks[s.tracks.length - 1];
+        if (own) { s = renameTrack(s, t.id, own); t = s.tracks[s.tracks.length - 1]; }
+        made[trackName(t)] = t.id;
+        changes.push({ text: `Added the track ${quote(t)}`, track: t.id });
+        break;
+      }
+      case 'removeTrack': {
+        const t = track();
+        if (s.tracks.length === 1) throw new ToolInputError('A song always has a track: add another before removing this one, or change its instrument.');
+        s = removeTrack(s, t.id, w.trackPalette);
+        changes.push({ text: `Removed the track ${quote(t)}` });
+        break;
+      }
+      case 'renameTrack': {
+        const t = track(), name = f.str('name').slice(0, MAX_INSTRUMENT_NAME);
+        s = renameTrack(s, t.id, name);
+        changes.push({ text: name.trim() ? `Renamed ${quote(t)} to “${name.trim()}”` : `Gave ${quote(t)} its instrument’s name`, track: t.id });
+        break;
+      }
+      case 'moveTrack': {
+        const t = track(), to = f.num('position', 1, s.tracks.length);
+        s = moveTrack(s, t.id, Math.round(to) - 1);
+        changes.push({ text: `Moved ${quote(t)} to place ${Math.round(to)}`, track: t.id });
+        break;
+      }
+      case 'duplicateTrack': {
+        const t = track();
+        s = duplicateTrack(s, t.id);
+        const copy = s.tracks[s.tracks.findIndex(x => x.id === t.id) + 1];
+        made[`copy of ${trackName(t)}`] = copy.id;
+        changes.push({ text: `Duplicated ${quote(t)}`, track: copy.id });
+        break;
+      }
+      case 'colorTrack': {
+        const t = track(), color = f.str('color');
+        if (!/^#[0-9a-f]{6}$/i.test(color)) throw new ToolInputError('“color” must be a colour as #rrggbb.');
+        s = colorTrack(s, t.id, color.toLowerCase());
+        changes.push({ text: `Coloured ${quote(t)}`, track: t.id });
+        break;
+      }
+      case 'setInstrument': {
+        const t = track(), name = f.str('instrument'), p = w.instrument(name);
+        if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
+        s = updateTrack(s, t.id, x => ({ ...x, instrument: freshIds(p) }));
+        changes.push({ text: `Gave ${quote(t)} the instrument “${name}”`, track: t.id });
+        break;
+      }
+      case 'mix': {
+        const t = track(), vol = f.optNum('volume', 0, MAX_TRACK_VOL * 100), pan = f.optNum('pan', -100, 100);
+        const mute = f.optBool('mute'), solo = f.optBool('solo'), off = f.optBool('off');
+        s = mixTrack(s, t.id, {
+          ...(vol !== undefined ? { vol: vol / 100 } : {}), ...(pan !== undefined ? { pan: pan / 100 } : {}),
+          ...(mute !== undefined ? { mute } : {}), ...(solo !== undefined ? { solo } : {}), ...(off !== undefined ? { off } : {}),
+        });
+        const said = [vol !== undefined && `volume ${Math.round(vol)}%`, pan !== undefined && `pan ${Math.round(pan)}`, mute !== undefined && (mute ? 'muted' : 'unmuted'),
+          solo !== undefined && (solo ? 'soloed' : 'not soloed'), off !== undefined && (off ? 'switched off' : 'switched on')].filter(Boolean);
+        if (!said.length) throw new ToolInputError('mix needs at least one of volume, pan, mute, solo, off.');
+        changes.push({ text: `Set ${quote(t)}: ${said.join(', ')}`, track: t.id });
+        break;
+      }
+      case 'send': {
+        const t = track(), to = track('to'), amount = f.num('amount', 0, 100);
+        if (!isEffectTrack(to)) throw new ToolInputError(`${quote(to)} is not an effect track: an effect track’s instrument holds a RETURN module.`);
+        if (to.id === t.id) throw new ToolInputError('A track cannot send to itself.');
+        s = setSend(s, t.id, to.id, amount / 100);
+        changes.push({ text: `Sent ${Math.round(amount)}% of ${quote(t)} to ${quote(to)}`, track: t.id });
+        break;
+      }
+      case 'tempo': {
+        const bpm = f.num('bpm', MIN_BPM, MAX_BPM);
+        s = setTempo(s, Math.round(bpm * 100) / 100);
+        changes.push({ text: `Set the tempo to ${s.bpm} BPM` });
+        break;
+      }
+      case 'masterVolume': {
+        const v = f.num('volume', 0, MAX_MASTER_VOL * 100);
+        s = setMasterVol(s, v / 100);
+        changes.push({ text: `Set the master volume to ${Math.round(v)}%` });
+        break;
+      }
+      case 'songInfo': {
+        const name = f.optStr('name'), desc = f.optStr('description'), category = f.optStr('category');
+        if (name === undefined && desc === undefined && category === undefined) throw new ToolInputError('songInfo needs a name, description or category.');
+        s = { ...s, ...(name !== undefined ? { name: name.slice(0, MAX_INSTRUMENT_NAME) } : {}), ...(desc !== undefined ? { desc: desc.slice(0, MAX_DESC) } : {}),
+          ...(category !== undefined ? { category: category.slice(0, MAX_INSTRUMENT_NAME) } : {}) };
+        changes.push({ text: name !== undefined ? `Named the song “${name}”` : 'Changed the song’s description' });
+        break;
+      }
+      case 'addClip': {
+        const t = track(), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
+        const notes = f.has('notes') ? notesOf(f.list('notes'), 'addClip') : [];
+        const clip = makeClip(beatAt(s, at), bars * s.beatsPerBar, notes);
+        s = putClip(s, t.id, clip);
+        made[`clip at ${at} on ${trackName(t)}`] = clip.id;
+        changes.push({ text: `Added a clip${notes.length ? ` of ${notes.length} notes` : ''} to ${quote(t)} at bar ${at}`, track: t.id, clip: clip.id });
+        break;
+      }
+      case 'removeClip': {
+        const { track: t, clip } = clipIn(s, f.str('clip'));
+        s = removeClips(s, [clip.id]);
+        changes.push({ text: `Removed a clip from ${quote(t)}`, track: t.id });
+        break;
+      }
+      case 'moveClip': {
+        const { track: from, clip } = clipIn(s, f.str('clip'));
+        const to = f.has('track') ? track() : from, at = f.optNum('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000);
+        if (at === undefined && bars === undefined && to === from) throw new ToolInputError('moveClip needs a bar, bars or a track.');
+        s = putClip(s, to.id, { ...clip, ...(at !== undefined ? { start: beatAt(s, at) } : {}), ...(bars !== undefined ? { length: bars * s.beatsPerBar } : {}) });
+        changes.push({ text: `${bars !== undefined && at === undefined && to === from ? 'Resized' : 'Moved'} a clip on ${quote(to)}`, track: to.id, clip: clip.id });
+        break;
+      }
+      case 'setNotes':
+      case 'addNotes': {
+        const { track: t, clip } = clipIn(s, f.str('clip'));
+        if (clip.kind === 'audio') throw new ToolInputError('That clip is an audio recording, which has no notes.');
+        const notes = notesOf(f.list('notes'), op);
+        s = putClip(s, t.id, { ...clip, notes: op === 'setNotes' ? notes : [...clip.notes, ...notes] });
+        changes.push({ text: op === 'setNotes' ? `Wrote ${notes.length} notes in a clip on ${quote(t)}` : `Added ${notes.length} notes to a clip on ${quote(t)}`, track: t.id, clip: clip.id });
+        break;
+      }
+      default: throw new ToolInputError(`There is no song operation “${op}”. They are: ${SONG_OPS.join(', ')}.`);
+    }
+    f.done();
+  }
+  return { song: gate(s), changes, made };
+}
+
+/** The names of edit_song's operations. */
+export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
+  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes'] as const;
+
+/** The names of edit_instrument's operations. */
+export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;
+
+/** The song through its gate; a song the gate refuses is an error, never used. */
+function gate(s: Song): Song {
+  const out = sanitizeSong(s);
+  if (!out) throw new ToolInputError('The song would not be valid after these operations; nothing was changed.');
+  return out;
+}
+
+/** A module in a patch by id, or an error listing the modules. */
+function moduleIn(p: Patch, id: string): ModuleState {
+  const m = p.modules.find(x => x.id === id);
+  if (!m) throw new ToolInputError(`There is no module “${id}” here. The modules: ${p.modules.map(x => `${moduleLabel(x)} (${x.id})`).join(', ') || 'none'}.`);
+  return m;
+}
+
+/** A jack as "module.port", the port by id or label (case ignored), among the module's outputs or inputs. */
+function jackIn(p: Patch, key: string, side: 'outputs' | 'inputs'): { m: ModuleState; port: PortDef } {
+  const dot = key.lastIndexOf('.');
+  if (dot < 1) throw new ToolInputError(`“${key}” must be a jack as module.port, such as vco1.saw.`);
+  const m = moduleIn(p, key.slice(0, dot)), want = key.slice(dot + 1).toLowerCase(), ports = defOf(m)[side];
+  const port = ports.find(x => x.id.toLowerCase() === want) ?? ports.find(x => x.label.toLowerCase() === want);
+  if (!port) throw new ToolInputError(`${moduleLabel(m)} (${m.id}) has no ${side === 'outputs' ? 'output' : 'input'} “${key.slice(dot + 1)}”. Its ${side}: ${ports.map(x => `${x.id} (${x.label})`).join(', ') || 'none'}.`);
+  return { m, port };
+}
+
+/** An id Claude may give a new module so that later operations can name it: short letters, digits, - and _. */
+const OWN_ID = /^[A-Za-z][\w-]{0,23}$/;
+
+/** Applies edit_instrument's operations in order, to one track's instrument, at the rack's level or inside a sub-patch. */
+export function editInstrument(song: Song, trackKey: string, pathIds: readonly string[], ops: unknown, w: EditWorld): EditResult {
+  const t0 = trackIn(song, trackKey);
+  let path = SubPath.ROOT;
+  for (const id of pathIds) {
+    const level = path.in(t0.instrument)!, m = level.modules.find(x => x.id === id);
+    if (!m?.sub) throw new ToolInputError(`“${id}” is not a sub-patch here. The modules: ${level.modules.map(x => `${moduleLabel(x)} (${x.id})`).join(', ')}.`);
+    path = path.child(id);
+  }
+  let root = t0.instrument;
+  const changes: Change[] = [], made: Record<string, string> = {}, at = path.isRoot ? {} : { path: [...path.ids] };
+  const where = `${quote(t0)}${path.isRoot ? '' : ` (inside ${path.names(t0.instrument).join(' › ')})`}`;
+  const change = (fn: (p: Patch) => Patch) => { root = path.update(root, fn); };
+  const here = () => path.in(root)!;
+
+  for (const { op, f } of operationsOf(ops)) {
+    switch (op) {
+      case 'addModule': {
+        const key = f.str('type'), type = w.moduleType(key);
+        if (!type) throw new ToolInputError(`There is no module type “${key}”. read_docs lists the modules.`);
+        const own = f.optStr('id');
+        if (own !== undefined && (!OWN_ID.test(own) || here().modules.some(m => m.id === own))) {
+          throw new ToolInputError(`“${own}” cannot be the new module’s id: give a short one of letters, digits, - and _, not used here, or none.`);
+        }
+        const m = makeModule(type, own ?? uid(type));
+        change(p => ({ ...p, modules: [...p.modules, m] }));
+        const knobs = f.object('knobs');
+        if (knobs) for (const [k, v] of Object.entries(knobs)) setKnob(m.id, k, v);
+        made[own ?? `${defOf(m).name} added`] = m.id;
+        changes.push({ text: `Added ${defOf(m).name} to ${where}`, track: t0.id, module: m.id, ...at });
+        break;
+      }
+      case 'removeModule': {
+        const m = moduleIn(here(), f.str('module'));
+        change(p => ({ ...p, modules: p.modules.filter(x => x !== m), cables: p.cables.filter(c => c.from.m !== m.id && c.to.m !== m.id) }));
+        changes.push({ text: `Removed ${moduleLabel(m)} from ${where}`, track: t0.id, ...at });
+        break;
+      }
+      case 'setKnob': {
+        // The value is checked against the knob's own range
+        const id = f.str('module'), label = setKnob(id, f.str('knob'), f.raw('value'));
+        changes.push({ text: `Set ${label} on ${moduleLabel(moduleIn(here(), id))} in ${where}`, track: t0.id, module: id, ...at });
+        break;
+      }
+      case 'bypass': {
+        const m = moduleIn(here(), f.str('module')), on = f.optBool('on') ?? true;
+        change(p => setBypass(p, [m.id], on));
+        changes.push({ text: `${on ? 'Bypassed' : 'Brought back'} ${moduleLabel(m)} in ${where}`, track: t0.id, module: m.id, ...at });
+        break;
+      }
+      case 'connect': {
+        const from = jackIn(here(), f.str('from'), 'outputs'), to = jackIn(here(), f.str('to'), 'inputs');
+        const p = here();
+        if (p.cables.some(c => c.from.m === from.m.id && c.from.p === from.port.id && c.to.m === to.m.id && c.to.p === to.port.id)) {
+          throw new ToolInputError(`${from.m.id}.${from.port.id} is already connected to ${to.m.id}.${to.port.id}.`);
+        }
+        const palette = w.cablePalette.length ? w.cablePalette : CABLE_COLORS;
+        change(q => ({ ...q, cables: [...q.cables, { id: uid('c'), from: { m: from.m.id, p: from.port.id }, to: { m: to.m.id, p: to.port.id }, color: palette[q.cables.length % palette.length] }] }));
+        changes.push({ text: `Connected ${moduleLabel(from.m)} ${from.port.label} to ${moduleLabel(to.m)} ${to.port.label} in ${where}`, track: t0.id, module: to.m.id, ...at });
+        break;
+      }
+      case 'disconnect': {
+        const p = here(), from = f.has('from') ? jackIn(p, f.str('from'), 'outputs') : undefined;
+        const to = f.has('to') ? jackIn(p, f.str('to'), 'inputs') : undefined;
+        if (!from && !to) throw new ToolInputError('disconnect needs from, to, or both.');
+        const hit = (c: Patch['cables'][number]) => (!from || (c.from.m === from.m.id && c.from.p === from.port.id)) && (!to || (c.to.m === to.m.id && c.to.p === to.port.id));
+        const n = p.cables.filter(hit).length;
+        if (!n) throw new ToolInputError('No cable is connected there.');
+        change(q => ({ ...q, cables: q.cables.filter(c => !hit(c)) }));
+        changes.push({ text: `Removed ${n === 1 ? 'a cable' : `${n} cables`} in ${where}`, track: t0.id, module: (from ?? to)!.m.id, ...at });
+        break;
+      }
+      case 'makeSubPatch': {
+        const ids = f.strings('modules'), name = f.str('name').slice(0, MAX_INSTRUMENT_NAME), own = f.optStr('id');
+        if (!ids.length) throw new ToolInputError('makeSubPatch needs the modules to put inside.');
+        ids.forEach(id => moduleIn(here(), id));
+        if (own !== undefined && (!OWN_ID.test(own) || here().modules.some(m => m.id === own))) throw new ToolInputError(`“${own}” cannot be the sub-patch’s id.`);
+        const id = own ?? uid('sub');
+        change(p => makeSub(p, ids, name, id));
+        made[name] = id;
+        changes.push({ text: `Put ${ids.length} modules into the sub-patch “${name}” in ${where}`, track: t0.id, module: id, ...at });
+        break;
+      }
+      case 'instrumentInfo': {
+        const name = f.optStr('name'), desc = f.optStr('description'), category = f.optStr('category');
+        if (name === undefined && desc === undefined && category === undefined) throw new ToolInputError('instrumentInfo needs a name, description or category.');
+        if (category !== undefined && category.trim() && !tidyCategory(category)) throw new ToolInputError(`“${category}” is not a category of instruments.`);
+        root = withInfo(root, { name, desc, category });
+        changes.push({ text: name !== undefined ? `Named the instrument of ${quote(t0)} “${name}”` : `Changed the description of ${quote(t0)}’s instrument`, track: t0.id });
+        break;
+      }
+      default: throw new ToolInputError(`There is no instrument operation “${op}”. They are: ${INSTRUMENT_OPS.join(', ')}.`);
+    }
+    f.done();
+  }
+  return { song: gate(updateInstrument(song, t0.id, () => root)), changes, made };
+
+  /** Sets a knob by id or label to a value in its own range; returns its label. */
+  function setKnob(moduleId: string, knob: string, v: unknown): string {
+    const m = moduleIn(here(), moduleId), params = defOf(m).params, k = knob.toLowerCase();
+    const p = params.find(x => x.id.toLowerCase() === k) ?? params.find(x => x.label.toLowerCase() === k);
+    if (!p) throw new ToolInputError(`${moduleLabel(m)} (${m.id}) has no knob “${knob}”. Its knobs: ${params.map(x => `${x.label || x.id} (${x.min} to ${x.max})`).join(', ') || 'none'}.`);
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < p.min || v > p.max) {
+      throw new ToolInputError(`${p.label || p.id} of ${moduleLabel(m)} takes a number from ${p.min} to ${p.max}, the number in brackets in read_instrument.`);
+    }
+    const value = p.step ? Math.round(v / p.step) * p.step : v;
+    change(q => ({ ...q, modules: q.modules.map(x => (x.id === m.id ? { ...x, params: { ...x.params, [p.id]: value } } : x)) }));
+    return p.label || p.id;
+  }
+}

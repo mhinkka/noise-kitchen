@@ -3,7 +3,10 @@
 import guide from '../../../README.md?raw';
 import { systemPrompt } from '../../core/ai/systemPrompt';
 import { getSpec, moduleOrder, modulesVersion } from '../../modules';
+import { withoutLines } from '../../core/automation';
+import type { Patch } from '../../core/types';
 import { PRESETS } from '../../presets';
+import { asChosen } from '../presetMenu';
 import { EXAMPLE_SONGS } from '../../songs';
 import { instrumentStore } from '../library';
 import { savedSongs } from '../songLibrary';
@@ -67,3 +70,18 @@ export function assistantPrompt(): string {
   }
   return prompt.text;
 }
+
+/**
+ * An instrument by name (case ignored), as the menus give it: one saved in this browser first, as its name may be an example's renamed
+ * copy, then an example. Without lines, which belong to the song they were drawn in.
+ */
+export function instrumentNamed(name: string): Patch | undefined {
+  const k = name.trim().toLowerCase();
+  const mine = instrumentStore.read().find(x => x.name.trim().toLowerCase() === k);
+  if (mine) return withoutLines(mine.value);
+  const ex = PRESETS.find(p => p.name.trim().toLowerCase() === k);
+  if (!ex) return undefined;
+  const { patch, name: exName, ...info } = ex;
+  return asChosen(patch, exName, info);
+}
+

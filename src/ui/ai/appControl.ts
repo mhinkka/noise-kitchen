@@ -31,8 +31,12 @@ export interface AppActions {
   openDialog(d: DialogName | null, module?: ModType): void;
   /** The rack's zoom. */
   zoomTo(z: number): void;
-  /** Changes the song as one undo step. */
+  /** Changes the song as one undo step, or as part of the transaction open. */
   changeSong(fn: (s: Song) => Song, label: string): void;
+  /** Opens the transaction of an answer's changes, if none is open (decision 51). */
+  openTransaction(): void;
+  /** Ends it as one undo step with this label. */
+  commit(label: string): void;
 }
 
 /** The settings Claude may change: what the user changes in Settings and the toolbars, never the key, the model, or MIDI devices. */

@@ -5,14 +5,18 @@ import type { BetaContentBlock, BetaMessage, BetaMessageParam, BetaMessageStream
 import { AskFailure, problemText } from '../../core/ai/apiProblems';
 import { requestCost } from '../../core/ai/cost';
 import type { Conversation, ShownEntry, ShownPart } from '../../core/ai/conversation';
+import type { Change } from '../../core/ai/operations';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
 import type { ConversationStore } from './conversationStore';
 
 /** Asks Claude once, streaming: calls onText with each piece of text as it comes, resolves to the whole message, and rejects with an AskFailure. */
 export type Streamer = (params: BetaMessageStreamParams, signal: AbortSignal, onText: (text: string) => void) => Promise<BetaMessage>;
 
-/** What a tool did: its result for Claude, whether that is an error Claude should correct, and the words of its chip in the panel. */
-export interface ToolOutcome { text: string; error: boolean; chip?: string }
+/**
+ * What a tool did: its result for Claude, whether that is an error Claude should correct, the words of its chip in the panel (none if
+ * empty), and the changes it made to the song, for the answer's Changes list.
+ */
+export interface ToolOutcome { text: string; error: boolean; chip?: string; changes?: Change[] }
 
 /** Runs a tool, at once or once the app has drawn what it changed. */
 export type ToolRunner = (name: string, input: unknown) => ToolOutcome | Promise<ToolOutcome>;
@@ -25,6 +29,8 @@ export interface LoopParts {
   stream: Streamer; runTool: ToolRunner; settings(): AskSettings; store: ConversationStore;
   /** The state of the UI, sent at the start of each question (decision 11). */
   describeUi(): string;
+  /** Called when an answer ends, however it ends, before it is kept: where the answer's changes become one undo step (decision 51). */
+  ended?(): void;
 }
 
 /** How many rounds of tools one answer may use, so that it cannot run away. */
@@ -127,7 +133,7 @@ export class AssistantLoop {
         this.#took(msg.content, answer);
         const uses = msg.content.filter((b): b is Extract<BetaContentBlock, { type: 'tool_use' }> => b.type === 'tool_use');
         // A refused answer is not kept: it may end in a tool call cut off mid-way, which could never be answered
-        if (msg.stop_reason === 'refusal') { note('Claude declined to answer this. Try asking in another way.', true); break; }
+        if (msg.stop_reason === 'refusal') { note('The assistant declined to answer this. Try asking in another way.', true); break; }
         if (msg.stop_reason === 'max_tokens' && uses.length) { note('The answer grew too long and was cut off. Ask for less at a time.', true); break; }
         api.push({ role: 'assistant', content: msg.content });
         if (msg.stop_reason === 'model_context_window_exceeded') { note('The conversation is too long to go on. Clear it to start afresh.', true); break; }
@@ -143,6 +149,7 @@ export class AssistantLoop {
           // A failed call says nothing in the panel: Claude corrects it and tries again
           const chip = r.chip ?? (r.error ? null : toolText(u.name, u.input));
           if (chip) answer.push({ kind: 'tool', text: chip });
+          for (const c of r.changes ?? []) answer.push({ kind: 'change', ...c });
           results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
           show();
         }
@@ -151,9 +158,10 @@ export class AssistantLoop {
         if (++round >= MAX_ROUNDS) { note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); break; }
       }
     } finally {
+      this.parts.ended?.();
       const now = store.get();
       store.set({ api, shown: [...now.shown, { role: 'assistant', parts: answer, cost }], cost: now.cost + cost });
-      if (store.save()) store.set(withNote(store.get(), 'The conversation grew too large to keep whole; Claude starts afresh from here.'));
+      if (store.save()) store.set(withNote(store.get(), 'The conversation grew too large to keep whole; the assistant starts afresh from here.'));
       this.#abort = null;
       this.#show(null);
     }
@@ -163,7 +171,7 @@ export class AssistantLoop {
   #took(content: readonly BetaContentBlock[], answer: ShownPart[]) {
     for (const b of content) {
       if (b.type === 'text' && b.text.trim()) answer.push({ kind: 'text', text: b.text });
-      else if (b.type === 'compaction') answer.push({ kind: 'note', text: 'Claude summarised the older part of the conversation to keep it short.' });
+      else if (b.type === 'compaction') answer.push({ kind: 'note', text: 'The assistant summarised the older part of the conversation to keep it short.' });
     }
   }
 

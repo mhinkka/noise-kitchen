@@ -49,7 +49,7 @@ describe('the assistant’s read tools', () => {
   it('read the song with places as bar and beat, and a clip’s notes by name', () => {
     const s = read('read_song', {}).json;
     expect(s).toMatchObject({ name: 'Tune', tracks: [{ name: 'Bass', clips: [{ id: 'k1', from: '2.1', notes: 1 }] }] });
-    expect(read('read_song', { clip: 'k1' }).json.clip.noteList).toEqual(['E4 at 2.1, 1 beats, velocity 80%']);
+    expect(read('read_song', { clip: 'k1' }).json.clip.noteList).toEqual(['E4 at 0.5 for 1, velocity 80%']);
     expect(read('read_song', { track: 'bass' }).json.id).toBe(song.tracks[0].id);
   });
   it('say what is not there, so that Claude can correct itself', () => {
