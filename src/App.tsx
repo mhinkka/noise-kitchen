@@ -14,7 +14,7 @@ import { addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrac
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { addedModules } from './core/undoLabels';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
-import { useAiKey } from './ui/ai/aiKey';
+import { useAssistantWay } from './ui/ai/assistantAccess';
 import { AssistantButton } from './ui/ai/assistantButton';
 import { AssistantPanel } from './ui/ai/assistantPanel';
 import { AssistantVeil } from './ui/ai/assistantVeil';
@@ -449,7 +449,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, [engine, changeSong]);
   const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
   // The assistant reads the app as it is at each question; it shows, and asks Claude, only while there is a key
-  const aiShown = useAiKey().status === 'ready' && settings.assistantOpen;
+  const aiShown = useAssistantWay() !== null && settings.assistantOpen;
   const assistant = useAssistant({
     song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',

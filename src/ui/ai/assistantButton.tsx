@@ -1,14 +1,15 @@
-// The toolbar button that opens and closes the assistant's panel, and its shortcut Ctrl+I (⌘I). Both exist only while there is a key.
+// The toolbar button that opens and closes the assistant's panel, and its shortcut Ctrl+I (⌘I). Both exist only while the assistant can ask
+// Claude: with a key, or on the user's Claude plan (assistantAccess.ts).
 import { useEffect } from 'react';
 import { setSettings, useSettings } from '../settings';
-import { useAiKey } from './aiKey';
+import { useAssistantWay } from './assistantAccess';
 
 /** Opens the panel when closed, and closes it when open. */
 const toggle = (open: boolean) => setSettings({ assistantOpen: !open });
 
-/** The button, which also listens for Ctrl+I. Renders nothing without a key. */
+/** The button, which also listens for Ctrl+I. Renders nothing while the assistant cannot ask. */
 export function AssistantButton() {
-  const on = useAiKey().status === 'ready', { assistantOpen } = useSettings();
+  const on = useAssistantWay() !== null, { assistantOpen } = useSettings();
   useEffect(() => {
     if (!on) return;
     // Listens everywhere, the panel's own field included, so that the same keys close it again

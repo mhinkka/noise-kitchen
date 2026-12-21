@@ -24,13 +24,18 @@ function buildInfo() {
   };
 }
 
-export default defineConfig({
+/**
+ * The build for GitHub Pages carries the app's own Content Security Policy (decision 46). The build for the claude.ai artifact
+ * (`--mode artifact`, into dist-artifact) carries none: claude.ai runs the page under its own, stricter policy, and ours would refuse the
+ * runtime that lets the assistant use the user's Claude plan (decision 55).
+ */
+export default defineConfig(({ mode }) => ({
   // The policy comes after the single-file plugin, so that it hashes the scripts as inlined
-  plugins: [react(), viteSingleFile(), contentSecurityPolicy()],
+  plugins: [react(), viteSingleFile(), ...(mode === 'artifact' ? [] : [contentSecurityPolicy()])],
   define: { __BUILD__: JSON.stringify(buildInfo()), __LICENSES__: JSON.stringify(licenseText(import.meta.dirname, REPO_URL)) },
   // Everything is in one file, so there is nothing to load ahead
-  build: { modulePreload: { polyfill: false } },
+  build: { modulePreload: { polyfill: false }, ...(mode === 'artifact' ? { outDir: 'dist-artifact' } : {}) },
   // Characters beyond ASCII in the scripts are written as \u escapes, the same characters to the browser.
   // Some hosts refuse a page holding U+FFFD, which the Markdown libraries use as a literal.
   esbuild: { charset: 'ascii' },
-});
+}));

@@ -1,12 +1,27 @@
 // The assistant's panel, right of the views: the conversation, a field to ask in, Stop while an answer runs, what each answer cost, and
 // Clear. Shown only while there is a key (App.tsx asks aiKey). Claude's text is drawn as Markdown, never as HTML. See "The panel" in docs/ai-plan.md.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { COMPACT_AT, contextShare, tokensText } from '../../core/ai/context';
 import { costText } from '../../core/ai/cost';
 import type { ShownEntry, ShownPart } from '../../core/ai/conversation';
 import type { Change } from '../../core/ai/operations';
 import { Markdown } from '../markdown';
 import type { AssistantLoop } from './assistantLoop';
+import { useAssistantWay } from './assistantAccess';
 import { conversation } from './conversationStore';
+
+/** How much of the conversation the assistant reads with each question, against the size at which its older part is summarised. */
+function ContextGauge({ tokens }: { tokens: number }) {
+  const share = contextShare(tokens), pct = Math.round(share * 100);
+  return (
+    <span className={'ai-context' + (share >= 0.8 ? ' full' : '')} role="meter" aria-label="Context" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+      data-tip-title={`Context ${tokensText(tokens)} / ${tokensText(COMPACT_AT)} (${pct}%)`}
+      data-tip="How much of this conversation the assistant reads with each question. The more it reads, the more each question costs. When it reaches the limit, the older part is summarised to keep it short; Clear starts afresh.">
+      <span className="ai-context-bar"><span style={{ width: `${pct}%` }} /></span>
+      {tokensText(tokens)}
+    </span>
+  );
+}
 
 /** Shows in the app what a change names (a track, a module or a clip). */
 export type ShowChange = (c: Change) => void;
@@ -100,7 +115,7 @@ export function ClearConversation({ disabled }: { disabled?: boolean }) {
 export function AssistantPanel({ loop, onShow, suggest, onClose }: { loop: AssistantLoop; onShow: ShowChange; suggest(): string[]; onClose(): void }) {
   const chat = useSyncExternalStore(conversation.subscribe, () => conversation.get());
   const live = useSyncExternalStore(loop.subscribe, () => loop.live);
-  const running = live !== null;
+  const running = live !== null, way = useAssistantWay();
   const [text, setText] = useState('');
   const list = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { field.current?.focus(); }, []);
@@ -115,7 +130,12 @@ export function AssistantPanel({ loop, onShow, suggest, onClose }: { loop: Assis
     <aside className="ai-panel" aria-label="Assistant">
       <header className="ai-head">
         <b>Assistant</b>
-        {chat.cost > 0 && <span className="ai-total" data-tip="The estimated cost of the whole conversation, from the tokens the assistant reported.">{costText(chat.cost)}</span>}
+        {way === 'plan'
+          ? <span className="ai-total" data-tip="The assistant uses your Claude plan here: what it does counts toward your plan’s usage limits, with no cost of its own. claude.ai shows how much of them is used.">On your plan</span>
+          : <>
+            {chat.cost > 0 && <span className="ai-total" data-tip="The estimated cost of the whole conversation, from the tokens the assistant reported.">{costText(chat.cost)}</span>}
+            {!!chat.context && <ContextGauge tokens={chat.context} />}
+          </>}
         <span className="ai-gap" />
         <ClearConversation disabled={running || !chat.shown.length} />
         <button className="ai-x" aria-label="Close the assistant" data-tip="Close (Ctrl+I). The conversation is kept." onClick={onClose}>×</button>

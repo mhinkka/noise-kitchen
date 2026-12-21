@@ -1,6 +1,7 @@
 // The Claude assistant part of Settings. Without a key it holds only the field for one, with what a key is for, where to get one and what
 // using it means (KeyPolicy: at the user's own risk, and how the key is handled); with a key it shows that one is in use, Forget the key,
-// the same policy folded, and the model and effort. See decisions 2, 3 and 8 of docs/ai-plan.md.
+// the same policy folded, and the model and effort. On claude.ai, where the assistant may use the user's Claude plan instead, it says so,
+// and that a key works only on GitHub Pages, as claude.ai lets the page reach no other site (decision 55). See decisions 2, 3 and 8 of docs/ai-plan.md.
 import { useState } from 'react';
 import { EFFORTS, offeredModels, usableModel } from '../../core/ai/models';
 import { WEB_SEARCH_PRICE } from '../../core/ai/cost';
@@ -8,6 +9,7 @@ import { Choice, Toggle } from '../settingRows';
 import { setSettings, useSettings } from '../settings';
 import { aiKey, useAiKey } from './aiKey';
 import { useWebSearchRefused } from './webSearchAccess';
+import { useAssistantWay } from './assistantAccess';
 import { ClearConversation } from './assistantPanel';
 
 /** What the tooltip of Web search says of organizations. */
@@ -15,6 +17,9 @@ const WEB_SEARCH_TIP = 'The searches are made by Anthropic’s servers, not by t
 
 /** The tooltip once the API has refused web search for the key. */
 const WEB_SEARCH_REFUSED = 'Your organization does not allow web search with this key: the API refused a question with it, and answered without it. An admin can turn web search on in the Claude Console, under Settings → Capabilities. Then forget the key and give it again here to try once more.';
+
+/** The app on GitHub Pages, where an API key can be used. */
+const PAGES = 'https://mhinkka.github.io/noise-kitchen/';
 
 /** Where keys are made. */
 const CONSOLE_KEYS = 'https://platform.claude.com/settings/keys';
@@ -66,39 +71,53 @@ function KeyField({ checking, problem }: { checking: boolean; problem?: string }
   );
 }
 
+/** What using the plan means, where the assistant uses it. */
+const PLAN_NOTE = 'Here on claude.ai the assistant uses your own Claude plan, with no API key: what it does counts toward your plan’s usage limits, as a chat with Claude does, and costs nothing more. claude.ai asks you once to allow it, at your first question.';
+
+/** The tooltip of Web search on the plan, where it cannot be used. */
+const WEB_SEARCH_PLAN = 'On your Claude plan, the assistant cannot search the web while it uses the app’s tools, which it needs for every question. With an API key, on GitHub Pages, it can.';
+
 /** The section in Settings. */
 export function AssistantSettings() {
-  const state = useAiKey(), s = useSettings(), searchRefused = useWebSearchRefused();
-  if (state.status !== 'ready') {
-    return (
-      <fieldset className="set-row">
-        <legend>Assistant</legend>
-        <KeyField checking={state.status === 'checking'} problem={state.status === 'none' ? state.problem : undefined} />
-      </fieldset>
-    );
-  }
-  const offered = offeredModels(state.models), model = usableModel(s.aiModel, offered), effort = EFFORTS.find(e => e.id === s.aiEffort)!;
+  const state = useAiKey(), way = useAssistantWay(), s = useSettings(), refused = useWebSearchRefused();
+  const field = <KeyField checking={state.status === 'checking'} problem={state.status === 'none' ? state.problem : undefined} />;
+  if (!way) return <fieldset className="set-row"><legend>Assistant</legend>{field}</fieldset>;
+  const onPlan = way === 'plan', searchRefused = onPlan || refused;
+  const offered = offeredModels(state.status === 'ready' ? state.models : null), model = usableModel(s.aiModel, offered), effort = EFFORTS.find(e => e.id === s.aiEffort)!;
   return (
     <>
       <fieldset className="set-row">
         <legend>Assistant</legend>
-        <p className="ai-key-row">
-          <span className="empty">A key is in use until this tab is closed or reloaded.</span>
-          <button onClick={() => aiKey.forget()}>Forget the key</button>
-        </p>
-        <details className="ai-policy-fold">
-          <summary>Your key: at your own risk, and how it is handled</summary>
-          <KeyPolicy />
-        </details>
+        {onPlan ? (
+          <>
+            <p className="empty ai-plan-note">{PLAN_NOTE}</p>
+            <p className="empty">
+              An API key cannot be used here, as claude.ai lets the page connect to no other site. To use one, open Noise Kitchen
+              on <a href={PAGES} target="_blank" rel="noopener noreferrer">GitHub Pages</a>.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="ai-key-row">
+              <span className="empty">A key is in use until this tab is closed or reloaded.</span>
+              <button onClick={() => aiKey.forget()}>Forget the key</button>
+            </p>
+            <details className="ai-policy-fold">
+              <summary>Your key: at your own risk, and how it is handled</summary>
+              <KeyPolicy />
+            </details>
+          </>
+        )}
       </fieldset>
       <Choice label="Model" value={model.id} options={offered.map(m => ({ id: m.id, label: m.name }))} onChange={v => setSettings({ aiModel: v })}
-        help={`${model.about} Costs $${model.input} per million tokens read and $${model.output} per million written.`} />
+        help={onPlan ? `${model.about} If your plan does not offer it, claude.ai answers with one it does.`
+          : `${model.about} Costs $${model.input} per million tokens read and $${model.output} per million written.`} />
       <Choice label="Effort" value={effort.id} options={EFFORTS.map(e => ({ id: e.id, label: e.label }))} onChange={v => setSettings({ aiEffort: v })}
         help={`How long the assistant thinks before it answers. ${effort.about}`} />
       <Toggle label="Web search" value={s.aiWebSearch && !searchRefused} disabled={searchRefused} onChange={v => setSettings({ aiWebSearch: v })}
-        help={searchRefused ? 'Not allowed for this key: see the tooltip.'
+        help={onPlan ? 'Only with an API key: see the tooltip.' : searchRefused ? 'Not allowed for this key: see the tooltip.'
           : `Lets the assistant search the web for what the app’s guide does not answer, such as music theory or a sound to imitate, and link the pages it used. Each search costs about $${WEB_SEARCH_PRICE} on top of the tokens it reads.`}
-        tip={searchRefused ? WEB_SEARCH_REFUSED : WEB_SEARCH_TIP} />
+        tip={onPlan ? WEB_SEARCH_PLAN : searchRefused ? WEB_SEARCH_REFUSED : WEB_SEARCH_TIP} />
       <fieldset className="set-row">
         <legend>Conversation</legend>
         <p className="ai-key-row">

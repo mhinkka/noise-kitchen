@@ -64,3 +64,9 @@ body.ai-veiled .ai-panel{position:relative;z-index:71}
 .ai-suggest{display:flex;flex-direction:column;gap:6px;align-self:stretch}
 .ai-suggest button{min-height:32px;padding:6px 10px;border-radius:8px;border:1px solid #3a3f47;background:#1f2329;color:#d6dbe2;text-align:left;cursor:pointer;font:inherit;font-size:13px}
 .ai-suggest button:hover{border-color:#d97757;color:#fff}
+
+/* How full the conversation is (assistantPanel.tsx ContextGauge) */
+.ai-context{display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-size:12px;cursor:default}
+.ai-context-bar{display:inline-block;width:42px;height:6px;border-radius:3px;background:#3a3f47;overflow:hidden}
+.ai-context-bar span{display:block;height:100%;background:#7fb6e0}
+.ai-context.full .ai-context-bar span{background:#e0a34a}

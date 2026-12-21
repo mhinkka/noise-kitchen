@@ -15,6 +15,9 @@ import { midiPorts } from '../midi';
 import { getSettings } from '../settings';
 import type { History } from '../useHistory';
 import { aiKey } from './aiKey';
+import { assistantWay } from './assistantAccess';
+import { claudePlan } from './claudePlan';
+import { PlanAsker } from './planAsker';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
 import { suggestionsFor } from '../../core/ai/suggestions';
@@ -179,6 +182,12 @@ class AppBridge {
 /** Every tool, in a fixed order so that the start of each request stays cached. */
 const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL];
 
+/** The model chosen in Settings, or the best one offered if the account does not list it. Without a key every model is offered. */
+function modelNow() {
+  const state = aiKey.state;
+  return usableModel(getSettings().aiModel, offeredModels(state.status === 'ready' ? state.models : null));
+}
+
 /** The assistant: its loop, and what shows a change it made. */
 export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[] }
 
@@ -193,11 +202,14 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
     webSearchRefused: () => webSearchAccess.refuse(),
     describeUi: () => describeUi(bridge.ui()),
     settings: () => {
-      const s = getSettings(), state = aiKey.state;
-      return {
-        model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: TOOLS,
-        webSearch: s.aiWebSearch && !webSearchAccess.refused,
-      };
+      const s = getSettings();
+      return { model: modelNow(), effort: s.aiEffort, system: assistantPrompt(), tools: TOOLS, webSearch: s.aiWebSearch && !webSearchAccess.refused };
+    },
+    plan: () => {
+      const sample = claudePlan.sampler, state = claudePlan.state;
+      if (assistantWay() !== 'plan' || !sample || state.status !== 'ready') return null;
+      return new PlanAsker(sample, () => ({ model: modelNow(), effort: getSettings().aiEffort, system: assistantPrompt(), tools: TOOLS, maxTools: state.maxTools }),
+        () => claudePlan.lost());
     },
   }));
   return useMemo(() => ({ loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()) }), [loop, bridge]);

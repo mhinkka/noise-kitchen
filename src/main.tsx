@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { claudePlan } from './ui/ai/claudePlan';
 import App from './App';
 import { Engine } from './audio/Engine';
 import { tutorialPatch } from './core/patch';
@@ -67,6 +68,8 @@ function start(data: HotData = {}) {
   // A rack paused before a reload stays paused
   if (getSettings().paused) engine.setOn(false);
   new StallWatch(() => engine.ctx, onStall);
+  // On claude.ai, the assistant may use the user's Claude plan: found out after the app is shown, never in its way (decision 55)
+  void claudePlan.start();
   createRoot(document.getElementById('root')!).render(<App engine={engine} initial={initial} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} />);
 }
 

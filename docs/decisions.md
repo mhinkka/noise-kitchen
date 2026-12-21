@@ -813,3 +813,47 @@ shown (`WEB_SEARCH_PRICE` in `core/ai/cost.ts`).
 *Consequences.* The tool list changes when the switch does, which starts the prompt cache again: a toggle, not something set per question.
 An API key is billed to the Console account's credit, never to a Claude subscription (Pro, Max, Team), so the cost shown in dollars is the
 only measure the page can give: the API reports no balance or quota to a key.
+
+## 54. The panel shows how full the conversation is, not a quota
+
+*Context.* The user asked for the context usage in the chat, as Claude's own apps show it, and for a remaining quota where the plan has one.
+
+*Decision.* After each request the loop keeps the conversation's size, `contextOf` (`core/ai/context.ts`): all its last step read, cached
+or not, and what it wrote. It is kept with the conversation (`Conversation.context`) and shown in the panel's header as a small gauge, with the
+tokens against `COMPACT_AT`, 100,000, the size at which the API summarises the older part (decision 49): a tooltip says that a fuller
+conversation costs more per question, and that Clear starts afresh. A quota is not shown: an API key is billed to the Console account's
+credit and has no plan limits, and the API reports no balance to a key (decision 53). The 5-hour limits of a Claude subscription are an
+account's, which only Anthropic's own apps signed in to it can read.
+
+*Consequences.* A change of the compaction size moves the gauge's end with it, as both read `COMPACT_AT`.
+
+## 55. On claude.ai, the assistant may use the user's own Claude plan
+
+*Context.* The user asked whether a Pro plan could pay for the assistant. An API key is billed to the Console account's credit, apart
+from any plan (decision 54), and a page outside Claude cannot use a plan's sign-in. But the app is also an artifact on claude.ai, whose
+runtime offers a page `sample`: it asks Claude as the person viewing the page, on their own plan, and can call functions of the page as tools.
+
+*Decision.* Where the runtime is there, the assistant can ask that way with no key. `ClaudePlan` (`ui/ai/claudePlan.ts`, the only file that
+reads `window.claude`) looks for `sample` at start and finds it usable only if it can run page tools. The loop's asking became a Strategy,
+`Asker`, given a `Turn`: the loop keeps what is shown and kept, and runs each tool with its approval, chip and changes, whichever way Claude
+is asked. `PlanAsker` makes one `sample` call per question, which runs the rounds of tools itself, offering the app's tools as page functions.
+They run one after another (the runtime may start several of a round at once) and a failed one throws, so that Claude reads it as an error.
+The runtime keeps no conversation and takes no system prompt, so each question sends the instructions first, as a user turn, then the conversation as text, the oldest
+left out first beyond 240 KB, then the question with the app's state (`core/ai/planRules.ts`). Tool descriptions over its 1 KB limit are cut to
+whole sentences and given in full with the instructions. The answer is kept in `Conversation.api` as plain text, so a key given later goes on
+from it. The model and effort chosen in Settings are passed, with the tier of the model to fall back on. Failures are read by their code:
+declining, or a plan or runtime that does not allow it, gives the plan up until the page is loaded again (the assistant hides if there is no
+key); a usage limit says so.
+
+A key given wins over the plan (`assistantWay`), as the user chose it. On the plan, the panel's header says *On your plan* in place of the
+cost and the context gauge, as the runtime reports no tokens; web search is off, as the runtime cannot search while it offers tools; and
+Settings says how the plan is used. The artifact declares `sample` among its capabilities.
+
+The artifact is built apart (`npm run build:artifact`, into `dist-artifact`) without the page's own Content Security Policy (decision 46):
+at the top of the page, ours refused what claude.ai's runtime loads, so `sample` never came and the assistant stayed hidden. claude.ai runs
+the page under its own policy, which lets it connect to no other site; so there a key cannot reach the API either, and Settings sends the
+user to GitHub Pages for one. The GitHub Pages build keeps the policy.
+
+*Consequences.* The plan path has no prompt caching or compaction: each question sends the whole conversation as text, which counts toward
+the plan's limits, and tool calls of earlier answers are not sent, only what was said. The runtime aborts a tool after 150 s, so an approval
+left waiting longer reaches Claude as no result. The eval (docs/ai-eval.md) is run with the key; the plan's models are the same.

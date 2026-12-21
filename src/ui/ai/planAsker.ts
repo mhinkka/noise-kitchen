@@ -1,0 +1,66 @@
+// Asks Claude on the user's own Claude plan (an Asker for the loop): one call of the artifact runtime's `sample` per question, which runs the
+// rounds of tools itself, calling the app's tools as functions of the page. Its use counts toward the plan's usage limits; it reports no
+// tokens, so the answer shows no cost. It keeps no conversation, so each question sends the conversation so far as text (planRules.ts).
+// See decision 55.
+import type { ClaudeModel, Effort } from '../../core/ai/models';
+import { fitDescription, planInstructions, planOutcome, planTurns, type ApiTool } from '../../core/ai/planRules';
+import type { Asker, Turn } from './assistantLoop';
+import type { Sampler, SampleOptions, SampleTool } from './claudePlan';
+
+/** What one question is asked with, read afresh for each. */
+export interface PlanAskSettings { model: ClaudeModel; effort: Effort; system: string; tools: readonly ApiTool[]; maxTools: number }
+
+/** The runtime's tier for a model, used when the model itself cannot answer for this user. */
+const tierOf = (m: ClaudeModel): SampleOptions['modelTier'] => (m.id.includes('opus') ? 'complex' : m.id.includes('haiku') ? 'quick' : 'default');
+
+/** What the runtime rejects with. */
+interface Rejection { code?: unknown; text?: unknown; reason?: unknown }
+
+/** Asks on the plan (Strategy). lost: called when the plan cannot be used in this view any more. */
+export class PlanAsker implements Asker {
+  constructor(private readonly sample: Sampler, private readonly settings: () => PlanAskSettings, private readonly lost: () => void) {}
+
+  async answer(turn: Turn): Promise<void> {
+    const s = this.settings();
+    // whole: all the answer has written, every round of it; kept: how much of it is in the answer's parts already
+    let whole = '', kept = 0;
+    const keep = () => { turn.text(whole.slice(kept)); kept = whole.length; };
+    // The runtime may run several calls of a round at once; the app's run one after another, as each may change what the next reads
+    let queue: Promise<unknown> = Promise.resolve();
+    const tools: SampleTool[] = s.tools.slice(0, s.maxTools).map(t => ({
+      name: t.name, description: fitDescription(t.description ?? ''), inputSchema: t.input_schema,
+      execute: input => {
+        const run = queue.then(async () => {
+          keep();
+          const r = await turn.tool(t.name, input);
+          // Thrown, the text reaches Claude as an error to correct, and the answer goes on
+          if (r.error) throw new Error(r.text);
+          return r.text;
+        });
+        queue = run.catch(() => undefined);
+        return run;
+      },
+    }));
+    try {
+      const r = await this.sample(planTurns(planInstructions(s.system, s.tools), turn.shown, turn.question, turn.appState), {
+        signal: turn.signal, tools, model: s.model.id, modelTier: tierOf(s.model), effort: s.effort,
+        onText: ({ text }) => { whole = text; turn.streaming(text.slice(kept)); },
+      });
+      whole = r.text;
+      keep();
+      // Kept as text, so that the conversation goes on with the key too
+      if (r.text.trim()) turn.api.push({ role: 'assistant', content: r.text });
+      if (r.truncated) turn.note('The answer was cut off at its greatest length. Ask for less at a time.');
+    } catch (e) {
+      const f = (e && typeof e === 'object' ? e : {}) as Rejection;
+      const code = typeof f.code === 'string' ? f.code : 'upstream_error';
+      // A refusal withdraws what was written; otherwise what came before the failure stays
+      if (code === 'refused') turn.withdraw();
+      else if (typeof f.text === 'string' && f.text.length >= kept) { whole = f.text; keep(); }
+      else turn.streaming('');
+      const o = planOutcome({ code, reason: typeof f.reason === 'string' ? f.reason : undefined });
+      if (o.lost) this.lost();
+      turn.note(o.text, o.problem);
+    }
+  }
+}

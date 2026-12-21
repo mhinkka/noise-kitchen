@@ -165,6 +165,13 @@ describe('the assistant’s loop', () => {
     expect(store.get().shown[1].parts[0]).toMatchObject({ kind: 'note', problem: true });
   });
 
+  it('keeps the size of the conversation after each request', async () => {
+    const { stream } = scripted([() => ({ ...message([text('Hi.')]), usage: { input_tokens: 10, cache_read_input_tokens: 4000, output_tokens: 90 } as BetaMessage['usage'] })]);
+    const { loop, store } = loopWith(stream);
+    await loop.ask('Hello');
+    expect(store.get().context).toBe(4100);
+  });
+
   it('keeps no refused answer, and says so', async () => {
     const { stream } = scripted([() => message([use('t1', 'read_song', {})], 'refusal')]);
     const { loop, store } = loopWith(stream);

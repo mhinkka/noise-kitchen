@@ -32,9 +32,9 @@ describe('a kept conversation', () => {
     expect(forKeeping({ ...c, api: [{ role: 'user', content: 'y'.repeat(9000) }] }, 5000)).toMatchObject({ restarted: true, kept: { api: [] } });
   });
   it('is read back defensively', () => {
-    expect(readConversation(null)).toEqual({ api: [], shown: [], cost: 0 });
-    expect(readConversation({ api: 'x', shown: [] })).toEqual({ api: [], shown: [], cost: 0 });
-    expect(readConversation({ api: [{ role: 'assistant', content: 'hi' }], shown: [{ role: 'x' }], cost: -1 })).toEqual({ api: [], shown: [], cost: 0 });
+    expect(readConversation(null)).toEqual({ api: [], shown: [], cost: 0, context: 0 });
+    expect(readConversation({ api: 'x', shown: [] })).toEqual({ api: [], shown: [], cost: 0, context: 0 });
+    expect(readConversation({ api: [{ role: 'assistant', content: 'hi' }], shown: [{ role: 'x' }], cost: -1 })).toEqual({ api: [], shown: [], cost: 0, context: 0 });
   });
 });
 

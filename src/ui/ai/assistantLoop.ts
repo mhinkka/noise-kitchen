@@ -1,10 +1,13 @@
 // The assistant's loop: asks Claude, streams its answer, runs the tools it asks for and sends back their results, until it is done, the user
 // presses Stop, or it has used MAX_ROUNDS rounds of tools. How Claude is asked, how the tools run and what the UI looks like are given to it
-// (Strategy), so that tests answer from a script and never call the API. See decisions 1, 7 and 9 of docs/ai-plan.md.
+// (Strategy), so that tests answer from a script and never call the API. Claude is asked with the user's API key here, or, where the app runs
+// as an artifact on claude.ai, on the user's Claude plan by an Asker of its own (planAsker.ts, decision 55). See decisions 1, 7 and 9 of
+// docs/ai-plan.md.
 import type { BetaContentBlock, BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { AskFailure, problemText } from '../../core/ai/apiProblems';
 import { requestCost } from '../../core/ai/cost';
 import type { Conversation, ShownEntry, ShownPart } from '../../core/ai/conversation';
+import { COMPACT_AT, contextOf } from '../../core/ai/context';
 import type { Change } from '../../core/ai/operations';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
 import type { ConversationStore } from './conversationStore';
@@ -37,9 +40,42 @@ export interface AskSettings {
 /** The server's web search, run by Anthropic: nothing of it passes through the page. A few searches per request at most, as each costs. */
 export const WEB_SEARCH_TOOL = { type: 'web_search_20260318', name: 'web_search', max_uses: 5 } as const;
 
-/** What the loop is given. */
+/**
+ * One answer under way, as the way of asking Claude (an Asker) sees it: the loop keeps what is shown and kept, and runs the tools with
+ * their approvals, chips and changes, whichever way Claude is asked.
+ */
+export interface Turn {
+  /** The conversation for the API, its newest message this question with the app's state. What the Asker adds to it is kept. */
+  readonly api: BetaMessageParam[];
+  /** The conversation as shown, before this question. */
+  readonly shown: readonly ShownEntry[];
+  /** The question, and the state of the app sent with it. */
+  readonly question: string; readonly appState: string;
+  readonly signal: AbortSignal;
+  /** The text being written now, shown after the parts so far; '' when there is none. */
+  streaming(text: string): void;
+  /** Adds a finished text to the answer, in place of the text streamed. */
+  text(text: string): void;
+  /** Adds a note from the app to the answer. */
+  note(text: string, problem?: boolean): void;
+  /** Adds a chip saying what Claude did by itself, such as a web search. */
+  chip(text: string): void;
+  /** Takes back the texts of this answer: Claude withdrew them. */
+  withdraw(): void;
+  /** Runs a tool Claude asked for, as the panel shows it: with a chip, its changes and, if it needs one, the user's yes. */
+  tool(name: string, input: unknown): Promise<ToolOutcome>;
+  /** Adds what a request cost, in dollars, and the size of the conversation after it, in tokens, when known. */
+  spent(cost: number, context?: number): void;
+}
+
+/** A way of asking Claude (Strategy): runs one answer to its end, and never throws. */
+export interface Asker { answer(turn: Turn): Promise<void> }
+
+/** What the loop is given. stream and settings ask with the API key; plan, if it gives an Asker, is used instead. */
 export interface LoopParts {
   stream: Streamer; runTool: ToolRunner; settings(): AskSettings; store: ConversationStore;
+  /** The way of asking on the user's Claude plan, when the assistant uses it now; null when it uses the key (decision 55). */
+  plan?(): Asker | null;
   /** The state of the UI, sent at the start of each question (decision 11). */
   describeUi(): string;
   /** Called when an answer ends, however it ends, before it is kept: where the answer's changes become one undo step (decision 51). */
@@ -54,8 +90,6 @@ export const MAX_ROUNDS = 25;
 const MAX_RETRIES = 2;
 /** The longest answer of one request, in tokens. */
 const MAX_TOKENS = 32_000;
-/** The size of the conversation at which the API summarises its older part, in input tokens (its least is 50,000). */
-export const COMPACT_AT = 100_000;
 
 /** What the panel shows while an answer comes: the answer so far, or null when none is running. */
 export type LiveAnswer = ShownEntry | null;
@@ -125,105 +159,129 @@ export class AssistantLoop {
   async ask(question: string): Promise<void> {
     const text = question.trim();
     if (!text || this.running) return;
-    const { store } = this.parts, abort = new AbortController();
+    const { store } = this.parts, abort = new AbortController(), appState = this.parts.describeUi();
     this.#abort = abort;
     const before = store.get();
     const api: BetaMessageParam[] = [...before.api, {
       role: 'user',
-      content: [{ type: 'text', text: `<app_state>\n${this.parts.describeUi()}\n</app_state>` }, { type: 'text', text }],
+      content: [{ type: 'text', text: `<app_state>\n${appState}\n</app_state>` }, { type: 'text', text }],
     }];
     const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text }] };
     store.set({ ...before, api, shown: [...before.shown, asked] });
     const answer: ShownPart[] = [];
     let cost = 0, streamed = '';
     const show = () => this.#show({ role: 'assistant', parts: streamed ? [...answer, { kind: 'text', text: streamed }] : [...answer], cost });
-    const note = (t: string, problem = false) => answer.push({ kind: 'note', text: t, problem });
+    const turn: Turn = {
+      api, shown: before.shown, question: text, appState, signal: abort.signal,
+      streaming: t => { streamed = t; show(); },
+      // Takes the place of the text streamed, with no redraw of its own: what is drawn stays the same
+      text: t => { streamed = ''; if (t.trim()) answer.push({ kind: 'text', text: t }); },
+      note: (t, problem = false) => { answer.push({ kind: 'note', text: t, problem }); show(); },
+      chip: t => { answer.push({ kind: 'tool', text: t }); show(); },
+      withdraw: () => { streamed = ''; answer.splice(0, answer.length, ...answer.filter(p => p.kind !== 'text')); show(); },
+      tool: (name, input) => this.#tool(name, input, abort.signal, answer, show),
+      spent: (c, context) => { cost += c; if (context !== undefined) store.set({ ...store.get(), context }); },
+    };
     show();
-
     try {
-      // without: web search is left out after a request with it was refused, to find out whether it was the cause
-      for (let round = 0, retries = 0, without = false; ; ) {
-        const settings = this.parts.settings(), searching = !!settings.webSearch && !without;
-        let msg: BetaMessage;
-        try {
-          msg = await this.parts.stream(requestFor(api, { ...settings, webSearch: searching }), abort.signal, t => { streamed += t; show(); });
-          retries = 0;
-          if (without) {
-            without = false;
-            this.parts.webSearchRefused?.();
-            note('Your organization does not allow web search with this key, so the assistant answered without it. An admin can allow it in the Claude Console.');
-          }
-        } catch (e) {
-          streamed = '';
-          const f = e instanceof AskFailure ? e : new AskFailure({ offline: true });
-          if (f.how === 'garbled' && retries++ < MAX_RETRIES) continue;
-          // A request refused as not allowed, or not valid, with web search may be refused for it alone: asked once more without it
-          if (searching && f.how === 'failed' && (f.failure.status === 400 || f.failure.status === 403)) { without = true; continue; }
-          note(f.how === 'stopped' ? 'Stopped.' : f.how === 'garbled' ? 'The answer could not be read. Ask again.' : problemText(f.failure), f.how !== 'stopped');
-          break;
-        }
-        streamed = '';
-        cost += requestCost(msg.usage, settings.model);
-        this.#took(msg.content, answer);
-        const uses = msg.content.filter((b): b is Extract<BetaContentBlock, { type: 'tool_use' }> => b.type === 'tool_use');
-        // A refused answer is not kept: it may end in a tool call cut off mid-way, which could never be answered
-        if (msg.stop_reason === 'refusal') { note('The assistant declined to answer this. Try asking in another way.', true); break; }
-        if (msg.stop_reason === 'max_tokens' && uses.length) { note('The answer grew too long and was cut off. Ask for less at a time.', true); break; }
-        api.push({ role: 'assistant', content: msg.content });
-        if (msg.stop_reason === 'model_context_window_exceeded') { note('The conversation is too long to go on. Clear it to start afresh.', true); break; }
-        if (msg.stop_reason === 'pause_turn') continue;
-        if (msg.stop_reason !== 'tool_use' || !uses.length) {
-          if (msg.stop_reason === 'max_tokens') note('The answer was cut off at its greatest length.');
-          break;
-        }
-        // One after another, as each may change what the next reads; every call gets its result, even after Stop, so that the conversation stays whole
-        const results: BetaToolResultBlockParam[] = [];
-        for (const u of uses) {
-          const approve: Approve = question => {
-            if (abort.signal.aborted) return Promise.resolve(false);
-            const card: ShownPart & { kind: 'approval' } = { kind: 'approval', text: question };
-            answer.push(card);
-            const answered = new Promise<boolean>(res => {
-              this.#decide = yes => { card.answer = yes ? 'yes' : 'no'; show(); res(yes); };
-            });
-            show();
-            return answered;
-          };
-          const r = await this.parts.runTool(u.name, u.input, approve);
-          // A failed call says nothing in the panel: Claude corrects it and tries again
-          const chip = r.chip ?? (r.error ? null : toolText(u.name, u.input));
-          if (chip) answer.push({ kind: 'tool', text: chip });
-          for (const c of r.changes ?? []) answer.push({ kind: 'change', ...c });
-          results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
-          show();
-        }
-        api.push({ role: 'user', content: results });
-        show();
-        if (++round >= MAX_ROUNDS) { note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); break; }
-      }
+      await (this.parts.plan?.() ?? this.#api).answer(turn);
     } finally {
       this.parts.ended?.();
       const now = store.get();
-      store.set({ api, shown: [...now.shown, { role: 'assistant', parts: answer, cost }], cost: now.cost + cost });
+      store.set({ api, shown: [...now.shown, { role: 'assistant', parts: answer, cost }], cost: now.cost + cost, context: now.context ?? 0 });
       if (store.save()) store.set(withNote(store.get(), 'The conversation grew too large to keep whole; the assistant starts afresh from here.'));
       this.#abort = null;
       this.#show(null);
     }
   }
 
-  /** Adds what a message says to the parts shown: its text, and a note when the older conversation was summarised. */
-  #took(content: readonly BetaContentBlock[], answer: ShownPart[]) {
-    for (const b of content) {
-      if (b.type === 'text' && b.text.trim()) answer.push({ kind: 'text', text: b.text });
-      else if (b.type === 'server_tool_use' && b.name === 'web_search') {
-        const q = (b.input as { query?: unknown } | null)?.query;
-        answer.push({ kind: 'tool', text: typeof q === 'string' ? `Searched the web for “${q}”` : 'Searched the web' });
+  /** Runs a tool with an approval card when it asks the user's yes, and adds its chip and changes to the answer. */
+  async #tool(name: string, input: unknown, signal: AbortSignal, answer: ShownPart[], show: () => void): Promise<ToolOutcome> {
+    const approve: Approve = question => {
+      if (signal.aborted) return Promise.resolve(false);
+      const card: ShownPart & { kind: 'approval' } = { kind: 'approval', text: question };
+      answer.push(card);
+      const answered = new Promise<boolean>(res => {
+        this.#decide = yes => { card.answer = yes ? 'yes' : 'no'; show(); res(yes); };
+      });
+      show();
+      return answered;
+    };
+    const r = await this.parts.runTool(name, input, approve);
+    // A failed call says nothing in the panel: Claude corrects it and tries again
+    const chip = r.chip ?? (r.error ? null : toolText(name, input));
+    if (chip) answer.push({ kind: 'tool', text: chip });
+    for (const c of r.changes ?? []) answer.push({ kind: 'change', ...c });
+    show();
+    return r;
+  }
+
+  /** Asks with the API key: request after request, until Claude is done with tools (decisions 7 and 49). */
+  readonly #api: Asker = { answer: turn => this.#apiAnswer(turn) };
+
+  async #apiAnswer(turn: Turn): Promise<void> {
+    const { api } = turn;
+    let streamed = '';
+    // without: web search is left out after a request with it was refused, to find out whether it was the cause
+    for (let round = 0, retries = 0, without = false; ; ) {
+      const settings = this.parts.settings(), searching = !!settings.webSearch && !without;
+      let msg: BetaMessage;
+      try {
+        msg = await this.parts.stream(requestFor(api, { ...settings, webSearch: searching }), turn.signal, t => { streamed += t; turn.streaming(streamed); });
+        retries = 0;
+        if (without) {
+          without = false;
+          this.parts.webSearchRefused?.();
+          turn.note('Your organization does not allow web search with this key, so the assistant answered without it. An admin can allow it in the Claude Console.');
+        }
+      } catch (e) {
+        streamed = '';
+        turn.streaming('');
+        const f = e instanceof AskFailure ? e : new AskFailure({ offline: true });
+        if (f.how === 'garbled' && retries++ < MAX_RETRIES) continue;
+        // A request refused as not allowed, or not valid, with web search may be refused for it alone: asked once more without it
+        if (searching && f.how === 'failed' && (f.failure.status === 400 || f.failure.status === 403)) { without = true; continue; }
+        turn.note(f.how === 'stopped' ? 'Stopped.' : f.how === 'garbled' ? 'The answer could not be read. Ask again.' : problemText(f.failure), f.how !== 'stopped');
+        return;
       }
-      else if (b.type === 'compaction') answer.push({ kind: 'note', text: 'The assistant summarised the older part of the conversation to keep it short.' });
+      streamed = '';
+      turn.spent(requestCost(msg.usage, settings.model), contextOf(msg.usage));
+      took(msg.content, turn);
+      const uses = msg.content.filter((b): b is Extract<BetaContentBlock, { type: 'tool_use' }> => b.type === 'tool_use');
+      // A refused answer is not kept: it may end in a tool call cut off mid-way, which could never be answered
+      if (msg.stop_reason === 'refusal') { turn.note('The assistant declined to answer this. Try asking in another way.', true); return; }
+      if (msg.stop_reason === 'max_tokens' && uses.length) { turn.note('The answer grew too long and was cut off. Ask for less at a time.', true); return; }
+      api.push({ role: 'assistant', content: msg.content });
+      if (msg.stop_reason === 'model_context_window_exceeded') { turn.note('The conversation is too long to go on. Clear it to start afresh.', true); return; }
+      if (msg.stop_reason === 'pause_turn') continue;
+      if (msg.stop_reason !== 'tool_use' || !uses.length) {
+        if (msg.stop_reason === 'max_tokens') turn.note('The answer was cut off at its greatest length.');
+        return;
+      }
+      // One after another, as each may change what the next reads; every call gets its result, even after Stop, so that the conversation stays whole
+      const results: BetaToolResultBlockParam[] = [];
+      for (const u of uses) {
+        const r = await turn.tool(u.name, u.input);
+        results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
+      }
+      api.push({ role: 'user', content: results });
+      if (++round >= MAX_ROUNDS) { turn.note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); return; }
     }
   }
 
   #show(a: LiveAnswer) { this.#live = a; this.#listeners.forEach(fn => fn()); }
+}
+
+/** Adds what a message says to the answer: its text, its web searches, and a note when the older conversation was summarised. */
+function took(content: readonly BetaContentBlock[], turn: Turn) {
+  for (const b of content) {
+    if (b.type === 'text') turn.text(b.text);
+    else if (b.type === 'server_tool_use' && b.name === 'web_search') {
+      const q = (b.input as { query?: unknown } | null)?.query;
+      turn.chip(typeof q === 'string' ? `Searched the web for “${q}”` : 'Searched the web');
+    }
+    else if (b.type === 'compaction') turn.note('The assistant summarised the older part of the conversation to keep it short.');
+  }
 }
 
 /** The conversation with a note from the app at its end. */

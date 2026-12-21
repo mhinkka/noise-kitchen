@@ -14,11 +14,14 @@ export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: s
 /** One entry of the panel: what the user asked, or Claude's answer with what it cost. */
 export interface ShownEntry { role: 'user' | 'assistant'; parts: ShownPart[]; cost?: number }
 
-/** The whole conversation as kept. cost: of every answer so far, in US dollars. */
-export interface Conversation { api: BetaMessageParam[]; shown: ShownEntry[]; cost: number }
+/**
+ * The whole conversation as kept. cost: of every answer so far, in US dollars; context: its size in tokens after the latest request
+ * (core/ai/context.ts), 0 or none before any.
+ */
+export interface Conversation { api: BetaMessageParam[]; shown: ShownEntry[]; cost: number; context?: number }
 
 /** An empty conversation. */
-export const emptyConversation = (): Conversation => ({ api: [], shown: [], cost: 0 });
+export const emptyConversation = (): Conversation => ({ api: [], shown: [], cost: 0, context: 0 });
 
 /** The most a kept conversation may take, in characters of JSON: about 1 MB, leaving localStorage room for the song. */
 export const MAX_KEPT = 1_000_000;
@@ -44,7 +47,8 @@ export function forKeeping(c: Conversation, max = MAX_KEPT): { kept: Conversatio
   while (size() > max && shown.length > 2) shown = shown.slice(Math.ceil(shown.length / 4));
   const restarted = size() > max;
   if (restarted) api = [];
-  return { kept: { api, shown, cost: c.cost }, restarted };
+  // Messages started afresh are no longer read: the context is empty again
+  return { kept: { api, shown, cost: c.cost, context: restarted ? 0 : c.context ?? 0 }, restarted };
 }
 
 /** A conversation read back from storage, or an empty one for anything broken or old. */
@@ -55,5 +59,9 @@ export function readConversation(raw: unknown): Conversation {
   const api = r.api.filter((m): m is BetaMessageParam => !!m && (m.role === 'user' || m.role === 'assistant') && (typeof m.content === 'string' || Array.isArray(m.content)));
   const shown = r.shown.filter((e): e is ShownEntry => !!e && (e.role === 'user' || e.role === 'assistant') && Array.isArray(e.parts));
   // The API wants a user message first; messages that do not start so are not sent again
-  return { api: api[0]?.role === 'user' ? api : [], shown, cost: typeof r.cost === 'number' && r.cost >= 0 ? r.cost : 0 };
+  const sent = api[0]?.role === 'user' ? api : [];
+  return {
+    api: sent, shown, cost: typeof r.cost === 'number' && r.cost >= 0 ? r.cost : 0,
+    context: sent.length && typeof r.context === 'number' && r.context >= 0 ? r.context : 0,
+  };
 }
