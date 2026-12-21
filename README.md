@@ -146,6 +146,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Type the value of a point; copy, paste, clear or remove a line | Right-click the line, or **⋯** beside its name | Hold an empty place, or **⋯** |
 | Send a track to an effect track | Drag its **→** slider under Vol and Pan; double-click for none | Drag the slider |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |
+| Make a recording louder or quieter, get back what was trimmed, or save it as a WAV file | Right-click the recording | Hold the recording |
 | Record the microphone onto a track | Switch on **Mic** on the track, arm it with **R**, and press record | Tap the same |
 | Put a knob you turned while the song played back on its line | *Back to the line* in the toolbar, or stop the song | The same |
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |

@@ -48,3 +48,19 @@ describe('audio clips', () => {
     expect(mergeOverlaps(s, ['a2']).tracks[0].clips).toHaveLength(2);
   });
 });
+
+describe('changing a recording', () => {
+  it('plays louder and quieter by steps, and back to as recorded', async () => {
+    const { withGain, gainDb } = await import('../../src/core/audioClips');
+    const louder = withGain(take(0, 4), 3);
+    expect(gainDb(louder.audio!)).toBeCloseTo(3, 3);
+    expect(withGain(louder, -3).audio).not.toHaveProperty('gain');
+  });
+
+  it('gets its whole recording back after its edges were trimmed', async () => {
+    const { wholeTake } = await import('../../src/core/audioClips');
+    const trimmed = resizeClip(resizeClip(take(2, 4), 'start', 3), 'end', 4); // 3 to 4 of a recording at 2 to 6
+    expect(wholeTake(trimmed, T60)).toMatchObject({ start: 2, length: 4, audio: { at: 0 } });
+    expect(wholeTake({ ...take(0, 8, -1, 2), loop: 1 }, T60)).toMatchObject({ start: 0, length: 8, loop: 2, audio: { at: 0 } });
+  });
+});

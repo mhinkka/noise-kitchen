@@ -8,7 +8,8 @@ import { barLengths, meterName } from '../../core/meter';
 import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
 import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
 import { effectTracks, isEffectTrack } from '../../core/sends';
-import { loopSong, masterVol, moveTrack, trackName, type Song, type Track } from '../../core/song';
+import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_CLIP_GAIN, wholeTake, withGain } from '../../core/audioClips';
+import { loopSong, masterVol, moveTrack, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
 import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
@@ -18,7 +19,7 @@ import type { LoadInstrument } from '../presetMenu';
 import { setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
-import { isAudioFile, placeAudioFile } from './audioTakes';
+import { isAudioFile, placeAudioFile, saveTakeFile } from './audioTakes';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
 import { Lane, type LaneHandlers } from './lane';
@@ -165,6 +166,12 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     }
   };
   const key = (e: React.KeyboardEvent) => trackKey(e, { shownId, clipsSelected: clips.selected.length > 0, actions, copyClips, paste }) || clips.key(e);
+  /** The recording of the clip the menu is for, if it is an audio clip. */
+  const menuClip = menu?.clipId ? placedClips(song, [menu.clipId])[0]?.clip : undefined;
+  const menuTake = menuClip && isAudioClip(menuClip) ? menuClip.audio : undefined;
+  /** Changes the selected recordings, in one undo step; clips of notes stay as they are. */
+  const changeTakes = (fn: (c: Clip) => Clip) =>
+    edits.change(s => placedClips(s, clips.selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s));
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
@@ -176,6 +183,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'repeat') clips.toggleRepeat();
     else if (act === 'loop') edits.change(s => loopSong(s, span!.start, span!.end));
     else if (act === 'remove') clips.remove();
+    else if (act === 'louder' || act === 'quieter') changeTakes(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB));
+    else if (act === 'whole') changeTakes(c => wholeTake(c, speed));
+    else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };
   const bar = song.beatsPerBar * zoom;
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
@@ -246,14 +256,20 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       </div>
       </WithPalette>
       {menu && (menu.clipId
-        ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
+        ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${gainDb(menuTake) >= 0 ? '+' : '−'}${Math.abs(gainDb(menuTake)).toFixed(1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={[
-            { act: 'edit', label: 'Edit the notes', keys: 'Double-click' },
+            // What the clip plays, then where the song plays, then the clipboard, and removing it last
+            ...(menuTake ? [
+              { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (menuTake.gain ?? 1) >= MAX_CLIP_GAIN },
+              { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
+              { act: 'whole', label: 'Show the whole recording' },
+            ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click' }]),
+            { act: 'repeat', label: menuTake ? (clips.repeats ? 'Play the recording only once' : 'Repeat the recording when made longer') : clips.repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
+            ...(menuTake ? [{ act: 'save', label: 'Save the recording as a file…' }] : []),
+            { act: 'loop', label: 'Loop the song here', sep: true },
             { act: 'copy', label: 'Copy', keys: 'Ctrl+C', sep: true },
             { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
             { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
-            { act: 'repeat', label: clips.repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
-            { act: 'loop', label: 'Loop the song here', sep: true },
             { act: 'remove', label: 'Remove', keys: 'Del', sep: true },
           ]} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}

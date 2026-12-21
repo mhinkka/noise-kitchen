@@ -1,6 +1,9 @@
 // Keeping recordings for audio clips in the browser: files dropped on a track, and takes from the microphone. They go into the same store
 // as the samples of instruments (audio/samples.ts), which is limited, so the person is told when one could not be kept or room runs short.
-import { addSample, getBuffer, MAX_BYTES } from '../../audio/samples';
+import { encodeBuffer } from '../../audio/Recorder';
+import { addSample, getBuffer, MAX_BYTES, sampleName } from '../../audio/samples';
+import { exportName } from '../../core/fileName';
+import { saveFile } from '../download';
 import { audioClip } from '../../core/audioClips';
 import { putClip } from '../../core/song';
 import type { SongEdits } from './songEdits';
@@ -70,4 +73,13 @@ export async function placeAudioFile(ctx: BaseAudioContext, f: File, at: DropPla
   } catch (e) {
     say(e instanceof Error ? e.message : `${f.name} could not be loaded.`);
   }
+}
+
+/** Saves a recording as a WAV file, in stereo if it was recorded so, named after it. say: tells the person why it could not be. */
+export async function saveTakeFile(ctx: BaseAudioContext, sample: string, say: (text: string) => void) {
+  const buffer = await getBuffer(ctx, sample);
+  if (!buffer) { say('This recording is not in this browser.'); return; }
+  const wav = encodeBuffer(buffer, { format: 'wav16', mono: buffer.numberOfChannels < 2, kbps: 0, waitForSound: false, prefix: '' });
+  try { await saveFile(exportName(sampleName(sample) ?? 'recording', 'recording', 'wav', new Date()), wav); }
+  catch { say('The file could not be saved.'); }
 }

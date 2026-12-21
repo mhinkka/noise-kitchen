@@ -86,3 +86,28 @@ export function audioClip(t: Tempo, start: number, take: Pick<AudioTake, 'sample
 
 /** Whether a track holds any audio clip. */
 export const hasAudio = (clips: readonly Clip[]) => clips.some(isAudioClip);
+
+/** How much one step of Louder or Quieter changes a recording, in decibels. */
+export const GAIN_STEP_DB = 3;
+
+/** An audio clip played louder or quieter by some decibels, within 0 to MAX_CLIP_GAIN; any other clip as it is. */
+export function withGain(c: Clip, db: number): Clip {
+  if (!isAudioClip(c)) return c;
+  const gain = Math.min(MAX_CLIP_GAIN, (c.audio.gain ?? 1) * 10 ** (db / 20));
+  const { gain: _old, ...audio } = c.audio;
+  return { ...c, audio: Math.abs(gain - 1) < 1e-3 ? audio : { ...audio, gain: Math.round(gain * 1e4) / 1e4 } };
+}
+
+/** How loud a recording plays, in decibels: 0 as it was recorded. */
+export const gainDb = (t: AudioTake) => 20 * Math.log10(Math.max(1e-4, t.gain ?? 1));
+
+/**
+ * An audio clip made as long as its recording again, after its edges were trimmed: from the recording's first sound, or the song's start, to its end.
+ * A repeating clip keeps its place and length, and each round becomes the whole recording.
+ */
+export function wholeTake(c: Clip, t: Tempo): Clip {
+  if (!isAudioClip(c)) return c;
+  if (c.loop) return { ...c, loop: Math.max(1 / 16, takeBeats(t, c.start, c.audio.secs)), audio: { ...c.audio, at: 0 } };
+  const anchor = c.start + c.audio.at, start = Math.max(0, anchor), end = anchor + takeBeats(t, anchor, c.audio.secs);
+  return { ...c, start, length: Math.max(1 / 16, end - start), audio: { ...c.audio, at: anchor - start } };
+}
