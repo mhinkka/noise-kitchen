@@ -16,7 +16,7 @@ import { useSavedVersion } from './savedChanges';
 import { setSettings, useSettings } from './settings';
 import { shortlistEntries, starOf, useRecent } from './shortlists';
 import { readInstalled } from './subLibraries';
-import { freshSub, readSubs, type SavedSub } from './subLibrary';
+import { deleteSub, freshSub, readSubs, type SavedSub } from './subLibrary';
 
 /** What the palette does. */
 interface PaletteActions {
@@ -40,11 +40,12 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
       title: moduleTip(t, n).text, tipTitle: moduleTip(t).title,
     };
   };
-  /** A saved sub-patch's entry. k: its shortlist key; key: its menu key; about: where it comes from, for its tooltip. */
-  const subItem = (k: ShortlistKey, key: string, s: { name: string; module: ModuleState }, about: string): MenuItem => ({
+  /** A saved sub-patch's entry. k: its shortlist key; key: its menu key; about: where it comes from, for its tooltip; own: saved by the user, who can delete it. */
+  const subItem = (k: ShortlistKey, key: string, s: { name: string; module: ModuleState }, about: string, own = false): MenuItem => ({
     key, label: <><b className="pm-mod">{s.name}</b> {moduleCount(s.module)}</>,
     color: getDef('sub').color, onSelect: () => { moduleShortlists.noteAdded(k); onAddSub(freshSub(s)); }, star: star(k, s.name),
     title: `${about}.`, modules: moduleSummary(s.module.sub!.patch), tipTitle: `${s.name} · sub-patch`,
+    remove: own ? { name: s.name, run: () => deleteSub(s.name) } : undefined,
   });
   const mine = (s: SavedSub) => `Your sub-patch, saved ${s.saved.slice(0, 10)}`;
   const fromLib = (library: string) => `From the library “${library}”`;
@@ -60,7 +61,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
   };
   /** My sub-patches, then each installed library under its own name, after the module families. */
   const subs = (q = ''): MenuEntry[] => [
-    ...subsUnder(SUB_GROUP.id, SUB_GROUP.label, readSubs(), s => subItem(mySubKey(s.name), `${SUB_GROUP.id}:${s.name}`, s, mine(s)), q),
+    ...subsUnder(SUB_GROUP.id, SUB_GROUP.label, readSubs(), s => subItem(mySubKey(s.name), `${SUB_GROUP.id}:${s.name}`, s, mine(s), true), q),
     ...readInstalled().flatMap(l => subsUnder('lib:' + l.name, l.name, l.subs,
       s => subItem(libSubKey(l.name, s.name), `lib:${l.name}:${s.name}`, s, fromLib(l.name)), q)),
   ];
@@ -69,7 +70,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
     const t = parseKey(k);
     if (!t) return null;
     if (t.kind === 'type') return item(counts, prefix)(t.type);
-    if (t.kind === 'sub') { const s = readSubs().find(x => x.name === t.name); return s ? subItem(k, prefix + k, s, mine(s)) : null; }
+    if (t.kind === 'sub') { const s = readSubs().find(x => x.name === t.name); return s ? subItem(k, prefix + k, s, mine(s), true) : null; }
     const s = readInstalled().find(l => l.name === t.library)?.subs.find(x => x.name === t.name);
     return s ? subItem(k, prefix + k, s, fromLib(t.library)) : null;
   };

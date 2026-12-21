@@ -2,6 +2,7 @@
 // narrow strip, and on a small screen it lies over the view. Its contents are menu entries (see dropMenu.tsx),
 // with sub-menus as sections that open in place. Used by the Add module and Add track palettes.
 import { useRef, useState } from 'react';
+import { DeleteButton } from './deleteButton';
 import { focusEntry, NARROW, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './dropMenu';
 
 /** The contents of a view with a palette at their left. */
@@ -62,10 +63,11 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
   const entry = (e: MenuEntry): React.ReactNode => e.kind === 'sub' ? section(e) : e.kind === 'head' ? (
     <li key={'h-' + e.key} className="pal-head" style={e.color ? { '--hc': e.color } as React.CSSProperties : undefined}>{e.label}</li>
   ) : (
-    <li key={e.key} className={e.sep ? 'pal-sep' : undefined}>
+    <li key={e.key} className={[e.sep && 'pal-sep', e.remove && 'pal-own'].filter(Boolean).join(' ') || undefined}>
       <button className="pal-entry" data-entry="" {...tipAttrs(e, 'right')} onClick={b => { letGo(b); choose(e); }}>
         {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.label}</span>{e.badge && <span className="pm-badge">{e.badge}</span>}
       </button>
+      {e.remove && <DeleteButton remove={e.remove} />}
       {e.star && (
         <button className={'pal-star' + (e.star.on ? ' on' : '')} aria-pressed={e.star.on} aria-label={e.star.label} title={e.star.label}
           onClick={b => { letGo(b); e.star!.toggle(); }}>{e.star.on ? '★' : '☆'}</button>

@@ -232,13 +232,34 @@ describe('Transport', () => {
       expect([transport.playing, transport.position()]).toEqual([false, 6]);
     });
 
+    it('repeats it while it loops, and ends after the round in which that is switched off', () => {
+      load(song([note(60, 2, 1)]));
+      transport.playPassage({ from: 2, to: 4, loop: true });
+      run(4.5);
+      expect(log.filter(l => l[0] === '+')).toEqual(['+60@0.050 track', '+60@2.050 track', '+60@4.050 track']);
+      transport.changePassage({ loop: false });
+      run(6.5);
+      expect(log.filter(l => l[0] === '+')).toHaveLength(3);
+      expect([transport.playing, transport.position()]).toEqual([false, 0]);
+    });
+
+    it('starts to loop when that is switched on while it plays', () => {
+      load(song([note(60, 0, 1)]));
+      transport.playPassage({ from: 0, to: 2 });
+      run(1);
+      transport.changePassage({ loop: true });
+      run(3);
+      expect(log.filter(l => l[0] === '+')).toEqual(['+60@0.050 track', '+60@2.050 track']);
+      transport.stop();
+    });
+
     it('can leave out the other tracks, also while it plays', () => {
       const s = song([note(60, 0, 0.5), note(62, 2, 0.5)]);
       load(s);
       transport.playPassage({ from: 0, to: 4, only: 'another' });
       run(1);
       expect(log.filter(l => l[0] === '+')).toEqual([]);
-      transport.limitPassage();
+      transport.changePassage({ only: undefined });
       run(3);
       expect(log.filter(l => l[0] === '+')).toEqual(['+62@2.050 track']);
     });

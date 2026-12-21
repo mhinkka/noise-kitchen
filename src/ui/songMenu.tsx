@@ -34,7 +34,8 @@ export function songTip(name: string, song: Song): TipSource {
 function songsToChoose(onLoad: (s: Song) => void, current: string) {
   const choice = (key: string, name: string, value: Song, mine: boolean): Choice<Song> => ({
     name, value, mine, category: value.category,
-    entry: () => ({ key, label: name, ...songTip(name, value), cur: name === current, onSelect: () => onLoad(value) }),
+    entry: () => ({ key, label: name, ...songTip(name, value), cur: name === current, onSelect: () => onLoad(value),
+      remove: mine ? { name, run: () => savedSongs.remove(name) } : undefined }),
   });
   return new Choices([
     ...EXAMPLE_SONGS.map(s => choice(s.name, s.name, s.make(), false)),

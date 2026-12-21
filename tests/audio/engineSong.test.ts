@@ -66,9 +66,9 @@ describe('Engine.syncSong', () => {
     expect(gains()).toEqual([true, false]);
     engine.syncSong({ ...mixed, bpm: 90 }); // a change of the song meanwhile
     expect(gains()).toEqual([true, false]);
-    engine.transport.limitPassage();
+    engine.transport.changePassage({ only: undefined });
     expect(gains()).toEqual([false, true]);
-    engine.transport.limitPassage(a);
+    engine.transport.changePassage({ only: a });
     engine.transport.stop();
     expect(gains()).toEqual([false, true]);
   });

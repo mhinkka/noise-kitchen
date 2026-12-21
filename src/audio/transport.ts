@@ -90,8 +90,11 @@ export class Transport implements SongClock {
   get spans() { return this.due; }
   get serial() { return this.count; }
   get beatsPerBar() { return this.bar; }
-  /** The stretch that loops now, if any. A passage does not loop. */
-  get loop() { return this.part ? undefined : this.range; }
+  /** The stretch that loops now, if any: the song's, or the passage playing in its place. */
+  get loop(): Song['loop'] {
+    const { part } = this;
+    return part ? (part.loop ? { start: part.from, end: part.to } : undefined) : this.range;
+  }
   /** The passage playing now, if it is not the song that plays. */
   get passage() { return this.part; }
   /** When the song last started, on the audio clock; undefined until that is known. */
@@ -130,6 +133,7 @@ export class Transport implements SongClock {
    * holds the playhead, while recording, and in a song without clips, it plays on until it is stopped.
    */
   private get ending() {
+    if (this.part?.loop && this.cursor.beat < this.part.to) return undefined;
     if (this.until !== undefined) return this.until;
     return this.host.recording?.() || (this.range && this.cursor.beat < this.range.end) ? undefined : this.end;
   }
@@ -151,7 +155,7 @@ export class Transport implements SongClock {
   }
 
   /**
-   * Plays a passage once, after a count-in of some beats, in place of anything that plays. The song does not loop in it,
+   * Plays a passage, once or over and over, after a count-in of some beats, in place of anything that plays. The song does not loop in it,
    * and has its playhead back where it was when the passage ends or is stopped.
    */
   playPassage(p: Passage, countIn = 0) {
@@ -162,10 +166,10 @@ export class Transport implements SongClock {
     this.play(countIn, p.to);
   }
 
-  /** Changes which track the passage playing lets be heard: one, or all without it. */
-  limitPassage(only?: string) {
-    if (!this.part || this.part.only === only) return;
-    this.part = { ...this.part, only };
+  /** Changes how the passage playing plays: which track is heard (one, or all without it), and whether it loops. */
+  changePassage(p: Pick<Passage, 'only'> | Pick<Passage, 'loop'>) {
+    if (!this.part) return;
+    this.part = { ...this.part, ...p };
     this.tell();
   }
 

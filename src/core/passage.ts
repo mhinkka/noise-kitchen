@@ -7,10 +7,10 @@ import { snapDown } from './timeline';
 export interface BeatRange { from: number; to: number }
 
 /**
- * A stretch of the song played once, apart from the song itself, in beats from the start of the song.
- * only: the one track to be heard; every track is, as they are mixed, without it.
+ * A stretch of the song played apart from the song itself, in beats from the start of the song.
+ * only: the one track to be heard; every track is, as they are mixed, without it. loop: over and over, not once.
  */
-export interface Passage { from: number; to: number; only?: string }
+export interface Passage { from: number; to: number; only?: string; loop?: boolean }
 
 /** What is left of a range inside the part of the clip that plays; undefined if that is nothing. */
 export function fitRange(r: BeatRange | undefined, clip: Clip): BeatRange | undefined {

@@ -5,6 +5,7 @@ import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
 import { barBeat } from '../core/songTime';
 import { setTempoAt } from '../core/tempo';
 import { useRaf } from './hooks';
+import { LoopIcon } from './loopIcon';
 import { setSettings } from './settings';
 import type { Recording } from './useRecording';
 
@@ -71,7 +72,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
       </button>
       <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop)}
         title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
-        <svg viewBox="0 0 12 10" width="14" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 1.2 9.8 2.7 8 4.2M9.6 2.7H3.2a2 2 0 0 0-2 2v.4M4 8.8 2.2 7.3 4 5.8M2.4 7.3h6.4a2 2 0 0 0 2-2v-.4" /></svg>
+        <LoopIcon />
       </button>
       <span className="tport-at" ref={place} title="Where the song is: bar and beat" />
       <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v))} />

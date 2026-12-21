@@ -9,6 +9,7 @@ import type { ModuleUse } from '../core/instrumentInfo';
 import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
 import { TIP_INSTRUMENTS, tipInstruments } from './instrumentChips';
+import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
 import { TIP_MARKDOWN } from './tooltip';
 
@@ -43,6 +44,8 @@ export interface MenuItem {
   instruments?: readonly InstrumentUse[];
   /** In a palette (see palette.tsx), a star button at the right edge, for marking the entry a favourite. */
   star?: MenuStar;
+  /** A button beside the entry that deletes what it stands for, saved in this browser. */
+  remove?: MenuRemove;
   onSelect(): void;
 }
 
@@ -226,9 +229,10 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
       {narrow && isOpen(depth, e.key) && subList(e, depth)}
     </li>
   ) : (
-    <li key={e.key} role="none" className={e.sep ? 'pm-sep' : undefined}
+    <li key={e.key} role="none" className={[e.sep && 'pm-sep', e.remove && 'pm-own'].filter(Boolean).join(' ') || undefined}
       onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
       {item(e)}
+      {e.remove && <DeleteButton remove={e.remove} onDone={() => setList(entries())} />}
     </li>
   ));
 

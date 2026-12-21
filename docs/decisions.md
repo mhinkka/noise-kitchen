@@ -252,7 +252,8 @@ tails of notes nobody heard come through when the passage ends.
 **Don't.**
 - Leave the beat to stop at behind when a passage ends: the toolbar's Play would take it for the end of the song.
 - Start a passage sooner than the release of what played before it: that release would end its first notes.
-- Move a note quantized to the end of the passage back inside: it was meant for the beat after it.
+- Move a note quantized to the end of the passage back inside: it was meant for the beat after it. Only while the passage
+  loops does it go to the first beat, as in the song's own loop.
 
 ## 20. General MIDI programs are counted from 1, and belong to the instrument
 
@@ -387,3 +388,18 @@ user too, with nothing to patch. The jacks **Bend** and **Mod** are there for mo
 - Painting changes only what was painted; after it the lane goes on as it did.
 
 **Don't.** Bend with an audio-rate signal into VCO FM: that input is exponential, and the pitch drifts.
+
+## 28. An offline render waits for the module clock in one of two ways
+
+**Decision.** `renderWithClock` (`audio/renderClock.ts`) calls the module clock every 25 ms of an offline render. Where the
+offline context can pause (`suspend`), it pauses for each tick. In Firefox it cannot, so a small worklet asks for each tick
+and holds the renderer back until the answer has come.
+
+**Why.** Modules schedule only a little ahead, so a renderer that runs on by itself would leave most notes out. Firefox has no
+`OfflineAudioContext.suspend`, and every export failed there, with a message about blocked downloads.
+
+**Don't:**
+- Use the worklet everywhere: Chrome renders very slowly with it.
+- Make the worklet wait in one go for its answer: messages reach it only between blocks, so it would wait for ever.
+- Read the time from the context in such a render: the page sees it late. `paced` puts the time of the tick in its place.
+- Hide what went wrong with an export: the dialog tells a failed render from a failed download.

@@ -130,7 +130,7 @@ export class NoteRecorder {
     const h = this.held.get(pitch);
     if (!h) return;
     this.held.delete(pitch);
-    const { bounds } = this, loop = bounds ? undefined : this.transport.loop;
+    const { bounds } = this, { loop } = this.transport;
     const start = Math.max(bounds?.from ?? 0, quantizeBeat(h.start, this.grid, loop));
     if (bounds && start >= bounds.to) return; // meant for the beat after the last
     // Measured in time, as a note held while the loop goes round ends on an earlier beat than it starts

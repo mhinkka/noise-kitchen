@@ -49,12 +49,13 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
 
 /**
  * While the song plays, keeps the playhead in view when it leaves at either side, unless the view was scrolled away
- * from it. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
+ * from it. Switching it on brings the playhead back into view. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
  */
-export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null) {
+export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null, on = true) {
   const inView = useRef(false);
+  useEffect(() => { inView.current = on; }, [on]);
   useRaf(() => {
-    const s = scroller.current, x = s && transport.playing ? xOf() : null;
+    const s = scroller.current, x = s && on && transport.playing ? xOf() : null;
     if (!s || x === null) return;
     const room = s.clientWidth - inset;
     if (inView.current && (x > s.scrollLeft + room || x < s.scrollLeft)) s.scrollTo({ left: Math.max(0, x - LEAD_IN) });

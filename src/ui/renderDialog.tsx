@@ -35,14 +35,20 @@ export function RenderDialog({ title, about, length, children, seconds, sampleRa
     setNote(null);
     setProgress(0);
     const t0 = performance.now();
+    let made = false;
     try {
       const buf = await render({ sampleRate, onProgress: setProgress, cancelled: () => cancel.current });
       const file = encodeBuffer(buf, settings), name = recordingName(settings.prefix, format);
       const took = (performance.now() - t0) / 1000;
+      made = true;
       await saveFile(name, file);
       setNote({ t: `Saved ${name}: ${Math.round(buf.duration * 10) / 10} s of audio in ${took.toFixed(1)} s, ${Math.max(1, Math.round(buf.duration / took))}× real time.` });
     } catch (e) {
-      setNote(e instanceof RenderCancelled ? { t: 'Cancelled.' } : { t: 'The file could not be made or saved: the download may have been blocked.', bad: true });
+      if (e instanceof RenderCancelled) { setNote({ t: 'Cancelled.' }); return; }
+      // What went wrong is said too, as it tells a full memory from a fault in the app
+      console.error(e);
+      const why = e instanceof Error && e.message ? ` (${e.message})` : '';
+      setNote({ t: made ? `The file was made, but could not be saved: the browser may have blocked the download${why}.` : `The sound could not be rendered${why}.`, bad: true });
     } finally {
       setProgress(null);
     }

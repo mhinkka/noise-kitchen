@@ -10,7 +10,7 @@ import { instrumentCategoryStore } from './categoryStore';
 import { Choices, type Choice } from './choices';
 import { moduleTip } from './moduleTip';
 import { DropMenu, type MenuEntry, type TipSource } from './dropMenu';
-import { readLibrary } from './library';
+import { instrumentStore, readLibrary } from './library';
 import { moduleSummary, withInfo, type ExampleInfo } from '../core/instrumentInfo';
 import { gmMenu } from './gmMenu';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
@@ -48,7 +48,8 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
     const gm = info?.gm ?? value.gm;
     return {
       key, name, value, mine, gm, info, category: info?.category ?? value.category, matches: text => gmMatches(gm, text),
-      entry: () => ({ key, label: name, ...instrumentTip(name, value, info), cur: name === current, onSelect: () => onLoad(value, name, info) }),
+      entry: () => ({ key, label: name, ...instrumentTip(name, value, info), cur: name === current, onSelect: () => onLoad(value, name, info),
+        remove: mine ? { name, run: () => instrumentStore.remove(name) } : undefined }),
     };
   };
   return [

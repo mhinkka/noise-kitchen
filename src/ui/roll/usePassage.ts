@@ -22,12 +22,15 @@ export interface PassageControls {
   /** Whether the other tracks play too. */
   others: boolean;
   setOthers(on: boolean): void;
+  /** Whether the passage plays over and over. */
+  loop: boolean;
+  setLoop(on: boolean): void;
 }
 
 /** The passage of the clip open in the piano roll. It stops when the roll closes. */
 export function usePassage(engine: Engine, clip: Clip, trackId: string, recording: Recording): PassageControls {
   const { transport } = engine;
-  const { rollOthers: others } = useSettings();
+  const { rollOthers: others, rollLoop: loop } = useSettings();
   const playing = !!useSyncExternalStore(transport.subscribe, () => transport.passage);
   const [chosen, choose] = useState<BeatRange>();
   const range = fitRange(chosen, clip); // the clip may have become shorter since
@@ -35,7 +38,7 @@ export function usePassage(engine: Engine, clip: Clip, trackId: string, recordin
   useEffect(() => () => { if (transport.passage) transport.stop(); }, [transport]);
 
   const actions = useMemo(() => {
-    const passage = () => passageOf(latest.current.clip, latest.current.range, getSettings().rollOthers ? undefined : trackId);
+    const passage = () => ({ ...passageOf(latest.current.clip, latest.current.range, getSettings().rollOthers ? undefined : trackId), loop: getSettings().rollLoop });
     return {
       play: () => {
         if (transport.passage) { transport.stop(); return; }
@@ -50,9 +53,13 @@ export function usePassage(engine: Engine, clip: Clip, trackId: string, recordin
       },
       setOthers: (on: boolean) => {
         setSettings({ rollOthers: on });
-        transport.limitPassage(on ? undefined : trackId);
+        transport.changePassage({ only: on ? undefined : trackId });
+      },
+      setLoop: (on: boolean) => {
+        setSettings({ rollLoop: on });
+        transport.changePassage({ loop: on });
       },
     };
   }, [engine, transport, trackId, latest]);
-  return { range, choose, playing, recording: playing && recording.recording, others, ...actions };
+  return { range, choose, playing, recording: playing && recording.recording, others, loop, ...actions };
 }

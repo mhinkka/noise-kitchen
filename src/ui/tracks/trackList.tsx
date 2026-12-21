@@ -35,7 +35,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   onAdd: LoadInstrument;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, view: shownView } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView } = useSettings();
   const grid = gridOf(snap, song.beatsPerBar);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft;
@@ -98,7 +98,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   };
 
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
-  useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom);
+  useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow);
 
   const drop = useFileDrop(songActions.onMidi);
   const span = spanOf(placedClips(song, clips.selected));
@@ -122,6 +122,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
         <span className="tspacer" />
         <button className={'tl-metro' + (metronome ? ' on' : '')} aria-pressed={metronome} onClick={() => setSettings({ metronome: !metronome })}
           title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
+        <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
+          title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>
         <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
           <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}

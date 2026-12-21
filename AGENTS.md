@@ -110,7 +110,7 @@ Its own play and record buttons (`passageBar.tsx`, `usePassage.ts`) run a passag
 `ui/library.ts` (instruments) and `ui/songLibrary.ts` (songs), which also read and write the files. The rules for a
 song that leaves or enters are in `core/songShare.ts`, its link in `core/shareLink.ts`. The Instrument and Song
 properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the two audio exports share
-`renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own. A new field of `Song`,
+`renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own, in step with the module clock by `audio/renderClock.ts` (decision 28). A new field of `Song`,
 `Track` or `Clip` must be kept by `sanitizeSong`; files and links then carry it. See decision 17.
 
 **Tempo and lanes:** a song's tempo is a map (`Song.bpm` and `Song.tempos`). Never multiply beats by `bpm`: ask `core/songTime.ts` (`secondsBetween`,

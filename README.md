@@ -12,7 +12,7 @@ Noise Kitchen is also a small music studio (a DAW, or digital audio workstation)
 
 - **Tracks:** play several instruments at once, each on a track of its own with volume, pan, mute, solo and a level meter, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show.
 - **Timeline:** beside each track's head is its lane, where clips say when it plays. Draw, move, resize, copy and repeat clips, let them snap to the grid, zoom, and loop a part of the song on the strip above the bar numbers. Each track's head also shows which modules play its notes and how much of the computer its sound takes. Tracks can be renamed, coloured, duplicated and reordered, and *Add track* starts one from any instrument.
-- **Piano roll:** double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each. Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument. Parts the clip does not play are dark. It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. *Other tracks* chooses whether the rest of the song plays along.
+- **Piano roll:** double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each. Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument. Parts the clip does not play are dark. It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *Other tracks* chooses whether the rest of the song plays along.
 - **Recording:** press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, *Quantize* lines the notes up as you play, and with the loop on you can add more in each round. *R* on a track arms it: the keyboard plays it even if its instrument has no KEYS, only TRACK IN.
 - **Mixer with meters:** every track has a level meter, green through yellow to red, for its left and right channel, and so does the whole output in the toolbar. **Master volume** beside it goes from 0% to 200%; it is saved with the song, and an export uses it too.
 - **Song tempo:** press Play in the toolbar, or Space, and the sequencers on every track start together at the song's tempo. SEQ-8, SEQ-3x8, CLOCK, EUCLID and TRIGS follow by themselves if their Run is on, unless a clock is patched into them, and stop with the song; *Follow* on a track lets it keep its own tempo. While the song is stopped, a sequencer runs on its own as before: switch its Run off and on if it stopped with the song. **TRACK IN** gives the song's clock to modules without a tempo, such as TURING and DIV. The song stops by itself after its last bar, and Play then starts it over; a loop, a recording and a song without clips play on. **The tempo can change** along the way: right-click the bar numbers and choose *Change the tempo here…*. The changes show as marks above the bars, to drag, click or remove, and sequencers, the metronome, recording and exports all follow them.
@@ -135,6 +135,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Start a new row in the rack | Add NEW ROW, and drag it in front of the module that should come first | The same with a finger |
 | Save the song in this browser | Ctrl+S (⌘S) with the tracks or the piano roll in use, or Save to browser in Song properties | Save to browser in Song properties |
 | Save the instrument in this browser | Ctrl+S (⌘S) with the rack in use, or Save to browser in Instrument properties | Save to browser in Instrument properties |
+| Delete a saved song, instrument or sub-patch | Point at it in *My songs*, *My instruments* or the panels at the left, click its bin, and click *Delete?*. Undo does not bring it back; tracks that play the instrument keep their copy | Tap its bin, then *Delete?* |
 | Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
 | Play or stop the song | Space, or the play button in the toolbar | The play button |
 | Change the master volume | Drag the Master slider in the toolbar; double-click it for 100% | Drag the slider |
@@ -149,6 +150,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
 | Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
+| Scroll freely while the song plays | Switch off *Auto-scroll* over the tracks; switch it on to bring the playhead back into view | The same |
 | Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | The − / + buttons |
 | Rename, colour, duplicate or remove a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
 | Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |
@@ -158,6 +160,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Make notes longer or shorter | Drag their ends, or Shift + ← / → | Tap a note, then drag its ends |
 | Copy, quantize or remove notes | Ctrl / ⌘ + drag or Ctrl+D; Q; Delete or a double-click | Hold a finger on the note |
 | Choose bars or beats in the piano roll | Drag along its bar numbers, or *R* for those of the selected notes; click the numbers for the whole clip | Drag along its bar numbers |
+| Repeat them until you stop | The loop button in the piano roll | The same |
 | Play or record just those | The buttons in the piano roll, or Shift+Space to play | The buttons in the piano roll |
 | Record | The record button in the toolbar, then play; again to stop | The same |
 | Play a track from the keyboard, ready to record | *R* on the track | The same |
@@ -243,6 +246,7 @@ src/
     transport.ts      Plays the song: the playhead, and each track's notes scheduled ahead
     NoteModule.ts     Base class of the modules that play notes: KEYS, MIDI-CV and TRACK IN
     offline.ts        Renders a patch faster than real time: audio export and the CPU meter
+    renderClock.ts    Keeps such a render in step with the modules, also in Firefox
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text, audio class and panel; index.ts is the module
                     registry, which also takes modules added while the app runs (registerModule)

@@ -6,6 +6,7 @@ import { cutSong } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
 import type { Patch } from '../core/types';
 import { Engine } from './Engine';
+import { renderWithClock } from './renderClock';
 
 /** Options for rendering. */
 export interface RenderOptions {
@@ -34,29 +35,20 @@ async function offlineEngine(load: (e: Engine) => void, seconds: number, sampleR
 const rack = (patch: Patch) => (e: Engine) => e.sync(enginePatch(patch));
 
 /**
- * Renders `seconds` of what `load` gives the engine, from the moment it starts. Rendering pauses every few
- * milliseconds of audio so modules can schedule notes, exactly as the live clock does.
+ * Renders `seconds` of what `load` gives the engine, from the moment it starts. Every few
+ * milliseconds of audio, modules schedule their notes, exactly as with the live clock (see renderClock.ts).
  */
 async function render(load: (e: Engine) => void, seconds: number, o: RenderOptions) {
   const { ctx, engine } = await offlineEngine(load, seconds, o.sampleRate);
-  const step = Engine.TICK;
   let stop = false;
-  // Each pause runs the module clock, then books the next pause before rendering goes on
-  const pauseAt = (t: number) => {
-    if (t * o.sampleRate >= ctx.length - 1) return; // at the very end there is nothing left to pause for
-    ctx.suspend(t).then(() => {
-      if (o.cancelled?.()) stop = true;
-      if (!stop) {
-        engine.tick();
-        o.onProgress?.(t / seconds);
-        pauseAt(t + step);
-      }
-      void ctx.resume();
-    });
-  };
-  engine.tick();
-  pauseAt(step);
-  const buf = await ctx.startRendering();
+  const buf = await renderWithClock(ctx, Engine.TICK, t => {
+    if (o.cancelled?.()) stop = true;
+    if (!stop) {
+      engine.tick();
+      o.onProgress?.(t / seconds);
+    }
+    return !stop;
+  });
   if (stop) throw new RenderCancelled();
   o.onProgress?.(1);
   return { buf, engine };
