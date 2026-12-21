@@ -11,8 +11,11 @@ import type { ConversationStore } from './conversationStore';
 /** Asks Claude once, streaming: calls onText with each piece of text as it comes, resolves to the whole message, and rejects with an AskFailure. */
 export type Streamer = (params: BetaMessageStreamParams, signal: AbortSignal, onText: (text: string) => void) => Promise<BetaMessage>;
 
-/** Runs a tool: its result as text, and whether that is an error Claude should correct. */
-export type ToolRunner = (name: string, input: unknown) => { text: string; error: boolean };
+/** What a tool did: its result for Claude, whether that is an error Claude should correct, and the words of its chip in the panel. */
+export interface ToolOutcome { text: string; error: boolean; chip?: string }
+
+/** Runs a tool, at once or once the app has drawn what it changed. */
+export type ToolRunner = (name: string, input: unknown) => ToolOutcome | Promise<ToolOutcome>;
 
 /** What one request is made with, read afresh for each, as the user may change the model or effort between answers. */
 export interface AskSettings { model: ClaudeModel; effort: Effort; system: string; tools: BetaMessageStreamParams['tools'] }
@@ -133,14 +136,19 @@ export class AssistantLoop {
           if (msg.stop_reason === 'max_tokens') note('The answer was cut off at its greatest length.');
           break;
         }
-        const results: BetaToolResultBlockParam[] = uses.map(u => {
-          answer.push({ kind: 'tool', text: toolText(u.name, u.input) });
-          const r = this.parts.runTool(u.name, u.input);
-          return { type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) };
-        });
+        // One after another, as each may change what the next reads; every call gets its result, even after Stop, so that the conversation stays whole
+        const results: BetaToolResultBlockParam[] = [];
+        for (const u of uses) {
+          const r = await this.parts.runTool(u.name, u.input);
+          // A failed call says nothing in the panel: Claude corrects it and tries again
+          const chip = r.chip ?? (r.error ? null : toolText(u.name, u.input));
+          if (chip) answer.push({ kind: 'tool', text: chip });
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
+          show();
+        }
         api.push({ role: 'user', content: results });
         show();
-        if (++round >= MAX_ROUNDS) { note(`Stopped after ${MAX_ROUNDS} rounds of looking things up. Ask again to go on.`); break; }
+        if (++round >= MAX_ROUNDS) { note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); break; }
       }
     } finally {
       const now = store.get();

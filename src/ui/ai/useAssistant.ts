@@ -15,7 +15,8 @@ import { midiPorts } from '../midi';
 import { getSettings } from '../settings';
 import type { History } from '../useHistory';
 import { aiKey } from './aiKey';
-import { assistantPrompt, readDocs, readSaved } from './appReader';
+import { AppControl, UI_TOOLS, type AppActions } from './appControl';
+import { assistantPrompt, moduleTypeOf, readDocs, readSaved } from './appReader';
 import { AssistantLoop, type Streamer } from './assistantLoop';
 import { conversation } from './conversationStore';
 
@@ -48,6 +49,9 @@ export function openDialogTitle(d: OpenDialogs): string | null {
   if (d.instrument) return 'Instrument properties';
   return d.other ? OTHER[d.other] : null;
 }
+
+/** How long a tool waits for the app to draw its change, at most, in ms. */
+const DRAW_WAIT = 300;
 
 /** How many of the latest actions and messages the description holds. */
 const RECENT = 5;
@@ -82,13 +86,25 @@ const stream: Streamer = async (params, signal, onText) => (await import('./clau
 /** The app as it was at the latest render, and the messages it showed lately: what the loop reads when it asks and runs tools. */
 class AppBridge {
   #view: AppView | null = null;
+  #actions: AppActions | null = null;
   #messages: string[] = [];
+  #waiting: (() => void)[] = [];
 
-  /** Takes the app as it is now; called after each render. */
-  update(view: AppView) {
+  /** Takes the app as it is now, and what it gives to change it; called after each render. */
+  update(view: AppView, actions: AppActions) {
     if (view.msg && view.msg !== this.#messages[0]) this.#messages = [view.msg, ...this.#messages.filter(m => m !== view.msg)].slice(0, RECENT);
     this.#view = view;
+    this.#actions = actions;
+    const done = this.#waiting;
+    this.#waiting = [];
+    done.forEach(fn => fn());
   }
+
+  /** Resolves after the next render, or after a moment if a change drew nothing (as a setting already so). */
+  rendered = () => new Promise<void>(resolve => {
+    this.#waiting.push(resolve);
+    setTimeout(resolve, DRAW_WAIT);
+  });
 
   /** The app as last given. */
   get view(): AppView {
@@ -108,19 +124,36 @@ class AppBridge {
     docs: readDocs,
     saved: readSaved,
   };
+
+  /** What changes the UI. */
+  readonly control = new AppControl({
+    world: () => ({ song: this.view.song, shownTrack: this.view.trackId, path: this.view.here, moduleType: moduleTypeOf }),
+    actions: () => {
+      if (!this.#actions) throw new Error('The assistant was asked before the app was shown.');
+      return this.#actions;
+    },
+    describe: () => describeUi(this.ui()),
+    rendered: this.rendered,
+  });
+
+  /** Runs any of the assistant's tools. */
+  runTool = (name: string, input: unknown) => (AppControl.owns(name) ? this.control.run(name, input) : runReadTool(this.reader, name, input));
 }
 
+/** Every tool, in a fixed order so that the start of each request stays cached. */
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS];
+
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
-export function useAssistant(app: AppView): AssistantLoop {
+export function useAssistant(app: AppView, actions: AppActions): AssistantLoop {
   const [bridge] = useState(() => new AppBridge());
-  useLayoutEffect(() => bridge.update(app));
+  useLayoutEffect(() => bridge.update(app, actions));
   const [loop] = useState(() => new AssistantLoop({
     stream, store: conversation,
-    runTool: (name, input) => runReadTool(bridge.reader, name, input),
+    runTool: bridge.runTool,
     describeUi: () => describeUi(bridge.ui()),
     settings: () => {
       const s = getSettings(), state = aiKey.state;
-      return { model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: READ_TOOLS };
+      return { model: usableModel(s.aiModel, offeredModels(state.status === 'ready' ? state.models : null)), effort: s.aiEffort, system: assistantPrompt(), tools: TOOLS };
     },
   }));
   return loop;

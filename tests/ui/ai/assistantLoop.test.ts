@@ -2,7 +2,7 @@ import type { BetaContentBlock, BetaMessage, BetaMessageStreamParams } from '@an
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AskFailure } from '../../../src/core/ai/apiProblems';
 import { CLAUDE_MODELS } from '../../../src/core/ai/models';
-import { AssistantLoop, MAX_ROUNDS, requestFor, type AskSettings, type Streamer } from '../../../src/ui/ai/assistantLoop';
+import { AssistantLoop, MAX_ROUNDS, requestFor, type AskSettings, type Streamer, type ToolRunner } from '../../../src/ui/ai/assistantLoop';
 import { CHAT_KEY, ConversationStore } from '../../../src/ui/ai/conversationStore';
 
 /** A localStorage in memory. */
@@ -40,7 +40,7 @@ let kept: Map<string, string>;
 beforeEach(() => { kept = memoryStorage(); });
 afterEach(() => { delete (globalThis as { localStorage?: Storage }).localStorage; });
 
-function loopWith(stream: Streamer, runTool = (name: string) => ({ text: `${name} result`, error: false })) {
+function loopWith(stream: Streamer, runTool: ToolRunner = name => ({ text: `${name} result`, error: false })) {
   const store = new ConversationStore();
   const loop = new AssistantLoop({ stream, store, runTool, settings: () => SETTINGS, describeUi: () => 'Song: “Tune”.' });
   return { loop, store };
@@ -77,8 +77,17 @@ describe('the assistant’s loop', () => {
       { type: 'tool_result', tool_use_id: 't2', content: 'No such module', is_error: true },
     ] });
     expect(store.get().shown[1].parts.map(p => `${p.kind}: ${p.text}`)).toEqual([
-      'text: Let me look.', 'tool: Read the song', 'tool: Read the documentation of “VCF”', 'text: It is a filter.',
+      // The call that failed shows no chip: Claude corrects it
+      'text: Let me look.', 'tool: Read the song', 'text: It is a filter.',
     ]);
+  });
+
+  it('waits for a tool that answers once the app is drawn, and shows the chip it gives', async () => {
+    const { stream, asked } = scripted([() => message([use('t1', 'set_ui', { view: 'tracks' })], 'tool_use'), () => message([text('There.')])]);
+    const { loop, store } = loopWith(stream, () => new Promise(r => setTimeout(() => r({ text: 'shown', error: false, chip: 'Showed the tracks' }), 5)));
+    await loop.ask('Where are the tracks?');
+    expect(asked[1].messages.at(-1)).toEqual({ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'shown' }] });
+    expect(store.get().shown[1].parts.map(p => p.text)).toEqual(['Showed the tracks', 'There.']);
   });
 
   it('keeps no refused answer, and says so', async () => {
@@ -125,7 +134,7 @@ describe('the assistant’s loop', () => {
     const { loop, store } = loopWith(stream);
     await loop.ask('Look forever');
     expect(asked).toHaveLength(MAX_ROUNDS);
-    expect(store.get().shown[1].parts.at(-1)?.text).toMatch(/Stopped after/);
+    expect(store.get().shown[1].parts.at(-1)?.text).toMatch(/Stopped after 25 rounds/);
   });
 
   it('asks nothing while another answer runs, or for an empty question', async () => {

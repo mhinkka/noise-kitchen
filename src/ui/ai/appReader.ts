@@ -13,7 +13,7 @@ import { readInstalled } from '../subLibraries';
 const SECTIONS = guide.split(/\n(?=## )/).filter(s => s.startsWith('## ')).map(s => ({ title: s.slice(3, s.indexOf('\n')).trim(), text: s }));
 
 /** A module type by its type, short name or full name, case ignored. */
-function moduleTypeOf(key: string) {
+export function moduleTypeOf(key: string) {
   const k = key.trim().toLowerCase();
   return moduleOrder().find(t => {
     const d = getSpec(t).def;

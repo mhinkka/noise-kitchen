@@ -66,7 +66,7 @@ export function AssistantPanel({ loop, onClose }: { loop: AssistantLoop; onClose
       <div className="ai-list" ref={list}>
         {!chat.shown.length && !live && (
           <p className="ai-hello">Ask how to do something, what a module does, or why something sounds as it does. Claude sees what you see in the app,
-            and can read your song and instruments, but cannot change them yet.</p>
+            can read your song and instruments, and can show you where things are and play the song, but cannot change your music yet.</p>
         )}
         {chat.shown.map((e, i) => <Entry key={i} e={e} />)}
         {live && <Entry e={live} live />}

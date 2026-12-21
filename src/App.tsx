@@ -457,6 +457,21 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
     dialog: openDialogTitle({ settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
       presets: !!presetFor, subPatch: !!subEdit, midiFile: !!midi.opened, other: dialog }),
+  }, {
+    // What the assistant may do to the UI: what the user's own clicks do (called while it answers, after this render)
+    engine, showTrack, zoomTo, select: setSelected, reveal: id => reveal([id]),
+    goTo: path => { view.go(path); setSelected([]); },
+    openRoll: id => { setOpenClip(id); const placed = id ? placedClips(song, [id])[0] : undefined; if (placed) showTrack(placed.trackId); },
+    changeSong: (fn, label) => history.change(fn, label),
+    openDialog: (d, module) => {
+      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setPresetFor(null); setSubEdit(null); if (welcomeOpen) closeWelcome(); }
+      else if (d === 'settings') setSettingsOpen(true);
+      else if (d === 'instrument') setLibOpen(true);
+      else if (d === 'libraries') setSubLibsOpen(true);
+      else if (d === 'welcome') setWelcomeOpen(true);
+      else if (d === 'help') setHelpType(module ?? null);
+      else setDialog(d);
+    },
   });
   const songActions: SongActions = {
     onManage: () => setDialog('song'),

@@ -4,7 +4,8 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { describeInstrument, describePatch, describeSong, describeClip, describeTrack, moduleLabel } from './songReader';
 import { describeUi, type UiState } from './uiState';
-import { trackName, type Song, type Track } from '../song';
+import { trackName, type Song } from '../song';
+import { ToolInputError, trackIn } from './toolInput';
 import type { Patch } from '../types';
 
 /** What the tools read of the app. */
@@ -82,24 +83,10 @@ export function checkInput(name: string, input: unknown): { ok: true; value: Che
   return { ok: true, value };
 }
 
-/** A track by id or name (case ignored). */
-function findTrack(s: Song, key: string): Track | undefined {
-  const k = key.trim().toLowerCase();
-  return s.tracks.find(t => t.id.toLowerCase() === k) ?? s.tracks.find(t => trackName(t).toLowerCase() === k);
-}
-
-/** Thrown for an input that names something that is not there; its message goes back to Claude. */
-export class ToolInputError extends Error {}
-
 /** What a tool returns for a checked input. */
 function run(app: AppReader, name: string, i: Checked): unknown {
   const s = app.song();
-  const trackOf = (key: string | boolean | null) => {
-    if (key === null) return s.tracks.find(t => t.id === app.shownTrack()) ?? s.tracks[0];
-    const t = findTrack(s, String(key));
-    if (!t) throw new ToolInputError(`There is no track “${key}”. The tracks are: ${s.tracks.map(x => `${trackName(x)} (${x.id})`).join(', ')}.`);
-    return t;
-  };
+  const trackOf = (key: string | boolean | null) => (key === null ? s.tracks.find(t => t.id === app.shownTrack()) ?? s.tracks[0] : trackIn(s, String(key)));
   switch (name) {
     case 'read_app': {
       const { patch, selected } = app.rack();

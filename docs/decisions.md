@@ -735,3 +735,21 @@ oldest entries, then the messages themselves, with a note. Costs are worked out 
 *Consequences.* Phase 3 adds tools that change the UI to `READ_TOOLS`' list, and phase 4 those that change the song; each new tool needs its check in
 `checkInput` and a chip text in the loop. A change of the system prompt or the tools makes the next request write the cache afresh.
 
+## 50. Claude changes the UI through one Facade, all of a call or none of it
+
+*Context.* Phase 3 of docs/ai-plan.md: Claude shows the user where things are, and plays the song, while it explains.
+
+*Decision.* Two tools, `set_ui` and `transport` (`core/ai/uiTools.ts`). Each input is checked against the app as it is and turned into a list
+of steps before anything is done (`planUi`, `planTransport`), so a call with one wrong part changes nothing, and the error tells Claude what is
+there (the tracks, the modules on the rack, the dialogs). `set_ui` takes the parts of the UI as named properties, done in a fixed order (the
+track before the sub-patch before the modules, dialogs last), rather than a list of operations: Claude gives only what should change. The steps
+are carried out by `AppControl` (`ui/ai/appControl.ts`), a Facade over the setters App gives (`AppActions`), the settings and the transport, so
+the assistant does what the user's clicks do; where a step needs something in sight (a module on the rack, the piano roll, the mixer), it
+switches the view as the app's own buttons do. Settings Claude may change are listed in `SETTABLE` with the values each can take; the key, the
+model, the effort, MIDI devices and pausing the sound are left out. Each result holds the UI as drawn after the change: a tool waits for the
+app's next render (at most 300 ms) before describing it. Setting the loop changes the song, so it is an ordinary undo step with the app's own
+label. Playing shares `playSong` with the Play button. Recording is not offered: it waits for the approvals of phase 5.
+
+*Consequences.* A new view, dialog or setting the user can change needs a place in `uiTools.ts` and `AppControl`. Sound still starts only after
+the user's click or key, which the system prompt tells Claude to ask for when the state says the sound is waiting.
+
