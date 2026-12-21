@@ -7,7 +7,7 @@ import { CablePaletteEditor, TrackPaletteEditor } from './paletteEditor';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
 import { ResizeGrip } from './dialogResize';
-import { CABLE_SAGS, setSettings, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
+import { CABLE_SAGS, setSettings, TAKE_SHIFTS, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
 /**
  * Buttons for sound that is late or still playing after it was stopped: start the audio afresh, or,
@@ -62,6 +62,8 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
             help="Some tablets let the sound fall behind the keys. When the delay has clearly grown, a message says so; if it stays behind, press Restart audio now below. On an iPad or iPhone it is also started afresh at your first tap after the app opens, or after you lock it or switch apps." />
           {delay && <RestartAudio delay={delay} />}
           {delay && <AudioDetails delay={delay} />}
+          <Choice label="Microphone takes" value={s.takeShift} options={TAKE_SHIFTS} onChange={v => setSettings({ takeShift: v })}
+            help="Where a recording from the microphone is put. The app takes off the delays the browser reports; if your takes still land late, put them earlier here. Record a few claps on the beat with the metronome to find the right amount." />
           <MidiSettings />
           <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
             help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />

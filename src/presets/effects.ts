@@ -6,6 +6,27 @@ import type { Preset } from './index';
 /** The built-in instruments in the category Effects & textures. */
 export const EFFECTS: Preset[] = [
   {
+    name: 'Shared hall', category: 'Effects & textures',
+    desc: 'An **effect track**: a concert hall that every track of the song can share.\n\n' +
+      'Add it as a new track. Every other track then has a slider **→ Shared hall** beside its volume and pan: turn it up to send that track into the hall. ' +
+      'One reverb for the whole song takes far less of the processor than one on every track, and it puts the instruments in the same room.\n\n' +
+      'RETURN brings in what the tracks send, and PLATE adds only the room, as the tracks themselves are already heard.\n\n' +
+      '**Try:** turn PLATE **Size** and **Decay** for a smaller room or a cathedral.',
+    patch: build(
+      [['ret', 'return'], ['hall', 'plate', { dry: 0, wet: 1, size: 0.8, decay: 0.78, predelay: 0.025, vhigh: 6000, inlow: 120 }], OUT],
+      'ret.l>hall.l ret.r>hall.r hall.l>out.l hall.r>out.r'),
+  },
+  {
+    name: 'Shared echo', category: 'Effects & textures',
+    desc: 'An **effect track**: an echo that bounces from left to right, for any track of the song to send into.\n\n' +
+      'Add it as a new track, then turn up **→ Shared echo** on the tracks that should echo. It keeps to the song’s tempo when DDL-2 is set to sync.\n\n' +
+      'RETURN brings in what the tracks send, and DDL-2 in Ping-pong mode plays only the echoes.\n\n' +
+      '**Try:** turn **Feedback** for more repeats, or **Time** for longer gaps.',
+    patch: build(
+      [['ret', 'return'], ['echo', 'ddl', { mode: 1, time: 0.55, fb: 0.45, mix: 1 }], OUT],
+      'ret.l>echo.inl ret.r>echo.inr echo.outl>out.l echo.outr>out.r'),
+  },
+  {
     name: 'Dub filter echo', category: 'Effects & textures',
     desc: 'Short synth stabs from the keyboard go into DDL-2 in Single mode with high feedback.\n\n' +
       'Its Send goes through a second VCF, swept slowly by an LFO, and back into Return, so each repeat is filtered again and the echoes darken and swirl like a dub delay.\n\n' +

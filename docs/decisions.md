@@ -578,3 +578,40 @@ and slopes −67 dB.
 - Marking a knob `timed` is only right where its module uses `follow`; elsewhere the time is not used.
 - No worklet knob was heard stepping, so messages to worklets carry no time.
 
+
+## 41. An effect track is a track whose instrument has RETURN
+
+**Decision.** Being an effect track is not stored: a track is one when its instrument holds a RETURN module (`isEffectTrack` in `core/sends.ts`), and it is
+added from an instrument like any other (*Shared hall*, *Shared echo*). Other tracks send to it by `Track.sends`, a level by its id, taken after their
+volume and pan. The engine wires a send as a gain from one strip's panner into what the effect track's strip gathers (`TrackBus.setSends`, `sendReturn`),
+and RETURN brings that into its rack as ±5 V.
+
+**Why.** An effect track then is an instrument: it is patched, saved, shared, automated and bypassed with what exists already, and RETURN can feed any
+chain of effects. Sending after the fader keeps a track's echo or room in step with its level, mute and solo, which is what a mix needs.
+
+**Consequences.**
+- Sends go only to effect tracks and never from one, so sound cannot go round in a circle; `sendsOf` leaves out any other, and `sanitizeSong` keeps only
+  those to tracks the song has, under the ids they keep. Copies (`freshSong`) and share links (`linkId`, by place) rename them with the tracks.
+- Effect tracks stay heard while another track is soloed or heard alone, unless they are muted themselves.
+- A stem takes the effect tracks its track sends to; effect tracks have no stem of their own.
+- The orchestral example songs had most of their instruments' reverbs bypassed to spare the processor; they now share one hall (`makeSong`'s `hall`).
+
+## 42. A recording is a clip that names a stored sample, placed by its first sound
+
+**Decision.** An audio clip is a `Clip` of kind `audio` with no notes and an `AudioTake`: the id of a sample in the browser's store (`audio/samples.ts`),
+its length in seconds, and `at`, the beat in the clip where its first sound plays. It keeps its own speed whatever the tempo, so how far into it a beat
+lies is counted in seconds (`audioStarting` in `core/audioClips.ts`). The transport starts the pieces due with exact times, and `ClipPlayer` plays them
+into the track's strip, not its instrument.
+
+**Why.** The samples were already kept, decoded, embedded in files and imported, for SAMPLER; one store serves both, and a song stays small enough
+for `localStorage`. Through the strip a recording has volume, pan, lanes and sends at once; it needs no module of its own.
+
+**Consequences.**
+- A take from the microphone (`audio/takeRecorder.ts`) comes from an AudioWorklet in chunks stamped with the audio clock. It is placed from its first chunk, as
+  the transport remembers only the last second, after taking off the speakers' delay, the input's reported latency and the person's correction
+  (*Microphone takes* in Settings). What comes in during the count-in is left out; the loop's end or a passage's end trims the clip.
+- Trimming the start moves `at` back, so the recording stays where it is in the song. Recordings are never merged with other clips.
+- A clip moved while the song plays is played again from where the song is (`restartAudio`).
+- Recordings are stored as 16-bit mono WAV, at most 25 MB (about four minutes at 48 kHz). The browser is asked to keep its storage, and the person is told
+  when a recording could not be stored or room runs short. Song files carry the recordings; share links cannot, and say so.
+- An offline render waits for the recordings to be decoded (`engine.track`), so exports and stems have them.

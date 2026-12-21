@@ -1,11 +1,14 @@
-// Arming a track and recording it: what the record buttons do, and writing the recorded notes and knobs into the song.
+// Arming a track and recording it: what the record buttons do, and writing the recorded notes, knobs and microphone takes into the song.
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { uid } from '../core/patch';
 import type { Passage } from '../core/passage';
 import { recordLine } from '../core/recordedLine';
 import { recordNote } from '../core/recording';
-import { localId, type Song, type Track } from '../core/song';
+import { audioClip } from '../core/audioClips';
+import { micErrorText } from '../audio/microphone';
+import { keepTake } from './tracks/audioTakes';
+import { localId, putClip, trackName, type Song, type Track } from '../core/song';
 import { noteRoute } from '../core/songPlayback';
 import { gridOf } from '../core/timeline';
 import { useLatest } from './hooks';
@@ -31,7 +34,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 }): Recording {
   const { recorder, transport } = engine;
   const { armed, recording } = useSyncExternalStore(recorder.subscribe, recorder.state);
-  const { recordSnap, metronome, recordKnobs } = useSettings();
+  const { recordSnap, metronome, recordKnobs, takeShift } = useSettings();
+  useEffect(() => engine.setTakeShift(takeShift / 1000), [engine, takeShift]);
   useEffect(() => recorder.setGrid(gridOf(recordSnap, song.beatsPerBar)), [recorder, recordSnap, song.beatsPerBar]);
   useEffect(() => engine.setMetronome(metronome), [engine, metronome]);
 
@@ -40,6 +44,10 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   // What is played goes to the instrument on show, so the arm goes with it; a track that is off cannot be played
   const off = !!track.off;
   useEffect(() => { if (recorder.state().armed) recorder.arm(off ? null : track.id); }, [recorder, track.id, off]);
+  // The microphone is let go of once the armed track no longer records it, which the browser shows
+  const micArmed = armed === track.id && !!track.mic;
+  useEffect(() => { if (!micArmed) engine.takes.close(); }, [engine, micArmed]);
+  useEffect(() => () => engine.takes.close(), [engine]);
 
   // One recording is one undo step, notes and knobs together, made when the first of them is complete
   const latest = useLatest({ song, track, edits, show, flash });
@@ -65,12 +73,33 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     }
   }), [recorder, inTake, latest]);
 
+  // A take from the microphone is kept in the browser and written in as an audio clip, one undo step of its own
+  useEffect(() => engine.takes.onTake(async t => {
+    const { song: s, flash: say, edits: e } = latest.current, tr = s.tracks.find(x => x.id === t.trackId);
+    try {
+      const kept = await keepTake(engine.ctx, `${tr ? trackName(tr) : 'Take'} take`, t.wav);
+      const clip = audioClip(s, t.beat, kept);
+      const length = t.until !== undefined ? Math.min(clip.length, t.until - t.beat) : clip.length;
+      e.change(x => putClip(x, t.trackId, { ...clip, length }));
+      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? 'The take is on the track. Drag it to move it, and its edges to trim it.');
+    } catch (err) {
+      say(err instanceof Error ? err.message : 'The take could not be kept.');
+    }
+  }), [engine, latest]);
+
+  /** Opens the microphone for a take on the track on show, then calls go; says why if it cannot. */
+  const withMic = useCallback((go: () => void) => {
+    const t = latest.current.track;
+    if (!t.mic) { go(); return; }
+    engine.takes.open().then(go, (err: unknown) => latest.current.flash(err instanceof Error && !(err instanceof DOMException) ? err.message : micErrorText(err)));
+  }, [engine, latest]);
+
   const { ready, countIn } = useMemo(() => ({
     /** Gets the track on show ready to be recorded, or says why it cannot be. */
     ready: () => {
       const { track: t, flash: say } = latest.current;
       if (t.off) { say('This track is off. Switch on Enabled to record on it.'); return false; }
-      if (!getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
+      if (!t.mic && !getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
       recorder.arm(t.id);
       // Recording also ends a pause, as Play does
       engine.setOn(true);
@@ -89,20 +118,26 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       latest.current.show(id);
     },
     toggle: () => {
-      if (recorder.state().recording) { recorder.stop(); return; }
+      if (recorder.state().recording) { recorder.stop(); engine.takes.stop(); return; }
       if (!ready()) return;
-      if (transport.passage) transport.stop(); // the song is recorded, from its own place
-      into.current = undefined;
-      recorder.start();
-      transport.play(countIn());
+      withMic(() => {
+        if (transport.passage) transport.stop(); // the song is recorded, from its own place
+        into.current = undefined;
+        recorder.start();
+        if (latest.current.track.mic) engine.takes.begin(latest.current.track.id);
+        transport.play(countIn());
+      });
     },
     passage: (p, clipId) => {
       if (!ready()) return;
-      transport.stop(); // which also ends a recording of the song
-      into.current = clipId;
-      // The passage first, as playing one stops whatever played, and a recording with it
-      transport.playPassage(p, countIn());
-      recorder.start(p);
+      withMic(() => {
+        transport.stop(); // which also ends a recording of the song
+        into.current = clipId;
+        // The passage first, as playing one stops whatever played, and a recording with it
+        transport.playPassage(p, countIn());
+        recorder.start(p);
+        if (latest.current.track.mic) engine.takes.begin(latest.current.track.id, p);
+      });
     },
-  }), [armed, recording, recorder, transport, ready, countIn, latest]);
+  }), [armed, recording, recorder, transport, ready, countIn, latest, engine, withMic]);
 }

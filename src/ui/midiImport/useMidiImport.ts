@@ -41,8 +41,8 @@ export function useMidiImport(say: (text: string) => void, onRead: () => void) {
   return { opened, open, close: useCallback(() => setOpened(null), []) };
 }
 
-/** Takes a file dropped on an element: spread `on` into it. over: a file is being dragged over it. */
-export function useFileDrop(onFile: (f: File) => void) {
+/** Takes a file dropped on an element: spread `on` into it. over: a file is being dragged over it. onFile is told where it was dropped. */
+export function useFileDrop(onFile: (f: File, at: { x: number; y: number }) => void) {
   const [over, setOver] = useState(false);
   const isFile = (e: DragEvent) => e.dataTransfer.types.includes('Files');
   const on = {
@@ -54,7 +54,7 @@ export function useFileDrop(onFile: (f: File) => void) {
       e.preventDefault();
       setOver(false);
       const f = e.dataTransfer.files[0];
-      if (f) onFile(f);
+      if (f) onFile(f, { x: e.clientX, y: e.clientY });
     },
   };
   return { over, on };

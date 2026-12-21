@@ -2,7 +2,7 @@
 // dialog and the Song menu use these. (The song being worked on is kept by songStore.ts.)
 import { sanitizeSong, updateInstruments, type Song } from '../core/song';
 import { withBuiltinGm } from '../presets';
-import { embedSamples } from './fileSamples';
+import { embedSongSamples } from './fileSamples';
 import { SavedStore } from './savedStore';
 
 const FORMAT = 'noise-kitchen-song', VERSION = 1;
@@ -15,7 +15,7 @@ export const savedSongs = new SavedStore<Song>('modsynth.songs.v1', 'song', read
 
 /** Song file text. Uploaded samples its instruments use are embedded, so the file is self-contained. */
 export async function songToFile(song: Song) {
-  return JSON.stringify({ format: FORMAT, version: VERSION, song, ...await embedSamples(song.tracks.map(t => t.instrument)) }, null, 1);
+  return JSON.stringify({ format: FORMAT, version: VERSION, song, ...await embedSongSamples(song) }, null, 1);
 }
 
 /** The song in a song file's text, checked, with its samples still to be loaded; or why it cannot be read. */

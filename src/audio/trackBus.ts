@@ -1,5 +1,6 @@
 // A track's channel strip: everything its instrument plays passes through its volume and pan on the way to
-// the master limiter. Mute and solo are part of the volume (see trackLevels in core/song.ts).
+// the master limiter. Mute and solo are part of the volume (see trackLevels in core/song.ts). After the pan, it sends some of its sound to
+// effect tracks; an effect track's strip gathers what is sent to it for its RETURN module (core/sends.ts).
 import type { TrackLevel } from '../core/song';
 import type { AudioHost } from './AudioModule';
 import { LevelTap } from './levelTap';
@@ -25,6 +26,10 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   private driven: { vol?: number; pan?: number } = {};
   /** The volume and pan the strip has been set to. */
   private applied: { gain: number; pan: number };
+  /** What other tracks send here, made when first asked for. */
+  private gathered?: GainNode;
+  /** The level of each send, by the effect track it goes to, and where it goes. */
+  private readonly sending = new Map<string, { gain: GainNode; to: AudioNode }>();
 
   /** Creates the strip on the engine's context, at its level from the start. */
   constructor(private readonly engine: AudioHost, private level: TrackLevel) {
@@ -72,8 +77,36 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   /** How loud the track is on the left and the right, as it goes into the mix; 1 is full scale. */
   levels() { return (this.tap ??= new LevelTap(this.panner, this.silentSink)).read(); }
 
+  /**
+   * Sends to effect tracks at these levels. into: what an effect track gathers, or undefined for one that has no strip. A send whose
+   * level changes glides there; one to another place is wired again.
+   */
+  setSends(sends: readonly { to: string; gain: number }[], into: (trackId: string) => AudioNode | undefined) {
+    const t = this.ctx.currentTime, want = new Map(sends.flatMap(x => { const to = into(x.to); return to ? [[x.to, { gain: x.gain, to }] as const] : []; }));
+    for (const [id, s] of [...this.sending]) {
+      if (want.get(id)?.to === s.to) continue;
+      s.gain.disconnect();
+      this.sending.delete(id);
+    }
+    for (const [id, w] of want) {
+      const s = this.sending.get(id);
+      if (s) { s.gain.gain.setTargetAtTime(w.gain, t, SMOOTH); continue; }
+      const gain = new GainNode(this.ctx, { gain: w.gain });
+      this.panner.connect(gain).connect(w.to);
+      this.sending.set(id, { gain, to: w.to });
+    }
+  }
+
+  /** What other tracks send to this one: two channels, for RETURN. */
+  sendReturn(): AudioNode {
+    return (this.gathered ??= new GainNode(this.ctx, { gain: 1, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' }));
+  }
+
   /** Takes the strip out of the sound. */
   destroy() {
+    for (const s of this.sending.values()) s.gain.disconnect();
+    this.sending.clear();
+    this.gathered?.disconnect();
     this.tap?.destroy();
     this.volume.disconnect();
     this.fader.disconnect();

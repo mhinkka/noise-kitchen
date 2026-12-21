@@ -20,6 +20,9 @@ import { Metronome } from './metronome';
 import { MidiClock } from './midiClock';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
+import { ClipPlayer } from './clipPlayer';
+import { TakeRecorder } from './takeRecorder';
+import { songTakes } from '../core/audioClips';
 import { VoiceRest } from './voiceRest';
 
 /** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
@@ -89,9 +92,23 @@ export class Engine implements AudioHost {
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
   /** Plays the song last synced. It keeps its place when the audio restarts. */
-  readonly transport: Transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording, strip: id => this.buses.get(id) });
+  /** Plays the recordings of audio clips into their tracks' strips. */
+  private readonly clips = new ClipPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers, track: work => this.track(work) });
+  readonly transport: Transport = new Transport({
+    now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording,
+    strip: id => this.buses.get(id), audio: this.clips,
+  });
   get song() { return this.transport; }
   /** Records what is played live into the armed track. */
+  /** Records takes from the microphone onto the armed track. correction: how much earlier they go, in seconds. */
+  readonly takes = new TakeRecorder({
+    ctx: () => (this.ctx instanceof AudioContext ? this.ctx : undefined),
+    outputDelay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0),
+    correction: () => this.takeShift,
+  }, this.transport);
+  private takeShift = 0;
+  /** How much earlier microphone takes go than measured, in seconds (see takes). */
+  setTakeShift(seconds: number) { this.takeShift = seconds; }
   readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
   private readonly metronome = new Metronome(this, this.transport);
   /** Moves knobs along the lines of the song last synced. */
@@ -163,6 +180,7 @@ export class Engine implements AudioHost {
     const old = this.ctx, { patch, levels } = this;
     this.knobs.contextLost();
     this.transport.contextLost();
+    this.clips.reset();
     this.automation.contextLost();
     this.recorder.contextLost();
     this.sync({ modules: [], cables: [] });
@@ -286,6 +304,7 @@ export class Engine implements AudioHost {
     const p = songEnginePatch(s);
     this.playing = s;
     this.sync(p, trackLevels(s, this.alone));
+    this.clips.load(songTakes(s));
     this.transport.setSong(s, p);
     this.automation.setLines([...linesOf(p), ...playedMixLines(s)], playedScenes(s), this.ctx.currentTime);
   }
@@ -310,6 +329,8 @@ export class Engine implements AudioHost {
       const bus = this.buses.get(l.id);
       if (bus) bus.set(l); else this.buses.set(l.id, new TrackBus(this, l));
     }
+    // Once every strip is there, as a send goes to another track's
+    for (const l of levels) this.buses.get(l.id)!.setSends(l.sends, id => this.buses.get(id)?.sendReturn());
   }
 
   /** The host a module runs in: its track's channel strip, or the engine itself when it is on no track. */

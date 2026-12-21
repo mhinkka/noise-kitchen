@@ -36,6 +36,11 @@ export interface AudioHost {
    * sample or an AudioWorklet. An offline render waits for it before it starts.
    */
   track(work: Promise<unknown>): void;
+  /**
+   * The sound other tracks send to this one, for RETURN (see core/sends.ts): two channels at full scale ±1. Only a track's strip has
+   * it; elsewhere it is missing.
+   */
+  sendReturn?(): AudioNode;
 }
 
 /** Standard smoothing time for parameter changes, in seconds. */

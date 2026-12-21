@@ -75,7 +75,7 @@ export const mountainKing = (name: string): Song => makeSong(name, 132, [
   { name: 'Bassoon', instrument: player('Bassoon'), vol: 0.44, pan: 0.2, clips: [
     phrase(1, TUNE, 0.4), phrase(9, HIGH, 0.4), phrase(17, TUNE, 0.45), phrase(33, WALK_HIGH, 0.4, 0.5), phrase(37, WALK_HIGH, 0.5, 0.6),
     ending('B2', 'B2', RUN_BASS)] },
-  { name: 'Horns', instrument: player('French horn', { hall: true }), vol: 0.3, pan: -0.35, clips: [
+  { name: 'Horns', instrument: player('French horn'), vol: 0.3, hall: 0.5, pan: -0.35, clips: [
     bars(0, 1, melody('50% 3.5/ F#3+F#4')), phrase(41, melody('60% 4/ F#3+F#4 F#3+F#4 F#3+F#4 A3+F#4'), 0.5, 0.7, 0.95), phrase(45, melody('4/ F#3+F#4 F#3+F#4 F#3+F#4 F#3+F#4'), 0.7, 0.9, 0.95),
     ...wild({ b: melody('2/ B3 B3 B3 B3 B3 B3 A3+D4 A3+D4'), f: melody('2/ F#3+C#4 F#3+C#4 F#3+D4 F#3+C#4 F#3+C#4 F#3+C#4 F#3+D4 F#3+C#4'), major: melody('2/ F#3+C#4 F#3+C#4 F#3+D#4 F#3+C#4 F#3+C#4 F#3+C#4 F#3+D#4 F#3+C#4'), end: melody('2/ B3 B3 B3 B3 B3 B3 B3 B3') }, 0.95, 0.9),
     ending('F3+B3', 'F#3+B3', RUN_CHORDS)] },
@@ -87,13 +87,13 @@ export const mountainKing = (name: string): Song => makeSong(name, 132, [
     ending('B2', 'B2', [...THUDS.flatMap(at => later(melody('0.9/ B2'), at)), ...swell(melody(`0.125/ ${'B2 '.repeat(48)}`), 0.2, 1).map(n => ({ ...n, start: n.start + ROLL }))])] },
   { name: 'Bass drum and cymbals', instrument: player('GM drum kit'), vol: 0.88, clips: [
     bars(49, 73, melody(`60% 1/ ${KIT.drum} ${KIT.cymbals} ${KIT.drum} ${KIT.cymbals}`), 1), ending(`${KIT.drum}+${KIT.cymbals}`, `${KIT.drum}+${KIT.cymbals}`)] },
-  { name: 'Violins, plucked', instrument: player('Pizzicato strings', { hall: true }), vol: 0.52, pan: -0.4, clips: [
+  { name: 'Violins, plucked', instrument: player('Pizzicato strings'), vol: 0.52, hall: 0.5, pan: -0.4, clips: [
     phrase(5, moved(TUNE, 12), 0.45, 0.45, PLUCKED), phrase(13, moved(HIGH, 12), 0.45, 0.45, PLUCKED), phrase(21, moved(TUNE, 12), 0.5, 0.5, PLUCKED),
     phrase(25, moved(TUNE, 24), 0.55, 0.55, PLUCKED), phrase(29, moved(TUNE, 36), 0.6, 0.6, PLUCKED), phrase(33, CHORDS_HIGH, 0.5, 0.6, PLUCKED), phrase(37, CHORDS_HIGH, 0.6, 0.7, PLUCKED)] },
-  { name: 'Violins, bowed', instrument: player('Chorus strings', { hall: true }), vol: 0.64, pan: -0.45, clips: [
+  { name: 'Violins, bowed', instrument: player('Chorus strings'), vol: 0.64, hall: 0.5, pan: -0.45, clips: [
     phrase(41, moved(TUNE, 24), 0.55, 0.75), phrase(45, moved(TUNE_END, 36), 0.75, 0.95), ...wildTune(36), ending('B4+D5+G#5', 'B4+F#5+B5', RUNS.flatMap((at, i) => later(moved(RUN, 12 * i), at)))] },
   { name: 'Cellos', instrument: player('Synth cello'), vol: 0.32, pan: 0.35, clips: [...wildBass(0), ending('B2', 'B2', RUN_BASS)] },
-  { name: 'Basses, plucked', instrument: player('Pizzicato strings', { hall: true }), vol: 0.48, pan: 0.45, clips: [
+  { name: 'Basses, plucked', instrument: player('Pizzicato strings'), vol: 0.48, hall: 0.5, pan: 0.45, clips: [
     phrase(1, WALK, 0.55, 0.55, PLUCKED), phrase(5, WALK, 0.55, 0.55, PLUCKED), phrase(9, WALK_HIGH, 0.55, 0.55, PLUCKED), phrase(13, WALK_HIGH, 0.55, 0.55, PLUCKED), phrase(17, WALK, 0.55, 0.55, PLUCKED), phrase(21, WALK_ON, 0.6, 0.6, PLUCKED),
     phrase(25, WALK, 0.6, 0.6, PLUCKED), phrase(29, WALK, 0.6, 0.6, PLUCKED), phrase(33, WALK_HIGH, 0.6, 0.65, PLUCKED), phrase(37, WALK_HIGH, 0.65, 0.75, PLUCKED), phrase(41, TRIPLETS, 0.6, 0.7, PLUCKED), phrase(45, TRIPLETS_END, 0.7, 0.85, PLUCKED)] },
-], { tempos: HURRY });
+], { tempos: HURRY, hall: 0.3 });

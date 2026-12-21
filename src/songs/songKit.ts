@@ -102,11 +102,11 @@ const ONE_VOICE: Record<string, string> = { pv: 'voct', pg: 'gate', pvel: 'vel' 
 
 /**
  * An example instrument for a big orchestra, where so many play at once that each must be light on the processor. Its oscilloscope is
- * bypassed, and so is its reverb, and a sound that rings long is cut shorter.
- * hall: it keeps its reverb, for the others too. solo: it plays one voice, for a part with a single line, which takes a third of the work.
+ * bypassed, and so is its reverb, as the song's shared hall serves them all (makeSong's hall), and a sound that rings long is cut shorter.
+ * solo: it plays one voice, for a part with a single line, which takes a third of the work.
  */
-export function player(name: string, { hall = false, solo = false } = {}): Patch {
-  const p = example(name), idle = new Set<ModType>(hall ? ['scope'] : ['scope', 'plate']), keys = p.modules.find(m => m.type === 'keys')?.id;
+export function player(name: string, { solo = false } = {}): Patch {
+  const p = example(name), idle = new Set<ModType>(['scope', 'plate']), keys = p.modules.find(m => m.type === 'keys')?.id;
   return {
     ...p,
     modules: p.modules.map(m => {
@@ -119,6 +119,8 @@ export function player(name: string, { hall = false, solo = false } = {}): Patch
 
 /** What a song's track is written as. */
 interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: number; pan?: number;
+  /** How much it sends to the song's shared hall, when the song has one: the song's own level unless given. */
+  hall?: number;
   /** Knobs that follow a line, by "module.knob", with points in bars. */
   lines?: Record<string, Line>;
 }
@@ -129,11 +131,25 @@ const automated = (p: Patch, lines: Record<string, Line>, beatsPerBar: number) =
   return withLine(q, module, param, points.map(([bar, value]) => [bar * beatsPerBar, value]));
 }, p);
 
-/** A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise. */
-export function makeSong(name: string, bpm: number, tracks: TrackSpec[], { beatsPerBar = 4, tempos }: { beatsPerBar?: number; tempos?: TempoChange[] } = {}): Song {
+/** The example instrument of an effect track that the tracks of a song with a hall share. */
+const HALL = 'Shared hall';
+
+/**
+ * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
+ * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
+ */
+export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
+  { beatsPerBar = 4, tempos, hall }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number } = {}): Song {
+  const room: Track | undefined = hall === undefined ? undefined
+    : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
   return {
     name, bpm, beatsPerBar, ...(tempos ? { tempos } : {}),
-    tracks: tracks.map(({ vol = 1, pan = 0, lines = {}, ...t }, i): Track =>
-      ({ id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatsPerBar), vol, pan })),
+    tracks: [
+      ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, ...t }, i): Track => ({
+        id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatsPerBar), vol, pan,
+        ...(room && send ? { sends: { [room.id]: send } } : {}),
+      })),
+      ...(room ? [room] : []),
+    ],
   };
 }

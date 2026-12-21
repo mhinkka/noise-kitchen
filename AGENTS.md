@@ -134,6 +134,13 @@ A track's volume and pan and the master volume are knobs of made-up modules (`MI
 **Saving MIDI files:** `core/midiExport.ts` makes events of the tracks chosen, `core/midiWrite.ts` bytes of those, and `ui/midiExport/` is the dialog. The numbers
 MIDI gives to controllers are in `core/midiNumbers.ts`, and `ui/midiParts.tsx` is the list both dialogs show. A new kind of lane needs a place in both directions. See decision 32.
 
+**Shared effects:** an effect track is one whose instrument holds RETURN (`modules/return.tsx`, `isEffectTrack` in `core/sends.ts`); other tracks send to it by `Track.sends`, after their
+volume and pan. `TrackBus.setSends` wires the sends, which the engine does in `syncBuses` once every strip exists, and RETURN listens to `AudioHost.sendReturn`. See decision 41.
+
+**Audio clips:** a `Clip` of kind `audio` plays a recording kept as a sample (`AudioTake`, `core/audioClips.ts`); `audioStarting` says what starts in a span, the transport hands it to
+`ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip. `audio/takeRecorder.ts` records the microphone for a track with `mic`, and `ui/tracks/audioTakes.ts` keeps takes
+and dropped files; `clipWave.tsx` draws them from `takePeaks.ts`. Song files embed them (`embedSongSamples`). See decision 42.
+
 **Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`).
 
 **Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiAbout.ts` makes the song's description of its texts, `core/midiImport.ts` makes parts and then tracks of them, and

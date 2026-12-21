@@ -14,7 +14,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type built into the app. Each one has a file in src/modules. */
 export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'eq' | 'arp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
-  | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'newrow' | 'sub' | 'missing';
+  | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
 export type CustomType = `lib:${string}`;
 /** Every module type: built in, or registered at run time (see modules/index.ts registerModule). */

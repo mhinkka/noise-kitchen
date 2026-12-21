@@ -42,13 +42,13 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'The second movement of Ludwig van Beethoven’s seventh symphony, from beginning to end, for an orchestra on twelve tracks.\n\n' +
     'One rhythm, long, short, short, long, long, runs through nearly all of it. The low strings begin alone; the second violins and then the first join in, each time with a new melody above, until the whole orchestra plays from bar 75. A gentle middle part in A major begins at bar 102, and from bar 184 the strings chase each other in a small fugue.\n\n' +
     '**Try:**\n- press **S** on Violas and Cellos and start at bar 27, to hear the melody that hides under the rhythm\n- press **M** on the winds, and see what is left\n- look at the clips from far out: they show how the music grows\n\n' +
-    'It asks much of the processor in its loud parts, so most instruments have their reverb bypassed. On a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
+    'Every instrument plays into one shared reverb, the effect track **Hall**, in place of a reverb of its own: turn a track’s **→ Hall** slider for more or less room. It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
     'Notes from the public domain edition by Stelios Samelis for the Mutopia Project. Where the winds (but the bassoons) or the cellos split in two, only the upper line is played.'),
   exampleSong('In the Hall of the Mountain King', 'Classical', mountainKing,
     'Edvard Grieg’s music for Peer Gynt’s escape from the trolls, arranged for an orchestra on fourteen tracks.\n\n' +
     'One tune of four bars is played eighteen times. It starts on a bassoon over plucked basses, climbs from instrument to instrument, and gets louder. From bar 50 the brass, the drums and the piccolo join in, and from bar 58 every bar is faster than the one before.\n\n' +
     '**Try:**\n- drag the tempo marks above the bars, or add more, for an even wilder chase\n- drag a clip to another track to change who plays the tune\n- press **M** on Bass drum and cymbals\n\n' +
-    'It asks much of the processor in its loud parts, so most instruments have their reverb bypassed. On a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
+    'Every instrument plays into one shared reverb, the effect track **Hall**, in place of a reverb of its own: turn a track’s **→ Hall** slider for more or less room. It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
     'Notes after the public domain piano score in the Mutopia Project; the arrangement is Noise Kitchen’s.'),
   exampleSong('New World Symphony: Largo', 'Classical', largo,
     'The famous tune from the second movement of Antonín Dvořák’s ninth symphony, which he wrote in America in 1893, for a small orchestra on nine tracks.\n\n' +

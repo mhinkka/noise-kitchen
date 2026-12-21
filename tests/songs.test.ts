@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { enginePatch } from '../src/core/bypass';
 import { sanitizeSong, songEnd, type Song } from '../src/core/song';
+import { isEffectTrack } from '../src/core/sends';
 import { noteRoute, noteTargets, notesStarting } from '../src/core/songPlayback';
 import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
 import { melody, scoreClips, topLine } from '../src/songs/songKit';
@@ -28,7 +29,7 @@ describe('example songs', () => {
   });
 
   it.each(SONGS)('%s has every note inside its clip, and an instrument to play it', (_, s) => {
-    for (const t of s.make().tracks) {
+    for (const t of s.make().tracks.filter(t => !isEffectTrack(t))) {
       expect(noteRoute(t.instrument).names, t.name).toHaveLength(1);
       for (const c of t.clips) for (const n of c.notes) {
         expect(n.start, t.name).toBeGreaterThanOrEqual(0);
@@ -40,6 +41,7 @@ describe('example songs', () => {
   it.each(SONGS)('%s never asks for more voices than an instrument has', (_, s) => {
     const made = s.make();
     made.tracks.forEach((t, i) => {
+      if (isEffectTrack(t)) return; // it plays no notes
       const p = enginePatch(t.instrument), id = noteTargets(p)[0], m = p.modules.find(x => x.id === id)!;
       if (m.type === 'kit') return; // drums ring as they like
       const voices = m.params.poly || p.cables.some(c => c.from.m === id && c.from.p === 'pv') ? 4 : 1;
@@ -89,8 +91,8 @@ describe('The songs from scores', () => {
   it('have all their tracks, bars and notes', () => {
     expect(shape('The Entertainer')).toEqual([2, 152, 1394 + 1227]);
     expect(shape('Eine kleine Nachtmusik')).toEqual([5, 137, 830 + 761 + 766 + 2 * 598]);
-    expect(shape('Symphony No. 7: Allegretto')).toEqual([12, 278, 5642]);
-    expect(shape('In the Hall of the Mountain King')).toEqual([14, 88, 2487]);
+    expect(shape('Symphony No. 7: Allegretto')).toEqual([12 + 1, 278, 5642]); // and the shared hall
+    expect(shape('In the Hall of the Mountain King')).toEqual([14 + 1, 88, 2487]);
   });
 });
 
@@ -114,5 +116,13 @@ describe('melody', () => {
 
   it('reads thirds, loudness and further voices', () => {
     expect(melody('1:3/ 50% C4 C4 C4 D4 | 2/ E4').map(n => [n.pitch, n.start, n.length, n.vel])).toEqual([[60, 0, 1 / 3, 0.5], [60, 1 / 3, 1 / 3, 0.5], [60, 2 / 3, 1 / 3, 0.5], [62, 1, 1 / 3, 0.5], [64, 0, 2, 0.8]]);
+  });
+});
+
+describe('the shared hall', () => {
+  it.each(['Symphony No. 7: Allegretto', 'In the Hall of the Mountain King'])('of %s is the last track, and every other sends to it', name => {
+    const s = song(name), hall = s.tracks[s.tracks.length - 1];
+    expect(isEffectTrack(hall)).toBe(true);
+    for (const t of s.tracks.slice(0, -1)) expect(t.sends?.[hall.id], t.name).toBeGreaterThan(0);
   });
 });

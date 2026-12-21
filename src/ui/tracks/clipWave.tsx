@@ -1,0 +1,46 @@
+// An audio clip's recording drawn as a waveform, where it plays in the clip: once, or in every round of a repeating clip.
+import { memo, useMemo, useSyncExternalStore } from 'react';
+import { takeBeats, type AudioTake } from '../../core/audioClips';
+import type { Clip } from '../../core/song';
+import type { Tempo } from '../../core/songTime';
+import { takePeaks, type Peaks } from './takePeaks';
+
+/** Most rounds of a repeating clip that are drawn. */
+const MAX_ROUNDS = 64;
+/** How many points of the waveform a pixel gets at most. */
+const PER_PIXEL = 1;
+
+/** The outline of a recording's peaks from beat `x0` to `x1`, in `points` steps, between −1 (bottom) and 1 (top). */
+function outline(p: Peaks, x0: number, x1: number, points: number): string {
+  const n = Math.max(2, Math.min(points, p.bins)), top: string[] = [], bottom: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const from = Math.floor((i * p.bins) / n), to = Math.max(from + 1, Math.floor(((i + 1) * p.bins) / n));
+    let lo = 0, hi = 0;
+    for (let b = from; b < to; b++) { lo = Math.min(lo, p.values[2 * b]); hi = Math.max(hi, p.values[2 * b + 1]); }
+    const x = (x0 + ((x1 - x0) * i) / (n - 1)).toFixed(3);
+    top.push(`${x} ${(-hi).toFixed(3)}`);
+    bottom.push(`${x} ${(-lo).toFixed(3)}`);
+  }
+  return `M${top.join('L')}L${bottom.reverse().join('L')}Z`;
+}
+
+/** The waveform of an audio clip. zoom: pixels to the beat; tempo: the song's, as the recording keeps its own speed. */
+export const ClipWave = memo(function ClipWave({ clip, take, zoom, tempo }: { clip: Clip; take: AudioTake; zoom: number; tempo: Tempo }) {
+  const peaks = useSyncExternalStore(takePeaks.subscribe, () => takePeaks.get(take.sample));
+  const d = useMemo(() => {
+    if (typeof peaks === 'string') return '';
+    const size = clip.loop ?? clip.length, rounds = clip.loop ? Math.min(MAX_ROUNDS, Math.ceil(clip.length / size)) : 1, paths: string[] = [];
+    for (let k = 0; k < rounds; k++) {
+      const anchor = k * size + take.at, beats = takeBeats(tempo, clip.start + anchor, peaks.secs);
+      paths.push(outline(peaks, anchor, anchor + beats, Math.round(beats * zoom * PER_PIXEL)));
+    }
+    return paths.join('');
+  }, [peaks, clip, take, zoom, tempo]);
+  if (peaks === 'missing') return <span className="tl-missing" title="This recording is not in this browser: open the song’s file to bring it back.">Recording missing</span>;
+  const gain = take.gain ?? 1;
+  return (
+    <svg className="tl-wave" viewBox={`0 ${-1 / gain} ${clip.length} ${2 / gain}`} preserveAspectRatio="none" aria-hidden="true">
+      {d && <path d={d} />}
+    </svg>
+  );
+});

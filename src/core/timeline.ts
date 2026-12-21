@@ -127,6 +127,7 @@ export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = M
     const at = tidy((((n.start - by) % loop) + loop) % loop);
     return { ...n, start: at >= loop ? 0 : at };
   });
-  const moved: Clip = { ...c, start, length: end - start, notes };
+  // A recording stays where it is in the song, so it starts that much earlier in the clip
+  const moved: Clip = { ...c, start, length: end - start, notes, ...(c.audio ? { audio: { ...c.audio, at: tidy(c.audio.at - by) } } : {}) };
   return LANE_KINDS.reduce((clip, k) => (c.lanes?.[k] ? withLane(clip, k, shiftLane(c.lanes[k], by, loop, LANES[k].rest)) : clip), moved);
 }

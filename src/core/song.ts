@@ -6,11 +6,13 @@ import { enginePatch } from './bypass';
 import { CABLE_COLORS } from './cableColors';
 import { tidySongCategory } from './categories';
 import { instrumentName, MAX_DESC, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
+import { sanitizeTake, type AudioTake } from './audioClips';
 import { sanitizeLanes, type Lanes } from './lanes';
 import { sanitizeLines, type Line } from './automation';
 import { bip, clamp, param } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
+import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo } from './sends';
 import { sanitizeSwing, type Swing } from './swing';
 import type { Patch } from './types';
 
@@ -25,7 +27,14 @@ export interface Note { pitch: number; start: number; length: number; vel: numbe
  * lanes: pitch bend and the like that move while the notes play (see core/lanes.ts).
  * kind leaves room for other clips, such as audio, without converting saved songs.
  */
-export interface Clip { id: string; kind: 'notes'; start: number; length: number; notes: Note[]; loop?: number; lanes?: Lanes }
+export interface Clip {
+  id: string;
+  /** What it plays: notes for the track's instrument, or a recording (see core/audioClips.ts), which has no notes. */
+  kind: 'notes' | 'audio';
+  start: number; length: number; notes: Note[]; loop?: number; lanes?: Lanes;
+  /** The recording of an audio clip. */
+  audio?: AudioTake;
+}
 
 /** One track: an instrument of its own, and when it plays. */
 export interface Track {
@@ -48,6 +57,10 @@ export interface Track {
   follow?: boolean;
   /** Lines that the volume and the pan follow while the song plays (see core/mixLines.ts); their own values stay above. */
   auto?: MixLines;
+  /** How much of its sound it sends to each effect track, by that track's id, 0 to 1 (see core/sends.ts). */
+  sends?: Record<string, number>;
+  /** Whether recording it records the microphone, as an audio clip, rather than notes. */
+  mic?: boolean;
 }
 
 /** Lines for the knobs of a mix, by MIX_PARAMS id: points of beats and values, as a knob's line. */
@@ -154,7 +167,7 @@ export function removeTrack(s: Song, id: string, palette: readonly string[] = CA
   if (tracks.length === s.tracks.length) return s;
   const [t] = s.tracks;
   if (!tracks.length && !t.instrument.modules.length && !t.clips.length && !t.name) return s;
-  return { ...s, tracks: tracks.length ? tracks : [makeTrack({ modules: [], cables: [] }, palette[0])] };
+  return withoutSendsTo({ ...s, tracks: tracks.length ? tracks : [makeTrack({ modules: [], cables: [] }, palette[0])] }, id);
 }
 
 /** The song with a track moved to place `to`, counted from 0 at the top. */
@@ -351,17 +364,22 @@ export function trackOf(id: string): string | undefined {
 
 /** How a track sounds in the mix: its gain, with mute and solo counted in, and its pan. */
 /** A track's level in the mix. silent: muted, or left out by a solo; its gain is then 0, whatever line its volume follows. */
-export interface TrackLevel { id: string; gain: number; pan: number; silent: boolean }
+export interface TrackLevel {
+  id: string; gain: number; pan: number; silent: boolean;
+  /** What it sends to effect tracks, after its volume and pan, so that a silent track sends nothing. */
+  sends: readonly { to: string; gain: number }[];
+}
 
 /**
  * Every track's level. While any track is soloed, only soloed ones sound; a muted track is silent even
  * then. A track switched off does not count as soloed, as it could only leave silence.
  * only: a track to hear by itself, whatever is muted or soloed.
+ * Effect tracks are heard whatever others are soloed, or heard by themselves, unless they are muted: a soloed track keeps its reverb.
  */
 export function trackLevels(s: Song, only?: string): TrackLevel[] {
-  const solo = s.tracks.some(t => t.solo && !t.off);
-  const silent = (t: Track) => (only !== undefined ? t.id !== only : t.mute || (solo && !t.solo));
-  return s.tracks.map(t => { const quiet = !!silent(t); return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet }; });
+  const solo = s.tracks.some(t => t.solo && !t.off && !isEffectTrack(t));
+  const silent = (t: Track) => (isEffectTrack(t) && t.id !== only ? !!t.mute : only !== undefined ? t.id !== only : t.mute || (solo && !t.solo));
+  return s.tracks.map(t => { const quiet = !!silent(t); return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet, sends: sendsOf(s, t) }; });
 }
 
 /**
@@ -411,11 +429,13 @@ function sanitizeNote(x: Raw): Note | null {
 
 /** A clip with only its usable notes, or null if it is of a kind not known here or has no place on the timeline. */
 function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
-  if (x.kind !== 'notes' || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
+  if ((x.kind !== 'notes' && x.kind !== 'audio') || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
+  const audio = x.kind === 'audio' ? sanitizeTake(x.audio) : undefined;
+  if (audio === null) return null;
   const lanes = sanitizeLanes(x.lanes, MAX_BEAT);
-  const notes = raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
+  const notes = audio ? [] : raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
   return {
-    id: clipId(x.id), kind: 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes,
+    id: clipId(x.id), kind: audio ? 'audio' : 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes, ...(audio ? { audio } : {}),
     ...(isNumber(x.loop) && x.loop > 0 ? { loop: clamp(x.loop, MIN_CLIP_LOOP, MAX_BEAT) } : {}),
     ...(lanes ? { lanes } : {}),
   };
@@ -456,9 +476,16 @@ export function sanitizeSong(x: unknown): Song | null {
       ...(t.solo === true ? { solo: true } : {}),
       ...(t.off === true ? { off: true } : {}),
       ...(t.follow === false ? { follow: false } : {}),
+      ...(t.mic === true ? { mic: true } : {}),
       ...withAuto(sanitizeLines(t.auto, [MIX_PARAMS.vol, MIX_PARAMS.pan])),
     };
   });
+  // Sends name tracks by id, which may have been changed above
+  const kept = new Map(saved.map((t: Raw, i) => [typeof t.id === 'string' ? t.id : '', tracks[i]?.id]));
+  for (const [i, t] of tracks.entries()) {
+    const sends = sanitizeSends(saved[i]?.sends, id => kept.get(id));
+    if (sends) tracks[i] = { ...t, sends };
+  }
   const out: Song = {
     tracks,
     bpm: number(x.bpm, MIN_BPM, MAX_BPM, DEFAULT_BPM),

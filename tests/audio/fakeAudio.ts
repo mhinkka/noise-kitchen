@@ -47,7 +47,7 @@ export class FakeBuffer {
   }
   get duration() { return this.length / this.sampleRate; }
   getChannelData(c: number) { return this.data[c]; }
-  copyToChannel(src: Float32Array, c: number) { this.data[c].set(src); }
+  copyToChannel(src: Float32Array, c: number, at = 0) { this.data[c].set(src, at); }
 }
 
 /** A live audio context: running from the start, counting the nodes made on it. */

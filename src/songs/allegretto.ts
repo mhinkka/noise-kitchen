@@ -16,12 +16,12 @@ export const allegretto = (name: string): Song => makeSong(name, 72, [
   { name: 'Oboes', instrument: player('Oboe', { solo: true }), clips: line(S.OBOES), vol: 0.44, pan: 0.1 },
   { name: 'Clarinets', instrument: player('Clarinet', { solo: true }), clips: line(S.CLARINETS), vol: 0.34, pan: -0.15 },
   { name: 'Bassoons', instrument: player('Bassoon'), clips: clips(S.BASSOONS), vol: 0.3, pan: 0.15 },
-  { name: 'Horns', instrument: player('French horn', { hall: true, solo: true }), clips: line(S.HORNS), vol: 0.3, pan: -0.35 },
+  { name: 'Horns', instrument: player('French horn', { solo: true }), clips: line(S.HORNS), vol: 0.3, pan: -0.35 },
   { name: 'Trumpets', instrument: player('Trumpet', { solo: true }), clips: line(S.TRUMPETS), vol: 0.26, pan: 0.3 },
   { name: 'Timpani', instrument: player('Timpani', { solo: true }), clips: clips(S.TIMPANI), vol: 0.34, pan: 0.2 },
-  { name: 'Violins 1', instrument: player('Chorus strings', { hall: true }), clips: clips(S.VIOLIN_1), vol: 0.52, pan: -0.5 },
+  { name: 'Violins 1', instrument: player('Chorus strings'), hall: 0.5, clips: clips(S.VIOLIN_1), vol: 0.52, pan: -0.5 },
   { name: 'Violins 2', instrument: player('Chorus strings'), clips: clips(S.VIOLIN_2), vol: 0.44, pan: -0.2 },
   { name: 'Violas', instrument: player('Viola'), clips: clips(S.VIOLA), vol: 0.38, pan: 0.2 },
   { name: 'Cellos', instrument: player('Synth cello'), clips: line(S.CELLO), vol: 0.36, pan: 0.4 },
   { name: 'Double basses', instrument: player('Contrabass', { solo: true }), clips: clips(S.BASS), vol: 0.36, pan: 0.5 },
-], { beatsPerBar: BAR });
+], { beatsPerBar: BAR, hall: 0.3 });

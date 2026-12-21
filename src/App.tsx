@@ -8,6 +8,8 @@ import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
 import { trackClipboard } from './ui/tracks/trackClipboard';
+import { isAudioClip } from './core/audioClips';
+import { isEffectTrack } from './core/sends';
 import { addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
@@ -324,6 +326,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const closeRoll = useCallback(() => setOpenClip(null), []);
   /** Shows a clip's notes, under the tracks. */
   const editNotes = (id: string) => {
+    const placed = placedClips(song, [id])[0];
+    if (placed && isAudioClip(placed.clip)) { flash('This clip is a recording: drag its edges to trim it, or right-click it for more.'); return; }
     setOpenClip(id);
     showTrack(placedClips(song, [id])[0].trackId);
     if (settings.view === 'tracks') showView('split');
@@ -346,6 +350,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     const next = addTrack(song, name ? asChosen(p, name, info) : p, getSettings().trackPalette);
     changeSong(() => next);
     showTrack(next.tracks[next.tracks.length - 1].id);
+    if (name && isEffectTrack(next.tracks[next.tracks.length - 1])) {
+      flash(`Added the effect track “${name}”. Turn up → ${name} on the tracks that should go through it.`);
+      return;
+    }
     if (name) { flash(`Added a track with “${name}”.`); return; }
     if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
     flash('Added a track with an empty rack. Choose an instrument for it in the Instrument menu, or add modules.');

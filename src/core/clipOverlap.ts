@@ -1,5 +1,6 @@
 // What to do with clips that were put on top of others on their track: merge them, or make the others start later.
 // Pure rules; ui/tracks/overlapDialog.tsx asks which. "On top" are the clips the user just put down, given by their ids.
+import { isAudioClip } from './audioClips';
 import { laneEvents, LANE_KINDS, withLane, type LanePoint } from './lanes';
 import type { Clip, Note, Song } from './song';
 import { notesStarting } from './songPlayback';
@@ -37,13 +38,13 @@ export function mergedClip(clips: readonly Clip[]): Clip {
   }, one);
 }
 
-/** The song with the clips on top, and those under them, made into one clip wherever they meet. */
+/** The song with the clips on top, and those under them, made into one clip wherever they meet. Recordings are not merged: they play over each other. */
 export function mergeOverlaps(s: Song, top: readonly string[]): Song {
   const under = clipsUnder(s, top).map(p => p.clip);
   if (!under.length) return s;
   return {
     ...s, tracks: s.tracks.map(t => {
-      const over = t.clips.filter(c => top.includes(c.id)), below = t.clips.filter(c => under.includes(c));
+      const over = t.clips.filter(c => top.includes(c.id) && !isAudioClip(c)), below = t.clips.filter(c => under.includes(c) && !isAudioClip(c));
       if (!below.length) return t;
       let clips = t.clips;
       const left = new Set(over);

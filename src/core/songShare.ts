@@ -6,6 +6,7 @@ import { compactPatch } from './compactPatch';
 import { plainName } from './fileName';
 import type { Lanes } from './lanes';
 import { activeLoop, lastBarEnd, sanitizeSong, trackLevels, trackName, type Clip, type Note, type Song, type Track } from './song';
+import { isEffectTrack, withRenamedSends } from './sends';
 import { flatten } from './subpatch';
 import { MAX_DESC } from './instrumentInfo';
 import { uid } from './patch';
@@ -40,9 +41,13 @@ export const categorizeSong = (s: Song, category: string): Song => {
  * A copy of a song with new ids for its tracks and clips. The audio engine knows modules by their track, so
  * opening a saved song never takes over the sound of the one it replaces, even when both are the same song.
  */
-export const freshSong = (s: Song): Song => ({
-  ...s, tracks: s.tracks.map(t => ({ ...t, id: uid('track'), clips: t.clips.map(c => ({ ...c, id: uid('clip') })) })),
-});
+export function freshSong(s: Song): Song {
+  const ids = new Map(s.tracks.map(t => [t.id, uid('track')]));
+  return { ...s, tracks: withRenamedSends(s.tracks.map(t => ({ ...t, id: ids.get(t.id)!, clips: t.clips.map(c => ({ ...c, id: uid('clip') })) })), ids) };
+}
+
+/** The id a track has in a share link, which leaves ids out: its place, so that sends can name it. */
+const linkId = (i: number) => `track-${i + 1}`;
 
 // ---------------------------------------------------------------------------------------------------
 // Share links
@@ -56,7 +61,7 @@ const shortLanes = (lanes: Lanes) => Object.fromEntries(Object.entries(lanes).ma
 export const compactSong = (s: Song) => ({
   ...s,
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
-  tracks: s.tracks.map(({ id: _id, ...t }) => ({
+  tracks: withRenamedSends(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),
     clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}) })),
   })),
@@ -69,7 +74,7 @@ export function expandSong(x: unknown): Song | null {
   const note = (n: unknown) => (Array.isArray(n) ? { pitch: n[0], start: n[1], length: n[2], vel: n[3] } satisfies Record<keyof Note, unknown> : n);
   const clip = (c: { notes?: unknown } | null) => (Array.isArray(c?.notes) ? { ...c, notes: c.notes.map(note) } : c);
   return sanitizeSong({
-    ...raw, tracks: raw.tracks.map(t => (Array.isArray(t?.clips) ? { ...t, clips: t.clips.map(clip) } : t)),
+    ...raw, tracks: raw.tracks.map((t, i) => (t && typeof t === 'object' ? { id: linkId(i), ...(Array.isArray(t.clips) ? { ...t, clips: t.clips.map(clip) } : t) } : t)),
   });
 }
 
@@ -82,10 +87,17 @@ export function heardTracks(s: Song): Track[] {
   return s.tracks.filter(t => !t.off && gains.get(t.id)! > 0 && flatten(t.instrument).modules.some(m => m.type === 'audio' && !m.bypass));
 }
 
-/** Each track heard as a song of its own, as loud and as far to the side as it is in the mix, with a name for its file. */
-export const stemsOf = (s: Song): { name: string; song: Song }[] => heardTracks(s).map(({ mute: _mute, solo: _solo, ...t }) => ({
-  name: `${String(s.tracks.findIndex(x => x.id === t.id) + 1).padStart(2, '0')}-${plainName(trackName(t), 'track')}`, song: { ...s, tracks: [t] },
-}));
+/**
+ * Each track heard as a song of its own, as loud and as far to the side as it is in the mix, with a name for its file. A track takes the
+ * effect tracks it sends to along, so that its stem has its reverb or echo; effect tracks have no stem of their own.
+ */
+export function stemsOf(s: Song): { name: string; song: Song }[] {
+  const heard = heardTracks(s), effects = heard.filter(isEffectTrack);
+  return heard.filter(t => !isEffectTrack(t)).map(({ mute: _mute, solo: _solo, ...t }) => ({
+    name: `${String(s.tracks.findIndex(x => x.id === t.id) + 1).padStart(2, '0')}-${plainName(trackName(t), 'track')}`,
+    song: { ...s, tracks: [t, ...effects.filter(x => t.sends?.[x.id])] },
+  }));
+}
 
 /** What part of a song an audio file holds: all of it, the stretch that loops, or so many bars from the start. */
 export type SongPart = 'song' | 'loop' | 'bars';

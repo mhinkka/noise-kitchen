@@ -1,12 +1,13 @@
 // The Tracks view: the song's tracks, one row each, with its head at the left and its clips on a timeline beside
 // it, under a ruler. Choosing a track shows its instrument in the rack. This file lays the parts out and
 // keeps the scrolling and the zoom; the parts are in the files beside it.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
 import { barLengths, meterName } from '../../core/meter';
 import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
 import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
+import { effectTracks, isEffectTrack } from '../../core/sends';
 import { loopSong, masterVol, moveTrack, trackName, type Song, type Track } from '../../core/song';
 import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
@@ -17,6 +18,7 @@ import type { LoadInstrument } from '../presetMenu';
 import { setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
+import { isAudioFile, placeAudioFile } from './audioTakes';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
 import { Lane, type LaneHandlers } from './lane';
@@ -64,6 +66,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const grid = gridOf(snap, song.beatsPerBar);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
+  const speed = useMemo(() => ({ bpm: shown.bpm, tempos: shown.tempos }), [shown.bpm, shown.tempos]);
+  const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
   const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
@@ -137,7 +141,12 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow);
 
-  const drop = useFileDrop(songActions.onMidi);
+  // An audio file goes on the track it is dropped on; a MIDI file opens as a song
+  const drop = useFileDrop((f, at) => {
+    if (!isAudioFile(f)) { songActions.onMidi(f); return; }
+    const track = song.tracks[view.rowAt(at.y)] ?? song.tracks[0];
+    void placeAudioFile(engine.ctx, f, { trackId: track.id, beat: snapDown(Math.max(0, view.beatAt(at.x)), grid) }, edits, flash);
+  });
   const span = spanOf(placedClips(song, clips.selected));
   /** Copies the selected clips, and takes them away for a cut. */
   const copyClips = (cut: boolean) => {
@@ -218,9 +227,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} engine={engine} lineActions={lines} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
-                <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} selected={clips.selected} open={open} on={lane}
-                  hint={clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
+                <TrackHeader track={t} engine={engine} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} tempo={speed} selected={clips.selected} open={open} on={lane}
+                  hint={isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
               </TrackRow>
               );
             })}

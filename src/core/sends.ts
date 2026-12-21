@@ -1,0 +1,79 @@
+// Shared effects: an effect track is one whose instrument starts from RETURN, which brings in the sound other tracks send it. One reverb
+// or echo then serves many tracks, in place of one each. A track sends some of its sound, after its volume and pan, to each effect track
+// by a level of its own (Track.sends). Pure rules only; the engine wires the sends (audio/trackBus.ts) and the track heads show them.
+import { flatten } from './subpatch';
+import type { Song, Track } from './song';
+import type { Patch } from './types';
+
+/** The module type that brings what is sent into an effect track's instrument. */
+export const RETURN = 'return' as const;
+
+/** The loudest a track sends: all of its sound, as it leaves its channel strip. */
+export const MAX_SEND = 1;
+
+/** Whether an instrument holds RETURN anywhere, inside sub-patches too, which makes its track an effect track. Remembered per instrument object. */
+export function takesSends(p: Patch): boolean {
+  let known = seen.get(p);
+  if (known === undefined) seen.set(p, (known = flatten(p).modules.some(m => m.type === RETURN)));
+  return known;
+}
+const seen = new WeakMap<Patch, boolean>();
+
+/** Whether a track is an effect track, which other tracks send to. */
+export const isEffectTrack = (t: Track) => takesSends(t.instrument);
+
+/** The effect tracks of a song, in order from the top. */
+export const effectTracks = (s: Song) => s.tracks.filter(isEffectTrack);
+
+/**
+ * What a track sends, by effect track: only to tracks of the song that are effect tracks, other than itself, and never from an effect
+ * track, so that sound cannot go round in a circle.
+ */
+export function sendsOf(s: Song, t: Track): { to: string; gain: number }[] {
+  if (!t.sends || isEffectTrack(t)) return [];
+  const effects = new Set(effectTracks(s).map(x => x.id));
+  return Object.entries(t.sends).filter(([to, gain]) => gain > 0 && to !== t.id && effects.has(to)).map(([to, gain]) => ({ to, gain }));
+}
+
+/** The song with a track sending to an effect track at a level, 0 to MAX_SEND; 0 takes the send away. */
+export function setSend(s: Song, trackId: string, to: string, gain: number): Song {
+  const level = Math.min(MAX_SEND, Math.max(0, gain));
+  return {
+    ...s, tracks: s.tracks.map(t => {
+      if (t.id !== trackId) return t;
+      const { [to]: _old, ...others } = t.sends ?? {};
+      const sends = level > 0 ? { ...others, [to]: level } : others;
+      const { sends: _was, ...rest } = t;
+      return Object.keys(sends).length ? { ...rest, sends } : rest;
+    }),
+  };
+}
+
+/**
+ * Sends read back, with the ids of their tracks as the song now has them: rename maps an id as it was saved to the one kept, and
+ * gives undefined for a track the song no longer has. Levels out of range are brought in, and others dropped.
+ */
+export function sanitizeSends(x: unknown, rename: (id: string) => string | undefined): Record<string, number> | undefined {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [id, v] of Object.entries(x)) {
+    const to = rename(id);
+    if (to !== undefined && typeof v === 'number' && Number.isFinite(v) && v > 0) out[to] = Math.min(MAX_SEND, v);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Tracks whose ids are changed: their sends name the new ids, and those to a track not in `ids` go. */
+export function withRenamedSends<T extends Track>(tracks: readonly T[], ids: ReadonlyMap<string, string>): T[] {
+  return tracks.map(t => {
+    if (!t.sends) return t;
+    const { sends: _old, ...rest } = t, sends = sanitizeSends(t.sends, id => ids.get(id));
+    return (sends ? { ...rest, sends } : rest) as T;
+  });
+}
+
+/** The song without any send to a track, for when that track goes. */
+export function withoutSendsTo(s: Song, id: string): Song {
+  if (!s.tracks.some(t => t.sends && id in t.sends)) return s;
+  return { ...s, tracks: s.tracks.map(t => (t.sends && id in t.sends ? setSend(s, t.id, id, 0).tracks.find(x => x.id === t.id)! : t)) };
+}

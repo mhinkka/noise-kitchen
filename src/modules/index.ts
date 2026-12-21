@@ -48,6 +48,7 @@ import slew from './slew';
 import svf from './svf';
 import trigs from './trigs';
 import trackin from './trackIn';
+import ret from './return';
 import turing from './turing';
 import vca from './vca';
 import vcf from './vcf';
@@ -59,7 +60,7 @@ import sub from './sub';
 
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
-  keys, midicv, trackin, input, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
+  keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, plate, scope, audio, newrow, sub, missing,
 };
 
