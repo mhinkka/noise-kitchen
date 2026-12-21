@@ -1,14 +1,17 @@
 // The head of a track's row: its name, where its notes go, how heavy it is, its place in the mix, and a menu to
 // rename, colour, copy, move and delete it.
 import { useMemo, useRef, useState } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { MIX, type MixParam } from '../../core/mixLines';
 import { cableColorName } from '../../core/cableOps';
 import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
-import { colorTrack, followsSong, followTrack, MAX_TRACK_VOL, mixTrack, moveTrack, renameTrack, trackName, type Song, type Track } from '../../core/song';
+import { colorTrack, engineId, followsSong, followTrack, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, moveTrack, renameTrack, trackName, type Song, type Track } from '../../core/song';
 import { noteRoute } from '../../core/songPlayback';
 import { tipAttrs } from '../dropMenu';
 import { LevelMeter } from '../levelMeter';
 import { loadLevel } from '../loadMeter';
-import { MixSlider } from '../mixSlider';
+import { MixSlider, type SliderLine } from '../mixSlider';
+import type { OpenLines } from '../useLines';
 import { ModuleMenu } from '../moduleMenu';
 import { instrumentTip } from '../presetMenu';
 import { useSettings } from '../settings';
@@ -48,8 +51,8 @@ export interface TrackActions {
 }
 
 /** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
-export function TrackHeader({ track: t, shown, armed, place, count, load, loudness, lines, edits, actions, onGrip }: {
-  track: Track; shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
+export function TrackHeader({ track: t, engine, lineActions, shown, armed, place, count, load, loudness, lines, edits, actions, onGrip }: {
+  track: Track; engine: Engine; lineActions: Pick<OpenLines, 'automateMix' | 'removeMixLine'>; shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
 }) {
   const name = trackName(t), played = instrumentName(t.instrument);
   const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
@@ -58,6 +61,14 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
   const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by));
+  /** What the volume or pan slider needs to follow its line. */
+  const lineOf = (param: MixParam): SliderLine => {
+    const at = { module: MIX, param };
+    return {
+      engine, id: engineId(t.id, MIX), pd: MIX_PARAMS[param], lined: !!t.auto?.[param]?.length,
+      onAutomate: () => lineActions.automateMix(t.id, at), onRemove: () => lineActions.removeMixLine(t.id, at),
+    };
+  };
 
   /** A button with a light, for one of the track's settings. set: the song with it switched, or what else a click does. */
   const toggle = (kind: string, on: boolean, text: string, label: string, title: string, set: ((s: Song) => Song) | { act(): void; disabled?: boolean }) => (
@@ -105,8 +116,8 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
         {toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
           s => followTrack(s, t.id, !followsSong(t)))}
         <div className="trk-mix">
-          <MixSlider label={`Volume of ${name}`} title="Volume" short="Vol" value={t.vol} min={0} max={MAX_TRACK_VOL} edits={edits} onValue={(s, vol) => mixTrack(s, t.id, { vol })} />
-          <MixSlider label={`Pan of ${name}`} title="Pan" short="Pan" value={t.pan} min={-1} max={1} edits={edits} onValue={(s, pan) => mixTrack(s, t.id, { pan })} />
+          <MixSlider label={`Volume of ${name}`} title="Volume" short="Vol" value={t.vol} min={0} max={MAX_TRACK_VOL} edits={edits} onValue={(s, vol) => mixTrack(s, t.id, { vol })} line={lineOf('vol')} />
+          <MixSlider label={`Pan of ${name}`} title="Pan" short="Pan" value={t.pan} min={-1} max={1} edits={edits} onValue={(s, pan) => mixTrack(s, t.id, { pan })} line={lineOf('pan')} />
         </div>
       </div>
       {loudness && <LevelMeter read={() => loudness(t.id)} label={`How loud ${name} is, left and right`} />}

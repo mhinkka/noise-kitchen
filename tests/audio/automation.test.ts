@@ -4,7 +4,9 @@ import { installFakeAudio } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 import { withLine, type Line } from '../../src/core/automation';
-import { setKnob } from '../../src/core/scenes';
+import { setKnob, storeScene } from '../../src/core/scenes';
+import { MASTER, MIX } from '../../src/core/mixLines';
+import { putLine } from '../../src/core/trackLines';
 import { engineId, makeClip, mixTrack, putClip, setTempo, songFromPatch, updateInstrument, type Song } from '../../src/core/song';
 import type { Patch } from '../../src/core/types';
 import { build } from '../../src/presetKit';
@@ -171,5 +173,60 @@ describe('Automation', () => {
     engine.transport.stop();
     run(3);
     expect(heard()).toBe(0.3);
+  });
+
+  describe('the mix', () => {
+    /** What a track's strip has been driven to, by spying on it. */
+    const strip = () => {
+      const bus = (engine as unknown as { buses: Map<string, { drive(p: string, v: number | undefined): void }> }).buses.get(id)!;
+      const got: Record<string, number | undefined> = {};
+      const drive = bus.drive.bind(bus);
+      bus.drive = (p, v) => { got[p] = v; drive(p, v); };
+      return got;
+    };
+    it('moves a track\'s volume and pan along their lines, and gives them back after a stop', () => {
+      sync(mixTrack(putLine(putLine(song, id, { module: MIX, param: 'vol' }, [[0, 0], [4, 2]]), id, { module: MIX, param: 'pan' }, [[0, -1]]), id, { vol: 0.8 }));
+      const got = strip();
+      engine.transport.play();
+      run(2.05);
+      expect(engine.automation.heard(engineId(id, MIX), 'vol')).toBeCloseTo(1, 1);
+      expect(got.vol).toBeCloseTo(1, 1);
+      expect(got.pan).toBe(-1);
+      engine.transport.stop();
+      run(4);
+      expect(got.vol).toBeUndefined();
+      expect(engine.automation.heard(engineId(id, MIX), 'vol')).toBeUndefined();
+    });
+    it('moves the master volume along its line', () => {
+      sync(putLine(song, '', { module: MASTER, param: 'vol' }, [[0, 1], [4, 0]]));
+      engine.transport.play();
+      run(2.05);
+      expect(engine.automation.heard(MASTER, 'vol')).toBeCloseTo(0.5, 1);
+    });
+    it('lets the hand take a slider off its line while the song plays', () => {
+      sync(putLine(song, id, { module: MIX, param: 'vol' }, [[0, 0], [4, 2]]));
+      engine.transport.play();
+      run(1);
+      engine.automation.take(engineId(id, MIX), 'vol');
+      expect(engine.automation.offLine).toBe(1);
+      sync(mixTrack(song, id, { vol: 0.4 }));
+      run(1);
+      expect(engine.automation.heard(engineId(id, MIX), 'vol')).toBeUndefined();
+    });
+  });
+
+  it('moves the knobs that a SCENES module stores along a line on its Morph', () => {
+    edit(p => {
+      const sc = { ...p, modules: [...p.modules, { id: 'sc', type: 'scenes' as const, params: { a: 1, b: 2, morph: 0 } }] };
+      const two = storeScene(setKnob(storeScene(setKnob(sc, 'vcf', 'cutoff', 200), 'sc', 1), 'vcf', 'cutoff', 5000), 'sc', 2);
+      return withLine(setKnob(two, 'vcf', 'cutoff', 800), 'sc', 'morph', [[0, 0], [4, 1]]);
+    });
+    expect(heard('cutoff', 'vcf')).toBe(800);
+    engine.transport.play();
+    run(5.1);
+    expect(heard('cutoff', 'vcf')).toBe(5000);
+    engine.transport.stop();
+    run(4);
+    expect(heard('cutoff', 'vcf')).toBe(800);
   });
 });

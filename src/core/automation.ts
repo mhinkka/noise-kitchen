@@ -56,7 +56,7 @@ export function lineOf(m: ModuleState, param: string): Line | undefined {
 }
 
 /** Points in order and within what the knob and a song allow. */
-const tidyLine = (points: Line, pd: ParamDef): Line => points
+export const tidyLine = (points: Line, pd: ParamDef): Line => points
   .map(([beat, value]): LanePoint => [clamp(beat, 0, MAX_BEAT), clamp(value, pd.min, pd.max)])
   .sort((a, b) => a[0] - b[0]).slice(0, MAX_LANE_POINTS);
 

@@ -1,7 +1,7 @@
 # Plan: knobs that move along the song (automation)
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be
-"simplified", above all records 14, 15, 16, 27 and 28. Status: **phases 1 and 2 are built** (decisions 36 and 37). The user has agreed to
+"simplified", above all records 14, 15, 16, 27 and 28. Status: **all five phases are built** (decisions 36 to 40). The user has agreed to
 all five decisions below.
 
 ## What it should do
@@ -124,10 +124,10 @@ Each ends with `npm run check`, a look in the browser, and the README, AGENTS.md
 1. **Lines that play.** *Built.* The model, its rules, `sanitize` and the ways out, `drive`, `Automation`, and export. Tests: lines through every exit and entry, grouping, copied tracks, loops, seeking, a song edited
    while it plays. Measure as above. Nothing to click yet, so try it with a song written in code.
 2. **Drawing lines.** *Built.* Switches can have lines too, from their own right-click menu. *Automate* in the knob's box, the rows in the tracks view, points, and knobs that turn. Decision 3 with *Back to the line*. **After this phase the feature is useful.**
-3. **Recording knobs.** The *Knobs* button. Panels, MIDI learn (`MidiMapper`) and a known controller (`ControllerInput`) change knobs in three places: bring them to one that the recorder hears. MIDI has no release, so
+3. **Recording knobs.** *Built* (decision 38). The *Knobs* button. Panels, MIDI learn (`MidiMapper`) and a known controller (`ControllerInput`) change knobs in three places: bring them to one that the recorder hears. MIDI has no release, so
    a movement ends half a second after its last message. Thin the points out when it ends, so that a sweep leaves a handful. One recording is one undo step, notes and knobs together. Soft takeover must meet the value *heard*.
-4. **The mix and scenes.** Lines for a track's volume and pan, the master volume, and SCENES' Morph, A and B. Morph moves other knobs through `morphScenes`, which works on a patch: a knob with a line of its own goes before Morph.
-5. **Finer timing**, only for knobs where phase 1 found it audible: `onParam` with an exact time for those that end in an audio parameter, and a time in the message to worklets.
+4. **The mix and scenes.** *Built* (decision 39). Lines for a track's volume and pan, the master volume, and SCENES' Morph, A and B. Morph moves other knobs through `morphScenes`, which works on a patch: a knob with a line of its own goes before Morph.
+5. **Finer timing.** *Built* (decision 40), for DELAY Time, the one knob where phase 1 found it audible; no worklet knob was, so worklets get no times yet. The plan was, only for knobs where phase 1 found it audible: `onParam` with an exact time for those that end in an audio parameter, and a time in the message to worklets.
 
 An example song should use it from phase 2 on, such as a filter that opens before the drop of *House arrangement*.
 

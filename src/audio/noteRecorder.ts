@@ -52,6 +52,17 @@ export class NoteRecorder {
     transport.subscribe(() => { if (this.current.recording && !transport.playing) this.stop(); });
   }
 
+  /** How many recordings were made, the one going on included. */
+  get takes() { return this.take; }
+
+  /** The beat heard now, as it is written in a song that swings; undefined while nothing is recorded, or not yet or no longer. */
+  placeNow(): number | undefined {
+    const { startsAt, tempo } = this.transport, time = this.heardAt(this.host.now());
+    if (!this.current.recording || startsAt === undefined || time < startsAt) return undefined;
+    const beat = unswung(this.transport.beatOf(time), tempo.swing);
+    return this.bounds && beat >= this.bounds.to ? undefined : beat;
+  }
+
   /** What it is doing now: the same object until that changes. */
   readonly state = () => this.current;
   /** Calls cb whenever the state changes. Returns a function that stops listening. */

@@ -1,5 +1,5 @@
 // Panel building blocks shared by every module: knobs, jacks, switches, lights, layout and animation.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { clamp, fromNorm, parseValue, toNorm } from '../core/params';
 import { canAutomate, lineOf } from '../core/automation';
@@ -62,12 +62,12 @@ const KNOB_HOLD = 500;
 /**
  * A rotary knob for one parameter: drag, wheel, arrow keys, double-click to reset. Right-click, Enter,
  * or holding a finger still on it calls onEdit, to type a value. midi: the hardware control mapped to it;
- * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing. heard: it follows a line along the song,
- * and turns with it.
+ * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing. heard: where something else than its own
+ * value may hold it now, and it turns with that; lined: it follows a line along the song. onGrab: a hand takes hold of it, or lets it go.
  */
-export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onEdit, midi, learning, locked, heard }: {
+export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onGrab, onEdit, midi, learning, locked, heard, lined }: {
   pd: ParamDef; value: number; size: Size; color: string; tip?: string; tipTitle?: string;
-  onBegin(): void; onChange(v: number): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean; heard?: Heard;
+  onBegin(): void; onChange(v: number): void; onGrab?(held: boolean): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean; heard?: Heard; lined?: boolean;
 }) {
   const [active, setActive] = useState(false);
   const st = useRef<{ y: number; n: number; x0: number; y0: number; hold: number } | null>(null);
@@ -102,7 +102,13 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
     const step = pd.step ? pd.step / (pd.max - pd.min) : d;
     onChange(fromNorm(pd, n + Math.sign(d) * Math.max(Math.abs(d), step)));
   };
-  const release = () => { if (st.current) window.clearTimeout(st.current.hold); st.current = null; setActive(false); };
+  const release = () => {
+    if (!st.current) return;
+    window.clearTimeout(st.current.hold);
+    st.current = null;
+    setActive(false);
+    onGrab?.(false);
+  };
   const edit = () => { release(); if (el.current) onEdit?.(el.current.getBoundingClientRect()); };
 
   return (
@@ -118,7 +124,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       aria-valuemax={pd.max}
       aria-valuetext={pd.fmt?.(value)}
       aria-description={tip}
-      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : []), ...(heard ? [FOLLOWS] : [])].join(' ')}
+      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : []), ...(lined ? [FOLLOWS] : [])].join(' ')}
       data-tip-title={tipTitle ?? pd.label}
       onContextMenu={e => { e.preventDefault(); edit(); }}
       onPointerDown={e => {
@@ -130,6 +136,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
         const hold = e.pointerType === 'mouse' ? 0 : window.setTimeout(edit, KNOB_HOLD);
         st.current = { y: e.clientY, n: travel(now()), x0: e.clientX, y0: e.clientY, hold };
         onBegin();
+        onGrab?.(true);
         setActive(true);
       }}
       onPointerMove={e => {
@@ -152,7 +159,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       }}
     >
       {midi && <span className="kmidi" aria-hidden="true">{midi.cc}</span>}
-      {heard && <LineMark />}
+      {lined && <LineMark />}
       {heard && <Follow heard={heard} value={value} show={v => { cap.current?.setAttribute('transform', turned(v)); if (says.current) says.current.textContent = text(v); }} />}
       <span className="kval" ref={says}>{text(value)}</span>
       <svg viewBox="-60 -60 120 120" width={px} height={px} aria-hidden="true">
@@ -180,13 +187,19 @@ const LineMark = () => (
   <svg className="kline" viewBox="0 0 12 10" width="12" height="10" aria-hidden="true"><path d="M1.5 8.5 5 3l3 3 2.5-4.5" /></svg>
 );
 
-/** What a control needs of the line that parameter p of the module being rendered may follow: whether it can have one, and if it does, a reader of its value. */
+/**
+ * What a control needs of the line that parameter p of the module being rendered may follow: whether it can have one, whether it has, and a
+ * reader of the value heard, if a line or a recording may hold it.
+ */
 function useLine(pd: ParamDef) {
   const { mod, a } = usePanel();
-  const can = canAutomate(pd);
-  if (!can || !lineOf(mod, pd.id)) return { can };
+  const { knobs, automation } = a.engine, recording = useSyncExternalStore(knobs.subscribe, knobs.isLive);
+  // A SCENES module with a line moves the knobs it stores, which have none of their own
+  const others = useSyncExternalStore(automation.subscribe, automation.movesOthers);
+  const can = canAutomate(pd), lined = can && !!lineOf(mod, pd.id);
+  if (!can || !(lined || recording || others)) return { can, lined };
   const at = knobPlace(mod, pd.id), id = a.engineId(at.module);
-  return { can, heard: () => a.engine.automation.heard(id, at.param) };
+  return { can, lined, heard: () => automation.heard(id, at.param) };
 }
 
 /** The definition, current value and tooltip of a parameter of the module being rendered. */
@@ -196,7 +209,8 @@ function useParam(p: string) {
   if (!pd) throw new Error(`${spec.def.name} has no parameter "${p}"`);
   return {
     pd, value: mod.params[p] ?? pd.def, tip: spec.doc.params[p], title: `${spec.def.name} ${pd.label}`,
-    set: (v: number) => { a.begin(); a.setParam(mod.id, p, v); },
+    /** Sets it by hand, in one movement. */
+    set: (v: number) => { a.touchKnob(); a.turnKnob(mod.id, p, v); },
   };
 }
 
@@ -211,19 +225,19 @@ const nothing = () => { /* a locked knob does nothing */ };
  */
 export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: KnobLock }) {
   const { mod, spec, a, learn } = usePanel();
-  const { pd, value, tip, title } = useParam(p);
+  const { pd, value, tip, title, set } = useParam(p);
   const [editAt, setEditAt] = useState<DOMRect | null>(null);
-  const midi = mod.midi?.[p], { can, heard } = useLine(pd);
+  const midi = mod.midi?.[p], { can, lined, heard } = useLine(pd);
   if (lock) {
     return <Knob pd={pd} value={lock.value} size={size} color={spec.def.color} tip={lock.tip} tipTitle={title} onBegin={nothing} onChange={nothing} locked />;
   }
   return <>
-    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard}
-      tip={tip} tipTitle={title} onBegin={a.begin} onChange={v => a.setParam(mod.id, p, v)} onEdit={setEditAt} />
+    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard} lined={lined}
+      tip={tip} tipTitle={title} onBegin={a.touchKnob} onChange={v => a.turnKnob(mod.id, p, v)} onGrab={held => a.grabKnob(mod.id, p, held)} onEdit={setEditAt} />
     {editAt && <KnobEditor at={editAt} pd={pd} value={heard?.() ?? value} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
-      onSet={v => { a.begin(); a.setParam(mod.id, p, v); }}
+      onSet={set}
       onLearn={() => a.midiLearn(mod.id, p)} onUnmap={() => a.midiUnmap(mod.id, p)}
-      line={can ? !!heard : undefined} onAutomate={() => a.automate(mod.id, p)} onRemoveLine={() => a.removeLine(mod.id, p)} />}
+      line={can ? lined : undefined} onAutomate={() => a.automate(mod.id, p)} onRemoveLine={() => a.removeLine(mod.id, p)} />}
   </>;
 }
 
@@ -320,7 +334,7 @@ export function T({ p, labels, className = 'tg', onToggle }: {
   p: string; labels?: [string, string]; className?: string; onToggle?(on: boolean): void;
 }) {
   const { mod, a } = usePanel();
-  const { pd, value, tip, title, set } = useParam(p), { can, heard } = useLine(pd);
+  const { pd, value, tip, title, set } = useParam(p), { can, lined, heard } = useLine(pd);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const el = useRef<HTMLButtonElement>(null), says = useRef<HTMLSpanElement>(null);
   /** A finger resting on it: the timer, where it is, and whether it has opened the menu, so that lifting it does not switch. */
@@ -341,7 +355,7 @@ export function T({ p, labels, className = 'tg', onToggle }: {
     onToggle?.(to);
   };
   return <>
-    <button ref={el} className={className + (on ? ' on' : '')} aria-pressed={on} aria-label={pd.label} data-tip={tip && (heard ? `${tip} ${FOLLOWS}` : tip)} data-tip-title={title} onClick={click}
+    <button ref={el} className={className + (on ? ' on' : '')} aria-pressed={on} aria-label={pd.label} data-tip={tip && (lined ? `${tip} ${FOLLOWS}` : tip)} data-tip-title={title} onClick={click}
       onContextMenu={can ? e => { e.preventDefault(); letGo(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
       onPointerDown={can ? e => {
         letGo();
@@ -351,7 +365,7 @@ export function T({ p, labels, className = 'tg', onToggle }: {
       } : undefined}
       onPointerMove={e => { if (Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > LONG_PRESS_SLOP) letGo(); }} onPointerUp={letGo} onPointerCancel={letGo}>
       <span className="swled" /><span ref={says}>{text(on)}</span>
-      {heard && <LineMark />}
+      {lined && <LineMark />}
       {heard && <Follow heard={heard} value={value} show={show} />}
     </button>
     {menu && <ModuleMenu x={menu.x} y={menu.y} title={title} onClose={() => { hold.current.opened = false; setMenu(null); }} onPick={act => (act === 'remove' ? a.removeLine : a.automate)(mod.id, p)}

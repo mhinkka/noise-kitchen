@@ -3,6 +3,7 @@
 import type { TrackLevel } from '../core/song';
 import type { AudioHost } from './AudioModule';
 import { LevelTap } from './levelTap';
+import type { Drivable } from './automation';
 import type { TrackStrip } from './transport';
 
 /** How quickly volume and pan follow their controls, in seconds: fast, but without clicks. */
@@ -12,7 +13,7 @@ const SMOOTH = 0.012;
  * One track's channel strip, and the host its modules run in: the engine's, except that their
  * speakers are the strip. So an AUDIO module plays into its own track without knowing about tracks.
  */
-export class TrackBus implements AudioHost, TrackStrip {
+export class TrackBus implements AudioHost, TrackStrip, Drivable {
   private readonly volume: GainNode;
   /** The volume lane of the track's clips, after the volume itself; and the pan lane, which is added to the pan. */
   private readonly fader: GainNode;
@@ -20,6 +21,10 @@ export class TrackBus implements AudioHost, TrackStrip {
   private readonly panner: StereoPannerNode;
   /** Made when the level is first read. */
   private tap?: LevelTap;
+  /** Where lines hold the volume and pan while the song plays, over the track's own (see drive). */
+  private driven: { vol?: number; pan?: number } = {};
+  /** The volume and pan the strip has been set to. */
+  private applied: { gain: number; pan: number };
 
   /** Creates the strip on the engine's context, at its level from the start. */
   constructor(private readonly engine: AudioHost, private level: TrackLevel) {
@@ -29,14 +34,28 @@ export class TrackBus implements AudioHost, TrackStrip {
     this.panner = new StereoPannerNode(ctx, { pan: level.pan, channelCount: 2, channelCountMode: 'explicit' });
     this.fader = new GainNode(ctx, { gain: 1 });
     this.volume.connect(this.fader).connect(this.panner).connect(engine.speakers);
+    this.applied = { gain: level.gain, pan: level.pan };
   }
 
   /** Moves the volume and pan to a new level. */
   set(level: TrackLevel) {
-    const t = this.ctx.currentTime;
-    if (level.gain !== this.level.gain) this.volume.gain.setTargetAtTime(level.gain, t, SMOOTH);
-    if (level.pan !== this.level.pan) this.panner.pan.setTargetAtTime(level.pan, t, SMOOTH);
     this.level = level;
+    this.apply();
+  }
+
+  /** Holds the volume ('vol') or pan ('pan') where a line has it, or gives it back for undefined. Mute and solo still silence it. */
+  drive(param: string, value: number | undefined) {
+    if (param !== 'vol' && param !== 'pan') return;
+    this.driven = { ...this.driven, [param]: value };
+    this.apply();
+  }
+
+  /** Sets the strip to the level, with what lines hold over it. */
+  private apply() {
+    const t = this.ctx.currentTime, gain = this.level.silent ? 0 : this.driven.vol ?? this.level.gain, pan = this.driven.pan ?? this.level.pan;
+    if (gain !== this.applied.gain) this.volume.gain.setTargetAtTime(gain, t, SMOOTH);
+    if (pan !== this.applied.pan) this.panner.pan.setTargetAtTime(pan, t, SMOOTH);
+    this.applied = { gain, pan };
   }
 
   move(kind: 'vol' | 'pan', value: number, t: number, time = SMOOTH) {

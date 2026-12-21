@@ -1,6 +1,8 @@
-// The lines of a track's instrument, as the tracks view lists them: one for each automated knob, also those inside sub-patches.
+// The lines of a track, as the tracks view lists them: its volume's and pan's (core/mixLines.ts), then one for each automated knob of its
+// instrument, also those inside sub-patches.
 import { lineOf, withLine, type Line } from './automation';
-import { updateInstrument, type Song } from './song';
+import { isMixPlace, mixLineOf, mixLinesOf, putMixLine } from './mixLines';
+import { updateInstrument, type Song, type Track } from './song';
 import { defOf, isSub } from './subpatch';
 import { levels, SubPath } from './subPath';
 import type { ModuleState, ParamDef, Patch } from './types';
@@ -27,6 +29,12 @@ export function knobPlace(m: ModuleState, param: string): KnobPlace {
   return { ...at, module: `${m.id}/${at.module}` };
 }
 
+/** Where the knob is that a knob of module m sets, for a module of the patch that a path leads to. */
+export function knobAt(path: SubPath, m: ModuleState, param: string): KnobPlace {
+  const k = knobPlace(m, param);
+  return { ...k, module: path.prefix + k.module };
+}
+
 /** Every line of an instrument, in the order of its modules. Knobs that go by the same name are numbered. */
 export function trackLines(p: Patch): TrackLine[] {
   const lines = levels(p).flatMap(({ patch, path }) => patch.modules.flatMap(m => (m.auto && !isSub(m) ? defOf(m).params : []).flatMap(pd => {
@@ -41,8 +49,19 @@ export function trackLines(p: Patch): TrackLine[] {
   });
 }
 
-/** The song with other points for a knob of a track; none take its line away. */
-export function putLine(s: Song, trackId: string, { module, param }: KnobPlace, points: Line): Song {
-  const ids = module.split('/'), id = ids.pop()!;
+/** Every line of a track: those of its mix first, then its instrument's. */
+export const linesOfTrack = (t: Track): TrackLine[] => [...mixLinesOf(t), ...trackLines(t.instrument)];
+
+/** The line of a knob of a track, or of the master volume, if it has one. */
+export function lineAtPlace(s: Song, trackId: string, k: KnobPlace): Line | undefined {
+  if (isMixPlace(k)) return mixLineOf(s, trackId, k);
+  const t = s.tracks.find(x => x.id === trackId);
+  return t && trackLines(t.instrument).find(l => knobKey(l) === knobKey(k))?.points;
+}
+
+/** The song with other points for a knob of a track, or of the master volume (whatever the track); none take its line away. */
+export function putLine(s: Song, trackId: string, place: KnobPlace, points: Line): Song {
+  if (isMixPlace(place)) return putMixLine(s, trackId, place, points);
+  const { module, param } = place, ids = module.split('/'), id = ids.pop()!;
   return updateInstrument(s, trackId, p => SubPath.of(ids).update(p, q => withLine(q, id, param, points)));
 }

@@ -10,10 +10,16 @@ export type PointerStart = Pick<PointerEvent, 'button' | 'clientX' | 'clientY' |
 
 export interface Actions {
   engine: Engine;
-  /** Sets a parameter without an undo step; call begin() first for one. */
+  /** Sets a parameter without an undo step; call begin() first for one. For knobs, see turnKnob. */
   setParam(mid: string, k: string, v: number): void;
   /** Records an undo step for the changes that follow. */
   begin(): void;
+  /** The hand starts a new movement on a knob: its first change will be an undo step. */
+  touchKnob(): void;
+  /** The hand turns a knob, or switches one that can follow a line. While knobs are recorded, this writes its line instead of its value. */
+  turnKnob(mid: string, param: string, v: number): void;
+  /** The hand takes hold of a knob, or lets it go. */
+  grabKnob(mid: string, param: string, held: boolean): void;
   /** Starts dragging a cable from or to a jack. */
   jackDown(e: PointerStart, mid: string, port: string, out: boolean): void;
   /** Removes every cable from a jack. */

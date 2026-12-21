@@ -61,6 +61,8 @@ export interface Settings {
   recordSnap: Snap;
   /** Whether a recording is counted in for a bar and clicked along with. */
   metronome: boolean;
+  /** Whether a recording also writes the knobs that are turned into their lines. */
+  recordKnobs: boolean;
   /** Which MIDI ports are listened to, by name; one that is not here is up to its device (see core/midiDevices). */
   midiIn: Record<string, boolean>;
   /** Which MIDI ports the song's tempo is sent to, likewise. */
@@ -104,7 +106,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, recordKnobs: false, midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -126,7 +128,7 @@ function load(): Settings {
     if (s.faders !== 'shown') s.faders = 'tracks';
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide;
     for (const k of ['cablePalette', 'trackPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
-    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
+    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.recordKnobs = !!s.recordKnobs; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }

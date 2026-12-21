@@ -26,7 +26,8 @@ class DelayAudio extends AudioModule {
   }
 
   protected onParam(k: string, v: number) {
-    if (k === 'time') this.smooth(this.line.delayTime, v, 0.08); // slower glide gives tape-like pitch bends
+    // A slower glide gives tape-like pitch bends; a line moves it in straight slopes, as its 25 ms steps were heard as roughness
+    if (k === 'time') this.follow(this.line.delayTime, v, 0.08);
     else if (k === 'fb') this.smooth(this.feedback.gain, v);
     else { this.smooth(this.wet.gain, v); this.smooth(this.dry.gain, 1 - v); }
   }
@@ -46,7 +47,7 @@ const delay: ModuleSpec = {
   def: {
     type: 'delay', name: 'DELAY', full: 'Echo', hp: 8, color: moduleColor('delay'),
     params: [
-      param('time', 'Time', 0.01, 2, 0.35, { exp: true, fmt: sec }),
+      param('time', 'Time', 0.01, 2, 0.35, { exp: true, fmt: sec, timed: true }),
       param('fb', 'Feedback', 0, 0.95, 0.4),
       param('mix', 'Mix', 0, 1, 0.3),
     ],

@@ -9,7 +9,6 @@ import { fromNorm, isToggle, toNorm } from '../../core/params';
 import { SoftTakeover } from '../../core/softTakeover';
 import { toggleLoop, trackName, type Song, type Track } from '../../core/song';
 import { defOf } from '../../core/subpatch';
-import type { SubPath } from '../../core/subPath';
 import { TapTempo } from '../../core/tapTempo';
 import { setTempoAt } from '../../core/tempo';
 import { useLatest } from '../hooks';
@@ -19,6 +18,7 @@ import { playOrStop } from '../playSong';
 import type { LoadInstrument } from '../presetMenu';
 import { getSettings } from '../settings';
 import type { SongEdits } from '../tracks/songEdits';
+import type { KnobTurns } from '../useKnobTurns';
 import type { Recording } from '../useRecording';
 import type { ControllerView } from './controllerView';
 import { slideOf } from './faders';
@@ -33,8 +33,8 @@ interface ControllerProps {
   /** Whether a knob on screen waits to be taught its controller, which then gets every message. */
   learning: boolean;
   show(trackId: string): void; load: LoadInstrument;
-  /** Moves a knob of the instrument on show. */
-  onKnob(at: SubPath, moduleId: string, param: string, v: number): void;
+  /** Moves the knobs of the instrument on show. */
+  knobs: KnobTurns;
   flash(text: string): void;
 }
 
@@ -42,8 +42,8 @@ interface ControllerProps {
 export function ControllerInput(props: ControllerProps) {
   const { instrument } = props.track;
   const [browser, setBrowser] = useState<{ items: BrowserItem[]; at: number } | null>(null);
-  const knobs = useMemo(() => controllerKnobs(instrument), [instrument]);
-  const latest = useLatest({ ...props, browser, knobs });
+  const spots = useMemo(() => controllerKnobs(instrument), [instrument]);
+  const latest = useLatest({ ...props, browser, spots });
   const [takeover] = useState(() => new SoftTakeover());
   const [taps] = useState(() => new TapTempo());
   const gesture = useRef({ what: '', at: 0 });
@@ -67,13 +67,13 @@ export function ControllerInput(props: ControllerProps) {
     };
 
     const turnKnob = (index: number, value: number) => {
-      const spot = l.knobs[index];
+      const spot = l.spots[index];
       if (!spot) { view.touch(index); return; }
       const { module, param, at } = spot, v = fromNorm(param, value);
       const way = isToggle(param) ? 'moves'
-        : meets(`knob${index}`, value, toNorm(param, module.params[param.id] ?? param.def), [track.id, ...at.ids, module.id, param.id].join('/'), toNorm(param, v));
+        : meets(`knob${index}`, value, toNorm(param, l.knobs.heard(at, module.id, param.id)), [track.id, ...at.ids, module.id, param.id].join('/'), toNorm(param, v));
       view.touch(index, way === 'moves' ? undefined : way);
-      if (way === 'moves') l.onKnob(at, module.id, param.id, v);
+      if (way === 'moves') l.knobs.midi(at, module.id, param.id, v);
       // Without the bar over the rack, say what moves
       if (getSettings().view !== 'tracks' && getSettings().controllerBar) return;
       const name = `${defOf(module).name} ${param.label}`;

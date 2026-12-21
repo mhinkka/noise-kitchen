@@ -56,6 +56,8 @@
 
 /* Recording: the button in the toolbar, each track's, and the metronome */
 .tools .tport .rec{color:#ff5a4a}
+.tools .tport .recknobs{gap:4px;font-size:13px}
+.tools .tport .recknobs.on{background:#3a1f1c;border-color:#a8473c;color:#ff8a7c}
 .tools .tport .rec.on{background:#5a1a16;border-color:#ff5a4a;color:#fff;animation:rec-pulse 1.2s ease-in-out infinite}
 @keyframes rec-pulse{50%{background:#2c1513}}
 @media (prefers-reduced-motion:reduce){.tools .tport .rec.on{animation:none}}

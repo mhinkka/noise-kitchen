@@ -75,9 +75,9 @@ const scenes: ModuleSpec = {
   def: {
     type: 'scenes', name: 'SCENES', full: 'Scene snapshots and morph', hp: 10, color: moduleColor('scenes'),
     params: [
-      param('a', 'A', 1, SCENE_SLOTS, 1, { step: 1, fmt: sceneName, norand: true, noauto: true }),
-      param('b', 'B', 1, SCENE_SLOTS, 2, { step: 1, fmt: sceneName, norand: true, noauto: true }),
-      param('morph', 'Morph', 0, 1, 0, { norand: true, noauto: true }),
+      param('a', 'A', 1, SCENE_SLOTS, 1, { step: 1, fmt: sceneName, norand: true }),
+      param('b', 'B', 1, SCENE_SLOTS, 2, { step: 1, fmt: sceneName, norand: true }),
+      param('morph', 'Morph', 0, 1, 0, { norand: true }),
     ],
     inputs: [], outputs: [],
   },

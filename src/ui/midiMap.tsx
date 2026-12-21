@@ -9,19 +9,20 @@ import { defOf } from '../core/subpatch';
 import { levels, type SubPath } from '../core/subPath';
 import { useMidiInput } from './midi';
 import { getSettings } from './settings';
+import type { KnobTurns } from './useKnobTurns';
 
 /** A knob being taught its controller: module id, parameter id, and the path to the sub-patch it is in ([] for the rack). */
 export interface Learn { m: string; p: string; at: SubPath }
 
 /** Listens to every MIDI input while mounted. */
-export function MidiMapper({ patchRef, learn, onLearned, onMove, onWait }: {
+export function MidiMapper({ patchRef, learn, onLearned, knobs, onWait }: {
   /** The whole patch: knobs inside sub-patches play too. */
   patchRef: { current: Patch };
   learn: Learn | null;
   /** The control change that arrived for the knob waiting to learn. */
   onLearned(l: Learn, map: MidiMap): void;
-  /** A mapped knob moved: path to its sub-patch ([] for the rack), module, parameter and new value. */
-  onMove(at: SubPath, m: string, p: string, v: number): void;
+  /** Moves the mapped knobs. */
+  knobs: KnobTurns;
   /** A control was turned that has not met its knob yet: the knob's name, and which way to turn. */
   onWait(knob: string, way: 'up' | 'down'): void;
 }) {
@@ -43,8 +44,8 @@ export function MidiMapper({ patchRef, learn, onLearned, onMove, onWait }: {
           const v = fromNorm(pd, val / 127), id = JSON.stringify([level.path, m.id, p]);
           // A button has nothing to meet
           const way = isToggle(pd) || !getSettings().midiPickup ? 'moves'
-            : takeover.move(id, val / 127, toNorm(pd, m.params[p] ?? pd.def), performance.now(), toNorm(pd, v));
-          if (way === 'moves') { told.delete(id); onMove(level.path, m.id, p, v); }
+            : takeover.move(id, val / 127, toNorm(pd, knobs.heard(level.path, m.id, p)), performance.now(), toNorm(pd, v));
+          if (way === 'moves') { told.delete(id); knobs.midi(level.path, m.id, p, v); }
           else if (!told.has(id)) { told.add(id); onWait(`${defOf(m).name} ${pd.label}`, way); }
         }
       }

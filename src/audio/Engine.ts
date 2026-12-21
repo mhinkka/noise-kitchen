@@ -2,11 +2,15 @@
 import { isAppleTouch } from './device';
 import { RateRotation } from './rateRotation';
 import { polyLayout, type PolyLayout } from '../core/poly';
-import { masterVol, songEnginePatch, trackLevels, trackOf, type Song, type TrackLevel } from '../core/song';
+import { linesOf } from '../core/automation';
+import { MASTER, MIX, playedMixLines } from '../core/mixLines';
+import { playedScenes } from '../core/sceneLines';
+import { engineId, masterVol, songEnginePatch, trackLevels, trackOf, type Song, type TrackLevel } from '../core/song';
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
-import { Automation } from './automation';
+import { Automation, type Drivable } from './automation';
+import { KnobRecorder } from './knobRecorder';
 import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
 import { OutputDelay, outputDelayOf } from './outputDelay';
@@ -91,7 +95,9 @@ export class Engine implements AudioHost {
   readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
   private readonly metronome = new Metronome(this, this.transport);
   /** Moves knobs along the lines of the song last synced. */
-  readonly automation: Automation = new Automation(this.transport, id => this.mods.get(id), Engine.TICK);
+  readonly automation: Automation = new Automation(this.transport, id => this.drivable(id), Engine.TICK);
+  /** Records the knobs turned while a recording goes on. */
+  readonly knobs: KnobRecorder = new KnobRecorder(() => this.ctx.currentTime, this.recorder, this.transport, this.automation);
   /** Tells MIDI devices the song's tempo, once it is given somewhere to send it. */
   readonly midiClock = new MidiClock(this.transport, () => performance.now());
   /** Whether the metronome clicks while recording. */
@@ -132,6 +138,8 @@ export class Engine implements AudioHost {
     const lim = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
     lim.connect(ctx.destination);
     this.limiter = lim;
+    // A new context starts from the own value: the lines take it over again at the next tick (see Automation.contextLost)
+    this.masterDriven = undefined;
     this.master = new GainNode(ctx, { gain: this.masterVol });
     this.master.connect(lim);
     this.masterTap = undefined; // the last one went with its context
@@ -153,6 +161,7 @@ export class Engine implements AudioHost {
   async renew() {
     if (!(this.ctx instanceof AudioContext)) return;
     const old = this.ctx, { patch, levels } = this;
+    this.knobs.contextLost();
     this.transport.contextLost();
     this.automation.contextLost();
     this.recorder.contextLost();
@@ -191,6 +200,7 @@ export class Engine implements AudioHost {
     this.midiClock.advance(now);
     this.metronome.advance(now, this.clicking && this.recorder.state().recording);
     this.recorder.advance();
+    this.knobs.advance();
     for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
     this.voiceRest.update();
   }
@@ -239,7 +249,25 @@ export class Engine implements AudioHost {
   private setMaster(vol: number) {
     if (vol === this.masterVol) return;
     this.masterVol = vol;
-    this.master.gain.setTargetAtTime(vol, this.ctx.currentTime, SMOOTH);
+    if (this.masterDriven === undefined) this.master.gain.setTargetAtTime(vol, this.ctx.currentTime, SMOOTH);
+  }
+
+  /** Where a line holds the master volume while the song plays, over its own value; undefined while none does. */
+  private masterDriven?: number;
+  /** The master volume, as a line moves it (see Automation). */
+  private readonly masterKnob: Drivable = {
+    drive: (param, v) => {
+      if (param !== 'vol' || v === this.masterDriven) return;
+      this.masterDriven = v;
+      this.master.gain.setTargetAtTime(v ?? this.masterVol, this.ctx.currentTime, SMOOTH);
+    },
+  };
+
+  /** What a line with this engine id moves: a module, a track's strip (its MIX) or the master volume. */
+  private drivable(id: string): Drivable | undefined {
+    if (id === MASTER) return this.masterKnob;
+    const track = trackOf(id);
+    return track !== undefined && id === engineId(track, MIX) ? this.buses.get(track) : this.mods.get(id);
   }
 
   /**
@@ -259,7 +287,7 @@ export class Engine implements AudioHost {
     this.playing = s;
     this.sync(p, trackLevels(s, this.alone));
     this.transport.setSong(s, p);
-    this.automation.setLines(p, this.ctx.currentTime);
+    this.automation.setLines([...linesOf(p), ...playedMixLines(s)], playedScenes(s), this.ctx.currentTime);
   }
 
   /** The song last synced, and the track that is heard by itself while a passage of it plays alone. */

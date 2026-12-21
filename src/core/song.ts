@@ -7,7 +7,8 @@ import { CABLE_COLORS } from './cableColors';
 import { tidySongCategory } from './categories';
 import { instrumentName, MAX_DESC, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
 import { sanitizeLanes, type Lanes } from './lanes';
-import { clamp } from './params';
+import { sanitizeLines, type Line } from './automation';
+import { bip, clamp, param } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
 import { sanitizeSwing, type Swing } from './swing';
@@ -45,7 +46,12 @@ export interface Track {
   off?: boolean;
   /** Whether the instrument's sequencers keep to the song's tempo; missing means they do (see followsSong). */
   follow?: boolean;
+  /** Lines that the volume and the pan follow while the song plays (see core/mixLines.ts); their own values stay above. */
+  auto?: MixLines;
 }
+
+/** Lines for the knobs of a mix, by MIX_PARAMS id: points of beats and values, as a knob's line. */
+export interface MixLines { vol?: Line; pan?: Line }
 
 /** A stretch of the song, in beats, that plays over and over. off: kept, but not in use now. */
 export interface SongLoop { start: number; end: number; off?: boolean }
@@ -67,6 +73,8 @@ export interface Song {
   loop?: SongLoop;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
+  /** A line that the master volume follows while the song plays (see core/mixLines.ts). */
+  auto?: { vol?: Line };
   name?: string;
   /** What it is and what to try, as Markdown. */
   desc?: string;
@@ -82,6 +90,14 @@ export const MAX_BEATS_PER_BAR = 16, BAR_PARTS = 4;
 export const MAX_TEMPOS = 5000;
 /** The loudest a track's volume, and the master volume, goes, as a gain. */
 export const MAX_TRACK_VOL = 2, MAX_MASTER_VOL = 2;
+
+/** A track's volume and pan as knobs, for their lines: values as in Track.vol and Track.pan. */
+export const MIX_PARAMS = {
+  vol: param('vol', 'Volume', 0, MAX_TRACK_VOL, 1),
+  pan: param('pan', 'Pan', -1, 1, 0, { fmt: bip }),
+} as const;
+/** The master volume as a knob, for its line. */
+export const MASTER_PARAM = param('vol', 'Master volume', 0, MAX_MASTER_VOL, 1);
 export { MAX_BEAT };
 /** The shortest note or clip, in beats. */
 export const MIN_LENGTH = 1 / 64;
@@ -167,7 +183,7 @@ export function pasteTrack(s: Song, t: Track, after: string): Song {
 }
 
 /** The song with track id replaced by fn(it): the song itself if there is no such track or fn changed nothing. */
-function updateTrack(s: Song, id: string, fn: (t: Track) => Track): Song {
+export function updateTrack(s: Song, id: string, fn: (t: Track) => Track): Song {
   const track = s.tracks.find(t => t.id === id);
   if (!track) return s;
   const next = fn(track);
@@ -321,6 +337,12 @@ export function repeatClip({ loop: _old, ...c }: Clip, on: boolean): Clip {
 /** The id the audio engine knows a track's module by. moduleId is its id in the track's flattened instrument. */
 export const engineId = (trackId: string, moduleId: string) => trackId + SEPARATOR + moduleId;
 
+/** The id an engine id has within its track: the engine id itself for one of no track. */
+export function localId(id: string): string {
+  const at = id.indexOf(SEPARATOR);
+  return at < 0 ? id : id.slice(at + 1);
+}
+
 /** The track an engine id belongs to, or undefined for a module of no track. */
 export function trackOf(id: string): string | undefined {
   const at = id.indexOf(SEPARATOR);
@@ -328,7 +350,8 @@ export function trackOf(id: string): string | undefined {
 }
 
 /** How a track sounds in the mix: its gain, with mute and solo counted in, and its pan. */
-export interface TrackLevel { id: string; gain: number; pan: number }
+/** A track's level in the mix. silent: muted, or left out by a solo; its gain is then 0, whatever line its volume follows. */
+export interface TrackLevel { id: string; gain: number; pan: number; silent: boolean }
 
 /**
  * Every track's level. While any track is soloed, only soloed ones sound; a muted track is silent even
@@ -338,7 +361,7 @@ export interface TrackLevel { id: string; gain: number; pan: number }
 export function trackLevels(s: Song, only?: string): TrackLevel[] {
   const solo = s.tracks.some(t => t.solo && !t.off);
   const silent = (t: Track) => (only !== undefined ? t.id !== only : t.mute || (solo && !t.solo));
-  return s.tracks.map(t => ({ id: t.id, gain: silent(t) ? 0 : t.vol, pan: t.pan }));
+  return s.tracks.map(t => { const quiet = !!silent(t); return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet }; });
 }
 
 /**
@@ -405,6 +428,9 @@ function sanitizeTempos(x: unknown, bpm: number): TempoChange[] {
   return all.filter((t, i) => t.bpm !== (all[i - 1]?.bpm ?? bpm)).slice(0, MAX_TEMPOS);
 }
 
+/** The field of a song or track for its lines: none without any. */
+const withAuto = (lines: Record<string, Line> | undefined) => (lines ? { auto: lines } : {});
+
 /**
  * Repairs a song loaded from storage or a file: instruments are checked as racks are (see sanitize),
  * unusable clips and notes are dropped, and numbers are brought into range. A track whose instrument
@@ -430,6 +456,7 @@ export function sanitizeSong(x: unknown): Song | null {
       ...(t.solo === true ? { solo: true } : {}),
       ...(t.off === true ? { off: true } : {}),
       ...(t.follow === false ? { follow: false } : {}),
+      ...withAuto(sanitizeLines(t.auto, [MIX_PARAMS.vol, MIX_PARAMS.pan])),
     };
   });
   const out: Song = {
@@ -447,6 +474,7 @@ export function sanitizeSong(x: unknown): Song | null {
   }
   const vol = number(x.vol, 0, MAX_MASTER_VOL, 1);
   if (vol !== 1) out.vol = vol;
+  Object.assign(out, withAuto(sanitizeLines(isRaw(x.auto) ? x.auto : undefined, [MASTER_PARAM])));
   const category = tidySongCategory(x.category);
   if (category) out.category = category;
   const name = tidyText(x.name, MAX_INSTRUMENT_NAME);

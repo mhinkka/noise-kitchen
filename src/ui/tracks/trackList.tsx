@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
 import { barLengths, meterName } from '../../core/meter';
-import { trackLines, knobKey, type TrackLine } from '../../core/trackLines';
-import { loopSong, moveTrack, trackName, type Song, type Track } from '../../core/song';
+import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
+import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
+import { loopSong, masterVol, moveTrack, trackName, type Song, type Track } from '../../core/song';
 import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
@@ -41,7 +42,12 @@ const HEAD = 414, NARROW = 680;
 const copiedKind = () => trackClipboard.read()?.kind;
 
 /** The own value of the knob that a line moves. */
-const ownValue = (t: Track, l: TrackLine) => flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param] ?? l.pd.def;
+const ownValue = (s: Song, t: Track, l: TrackLine) => (isMixPlace(l) ? mixValue(s, t.id, l) : flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param]) ?? l.pd.def;
+
+/** The colour of the master volume's line. */
+const MASTER_COLOR = '#d8d2c0';
+/** A row of the master volume's line has no track to show. */
+const noTrack = () => {};
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
 export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, lines, flash }: {
@@ -57,7 +63,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView } = useSettings();
   const grid = gridOf(snap, song.beatsPerBar);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
-  const draft = useDraft(song, edits), { shown } = draft;
+  const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
   const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
@@ -204,20 +210,26 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">
             {shown.tracks.map((t, i) => {
-              const own = trackLines(t.instrument), isOpen = lines.tracks.has(t.id);
+              const own = linesOfTrack(t), isOpen = lines.tracks.has(t.id);
               return (
               <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
                 lines={isOpen && own.map(l => (
-                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(t, l)} song={song} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <TrackHeader track={t} engine={engine} lineActions={lines} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} selected={clips.selected} open={open} on={lane}
                   hint={clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
               </TrackRow>
               );
             })}
           </ul>
+          {master && (
+            <div className="trk-row ln-master" style={{ '--trk': MASTER_COLOR } as React.CSSProperties}>
+              <LineRow trackId="" line={master} own={masterVol(shown)} song={song} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+                look={lines.at?.trackId === '' && lines.at.knob === knobKey(master) ? lines.at : null} onShow={noTrack} flash={flash} />
+            </div>
+          )}
           <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />
         </div>
       </div>

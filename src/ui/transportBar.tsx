@@ -7,6 +7,7 @@ import { setTempoAt } from '../core/tempo';
 import { useRaf } from './hooks';
 import { LoopIcon } from './loopIcon';
 import { playOrStop } from './playSong';
+import { setSettings, useSettings } from './settings';
 import type { Recording } from './useRecording';
 
 /** What the bar needs to change the song (see History). */
@@ -26,6 +27,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
   const { transport } = engine;
   // With tempo changes in the song, the tempo where the playhead is
   const now = useSyncExternalStore(transport.subscribe, () => transport.bpm), bpm = song.tempos ? now : song.bpm;
+  const { recordKnobs } = useSettings();
   const looping = !!song.loop && !song.loop.off;
   const playing = usePlaying(engine);
   const place = useRef<HTMLSpanElement>(null);
@@ -62,6 +64,12 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
       <button className={'rec' + (recording.recording ? ' on' : '')} aria-pressed={recording.recording} aria-label={recording.recording ? 'Stop recording' : 'Record'} onClick={recording.toggle}
         title={recording.recording ? 'Stop recording. The song plays on.' : 'Record what you play on the computer keyboard, the on-screen keys or MIDI as notes on the track shown'}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="currentColor" /></svg>
+      </button>
+      <button className={'recknobs' + (recordKnobs ? ' on' : '')} aria-pressed={recordKnobs} aria-label="Record knobs" onClick={() => setSettings({ recordKnobs: !recordKnobs })}
+        title={recordKnobs ? 'Recording also writes the knobs and switches you turn, as lines along the song. Click to record notes only.'
+          : 'Record knobs: click, and a recording also writes the knobs and switches you turn, as lines along the song'}>
+        <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" d="M2.4 8.4a4 4 0 1 1 5.2 0M5 5.4 7 2.9" /></svg>
+        <span>Knobs</span>
       </button>
       <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop)}
         title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>

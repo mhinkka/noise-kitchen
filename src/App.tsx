@@ -4,7 +4,7 @@ import { useSong } from './ui/useSong';
 import { hasLines } from './core/automation';
 import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/patch';
 import { instrumentName, withInfo, type ExampleInfo, type InstrumentInfo } from './core/instrumentInfo';
-import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
+import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
 import { trackClipboard } from './ui/tracks/trackClipboard';
@@ -81,6 +81,7 @@ import { chooseKnob } from './core/controllerKnobs';
 import { MasterVolume } from './ui/masterVolume';
 import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
+import { useKnobTurns } from './ui/useKnobTurns';
 import { useLines } from './ui/useLines';
 import { BackToLine } from './ui/backToLine';
 import { placedClips } from './core/timeline';
@@ -126,8 +127,6 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** What the knobs of a known MIDI controller are doing. */
   const [controllerView] = useState(() => new ControllerView());
   useMidiClock(engine);
-  /** When a MIDI controller last moved a knob, to make one undo step per gesture. */
-  const midiMoved = useRef(0);
   const learnRef = useLatest(learn);
   /** The open cable menu: where, and for which cable. */
   const [cableMenu, setCableMenu] = useState<{ x: number; y: number; id: string } | null>(null);
@@ -511,16 +510,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flash(`MIDI CC ${map.cc} (channel ${map.ch}) now plays ${m ? defOf(m).name : ''} ${pd?.label ?? l.p}.`);
   }, [changeRoot, flash, rootRef]);
 
-  const lines = useLines({ engine, rootRef, trackRef, hereRef, beatsPerBar: song.beatsPerBar, change, flash });
-  const { automate, removeLine, turning } = lines;
-
-  /** A knob moved by its MIDI controller, wherever it is: one undo step per gesture, a second apart. */
-  const midiMove = useCallback((at: SubPath, m: string, p: string, v: number) => {
-    if (performance.now() - midiMoved.current > 1000) begin();
-    midiMoved.current = performance.now();
-    turning(at, m, p);
-    setRoot(r => at.update(r, q => setKnob(q, m, p, v)));
-  }, [begin, setRoot, turning]);
+  const songRef = useLatest(song);
+  const lines = useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPerBar: song.beatsPerBar, change, changeSong: history.change, flash });
+  const { automate, removeLine } = lines;
+  const knobs = useKnobTurns({ engine, rootRef, trackRef, begin, setRoot });
 
   /** Removes one cable (undoable), with a buzz and a note on touch screens. */
   const removeCable = useCallback((id: string) => {
@@ -682,10 +675,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const actions: Actions = useMemo(() => ({
     engine,
     begin,
-    setParam: (mid, k, v) => {
-      turning(hereRef.current, mid, k);
-      setPatch(p => setKnob(p, mid, k, v)); // a SCENES module's own knobs also move the knobs it stores
-    },
+    setParam: (mid, k, v) => knobs.set(hereRef.current, mid, k, v),
+    touchKnob: knobs.touch,
+    turnKnob: (mid, k, v) => knobs.turn(hereRef.current, mid, k, v),
+    grabKnob: (mid, k, held) => knobs.grab(hereRef.current, mid, k, held),
     automate,
     removeLine,
     storeScene: (mid, slot) => change(p => storeScene(p, mid, slot)),
@@ -792,7 +785,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, turning, automate, removeLine]);
+  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -1114,7 +1107,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           </span>
           <ViewSwitch view={settings.view} />
           <TransportBar engine={engine} song={song} edits={history} recording={recording} />
-          <MasterVolume engine={engine} song={song} edits={history} />
+          <MasterVolume engine={engine} song={song} edits={history} lines={lines.open} />
           <BackToLine engine={engine} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
@@ -1142,7 +1135,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
             <RackBar zoom={zoom} zoomTo={zoomTo}>
               <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
             </RackBar>
-            <KnobBar root={root} view={controllerView} onReveal={revealOne} />
+            <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
             {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
@@ -1171,11 +1164,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         {(recording.armed || roll) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
         <PadInput engine={engine} song={song} shown={track.id} />
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
-          show={trackActions.onShow} load={load} onKnob={midiMove} flash={flash} />
+          show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
-      {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} onMove={midiMove}
+      {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}
         onWait={(knob, way) => flash(`Turn it ${way} until it meets ${knob}: then it moves the knob.`)} />}
       {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}
         onColor={col => change(p => recolorCable(p, cableMenu.id, col))} onRemove={() => removeCable(cableMenu.id)} />}

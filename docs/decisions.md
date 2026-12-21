@@ -533,3 +533,48 @@ rebuilds them, so neither an id nor the object itself would last.
 - A double click is told by the last click, not by the browser: its first click may have added the very point the second one is on.
 - The line of a knob in a sub-patch is one row, under the path of names, however many panels show the knob.
 - Rows with lines make tracks of different heights, so a dragged track lands by `landingPlace`, which leaves its own height out.
+
+## 38. Knobs are recorded as the hand moves them, and written when it lets go
+
+**Decision.** The *Knobs* button beside Record (remembered in Settings) records the knobs of the armed track while a recording runs. Every change by the hand goes through one path,
+`useKnobTurns` (`ui/useKnobTurns.ts`), whether it comes from a panel, MIDI learn or a known controller; it asks `engine.knobs` (`audio/knobRecorder.ts`) first. A recorded knob is heard at
+once (`Automation.hold`) but the song keeps its own value. A movement ends when the hand lets go, or for MIDI, which has no release, half a second after its last message. Its points are
+then thinned (`thinLine` in `core/recordedLine.ts`) and written into the line, over what the line had between the movement's ends, as a step of the recording's undo step.
+
+**Why.** Three places that change knobs would have meant three recorders, each a little different. Writing the song at every message would draw the rack many times a second and give an
+undo step for every one. Thinning keeps a sweep to a handful of points, which can still be dragged by hand.
+
+**Consequences.**
+- One recording is one undo step, notes and knobs together.
+- Soft takeover on a controller meets the value heard, not the knob's own value.
+- A knob held by the hand stays where the hand has it until the song has what was recorded (`Automation.letGo`), so it does not jump back to the old line in between.
+
+## 39. The mix and SCENES follow lines as knobs of made-up modules
+
+**Decision.** A track's volume and pan are the knobs `vol` and `pan` of a module `~mix` of the track (`core/mixLines.ts`), and the master volume the knob `vol` of `~master`. Their lines
+are kept in `Track.auto` and `Song.auto`, not in a module. The engine drives them as it drives modules: `Automation` moves anything with `drive`, which `TrackBus` and the master have.
+A SCENES module with a line on Morph, A or B moves the knobs it stores as turning Morph would (`playedScenes` in `core/sceneLines.ts`), after the lines, so that it uses their values.
+
+**Why.** One path for every line keeps rows, points, recording, *Back to the line* and the rules of the hand the same for a slider as for a knob, with no second copy of any of them.
+
+**Consequences.**
+- The clip lanes for volume and pan still work, over the track's line: the lane moves the strip's fader, the line its volume.
+- Mute and solo still silence a track whose volume follows a line.
+- A knob with a line of its own goes before Morph: SCENES leaves it out. So does a knob that cannot have a line (`noauto`).
+- Panels show what is heard while a scene line moves knobs that have none (`Automation.movesOthers`).
+- The master volume can be recorded whatever track is armed; its line is drawn in a row below the tracks.
+
+## 40. Knobs whose steps are heard move in straight slopes
+
+**Decision.** A knob marked `timed` (only DELAY Time) gets from its line the value due at the next tick of the module clock, with that time. Its module glides there in a straight slope with
+`AudioModule.follow`, each slope starting where the last one ends. Other knobs keep a step at every tick, to the value in the middle of it.
+
+**Why.** Phase 1 measured the steps as heard only on DELAY Time, where a change of the delay is a change of pitch. In a render of a 1 kHz tone swept over 4 s, steps gave a ripple of −36 dB
+and slopes −67 dB.
+
+**Consequences.**
+- `follow` never cancels a slope in progress: the last one ends about when the next is scheduled, and cancelling it makes the value jump back, worse than steps. It cancels only when a
+  run of slopes starts or ends.
+- Marking a knob `timed` is only right where its module uses `follow`; elsewhere the time is not used.
+- No worklet knob was heard stepping, so messages to worklets carry no time.
+

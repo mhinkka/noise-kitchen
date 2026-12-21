@@ -24,10 +24,12 @@ export type ModType = BuiltinType | CustomType;
 export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
 
 /** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel; norand: Randomize leaves it alone;
- * noauto: it cannot follow a line along the song (see core/automation.ts), as it builds the module again, starts and stops it, or follows the song itself. */
+ * noauto: it cannot follow a line along the song (see core/automation.ts), as it builds the module again, starts and stops it, or follows the song itself.
+ * timed: a line moves it in straight slopes, with the time each value is due, rather than a step at every tick of the module clock: for knobs where
+ * those steps are heard, as DELAY Time. Its module must then glide it with AudioModule.follow. */
 export interface ParamDef {
   id: string; label: string; min: number; max: number; def: number;
-  exp?: boolean; step?: number; fmt?: (v: number) => string; norand?: boolean; noauto?: boolean;
+  exp?: boolean; step?: number; fmt?: (v: number) => string; norand?: boolean; noauto?: boolean; timed?: boolean;
 }
 
 /**

@@ -9,7 +9,7 @@ Why some things are the way they are is in [docs/decisions.md](docs/decisions.md
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
 [docs/daw-plan.md](docs/daw-plan.md). The plan for knobs that move along the song is in [docs/automation-plan.md](docs/automation-plan.md):
-lines can be drawn and play; recording knobs is its next phase. The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
+all its phases are built: lines are drawn, recorded, follow the mix and SCENES, and DELAY Time moves in slopes (decisions 36 to 40). The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
 [docs/midi-plan.md](docs/midi-plan.md); all its phases are built: `Patch.gm`, the General MIDI program an
 instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), the drum kit KIT (decision 24), an instrument for every program (`presets/gm/`, decision 25), tempo changes and lanes (decisions 26 and 27).
 
@@ -127,6 +127,9 @@ modules that play the notes (`NoteReceiver.control`, `audio/expression.ts`), the
 instrument or a module out of a song calls `withoutLines` or `moduleWithoutLines`. Mark a knob `noauto` if it builds the module again, or starts and stops it. See decision 36.
 The rows with lines are `ui/tracks/lineRow.tsx`, what is done to points `useLinePoints.ts` over `core/linePoints.ts`, and `core/trackLines.ts` lists the lines of a track. `ui/useLines.ts` joins the panels, the rows and the
 engine: whatever changes a knob for the user's hand must call its `turning` first, so that the knob leaves its line. See decision 37.
+Every change by the hand goes through `ui/useKnobTurns.ts`, which asks `engine.knobs` (`audio/knobRecorder.ts`) whether it is recorded; `core/recordedLine.ts` writes a movement into its line (decision 38).
+A track's volume and pan and the master volume are knobs of made-up modules (`MIX`, `MASTER` in `core/mixLines.ts`) with lines in `Track.auto` and `Song.auto`; the engine moves anything with `drive`
+(`Drivable`). SCENES lines move the knobs the scenes store (`core/sceneLines.ts`). See decision 39. A knob marked `timed` glides in slopes with `AudioModule.follow` (decision 40).
 
 **Saving MIDI files:** `core/midiExport.ts` makes events of the tracks chosen, `core/midiWrite.ts` bytes of those, and `ui/midiExport/` is the dialog. The numbers
 MIDI gives to controllers are in `core/midiNumbers.ts`, and `ui/midiParts.tsx` is the list both dialogs show. A new kind of lane needs a place in both directions. See decision 32.

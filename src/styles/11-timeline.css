@@ -136,3 +136,8 @@
   .narrow .trk-slide{--knob:20px}
   .narrow .trk-slide input{height:32px}
 }
+/* Mix sliders that follow a line (ui/mixSlider.tsx): a mark after the name, as knobs have; and the master volume's row below the tracks */
+.trk-slide.lined>span{color:#ffd27a}
+.trk-slide.lined>span::after{content:'∿';margin-left:2px}
+.ln-master{border-top:2px solid #3a3b40}
+.ln-master .trk-head.ln-head{padding-left:10px}

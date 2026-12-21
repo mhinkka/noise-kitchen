@@ -1,10 +1,11 @@
-// Arming a track and recording it: what the record buttons do, and writing the recorded notes into the song.
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+// Arming a track and recording it: what the record buttons do, and writing the recorded notes and knobs into the song.
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { uid } from '../core/patch';
 import type { Passage } from '../core/passage';
+import { recordLine } from '../core/recordedLine';
 import { recordNote } from '../core/recording';
-import type { Song, Track } from '../core/song';
+import { localId, type Song, type Track } from '../core/song';
 import { noteRoute } from '../core/songPlayback';
 import { gridOf } from '../core/timeline';
 import { useLatest } from './hooks';
@@ -30,35 +31,46 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 }): Recording {
   const { recorder, transport } = engine;
   const { armed, recording } = useSyncExternalStore(recorder.subscribe, recorder.state);
-  const { recordSnap, metronome } = useSettings();
+  const { recordSnap, metronome, recordKnobs } = useSettings();
   useEffect(() => recorder.setGrid(gridOf(recordSnap, song.beatsPerBar)), [recorder, recordSnap, song.beatsPerBar]);
   useEffect(() => engine.setMetronome(metronome), [engine, metronome]);
+
+  useEffect(() => engine.knobs.setOn(recordKnobs), [engine, recordKnobs]);
 
   // What is played goes to the instrument on show, so the arm goes with it; a track that is off cannot be played
   const off = !!track.off;
   useEffect(() => { if (recorder.state().armed) recorder.arm(off ? null : track.id); }, [recorder, track.id, off]);
 
-  // One recording is one undo step, made when its first note is complete
+  // One recording is one undo step, notes and knobs together, made when the first of them is complete
   const latest = useLatest({ song, track, edits, show, flash });
   /** The clip that a passage is recorded into. */
   const into = useRef<string>();
   const take = useRef({ n: 0, clips: [] as string[] });
+  const inTake = useCallback((n: number) => {
+    if (n === take.current.n) return;
+    take.current = { n, clips: [] };
+    latest.current.edits.begin();
+  }, [latest]);
+  useEffect(() => engine.knobs.onMovement(m => {
+    inTake(m.take);
+    latest.current.edits.set(s => recordLine(s, m.trackId, { module: localId(m.module), param: m.param }, m.pd, m.own, m.points));
+  }), [engine, inTake, latest]);
   useEffect(() => recorder.onNotes(r => {
-    const { begin, set } = latest.current.edits;
-    if (r.take !== take.current.n) { take.current = { n: r.take, clips: [] }; begin(); }
+    const { set } = latest.current.edits;
+    inTake(r.take);
     for (const note of r.notes) {
       const own = take.current.clips, id = uid('clip');
       set(s => recordNote(s, r.trackId, note, own, id, into.current));
       take.current.clips = [...own, id];
     }
-  }), [recorder, latest]);
+  }), [recorder, inTake, latest]);
 
   const { ready, countIn } = useMemo(() => ({
     /** Gets the track on show ready to be recorded, or says why it cannot be. */
     ready: () => {
       const { track: t, flash: say } = latest.current;
       if (t.off) { say('This track is off. Switch on Enabled to record on it.'); return false; }
-      if (!noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
+      if (!getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
       recorder.arm(t.id);
       // Recording also ends a pause, as Play does
       engine.setOn(true);

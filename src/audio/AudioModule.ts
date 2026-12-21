@@ -93,8 +93,11 @@ export abstract class AudioModule {
     }
   }
 
-  /** Holds a knob at a value over its own, for a line it follows along the song; undefined gives it back. */
-  drive(k: string, v: number | undefined) {
+  /**
+   * Holds a knob at a value over its own, for a line it follows along the song; undefined gives it back. at: the audio time the value is
+   * due, for a knob marked timed, which glides there in a straight slope (see follow).
+   */
+  drive(k: string, v: number | undefined, at?: number) {
     const own = this.driven.get(k);
     if (v === undefined) {
       if (own === undefined) return;
@@ -103,8 +106,12 @@ export abstract class AudioModule {
       return;
     }
     if (own === undefined) this.driven.set(k, this.params[k]);
-    this.setParam(k, v);
+    this.due = at;
+    try { this.setParam(k, v); } finally { this.due = undefined; }
   }
+
+  /** While onParam runs for a line's value with a time, the time it is due. */
+  private due?: number;
 
   private setParam(k: string, v: number) {
     if (this.params[k] === v) return;
@@ -323,6 +330,34 @@ export abstract class AudioModule {
   /** Glides an audio parameter to a new value without clicks. */
   protected smooth(p: AudioParam, value: number, time = SMOOTH) {
     p.setTargetAtTime(value, this.ctx.currentTime, time);
+  }
+
+  /**
+   * Moves an audio parameter for a knob marked timed: straight to a line's value by the time it is due, so that a line moves it in one
+   * slope from tick to tick and not in steps; otherwise as smooth does. time: smooth's glide.
+   */
+  protected follow(p: AudioParam, value: number, time = SMOOTH) {
+    const now = this.ctx.currentTime, end = this.slopes.get(p);
+    if (this.due === undefined) {
+      if (end !== undefined) { this.slopes.delete(p); this.holdParam(p, now); }
+      this.smooth(p, value, time);
+      return;
+    }
+    // Each slope starts where the last one ends. Cancelling would take the last one away, as it ends about now, and the value would jump back
+    // (measured: a 1 kHz tone through DELAY swept in 4 s had a ripple of −36 dB in steps, −67 dB in slopes, and worse than steps with a cancel)
+    const due = Math.max(this.due, now);
+    if (end === undefined || due <= end) this.holdParam(p, now);
+    p.linearRampToValueAtTime(value, due);
+    this.slopes.set(p, due);
+  }
+
+  /** Where the slopes of follow end, for each audio parameter that is following a line now. */
+  private readonly slopes = new Map<AudioParam, number>();
+
+  /** Clears what is scheduled on an audio parameter, holding it where it is now. */
+  private holdParam(p: AudioParam, now: number) {
+    p.cancelScheduledValues(now);
+    p.setValueAtTime(p.value, now);
   }
 
   /**
