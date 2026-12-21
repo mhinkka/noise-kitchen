@@ -38,6 +38,7 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
   const say = (e: { clientX: number; clientY: number }) => { if (says.current) says.current.textContent = spec.text(at(e).value); };
 
   const paint = (stroke: Stroke) => (s: Parameters<typeof putLane>[0]) => putLane(s, clip.id, kind, paintLane(clip.lanes?.[kind], stroke, FINE, rest));
+  const painted = `Painted the ${spec.label.toLowerCase()} of a clip`;
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     let last = at(e), stroke: Stroke = new Map();
@@ -46,7 +47,7 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
       // A click sets one step of the grid
       click: p => {
         const { beat, value } = at(p), start = Math.max(0, snapDown(clip.start + beat, grid) - clip.start);
-        edits.change(paint(strokeTo(new Map(), { beat: start, value }, { beat: Math.min(start + (grid || FINE), end) - FINE / 2, value }, FINE)));
+        edits.change(paint(strokeTo(new Map(), { beat: start, value }, { beat: Math.min(start + (grid || FINE), end) - FINE / 2, value }, FINE)), painted);
       },
       move: p => {
         const next = at(p);
@@ -55,7 +56,7 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
         say(p);
         draft.preview(paint(stroke));
       },
-      drop: draft.commit,
+      drop: () => draft.commit(painted),
       cancel: () => draft.preview(null),
     });
   };
@@ -67,7 +68,7 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
       <div className="roll-lanehead">
         <b>{spec.label}</b>
         {kind === 'bend' && <button onClick={() => setReach(BENDS[(BENDS.indexOf(reach) + 1) % BENDS.length])} title="How many semitones the strip reaches up and down">±{reach}</button>}
-        <button disabled={!points} onClick={() => edits.change(s => putLane(s, clip.id, kind, []))} title={`Clear the ${spec.label.toLowerCase()} of this clip`}>Clear</button>
+        <button disabled={!points} onClick={() => edits.change(s => putLane(s, clip.id, kind, []), `Cleared the ${spec.label.toLowerCase()} of a clip`)} title={`Clear the ${spec.label.toLowerCase()} of this clip`}>Clear</button>
       </div>
       <div className="roll-lanearea" ref={area} style={{ height: HEIGHT }} onPointerDown={down} onPointerMove={say} onPointerLeave={() => { if (says.current) says.current.textContent = ''; }}
         title={`${spec.tip} Drag to paint it, or click for one step of the grid.`}>

@@ -10,6 +10,7 @@ import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { TempoK } from '../ui/tempoKnob';
 import { moduleColor } from '../core/moduleGroups';
+import { changedKnob } from '../core/undoLabels';
 
 const STEPS = 8;
 const STEP_IDS = Array.from({ length: STEPS }, (_, i) => i);
@@ -245,7 +246,7 @@ function Seq3Panel() {
             <K p={'c' + i} size="sm" />
             <div className="s3gt"><button className={'gt' + (on ? ' on' : '')} aria-pressed={on} aria-label={`Trigger step ${i + 1}`}
               data-tip={spec.doc.params['t' + i]} data-tip-title={`Step ${i + 1} trigger: ${on ? 'on' : 'off'}`}
-              onClick={() => { a.begin(); a.setParam(mod.id, 't' + i, on ? 0 : 1); }} />
+              onClick={() => { a.begin(changedKnob(mod, 't' + i)); a.setParam(mod.id, 't' + i, on ? 0 : 1); }} />
             <span className="sled" ref={el => { leds.current[i] = el; }} /></div>
           </div>
         );

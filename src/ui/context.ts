@@ -13,7 +13,7 @@ export interface Actions {
   /** Sets a parameter without an undo step; call begin() first for one. For knobs, see turnKnob. */
   setParam(mid: string, k: string, v: number): void;
   /** Records an undo step for the changes that follow. */
-  begin(): void;
+  begin(label: string): void;
   /** The hand starts a new movement on a knob: its first change will be an undo step. */
   touchKnob(): void;
   /** The hand turns a knob, or switches one that can follow a line. While knobs are recorded, this writes its line instead of its value. */

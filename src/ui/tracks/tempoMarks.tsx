@@ -28,7 +28,7 @@ export function TempoMarks({ song, zoom, grid, view, draft, onOpen }: {
         const to = snapTo(beat + view.beatAt(p.clientX) - from, p.altKey ? 0 : grid);
         draft.preview(s => moveTempo(s, beat, to));
       },
-      drop: draft.commit,
+      drop: () => draft.commit('Moved a tempo change'),
       cancel: () => draft.preview(null),
     });
   };
@@ -61,11 +61,11 @@ export function TempoMenu({ x, y, beat, song, edits, onClose }: { x: number; y: 
   }, []);
   const apply = () => {
     const v = Number(field.current?.value);
-    if (field.current?.value && Number.isFinite(v)) edits.change(s => putTempo(s, beat, v));
+    if (field.current?.value && Number.isFinite(v)) edits.change(s => putTempo(s, beat, v), `Set the tempo to ${round(v)}`);
   };
   return (
     <ModuleMenu x={x} y={y} title={beat ? `Tempo from ${barBeat(beat, song.beatsPerBar)} on` : 'Tempo at the start'} onClose={onClose}
-      onPick={act => { if (act === 'remove') edits.change(s => removeTempo(s, beat)); else apply(); }}
+      onPick={act => { if (act === 'remove') edits.change(s => removeTempo(s, beat), 'Removed a tempo change'); else apply(); }}
       items={[{ act: 'set', label: 'Set this tempo', keys: 'Enter' }, ...(there ? [{ act: 'remove', label: 'Remove this change', sep: true }] : [])]}>
       <label className="tl-tempofield">
         <input ref={field} type="number" min={MIN_BPM} max={MAX_BPM} step={1} defaultValue={round(tempoAt(song, beat))} aria-label="Beats per minute"

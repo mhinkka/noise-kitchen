@@ -135,7 +135,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
         const slots = rows(), to = landingPlace(slots.map(r => r.getBoundingClientRect()), slots.findIndex(r => r.dataset.track === id), p.clientY);
         draft.preview(song.tracks[to].id === id ? null : s => moveTrack(s, id, to));
       },
-      drop: () => { setLifted(null); draft.commit(); },
+      drop: () => { setLifted(null); draft.commit(`Moved the track “${trackName(song.tracks.find(t => t.id === id)!)}”`); },
       cancel: () => { setLifted(null); draft.preview(null); },
     });
   };
@@ -171,8 +171,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const menuClip = menu?.clipId ? placedClips(song, [menu.clipId])[0]?.clip : undefined;
   const menuTake = menuClip && isAudioClip(menuClip) ? menuClip.audio : undefined;
   /** Changes the selected recordings, in one undo step; clips of notes stay as they are. */
-  const changeTakes = (fn: (c: Clip) => Clip) =>
-    edits.change(s => placedClips(s, clips.selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s));
+  const changeTakes = (fn: (c: Clip) => Clip, label: string) =>
+    edits.change(s => placedClips(s, clips.selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s), label);
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
@@ -182,10 +182,10 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'copy' || act === 'cut') copyClips(act === 'cut');
     else if (act === 'paste') paste(menu!.trackId!, snapDown(menu!.beat!, grid));
     else if (act === 'repeat') clips.toggleRepeat();
-    else if (act === 'loop') edits.change(s => loopSong(s, span!.start, span!.end));
+    else if (act === 'loop') edits.change(s => loopSong(s, span!.start, span!.end), 'Looped the song over a clip');
     else if (act === 'remove') clips.remove();
-    else if (act === 'louder' || act === 'quieter') changeTakes(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB));
-    else if (act === 'whole') changeTakes(c => wholeTake(c, speed));
+    else if (act === 'louder' || act === 'quieter') changeTakes(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${clips.selected.length === 1 ? 'a recording' : 'recordings'} ${act}`);
+    else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };
   const bar = song.beatsPerBar * zoom;
@@ -203,7 +203,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
         {!mixer && <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
           title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>}
         <label className="tl-snap" title="The length of a bar of the song. The notes stay where they are; the bar lines move.">Bar
-          <select value={song.beatsPerBar} onChange={e => { const beatsPerBar = Number(e.target.value); edits.change(s => ({ ...s, beatsPerBar })); }}>
+          <select value={song.beatsPerBar} onChange={e => { const beatsPerBar = Number(e.target.value); edits.change(s => ({ ...s, beatsPerBar }), `Set the bar to ${meterName(beatsPerBar)}`); }}>
             {barLengths(song.beatsPerBar).map(b => <option key={b} value={b}>{meterName(b)}</option>)}
           </select>
         </label>

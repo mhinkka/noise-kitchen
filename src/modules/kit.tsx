@@ -16,6 +16,7 @@ import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { useLatest, useRaf } from '../ui/hooks';
 import { useLiveNotes } from '../ui/liveNotes';
 import { useMidiInput } from '../ui/midi';
+import { changedKnob } from '../core/undoLabels';
 
 const SETTINGS = ['tune', 'decay', 'tone', 'level', 'drum'];
 /** Constant sources that carry notes to the processor, used in turn. More notes than this at once are rare, and a millisecond apart is enough. */
@@ -143,7 +144,7 @@ function KitPanel() {
   const player = useLiveNotes(audio, ['keys', 'midi']);
   const base = BASE + mod.params.oct * 12;
   const on = (n: number, vel = PAD_VEL) => player()?.noteOn(n, vel), off = (n: number) => audio()?.noteOff(n);
-  useComputerKeys(base, on, off, d => { a.begin(); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); });
+  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); });
   const midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
     if (cmd === 0x90 && d[2] > 0) on(d[1], d[2] / 127);

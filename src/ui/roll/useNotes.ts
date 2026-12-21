@@ -6,6 +6,7 @@ import { MIN_LENGTH, type Clip, type Note } from '../../core/song';
 import { snapDown, snapTo } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
+import { notesLabel } from '../../core/undoLabels';
 
 /** The piano roll as a drag sees it. */
 export interface RollView {
@@ -54,9 +55,9 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
   const below = (beat: number, g: number) => snapDown(clip.start + beat, g) - clip.start;
 
   /** Puts changed notes in place of others, as one undo step, and selects them. */
-  const put = (out: readonly Note[], into: readonly Note[], step: SongEdits['change'] = edits.change) => {
+  const put = (out: readonly Note[], into: readonly Note[], label: string, step: SongEdits['change'] = edits.change) => {
     if (!out.length && !into.length) return;
-    step(s => replaceNotes(s, clip.id, out, into));
+    step(s => replaceNotes(s, clip.id, out, into), label);
     select(into);
   };
   const preview = (out: readonly Note[], into: readonly Note[]) => {
@@ -99,7 +100,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
         if (side) next.current.length = here.length;
         preview(copying ? [] : moving, changed);
       },
-      drop: () => { hear(null); draft.commit(); },
+      drop: () => { hear(null); draft.commit(notesLabel(copying ? 'Copied' : side ? 'Resized' : 'Moved', moving.length)); },
       cancel: () => { hear(null); draft.preview(null); select(prev); },
     });
   };
@@ -134,7 +135,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
         hear(null);
         if (!inside) { select([]); return; }
         added.current = performance.now();
-        put([], [note(next.current.length ?? (grid || FREE_STEP))]);
+        put([], [note(next.current.length ?? (grid || FREE_STEP))], notesLabel('Added', 1));
       },
       move: p => {
         if (!inside) return;
@@ -143,20 +144,20 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
         next.current.length = drawn.length;
         preview([], [drawn]);
       },
-      drop: () => { hear(null); draft.commit(); },
+      drop: () => { hear(null); draft.commit(notesLabel('Drew', 1)); },
       cancel: () => { hear(null); draft.preview(null); select(prev); },
     });
   };
 
   /** A double click on a note removes it. */
-  const noteDouble = (note: Note) => { if (performance.now() - added.current > JUST_ADDED) put([note], []); };
+  const noteDouble = (note: Note) => { if (performance.now() - added.current > JUST_ADDED) put([note], [], notesLabel('Removed', 1)); };
 
-  const remove = () => put(selected, []);
-  const duplicate = () => put([], duplicateNotes(selected, grid));
+  const remove = () => put(selected, [], notesLabel('Removed', selected.length));
+  const duplicate = () => put([], duplicateNotes(selected, grid), notesLabel('Duplicated', selected.length));
   /** Moves the starts of the selected notes, or of all, to the grid. */
   const quantize = () => {
     const from = selected.length ? selected : clip.notes, to = quantizeNotes(from, grid, clip.start);
-    if (to.some((n, i) => n !== from[i])) put(from, to);
+    if (to.some((n, i) => n !== from[i])) put(from, to, notesLabel('Quantized', from.length));
   };
   const selectAll = () => select(clip.notes);
 
@@ -189,7 +190,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
     const by = beats * (grid || FREE_STEP);
     const changed = beats && e.shiftKey ? resizeNotes(selected, 'end', by, grid || FREE_STEP) : shiftNotes(selected, by, up * (e.shiftKey ? 12 : 1));
     // Holding the key down is one undo step
-    put(selected, changed, e.repeat ? edits.set : edits.change);
+    put(selected, changed, notesLabel(beats && e.shiftKey ? 'Resized' : 'Moved', selected.length), e.repeat ? (fn => edits.set(fn)) : edits.change);
     return true;
   };
 

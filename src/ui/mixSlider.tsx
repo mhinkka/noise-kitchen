@@ -56,7 +56,7 @@ export function MixSlider({ label, short, title = label, value, min, max, text, 
     // Recorded, it is heard and written into the line, and the song keeps its own value
     if (line?.engine.knobs.turn(line.id, line.pd.id, line.pd, heard() ?? value, v)) return;
     if (line) line.engine.automation.take(line.id, line.pd.id);
-    if (fresh.current) { edits.begin(); fresh.current = false; }
+    if (fresh.current) { edits.begin(`Changed the ${label.charAt(0).toLowerCase()}${label.slice(1)}`); fresh.current = false; }
     edits.set(s => onValue(s, v));
   };
   return (
@@ -74,7 +74,7 @@ export function MixSlider({ label, short, title = label, value, min, max, text, 
         onPointerMove={e => { if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > LONG_PRESS_SLOP) letGo(); }}
         onPointerUp={() => { letGo(); grab(false); }} onPointerCancel={() => { letGo(); grab(false); }}
         onContextMenu={line ? e => { e.preventDefault(); letGo(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
-        onDoubleClick={reset === undefined ? undefined : () => { line?.engine.automation.take(line.id, line.pd.id); edits.change(s => onValue(s, reset)); }}
+        onDoubleClick={reset === undefined ? undefined : () => { line?.engine.automation.take(line.id, line.pd.id); edits.change(s => onValue(s, reset), `Reset the ${label.charAt(0).toLowerCase()}${label.slice(1)}`); }}
         onChange={e => turn(+e.target.value)} />
       {menu && line && (
         <ModuleMenu x={menu.x} y={menu.y} title={label} onClose={() => setMenu(null)} onPick={act => (act === 'remove' ? line.onRemove : line.onAutomate)()}

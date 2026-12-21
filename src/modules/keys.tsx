@@ -12,6 +12,7 @@ import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../ui/controls';
 import { useLatest } from '../ui/hooks';
 import { moduleColor } from '../core/moduleGroups';
 import { MANY_VOICES, POLY_VOICES, voiceCount, voicesParam } from '../core/voiceCount';
+import { changedKnob } from '../core/undoLabels';
 
 /** MIDI note number of C4, the note at 0 V. */
 const MIDI_C4 = 60;
@@ -94,7 +95,7 @@ function KeysPanel() {
   const off = (n: number) => { audio()?.noteOff(n); setDown(s => { const c = new Set(s); c.delete(n); return c; }); };
   const offRef = useLatest(off);
 
-  useComputerKeys(base, on, off, d => { a.begin(); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, -3, 3)); });
+  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, -3, 3)); });
   const midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
     if (audio()?.wheels(d)) return;

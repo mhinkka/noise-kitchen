@@ -57,7 +57,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   const inTake = useCallback((n: number) => {
     if (n === take.current.n) return;
     take.current = { n, clips: [] };
-    latest.current.edits.begin();
+    latest.current.edits.begin('Recorded');
   }, [latest]);
   useEffect(() => engine.knobs.onMovement(m => {
     inTake(m.take);
@@ -88,7 +88,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       const kept = await keepTake(engine.ctx, `${tr ? trackName(tr) : 'Take'} take`, t.wav);
       const clip = audioClip(s, t.beat, kept);
       const length = t.until !== undefined ? Math.min(clip.length, t.until - t.beat) : clip.length;
-      e.change(x => putClip(x, t.trackId, { ...clip, length }));
+      e.change(x => putClip(x, t.trackId, { ...clip, length }), `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
       say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? 'The take is on the track. Drag it to move it, and its edges to trim it.');
     } catch (err) {
       say(err instanceof Error ? err.message : 'The take could not be kept.');

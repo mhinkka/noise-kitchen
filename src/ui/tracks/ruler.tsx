@@ -10,6 +10,7 @@ import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
 import { TempoMarks } from './tempoMarks';
 import type { TimelineView } from './useClips';
+import { loopToggled } from '../../core/undoLabels';
 
 /** An element kept at the playhead. left: where beat 0 is, in pixels. */
 export function AtPlayhead({ transport, zoom, left = 0, className }: { transport: Transport; zoom: number; left?: number; className: string }) {
@@ -56,7 +57,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
     const part = (e.target as HTMLElement).dataset.part, beat0 = beatAt(e.clientX);
     pressDrag(e, {
       scroller, inset,
-      click: () => { if (part) edits.change(toggleLoop); },
+      click: () => { if (part) edits.change(toggleLoop, loopToggled(song)); },
       move: p => {
         const g = p.altKey ? 0 : grid, by = beatAt(p.clientX) - beat0, min = g || MIN_LENGTH;
         let a: number, b: number;
@@ -68,7 +69,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
         else { a = snapTo(loop.start + by, g); b = a + loop.end - loop.start; }
         draft.preview(s => loopSong(s, a, b));
       },
-      drop: draft.commit,
+      drop: () => draft.commit(!loop || !part ? 'Drew a loop' : part === 'start' || part === 'end' ? 'Resized the loop' : 'Moved the loop'),
       cancel: () => draft.preview(null),
     });
   };

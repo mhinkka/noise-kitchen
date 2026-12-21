@@ -22,8 +22,8 @@ export interface SongView {
   root: Patch;
   /** Changes that instrument without an undo step: use after begin(). */
   setRoot(next: Patch | ((p: Patch) => Patch)): void;
-  /** Records an undo step and changes that instrument. */
-  changeRoot(fn: (p: Patch) => Patch): void;
+  /** Records an undo step and changes that instrument; the label says what the change does. */
+  changeRoot(fn: (p: Patch) => Patch, label: string): void;
 }
 
 /** Keeps a song with undo, and which of its tracks is on show. */
@@ -39,9 +39,9 @@ export function useSong(initial: Song): SongView {
     const { id } = trackRef.current;
     set(s => updateInstrument(s, id, typeof next === 'function' ? next : () => next));
   }, [set, trackRef]);
-  const changeRoot = useCallback((fn: (p: Patch) => Patch) => {
+  const changeRoot = useCallback((fn: (p: Patch) => Patch, label: string) => {
     const { id } = trackRef.current;
-    change(s => updateInstrument(s, id, fn));
+    change(s => updateInstrument(s, id, fn), label);
   }, [change, trackRef]);
 
   /** Shows the track an undo or redo changed, so it never happens out of sight. */

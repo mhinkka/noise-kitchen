@@ -73,7 +73,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
   const palette = useSettings().trackPalette;
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
-  const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by));
+  const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by), `Moved the track “${name}” ${by < 0 ? 'up' : 'down'}`);
   const effect = isEffectTrack(t);
   /** A button with a light, for one of the track's settings. set: the song with it switched, or what else a click does. */
   const toggle = (kind: string, on: boolean, text: React.ReactNode, label: string, title: string, set: ((s: Song) => Song) | { act(): void; disabled?: boolean }) =>
@@ -100,7 +100,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
         {lines.count > 0 && <button className="trk-lines" aria-expanded={lines.open} aria-label={`Lines of ${name}`} onClick={lines.toggle}
           title={`${lines.count === 1 ? 'One knob follows a line' : `${lines.count} knobs follow lines`} along the song. Click to ${lines.open ? 'hide' : 'show'} ${lines.count === 1 ? 'it' : 'them'}.`}>{lines.open ? '▾' : '▸'} {lines.count}</button>}
         {renaming
-          ? <NameField name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n)); }} />
+          ? <NameField name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n), `Renamed the track “${name}”`); }} />
           : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>
             {name === played ? <>{bar}{name}</> : <>{name}<small>{bar}{played}</small></>}</button>}
         {!effect && <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />}
@@ -142,7 +142,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
           <div className="swatches" role="group" aria-label="Track colour">
             {palette.map(c => (
               <button key={c} className={'swatch' + (c === t.color ? ' cur' : '')} style={{ background: c }} aria-label={cableColorName(c)} aria-pressed={c === t.color} title={cableColorName(c)}
-                onClick={() => { setMenu(null); edits.change(s => colorTrack(s, t.id, c)); }} />
+                onClick={() => { setMenu(null); edits.change(s => colorTrack(s, t.id, c), `Coloured the track “${name}” ${cableColorName(c).toLowerCase()}`); }} />
             ))}
           </div>
         </ModuleMenu>

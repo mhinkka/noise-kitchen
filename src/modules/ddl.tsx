@@ -9,6 +9,7 @@ import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { moduleColor } from '../core/moduleGroups';
+import { changedKnob } from '../core/undoLabels';
 
 const SETTINGS = ['time', 'fb', 'mix', 'tl', 'tr', 'fba', 'mixa', 'mode', 'fade', 'loop'];
 /** Input jacks, in the processor's channel order. */
@@ -72,7 +73,7 @@ function ModePicker() {
       {MODES.map((name, i) => (
         <button key={name} role="radio" aria-checked={i === current} className={'model' + (i === current ? ' on' : '')}
           data-tip-title={`${spec.def.name} mode: ${name}`} data-tip={MODE_DOCS[i]}
-          onClick={() => { a.begin(); a.setParam(mod.id, 'mode', i); }}>{name}</button>
+          onClick={() => { a.begin(changedKnob(mod, 'mode')); a.setParam(mod.id, 'mode', i); }}>{name}</button>
       ))}
     </div>
   );

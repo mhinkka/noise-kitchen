@@ -21,6 +21,7 @@ import { PassageBar } from './passageBar';
 import { RollRuler } from './rollRuler';
 import { usePassage } from './usePassage';
 import { pitchOfRow, useNotes, type RollView } from './useNotes';
+import { notesLabel } from '../../core/undoLabels';
 
 /** The width of the keys, and the height of a row for a mouse and for fingers, in pixels. */
 const KEYS = 52, ROW = 14, TOUCH_ROW = 22;
@@ -133,7 +134,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const fresh = useRef(true);
   const setVel = (vel: number) => {
     const next = setVelocity(selected, vel);
-    if (fresh.current) { edits.begin(); fresh.current = false; }
+    if (fresh.current) { edits.begin(notesLabel('Changed the velocity of', selected.length)); fresh.current = false; }
     edits.set(s => replaceNotes(s, clipId, selected, next));
     notes.select(next);
     notes.rememberVel(vel);

@@ -9,11 +9,12 @@ import { LoopIcon } from './loopIcon';
 import { playOrStop } from './playSong';
 import { setSettings, useSettings } from './settings';
 import type { Recording } from './useRecording';
+import { loopToggled } from '../core/undoLabels';
 
 /** What the bar needs to change the song (see History). */
 interface SongEdits {
-  /** Records an undo step and changes the song. */
-  change(fn: (s: Song) => Song): void;
+  /** Records an undo step and changes the song; the label says what the change does. */
+  change(fn: (s: Song) => Song, label: string): void;
 }
 
 /** Keys pressed in these are theirs: a field, a control that Space operates, a dialog or a menu. */
@@ -71,12 +72,12 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
         <i className="swled" aria-hidden="true" />
         <span>Knobs</span>
       </button>
-      <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop)}
+      <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop, loopToggled(song))}
         title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
         <LoopIcon />
       </button>
       <span className="tport-at" ref={place} title="Where the song is: bar and beat" />
-      <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v))} />
+      <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v), `Set the tempo to ${v}`)} />
     </span>
   );
 }

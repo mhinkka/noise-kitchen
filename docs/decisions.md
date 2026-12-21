@@ -664,3 +664,37 @@ instrument. The strips use the same controls as the heads (`ui/tracks/trackMix.t
 fader is `MixSlider` with `upright`, a range input written vertically, and the master strip is `MasterVolume` with `upright`. The timeline stays
 mounted while hidden, so its scroll and zoom are where they were.
 
+## 46. The built page has a Content Security Policy
+
+*Context.* A Claude assistant (docs/ai-plan.md) would hold an API key in the page, where any script that got in could read it. The page had no
+policy, so an injected script could load more code from anywhere or run text as code.
+
+*Decision.* `tools/csp.ts` is a Vite plugin that, after the single-file plugin has inlined the scripts, puts a
+`<meta http-equiv="Content-Security-Policy">` right after the charset of `dist/index.html` (GitHub Pages cannot send headers). Scripts run only
+when they are the page's own inline script, allowed by its SHA-256 hash, or a `blob:` (the audio worklets made from text); there is no
+`'unsafe-eval'`, as user scripts run in the audio worklet and `syntaxError` in `core/scriptCode.ts` leaves its check to the worklet when the page
+forbids compiling. Styles may be inline (React's `style` attributes) and from Google Fonts, fonts only from Google Fonts. `connect-src` is any
+`https:`, with `blob:` and `data:`, because MIDI links fetch from any site (decision 43); so the policy does not stop a stolen key from being
+sent out, but makes it much harder to get a script in. Only the build has it: the dev server's hot reload needs what it refuses. A link with
+`?midi=http://…` on the plain-`http` local preview is now refused; on the secure page it is upgraded to `https`, as before.
+
+*Consequences.* A new kind of thing the page loads (a worker from a file, a picture from a site, a font from elsewhere) must be added to
+`CSP_DIRECTIVES` with its reason, or the browser refuses it and says so in the console. `tests/csp.test.ts` checks the policy, and that the hash
+in a built `dist/index.html` matches its script.
+
+## 47. Every undo step has a label
+
+*Context.* Undo said nothing about what it would take back, and a Claude assistant will make many changes at once (docs/ai-plan.md, decision 5
+there), which the user must be able to see and take back as one.
+
+*Decision.* The rules of the history moved into `core/undoStack.ts` (`UndoStack`, tested), which `ui/useHistory.ts` keeps for React. Every step
+has a label in the user's words, and the label is a required parameter of `History.change`, `begin` and `record`, of `SongEdits`, `changeRoot`,
+the panels' `begin` and `Draft.commit`, so the type check finds any place that records a step without one. Labels move with their steps
+between Undo and Redo, and a step that changed nothing is skipped with its label. Labels made in more than one place are built by
+`core/undoLabels.ts` (`changedKnob`, `clipsLabel`, `notesLabel`, `loopToggled`…), so the same change is told the same way. `ui/undoButtons.tsx`
+puts the label in the tooltips of Undo and Redo, and says for a moment what they did; a deed's own message (a deletion brought back) still
+wins, as it is shown after.
+
+*Consequences.* A new change to the song needs a label, which the compiler asks for. Transactions, which gather an assistant's changes and
+deeds into one labelled step, are the next part of this (phase 4 of docs/ai-plan.md).
+

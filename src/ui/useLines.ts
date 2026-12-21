@@ -12,6 +12,7 @@ import { knobAt, knobKey, putLine, trackLines, type KnobPlace } from '../core/tr
 import type { Patch } from '../core/types';
 import { getSettings, keptIds, setSettings } from './settings';
 import { showView } from './splitView';
+import { knobOn } from '../core/undoLabels';
 
 /** Which tracks show the rows of their lines, and which rows are folded to a thin strip. */
 export interface OpenLines {
@@ -41,9 +42,9 @@ export interface Lines {
 export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPerBar, change, changeSong, flash }: {
   engine: Engine; songRef: { readonly current: Song }; rootRef: { readonly current: Patch }; trackRef: { readonly current: Track }; hereRef: { readonly current: SubPath }; beatsPerBar: number;
   /** Records an undo step and changes the patch shown. */
-  change(fn: (p: Patch) => Patch): void;
+  change(fn: (p: Patch) => Patch, label: string): void;
   /** Records an undo step and changes the song. */
-  changeSong(fn: (s: Song) => Song): void;
+  changeSong(fn: (s: Song) => Song, label: string): void;
   flash(text: string): void;
 }): Lines {
   const [tracks, setTracks] = useState<ReadonlySet<string>>(() => new Set(getSettings().lineTracks));
@@ -88,7 +89,7 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
       // The knob inside has its own value, which a sub-patch's knob goes before
       const m = hereRef.current.in(rootRef.current)!.modules.find(x => x.id === mid)!, value = m.params[param];
       if (value === undefined) return;
-      change(p => withLine(p, mid, param, [[playhead(), value]]));
+      change(p => withLine(p, mid, param, [[playhead(), value]]), `Gave a line to ${knobOn(m, param)}`);
       flash('The knob follows a line now. Click the line in the tracks view to add points, and drag them.');
     }
     reveal(trackId, knob);
@@ -99,7 +100,7 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
     if (own === undefined) return;
     if (!mixLineOf(s, trackId, place)) {
       const point: [number, number] = [playhead(), own];
-      changeSong(x => putLine(x, trackId, place, [point]));
+      changeSong(x => putLine(x, trackId, place, [point]), place.module === MASTER ? 'Gave the master volume a line' : 'Gave a slider a line');
       flash(place.module === MASTER ? 'The master volume follows a line now, below the tracks. Click it to add points, and drag them.'
         : 'The slider follows a line now. Click the line under the track to add points, and drag them.');
     }
@@ -107,12 +108,12 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
   }, [songRef, changeSong, flash, playhead, reveal]);
 
   const removeMixLine = useCallback((trackId: string, place: KnobPlace) => {
-    changeSong(s => putLine(s, trackId, place, []));
+    changeSong(s => putLine(s, trackId, place, []), place.module === MASTER ? 'Removed the line of the master volume' : 'Removed the line of a slider');
     flash('Removed the line. The slider keeps its own value. Undo brings the line back.');
   }, [changeSong, flash]);
 
   const removeLine = useCallback((mid: string, param: string) => {
-    change(p => withLine(p, mid, param, []));
+    change(p => withLine(p, mid, param, []), 'Removed the line of a knob');
     flash('Removed the line. The knob keeps its own value. Undo brings the line back.');
   }, [change, flash]);
 

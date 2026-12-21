@@ -12,6 +12,8 @@ import { isAudioClip } from './core/audioClips';
 import { isEffectTrack } from './core/sends';
 import { addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
+import { addedModules } from './core/undoLabels';
+import { UndoButtons, useToldUndo } from './ui/undoButtons';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
@@ -102,7 +104,7 @@ const FIRST_COLOR = Math.floor(Math.random() * 1000);
 export default function App({ engine, initial, onChange, greet, onGreeted }: { engine: Engine; initial: Song; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
   // The rack shows one track's instrument, the root; edits to it go into the song (see useSong)
   const { song, history, track, trackRef, show: showTrack, root, setRoot, changeRoot } = useSong(initial);
-  const { set: setSong, begin, change: changeSong, record: recordDeed, discard, undo, redo } = history;
+  const { set: setSong, begin, change: changeSong, record: recordDeed, discard } = history;
   // The rack shows the rack itself or the inside of a sub-patch; edits go through the view (see useSubView)
   const view = useSubView({ root, setRoot, changeRoot });
   const { here, hereRef, patch, setPatch, change } = view;
@@ -156,7 +158,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
    * new undo step (the first change after a field gets focus), so a burst of typing undoes in one step.
    */
   const editInfo = useCallback((info: InstrumentInfo, fresh: boolean) => {
-    if (fresh) begin();
+    if (fresh) begin('Changed the instrument’s details');
     setRoot(p => withInfo(p, info));
   }, [begin, setRoot]);
   const closeLib = useCallback(() => setLibOpen(false), []);
@@ -307,6 +309,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
+  const { undo, redo } = useToldUndo(history, flash);
 
   // Something saved was deleted, wherever: a step of the song's own Undo (see ui/deletions.ts)
   useEffect(() => onDeletion(d => {
@@ -317,7 +320,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         return back;
       },
       redo: () => { flash(`Deleted “${d.name}” again.`); return d.redo(); },
-    });
+    }, `Deleted “${d.name}” from this browser`);
     flash(`Deleted “${d.name}” from this browser. Undo brings it back.`);
   }), [recordDeed, flash]);
 
@@ -351,7 +354,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. */
   const newTrack: LoadInstrument = (p, name, info) => {
     const next = addTrack(song, name ? asChosen(p, name, info) : p, getSettings().trackPalette);
-    changeSong(() => next);
+    changeSong(() => next, name ? `Added a track with “${name}”` : 'Added a track');
     showTrack(next.tracks[next.tracks.length - 1].id);
     if (name && isEffectTrack(next.tracks[next.tracks.length - 1])) {
       flash(`Added the effect track “${name}”. Turn up → ${name} on the tracks that should go through it.`);
@@ -367,14 +370,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** Adds a copy of a track after it, and shows it. */
   const twinTrack = (id: string) => {
     const next = duplicateTrack(song, id);
-    changeSong(() => next);
+    changeSong(() => next, `Duplicated the track “${trackName(song.tracks.find(t => t.id === id)!)}”`);
     showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
     flash('Duplicated the track, with its instrument and clips.');
   };
   /** Adds a TRACK IN at the start of a track's rack, and shows it to be patched. */
   const addTrackIn = (id: string) => {
     const m = makeModule('trackin');
-    changeSong(s => updateInstrument(s, id, p => ({ ...p, modules: [m, ...p.modules] })));
+    changeSong(s => updateInstrument(s, id, p => ({ ...p, modules: [m, ...p.modules] })), 'Added TRACK IN');
     showTrack(id);
     if (settings.view === 'tracks') showView('split');
     flash('Added TRACK IN. Patch its V/Oct and Gate, as from a keyboard, and it plays this track’s notes.');
@@ -389,7 +392,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     const copied = trackClipboard.read();
     if (copied?.kind !== 'track') return;
     const next = pasteTrack(song, copied.track, id);
-    changeSong(() => next);
+    changeSong(() => next, `Pasted the track “${trackName(copied.track)}”`);
     showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
     flash(`Pasted the track “${trackName(copied.track)}”.`);
   };
@@ -397,7 +400,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const dropTrack = (id: string, done = 'Deleted') => {
     const i = song.tracks.findIndex(t => t.id === id), next = removeTrack(song, id, getSettings().trackPalette);
     if (next === song) return;
-    changeSong(() => next);
+    changeSong(() => next, `${done} the track “${trackName(song.tracks[i])}”`);
     if (id === track.id) showTrack(next.tracks[Math.min(i, next.tracks.length - 1)].id);
     flash(`${done} the track “${trackName(song.tracks[i])}”.${song.tracks.length === 1 ? ' An empty track took its place.' : ''} Undo brings it back.`);
   };
@@ -418,7 +421,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
    */
   const load = useCallback((p: Patch, n: string, info?: ExampleInfo) => {
     const { id, instrument } = trackRef.current;
-    changeSong(s => renameTrack(updateInstrument(s, id, () => asChosen(freshIds(p), n, info)), id, ''));
+    changeSong(s => renameTrack(updateInstrument(s, id, () => asChosen(freshIds(p), n, info)), id, ''), `Loaded the instrument “${n}”`);
     view.go(SubPath.ROOT);
     flash(`Loaded “${n}”.${hasLines(instrument) ? ' The lines that moved the knobs of the last instrument went with it. Undo brings them back.' : ''}`);
   }, [changeSong, trackRef, flash, view]);
@@ -438,7 +441,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     engine.transport.stop(); // which also ends a recording
     engine.transport.seek(0);
     const opened = freshSong(s);
-    changeSong(() => opened);
+    changeSong(() => opened, `Opened the song “${songName(s)}”`);
     return opened;
   }, [engine, changeSong]);
   const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
@@ -486,7 +489,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const menuAction = (a: MenuAction) => {
     if (a === 'manage') setLibOpen(true);
     else if (a === 'new') load({ modules: [], cables: [] }, 'Untitled');
-    else change(p => ({ ...p, cables: [] }));
+    else change(p => ({ ...p, cables: [] }), 'Removed all cables');
   };
 
   // Opening a share link loads its rack or song (as an undoable step, so what was there is one Undo away),
@@ -523,7 +526,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const learned = useCallback((l: Learn, map: { cc: number; ch: number }) => {
     setLearn(null);
     // The controller leaves any knob it played, in the rack or inside any sub-patch
-    changeRoot(r => l.at.update(mapLevels(r, q => clearMidiCc(q, map)), q => assignMidi(q, l.m, l.p, map)));
+    changeRoot(r => l.at.update(mapLevels(r, q => clearMidiCc(q, map)), q => assignMidi(q, l.m, l.p, map)), `Mapped MIDI CC ${map.cc} to a knob`);
     const m = l.at.in(rootRef.current)?.modules.find(x => x.id === l.m);
     const pd = m && defOf(m).params.find(x => x.id === l.p);
     flash(`MIDI CC ${map.cc} (channel ${map.ch}) now plays ${m ? defOf(m).name : ''} ${pd?.label ?? l.p}.`);
@@ -536,7 +539,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   /** Removes one cable (undoable), with a buzz and a note on touch screens. */
   const removeCable = useCallback((id: string) => {
-    change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }));
+    change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }), 'Removed a cable');
     navigator.vibrate?.(15);
     flash('Cable removed. Undo brings it back.');
   }, [change, flash]);
@@ -552,7 +555,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     const fm = p.modules.find(m => m.id === from.m), tm = p.modules.find(m => m.id === to.m);
     if (!fm || !tm) return false;
     if (p.cables.some(x => x.from.m === from.m && x.from.p === from.p && x.to.m === to.m && x.to.p === to.p)) return false;
-    (record ? change : setPatch)(p => ({ ...p, cables: [...p.cables, { id: uid('c'), from, to, color: c }] }));
+    const add = (p: Patch) => ({ ...p, cables: [...p.cables, { id: uid('c'), from, to, color: c }] });
+    if (record) change(add, `Connected ${defOf(fm).name} to ${defOf(tm).name}`); else setPatch(add);
     return true;
   }, [change, patchRef, setPatch]);
 
@@ -574,7 +578,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     requestAnimationFrame(() => rack.current?.querySelector(`[data-mod="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }));
   }, [rack]);
   /** Adds a module to the end of the rack and scrolls it into view. */
-  const addModule = useCallback((m: ModuleState) => { change(p => ({ ...p, modules: [...p.modules, m] })); reveal([m.id]); }, [change, reveal]);
+  const addModule = useCallback((m: ModuleState) => { change(p => ({ ...p, modules: [...p.modules, m] }), addedModules([m])); reveal([m.id]); }, [change, reveal]);
   const onAddModule = useCallback((t: ModType) => addModule(makeModule(t)), [addModule]);
   const onAddSub = useCallback((m: ModuleState) => { addModule(m); flash(`Added the sub-patch “${m.sub?.name}”.`); }, [addModule, flash]);
   const openLibraries = useCallback(() => setSubLibsOpen(true), []);
@@ -609,7 +613,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     const clip = readClip();
     if (!clip) { flash('Nothing to paste yet: copy a module first.'); return; }
     const r = pasteClip(patchRef.current, clip, after, withCables);
-    change(() => r.patch);
+    change(() => r.patch, `Pasted ${what(clip.modules)}`);
     setSelected(r.ids);
     reveal(r.ids);
     flash(`Pasted ${what(clip.modules)}${withCables ? ' with cables' : ''}. Undo removes ${r.ids.length === 1 ? 'it' : 'them'}.`);
@@ -619,7 +623,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const duplicateMods = useCallback((ids: string[], withCables: boolean) => {
     if (!ids.length) return;
     const r = pasteClip(patchRef.current, makeClip(patchRef.current, ids), ids[ids.length - 1], withCables);
-    change(() => r.patch);
+    change(() => r.patch, `Duplicated ${what(ids)}`);
     setSelected(r.ids);
     reveal(r.ids);
     flash(`Duplicated ${what(ids)}${withCables ? ' with its input cables' : ''}.`);
@@ -629,7 +633,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const toggleBypass = useCallback((ids: string[]) => {
     if (!ids.length) return;
     const on = !ids.every(id => patchRef.current.modules.find(m => m.id === id)?.bypass);
-    change(p => setBypass(p, ids, on));
+    change(p => setBypass(p, ids, on), `${on ? 'Bypassed' : 'Brought back'} ${what(ids)}`);
     flash(on ? `Bypassed ${what(ids)}: effects pass their input straight through, other modules are silent. Ctrl+E brings ${ids.length === 1 ? 'it' : 'them'} back.` : `${what(ids)} back in the sound.`);
   }, [patchRef, change, flash, what]);
 
@@ -644,7 +648,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const changeSub = useCallback((c: SubChange) => {
     const st = subEditStart.current;
     if (!subEdit || !st) return;
-    if (!subEdit.isNew && !st.begun) { begin(); st.begun = true; }
+    if (!subEdit.isNew && !st.begun) { begin('Edited a sub-patch'); st.begun = true; }
     setRoot(r => subEdit.at.update(r, p => editSub(p, subEdit.id, c)));
   }, [subEdit, begin, setRoot]);
   /** Cancel in the Edit dialog: back to how the patch was when it opened, leaving no undo step. */
@@ -659,7 +663,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const groupMods = useCallback((ids: string[]) => {
     if (!ids.length) return;
     const id = uid('sub');
-    change(p => makeSub(p, p.modules.filter(m => ids.includes(m.id)).map(m => m.id), 'SUB', id));
+    change(p => makeSub(p, p.modules.filter(m => ids.includes(m.id)).map(m => m.id), 'SUB', id), `Wrapped ${what(ids)} into a sub-patch`);
     setSelected([id]);
     setSubEdit({ id, isNew: true, at: hereRef.current });
     flash(`Wrapped ${what(ids)} into a sub-patch. Undo unpacks ${ids.length === 1 ? 'it' : 'them'} again.`);
@@ -671,14 +675,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     if (!subs.length) { flash('Only a sub-patch can be ungrouped.'); return; }
     let p = patchRef.current, all: string[] = [];
     for (const id of subs) { const r = ungroup(p, id, t => uid(t)); p = r.patch; all = [...all, ...r.ids]; }
-    change(() => p);
+    change(() => p, subs.length === 1 ? 'Unpacked a sub-patch' : `Unpacked ${subs.length} sub-patches`);
     setSelected(all);
     flash(`Unpacked ${subs.length === 1 ? 'the sub-patch' : `${subs.length} sub-patches`} into ${all.length} modules. Ctrl+G wraps them again.`);
   }, [change, flash, patchRef]);
 
   /** Initializes or randomizes the knobs of modules (see core/moduleOps), as one undo step. */
   const setKnobs = useCallback((ids: string[], random: boolean) => {
-    change(p => setKnobsIn(p, ids, random));
+    change(p => setKnobsIn(p, ids, random), `${random ? 'Randomized' : 'Initialized'} ${what(ids)}`);
     flash(`${random ? 'Randomized' : 'Initialized'} ${what(ids)}. Undo brings the old settings back.`);
   }, [change, flash, what]);
 
@@ -686,7 +690,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     if (!ids.length) return;
     const set = new Set(ids);
     const name = what(ids);
-    change(p => ({ ...p, modules: p.modules.filter(m => !set.has(m.id)), cables: p.cables.filter(c => !set.has(c.from.m) && !set.has(c.to.m)) }));
+    change(p => ({ ...p, modules: p.modules.filter(m => !set.has(m.id)), cables: p.cables.filter(c => !set.has(c.from.m) && !set.has(c.to.m)) }), `Removed ${name}`);
     setSelected([]);
     flash(`Removed ${name}. Undo brings ${ids.length === 1 ? 'it' : 'them'} back.`);
   }, [change, flash, what]);
@@ -700,13 +704,13 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     grabKnob: (mid, k, held) => knobs.grab(hereRef.current, mid, k, held),
     automate,
     removeLine,
-    storeScene: (mid, slot) => change(p => storeScene(p, mid, slot)),
-    recallScene: (mid, slot) => change(p => recallScene(p, mid, slot)),
-    clearScene: (mid, slot) => change(p => clearScene(p, mid, slot)),
-    setCode: (mid, code) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, code } : m)) })),
+    storeScene: (mid, slot) => change(p => storeScene(p, mid, slot), `Stored scene ${slot + 1}`),
+    recallScene: (mid, slot) => change(p => recallScene(p, mid, slot), `Recalled scene ${slot + 1}`),
+    clearScene: (mid, slot) => change(p => clearScene(p, mid, slot), `Cleared scene ${slot + 1}`),
+    setCode: (mid, code) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, code } : m)) }), `Changed the code of ${what([mid])}`),
     setName: (mid, raw) => {
       const name = moduleName(raw);
-      change(p => ({ ...p, modules: p.modules.map(m => (m.id !== mid ? m : name ? { ...m, name } : (({ name: _n, ...rest }) => rest)(m))) }));
+      change(p => ({ ...p, modules: p.modules.map(m => (m.id !== mid ? m : name ? { ...m, name } : (({ name: _n, ...rest }) => rest)(m))) }), name ? `Named a module “${name}”` : 'Took away a module’s name');
     },
     libraryChanged,
     reg: (key, el) => { if (el) jacks.set(key, el); else jacks.delete(key); },
@@ -714,10 +718,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       const at = patchRef.current.cables.filter(c => { const e = out ? c.from : c.to; return e.m === mid && e.p === port; });
       return at[at.length - 1]?.color;
     },
-    remove: mid => change(p => ({ ...p, modules: p.modules.filter(m => m.id !== mid), cables: p.cables.filter(c => c.from.m !== mid && c.to.m !== mid) })),
+    remove: mid => change(p => ({ ...p, modules: p.modules.filter(m => m.id !== mid), cables: p.cables.filter(c => c.from.m !== mid && c.to.m !== mid) }), `Removed ${what([mid])}`),
     unplugJack: (mid, port, out) => change(p => ({
       ...p, cables: p.cables.filter(c => !(out ? c.from.m === mid && c.from.p === port : c.to.m === mid && c.to.p === port)),
-    })),
+    }), `Unplugged a jack of ${what([mid])}`),
     jackDown: (e, m, p, out) => {
       if (e.button !== 0) return;
       if (dragRef.current) { e.preventDefault(); e.stopPropagation(); return; } // one drag at a time: letting go ends it
@@ -738,7 +742,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         setDrag({ fixed: { m, p }, fixedOut: out, color: nextColor(), pt });
       } else {
         // Pick up this end of the cable; the far end stays plugged in
-        begin();
+        begin('Moved a cable');
         setPatch(q => ({ ...q, cables: q.cables.filter(c => c.id !== ex.id) }));
         setDrag(out ? { fixed: ex.to, fixedOut: false, color: ex.color, pt, moved: ex } : { fixed: ex.from, fixedOut: true, color: ex.color, pt, moved: ex });
         // Touch and pen have no Ctrl key: holding the finger still instead puts the cable back and
@@ -759,14 +763,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       }
     },
     help: t => setHelpType(t),
-    setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) })),
+    setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) }), `Chose a sample for ${what([mid])}`),
     loadSample: (mid, file) => {
       engine.resume();
       flash(`Loading “${file.name}”…`);
       file.arrayBuffer()
         .then(bytes => addSample(engine.ctx, file.name, bytes))
         .then(({ id, saved }) => {
-          change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id } : m)) }));
+          change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id } : m)) }), `Loaded the sample “${sampleName(id)}”`);
           flash(saved ? `Loaded “${sampleName(id)}”.` : `Loaded “${sampleName(id)}”, but this browser will not keep it after a reload. Export the instrument to keep it.`);
         })
         .catch((err: Error) => flash(err.message || 'That file could not be loaded.'));
@@ -792,10 +796,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       flash('Move a knob or slider on your MIDI controller to play this knob. Esc cancels.');
     },
     controllerKnob: (mid, p, n) => {
-      changeRoot(r => chooseKnob(r, hereRef.current, mid, p, n));
+      changeRoot(r => chooseKnob(r, hereRef.current, mid, p, n), n ? `Gave a knob to controller knob ${n}` : 'Took a knob from the controller');
       flash(n ? `Knob ${n} of the controller moves this one now.` : 'The app chooses again what that knob of the controller moves.');
     },
-    midiUnmap: (mid, p) => change(q => removeMidi(q, mid, p)),
+    midiUnmap: (mid, p) => change(q => removeMidi(q, mid, p), 'Unmapped a MIDI controller'),
     modMenu: (x, y, mid) => {
       window.clearTimeout(modPress.current?.timer);
       modPress.current = null;
@@ -804,7 +808,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine]);
+  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -960,7 +964,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           const mods = order.map(id => byId.get(id)!).filter(Boolean);
           if (mods.length !== p.modules.length || mods.every((m, i) => m === p.modules[i])) return p; // unchanged
           return { ...p, modules: mods };
-        });
+        }, `Moved ${what(d.ids)}`);
       }
       d = null;
       setModDrag(null);
@@ -978,7 +982,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', esc, true);
       setModDrag(null);
     };
-  }, [moving, change, patchRef, selectedRef, rack, scroller]);
+  }, [moving, change, patchRef, selectedRef, rack, scroller, what]);
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
@@ -1121,8 +1125,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
         <div className="tools">
           <span className="tgroup">
-            <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
-            <button className="icon" onClick={redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
+            <UndoButtons history={history} onUndo={undo} onRedo={redo} />
           </span>
           <ViewSwitch view={settings.view} />
           <TransportBar engine={engine} song={song} edits={history} recording={recording} />
@@ -1168,8 +1171,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
                 ports={view.boundary.get(m.id)} />)}
               <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
                 onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
-                onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)))}
-                onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }))}
+                onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)), 'Changed a cable’s colour')}
+                onDelete={id => change(p => ({ ...p, cables: p.cables.filter(c => c.id !== id) }), 'Removed a cable')}
                 onJackDown={(e, j) => actions.jackDown(e, j.dataset.m!, j.dataset.p!, j.dataset.dir === 'o')}
                 onCableTap={(e, id) => { if (isDoubleTap('cable:' + id, e)) removeCable(id); }} />
             </div>
@@ -1190,7 +1193,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}
         onWait={(knob, way) => flash(`Turn it ${way} until it meets ${knob}: then it moves the knob.`)} />}
       {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}
-        onColor={col => change(p => recolorCable(p, cableMenu.id, col))} onRemove={() => removeCable(cableMenu.id)} />}
+        onColor={col => change(p => recolorCable(p, cableMenu.id, col), 'Changed a cable’s colour')} onRemove={() => removeCable(cableMenu.id)} />}
       {menuMod && (
         <ModuleMenu x={modMenu!.x} y={modMenu!.y} color={menuIds.length > 1 ? undefined : defOf(menuMod).color}
           purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}
@@ -1201,20 +1204,20 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
-        onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
+        onLoad={pr => change(p => applyPreset(p, m.id, pr.state), `Loaded the preset “${pr.name}” into ${defOf(m).name}`)} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}
-        onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
-        onDesc={(d, fresh) => { if (fresh) begin(); setSong(s => describeSong(s, d)); }}
-        onCategory={c => changeSong(s => categorizeSong(s, c))}
+        onName={(n, fresh) => { if (fresh) begin('Renamed the song'); setSong(s => renameSong(s, n)); }}
+        onDesc={(d, fresh) => { if (fresh) begin('Changed the song’s description'); setSong(s => describeSong(s, d)); }}
+        onCategory={c => changeSong(s => categorizeSong(s, c), 'Changed the song’s category')}
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
       {midi.opened && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} onClose={midi.close}
         onOpen={s => { songActions.onLoad(s); midi.close(); }}
-        onAdd={(add, n) => { changeSong(add); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
+        onAdd={(add, n) => { changeSong(add, `Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”`); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => songActions.onMidi()} onClose={closeWelcome} />}

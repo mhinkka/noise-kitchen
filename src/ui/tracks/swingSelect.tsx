@@ -12,7 +12,7 @@ export function SwingSelect({ song, edits }: { song: Song; edits: SongEdits }) {
   const choose = (key: string) => edits.change(({ swing: _old, ...s }) => {
     const swing = ALL.find(c => keyOf(c.swing) === key)?.swing;
     return swing ? { ...s, swing } : s;
-  });
+  }, key ? `Set the swing to ${ALL.find(c => keyOf(c.swing) === key)?.label ?? key}` : 'Turned the swing off');
   return (
     <label className="tl-snap" title="Swing: plays every second short note a little late, for a shuffling feel. The notes stay where you wrote them, and sequencers that follow the song swing too. Triplets stay as they are.">Swing
       <select value={now} onChange={e => choose(e.target.value)}>

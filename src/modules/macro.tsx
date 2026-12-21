@@ -8,6 +8,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { moduleColor } from '../core/moduleGroups';
+import { changedKnob } from '../core/undoLabels';
 
 /** Model names, short for the panel, in the order of MacroDsp's models. */
 const MODELS = ['VA', 'Shaper', 'FM', 'Grain', 'Harm', 'Table', 'Chord', 'Vowel', 'Swarm', 'Noise', 'Dust', 'String', 'Modal', 'Kick', 'Snare', 'Hat'];
@@ -68,7 +69,7 @@ function ModelPicker() {
         <button key={name} role="radio" aria-checked={i === current}
           className={'model' + (i >= 8 ? ' perc' : '') + (i === current ? ' on' : '')}
           data-tip-title={`${spec.def.name} model ${i + 1}: ${name}`} data-tip={MODEL_DOCS[i]}
-          onClick={() => { a.begin(); a.setParam(mod.id, 'model', i); }}>{name}</button>
+          onClick={() => { a.begin(changedKnob(mod, 'model')); a.setParam(mod.id, 'model', i); }}>{name}</button>
       ))}
     </div>
   );

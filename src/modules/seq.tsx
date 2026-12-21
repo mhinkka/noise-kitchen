@@ -10,6 +10,7 @@ import { TempoK } from '../ui/tempoKnob';
 import { Grow, J, K, Knobs, Outs, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { moduleColor } from '../core/moduleGroups';
+import { changedKnob } from '../core/undoLabels';
 
 const STEPS = 8;
 const STEP_IDS = Array.from({ length: STEPS }, (_, i) => i);
@@ -109,7 +110,7 @@ function SeqPanel() {
             <span className="nn">{noteName(mod.params['p' + i])}</span>
             <button className={'gt' + (on ? ' on' : '')} aria-pressed={on} aria-label={`Gate step ${i + 1}`}
               data-tip={spec.doc.params['g' + i]} data-tip-title={`Step ${i + 1} gate: ${on ? 'on' : 'off'}`}
-              onClick={() => { a.begin(); a.setParam(mod.id, 'g' + i, on ? 0 : 1); }} />
+              onClick={() => { a.begin(changedKnob(mod, 'g' + i)); a.setParam(mod.id, 'g' + i, on ? 0 : 1); }} />
             <span className="sled" ref={el => { leds.current[i] = el; }} />
           </div>
         );

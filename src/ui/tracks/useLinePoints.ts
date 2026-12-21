@@ -43,18 +43,20 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
     ({ beat: view.beatAt(e.clientX), travel: 1 - (e.clientY - area.current!.getBoundingClientRect().top - EDGE) / (HEIGHT - 2 * EDGE) });
   const met = (at: Spot, touch: boolean) => metAt(points, pd, at, { zoom, height: HEIGHT - 2 * EDGE }, touch ? FINGER : REACH, NEAR);
   const show = (next: Edited | null) => draft.preview(next && next.points !== points ? s => put(s, next.points) : null);
-  const change = (next: Line, step = edits.change) => step(s => put(s, next));
+  /** What a change did to this line, for its undo step: "Moved points on the line of Cutoff". */
+  const told = (what: string) => `${what} on the line of ${pd.label}`;
+  const change = (next: Line, label: string, step: SongEdits['change'] = edits.change) => step(s => put(s, next), label);
 
   const remove = (which = picked) => {
     if (!which.length) return;
-    change(removePoints(points, which));
+    change(removePoints(points, which), told(which.length === 1 ? 'Removed a point' : `Removed ${which.length} points`));
     pick([]);
   };
   /** Adds a point where a click was: on the line if it was on it, else at its height. */
   const add = (e: { clientX: number; clientY: number; altKey: boolean }, touch: boolean) => {
     const at = spot(e), beat = snapTo(at.beat, e.altKey ? 0 : grid), hit = met(at, touch);
     const next = addPoint(points, pd, { beat, travel: at.travel }, { before: at.beat < beat, onLine: !!hit && 'piece' in hit });
-    change(next.points);
+    change(next.points, told('Added a point'));
     pick(next.picked);
   };
 
@@ -86,7 +88,7 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
           pick(next.picked);
           onSay(next.points[next.picked[group.length === 1 ? 0 : group.filter(g => g < i).length]]?.[1] ?? null, p);
         },
-        drop: () => { draft.commit(); onSay(null, e); },
+        drop: () => { draft.commit(told(group.length === 1 ? 'Moved a point' : `Moved ${group.length} points`)); onSay(null, e); },
         cancel: () => { draft.preview(null); pick(group); onSay(null, e); },
       });
     } else if (hit && !touch) {
@@ -99,7 +101,7 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
           show(next);
           onSay(next.points[hit.piece[0]][1], p);
         },
-        drop: () => { draft.commit(); onSay(null, e); },
+        drop: () => { draft.commit(told('Moved a piece')); onSay(null, e); },
         cancel: () => { draft.preview(null); onSay(null, e); },
       });
     } else {
@@ -150,7 +152,7 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
     const [beats, up] = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] } as Record<string, [number, number]>)[k] ?? [0, 0];
     if (!(beats || up) || !picked.length) return false;
     const next = movePoints(points, picked, pd, beats * (grid || FREE_STEP), up * Math.max(UP_STEP, pd.step && !pd.exp ? pd.step / (pd.max - pd.min) : 0));
-    change(next.points, e.repeat ? edits.set : edits.change); // holding the key down is one undo step
+    change(next.points, told(picked.length === 1 ? 'Moved a point' : `Moved ${picked.length} points`), e.repeat ? fn => edits.set(fn) : edits.change); // holding the key down is one undo step
     pick(next.picked);
     return true;
   };
@@ -158,6 +160,6 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
   return {
     picked, box, down, over, context, key, remove, change,
     all: () => pick(points.map((_, i) => i)),
-    set: (value: number) => change(setPoints(points, picked, pd, value)),
+    set: (value: number) => change(setPoints(points, picked, pd, value), told(picked.length === 1 ? 'Set a point' : `Set ${picked.length} points`)),
   };
 }

@@ -23,6 +23,7 @@ import type { Recording } from '../useRecording';
 import type { ControllerView } from './controllerView';
 import { slideOf } from './faders';
 import { browserItems, groupFrom, InstrumentBrowser, type BrowserItem } from './instrumentBrowser';
+import { loopToggled } from '../../core/undoLabels';
 
 /** A pause this long between moves starts a new undo step, in ms. */
 const GESTURE = 1000;
@@ -52,8 +53,8 @@ export function ControllerInput(props: ControllerProps) {
   const run = useCallback((a: ControlAction) => {
     const now = performance.now(), { engine, song, track, edits, recording, view, flash, ...l } = latest.current;
     /** Changes the song: one undo step for one movement. */
-    const edit = (what: string, fn: (s: Song) => Song) => {
-      if (gesture.current.what !== what || now - gesture.current.at > GESTURE) edits.begin();
+    const edit = (what: string, fn: (s: Song) => Song, label: string) => {
+      if (gesture.current.what !== what || now - gesture.current.at > GESTURE) edits.begin(label);
       gesture.current = { what, at: now };
       edits.set(fn);
     };
@@ -84,7 +85,7 @@ export function ControllerInput(props: ControllerProps) {
       const slide = slideOf(getSettings().faders, song, track, index);
       if (!slide) return;
       const way = meets(`fader${index}`, value, slide.at, slide.id);
-      if (way === 'moves') edit(slide.id, s => slide.write(s, value));
+      if (way === 'moves') edit(slide.id, s => slide.write(s, value), `Moved the ${slide.name}`);
       flash(way === 'moves' ? `The ${slide.name}: ${slide.text(value)}` : `Move it ${way} until it meets the ${slide.name}.`);
     };
 
@@ -116,11 +117,11 @@ export function ControllerInput(props: ControllerProps) {
       play: () => playOrStop(engine),
       stop: () => { if (transport.playing) transport.stop(); else transport.seek(0); },
       record: () => recording.toggle(),
-      loop: () => edits.change(toggleLoop),
+      loop: () => edits.change(toggleLoop, loopToggled(song)),
       tap: () => {
         const bpm = taps.tap(now);
         if (!bpm) return;
-        edit('tap', s => setTempoAt(s, transport.position(), bpm));
+        edit('tap', s => setTempoAt(s, transport.position(), bpm), `Set the tempo to ${bpm}`);
         flash(`Tempo: ${bpm} bpm`);
       },
     };

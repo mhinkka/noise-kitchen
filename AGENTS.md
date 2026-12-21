@@ -9,7 +9,7 @@ Why some things are the way they are is in [docs/decisions.md](docs/decisions.md
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
 [docs/daw-plan.md](docs/daw-plan.md). The plan for knobs that move along the song is in [docs/automation-plan.md](docs/automation-plan.md):
-all its phases are built: lines are drawn, recorded, follow the mix and SCENES, and DELAY Time moves in slopes (decisions 36 to 40). The plan for a Claude assistant that helps with the app and can change it, hidden unless the user gives an API key, is in [docs/ai-plan.md](docs/ai-plan.md): nothing of it is built yet. The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
+all its phases are built: lines are drawn, recorded, follow the mix and SCENES, and DELAY Time moves in slopes (decisions 36 to 40). The plan for a Claude assistant that helps with the app and can change it, hidden unless the user gives an API key, is in [docs/ai-plan.md](docs/ai-plan.md): its phase 0 is built (the page's Content Security Policy and labelled undo steps, decisions 46 and 47), the assistant itself is not. The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
 [docs/midi-plan.md](docs/midi-plan.md); all its phases are built: `Patch.gm`, the General MIDI program an
 instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), the drum kit KIT (decision 24), an instrument for every program (`presets/gm/`, decision 25), tempo changes and lanes (decisions 26 and 27).
 
@@ -74,7 +74,8 @@ its instrument's (`trackName`).
 
 ## How a change reaches the sound
 
-1. UI code changes the song through the undo history (`ui/useHistory.ts`). The rack shows one track's
+1. UI code changes the song through the undo history (`ui/useHistory.ts`, with the rules in `core/undoStack.ts`). Every step needs a
+   label saying what it did, in the user's words (`core/undoLabels.ts` builds the common ones); Undo and Redo show it (decision 47). The rack shows one track's
    instrument: `ui/useSong.ts` gives it as `root`, with `setRoot` and `changeRoot` that write into the song.
    The history has:
    - `change(fn)` records one undo step and applies one change.
@@ -272,6 +273,10 @@ The user has asked for these; follow them in every change.
 - **Markdown.** Show user text with `Markdown`, or with `MarkdownBox` (a height limit, a scrollbar and
   a button to open it in `MarkdownDialog`), from `ui/markdown.tsx`. Never put user text into the page as
   HTML. See decision 13 in docs/decisions.md.
+
+- **The Content Security Policy** of the built page (`tools/csp.ts`, decision 46) refuses anything it does not name. Something new the page
+  loads (a worker from a file, a picture or font from a site) must be added to `CSP_DIRECTIVES`, or the built app refuses it; the dev server has
+  no policy, so check the build.
 
 ## Checking a change in the browser
 

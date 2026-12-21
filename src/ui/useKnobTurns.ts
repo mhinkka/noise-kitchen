@@ -8,6 +8,7 @@ import { defOf } from '../core/subpatch';
 import type { SubPath } from '../core/subPath';
 import { knobAt } from '../core/trackLines';
 import type { Patch } from '../core/types';
+import { changedKnob } from '../core/undoLabels';
 
 /** A pause this long between the messages of a controller starts a new undo step, in ms. */
 const GESTURE = 1000;
@@ -31,7 +32,7 @@ export interface KnobTurns {
 /** See KnobTurns. rootRef and trackRef: the shown instrument and its track; begin: records an undo step. */
 export function useKnobTurns({ engine, rootRef, trackRef, begin, setRoot }: {
   engine: Engine; rootRef: { readonly current: Patch }; trackRef: { readonly current: Track };
-  begin(): void; setRoot(fn: (p: Patch) => Patch): void;
+  begin(label: string): void; setRoot(fn: (p: Patch) => Patch): void;
 }): KnobTurns {
   const fresh = useRef(true), moved = useRef(0);
   return useMemo(() => {
@@ -50,7 +51,10 @@ export function useKnobTurns({ engine, rootRef, trackRef, begin, setRoot }: {
     const turn: KnobTurns['turn'] = (at, mid, param, v) => {
       const k = find(at, mid, param);
       if (k && engine.knobs.turn(k.id, k.param, k.pd, k.heard, v)) return;
-      if (fresh.current) begin();
+      if (fresh.current) {
+        const m = at.in(rootRef.current)?.modules.find(x => x.id === mid);
+        begin(m ? changedKnob(m, param) : 'Changed a knob');
+      }
       fresh.current = false;
       set(at, mid, param, v);
     };

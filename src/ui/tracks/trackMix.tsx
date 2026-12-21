@@ -20,6 +20,15 @@ export function trackSliderLine(t: Track, param: MixParam, engine: Engine, actio
   };
 }
 
+/** What a click on one of the track's settings does, for its undo step. was: whether it was on before the click; name: the track's, quoted. */
+const SWITCHED: Record<string, (was: boolean, name: string) => string> = {
+  enabled: (was, n) => `Switched ${n} ${was ? 'off' : 'on'}`,
+  mute: (was, n) => `${was ? 'Unmuted' : 'Muted'} ${n}`,
+  solo: (was, n) => (was ? `Took the solo off ${n}` : `Soloed ${n}`),
+  mic: (was, n) => `Made ${n} record ${was ? 'notes' : 'the microphone'}`,
+  follow: (was, n) => (was ? `Let ${n} keep its own tempo` : `Made ${n} follow the song`),
+};
+
 /**
  * A button with a light, for one of a track's settings. kind: its class, as trk-mute; text: its face; label: what it does, before the track's
  * name, for a screen reader. set: the song with it switched, or what else a click does.
@@ -30,7 +39,7 @@ export function TrackToggle({ track, kind, on, text, label, title, set, edits }:
 }) {
   return (
     <button className={`trk-tog trk-${kind}` + (on ? ' on' : '')} aria-pressed={on} aria-label={`${label} ${trackName(track)}`} title={title}
-      disabled={typeof set === 'object' && set.disabled} onClick={() => (typeof set === 'object' ? set.act() : edits.change(set))}><i className="swled" />{text}</button>
+      disabled={typeof set === 'object' && set.disabled} onClick={() => (typeof set === 'object' ? set.act() : edits.change(set, (SWITCHED[kind] ?? ((was, n) => `Changed ${kind} on ${n}`))(on, `“${trackName(track)}”`)))}><i className="swled" />{text}</button>
   );
 }
 

@@ -9,6 +9,7 @@ import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { TempoK } from '../ui/tempoKnob';
 import { moduleColor } from '../core/moduleGroups';
+import { changedModule } from '../core/undoLabels';
 
 const ROWS = 4, STEPS = 16;
 const ROW_IDS = Array.from({ length: ROWS }, (_, r) => r);
@@ -143,12 +144,12 @@ function Grid() {
                   onPointerDown={e => {
                     if (e.button !== 0) return;
                     (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); // let the drag reach other cells
-                    a.begin();
+                    a.begin(changedModule(mod));
                     paint.current = on ? 0 : 1;
                     set(r, s, paint.current);
                   }}
                   onPointerEnter={() => { if (paint.current !== null) set(r, s, paint.current); }}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.begin(); set(r, s, on ? 0 : 1); } }} />
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.begin(changedModule(mod)); set(r, s, on ? 0 : 1); } }} />
               );
             })}
           </div>

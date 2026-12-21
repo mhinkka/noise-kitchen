@@ -10,7 +10,7 @@ import { useLatest } from './hooks';
 interface RootHistory {
   root: Patch;
   setRoot(next: Patch | ((p: Patch) => Patch)): void;
-  changeRoot(fn: (p: Patch) => Patch): void;
+  changeRoot(fn: (p: Patch) => Patch, label: string): void;
 }
 
 /** The level the rack shows, and how to edit and move between levels. */
@@ -24,7 +24,7 @@ export interface SubView {
   /** Changes the shown patch without an undo step: use after begin(). */
   setPatch(next: Patch | ((p: Patch) => Patch)): void;
   /** Records an undo step and changes the shown patch. */
-  change(fn: (p: Patch) => Patch): void;
+  change(fn: (p: Patch) => Patch, label: string): void;
   /** Goes to another level. */
   go(path: SubPath): void;
   /** Inside the sub-patch's jacks seen from the inside, per module (see SubPath.boundary); empty at the rack. */
@@ -39,7 +39,7 @@ export function useSubView({ root, setRoot, changeRoot }: RootHistory): SubView 
   const patch = useMemo(() => here.in(root) ?? root, [root, here]);
   const setPatch = useCallback((next: Patch | ((p: Patch) => Patch)) =>
     setRoot(r => hereRef.current.update(r, typeof next === 'function' ? next : () => next)), [setRoot, hereRef]);
-  const change = useCallback((fn: (p: Patch) => Patch) => changeRoot(r => hereRef.current.update(r, fn)), [changeRoot, hereRef]);
+  const change = useCallback((fn: (p: Patch) => Patch, label: string) => changeRoot(r => hereRef.current.update(r, fn), label), [changeRoot, hereRef]);
   // Panels are redrawn only when their props change, so the boundary map is rebuilt only when the
   // sub-patch's jacks change, not on every knob turn inside it
   const boundaryKey = JSON.stringify([...here.boundary(root)]);

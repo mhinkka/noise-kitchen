@@ -10,6 +10,7 @@ import { Grow, Ins, J, K, Outs, T, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { rackScale } from '../ui/zoom';
 import { moduleColor } from '../core/moduleGroups';
+import { changedKnob } from '../core/undoLabels';
 
 /** Shortest playable window, in seconds. */
 const MIN_WINDOW = 0.005;
@@ -286,7 +287,7 @@ function Waveform() {
         e.currentTarget.setPointerCapture(e.pointerId);
         const f = frac(e), k = nearest(f);
         grab.current = k;
-        a.begin();
+        a.begin(changedKnob(mod, k));
         move(k, f);
       }}
       onPointerMove={e => {

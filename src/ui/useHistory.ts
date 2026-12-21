@@ -1,28 +1,23 @@
 // Undo and redo for a value edited in many small steps (the song), and for deeds outside it that share its Undo.
-import { useCallback, useMemo, useRef, useState } from 'react';
+// The rules are core/undoStack.ts; this hook keeps one with the value, for React.
+import { useCallback, useMemo, useState } from 'react';
+import { UndoStack, type Deed } from '../core/undoStack';
 import { useLatest } from './hooks';
 
-/** Most undo steps kept; the oldest are dropped beyond this. */
-const MAX_STEPS = 200;
+export type { Deed } from '../core/undoStack';
 
-/** Something done outside the value that Undo takes back. undo and redo say whether they could; if not, the step stays to be tried again. */
-export interface Deed { undo(): boolean; redo(): boolean }
-
-/** One step on a stack: the value as it was, or a deed. */
-type Step<T> = { value: T } | { deed: Deed };
-
-/** The history controls returned by useHistory. */
+/** The history controls returned by useHistory. Every step carries a label saying what it did, in the user's words. */
 export interface History<T> {
   /** The current value. */
   value: T;
   /** Changes the value without recording a step: use after begin() for a gesture made of many changes. */
   set(next: T | ((v: T) => T)): void;
-  /** Records the current value as an undo step, before the changes that follow. Clears redo. */
-  begin(): void;
-  /** Records an undo step and applies one change. */
-  change(fn: (v: T) => T): void;
+  /** Records the current value as an undo step, before the changes that follow, which the label tells. Clears redo. */
+  begin(label: string): void;
+  /** Records an undo step and applies one change, which the label tells. */
+  change(fn: (v: T) => T, label: string): void;
   /** Records a deed that was just done. Clears redo. */
-  record(deed: Deed): void;
+  record(deed: Deed, label: string): void;
   /** Forgets the last step recorded by begin() and brings back the redo steps it cleared. */
   discard(): void;
   /** Goes back one step. Returns the value it brought back, or undefined if there was none or the step was a deed. */
@@ -31,6 +26,10 @@ export interface History<T> {
   redo(): T | undefined;
   canUndo: boolean;
   canRedo: boolean;
+  /** What Undo would take back, or undefined if nothing. */
+  undoLabel?: string;
+  /** What Redo would do again. */
+  redoLabel?: string;
 }
 
 /**
@@ -40,50 +39,32 @@ export interface History<T> {
 export function useHistory<T>(initial: T): History<T> {
   const [value, setValue] = useState(initial);
   const valueRef = useLatest(value);
-  const past = useRef<Step<T>[]>([]);
-  const future = useRef<Step<T>[]>([]);
-  const clearedFutureRef = useRef<Step<T>[]>([]); // what the last begin() cleared, for discard()
+  // One stack for the hook's life; its steps change, the object never does
+  const [stack] = useState(() => new UndoStack<T>());
   const [counts, setCounts] = useState({ past: 0, future: 0 });
-  const recount = useCallback(() => setCounts({ past: past.current.length, future: future.current.length }), []);
+  const recount = useCallback(() => setCounts(stack.counts), [stack]);
 
-  const push = useCallback((s: Step<T>) => {
-    past.current.push(s);
-    if (past.current.length > MAX_STEPS) past.current.shift();
-    clearedFutureRef.current = future.current;
-    future.current = [];
+  const begin = useCallback((label: string) => { stack.begin(valueRef.current, label); recount(); }, [stack, valueRef, recount]);
+  const record = useCallback((deed: Deed, label: string) => { stack.record(deed, label); recount(); }, [stack, recount]);
+  const discard = useCallback(() => { stack.discard(); recount(); }, [stack, recount]);
+  const change = useCallback((fn: (v: T) => T, label: string) => { begin(label); setValue(fn); }, [begin]);
+
+  /** Undoes or redoes one step, and shows the value it brought back. */
+  const move = useCallback((way: 'undo' | 'redo') => {
+    const m = stack[way](valueRef.current);
+    if (m?.value !== undefined) setValue(m.value);
     recount();
-  }, [recount]);
-  const begin = useCallback(() => push({ value: valueRef.current }), [push, valueRef]);
-  const record = useCallback((deed: Deed) => push({ deed }), [push]);
+    return m?.value;
+  }, [stack, valueRef, recount]);
+  const undo = useCallback(() => move('undo'), [move]);
+  const redo = useCallback(() => move('redo'), [move]);
 
-  const discard = useCallback(() => {
-    // A deed done since begin() stays, and what it cleared stays cleared
-    let i = past.current.length - 1;
-    while (i >= 0 && 'deed' in past.current[i]) i--;
-    const last = i === past.current.length - 1;
-    if (i >= 0) past.current.splice(i, 1);
-    if (last) future.current = clearedFutureRef.current;
-    clearedFutureRef.current = [];
-    recount();
-  }, [recount]);
-
-  /** Moves one real step from one stack to the other, skipping snapshots identical to the current value. */
-  const step = useCallback((from: Step<T>[], to: Step<T>[], way: keyof Deed) => {
-    const cur = valueRef.current;
-    let next = from.pop();
-    while (next && 'value' in next && next.value === cur) next = from.pop();
-    if (next && 'deed' in next) (next.deed[way]() ? to : from).push(next);
-    else if (next) { to.push({ value: cur }); setValue(next.value); }
-    recount();
-    return next && 'value' in next ? next.value : undefined;
-  }, [valueRef, recount]);
-
-  const undo = useCallback(() => step(past.current, future.current, 'undo'), [step]);
-  const redo = useCallback(() => step(future.current, past.current, 'redo'), [step]);
-  const change = useCallback((fn: (v: T) => T) => { begin(); setValue(fn); }, [begin]);
+  // The labels depend on the value too: a step that changed nothing is skipped
+  const undoLabel = useMemo(() => (counts.past ? stack.undoLabel(value) : undefined), [stack, counts, value]);
+  const redoLabel = useMemo(() => (counts.future ? stack.redoLabel(value) : undefined), [stack, counts, value]);
 
   return useMemo(() => ({
     value, set: setValue, begin, change, record, discard, undo, redo,
-    canUndo: counts.past > 0, canRedo: counts.future > 0,
-  }), [value, begin, change, record, discard, undo, redo, counts]);
+    canUndo: counts.past > 0, canRedo: counts.future > 0, undoLabel, redoLabel,
+  }), [value, begin, change, record, discard, undo, redo, counts, undoLabel, redoLabel]);
 }

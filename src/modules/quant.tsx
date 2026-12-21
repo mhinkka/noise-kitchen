@@ -7,6 +7,7 @@ import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { moduleColor } from '../core/moduleGroups';
+import { changedKnob, changedModule } from '../core/undoLabels';
 
 const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const NOTE_IDS = NOTES.map((_, i) => i);
@@ -92,8 +93,8 @@ function QuantPanel() {
     const n = audio()?.note() ?? -1;
     keys.current.forEach((k, i) => k?.classList.toggle('play', i === n));
   });
-  const toggleNote = (n: number, on: boolean) => { a.begin(); a.setParam(mod.id, 'n' + n, on ? 0 : 1); };
-  const pickScale = (notes: number[]) => { a.begin(); NOTE_IDS.forEach(n => a.setParam(mod.id, 'n' + n, notes.includes(n) ? 1 : 0)); };
+  const toggleNote = (n: number, on: boolean) => { a.begin(changedKnob(mod, 'n' + n)); a.setParam(mod.id, 'n' + n, on ? 0 : 1); };
+  const pickScale = (notes: number[]) => { a.begin(changedModule(mod)); NOTE_IDS.forEach(n => a.setParam(mod.id, 'n' + n, notes.includes(n) ? 1 : 0)); };
   const whites = NOTE_IDS.filter(n => !BLACK.has(n));
   return <>
     <div className="qkb" role="group" aria-label="Notes to quantize to">

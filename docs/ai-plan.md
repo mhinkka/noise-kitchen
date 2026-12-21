@@ -1,6 +1,6 @@
 # Plan: a Claude assistant in the app
 
-Nothing of this is built yet. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
+Phase 0 is built (decisions 46 and 47 in docs/decisions.md); nothing of the assistant itself is built yet. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
 
 ## What the user asked for
 
@@ -169,7 +169,7 @@ what it changed until then stays one undoable step (decision 5), and the convers
   shows the older messages as text, without their tool data. The app never cuts or edits the kept messages itself, since the API checks that
   thinking blocks come back in the conversation that made them. Tool results are kept short to begin with (*The tools*: long parts are
   summarised).
-- A conversation read back refers to the song as it was. The note at the start of each new message says what changed (song, track, view), so
+- A conversation read back refers to the song as it was. The description of the UI sent with each new message (decision 11) says how things are now, so
   Claude reads the state again rather than trusting old tool results.
 
 ### 10. A Content Security Policy
@@ -200,7 +200,38 @@ What the app needs today, found in the code:
   console shows any refusal.
 - It is useful without the assistant, so it is built in **phase 0**, with the labels on undo steps.
 
-### 11. Everything goes through the gates the app already has
+### 11. Claude knows the state of the UI
+
+**Decided by the user:** the assistant understands what the user sees and is doing, so that "this knob", "the selected clips", "make it
+louder" or "why is nothing playing?" mean what the user means.
+
+- **One description of the UI.** `core/ai/uiState.ts` defines `UiState`, a plain object of everything the user can see or has chosen, and
+  `describeUi(state)`, which writes it as short text in the app's own words. `appControl.ts` (the Facade of *The tools*) builds it from the
+  app with `snapshot()`. What it holds:
+  - the song (name, saved or changed since), the tempo and position, playing, recording or stopped, the loop, armed tracks;
+  - the view: tracks, mixer or the rack, the divider, zoom and the part of the song in sight;
+  - the track on show and its instrument; the sub-patch opened, if any (its path, as *Pad › Filter section*);
+  - what is selected: tracks, clips, notes in the piano roll, modules in the rack, lines;
+  - **what the user touched last**: the knob turned, the module or cable clicked, the clip or note edited, with when. This is how "this"
+    and "it" are understood, and the system prompt says to ask when it is unclear;
+  - what is open: a dialog (and its tab), a menu, the piano roll, a palette;
+  - the settings that change what is seen or heard (snap, auto-scroll, the Knobs recording button), the MIDI devices connected, whether the
+    sound is running (audio starts only after a click);
+  - messages the app showed lately (a flash or an error), which often explain a question such as "why did that not work?".
+- **Sent with every message, unasked.** The description, about one to two thousand tokens, goes at the start of each user message, after the
+  cache breakpoint, so that it costs little and never ends the cache. Claude does not have to ask for it, and it is always fresh.
+- **Fresh after its own changes.** Each tool that changes the UI or the song returns the new state in its result, in the same words, so that
+  Claude sees what its change did rather than assuming it.
+- **More on request.** `read_app` gives the parts the short description leaves out: every module's knob values on screen, the whole list of
+  selected notes, the contents of an open dialog.
+- **Nothing private.** The description holds no key, no file paths of the user's computer, and no names of devices beyond what the app
+  shows. Text from songs and files in it is marked as data (decision 4).
+- **No screenshots.** The app is drawn by the page itself, and taking a picture of it would need a library from outside; the description
+  says more than a picture would, at a fraction of the tokens. Kept as a possible later addition.
+- A test builds `UiState` for a set of app states and checks `describeUi`; another checks that `snapshot()` changes when each kind of UI
+  state changes, so a new view or dialog is not forgotten.
+
+### 12. Everything goes through the gates the app already has
 
 The assistant changes the app only through pure operations in `core/` that end in `sanitize` and `sanitizeSong`. Nothing it writes reaches the
 engine or storage without passing them, so a wrong or hostile tool input cannot break a song or crash the app; it is reported back as an error
@@ -217,7 +248,7 @@ Few tools, each taking a list of operations, so that one call can do a whole cha
 
 | Tool | What it does |
 |---|---|
-| `read_app` | What is on screen and the state of the UI: view, mixer, track on show, open dialog, piano roll, selection, playing or not, position. |
+| `read_app` | The UI in more detail than the description sent with each message (decision 11): knob values on screen, all selected notes, the contents of an open dialog. |
 | `read_song` | The song: tracks with their instruments' names, mix, sends, clips (notes on request), tempo map, lines. Long parts are summarised; asking for one track or clip gives the whole. |
 | `read_instrument` | A track's instrument as modules, knobs and cables, sub-patches opened on request. |
 | `read_docs` | A module's documentation (its `about` and the help of each knob and jack), or a section of the README. |
@@ -242,8 +273,8 @@ so a new view or dialog is added there once.
   guide), and a short list of the 56 modules with one line each. The full docs of a module come through `read_docs`, as most questions need
   few. The README and the list are put in at build time (Vite can import a file as text), about 20 to 30 thousand tokens.
 - **The tools**, in a fixed order, also cached: tools, then system, then the conversation, with the cache breakpoint after the system prompt.
-- **The state** is not in the system prompt, which would end the cache at every change. Claude reads it with `read_app` and `read_song`, and
-  a short note of what changed since its last turn (song name, track on show, view) goes at the start of the user's message.
+- **The state** is not in the system prompt, which would end the cache at every change. The description of the UI (decision 11) goes at the
+  start of each user message instead, and Claude reads more with `read_app` and `read_song`.
 - Cached reads of the system prompt cost a tenth of the input price, so a conversation costs little beyond what is asked and answered. The
   panel shows the tokens and the estimated cost of each answer and of the conversation, from `usage`.
 
@@ -264,7 +295,7 @@ the browser (decision 9).
 1. **The key and the hidden switch.** Settings' *Claude assistant* section with the key, the model and the effort (decision 8), `aiKey.ts` holding the key in memory for the session only, the
    free check, *Forget the key*. Tests: nothing shows and nothing is fetched without a key; the key is never in `localStorage`, IndexedDB,
    songs, files or links, and a reload forgets it.
-2. **A chat that only explains.** The panel, the loop, the conversation kept, compacted and cleared (decision 9), the system prompt with the README and the module list, `read_app`, `read_song`,
+2. **A chat that only explains.** The panel, the loop, `UiState` with `describeUi` and `snapshot()` sent with each message (decision 11), the conversation kept, compacted and cleared (decision 9), the system prompt with the README and the module list, `read_app`, `read_song`,
    `read_instrument`, `read_docs`, `list_saved`. Streaming, Stop, cost, refusals and errors (no network, a wrong key, no credit, the spend limit, rate limits) said plainly (decision 7).
 3. **The UI.** `appControl.ts` and `set_ui`, `transport` without recording. Claude can now show how: open the piano roll, show a module, switch
    to the mixer.

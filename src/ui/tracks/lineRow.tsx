@@ -72,15 +72,15 @@ export function LineRow({ trackId, line, own, song, beats, zoom, grid, transport
   const copy = () => { lineClipboard.write(toHeights(points, pd)); flash(`Copied the line of ${name}. Paste puts it on the line of another knob.`); };
   const paste = () => {
     const copied = lineClipboard.read();
-    if (copied) on.change(fromHeights(copied, pd)); else flash('Nothing to paste yet: copy a line first.');
+    if (copied) on.change(fromHeights(copied, pd), `Pasted the line of ${name}`); else flash('Nothing to paste yet: copy a line first.');
   };
   const pickAct = (act: string) => {
     if (act === 'points') on.remove();
     else if (act === 'all') on.all();
     else if (act === 'copy') copy();
     else if (act === 'paste') paste();
-    else if (act === 'clear') on.change([[0, own]]);
-    else if (act === 'remove') { on.change([]); flash(`Removed the line of ${name}. The knob keeps its own value. Undo brings the line back.`); }
+    else if (act === 'clear') on.change([[0, own]], `Cleared the line of ${name}`);
+    else if (act === 'remove') { on.change([], `Removed the line of ${name}`); flash(`Removed the line of ${name}. The knob keeps its own value. Undo brings the line back.`); }
     else if (act === 'foldall') onFold(true, true);
     else if (act === 'openall') onFold(false, true);
   };
