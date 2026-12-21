@@ -32,7 +32,9 @@ Noise Kitchen is also a small music studio (a DAW, or digital audio workstation)
 - **Colour-coded families:** modules that do similar jobs share a colour (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family. Instruments have the colour of their category, in the menus, in *Add track* and as a bar before their names on the tracks; a track keeps a colour of its own.
 - **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone.
 - **Polyphonic cables:** one thick cable carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
-- **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen.
+- **MIDI learn:** map a knob or slider on a hardware MIDI controller to any knob on screen. It takes over once it has reached the position of the knob, so the sound does not jump.
+- **Keys and pads at once:** the pads of a MIDI controller play the track with the drum kit while its keys play the track you see. The sustain pedal and the pitch and modulation wheels work on every track. *Settings* lists the MIDI devices, lets you choose which ones to play from, and shows what they send.
+- **Arturia MiniLab 3:** plug it in and it works. Its eight knobs move the knobs that matter most in the instrument you see, named in a bar over the rack, and you can choose others: right-click a knob on screen. The faders set the volume of the tracks. The main knob goes through the tracks; click it for a list of instruments, turn, and click to load one. In its DAW mode the pads also play, stop, record, loop and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it.
 - **Module presets:** save a module's settings under a name from its menu (*Presets…*), and load them into any module of the same type, in any rack. A SAMPLER preset keeps its sample, and a SCRIPT preset its code and name. Presets are kept in this browser.
 - **Exact values:** type a value into any knob (440, 1.2 kHz, 250 ms), and Initialize or Randomize a module's knobs from its menu.
 - **Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings.
@@ -91,6 +93,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Clock division:** DIV's divisions, multiplications, tempo changes, resets and gate lengths.
 - **Output delay watch:** when a growing delay to the speakers counts as lag, and that steady or briefly spiking delays do not.
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
+- **MIDI input:** ports coming, going and switched off, known devices and their controls, which track the pads play, controls that wait for their knob, what a controller's knobs and faders move, MIDI clock, and the pedal and wheels.
 - **Module catalogue:** every module's ports and knob ranges, families, colours and search.
 - **Presets:** each one loads unchanged, survives a share link, and has every module cabled into AUDIO, inside sub-patches too.
 
@@ -125,6 +128,8 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Reset a knob | Double-click | – |
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
+| Choose what a MiniLab 3 knob moves | Right-click the knob on screen, then pick *Knob 1* to *8* | Hold the knob on screen, then pick *Knob 1* to *8* |
+| Choose MIDI devices, or see what one sends | Settings (cog) → *MIDI devices* | Settings (cog) → *MIDI devices* |
 | Initialize or randomize a module | Module menu | Module menu |
 | Bypass modules | Ctrl+E for the selection, or the module menu | Module menu |
 | Make a sub-patch | Ctrl+G for the selection, or the module menu | Module menu |

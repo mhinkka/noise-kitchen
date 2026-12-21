@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Engine } from '../audio/Engine';
 import { TrackPlayer } from '../audio/trackPlayer';
+import { CC, isAllNotesOff, isNoteOff, isNoteOn, midiKind, MIDI } from '../core/midiMessage';
 import { clamp } from '../core/params';
 import { useComputerKeys } from './computerKeys';
 import { panelHears } from './liveNotes';
@@ -15,15 +16,20 @@ const BASE = 60, KEY_VEL = 0.8;
 export function ArmedInput({ engine, trackId }: { engine: Engine; trackId: string }) {
   const [player] = useState(() => new TrackPlayer(engine, 'live'));
   const [octave, setOctave] = useState(0);
-  useEffect(() => () => player.allOff(), [player, trackId]);
+  useEffect(() => () => player.rest(), [player, trackId]);
 
   useComputerKeys(BASE + octave * 12, n => { if (!panelHears('keys')) player.on(trackId, n, KEY_VEL); }, n => player.off(n),
     d => { if (!panelHears('keys')) setOctave(o => clamp(o + d, -3, 3)); });
   useMidiInput(d => {
-    const cmd = d[0] & 0xf0;
-    if (cmd === 0x90 && d[2] > 0) { if (!panelHears('midi')) player.on(trackId, d[1], d[2] / 127); }
-    else if (cmd === 0x80 || cmd === 0x90) player.off(d[1]);
-    else if (cmd === 0xb0 && (d[1] === 123 || d[1] === 120)) player.allOff();
+    const pedal = midiKind(d) === MIDI.control && d[1] === CC.sustain;
+    // What was started here also ends here, even if a panel has taken over
+    if (isNoteOff(d)) player.off(d[1]);
+    else if (pedal && d[2] < 64) player.sustain(trackId, false);
+    else if (isAllNotesOff(d)) { player.allOff(); player.sustain(trackId, false); }
+    else if (panelHears('midi')) return;
+    else if (isNoteOn(d)) player.on(trackId, d[1], d[2] / 127);
+    else if (pedal) player.sustain(trackId, true);
+    else player.wheels(trackId, d);
   });
   return null;
 }

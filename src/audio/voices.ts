@@ -30,7 +30,7 @@ export class VoiceAllocator implements NoteReceiver {
   private voices: Voice[] = [];
   /** Notes held by each source, oldest first. */
   private held: Held[] = [];
-  private sustain = false;
+  private pedal = false;
   private clock = 0;
 
   constructor(private readonly out: VoiceOutputs, count = 1) { this.setCount(count, 0); }
@@ -68,21 +68,21 @@ export class VoiceAllocator implements NoteReceiver {
     const rest = this.held.filter(h => h.note !== note || h.source !== source);
     if (rest.length === this.held.length) return;
     this.held = rest;
-    if (this.sustain && source === 'live') return; // the pedal is under the player's foot, not the track's
+    if (this.pedal && source === 'live') return; // the pedal is under the player's foot, not the track's
     this.release(note, t);
   }
 
   /** The sustain pedal: while down, released keys keep sounding. */
   setSustain(down: boolean, t: number) {
-    if (down === this.sustain) return;
-    this.sustain = down;
+    if (down === this.pedal) return;
+    this.pedal = down;
     if (!down) this.releaseLoose(t);
   }
 
   /** Releases every note of one source at once (MIDI All Notes Off, a lost keyboard focus, or a song that stops). */
   allOff(t: number, source: NoteSource) {
     this.held = this.held.filter(h => h.source !== source);
-    if (source === 'live') this.sustain = false;
+    if (source === 'live') this.pedal = false;
     this.releaseLoose(t);
   }
 

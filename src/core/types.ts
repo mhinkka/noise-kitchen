@@ -82,6 +82,8 @@ export interface ModuleState {
   id: string; type: ModType; params: Record<string, number>; sample?: string;
   /** Knobs played from a hardware MIDI controller: parameter id → controller number and channel (1–16). */
   midi?: Record<string, MidiMap>;
+  /** Knobs the user gave to a knob of a controller the app knows: parameter id → its number, from 1 (see core/controllerKnobs.ts). */
+  ctl?: Record<string, number>;
   /** Taken out of the sound: an effect passes its input straight through, anything else is silent (see core/bypass.ts). */
   bypass?: boolean;
   /** For a sub-patch (type 'sub'): the modules inside it and the knobs and jacks it shows (see core/subpatch.ts). */

@@ -403,3 +403,35 @@ and holds the renderer back until the answer has come.
 - Make the worklet wait in one go for its answer: messages reach it only between blocks, so it would wait for ever.
 - Read the time from the context in such a render: the page sees it late. `paced` puts the time of the tick in its place.
 - Hide what went wrong with an export: the dialog tells a failed render from a failed download.
+
+## 29. MIDI devices are classes, and one place hears them all
+
+**Decision.** `MidiPorts` (`ui/midiPorts.ts`) is the only code that talks to Web MIDI. It hands each message on together with a `MidiDevice`
+(`core/midiDevices/`), which answers what the app needs to know about the device. A model the app knows is a subclass in a file of its own.
+Pads are taken out of the stream before the panels hear them (`claim`), and play the track with a KIT (`core/padRoute.ts`).
+
+**Why.** Controllers differ in their ports, channels and controls. With checks for a model spread over the app, each new one would touch
+everything. The MiniLab 3 also has ports that talk to other programs, whose codes would sound as stray notes.
+
+**Consequences.**
+- A device that is unplugged, or a port that is switched off, sends no releases: `MidiPorts` sends them in its place.
+- The browser is asked for access only when something needs MIDI. Pads alone do not ask, but use access that is allowed already.
+- A mapped knob waits until its control has met it (`core/softTakeover.ts`). For 300 ms after a move it follows without looking, as the knob on
+  screen is a few messages behind a control turned fast.
+
+**Don't.** Ask for the name of a device outside `core/midiDevices/`. Add a method to `MidiDevice` instead.
+
+## 30. A known controller works without setup, and MIDI learn goes before it
+
+**Decision.** A device says what its controls ask for (`MidiDevice.action`), and `ui/controller/` does it. The eight knobs move what
+`core/controllerKnobs.ts` suggests for the instrument, unless the user gave a knob another place (`ModuleState.ctl`, kept with the module as `midi` is).
+A control mapped with MIDI learn in the instrument on show does only that.
+
+**Why.** Learning eight knobs for each of 200 instruments is work nobody does. A choice kept with the module follows it through copies of the
+instrument, sub-patches and share links, and goes when the module does.
+
+**Consequences.**
+- One control moves many targets, so `SoftTakeover` remembers which it moved: it has to meet each anew after another track is shown.
+- MIDI clock ticks while the song is stopped too, as an arpeggiator stands still without it. It then goes out only 40 ms ahead, so that no tick
+  comes after the Start of a song just played.
+- Track and instrument stay as they are while recording: a touch on the main knob would end it.

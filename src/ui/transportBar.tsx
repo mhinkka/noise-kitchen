@@ -6,7 +6,7 @@ import { barBeat } from '../core/songTime';
 import { setTempoAt } from '../core/tempo';
 import { useRaf } from './hooks';
 import { LoopIcon } from './loopIcon';
-import { setSettings } from './settings';
+import { playOrStop } from './playSong';
 import type { Recording } from './useRecording';
 
 /** What the bar needs to change the song (see History). */
@@ -30,14 +30,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
   const playing = usePlaying(engine);
   const place = useRef<HTMLSpanElement>(null);
 
-  const toggle = useCallback(() => {
-    if (transport.playing) { transport.stop(); return; }
-    // Play also ends a pause, as nothing would be heard otherwise
-    engine.setOn(true);
-    setSettings({ paused: false });
-    if (transport.atEnd) transport.seek(0);
-    transport.play();
-  }, [engine, transport]);
+  const toggle = useCallback(() => playOrStop(engine), [engine]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

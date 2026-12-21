@@ -63,6 +63,12 @@ import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { ArmedInput } from './ui/armedInput';
+import { PadInput } from './ui/padInput';
+import { ControllerInput } from './ui/controller/controllerInput';
+import { ControllerView } from './ui/controller/controllerView';
+import { KnobBar } from './ui/controller/knobBar';
+import { useMidiClock } from './ui/useMidiClock';
+import { chooseKnob } from './core/controllerKnobs';
 import { MasterVolume } from './ui/masterVolume';
 import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
@@ -107,6 +113,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const closeModMenu = useCallback(() => setModMenu(null), []);
   /** The knob waiting to learn a MIDI controller. */
   const [learn, setLearn] = useState<Learn | null>(null);
+  /** What the knobs of a known MIDI controller are doing. */
+  const [controllerView] = useState(() => new ControllerView());
+  useMidiClock(engine);
   /** When a MIDI controller last moved a knob, to make one undo step per gesture. */
   const midiMoved = useRef(0);
   const learnRef = useLatest(learn);
@@ -724,6 +733,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       setLearn({ m: mid, p, at: hereRef.current });
       flash('Move a knob or slider on your MIDI controller to play this knob. Esc cancels.');
     },
+    controllerKnob: (mid, p, n) => {
+      changeRoot(r => chooseKnob(r, hereRef.current, mid, p, n));
+      flash(n ? `Knob ${n} of the controller moves this one now.` : 'The app chooses again what that knob of the controller moves.');
+    },
     midiUnmap: (mid, p) => change(q => removeMidi(q, mid, p)),
     modMenu: (x, y, mid) => {
       window.clearTimeout(modPress.current?.timer);
@@ -733,7 +746,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged]);
+  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -1082,6 +1095,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
             <RackBar zoom={zoom} zoomTo={zoomTo}>
               <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
             </RackBar>
+            <KnobBar root={root} view={controllerView} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
             {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
@@ -1108,10 +1122,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           )} />
         {/* With the piano roll open, its track is played from the keyboards too */}
         {(recording.armed || roll) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
+        <PadInput engine={engine} song={song} shown={track.id} />
+        <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
+          show={trackActions.onShow} load={load} onKnob={midiMove} flash={flash} />
         {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
-      {(learn || hasMidiMaps(root)) && <MidiMapper patchRef={rootRef} learn={learn} onLearned={learned} onMove={midiMove} />}
+      {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} onMove={midiMove}
+        onWait={(knob, way) => flash(`Turn it ${way} until it meets ${knob}: then it moves the knob.`)} />}
       {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}
         onColor={col => change(p => recolorCable(p, cableMenu.id, col))} onRemove={() => removeCable(cableMenu.id)} />}
       {menuMod && (

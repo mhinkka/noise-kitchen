@@ -59,7 +59,7 @@ export function readClip(): Clip | null {
 export function pasteClip(p: Patch, clip: Clip, after: string | null, withCables: boolean): { patch: Patch; ids: string[] } {
   const map = new Map(clip.modules.map(m => [m.id, uid(m.type)]));
   // Copies are not played by the originals' MIDI controls; a copied SCENES module plays the copies made with it
-  const modules = clip.modules.map(m => withRenamedScenes({ ...m, id: map.get(m.id)!, params: { ...m.params }, midi: undefined }, map));
+  const modules = clip.modules.map(m => withRenamedScenes({ ...m, id: map.get(m.id)!, params: { ...m.params }, midi: undefined, ctl: undefined }, map));
   const present = new Set(p.modules.map(m => m.id));
   const cables: Cable[] = clip.cables.map(c => ({ ...c, id: uid('c'), from: { ...c.from, m: map.get(c.from.m)! }, to: { ...c.to, m: map.get(c.to.m)! } }));
   if (withCables) {

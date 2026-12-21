@@ -39,7 +39,7 @@ export function writeLibraryFile(lib: SubLibrary): string {
   return JSON.stringify({
     format: LIBRARY_FORMAT, version: LIBRARY_VERSION,
     name: lib.name, description: lib.description,
-    subs: lib.subs.map(s => ({ name: s.name, module: { ...s.module, bypass: undefined, midi: undefined } })),
+    subs: lib.subs.map(s => ({ name: s.name, module: { ...s.module, bypass: undefined, midi: undefined, ctl: undefined } })),
     ...(lib.samples ? { samples: lib.samples } : {}),
   }, null, 1);
 }

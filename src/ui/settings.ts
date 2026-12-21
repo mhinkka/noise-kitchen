@@ -61,6 +61,18 @@ export interface Settings {
   recordSnap: Snap;
   /** Whether a recording is counted in for a bar and clicked along with. */
   metronome: boolean;
+  /** Which MIDI ports are listened to, by name; one that is not here is up to its device (see core/midiDevices). */
+  midiIn: Record<string, boolean>;
+  /** Which MIDI ports the song's tempo is sent to, likewise. */
+  midiOut: Record<string, boolean>;
+  /** What the faders of a known controller move: the volumes of four tracks, or the volume and pan of the track shown, and the master volume. */
+  faders: 'tracks' | 'shown';
+  /** Whether a bar over the rack says what the knobs of a known controller move. */
+  controllerBar: boolean;
+  /** Whether the pads of a MIDI controller play the track with the drum kit. */
+  padDrums: boolean;
+  /** Whether a control moves a knob mapped to it only once it has met it. */
+  midiPickup: boolean;
 }
 
 export const UI_RATES: { id: UiRate; label: string }[] = [
@@ -92,7 +104,7 @@ const KEY = 'modsynth.settings.v1';
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -110,8 +122,11 @@ function load(): Settings {
     if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
     if (!LANE_KINDS.some(k => k === s.rollLane)) s.rollLane = 'off';
+    for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
+    if (s.faders !== 'shown') s.faders = 'tracks';
+    s.controllerBar = !!s.controllerBar;
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
+    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }

@@ -1,0 +1,154 @@
+// The MIDI ports of the browser, in one place: asks for access once, knows which are listened to, hands every message to
+// those who play from it (Observer), and sends the song's tempo to those that want it. ui/midi.ts has the app's one instance and the React hooks.
+import { deviceFor, type MidiDevice } from '../core/midiDevices';
+import { CC, isChannelMessage, isNoteOff, isNoteOn, MIDI, midiKind } from '../core/midiMessage';
+
+/** Whether MIDI can be used: not in this browser, not asked for yet, being asked, refused, or open. */
+export type MidiState = 'none' | 'idle' | 'asking' | 'refused' | 'open';
+/** A connected port. on: whether it is listened to, or for one that takes messages, whether the tempo is sent to it. */
+export interface MidiPort { id: string; device: MidiDevice; on: boolean }
+/** What there is now. ports: what can be played from; outs: what the tempo can be sent to. */
+export interface MidiStatus { state: MidiState; ports: readonly MidiPort[]; outs: readonly MidiPort[] }
+
+/** Whether two lists of ports are the same. */
+const same = (a: readonly MidiPort[], b: readonly MidiPort[]) =>
+  a.length === b.length && a.every((p, i) => p.id === b[i].id && p.on === b[i].on && p.device === b[i].device);
+
+/** Plays a message. */
+export type MidiListener = (data: Uint8Array, device: MidiDevice) => void;
+
+/** What the ports need from the browser and the settings. */
+export interface MidiSource {
+  /** Asks for access; undefined where there is no Web MIDI. */
+  request?: () => Promise<MIDIAccess>;
+  /** Whether access has been allowed before, so that asking again shows no question. */
+  allowed(): Promise<boolean>;
+  /** The user's choices of ports, by name, for playing from them and for sending to them. A port not there is up to its device. */
+  choices(): { ins: Record<string, boolean>; outs: Record<string, boolean> };
+  /** Calls cb whenever they may have changed. */
+  onChoices(cb: () => void): void;
+}
+
+/** A port with its handler, and the keys and pedals held on it, so that they can be let go of when it goes. */
+interface Bound { device: MidiDevice; input: MIDIInput; on: boolean; held: Map<string, Uint8Array>; hear(e: Event): void }
+
+export class MidiPorts {
+  private current: MidiStatus;
+  private access?: MIDIAccess;
+  private readonly bound = new Map<MIDIInput, Bound>();
+  private readonly watchers = new Set<() => void>();
+  private readonly listeners = new Set<MidiListener>();
+  private readonly claims = new Set<(data: Uint8Array, device: MidiDevice) => boolean>();
+  private readonly monitors = new Set<(data: Uint8Array, port: MidiPort) => void>();
+
+  constructor(private readonly source: MidiSource) { this.current = { state: source.request ? 'idle' : 'none', ports: [], outs: [] }; }
+
+  /** The state and the ports: the same object until they change. */
+  readonly status = () => this.current;
+  /** Calls cb when the state or the ports change. Returns a function that stops it. */
+  readonly subscribe = (cb: () => void) => this.add(this.watchers, cb);
+
+  /** Hears every message of the ports that are on, and asks for access if need be. Returns a function that stops it. */
+  listen(cb: MidiListener) {
+    void this.open();
+    return this.add(this.listeners, cb);
+  }
+  /** Sees every message before the listeners, who do not get those it returns true for. It does not ask for access. */
+  claim(cb: (data: Uint8Array, device: MidiDevice) => boolean) {
+    void this.openIfAllowed();
+    return this.add(this.claims, cb);
+  }
+  /** Sees every message of every port, for showing them. */
+  monitor(cb: (data: Uint8Array, port: MidiPort) => void) { return this.add(this.monitors, cb); }
+
+  /** Asks for access, unless there is an answer already. again: also after a refusal. */
+  async open(again = false) {
+    if (!this.source.request || !(this.current.state === 'idle' || (again && this.current.state === 'refused'))) return;
+    this.set({ state: 'asking' });
+    try {
+      this.access = await this.source.request();
+      this.access.addEventListener('statechange', this.refresh);
+      this.source.onChoices(this.refresh);
+      this.set({ state: 'open' });
+      this.refresh();
+    } catch { this.set({ state: 'refused' }); }
+  }
+  /** Opens the inputs if that shows no question. */
+  async openIfAllowed() { if (this.current.state === 'idle' && await this.source.allowed()) await this.open(); }
+
+  /** Looks again at which ports there are and which are on: after a device came or went, or a setting changed. */
+  readonly refresh = () => {
+    if (!this.access) return;
+    const { ins, outs: chosen } = this.source.choices(), ports: MidiPort[] = [], here = new Set<MIDIInput>();
+    this.access.inputs.forEach(input => {
+      if (input.state === 'disconnected') return;
+      here.add(input);
+      const b = this.bound.get(input) ?? this.bind(input);
+      const on = ins[b.device.port] ?? b.device.listens;
+      if (b.on && !on) this.letGo(b);
+      b.on = on;
+      ports.push({ id: input.id, device: b.device, on });
+    });
+    for (const [input, b] of this.bound) {
+      if (here.has(input)) continue;
+      this.letGo(b);
+      input.removeEventListener('midimessage', b.hear);
+      this.bound.delete(input);
+    }
+    const outs: MidiPort[] = [];
+    this.access.outputs.forEach(o => {
+      if (o.state === 'disconnected') return;
+      const device = this.current.outs.find(p => p.id === o.id)?.device ?? deviceFor(o.name || 'MIDI output');
+      outs.push({ id: o.id, device, on: chosen[device.port] ?? device.followsClock });
+    });
+    if (!same(ports, this.current.ports) || !same(outs, this.current.outs)) this.set({ ports, outs });
+  };
+
+  /** Sends a message to every port that is on for it, at a time in ms on the page's clock. */
+  readonly send = (message: number[], at: number) => {
+    for (const { id, on } of this.current.outs) if (on) this.access?.outputs.get(id)?.send(message, at);
+  };
+
+  private bind(input: MIDIInput): Bound {
+    const device = deviceFor(input.name || 'MIDI input');
+    const b: Bound = { device, input, on: false, held: new Map(), hear: e => { const d = (e as MIDIMessageEvent).data; if (d && isChannelMessage(d)) this.hear(b, d); } };
+    this.bound.set(input, b);
+    input.addEventListener('midimessage', b.hear);
+    // Not every browser opens a port because someone listens to it
+    void input.open?.().catch(() => { /* another program holds it */ });
+    return b;
+  }
+
+  private hear(b: Bound, d: Uint8Array) {
+    this.monitors.forEach(cb => cb(d, { id: b.input.id, device: b.device, on: b.on }));
+    if (!b.on) return;
+    const pedal = midiKind(d) === MIDI.control && d[1] === CC.sustain;
+    if (isNoteOn(d)) b.held.set(`${d[0] & 15}:${d[1]}`, Uint8Array.of(MIDI.noteOff | (d[0] & 15), d[1], 0));
+    else if (isNoteOff(d)) b.held.delete(`${d[0] & 15}:${d[1]}`);
+    else if (pedal && d[2] >= 64) b.held.set(`pedal${d[0]}`, Uint8Array.of(d[0], CC.sustain, 0));
+    else if (pedal) b.held.delete(`pedal${d[0]}`);
+    this.deliver(d, b.device);
+  }
+
+  /** Hands a message on to those who play from it. */
+  private deliver(d: Uint8Array, device: MidiDevice) {
+    for (const claim of this.claims) if (claim(d, device)) return;
+    this.listeners.forEach(cb => cb(d, device));
+  }
+
+  /** Releases what is held on a port that will send no releases itself. */
+  private letGo(b: Bound) {
+    const held = [...b.held.values()];
+    b.held.clear();
+    for (const d of held) this.deliver(d, b.device);
+  }
+
+  private set(change: Partial<MidiStatus>) {
+    this.current = { ...this.current, ...change };
+    this.watchers.forEach(cb => cb());
+  }
+  private add<T>(to: Set<T>, cb: T) {
+    to.add(cb);
+    return () => { to.delete(cb); };
+  }
+}

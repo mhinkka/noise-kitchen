@@ -4,37 +4,10 @@ import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AudioDetails } from './audioDetails';
 import { CablePaletteEditor } from './paletteEditor';
+import { Choice, Toggle } from './settingRows';
+import { MidiSettings } from './midiSettings';
 import { ResizeGrip } from './dialogResize';
 import { CABLE_SAGS, setSettings, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
-
-/** One choice among a few, as a row of options. */
-function Choice<T extends string | number>({ label, help, value, options, onChange }: {
-  label: string; help: string; value: T; options: { id: T; label: string }[]; onChange(v: T): void;
-}) {
-  return (
-    <fieldset className="set-row">
-      <legend>{label}</legend>
-      <p className="empty">{help}</p>
-      <div className="set-opts">
-        {options.map(o => (
-          <label key={String(o.id)} className={o.id === value ? 'on' : undefined}>
-            <input type="radio" name={label} checked={o.id === value} onChange={() => onChange(o.id)} />{o.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** A setting that is on or off. */
-function Toggle({ label, help, value, onChange }: { label: string; help: string; value: boolean; onChange(v: boolean): void }) {
-  return (
-    <label className="set-row set-check">
-      <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} />
-      <span><b>{label}</b><span className="empty">{help}</span></span>
-    </label>
-  );
-}
 
 /**
  * Buttons for sound that is late or still playing after it was stopped: start the audio afresh, or,
@@ -91,6 +64,7 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
             help="Some tablets let the sound fall behind the keys. When the delay has clearly grown, a message says so; if it stays behind, press Restart audio now below. On an iPad or iPhone it is also started afresh at your first tap after the app opens, or after you lock it or switch apps." />
           {delay && <RestartAudio delay={delay} />}
           {delay && <AudioDetails delay={delay} />}
+          <MidiSettings />
           <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
             help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />
           <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}

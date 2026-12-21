@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clamp, fromNorm, parseValue, toNorm } from '../core/params';
 import type { MidiMap, ParamDef, PortKind } from '../core/types';
-import { midiSupported } from './midi';
+import { midiSupported, useControllerDevice } from './midi';
 import { usePanel } from './context';
 import { useLatest, useRaf } from './hooks';
 
@@ -173,7 +173,7 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
   return <>
     <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p}
       tip={tip} tipTitle={title} onBegin={a.begin} onChange={v => a.setParam(mod.id, p, v)} onEdit={setEditAt} />
-    {editAt && <KnobEditor at={editAt} pd={pd} value={value} title={title} midi={midi} onClose={() => setEditAt(null)}
+    {editAt && <KnobEditor at={editAt} pd={pd} value={value} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
       onSet={v => { a.begin(); a.setParam(mod.id, p, v); }}
       onLearn={() => a.midiLearn(mod.id, p)} onUnmap={() => a.midiUnmap(mod.id, p)} />}
   </>;
@@ -183,13 +183,16 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
  * The box for typing a knob's value, opened under the knob at screen rectangle `at`. It also resets the
  * knob and maps it to a MIDI controller. Enter applies, Esc or a press outside closes it.
  */
-function KnobEditor({ at, pd, value, title, midi, onSet, onLearn, onUnmap, onClose }: {
+function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, onUnmap, onClose }: {
   at: DOMRect; pd: ParamDef; value: number; title: string; midi?: MidiMap;
+  /** The knob of a known controller the user gave it, from 1, or 0 for none. */
+  knob: number; onKnob(n: number): void;
   onSet(v: number): void; onLearn(): void; onUnmap(): void; onClose(): void;
 }) {
   const fmt = pd.fmt ?? ((v: number) => v.toFixed(2));
   const [text, setText] = useState(() => fmt(value));
   const [bad, setBad] = useState(false);
+  const controller = useControllerDevice(d => d.knobs > 0);
   const box = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [pos, setPos] = useState({ left: at.left, top: at.bottom + 6 });
@@ -237,6 +240,16 @@ function KnobEditor({ at, pd, value, title, midi, onSet, onLearn, onUnmap, onClo
           : <button type="button" disabled={!midiSupported()} title={midiSupported() ? 'Then move a knob or slider on your MIDI controller' : 'This browser has no Web MIDI'}
             onClick={() => { onLearn(); onClose(); }}>MIDI learn</button>}
       </div>
+      {controller && (
+        <div className="kedit-row">
+          <label>{controller.name}
+            <select value={knob} onChange={e => { onKnob(+e.target.value); onClose(); }}>
+              <option value={0}>Automatic</option>
+              {Array.from({ length: controller.knobs }, (_, i) => <option key={i} value={i + 1}>Knob {i + 1}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
     </form>,
     document.body,
   );

@@ -12,6 +12,7 @@ import { OutputDelay, outputDelayOf } from './outputDelay';
 import { TrackBus } from './trackBus';
 import { LevelTap } from './levelTap';
 import { Metronome } from './metronome';
+import { MidiClock } from './midiClock';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
 import { VoiceRest } from './voiceRest';
@@ -88,6 +89,8 @@ export class Engine implements AudioHost {
   /** Records what is played live into the armed track. */
   readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
   private readonly metronome = new Metronome(this, this.transport);
+  /** Tells MIDI devices the song's tempo, once it is given somewhere to send it. */
+  readonly midiClock = new MidiClock(this.transport, () => performance.now());
   /** Whether the metronome clicks while recording. */
   setMetronome(on: boolean) { this.clicking = on; }
   private clicking = true;
@@ -180,6 +183,7 @@ export class Engine implements AudioHost {
   tick() {
     const now = this.ctx.currentTime;
     this.transport.advance(now);
+    this.midiClock.advance(now);
     this.metronome.advance(now, this.clicking && this.recorder.state().recording);
     this.recorder.advance();
     for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }

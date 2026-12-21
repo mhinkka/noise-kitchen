@@ -36,6 +36,8 @@ export interface Actions {
   loadSample(mid: string, file: File): void;
   /** Waits for the next MIDI control change and maps it to a knob. */
   midiLearn(mid: string, param: string): void;
+  /** Gives a knob to knob n (from 1) of a MIDI controller the app knows; 0 leaves it to the app what those move. */
+  controllerKnob(mid: string, param: string, n: number): void;
   /** Removes a knob's MIDI mapping. */
   midiUnmap(mid: string, param: string): void;
   /** The id the audio engine knows a module by: inside a sub-patch, prefixed with the sub-patches around it. */

@@ -1,6 +1,7 @@
 // Creating, copying and validating patches.
 import { getDef, isKnownType } from '../modules';
 import { placeholderFor, restorable } from './placeholder';
+import { sanitizeCtl } from './controllerKnobs';
 import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, moduleName, sanitizeSub } from './subpatch';
@@ -110,6 +111,8 @@ export function sanitize(x: unknown): Patch | null {
       if (m.type === 'scenes') { const scenes = sanitizeScenes(m.scenes); if (scenes) ms.scenes = scenes; }
       const midi = sanitizeMidi(m.midi, ms.params);
       if (midi) ms.midi = midi;
+      const ctl = sanitizeCtl(m.ctl, ms.params);
+      if (ctl) ms.ctl = ctl;
       return ms;
     });
   const byId = new Map(modules.map(m => [m.id, m]));
