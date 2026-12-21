@@ -1,6 +1,6 @@
 # Plan: a Claude assistant in the app
 
-Phase 0 is built (decisions 46 and 47 in docs/decisions.md); nothing of the assistant itself is built yet. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
+Phases 0 and 1 are built (decisions 46 to 48 in docs/decisions.md): the key, the model and the effort can be given in Settings; the assistant itself is not built yet. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
 
 ## What the user asked for
 

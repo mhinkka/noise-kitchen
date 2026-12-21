@@ -13,7 +13,9 @@ describe('the licences of the libraries', () => {
 
   // A new licence here needs a look at what it asks for before it is added
   it('knows every licence', () => {
-    expect(libraries.filter(l => !['MIT', 'ISC'].includes(l.license)).map(l => `${l.name}: ${l.license}`)).toEqual(['@breezystack/lamejs: LGPL-3.0']);
+    // Apache-2.0 asks for its text and any NOTICE file (none of these has one); the Unlicense asks for nothing
+    expect(libraries.filter(l => !['MIT', 'ISC'].includes(l.license)).map(l => `${l.name}: ${l.license}`)).toEqual([
+      '@anthropic-ai/sdk: Apache-2.0', '@breezystack/lamejs: LGPL-3.0', '@opentelemetry/api: Apache-2.0', 'fast-sha256: Unlicense']);
   });
 
   it('has the text of each, and of the GNU licences', () => {

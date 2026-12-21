@@ -1,6 +1,6 @@
 /* Dialogs (.lib), the Settings rows, the module help window and the tooltip. */
 .lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:#1c1d20;border:1px solid #34353a;border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}
-.lib>header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #2c2d31;background:#222327}
+.lib>header{display:flex;align-items:center;justify-content:space-between;padding:3px 6px 3px 16px;border-bottom:1px solid #2c2d31;background:#222327}
 .lib h2{margin:0;font:700 28px/1.05 var(--cond)}
 .close{width:44px;height:44px;border:0;border-radius:8px;background:#0000;font-size:26px;cursor:pointer}
 .close:hover{background:#33343a}
@@ -64,7 +64,7 @@
 @media(max-width:760px){.lib-grid{grid-template-columns:minmax(0,1fr)}.lib-grid>section+section{border-left:0;border-top:1px solid #2c2d31}}
 
 .help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:#1c1d20;border:1px solid #34353a;border-top:6px solid var(--acc);border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}
-.help>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px 12px;border-bottom:1px solid #2c2d31;background:#222327}
+.help>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:5px 6px 5px 16px;border-bottom:1px solid #2c2d31;background:#222327}
 .help h2{margin:0;font:700 34px/1.05 var(--cond)}
 .help header p{margin:2px 0 0;color:var(--mute)}
 /* The module's family, with its colour, under its full name; its relatives under the description */
@@ -86,3 +86,19 @@
 .tip b{display:block;margin-bottom:2px;font:700 15px/1.2 var(--cond);color:#ffd27a}
 .tip span{display:block}
 .tip .tipsub{margin-bottom:4px;font-size:13px;color:#a9acb5}
+/* The Claude assistant in Settings (ui/ai/assistantSettings.tsx) */
+.ai-key-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.ai-key-row input{flex:1;min-width:200px;font:14px var(--mono,monospace)}
+.ai-key-row .empty{flex:1;margin:0}
+.ai-key-problem{margin:8px 0 0;color:#ff8a7a;font-size:14px}
+/* Settings' General tab: a button with a line beside it */
+.set-btn-row{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+.set-btn-row .empty{flex:1;margin:0}
+.set-btn-row button{flex:none}
+/* Low dialog headers: a smaller title and close button, about half the height they had */
+.lib>header h2{font-size:20px}
+.help>header h2{font-size:22px}
+.help>header p{font-size:13px}
+:is(.lib,.help)>header .close{width:30px;height:30px;font-size:22px;line-height:1}
+
+.lib>[role=tabpanel]{min-height:0} /* a pinned dialog (ui/dialogDrag.ts) scrolls its panel rather than growing past the window */

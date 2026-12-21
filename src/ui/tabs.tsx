@@ -1,6 +1,8 @@
 // A row of tabs for a dialog: one panel shows at a time. Follows the WAI-ARIA tabs pattern: the
-// arrow keys, Home and End move between tabs, and only the chosen tab is in the Tab order.
-import { useRef } from 'react';
+// arrow keys, Home and End move between tabs, and only the chosen tab is in the Tab order. In a dialog, choosing a tab keeps
+// the dialog's top where it was: only its size changes.
+import { useLayoutEffect, useRef } from 'react';
+import { pinDialogTop } from './dialogDrag';
 
 /** One tab: its id and its label. */
 export interface TabDef<T extends string> { id: T; label: string }
@@ -13,9 +15,22 @@ export function Tabs<T extends string>({ tabs, value, onChange, idBase, label, c
   tabs: readonly TabDef<T>[]; value: T; onChange(id: T): void; idBase: string; label: string; className?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
+  // The dialog and its top before a tab was chosen, put back once the new panel is laid out, before it is painted
+  const kept = useRef<{ dialog: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const k = kept.current;
+    kept.current = null;
+    if (k) pinDialogTop(k.dialog, k.top);
+  }, [value]);
+  const choose = (id: T) => {
+    if (id === value) return;
+    const dialog = row.current?.closest<HTMLElement>('[role=dialog]');
+    if (dialog) kept.current = { dialog, top: dialog.getBoundingClientRect().top };
+    onChange(id);
+  };
   const go = (i: number) => {
     const t = tabs[(i + tabs.length) % tabs.length];
-    onChange(t.id);
+    choose(t.id);
     row.current?.querySelector<HTMLButtonElement>(`#${idBase}-tab-${t.id}`)?.focus();
   };
   return (
@@ -27,7 +42,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, idBase, label, c
       {tabs.map(t => (
         <button key={t.id} id={`${idBase}-tab-${t.id}`} role="tab" type="button" aria-selected={t.id === value}
           aria-controls={`${idBase}-panel`} tabIndex={t.id === value ? 0 : -1} className={t.id === value ? 'on' : undefined}
-          onClick={() => onChange(t.id)}>{t.label}</button>
+          onClick={() => choose(t.id)}>{t.label}</button>
       ))}
     </div>
   );

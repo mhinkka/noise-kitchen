@@ -698,3 +698,21 @@ wins, as it is shown after.
 *Consequences.* A new change to the song needs a label, which the compiler asks for. Transactions, which gather an assistant's changes and
 deeds into one labelled step, are the next part of this (phase 4 of docs/ai-plan.md).
 
+## 48. The Claude key is held in memory only, and hides everything of the assistant
+
+*Context.* The assistant of docs/ai-plan.md calls the Claude API from the page with the user's own key. A page has no truly safe place for a
+secret, and users who never give a key should not see or load anything of the assistant.
+
+*Decision.* `ui/ai/aiKey.ts` holds the key in a private field of `AiKeyStore` (an Observer store, read by `useAiKey`), and nowhere else: not in
+`localStorage`, IndexedDB, settings, songs, files, links or the undo history, so a reload forgets it. A key is checked before it is used, by
+listing the account's models (free), which also says which models of `core/ai/models.ts` to offer; a text that does not start with `sk-ant-` is
+refused without being sent. How a key is checked is a Strategy given to the store, so tests never call the API. `ui/ai/claudeClient.ts` is the
+only file that imports `@anthropic-ai/sdk` (with `dangerouslyAllowBrowser`, as the key is the user's own), and it is loaded only when a key is
+given. Failures are told apart by the SDK's status, `type` and `errorCode`, never by the message, and said in plain words by
+`core/ai/apiProblems.ts`. Settings' *Claude assistant* section (`ui/ai/assistantSettings.tsx`) shows only the key field until a key is accepted;
+then *Forget the key*, the model and the effort, which are ordinary settings (`aiModel`, `aiEffort`), as they are not secret.
+
+*Consequences.* Anything of the assistant renders nothing and fetches nothing unless `aiKey.on`, and asks `aiKey.key()` for the key just before a
+request, never keeping a copy. Remembering the key on the device, encrypted, may come later (decision 2 of the plan). The SDK's license is
+listed in About by itself, from the lock file (decision 33).
+

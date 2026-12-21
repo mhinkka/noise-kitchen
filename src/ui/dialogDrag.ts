@@ -1,6 +1,7 @@
 // Moving dialogs: dragging a dialog's header (anywhere but its buttons, fields and links) moves the
 // dialog around the window. One listener on the document serves every dialog, present and future, so
 // the dialogs themselves need no code for it. The position is not kept: a dialog opens centred again.
+// Also pins a dialog's top where it is, so that a change of size, as when another tab is chosen, only moves its bottom (pinDialogTop).
 
 /** The header of an open modal dialog: what can be dragged. */
 const HEADER = '[role=dialog][aria-modal="true"] > header';
@@ -19,6 +20,25 @@ export function clampDialogOffset(start: { left: number; top: number; width: num
   const left = Math.min(Math.max(start.left + dx, KEEP - start.width), win.width - KEEP);
   const top = Math.min(Math.max(start.top + dy, 0), win.height - KEEP);
   return { x: ox + left - start.left, y: oy + top - start.top };
+}
+
+/** The overlay's padding: how far a pinned dialog's bottom stays from the window's, in pixels. */
+const EDGE = 16;
+/** The least height a pinned dialog keeps, in pixels: one pinned lower moves up to have it. */
+const MIN_PINNED = 240;
+
+/** Where a dialog is pinned: at its top, unless that leaves it less than MIN_PINNED of the window, never above the window's top. */
+export const pinnedTop = (top: number, winHeight: number) => Math.max(0, Math.min(top, winHeight - MIN_PINNED - EDGE));
+
+/**
+ * Pins a dialog's top at `top` (see pinnedTop), so that when its content changes only its bottom moves. It stays no taller than
+ * the window below it, scrolling inside. A dialog resized by hand (with a height of its own) keeps its size and is left alone.
+ */
+export function pinDialogTop(dialog: HTMLElement, top: number) {
+  if (dialog.style.height) return;
+  const at = pinnedTop(top, innerHeight), y = offsetOf(dialog).y, overlay = dialog.parentElement?.getBoundingClientRect().top ?? 0;
+  // The overlay centres dialogs; aligned to its top instead, the margin places the dialog and dragging's offset still applies
+  Object.assign(dialog.style, { alignSelf: 'start', marginTop: `${at - overlay - EDGE - y}px`, maxHeight: `min(88vh, 900px, calc(100dvh - ${at + EDGE}px))` });
 }
 
 /** The offset a dialog was moved by so far, from its style. */

@@ -11,6 +11,16 @@ interface Locked { version: string; dev?: boolean }
 
 const read = (...path: string[]) => readFileSync(join(...path), 'utf8').replace(/\r\n/g, '\n').trim();
 
+/**
+ * What is said of a library that ships no license text of its own: where its license is. The text is not made up here, and
+ * a library missing from this list makes the licenses test fail, so that a new one is looked at.
+ */
+const NO_TEXT: Record<string, string> = {
+  standardwebhooks: 'This package ships no license text. Its package.json names the MIT License; its source, ' +
+    '[github.com/standard-webhooks/standard-webhooks](https://github.com/standard-webhooks/standard-webhooks), is under the Apache License, ' +
+    'Version 2.0, whose text is given here with @anthropic-ai/sdk. It comes with the Claude SDK, which the app uses only when you give it a key.',
+};
+
 /** Every library the app needs when it runs, from the lock file of the project in the folder root. Packages of types only leave nothing in the build. */
 export function librariesOf(root: string): Library[] {
   const { packages } = JSON.parse(read(root, 'package-lock.json')) as { packages: Record<string, Locked> };
@@ -19,7 +29,7 @@ export function librariesOf(root: string): Library[] {
     return {
       name: path.replace(/.*node_modules\//, ''), version: p.version,
       license: (JSON.parse(read(root, path, 'package.json')) as { license?: string }).license ?? '',
-      text: file ? read(root, path, file) : '',
+      text: file ? read(root, path, file) : NO_TEXT[path.replace(/.*node_modules\//, '')] ?? '',
     };
   }).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
