@@ -214,7 +214,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
               return (
               <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
                 lines={isOpen && own.map(l => (
-                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song}
+                    folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
                 <TrackHeader track={t} engine={engine} lineActions={lines} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
@@ -226,7 +227,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           </ul>
           {master && (
             <div className="trk-row ln-master" style={{ '--trk': MASTER_COLOR } as React.CSSProperties}>
-              <LineRow trackId="" line={master} own={masterVol(shown)} song={song} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+              <LineRow trackId="" line={master} own={masterVol(shown)} song={song}
+                folded={lines.folded('', knobKey(master))} onFold={on => lines.fold('', [knobKey(master)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                 look={lines.at?.trackId === '' && lines.at.knob === knobKey(master) ? lines.at : null} onShow={noTrack} flash={flash} />
             </div>
           )}

@@ -63,6 +63,10 @@ export interface Settings {
   metronome: boolean;
   /** Whether a recording also writes the knobs that are turned into their lines. */
   recordKnobs: boolean;
+  /** The tracks whose rows of lines are shown in the tracks view, by id (see ui/useLines.ts). */
+  lineTracks: string[];
+  /** The rows of lines folded to a thin strip, by track and knob (see ui/useLines.ts). */
+  lineFolds: string[];
   /** Which MIDI ports are listened to, by name; one that is not here is up to its device (see core/midiDevices). */
   midiIn: Record<string, boolean>;
   /** Which MIDI ports the song's tempo is sent to, likewise. */
@@ -106,7 +110,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, recordKnobs: false, midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, recordKnobs: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -126,12 +130,19 @@ function load(): Settings {
     if (!LANE_KINDS.some(k => k === s.rollLane)) s.rollLane = 'off';
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
     if (s.faders !== 'shown') s.faders = 'tracks';
+    for (const k of ['lineTracks', 'lineFolds'] as const) s[k] = keptIds(s[k]);
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide;
     for (const k of ['cablePalette', 'trackPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
     s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.recordKnobs = !!s.recordKnobs; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }
+
+/** How many tracks or rows of lines are remembered as open or folded: ids of songs no longer open stay, so the oldest go. */
+export const MAX_LINE_VIEWS = 500;
+
+/** A list of ids read back: strings only, the latest MAX_LINE_VIEWS. */
+export const keptIds = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string').slice(-MAX_LINE_VIEWS) : []);
 
 let current = load();
 const listeners = new Set<() => void>();

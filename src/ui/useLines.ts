@@ -1,6 +1,7 @@
 // What the rack and the tracks view share about automated knobs: starting and removing the line of a knob from its panel, or of the volume or
-// pan of a track or the master volume from its slider, and which tracks have the rows of their lines open.
-import { useCallback, useMemo, useState } from 'react';
+// pan of a track or the master volume from its slider, which tracks have the rows of their lines open, and which of those rows are folded. Those two
+// are kept in the settings, so that the tracks view looks the same after a reload.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Engine } from '../audio/Engine';
 import { withLine } from '../core/automation';
 import { MASTER, mixLineOf, mixValue } from '../core/mixLines';
@@ -9,12 +10,16 @@ import type { SubPath } from '../core/subPath';
 import { gridOf, snapTo } from '../core/timeline';
 import { knobAt, knobKey, putLine, trackLines, type KnobPlace } from '../core/trackLines';
 import type { Patch } from '../core/types';
-import { getSettings } from './settings';
+import { getSettings, keptIds, setSettings } from './settings';
 import { showView } from './splitView';
 
-/** Which tracks show the rows of their lines. */
+/** Which tracks show the rows of their lines, and which rows are folded to a thin strip. */
 export interface OpenLines {
   tracks: ReadonlySet<string>;
+  /** Whether the row of a knob's line (see knobKey) is folded; trackId '' for the master volume. */
+  folded(trackId: string, knob: string): boolean;
+  /** Folds the rows of these knobs of a track, or opens them again. */
+  fold(trackId: string, knobs: readonly string[], on: boolean): void;
   /** The line to bring into view, once: a track and a knob (see knobKey). Another object asks again. */
   at: { trackId: string; knob: string } | null;
   toggle(trackId: string): void;
@@ -41,11 +46,20 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
   changeSong(fn: (s: Song) => Song): void;
   flash(text: string): void;
 }): Lines {
-  const [tracks, setTracks] = useState<ReadonlySet<string>>(new Set());
+  const [tracks, setTracks] = useState<ReadonlySet<string>>(() => new Set(getSettings().lineTracks));
   const [at, setAt] = useState<OpenLines['at']>(null);
   const toggle = useCallback((id: string) => setTracks(open => {
     const next = new Set(open);
     if (!next.delete(id)) next.add(id);
+    return next;
+  }), []);
+  // The folded rows, by track and knob. Like the open tracks, a matter of the view: not part of the song or its undo history
+  const [folds, setFolds] = useState<ReadonlySet<string>>(() => new Set(getSettings().lineFolds));
+  useEffect(() => { setSettings({ lineTracks: keptIds([...tracks]), lineFolds: keptIds([...folds]) }); }, [tracks, folds]);
+  const folded = useCallback((trackId: string, knob: string) => folds.has(foldKey(trackId, knob)), [folds]);
+  const fold = useCallback((trackId: string, knobs: readonly string[], on: boolean) => setFolds(old => {
+    const next = new Set(old);
+    for (const k of knobs) { if (on) next.add(foldKey(trackId, k)); else next.delete(foldKey(trackId, k)); }
     return next;
   }), []);
 
@@ -56,8 +70,9 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
   const reveal = useCallback((trackId: string, knob: string) => {
     if (getSettings().view === 'instrument') showView('split');
     if (trackId) setTracks(open => new Set(open).add(trackId));
+    fold(trackId, [knob], false);
     setAt({ trackId, knob });
-  }, []);
+  }, [fold]);
 
   /** Where a knob is, as the engine knows its instrument. */
   const placeOf = useCallback((path: SubPath, mid: string, param: string) => {
@@ -101,6 +116,9 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
     flash('Removed the line. The knob keeps its own value. Undo brings the line back.');
   }, [change, flash]);
 
-  const open = useMemo(() => ({ tracks, at, toggle, automateMix, removeMixLine }), [tracks, at, toggle, automateMix, removeMixLine]);
+  const open = useMemo(() => ({ tracks, folded, fold, at, toggle, automateMix, removeMixLine }), [tracks, folded, fold, at, toggle, automateMix, removeMixLine]);
   return { open, automate, removeLine };
 }
+
+/** One folded row: its track and knob, apart by a character that neither has. */
+const foldKey = (trackId: string, knob: string) => `${trackId}\n${knob}`;

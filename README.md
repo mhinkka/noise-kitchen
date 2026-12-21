@@ -137,6 +137,7 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 | Make a track's volume or pan, or the master volume, follow a line | Right-click the slider, Automate | Hold the slider, Automate |
 | Record knobs into their lines | Switch on **Knobs** beside Record, record, and turn knobs or sliders | The same |
 | Show or hide the lines of a track | Click **▸** beside its name in the tracks view | Tap it |
+| Fold one line to a thin strip, or open it | Click **▾** before the line's name, or click the strip to open it; **⋯** folds or opens every line of the track | Tap the same |
 | Add a point to a line, or remove one | Click; double-click the point, or Delete | Tap; double-tap the point |
 | Move points | Drag a point, or the line between two of them up and down; Alt to leave the grid; arrow keys for the selected ones | Drag a point |
 | Select several points | Drag a box over them, Ctrl- or Shift-click, Ctrl+A | Hold a point to add it to the selection |
