@@ -3,6 +3,7 @@ import { freshIds } from '../../core/patch';
 import { addTrack, songFromPatch, type Song } from '../../core/song';
 import { PRESETS } from '../../presets';
 import { asChosen } from '../presetMenu';
+import { getSettings } from '../settings';
 
 /** What the keys and the pads play: the keys chords that answer to touch, with something for every knob of a controller to move. */
 export const QUICK_KEYS = 'Lute keys', QUICK_DRUMS = 'GM drum kit';
@@ -14,4 +15,4 @@ function example(wanted: string) {
 }
 
 /** The song, new each time. A device the app does not know may have no pads: the drums are there in case it does. */
-export const quickStartSong = (): Song => addTrack(songFromPatch(example(QUICK_KEYS)), example(QUICK_DRUMS));
+export const quickStartSong = (palette = getSettings().trackPalette): Song => addTrack(songFromPatch(example(QUICK_KEYS), palette), example(QUICK_DRUMS), palette);

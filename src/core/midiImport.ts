@@ -254,22 +254,22 @@ export function voicesAtOnce(parts: readonly MidiPart[]): number {
 /** A part with the instrument that plays it. */
 export interface PlayedPart { part: MidiPart; instrument: Patch }
 
-/** Tracks for some parts, coloured in turn from a place in the colours. */
-function tracksOf(played: readonly PlayedPart[], beatsPerBar: number, firstColor: number): Track[] {
+/** Tracks for some parts, coloured in turn from a place in the palette. */
+function tracksOf(played: readonly PlayedPart[], beatsPerBar: number, palette: readonly string[], firstColor: number): Track[] {
   const down = headroom(played.map(p => p.part));
   return played.map(({ part, instrument }, i) => ({
-    id: uid('track'), name: part.name, color: CABLE_COLORS[(firstColor + i) % CABLE_COLORS.length], instrument: freshIds(instrument),
+    id: uid('track'), name: part.name, color: palette[(firstColor + i) % palette.length], instrument: freshIds(instrument),
     clips: clipsOf(part.notes, beatsPerBar, part.lanes), vol: Math.round(part.vol * down * 100) / 100, pan: Math.round(part.pan * 100) / 100,
   }));
 }
 
-/** A new song of some of a file's parts, at least one. */
-export const songOfParts = (m: MidiSong, name: string, played: readonly PlayedPart[]): Song =>
-  ({ name, bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), beatsPerBar: m.beatsPerBar, tracks: tracksOf(played, m.beatsPerBar, 0) });
+/** A new song of some of a file's parts, at least one. palette: the colours tracks take in turn. */
+export const songOfParts = (m: MidiSong, name: string, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
+  ({ name, bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), beatsPerBar: m.beatsPerBar, tracks: tracksOf(played, m.beatsPerBar, palette, 0) });
 
 /** A song with some of a file's parts as further tracks. It keeps its own tempo and bars. */
-export const addParts = (s: Song, played: readonly PlayedPart[]): Song =>
-  ({ ...s, tracks: [...s.tracks, ...tracksOf(played, s.beatsPerBar, s.tracks.length)] });
+export const addParts = (s: Song, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
+  ({ ...s, tracks: [...s.tracks, ...tracksOf(played, s.beatsPerBar, palette, s.tracks.length)] });
 
 /** A song's name from a file's. */
 export const nameOfFile = (file: string) => file.replace(/\.(midi?|kar|rmi)$/i, '').replace(/_+/g, ' ').trim().slice(0, MAX_NAME);

@@ -41,7 +41,11 @@
 .trk-head button{min-height:28px;padding:2px 8px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;cursor:pointer}
 .trk-head button:hover:not(:disabled){background:#34363c}
 .trk-head button:disabled{opacity:.35;cursor:default}
-.trk-head :is(.trk-grip,.trk-more){flex:none;min-width:24px;padding:0 4px;border-color:#0000;background:none;color:var(--mute)}
+.trk-head :is(.trk-grip,.trk-more,.trk-del){flex:none;min-width:24px;padding:0 4px;border-color:#0000;background:none;color:var(--mute)}
+/* The bin: with a mouse, on the track pointed at; always on a touch screen */
+.trk-head .trk-del{display:grid;place-items:center}
+@media (hover:hover) and (not (any-pointer:coarse)){.trk-del{opacity:0}.trk-head:is(:hover,:focus-within) .trk-del{opacity:1}}
+.trk-head .trk-del:hover{color:#ff8a7d}
 .trk-head .trk-grip:not(:disabled){cursor:grab;touch-action:none}
 .trk-head .trk-name{flex:1 1 0;min-width:0;padding:2px 4px;border-color:#0000;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trk-row.shown .trk-name{color:#ffd27a}
@@ -88,6 +92,11 @@
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
 .tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:#fffd;pointer-events:none}
 .tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0000 0 calc(var(--round) - 1px),#fff8 calc(var(--round) - 1px) var(--round))}
+/* The question about clips that overlap (overlapDialog.tsx) */
+.lib.ovl{width:min(460px,100%)}
+.lib.ovl button.ovl-choice:not(.card):not(.close){display:block;width:100%;margin-top:8px;padding:10px 14px;text-align:left}
+.ovl-choice b,.ovl-choice small{display:block}
+.ovl-choice small{margin-top:3px;color:#b7b7be;font-size:13.5px;line-height:1.4}
 .tl-edge{position:absolute;top:0;bottom:0;width:min(7px,30%);cursor:ew-resize}
 .tl-edge-start{left:0}
 .tl-edge-end{right:0}

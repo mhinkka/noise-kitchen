@@ -435,3 +435,14 @@ instrument, sub-patches and share links, and goes when the module does.
 - MIDI clock ticks while the song is stopped too, as an arpeggiator stands still without it. It then goes out only 40 ms ahead, so that no tick
   comes after the Start of a song just played.
 - Track and instrument stay as they are while recording: a touch on the main knob would end it.
+
+## 31. Clips put on top of others stay a draft until the user has answered
+
+**Decision.** Clips that are dragged, copied, pasted or moved with the keys onto others are shown there as a draft (decision 15), while
+`ui/tracks/overlapDialog.tsx` asks what to do. The rules for each answer are in `core/clipOverlap.ts`. Placing the clips and carrying out the
+answer are one undo step.
+
+**Consequences.**
+- A merged clip holds what is heard: repeats are written out, and notes outside their clip are left out, as the new one may reach there.
+- Clips moved with the arrow keys are asked about only when they reach a clip they were not over before, or they could never pass one.
+- Drawing or stretching a clip over another does not ask.

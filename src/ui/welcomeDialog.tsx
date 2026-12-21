@@ -10,14 +10,15 @@ import { EXAMPLE_SONGS } from '../songs';
 import { AppIntro } from './appIntro';
 import type { Choices } from './choices';
 import { MidiStart } from './controller/midiStart';
+import { ResizeGrip } from './dialogResize';
 import { DropMenu, type TipSource } from './dropMenu';
 import { Markdown } from './markdown';
 import { OutLink } from './outLink';
 import { instrumentChoices, instrumentsToChoose, instrumentTip } from './presetMenu';
 import { songsToChoose, songTip } from './songMenu';
 
-/** The song and the instrument offered first: both show well what the app does, and are light for any computer. */
-export const FIRST_SONG = 'House arrangement', FIRST_INSTRUMENT = 'Lute keys';
+/** The song and the instrument offered first: a tune most know, and both light for any computer. */
+export const FIRST_SONG = 'Canon in D', FIRST_INSTRUMENT = 'Lute keys';
 
 /** The first paragraph of a description. */
 const opening = (desc = '') => desc.split('\n\n')[0];
@@ -96,6 +97,7 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onClose }: { onSon
             <button onClick={onClose}>Start on my own</button>
           </div>
         </section>
+        <ResizeGrip />
       </div>
     </div>
   );

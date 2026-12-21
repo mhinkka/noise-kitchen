@@ -102,7 +102,7 @@ export function MidiSettings() {
     )}
     {known.length > 0 && (
       <Toggle label="Show what each control does" value={controllerGuide} onChange={v => setSettings({ controllerGuide: v })}
-        help="A panel beside the rack that explains the controls of your MIDI device, and ticks each one when the app hears it. The patching guide comes back when you close it." />
+        help="A panel beside the rack that explains the controls of your MIDI device, and ticks each one when the app hears it." />
     )}
     {known.some(d => d.faders > 0) && (
       <Choice label="Faders move" value={faders} options={FADERS} onChange={v => setSettings({ faders: v })}

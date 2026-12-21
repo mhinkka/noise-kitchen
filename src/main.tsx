@@ -55,7 +55,7 @@ function onStall() {
 function start(data: HotData = {}) {
   registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
   const kept = restoreSong(data?.song, data?.patch) ?? store.load();
-  const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)));
+  const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette);
   const welcome = new WelcomeState(), { hash } = location;
   const greet = welcome.due(!kept, isShareHash(hash) || isSongHash(hash));
   hot?.snapshot?.(() => ({ song: store.current }));

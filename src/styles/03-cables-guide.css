@@ -1,4 +1,4 @@
-/* Cables, the patching guide and toasts. */
+/* Cables, the panel beside the rack (ui/controller/controllerGuide.tsx) and toasts. */
 .cables{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:10}
 .cable{opacity:var(--op)}
 .cable:hover,.cable.dragging{opacity:1}
@@ -19,8 +19,6 @@
 .guide h2{margin:0 0 8px;font:700 26px/1.1 var(--cond)}
 .guide h3{margin:22px 0 6px;font:700 19px/1.2 var(--cond)}
 .lead{margin:0 0 14px;color:#cfcfd4}
-.meter{height:6px;border-radius:3px;background:#2c2d31;overflow:hidden;margin-bottom:12px}
-.meter span{display:block;height:100%;background:var(--acc);transition:width .3s}
 .guide ol{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:10px}
 .guide ol li{counter-increment:s;position:relative;padding:10px 12px 10px 44px;border-radius:8px;background:#232428;border:1px solid #2f3035}
 .guide ol li::before{content:counter(s);position:absolute;left:10px;top:10px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#34353a;font:700 14px var(--cond)}

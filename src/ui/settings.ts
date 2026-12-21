@@ -15,8 +15,6 @@ export type UiRate = 'full' | 30 | 15 | 5 | 0;
 export interface Settings {
   /** How often the live displays redraw. Slower rates leave more of the computer for sound. */
   uiRate: UiRate;
-  /** Whether the patching guide shows beside the rack. */
-  showGuide: boolean;
   /** Whether the CPU meter shows in the toolbar (and measures the rack). */
   showCpu: boolean;
   /** Hover time before a tooltip shows, in ms; 0 = no hover tooltips (keyboard focus still shows them). */
@@ -29,6 +27,8 @@ export interface Settings {
   showCables: boolean;
   /** The colours new cables take in turn, and that a click on a cable steps through (#rrggbb). */
   cablePalette: string[];
+  /** The colours new tracks take in turn, and that a track's menu offers (#rrggbb). */
+  trackPalette: string[];
   /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
   steadyAudio: boolean;
   /** Whether all sound is paused (the toolbar's Pause button); kept so a reload stays paused. */
@@ -69,7 +69,7 @@ export interface Settings {
   faders: 'tracks' | 'shown';
   /** Whether a bar over the rack says what the knobs of a known controller move. */
   controllerBar: boolean;
-  /** Whether a panel beside the rack says what each control of the MIDI device does, while one is connected. It takes the place of the patching guide. */
+  /** Whether a panel beside the rack says what each control of the MIDI device does, while one is connected. */
   controllerGuide: boolean;
   /** Whether the pads of a MIDI controller play the track with the drum kit. */
   padDrums: boolean;
@@ -102,14 +102,12 @@ export const SPLIT = { min: 0.1, max: 0.9 };
 const roomy = () => globalThis.innerWidth >= 900;
 
 const KEY = 'modsynth.settings.v1';
-/** Where the guide switch was kept before it moved into the settings. */
-const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, recordSnap: 'off', metronome: true, midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
+    if (!raw) return d;
     const s = { ...d, ...raw } as Settings;
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
@@ -127,8 +125,8 @@ function load(): Settings {
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
     if (s.faders !== 'shown') s.faders = 'tracks';
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide;
-    s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
-    s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
+    for (const k of ['cablePalette', 'trackPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
+    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }

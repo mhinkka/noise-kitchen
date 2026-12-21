@@ -5,7 +5,9 @@ import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/p
 import { instrumentName, withInfo, type ExampleInfo, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
-import { addTrack, duplicateTrack, engineId, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
+import { copyTrack } from './core/trackCopy';
+import { trackClipboard } from './ui/tracks/trackClipboard';
+import { addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
@@ -78,7 +80,6 @@ import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
 import { placedClips } from './core/timeline';
 import type { TrackActions } from './ui/tracks/trackHeader';
-import { PatchingGuide } from './ui/patchingGuide';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
 import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
@@ -86,7 +87,7 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
 
-/** The whole app: toolbar, tracks, rack with cables, tutorial guide and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
+/** The whole app: toolbar, tracks, rack with cables, and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
 export default function App({ engine, initial, onChange, greet, onGreeted }: { engine: Engine; initial: Song; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
   // The rack shows one track's instrument, the root; edits to it go into the song (see useSong)
   const { song, history, track, trackRef, show: showTrack, root, setRoot, changeRoot } = useSong(initial);
@@ -152,11 +153,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const closeLib = useCallback(() => setLibOpen(false), []);
   const settings = useSettings();
   const played = usePlayedDevice();
-  /** The MIDI device whose controls are explained in place of the patching guide, if any. */
+  /** The MIDI device whose controls are explained beside the rack, if any. */
   const guided = settings.controllerGuide ? played : undefined;
-  const guideOpen = settings.showGuide && !guided;
-  /** Shows or hides the guide panel; the choice is kept with the other settings. */
-  const showGuide = (on: boolean) => setSettings({ showGuide: on });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(greet);
   const onGreetedRef = useLatest(onGreeted);
@@ -341,7 +339,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. */
   const newTrack: LoadInstrument = (p, name, info) => {
-    const next = addTrack(song, name ? asChosen(p, name, info) : p);
+    const next = addTrack(song, name ? asChosen(p, name, info) : p, getSettings().trackPalette);
     changeSong(() => next);
     showTrack(next.tracks[next.tracks.length - 1].id);
     if (name) { flash(`Added a track with “${name}”.`); return; }
@@ -352,7 +350,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** The same, for the palette, which is drawn again only when what it is given changes. */
   const onAddTrack = useCallback<LoadInstrument>((...args) => newTrackRef.current(...args), [newTrackRef]);
   /** Adds a copy of a track after it, and shows it. */
-  const copyTrack = (id: string) => {
+  const twinTrack = (id: string) => {
     const next = duplicateTrack(song, id);
     changeSong(() => next);
     showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
@@ -366,20 +364,36 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     if (settings.view === 'tracks') showView('split');
     flash('Added TRACK IN. Patch its V/Oct and Gate, as from a keyboard, and it plays this track’s notes.');
   };
-  /** Removes a track; if it was on show, the one after it, or else before it, comes on show. */
-  const dropTrack = (id: string) => {
-    const i = song.tracks.findIndex(t => t.id === id), next = song.tracks[i + 1] ?? song.tracks[i - 1];
-    if (!next) return;
-    changeSong(s => removeTrack(s, id));
-    if (id === track.id) showTrack(next.id);
-    flash(`Removed the track “${trackName(song.tracks[i])}”. Undo brings it back.`);
+  /** Copies a track to the clipboard. */
+  const trackToClipboard = (id: string) => {
+    const copied = copyTrack(song, id);
+    if (copied) trackClipboard.write(copied);
+  };
+  /** Adds the copied track after a track, and shows it. */
+  const pasteAfter = (id: string) => {
+    const copied = trackClipboard.read();
+    if (copied?.kind !== 'track') return;
+    const next = pasteTrack(song, copied.track, id);
+    changeSong(() => next);
+    showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
+    flash(`Pasted the track “${trackName(copied.track)}”.`);
+  };
+  /** Deletes a track; if it was on show, the one after it, or else before it, comes on show. The last one gives way to an empty track. */
+  const dropTrack = (id: string, done = 'Deleted') => {
+    const i = song.tracks.findIndex(t => t.id === id), next = removeTrack(song, id, getSettings().trackPalette);
+    if (next === song) return;
+    changeSong(() => next);
+    if (id === track.id) showTrack(next.tracks[Math.min(i, next.tracks.length - 1)].id);
+    flash(`${done} the track “${trackName(song.tracks[i])}”.${song.tracks.length === 1 ? ' An empty track took its place.' : ''} Undo brings it back.`);
   };
   const trackActions: TrackActions = {
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
-    onDuplicate: copyTrack, onRemove: dropTrack, onTrackIn: addTrackIn };
+    onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter,
+    onCopy: id => { trackToClipboard(id); flash('Copied the track, with its instrument and clips. Paste adds it below the track shown.'); },
+    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); } };
 
   /**
    * Replaces the whole rack, with its name and other details, in one undoable step. info: for
@@ -415,7 +429,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const midi = useMidiImport(flash, closeDialog);
   const songActions: SongActions = {
     onManage: () => setDialog('song'),
-    onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }))); flash('Started a new song. Undo brings back the one you had.'); },
+    onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }), getSettings().trackPalette)); flash('Started a new song. Undo brings back the one you had.'); },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
     onMidi: f => void midi.open(f),
   };
@@ -425,7 +439,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(); playWhenReady(); };
   /** Opens an instrument from there, alone in a new song. */
   const welcomeInstrument = ({ patch: p, name: n, ...info }: Preset) => {
-    loadSong(songFromPatch(asChosen(freshIds(p), n, info)));
+    loadSong(songFromPatch(asChosen(freshIds(p), n, info), getSettings().trackPalette));
     showView('instrument');
     soundOn();
     flash(`Opened “${n}” in a new song. Undo brings back the song you had.`);
@@ -1098,14 +1112,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
             </svg>
             {audioOn ? 'Pause' : 'Resume'}
           </button>
-          <button className="icon cog" aria-label="Settings" title="Settings: live displays, guide, CPU meter, tooltips, cables, Welcome and About" onClick={() => setSettingsOpen(true)}>
+          <button className="icon cog" aria-label="Settings" title="Settings: live displays, CPU meter, tooltips, cables, Welcome and About" onClick={() => setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
           </button>
         </div>
       </header>
-      <div className={'main' + (guideOpen || guided ? '' : ' noguide')}>
+      <div className={'main' + (guided ? '' : ' noguide')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} />}
+          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
@@ -1144,7 +1158,6 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} onKnob={midiMove} flash={flash} />
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
-        {guideOpen && <PatchingGuide patch={root} onHide={() => showGuide(false)} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} onMove={midiMove}

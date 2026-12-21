@@ -37,6 +37,10 @@ describe('cable palette', () => {
     expect((await reload()).getSettings().cablePalette).toEqual(CABLE_COLORS);
     (await reload()).setSettings({ cablePalette: ['#101010', '#202020', '#303030'] });
     expect((await reload()).getSettings().cablePalette).toEqual(['#101010', '#202020', '#303030']);
+    // The tracks have colours of their own
+    expect((await reload()).getSettings().trackPalette).toEqual(CABLE_COLORS);
+    (await reload()).setSettings({ trackPalette: ['#404040', '#505050'] });
+    expect((await reload()).getSettings()).toMatchObject({ trackPalette: ['#404040', '#505050'], cablePalette: ['#101010', '#202020', '#303030'] });
   });
 
   it('falls back to the default colours when the saved one is damaged', async () => {

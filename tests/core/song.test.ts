@@ -64,9 +64,19 @@ describe('tracks', () => {
     expect(names(s)).toEqual(['A', 'B', 'C']);
   });
 
-  it('always leave one: the last cannot be removed', () => {
-    const s = songFromPatch(named('A'));
-    expect(removeTrack(s, s.tracks[0].id)).toBe(s);
+  it('always leave one: an empty track takes the place of the last', () => {
+    const s = mixTrack(songFromPatch(named('A')), 'none', {}), [a] = s.tracks, t = removeTrack(mixTrack(s, a.id, { vol: 0.2, mute: true }), a.id, ['#123456']);
+    expect(t.tracks).toHaveLength(1);
+    expect(t.tracks[0]).toMatchObject({ color: '#123456', instrument: { modules: [], cables: [] }, clips: [], vol: 1, pan: 0 });
+    expect(t.tracks[0].id).not.toBe(a.id);
+    expect(t.tracks[0].mute).toBeUndefined();
+    expect(removeTrack(s, 'none')).toBe(s);
+    expect(removeTrack(t, t.tracks[0].id)).toBe(t); // again and again
+  });
+
+  it('take the colours of a palette in turn', () => {
+    const palette = ['#111111', '#222222'], p = named('A');
+    expect(addTrack(addTrack(songFromPatch(p, palette), p, palette), p, palette).tracks.map(t => t.color)).toEqual(['#111111', '#222222', '#111111']);
   });
 
   it('go by the name of the instrument loaded into them, unless named', () => {

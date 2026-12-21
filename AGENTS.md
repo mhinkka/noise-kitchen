@@ -100,7 +100,8 @@ The Tracks view is `ui/tracks/`: `trackList.tsx` lays it out, `useClips.ts` hold
 clips, `pressDrag.ts` follows one press, `trackRow.tsx` is a row that can float under the pointer
 (`useLift` in `ui/lift.ts`, shared with the modules), and the rules of places and grids are in `core/timeline.ts`. A drag there is a
 **draft** (`useDraft` in `songEdits.ts`): the view draws the changed song, and the song itself changes once, on the
-drop. See decision 15.
+drop. See decision 15. Clips dropped on others are first asked about (`core/clipOverlap.ts`, decision 31). Copied tracks and clips are in
+`trackClipboard.ts`, with the rules in `core/trackCopy.ts`; the rack's clipboard for modules is another (`core/clipboard.ts`).
 
 The piano roll is `ui/roll/`, built the same way: `pianoRoll.tsx` lays it out over the rack, `useNotes.ts` holds what is
 done to notes, and the rules are in `core/notes.ts`. Notes have no ids; a note is known by being the same object.

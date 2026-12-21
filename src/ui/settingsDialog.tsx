@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AudioDetails } from './audioDetails';
-import { CablePaletteEditor } from './paletteEditor';
+import { CablePaletteEditor, TrackPaletteEditor } from './paletteEditor';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
 import { ResizeGrip } from './dialogResize';
@@ -56,8 +56,6 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
         <section className="lib-one">
           <Choice<UiRate> label="Live displays" value={s.uiRate} options={UI_RATES} onChange={v => setSettings({ uiRate: v })}
             help="How often scopes, level meters, step lights, glowing jacks and jack readings are redrawn. Slower leaves more of the computer for the sound, which helps on tablets and big racks. The sound itself is not affected." />
-          <Toggle label="Show the patching guide" value={s.showGuide} onChange={v => setSettings({ showGuide: v })}
-            help="The step-by-step guide beside the rack." />
           <Toggle label="Show the CPU meter" value={s.showCpu} onChange={v => setSettings({ showCpu: v })}
             help="How much of the computer's audio budget the rack uses, in the toolbar. Hidden, it also stops measuring." />
           <Toggle label="Keep the sound in time" value={s.steadyAudio} onChange={v => setSettings({ steadyAudio: v })}
@@ -70,6 +68,7 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
           <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}
             help="How far cables droop between jacks. Tight cables hide less of the panels." />
           <CablePaletteEditor />
+          <TrackPaletteEditor />
           <p className="empty">Settings are kept in this browser and apply to every instrument.</p>
         </section>
         <ResizeGrip />

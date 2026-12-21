@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
 import { loopSong, moveTrack, trackName, type Song } from '../../core/song';
-import { beatLine, gridOf, placedClips, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { beatLine, gridOf, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
@@ -15,11 +15,14 @@ import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
 import { SongMenu, type SongActions } from '../songMenu';
 import { Lane, type LaneHandlers } from './lane';
+import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
 import { AtPlayhead, Ruler } from './ruler';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useDraft, type SongEdits } from './songEdits';
 import { TrackHeader, type TrackActions } from './trackHeader';
+import { trackClipboard } from './trackClipboard';
+import { trackKey } from './trackKeys';
 import { TrackRow } from './trackRow';
 import { TempoMenu } from './tempoMarks';
 import { useClips, type TimelineView } from './useClips';
@@ -28,11 +31,16 @@ import { useTrackLoads } from './useTrackLoads';
 /** The width of the track heads, and the width of the view under which they go above their lanes, in pixels. */
 const HEAD = 414, NARROW = 680;
 
+/** What there is to paste, if anything. */
+const copiedKind = () => trackClipboard.read()?.kind;
+
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, song, shownId, armed, open, edits, actions, songActions, onOpen, onAdd }: {
+export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   onAdd: LoadInstrument;
+  /** Says something for a moment. */
+  flash(text: string): void;
 }) {
   const { transport } = engine;
   const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView } = useSettings();
@@ -55,6 +63,18 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   }, []);
   const narrow = width > 0 && width < NARROW, head = narrow ? 0 : HEAD;
   const beats = timelineBeats(shown, (width - head) / zoom);
+
+  /** Does what deletes a track, and puts the keyboard on the one that takes its place, so that the next press of Delete means that one. */
+  const thenNext = (deletes: (id: string) => void, id: string) => {
+    const at = song.tracks.findIndex(t => t.id === id);
+    deletes(id);
+    requestAnimationFrame(() => {
+      const left = rows(), next = left[Math.min(at, left.length - 1)]?.querySelector<HTMLElement>('.trk-grip:not(:disabled),.trk-name');
+      next?.focus({ preventScroll: true });
+      next?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  const actions: TrackActions = { ...given, onRemove: id => thenNext(given.onRemove, id), onCut: id => thenNext(given.onCut, id) };
 
   const rows = () => [...body.current!.querySelectorAll<HTMLElement>('[data-track]')];
   const view: TimelineView = {
@@ -102,12 +122,31 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
 
   const drop = useFileDrop(songActions.onMidi);
   const span = spanOf(placedClips(song, clips.selected));
+  /** Copies the selected clips, and takes them away for a cut. */
+  const copyClips = (cut: boolean) => {
+    const n = clips.copy();
+    if (cut) clips.remove();
+    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} at the playhead, on the track shown.`);
+  };
+  /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead, which then moves past them for the next paste. */
+  const paste = (trackId: string, beat?: number) => {
+    const copied = trackClipboard.read();
+    if (!copied) flash('Nothing to paste yet: copy a track or a clip first.');
+    else if (copied.kind === 'track') actions.onPaste(trackId);
+    else {
+      const end = clips.paste(copied.rows, trackId, beat ?? snapTo(transport.position(), grid));
+      if (beat === undefined && end !== undefined && !transport.playing) transport.seek(end);
+    }
+  };
+  const key = (e: React.KeyboardEvent) => trackKey(e, { shownId, clipsSelected: clips.selected.length > 0, actions, copyClips, paste }) || clips.key(e);
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
     else if (act === 'play') transport.seek(menu!.beat!);
     else if (act === 'dup') clips.duplicate();
+    else if (act === 'copy' || act === 'cut') copyClips(act === 'cut');
+    else if (act === 'paste') paste(menu!.trackId!, snapDown(menu!.beat!, grid));
     else if (act === 'repeat') clips.toggleRepeat();
     else if (act === 'loop') edits.change(s => loopSong(s, span!.start, span!.end));
     else if (act === 'remove') clips.remove();
@@ -116,7 +155,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
-    <section className={'trk-pane' + (narrow ? ' narrow' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (clips.key(e)) e.preventDefault(); }}>
+    <section className={'trk-pane' + (narrow ? ' narrow' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (key(e)) e.preventDefault(); }}>
       <div className="tools viewbar" role="toolbar" aria-label="Tracks">
         <SongMenu song={song} actions={songActions} />
         <span className="tspacer" />
@@ -163,14 +202,18 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={[
             { act: 'edit', label: 'Edit the notes', keys: 'Double-click' },
-            { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', sep: true },
+            { act: 'copy', label: 'Copy', keys: 'Ctrl+C', sep: true },
+            { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
+            { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
             { act: 'repeat', label: clips.repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
             { act: 'loop', label: 'Loop the song here', sep: true },
             { act: 'remove', label: 'Remove', keys: 'Del', sep: true },
           ]} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
-          items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' }] : []),
-            { act: 'play', label: 'Move the playhead here' }, { act: 'tempo', label: 'Change the tempo here…', sep: true }]} />)}
+          items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
+            { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind() }] : []),
+            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…', sep: true }]} />)}
+      {clips.asking && <OverlapDialog under={clips.asking.under} onChoose={clips.settle} />}
       {tempo && <TempoMenu key={tempo.beat} {...tempo} song={song} edits={edits} onClose={() => setTempo(null)} />}
     </section>
   );

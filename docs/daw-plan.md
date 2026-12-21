@@ -124,7 +124,7 @@ How to build it:
 - **Storage** is `localStorage` under `modsynth.<name>.v1` (the rack is `modsynth.patch.v1`). Everything
   read back goes through `sanitize` (`core/patch.ts`, decision 8).
 - **Layout:** `App.tsx` (about 960 lines) is wiring only. The toolbar, the rack and its cables
-  (`ui/cables.tsx`), the patching guide (`ui/patchingGuide.tsx`) and the dialogs are rendered there.
+  (`ui/cables.tsx`), and the dialogs are rendered there.
 
 ## The plan
 
@@ -215,7 +215,7 @@ The plan was:
 - `ui/tracks/trackList.tsx` is a first Tracks view: a row per track with mute, solo, off, volume, pan and
   remove, and *+ Add track*. Phase 5 adds the timeline, renaming, reordering and duplicating.
 - `Track.name` is optional: without one a track goes by its instrument's name (`trackName`).
-- Share links, export and the patching guide work on the instrument on show, not the whole song.
+- Share links and export work on the instrument on show, not the whole song.
 
 The plan was:
 
@@ -239,7 +239,7 @@ The plan was:
   in its menu sets it.
 - **Notes outside a clip are kept**, before its start too (at a negative beat), so resizing loses nothing. The piano roll
   must cope with them.
-- **Overlapping clips** on a track are allowed, and both play.
+- **Overlapping clips** on a track are allowed, and both play. Whoever puts a clip on others is asked first (decision 31).
 - `Song.loop.off` keeps the stretch while the loop is off.
 - The head shows where notes go (`noteRoute`) and the track's load (`useTrackLoads`), and offers to add TRACK IN.
 - **Each view has its own toolbar**, as the user asked; the header keeps what serves both.

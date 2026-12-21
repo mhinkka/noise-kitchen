@@ -1,7 +1,7 @@
 // The head of a track's row: its name, where its notes go, how heavy it is, its place in the mix, and a menu to
-// rename, colour, duplicate, move and remove it.
+// rename, colour, copy, move and delete it.
 import { useMemo, useRef, useState } from 'react';
-import { CABLE_COLOR_NAMES, CABLE_COLORS } from '../../core/cableColors';
+import { cableColorName } from '../../core/cableOps';
 import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
 import { colorTrack, followsSong, followTrack, MAX_TRACK_VOL, mixTrack, moveTrack, renameTrack, trackName, type Song, type Track } from '../../core/song';
 import { noteRoute } from '../../core/songPlayback';
@@ -11,7 +11,10 @@ import { loadLevel } from '../loadMeter';
 import { MixSlider } from '../mixSlider';
 import { ModuleMenu } from '../moduleMenu';
 import { instrumentTip } from '../presetMenu';
+import { useSettings } from '../settings';
+import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
+import { trackClipboard } from './trackClipboard';
 
 /** Where the track's notes go, or what is missing for the instrument to play them. */
 function NoteRoute({ track, onTrackIn }: { track: Track; onTrackIn(): void }) {
@@ -31,6 +34,12 @@ export interface TrackActions {
   /** The name on a track was clicked: its instrument is asked for. */
   onInstrument(id: string): void;
   onDuplicate(id: string): void;
+  /** Copies a track to the clipboard; onCut also deletes it. */
+  onCopy(id: string): void;
+  onCut(id: string): void;
+  /** Pastes a copied track after this one. */
+  onPaste(id: string): void;
+  /** Deletes a track. */
   onRemove(id: string): void;
   /** Adds a TRACK IN to the track's instrument, so that its notes can be patched. */
   onTrackIn(id: string): void;
@@ -45,6 +54,7 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
   const name = trackName(t), played = instrumentName(t.instrument);
   const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const palette = useSettings().trackPalette;
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
   const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by));
@@ -57,6 +67,9 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
   const pick = (act: string) => {
     if (act === 'rename') setRenaming(true);
     else if (act === 'dup') actions.onDuplicate(t.id);
+    else if (act === 'copy') actions.onCopy(t.id);
+    else if (act === 'cut') actions.onCut(t.id);
+    else if (act === 'paste') actions.onPaste(t.id);
     else if (act === 'up') move(-1);
     else if (act === 'down') move(1);
     else if (act === 'remove') actions.onRemove(t.id);
@@ -76,7 +89,8 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
             {name === played ? <>{bar}{name}</> : <>{name}<small>{bar}{played}</small></>}</button>}
         <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />
         {load !== undefined && <span className={'trk-load ' + loadLevel(load)} title="How much of the computer this track’s sound takes, roughly">{Math.round(load * 100)}%</span>}
-        <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title="Rename, colour, duplicate, move or remove this track"
+        <button className="trk-del" aria-label={`Delete ${name}`} title="Delete this track. Undo brings it back." onClick={() => actions.onRemove(t.id)}><BinIcon /></button>
+        <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title="Rename, colour, copy, move or delete this track"
           onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2 }); }}>⋯</button>
       </div>
       <div className="trk-line">
@@ -98,14 +112,17 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}
           items={[
             { act: 'rename', label: 'Rename…', keys: 'Double-click' },
-            { act: 'dup', label: 'Duplicate track' },
+            { act: 'copy', label: 'Copy track', keys: 'Ctrl+C', sep: true },
+            { act: 'cut', label: 'Cut track', keys: 'Ctrl+X' },
+            { act: 'paste', label: 'Paste track below', keys: 'Ctrl+V', disabled: trackClipboard.read()?.kind !== 'track' },
+            { act: 'dup', label: 'Duplicate track', keys: 'Ctrl+D' },
             { act: 'up', label: 'Move up', disabled: place === 0, sep: true },
             { act: 'down', label: 'Move down', disabled: place === count - 1 },
-            { act: 'remove', label: 'Remove track', disabled: count === 1, sep: true },
+            { act: 'remove', label: 'Delete track', keys: 'Del', sep: true },
           ]}>
           <div className="swatches" role="group" aria-label="Track colour">
-            {CABLE_COLORS.map((c, i) => (
-              <button key={c} className={'swatch' + (c === t.color ? ' cur' : '')} style={{ background: c }} aria-label={CABLE_COLOR_NAMES[i]} aria-pressed={c === t.color} title={CABLE_COLOR_NAMES[i]}
+            {palette.map(c => (
+              <button key={c} className={'swatch' + (c === t.color ? ' cur' : '')} style={{ background: c }} aria-label={cableColorName(c)} aria-pressed={c === t.color} title={cableColorName(c)}
                 onClick={() => { setMenu(null); edits.change(s => colorTrack(s, t.id, c)); }} />
             ))}
           </div>

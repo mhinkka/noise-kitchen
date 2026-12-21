@@ -101,9 +101,9 @@ function makeTrack(instrument: Patch, color: string): Track {
   return { id: uid('track'), color, instrument, clips: [], vol: 1, pan: 0 };
 }
 
-/** A song whose only track plays the given rack, exactly as it is: its modules keep their ids. */
-export const songFromPatch = (p: Patch): Song =>
-  ({ tracks: [makeTrack(p, CABLE_COLORS[0])], bpm: DEFAULT_BPM, beatsPerBar: DEFAULT_BEATS_PER_BAR });
+/** A song whose only track plays the given rack, exactly as it is: its modules keep their ids. palette: the colours tracks take in turn. */
+export const songFromPatch = (p: Patch, palette: readonly string[] = CABLE_COLORS): Song =>
+  ({ tracks: [makeTrack(p, palette[0])], bpm: DEFAULT_BPM, beatsPerBar: DEFAULT_BEATS_PER_BAR });
 
 /**
  * The song to start with, from what storage holds: the saved song, or else the rack saved before there
@@ -119,14 +119,22 @@ export function restoreSong(savedSong: unknown, savedPatch: unknown): Song | nul
 // ---------------------------------------------------------------------------------------------------
 // Changing tracks
 
-/** The song with a new last track playing a copy of the instrument, whose modules get new ids. */
-export function addTrack(s: Song, instrument: Patch): Song {
-  return { ...s, tracks: [...s.tracks, makeTrack(freshIds(instrument), CABLE_COLORS[s.tracks.length % CABLE_COLORS.length])] };
+/** The song with a new last track playing a copy of the instrument, whose modules get new ids. palette: the colours tracks take in turn. */
+export function addTrack(s: Song, instrument: Patch, palette: readonly string[] = CABLE_COLORS): Song {
+  return { ...s, tracks: [...s.tracks, makeTrack(freshIds(instrument), palette[s.tracks.length % palette.length])] };
 }
 
-/** The song without a track. The last one stays, as a song always has a track. */
-export const removeTrack = (s: Song, id: string): Song =>
-  (s.tracks.length > 1 ? { ...s, tracks: s.tracks.filter(t => t.id !== id) } : s);
+/**
+ * The song without a track; the song itself if there is none such. A song always has a track, so a new one with an empty rack takes
+ * the place of the last, unless that is as good as new itself.
+ */
+export function removeTrack(s: Song, id: string, palette: readonly string[] = CABLE_COLORS): Song {
+  const tracks = s.tracks.filter(t => t.id !== id);
+  if (tracks.length === s.tracks.length) return s;
+  const [t] = s.tracks;
+  if (!tracks.length && !t.instrument.modules.length && !t.clips.length && !t.name) return s;
+  return { ...s, tracks: tracks.length ? tracks : [makeTrack({ modules: [], cables: [] }, palette[0])] };
+}
 
 /** The song with a track moved to place `to`, counted from 0 at the top. */
 export function moveTrack(s: Song, id: string, to: number): Song {
@@ -142,11 +150,15 @@ export function moveTrack(s: Song, id: string, to: number): Song {
  * independent of the original. Returns the song itself if there is no such track.
  */
 export function duplicateTrack(s: Song, id: string): Song {
-  const at = s.tracks.findIndex(t => t.id === id);
-  if (at < 0) return s;
-  const t = s.tracks[at];
+  const t = s.tracks.find(x => x.id === id);
+  return t ? pasteTrack(s, t, id) : s;
+}
+
+/** The song with a copy of a track, which may be from another song, right after track `after`, or at the end if there is none such. */
+export function pasteTrack(s: Song, t: Track, after: string): Song {
   const copy: Track = { ...t, id: uid('track'), instrument: freshIds(t.instrument), clips: t.clips.map(c => ({ ...c, id: uid('clip') })) };
-  return { ...s, tracks: [...s.tracks.slice(0, at + 1), copy, ...s.tracks.slice(at + 1)] };
+  const at = s.tracks.findIndex(x => x.id === after), i = at < 0 ? s.tracks.length : at + 1;
+  return { ...s, tracks: [...s.tracks.slice(0, i), copy, ...s.tracks.slice(i)] };
 }
 
 /** The song with track id replaced by fn(it): the song itself if there is no such track or fn changed nothing. */

@@ -60,6 +60,17 @@ export const placedClips = (s: Song, ids: readonly string[]): PlacedClip[] =>
   s.tracks.flatMap(t => t.clips.filter(c => ids.includes(c.id)).map(clip => ({ trackId: t.id, clip })));
 
 /**
+ * The ids of two clips and of all between them: those that start no earlier than the first and no later than the last, on
+ * their track or, if they are on two, on these and every track between. Just `to` if there is no clip `from`.
+ */
+export function clipsBetween(s: Song, from: string | undefined, to: string): string[] {
+  const row = (id?: string) => s.tracks.findIndex(t => t.clips.some(c => c.id === id)), a = row(from), b = row(to);
+  if (a < 0 || b < 0) return [to];
+  const starts = placedClips(s, [from!, to]).map(p => p.clip.start), first = Math.min(...starts), last = Math.max(...starts);
+  return s.tracks.slice(Math.min(a, b), Math.max(a, b) + 1).flatMap(t => t.clips.filter(c => c.start >= first && c.start <= last).map(c => c.id));
+}
+
+/**
  * Clips moved together, by a number of beats and of tracks down the list (trackIds, in order). They keep their places
  * relative to each other: the move stops where one of them meets the start of the song or the first or last track.
  */

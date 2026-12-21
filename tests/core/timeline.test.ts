@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addTrack, loopSong, makeClip, putClip, songFromPatch, type Clip } from '../../src/core/song';
 import { notesStarting } from '../../src/core/songPlayback';
-import { barStep, duplicateClips, gridOf, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
+import { clipsBetween, barStep, duplicateClips, gridOf, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
 import { voicePatch } from '../fixtures';
 
 const note = (pitch: number, start: number) => ({ pitch, start, length: 0.5, vel: 1 });
@@ -81,5 +81,23 @@ describe('resizeClip', () => {
     const loop: Clip = { ...makeClip(4, 8, [note(60, 0), note(62, 1), note(99, 5)]), loop: 2 };
     expect(heard(resizeClip(loop, 'start', 5))).toEqual(heard(loop).slice(1));
     expect(heard(resizeClip(loop, 'start', 3))).toEqual([[62, 3], ...heard(loop)]);
+  });
+});
+
+describe('the clips from one to another', () => {
+  const two = addTrack(addTrack(songFromPatch(voicePatch()), voicePatch()), voicePatch()), [a, b, c] = two.tracks.map(t => t.id);
+  const at = (s: typeof two, track: string, id: string, start: number) => putClip(s, track, { ...makeClip(start, 2), id });
+  // The order in the list is not that on the timeline
+  const s = [[a, 'a3', 8], [a, 'a1', 0], [a, 'a2', 4], [a, 'a4', 12], [b, 'b1', 0], [b, 'b2', 6], [c, 'c1', 8]].reduce((x, [t, id, start]) => at(x, t as string, id as string, start as number), two);
+  it('are those between them on the track, whichever comes first', () => {
+    expect(clipsBetween(s, 'a1', 'a3').sort()).toEqual(['a1', 'a2', 'a3']);
+    expect(clipsBetween(s, 'a4', 'a2').sort()).toEqual(['a2', 'a3', 'a4']);
+    expect(clipsBetween(s, 'a2', 'a2')).toEqual(['a2']);
+  });
+  it('are also those on the tracks between', () => {
+    expect(clipsBetween(s, 'a2', 'c1').sort()).toEqual(['a2', 'a3', 'b2', 'c1']);
+  });
+  it('are only the clicked one without another', () => {
+    expect([clipsBetween(s, undefined, 'a2'), clipsBetween(s, 'gone', 'a2')]).toEqual([['a2'], ['a2']]);
   });
 });

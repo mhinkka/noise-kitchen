@@ -33,6 +33,11 @@ export function DeleteSavedButton({ remove }: { remove: MenuRemove }) {
   );
 }
 
+/** The drawing of a bin. */
+export const BinIcon = () => (
+  <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M1.5 3h9M4.5 3V1.5h3V3M2.7 3l.5 7.5h5.6L9.3 3M4.9 5v3.7M7.1 5v3.7" /></svg>
+);
+
 /** The bin. */
 export function DeleteButton({ remove }: { remove: MenuRemove }) {
   const { asking, handlers } = useAskFirst(remove.run);
@@ -40,7 +45,7 @@ export function DeleteButton({ remove }: { remove: MenuRemove }) {
   return (
     <button className={'pm-del' + (asking ? ' asking' : '')} aria-label={label} title={asking ? AGAIN : label} {...handlers}>
       {asking ? 'Delete?' : (
-        <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M1.5 3h9M4.5 3V1.5h3V3M2.7 3l.5 7.5h5.6L9.3 3M4.9 5v3.7M7.1 5v3.7" /></svg>
+        <BinIcon />
       )}
     </button>
   );

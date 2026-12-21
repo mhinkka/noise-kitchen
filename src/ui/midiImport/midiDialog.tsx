@@ -9,6 +9,7 @@ import { secondsBetween } from '../../core/songTime';
 import { tempoText } from '../../core/tempo';
 import { tipAttrs } from '../dropMenu';
 import { asChosen, instrumentTip } from '../presetMenu';
+import { useSettings } from '../settings';
 import { minutes } from '../songDialog';
 import { MidiInstruments } from './instruments';
 
@@ -23,6 +24,7 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
   file: MidiSong; name: string; song: Song; onOpen(s: Song): void; onAdd(add: (s: Song) => Song, tracks: number): void; onClose(): void;
 }) {
   const instruments = useMemo(() => new MidiInstruments(), []);
+  const { trackPalette } = useSettings();
   const [name, setName] = useState(fileName);
   const [picks, setPicks] = useState<readonly Pick[]>(() => file.parts.map(p => ({ on: true, key: instruments.nearest(p.gm) })));
   const set = (i: number, change: Partial<Pick>) => setPicks(ps => ps.map((p, j) => (j === i ? { ...p, ...change } : p)));
@@ -88,8 +90,8 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
         </section>
         <footer className="lib-foot">
           <div className="instbtns">
-            <button ref={openButton} className="primary" disabled={none} onClick={() => onOpen(songOfParts(file, own, played))} title="In place of the song at hand. Undo brings that back.">Open as a new song</button>
-            <button disabled={none} onClick={() => onAdd(s => addParts(s, played), played.length)}
+            <button ref={openButton} className="primary" disabled={none} onClick={() => onOpen(songOfParts(file, own, played, trackPalette))} title="In place of the song at hand. Undo brings that back.">Open as a new song</button>
+            <button disabled={none} onClick={() => onAdd(s => addParts(s, played, trackPalette), played.length)}
               title={`Adds these as further tracks, from the start of the song. They play at its tempo, ${Math.round(song.bpm * 10) / 10} bpm.`}>Add to this song</button>
           </div>
         </footer>
