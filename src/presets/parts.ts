@@ -3,6 +3,11 @@ import type { M } from '../presetKit';
 
 /** KEYS, the computer keyboard, with the id keys. */
 export const KEYS: M = ['keys', 'keys'];
+/**
+ * KEYS with its computer keyboard moved by some octaves, for low and high instruments. The oscillators stay in tune with the
+ * notes, so that a MIDI file, whose notes are written where they sound, plays at its own pitch.
+ */
+export const KEYS_AT = (oct: number): M => ['keys', 'keys', { oct }];
 /** KEYS with eight voices on its P jacks, for sounds that ring long after their key. */
 export const KEYS8: M = ['keys', 'keys', { v8: 1 }];
 /**

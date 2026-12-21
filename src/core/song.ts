@@ -6,6 +6,7 @@ import { enginePatch } from './bypass';
 import { CABLE_COLORS } from './cableColors';
 import { tidySongCategory } from './categories';
 import { instrumentName, MAX_DESC, MAX_INSTRUMENT_NAME, tidyText } from './instrumentInfo';
+import { sanitizeLanes, type Lanes } from './lanes';
 import { clamp } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import type { Patch } from './types';
@@ -18,9 +19,10 @@ export interface Note { pitch: number; start: number; length: number; vel: numbe
  * end, or before its start (at a negative beat), are kept but not played, so a clip made shorter and
  * longer again loses nothing.
  * loop: the clip plays its first `loop` beats over and over until its end; without it, its notes play once.
+ * lanes: pitch bend and the like that move while the notes play (see core/lanes.ts).
  * kind leaves room for other clips, such as audio, without converting saved songs.
  */
-export interface Clip { id: string; kind: 'notes'; start: number; length: number; notes: Note[]; loop?: number }
+export interface Clip { id: string; kind: 'notes'; start: number; length: number; notes: Note[]; loop?: number; lanes?: Lanes }
 
 /** One track: an instrument of its own, and when it plays. */
 export interface Track {
@@ -46,10 +48,17 @@ export interface Track {
 /** A stretch of the song, in beats, that plays over and over. off: kept, but not in use now. */
 export interface SongLoop { start: number; end: number; off?: boolean }
 
+/** Another tempo from a beat on, until the next change. */
+export interface TempoChange { beat: number; bpm: number }
+
 /** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
   tracks: Track[];
+  /** The tempo it starts at. */
   bpm: number;
+  /** Changes of tempo after that, in order, each on a beat of its own; missing means none. core/tempo.ts makes them. */
+  tempos?: TempoChange[];
+  /** The length of a bar in quarter notes. It need not be whole: a bar of 7/8 is 3.5. */
   beatsPerBar: number;
   loop?: SongLoop;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
@@ -63,8 +72,10 @@ export interface Song {
 
 /** The tempo a song may have, in beats per minute: the range of the sequencers' own Tempo knobs. */
 export const MIN_BPM = 30, MAX_BPM = 300;
-/** Most beats in a bar. */
-export const MAX_BEATS_PER_BAR = 16;
+/** Most beats in a bar, and the parts of a beat a bar's length is counted in: sixteenth notes. */
+export const MAX_BEATS_PER_BAR = 16, BAR_PARTS = 4;
+/** The most tempo changes a song keeps. */
+export const MAX_TEMPOS = 5000;
 /** The loudest a track's volume, and the master volume, goes, as a gain. */
 export const MAX_TRACK_VOL = 2, MAX_MASTER_VOL = 2;
 /** The last beat a song can reach, and the shortest note or clip, in beats. */
@@ -194,7 +205,7 @@ export function trackToShow(before: Song, after: Song, shown: string): string {
   return !changed.length || changed.includes(shown) ? shown : changed[0];
 }
 
-/** The song at another tempo, within what songs may have. */
+/** The song starting at another tempo, within what songs may have. */
 export const setTempo = (s: Song, bpm: number): Song => {
   const next = clamp(bpm, MIN_BPM, MAX_BPM);
   return next === s.bpm ? s : { ...s, bpm: next };
@@ -361,11 +372,20 @@ function sanitizeNote(x: Raw): Note | null {
 /** A clip with only its usable notes, or null if it is of a kind not known here or has no place on the timeline. */
 function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
   if (x.kind !== 'notes' || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
+  const lanes = sanitizeLanes(x.lanes, MAX_BEAT);
   const notes = raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
   return {
     id: clipId(x.id), kind: 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes,
     ...(isNumber(x.loop) && x.loop > 0 ? { loop: clamp(x.loop, MIN_CLIP_LOOP, MAX_BEAT) } : {}),
+    ...(lanes ? { lanes } : {}),
   };
+}
+
+/** Tempo changes in order, one to a beat, without those that are on the first beat or change nothing. */
+function sanitizeTempos(x: unknown, bpm: number): TempoChange[] {
+  const byBeat = new Map(raws(x).flatMap(t => (isNumber(t.beat) && t.beat > 0 && isNumber(t.bpm) ? [[Math.min(t.beat, MAX_BEAT), clamp(t.bpm, MIN_BPM, MAX_BPM)]] : [])));
+  const all = [...byBeat].map(([beat, tempo]) => ({ beat, bpm: tempo })).sort((a, b) => a.beat - b.beat);
+  return all.filter((t, i) => t.bpm !== (all[i - 1]?.bpm ?? bpm)).slice(0, MAX_TEMPOS);
 }
 
 /**
@@ -398,8 +418,10 @@ export function sanitizeSong(x: unknown): Song | null {
   const out: Song = {
     tracks,
     bpm: number(x.bpm, MIN_BPM, MAX_BPM, DEFAULT_BPM),
-    beatsPerBar: Math.round(number(x.beatsPerBar, 1, MAX_BEATS_PER_BAR, DEFAULT_BEATS_PER_BAR)),
+    beatsPerBar: Math.round(number(x.beatsPerBar, 1, MAX_BEATS_PER_BAR, DEFAULT_BEATS_PER_BAR) * BAR_PARTS) / BAR_PARTS,
   };
+  const tempos = sanitizeTempos(x.tempos, out.bpm);
+  if (tempos.length) out.tempos = tempos;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

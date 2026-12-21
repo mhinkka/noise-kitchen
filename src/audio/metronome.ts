@@ -1,6 +1,6 @@
 // The metronome: a bar counted in before a recording, and a click on every beat while it goes on. It goes
 // straight to the speakers, past the tracks.
-import { stepsIn } from '../core/songTime';
+import { barBeatsIn } from '../core/songTime';
 import type { AudioHost } from './AudioModule';
 import type { Transport } from './transport';
 
@@ -27,7 +27,7 @@ export class Metronome {
       this.counted = startsAt;
       for (let i = 0; i < countIn; i++) this.click(startsAt - (countIn - i) * 60 / bpm, i % beatsPerBar === 0);
     }
-    if (on) for (const s of spans) for (const { n, t } of stepsIn(s, 1)) this.click(t, n % beatsPerBar === 0);
+    if (on) for (const s of spans) for (const { t, first } of barBeatsIn(s, beatsPerBar)) this.click(t, first);
   }
 
   /** Takes back the clicks that have not sounded yet. */

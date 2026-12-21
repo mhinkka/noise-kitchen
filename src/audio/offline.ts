@@ -2,7 +2,8 @@
 // computer can instead of in real time. Used to export audio files and to measure how heavy a patch is.
 import { enginePatch } from '../core/bypass';
 import type { Song } from '../core/song';
-import { cutSong, secondsOf } from '../core/songShare';
+import { cutSong } from '../core/songShare';
+import { secondsBetween } from '../core/songTime';
 import type { Patch } from '../core/types';
 import { Engine } from './Engine';
 
@@ -78,7 +79,7 @@ const LIMITER_DELAY = 0.006;
  * without a tail can be repeated.
  */
 export async function renderSong(song: Song, { from, to, tail }: { from: number; to: number; tail: number }, o: RenderOptions): Promise<AudioBuffer> {
-  const seconds = secondsOf(song, to - from) + tail;
+  const seconds = secondsBetween(song, from, to) + tail;
   const { buf, engine } = await render(e => {
     e.syncSong(cutSong(song, to));
     e.transport.seek(from);

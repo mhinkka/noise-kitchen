@@ -3,6 +3,42 @@
 // those modules, so importing that from here would be a circular import.
 import type { Song } from './song';
 
+/** The part of a song that says how fast it goes: the tempo it starts at, and the changes after that, in order. */
+export type Tempo = Pick<Song, 'bpm' | 'tempos'>;
+
+/** The tempo at a beat. A change counts from its own beat on. */
+export function tempoAt({ bpm, tempos }: Tempo, beat: number): number {
+  let now = bpm;
+  for (const t of tempos ?? []) { if (t.beat > beat) break; now = t.bpm; }
+  return now;
+}
+
+/** The beat of the next tempo change after a beat, or Infinity. */
+const nextChange = ({ tempos }: Tempo, beat: number) => tempos?.find(t => t.beat > beat)?.beat ?? Infinity;
+
+/** How long the song takes from one beat to another, in seconds. */
+export function secondsBetween(t: Tempo, from: number, to: number): number {
+  let sum = 0;
+  for (let at = from; at < to;) {
+    const end = Math.min(to, nextChange(t, at));
+    sum += (end - at) * 60 / tempoAt(t, at);
+    at = end;
+  }
+  return sum;
+}
+
+/** How many beats go by in some seconds from a beat on. */
+export function beatsIn(t: Tempo, from: number, seconds: number): number {
+  let at = from;
+  for (let left = seconds; left > 0;) {
+    const end = nextChange(t, at), spb = 60 / tempoAt(t, at), needs = (end - at) * spb;
+    if (needs >= left) return at + left / spb - from;
+    left -= needs;
+    at = end;
+  }
+  return at - from;
+}
+
 /**
  * A stretch of the song in one unbroken run, from beat `from` up to but not including beat `to`.
  * time: when it starts, on the audio clock; spb: seconds per beat. jump: the song did not arrive here by
@@ -15,21 +51,23 @@ export interface Cursor { beat: number; time: number; jump: boolean }
 
 /**
  * The stretches of the song that play from the cursor until audio time `until`, and where to go on from
- * then. Reaching the loop's end goes back to its start; a song past the loop's end plays on.
+ * then. Reaching the loop's end goes back to its start; a song past the loop's end plays on. A tempo change starts a new
+ * stretch, as each has one speed.
  */
-export function nextSpans(c: Cursor, until: number, bpm: number, loop?: Song['loop']): { spans: Span[]; cursor: Cursor } {
-  const spb = 60 / bpm, spans: Span[] = [];
+export function nextSpans(c: Cursor, until: number, tempo: Tempo, loop?: Song['loop']): { spans: Span[]; cursor: Cursor } {
+  const spans: Span[] = [];
   let { beat, time, jump } = c;
   while (time < until) {
-    const to = beat + (until - time) / spb;
-    if (!loop || beat >= loop.end || to < loop.end) {
+    const spb = 60 / tempoAt(tempo, beat), to = beat + (until - time) / spb;
+    const back = loop && beat < loop.end ? loop.end : Infinity, stop = Math.min(back, nextChange(tempo, beat));
+    if (to < stop) {
       spans.push({ from: beat, to, time, spb, jump });
       return { spans, cursor: { beat: to, time: until, jump: false } };
     }
-    spans.push({ from: beat, to: loop.end, time, spb, jump });
-    time += (loop.end - beat) * spb;
-    beat = loop.start;
-    jump = true;
+    spans.push({ from: beat, to: stop, time, spb, jump });
+    time += (stop - beat) * spb;
+    jump = stop === back;
+    beat = jump ? loop!.start : stop;
   }
   return { spans, cursor: { beat, time, jump } };
 }
@@ -52,12 +90,24 @@ export function beatAt(spans: readonly Span[], t: number): number | undefined {
 
 /** A place in the song as bar and beat, both counted from 1, such as "3.2". */
 export function barBeat(beat: number, beatsPerBar: number) {
-  const b = Math.floor(beat + 1e-6); // a hair short of a beat is that beat
-  return `${Math.floor(b / beatsPerBar) + 1}.${(b % beatsPerBar) + 1}`;
+  const at = beat + 1e-6, bar = Math.floor(at / beatsPerBar); // a hair short of a beat is that beat
+  return `${bar + 1}.${Math.floor(at - bar * beatsPerBar) + 1}`;
 }
 
 /** A step of an even grid: its number counted from the start of the song, when it plays, and how long it lasts. */
 export interface GridStep { n: number; t: number; dur: number }
+
+/** The beats of the bars that start in the span: when each plays, and whether it is the first of its bar. A bar of 3½ beats ends with half a one. */
+export function barBeatsIn(s: Span, beatsPerBar: number): { t: number; first: boolean }[] {
+  const out: { t: number; first: boolean }[] = [];
+  for (let bar = Math.floor(s.from / beatsPerBar); bar * beatsPerBar < s.to; bar++) {
+    for (let i = 0; i < beatsPerBar; i++) {
+      const beat = bar * beatsPerBar + i;
+      if (beat >= s.from && beat < s.to) out.push({ t: timeOf(s, beat), first: i === 0 });
+    }
+  }
+  return out;
+}
 
 /** The steps of a grid of `perBeat` steps to the beat that start in the span. */
 export function stepsIn(s: Span, perBeat: number): GridStep[] {

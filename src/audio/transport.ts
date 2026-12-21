@@ -1,9 +1,10 @@
 // Plays a song: keeps the playhead, and hands each track's notes to its instrument a little ahead of time
 // with their exact times. The engine runs it on the module clock, before the modules.
 import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
+import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
 import { notesStarting, songNoteTargets } from '../core/songPlayback';
 import type { Passage } from '../core/passage';
-import { beatAt, nextSpans, spanAt, timeOf, type Cursor, type Span } from '../core/songTime';
+import { beatAt, nextSpans, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
 import type { Patch } from '../core/types';
 import type { NoteReceiver } from './noteReceiver';
 import type { SongClock } from './songClock';
@@ -13,12 +14,23 @@ const LOOKAHEAD = 0.12;
 /** How long after pressing Play the first beat sounds, in seconds, so that it is not late. */
 const LEAD = 0.05;
 
+/** How long after a stop volume and pan go back to rest, in seconds, and how gently: what still rings after a fade must not come back. */
+const RING = 2.5, SETTLE = 0.3;
+
+/** What of a track's channel strip the lanes of its clips move. */
+export interface TrackStrip {
+  /** Moves the volume (a gain) or the pan (added to the track's own) at time t. time: how gently, in seconds. */
+  move(kind: 'vol' | 'pan', value: number, t: number, time?: number): void;
+}
+
 /** What the transport needs from the engine. */
 export interface TransportHost {
   /** The time on the audio clock. */
   now(): number;
   /** The running module with this engine id, if it plays notes. */
   receiver(id: string): NoteReceiver | undefined;
+  /** A track's channel strip, for the volume and pan lanes of its clips. */
+  strip?(trackId: string): TrackStrip | undefined;
   /** Whether a recording is under way, which may go on past the end of the song. */
   recording?(): boolean;
 }
@@ -26,12 +38,15 @@ export interface TransportHost {
 /** How long stretches already played are remembered, in seconds, for telling where a note heard a moment ago was. */
 const MEMORY = 1;
 
-/** A track as the transport plays it. targets: the engine ids of the modules that play its notes. */
-interface Part { id: string; clips: readonly Clip[]; targets: readonly string[] }
+/**
+ * A track as the transport plays it. targets: the engine ids of the modules that play its notes; controls: of those that are bent
+ * and modulated; lanes: those its clips have.
+ */
+interface Part { id: string; clips: readonly Clip[]; targets: readonly string[]; controls: readonly string[]; lanes: readonly LaneKind[] }
 /** A note that has been started and not yet ended. end: in beats. */
 interface Sounding { track: string; targets: readonly string[]; pitch: number; end: number }
 
-/** The song's transport: play, stop and the playhead. Tells its subscribers when any of it changes but the moving playhead. */
+/** The song's transport: play, stop and the playhead. Tells its subscribers when any of it changes, the tempo too, but not the moving playhead. */
 export class Transport implements SongClock {
   /** Where scheduling goes on from; time is −1 until it is known (see begin). */
   private cursor: Cursor = { beat: 0, time: -1, jump: true };
@@ -53,18 +68,25 @@ export class Transport implements SongClock {
   private home = 0;
   /** When the last release of every note takes effect: what starts again after it must not start before it. */
   private quiet = 0;
-  private tempo = 120;
+  private map: Tempo = { bpm: 120 };
+  /** The tempo subscribers were last told of. */
+  private told = 120;
   private bar = 4;
   private following: ReadonlySet<string> = new Set();
   private moduleIds: readonly string[] = [];
   private sounding: Sounding[] = [];
+  /** The lanes that are not at rest now, by track and kind, and where they were last moved to. */
+  private readonly moved = new Map<string, { part: Part; kind: LaneKind; value: number }>();
   private held = new Set<string>();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly host: TransportHost) {}
 
   get playing() { return this.on; }
-  get bpm() { return this.tempo; }
+  /** The tempo where the playhead is. During the count-in, the one the song starts at. */
+  get bpm() { return tempoAt(this.map, this.position()); }
+  /** The song's tempo and its changes. */
+  get tempo() { return this.map; }
   get spans() { return this.due; }
   get serial() { return this.count; }
   get beatsPerBar() { return this.bar; }
@@ -84,18 +106,22 @@ export class Transport implements SongClock {
     this.listeners.add(cb);
     return () => { this.listeners.delete(cb); };
   };
-  private tell() { this.listeners.forEach(cb => cb()); }
+  private tell() { this.told = this.bpm; this.listeners.forEach(cb => cb()); }
 
   /** Takes over a changed song, while playing too. patch: the song as the engine plays it (see songEnginePatch). */
   setSong(s: Song, patch: Patch) {
     const targets = songNoteTargets(patch);
-    this.parts = s.tracks.map(t => ({ id: t.id, clips: t.clips, targets: targets.get(t.id) ?? [] }));
+    this.parts = s.tracks.map(t => ({
+      id: t.id, clips: t.clips, targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [],
+      lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])),
+    }));
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);
     this.range = activeLoop(s);
     this.end = lastBarEnd(s);
-    this.tempo = s.bpm;
+    this.map = { bpm: s.bpm, tempos: s.tempos };
     this.bar = s.beatsPerBar;
+    if (this.on && this.cursor.time >= 0) this.refreshLanes();
     this.tell();
   }
 
@@ -150,6 +176,7 @@ export class Transport implements SongClock {
     if (this.part) this.part = this.until = undefined;
     this.on = false;
     this.releaseAll();
+    this.restLanes();
     this.due = [];
     this.recent = [];
     this.count++;
@@ -176,7 +203,7 @@ export class Transport implements SongClock {
   /** How many beats of the count-in are left, or 0. */
   countdown() {
     if (!this.on || !this.counting) return 0;
-    return this.begins === undefined ? this.counting : Math.min(this.counting, Math.max(0, Math.ceil((this.begins - this.host.now()) * this.tempo / 60)));
+    return this.begins === undefined ? this.counting : Math.min(this.counting, Math.max(0, Math.ceil((this.begins - this.host.now()) * this.bpm / 60)));
   }
 
   /** The modules that play a track's notes. */
@@ -204,14 +231,16 @@ export class Transport implements SongClock {
       return;
     }
     if (cursor.time < 0) {
-      cursor = { ...cursor, time: Math.max(now + LEAD, this.quiet) + this.counting * 60 / this.tempo };
+      cursor = { ...cursor, time: Math.max(now + LEAD, this.quiet) + this.counting * 60 / tempoAt(this.map, cursor.beat) };
       this.begins = cursor.time;
     }
     // After a hold-up, such as a tab in the background, the song goes on from where it was
     else if (cursor.time < now) cursor = { ...cursor, time: now + 0.01 };
-    const next = nextSpans(cursor, now + LOOKAHEAD, this.tempo, this.loop);
-    const last = next.spans[next.spans.length - 1];
-    if (ending !== undefined && last && last.from < ending && last.to >= ending) {
+    const next = nextSpans(cursor, now + LOOKAHEAD, this.map, this.loop);
+    const at = ending === undefined ? -1 : next.spans.findIndex(s => s.from < ending && s.to >= ending);
+    if (ending !== undefined && at >= 0) {
+      const last = next.spans[at];
+      next.spans.length = at + 1;
       last.to = ending; // exactly, so that nothing on that beat starts
       next.cursor = { beat: ending, time: timeOf(last, ending), jump: false };
     }
@@ -220,6 +249,7 @@ export class Transport implements SongClock {
     this.count++;
     this.recent = [...this.recent.slice(spanAt(this.recent, now - MEMORY)), ...next.spans];
     for (const s of next.spans) this.playSpan(s);
+    if (this.bpm !== this.told) this.tell();
     if (ending !== undefined && next.cursor.beat >= ending) this.endNotes(() => true, () => next.cursor.time);
   }
 
@@ -227,6 +257,7 @@ export class Transport implements SongClock {
   contextLost() {
     const beat = this.position();
     this.sounding = []; // the modules holding them go too
+    this.moved.clear();
     this.due = [];
     this.recent = [];
     this.quiet = 0; // the new clock starts over
@@ -238,6 +269,10 @@ export class Transport implements SongClock {
   /** Starts and ends the notes that fall in a span. After a jump, such as a loop going round, the notes still held end first. */
   private playSpan(s: Span) {
     if (s.jump) this.endNotes(() => true, () => s.time);
+    for (const p of this.parts) for (const kind of p.lanes) {
+      if (s.jump) this.move(p, kind, laneAt(p.clips, kind, s.from), s.time);
+      for (const e of laneEvents(p.clips, kind, s.from, s.to)) this.move(p, kind, e.value, timeOf(s, e.beat));
+    }
     for (const p of this.parts) {
       if (!p.targets.length || !this.hears(p.id)) continue;
       for (const n of notesStarting(p.clips, s.from, s.to)) {
@@ -248,6 +283,31 @@ export class Transport implements SongClock {
       }
     }
     this.endNotes(x => x.end <= s.to, x => timeOf(s, Math.max(x.end, s.from)));
+  }
+
+  /** Moves a lane of a track: bend and modulation go to its modules, volume and pan to its channel strip. */
+  private move(part: Part, kind: LaneKind, value: number, t: number, gently?: number) {
+    const key = `${part.id}/${kind}`;
+    if (value === LANES[kind].rest) this.moved.delete(key); else this.moved.set(key, { part, kind, value });
+    if (kind === 'vol' || kind === 'pan') this.host.strip?.(part.id)?.move(kind, value, t, gently);
+    else for (const id of part.controls) this.host.receiver(id)?.control?.(kind, value, t, 'track');
+  }
+
+  /** Puts the lanes right after the song was changed while it plays: painted over, removed, or on an instrument that is new. */
+  private refreshLanes() {
+    const t = Math.max(this.host.now(), this.cursor.time), before = new Map(this.moved);
+    for (const part of this.parts) for (const kind of LANE_KINDS) {
+      const { rest } = LANES[kind], was = before.get(`${part.id}/${kind}`), value = laneAt(part.clips, kind, this.cursor.beat);
+      if (value !== (was?.value ?? rest) || (was && was.part.controls.join() !== part.controls.join())) this.move(part, kind, value, t);
+    }
+  }
+
+  /** Puts every lane back to rest when the song stops. */
+  private restLanes() {
+    for (const { part, kind } of [...this.moved.values()]) {
+      const { rest, holds } = LANES[kind];
+      if (holds) this.move(part, kind, rest, this.quiet + RING, SETTLE); else this.move(part, kind, rest, this.quiet);
+    }
   }
 
   /** Ends the sounding notes that `which` picks, earliest first, each at time when(it). */

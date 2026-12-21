@@ -83,7 +83,7 @@ export class Engine implements AudioHost {
   private readonly meters = new Map<string, AnalyserNode>();
   private readonly meterBuf = new Float32Array(METER_SIZE);
   /** Plays the song last synced. It keeps its place when the audio restarts. */
-  readonly transport: Transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording });
+  readonly transport: Transport = new Transport({ now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording, strip: id => this.buses.get(id) });
   get song() { return this.transport; }
   /** Records what is played live into the armed track. */
   readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);

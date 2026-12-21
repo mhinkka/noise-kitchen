@@ -6,7 +6,7 @@ import { stepsIn, type GridStep, type Span } from '../core/songTime';
 export interface SongClock {
   /** Whether the song is playing. */
   readonly playing: boolean;
-  /** The song's tempo. */
+  /** The song's tempo where it is now. */
   readonly bpm: number;
   /** Beats in a bar of the song. */
   readonly beatsPerBar: number;
@@ -52,7 +52,7 @@ export class SongFollower {
     return song.isHeld(this.id) ? 'off' : 'free';
   }
 
-  /** The song's tempo. */
+  /** The song's tempo now. */
   get bpm() { return this.clock().bpm; }
 
   /**

@@ -1,6 +1,7 @@
 // Base class of the modules that turn notes into voltages: KEYS, MIDI-CV and TRACK IN.
 import { AudioModule, type AudioHost } from './AudioModule';
 import { voiceCount } from '../core/voiceCount';
+import { Expression } from './expression';
 import { LiveNotes } from './liveNotes';
 import type { NoteReceiver, NoteSource } from './noteReceiver';
 import { VoiceAllocator } from './voices';
@@ -17,6 +18,8 @@ const GATE_GAP = 0.001;
 export abstract class NoteModule extends AudioModule implements NoteReceiver {
   protected readonly voices: VoiceAllocator;
   private readonly live: LiveNotes;
+  /** Pitch bend and modulation. It is behind the jacks Bend and Mod. */
+  private readonly expression: Expression;
   /** When each gate voltage last rose. */
   private readonly rose = new Map<ConstantSourceNode, number>();
 
@@ -24,6 +27,9 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   constructor(host: AudioHost, id: string, params: Record<string, number>,
     private readonly jackVoices: number, private readonly polyJacks: readonly string[]) {
     super(host, id, params);
+    this.expression = new Expression({ ctx: host.ctx, own: node => this.own(node), pitches: () => this.pitchVolts() });
+    this.output('bend', this.expression.bendJack);
+    this.output('mod', this.expression.modJack);
     this.live = new LiveNotes((n, vel, t) => host.notePlayed(id, n, vel, t));
     this.voices = new VoiceAllocator({
       play: (voice, note, vel, t) => this.play(voice, note, vel, t),
@@ -31,6 +37,8 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
     }, params.poly >= 0.5 ? jackVoices : 1);
   }
 
+  /** The pitch voltages of all voices, so that bends can be added to them. */
+  protected abstract pitchVolts(): readonly AudioParam[];
   /** Sets a voice's outputs to a note. With a null velocity only the pitch changes (see VoiceOutputs). */
   protected abstract play(voice: number, note: number, vel: number | null, t: number): void;
   /** Closes a voice's gate. */
@@ -43,7 +51,11 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   }
 
   protected onOutputPatched(port: string) { if (this.polyJacks.includes(port)) this.fitVoices(); }
-  protected onParam(k: string, _v: number) { if (k === 'poly' || k === 'v8') this.fitVoices(); }
+  protected onParam(k: string, v: number) {
+    if (k === 'poly' || k === 'v8') this.fitVoices();
+    else if (k === 'vib') this.expression.setVibrato(v);
+    else if (k === 'range') this.expression.setRange(v);
+  }
 
   /**
    * Opens or closes a voice's gate: its voltage, its channel of the jack P Gate (pg), and its own jack if it has one.
@@ -84,6 +96,20 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   allOff(t = this.ctx.currentTime, source: NoteSource = 'live') {
     if (source === 'live') this.live.allOff(t);
     this.voices.allOff(t, source);
+  }
+
+  /** Bends the notes by some semitones, or modulates them from 0 to 1. */
+  control(kind: 'bend' | 'mod', value: number, t: number, source: NoteSource) {
+    if (kind === 'bend') this.expression.bendBy(value, t); else this.expression.modulate(value, t, source);
+  }
+
+  /** Follows the wheels of a MIDI keyboard, given one of its messages. Returns whether the message was about a wheel. */
+  wheels(d: ArrayLike<number>): boolean {
+    const cmd = d[0] & 0xf0, t = this.ctx.currentTime;
+    if (cmd === 0xe0) this.expression.turnWheel(Math.max(-1, ((d[2] << 7) | d[1]) / 8192 - 1), t);
+    else if (cmd === 0xb0 && d[1] === 1) this.expression.modulate(d[2] / 127, t, 'live');
+    else return false;
+    return true;
   }
 
   /** Lets go of everything played live, when the panel goes away. */

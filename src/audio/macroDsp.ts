@@ -258,11 +258,13 @@ export class MacroDsp {
           break;
         }
         case 11: { // String: a plucked, slightly stiff string (Karplus-Strong)
-          const L = Math.min(this.ks.length - 2, sr / f), len = this.ks.length;
+          // The two filters in the loop delay the string too: without taking that off its length, it plays flat, the higher the more
+          const damp = 0.25 + 0.75 * t, c = -h * 0.6, late = (1 - damp) / damp + (1 - c) / (1 + c);
+          const L = Math.max(1, Math.min(this.ks.length - 2, sr / f - late)), len = this.ks.length;
           let pos = this.ksW - L; while (pos < 0) pos += len;
           const j = Math.floor(pos), fr = pos - j, y = this.ks[j % len] * (1 - fr) + this.ks[(j + 1) % len] * fr;
-          this.ksLp += (0.25 + 0.75 * t) * (y - this.ksLp);
-          const c = -h * 0.6, ap = c * this.ksLp + this.ksAp; this.ksAp = this.ksLp - c * ap;
+          this.ksLp += damp * (y - this.ksLp);
+          const ap = c * this.ksLp + this.ksAp; this.ksAp = this.ksLp - c * ap;
           let ex = 0;
           if (this.ksEx > 0 || bow) { if (this.ksEx > 0) this.ksEx--; this.exLp += (0.1 + 0.9 * t) * (this.noise() - this.exLp); ex = this.exLp * (this.ksEx > 0 ? 1 : BOW_STRING); }
           const g = 10 ** (-3 / ((0.15 * 2 ** (m * 5.5)) * f));

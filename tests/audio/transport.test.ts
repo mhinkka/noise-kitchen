@@ -36,8 +36,9 @@ describe('Transport', () => {
       noteOn: (n, _v, t, src) => void log.push(`+${n}@${at(t)} ${src}`),
       noteOff: (n, t) => void log.push(`-${n}@${at(t)}`),
       allOff: t => void log.push(`off@${at(t)}`),
+      control: (kind, v, t) => void log.push(`${kind} ${v}@${at(t)}`),
     };
-    transport = new Transport({ now: () => now, receiver: id => (id.endsWith('|keys') ? receiver : undefined) });
+    transport = new Transport({ now: () => now, strip: () => ({ move: (kind, v, t) => void log.push(`${kind} ${v}@${at(t)}`) }), receiver: id => (id.endsWith('|keys') ? receiver : undefined) });
   });
 
   it('plays notes at exact times, from a moment after Play', () => {
@@ -54,6 +55,39 @@ describe('Transport', () => {
     transport.play();
     run(3);
     expect(log).toEqual(['+60@0.050 track', '-60@1.050', '+60@1.050 track', '-60@1.550', '+64@1.550 track', '-64@2.050']);
+  });
+
+  it('goes at the tempo of each stretch, and tells when it changes', () => {
+    load(song([note(60, 0, 1), note(62, 2, 1), note(64, 4, 1)], { tempos: [{ beat: 2, bpm: 120 }] }));
+    const told: number[] = [];
+    transport.subscribe(() => told.push(transport.bpm));
+    transport.play();
+    run(3.6);
+    expect(log.filter(l => l.startsWith('+'))).toEqual(['+60@0.050 track', '+62@2.050 track', '+64@3.050 track']);
+    expect(told).toEqual([60, 120]);
+    // An ending that falls right after a tempo change is still found
+    transport.stop();
+    transport.seek(0);
+    transport.play(0, 2.01);
+    run(8);
+    expect([transport.playing, transport.position()]).toEqual([false, 2.01]);
+  });
+
+  it('bends the notes with the lanes of the clips, and lets go of them when it stops', () => {
+    const s = song([note(60, 0, 4)]);
+    load({ ...s, tracks: [{ ...s.tracks[0], clips: [{ ...s.tracks[0].clips[0], lanes: { bend: [[1, 2]], vol: [[1, 0.5]] } }] }] });
+    transport.play();
+    run(1.5);
+    // A lane taken away while it plays goes to rest at once
+    load(s);
+    run(2);
+    expect(log.filter(l => /bend|vol/.test(l))).toEqual(['bend 0@0.050', 'bend 0@0.050', 'vol 1@0.050', 'vol 1@0.050', 'bend 2@1.050', 'vol 0.5@1.050', 'bend 0@1.595', 'vol 1@1.595']);
+    log.length = 0;
+    load({ ...s, tracks: [{ ...s.tracks[0], clips: [{ ...s.tracks[0].clips[0], lanes: { bend: [[1, 2]], vol: [[1, 0.5]] } }] }] });
+    transport.stop();
+    // The volume waits until what rings on has died away
+    const [bend, vol] = log.filter(l => /bend|vol/.test(l)).slice(-2).map(l => +l.split('@')[1]);
+    expect(vol - bend).toBeCloseTo(2.5, 2);
   });
 
   it('stops by itself at the beat asked for, once everything up to it has played', () => {

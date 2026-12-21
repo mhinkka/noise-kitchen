@@ -131,7 +131,7 @@ export const DRUMS: Preset[] = [
       `keys.gate>smp.gate smp.out>vcf.in vcf.lpf>out.l smp.out>scope.ch1`),
   },
   {
-    name: 'Kick drum', category: 'Drums & percussion', gm: 118,
+    name: 'Kick drum', category: 'Drums & percussion',
     desc: 'KICK on its own, from a deep kick on the low keys to toms further up.\n\n' +
       'KEYS V/Oct also goes to Tune, so higher keys play higher drums.\n\n' +
       '**Play:** press any key to hit it.\n\n' +

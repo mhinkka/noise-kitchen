@@ -1,6 +1,7 @@
 // The rules for editing the notes of a clip, as the piano roll does: moving, resizing, copying and lining them
 // up. Notes have no ids: a song never changes a note in place, so a note is known by being the same object.
 // Starts are in beats from the start of the clip, where a note may also lie outside it (see Clip).
+import { withLane, type LaneKind, type LanePoint } from './lanes';
 import { clamp } from './params';
 import { MIN_LENGTH, putClip, type Clip, type Note, type Song } from './song';
 import { placedClips } from './timeline';
@@ -32,6 +33,12 @@ export function replaceNotes(s: Song, clipId: string, out: readonly Note[], into
     return i < 0 ? [n] : into.slice(i, i + 1);
   });
   return putClip(s, at.trackId, { ...at.clip, notes: [...notes, ...into.slice(out.length)] });
+}
+
+/** The song with a lane of a clip replaced. */
+export function putLane(s: Song, clipId: string, kind: LaneKind, points: readonly LanePoint[]): Song {
+  const at = placedClips(s, [clipId])[0];
+  return at ? putClip(s, at.trackId, withLane(at.clip, kind, points)) : s;
 }
 
 /**

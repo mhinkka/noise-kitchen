@@ -1,6 +1,6 @@
 // Built-in instruments, Pads & strings: pads and strings.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
+import { KEYS, KEYS_AT, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
 /** The cables of the solo strings: two saws, filtered and shaped by an envelope and the velocity, through CHORUS and PLATE. */
@@ -149,7 +149,7 @@ export const PADS: Preset[] = [
       'The VCO plays its pulse wave, and one slow LFO moves the pulse width of every voice through the PW input: the shimmering PWM string sound.\n\n' +
       '**Play:** hold three or four keys at once.',
     patch: build(
-      [KEYS, ['lfo', 'lfo', { rate: 0.7 }], ['vco', 'vco', { freq: -12, pw: 0.5, pwm: 0.55 }], ['env', 'adsr', { a: 0.35, d: 0.6, s: 0.85, r: 1.4 }],
+      [KEYS_AT(-1), ['lfo', 'lfo', { rate: 0.7 }], ['vco', 'vco', { pw: 0.5, pwm: 0.55 }], ['env', 'adsr', { a: 0.35, d: 0.6, s: 0.85, r: 1.4 }],
         ['vca', 'vca', { level: 0.8 }], touch(0.25), ['vcf', 'vcf', { cutoff: 2600, res: 0.1 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.75, decay: 0.7 }], OUT, SCOPE],
       `keys.pv>vco.voct keys.pg>env.gate lfo.sin>vco.pw vco.sqr>vca.in env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv
        vel.out>vcf.in vcf.lpf>plate.l plate.l>out.l plate.r>out.r vel.out>scope.ch1 lfo.sin>scope.ch2`),

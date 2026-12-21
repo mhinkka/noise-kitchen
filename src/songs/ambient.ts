@@ -4,7 +4,7 @@ import type { Song } from '../core/song';
 import { bars, example, hold, makeSong, melody } from './songKit';
 
 /** The chords that go round, two bars each: Am9, Fmaj7, Cmaj7 and G6. */
-const CHORDS = melody('8/ A4+C5+E5+B5 F4+A4+C5+E5 G4+C5+E5+B5 G4+B4+D5+E5');
+const CHORDS = melody('8/ A3+C4+E4+B4 F3+A3+C4+E4 G3+C4+E4+B4 G3+B3+D4+E4');
 const ROOTS = melody('8/ A2 F2 C3 G2');
 const VOICE = melody('6/ E5 2/ D5 8/ C5 6/ B4 2/ C5 8/ D5');
 

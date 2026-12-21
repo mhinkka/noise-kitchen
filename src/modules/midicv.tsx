@@ -2,7 +2,7 @@
 // mod wheel, pressure and the sustain pedal.
 import type { AudioHost } from '../audio/AudioModule';
 import { NoteModule } from '../audio/NoteModule';
-import { param, polyPort, port, toggle } from '../core/params';
+import { param, polyPort, port, toggle, vibratoParam } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, Led, Outs, T } from '../ui/controls';
@@ -12,7 +12,7 @@ import { moduleColor } from '../core/moduleGroups';
 
 const VOICES = [1, 2, 3, 4] as const;
 const MIDI_C4 = 60;
-/** How quickly the wheel, bend and pressure voltages follow their controls, in seconds. */
+/** How quickly the pressure voltage follows the keys, in seconds. */
 const CC_SMOOTH = 0.004;
 
 /** The polyphonic jacks, which carry all four voices on one cable. */
@@ -26,34 +26,22 @@ export class MidiCvAudio extends NoteModule {
   private readonly notes: ConstantSourceNode[] = [];
   private readonly gates: ConstantSourceNode[] = [];
   private readonly vels: ConstantSourceNode[] = [];
-  /** Pitch bend as V/Oct, added to every voice's pitch. */
-  private readonly bendPitch: ConstantSourceNode;
-  private readonly bendOut: ConstantSourceNode;
-  private readonly modOut: ConstantSourceNode;
   private readonly presOut: ConstantSourceNode;
-  private bend = 0;
 
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params, VOICES.length, POLY_JACKS);
-    this.bendPitch = this.constant(0);
-    const pitches: GainNode[] = [];
     for (const v of VOICES) {
-      const pitch = this.output('v' + v, this.gain(1));
-      const note = this.constant(0);
-      note.connect(pitch);
-      this.bendPitch.connect(pitch);
-      this.notes.push(note);
-      pitches.push(pitch);
+      this.notes.push(this.output('v' + v, this.constant(0)));
       this.gates.push(this.gateOutput('g' + v));
       this.vels.push(this.output('vel' + v, this.constant(0)));
     }
-    this.polyOutput('pv', pitches);
+    this.polyOutput('pv', this.notes);
     this.polyGateOutput('pg', this.gates);
     this.polyOutput('pvel', this.vels);
-    this.bendOut = this.output('bend', this.constant(0));
-    this.modOut = this.output('mod', this.constant(0));
     this.presOut = this.output('pres', this.constant(0));
   }
+
+  protected pitchVolts() { return this.notes.map(n => n.offset); }
 
   protected play(i: number, n: number, vel: number | null, t: number) {
     this.notes[i].offset.setValueAtTime((n - MIDI_C4) / 12, t);
@@ -72,15 +60,12 @@ export class MidiCvAudio extends NoteModule {
     if (want && ch !== want) return;
     this.host.resume();
     const t = this.ctx.currentTime;
+    if (this.wheels(d)) return;
     if (cmd === 0x90 && d[2] > 0) this.noteOn(d[1], d[2] / 127, t, 'live');
     else if (cmd === 0x80 || cmd === 0x90) this.noteOff(d[1], t, 'live');
     else if (cmd === 0xb0) {
-      if (d[1] === 1) this.modOut.offset.setTargetAtTime(d[2] / 127 * 10, t, CC_SMOOTH);
-      else if (d[1] === 64) this.sustain(d[2] >= 64, t);
+      if (d[1] === 64) this.sustain(d[2] >= 64, t);
       else if (d[1] === 120 || d[1] === 123) this.allOff(t);
-    } else if (cmd === 0xe0) {
-      this.bend = Math.max(-1, ((d[2] << 7) | d[1]) / 8192 - 1);
-      this.applyBend();
     } else if (cmd === 0xd0) this.presOut.offset.setTargetAtTime(d[1] / 127 * 10, t, CC_SMOOTH);
     else if (cmd === 0xa0) this.presOut.offset.setTargetAtTime(d[2] / 127 * 10, t, CC_SMOOTH); // poly aftertouch: the latest key's
   }
@@ -90,14 +75,7 @@ export class MidiCvAudio extends NoteModule {
 
   protected onParam(k: string, v: number) {
     super.onParam(k, v);
-    if (k === 'range') this.applyBend();
-    else if (k === 'ch') this.allOff();
-  }
-
-  private applyBend() {
-    const t = this.ctx.currentTime;
-    this.bendOut.offset.setTargetAtTime(this.bend * 5, t, CC_SMOOTH);
-    this.bendPitch.offset.setTargetAtTime(this.bend * this.params.range / 12, t, CC_SMOOTH);
+    if (k === 'ch') this.allOff();
   }
 }
 
@@ -107,10 +85,11 @@ function MidiCvPanel() {
   const player = useLiveNotes(audio, ['midi']);
   const status = useMidiInput(d => player()?.midi(d));
   return <>
-    <Knobs cols={3}>
+    <Knobs cols={4}>
       <T p="poly" labels={['Mono', 'Poly']} />
       <K p="ch" size="sm" />
       <K p="range" size="sm" />
+      <K p="vib" size="sm" />
     </Knobs>
     <div className="ledrow midileds" aria-label="Voices playing">
       {VOICES.map(v => <Led key={v} color="#7dff7a" get={() => (audio()?.isOn(v - 1) ? 1 : 0)} />)}
@@ -134,6 +113,7 @@ const midicv: ModuleSpec = {
       toggle('poly', 'Poly'),
       param('ch', 'Channel', 0, 16, 0, { step: 1, fmt: v => (v < 0.5 ? 'all' : String(Math.round(v))) }),
       param('range', 'Bend', 0, 12, 2, { step: 1, fmt: v => `±${Math.round(v)} st` }),
+      vibratoParam(0),
     ],
     inputs: [],
     outputs: [
@@ -151,6 +131,7 @@ const midicv: ModuleSpec = {
       poly: 'Mono: one note at a time on voice 1, the newest key winning; letting it go returns to the key still held. Poly: each held key gets one of four voices. A new note takes the voice that has been free the longest, or the oldest note when all four are playing.',
       ch: 'The MIDI channel to listen to, 1–16, or all channels.',
       range: 'How far the pitch-bend wheel bends every voice’s V/Oct, in semitones each way.',
+      vib: 'How deep a vibrato the mod wheel, or the track’s Modulation lane, adds to every voice’s pitch when it is all the way up. It is off to begin with, so that you can patch Mod yourself.',
     },
     inputs: {},
     outputs: {
@@ -159,8 +140,8 @@ const midicv: ModuleSpec = {
       g1: 'Gate of voice 1: 10 V while its key is held (or the sustain pedal keeps it).',
       g2: 'Gate of voice 2.', g3: 'Gate of voice 3.', g4: 'Gate of voice 4.',
       vel1: 'Velocity of voice 1’s latest note, 0–10 V.', vel2: 'Velocity of voice 2.', vel3: 'Velocity of voice 3.', vel4: 'Velocity of voice 4.',
-      bend: 'The pitch-bend wheel as a voltage, −5 to +5 V, for bending something other than pitch.',
-      mod: 'The mod wheel (controller 1), 0–10 V. Patch it into a VCA that sets vibrato depth, or straight into VCF Cut.',
+      bend: 'The pitch-bend wheel as a voltage, −5 to +5 V, for bending something other than pitch. A track’s Pitch bend lane moves it too: ±2 semitones reach the ends.',
+      mod: 'The mod wheel (controller 1), or the track’s Modulation lane, 0–10 V. Patch it into a VCA that sets vibrato depth, or straight into VCF Cut.',
       pres: 'Pressure (aftertouch), 0–10 V, for keyboards that send it: press harder into a held key.',
       pv: 'Polyphonic pitch: all four voices on one thick cable, with pitch bend. Patch it into a VCO and that VCO plays four notes at once; the VCF, ADSR and VCA after it become four voices too. While a P jack is patched it plays chords even in Mono mode.',
       pg: 'Polyphonic gate: the gates of all four voices on one cable. Patch it into an ADSR Gate to give each voice its own envelope.',

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GM_DRUMS, gmLabel } from '../../core/generalMidi';
 import { addParts, MAX_LIVE_VOICES, songOfParts, voicesAtOnce, type MidiPart, type MidiSong } from '../../core/midiImport';
 import { songEnd, type Song } from '../../core/song';
-import { MAX_SONG_NAME, secondsOf } from '../../core/songShare';
+import { MAX_SONG_NAME } from '../../core/songShare';
+import { secondsBetween } from '../../core/songTime';
+import { tempoText } from '../../core/tempo';
 import { tipAttrs } from '../dropMenu';
 import { asChosen, instrumentTip } from '../presetMenu';
 import { minutes } from '../songDialog';
@@ -43,7 +45,7 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
   const chosen = file.parts.flatMap((p, i) => (picks[i].on ? [{ p, c: instruments.get(picks[i].key) }] : []));
   const near = chosen.filter(({ p, c }) => c && c.gm !== p.gm).length;
   const remarks = [
-    ...(near ? [`${near === 1 ? 'One part is' : `${near} parts are`} played by an instrument other than the file asks for, marked with ≈. To begin with, that is the nearest one there is.`] : []),
+    ...(near ? [`${near === 1 ? 'One part is' : `${near} parts are`} played by an instrument other than the file asks for, marked with ≈.`] : []),
     ...(heavy ? ['Many notes sound at once, which may be too much for this computer to play without crackling. Leave some parts out, or export the song as audio, which always works.'] : []),
     ...file.remarks,
   ];
@@ -61,7 +63,7 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
             <label htmlFor="midi-name">Name</label>
             <input id="midi-name" value={name} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" onChange={e => setName(e.target.value)} />
           </div>
-          <p className="empty">{minutes(secondsOf(whole, songEnd(whole)))} · {Math.round(file.bpm * 10) / 10} bpm · {file.beatsPerBar} beats to a bar</p>
+          <p className="empty">{minutes(secondsBetween(whole, 0, songEnd(whole)))} · {tempoText(file)} · {file.beatsPerBar} beats to a bar</p>
           <label className="midi-all"><input type="checkbox" checked={all} ref={el => { if (el) el.indeterminate = !all && !none; }}
             onChange={() => setPicks(ps => ps.map(p => ({ ...p, on: !all })))} />{file.parts.length === 1 ? '1 part' : `All ${file.parts.length} parts`}</label>
           <ul className="midi-parts">

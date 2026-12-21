@@ -9,6 +9,10 @@ import { BASS } from './bass';
 import { BRASS } from './brass';
 import { DRUMS } from './drums';
 import { EFFECTS } from './effects';
+import { GM_KEYS } from './gm/keys';
+import { GM_STRINGS } from './gm/strings';
+import { GM_SYNTHS } from './gm/synths';
+import { GM_WINDS } from './gm/winds';
 import { GENERATIVE } from './generative';
 import { KEYS_PLUCKS } from './keys';
 import { LEADS } from './leads';
@@ -43,6 +47,10 @@ export const PRESETS: Preset[] = [
   ...SUB_PRESETS,
   ...SCENE_PRESETS,
   ...SCRIPT_PRESETS,
+  ...GM_KEYS,
+  ...GM_STRINGS,
+  ...GM_WINDS,
+  ...GM_SYNTHS,
 ];
 
 /** The built-in instruments by name, ignoring case. */

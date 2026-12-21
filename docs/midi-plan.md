@@ -276,7 +276,7 @@ the amount; **sub** is VCO, VCF, VCA and ADSR; **add** is sines at chosen harmon
 | 115 | Steel Drums | FM, quick fall in brightness |
 | 116 | Woodblock | Modal, very short |
 | 117 | Taiko Drum | KICK, low, with noise |
-| 118 | Melodic Tom | Have: Kick drum |
+| 118 | Melodic Tom | Built: *Melodic tom* (*Kick drum* has no number any more) |
 | 119 | Synth Drum | Sine with a long fall in pitch |
 | 120 | Reverse Cymbal | Noise and squares with a rising FUNC |
 | | **Sound effects** | |
@@ -385,16 +385,17 @@ Each ends with `npm run check`, a look and a listen in the browser, the README, 
    which plays by itself: a groove whose sections bring out the kick and snare, the hi-hats with their choke, the toms and
    cymbals, and the hand percussion, with the kit's separate outputs treated differently. It explains the kit in its
    description. Only *GM drum kit* is marked `'drums'`.
-5. **The 105 instruments**, in four batches that can each be listened to: keys, mallets and organs (2–24) · guitars,
+5. **The 105 instruments** (*built*, see decision 25)**,** in four batches that can each be listened to: keys, mallets and organs (2–24) · guitars,
    basses, strings and voices (25–56) · winds and leads (57–88) · pads, effects and the rest (89–128). One file for each
    batch in `src/presets/gm/`. Match their levels at the end.
-6. **Tempo map, then bend and modulation.** Each is a piece of its own.
+6. **Tempo map, then bend and modulation** (*built*, see decisions 26 and 27)**.** Each is a piece of its own. Bends and wheel moves
+   played live are heard but not recorded yet.
 
 Phase 3 comes before the instruments so that real files can be played early and show which instruments matter most.
 
 ### Later
 
-Writing MIDI files; loading a SoundFont; BLOW and NOTE MAP; drum names beside the piano roll's keys; GM level 2.
+Recording the wheels into the lanes; writing MIDI files; loading a SoundFont; BLOW and NOTE MAP; drum names beside the piano roll's keys; GM level 2.
 
 ## Traps
 

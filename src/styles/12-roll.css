@@ -41,6 +41,17 @@
 .roll-box{position:absolute;z-index:2;border:1px solid #fff;background:#fff2;pointer-events:none}
 .roll-hint{position:sticky;left:calc(var(--keys) + 16px);top:60px;display:inline-block;margin:0 16px;color:var(--mute);font-size:13px;pointer-events:none}
 .roll-head{position:absolute;left:0;top:0;bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+/* The strip under the notes where a lane is painted */
+.roll-lane{position:sticky;bottom:0;z-index:4;display:flex;border-top:1px solid #000;background:#17181a}
+.roll-lanehead{position:sticky;left:0;z-index:1;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:3px;width:var(--keys);box-sizing:border-box;padding:4px 3px;background:#1b1c1f;border-right:1px solid #000}
+.roll-lanehead b{color:var(--mute);font:600 11px/1.1 var(--cond)}
+.roll-lanehead button{padding:2px 0;font-size:11px;min-height:0}
+.roll-lanearea{position:relative;flex:1;min-width:0;overflow:clip;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.roll-lanearea svg{display:block}
+.roll-lanearea line{stroke:#4a4b52;stroke-dasharray:3 4}
+.roll-lanefill{fill:var(--trk);opacity:.25}
+.roll-laneline{fill:none;stroke:var(--trk);stroke-width:1.5}
+.roll-lanesays{position:sticky;left:calc(var(--keys) + 6px);bottom:4px;z-index:1;float:left;margin-top:-20px;color:#e8e4d8;font:600 12px/16px var(--cond);pointer-events:none}
 @media (pointer:coarse){.rn i{width:min(12px,30%)}}
 
 /* Recording: the button in the toolbar, each track's, and the metronome */

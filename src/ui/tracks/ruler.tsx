@@ -2,12 +2,13 @@
 // stretch that loops. With it, the playhead's line.
 import { useRef } from 'react';
 import type { Transport } from '../../audio/transport';
-import { loopSong, MIN_LENGTH, toggleLoop, type SongLoop } from '../../core/song';
+import { loopSong, MIN_LENGTH, toggleLoop, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { barStep, snapDown, snapTo } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
+import { TempoMarks } from './tempoMarks';
 import type { TimelineView } from './useClips';
 
 /** An element kept at the playhead. left: where beat 0 is, in pixels. */
@@ -20,11 +21,13 @@ export function AtPlayhead({ transport, zoom, left = 0, className }: { transport
   return <i ref={el} className={className} aria-hidden="true" />;
 }
 
-/** The ruler. loop: the song's loop as shown, with a drag's change. */
-export function Ruler({ beats, zoom, beatsPerBar, grid, loop, transport, view, draft, edits }: {
-  beats: number; zoom: number; beatsPerBar: number; grid: number; loop?: SongLoop;
+/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo: a click on the mark of a tempo. */
+export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, onMenu, onTempo }: {
+  beats: number; zoom: number; song: Song; grid: number;
   transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits;
+  onMenu(e: React.MouseEvent, beat: number): void; onTempo(x: number, y: number, beat: number): void;
 }) {
+  const { beatsPerBar, loop } = song;
   const { beatAt, scroller, inset } = view;
   const bar = beatsPerBar * zoom, step = barStep(bar);
   const numbers = Array.from({ length: Math.ceil(beats / beatsPerBar / step) }, (_, i) => i * step);
@@ -88,8 +91,9 @@ export function Ruler({ beats, zoom, beatsPerBar, grid, loop, transport, view, d
             </div>
           )}
         </div>
-        <div className="tl-bars" ref={place} onPointerDown={seek} onKeyDown={keys} tabIndex={0} role="slider" aria-label="Playhead"
-          aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there">
+        {song.tempos && <TempoMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onTempo} />}
+        <div className="tl-bars" ref={place} onContextMenu={e => { e.preventDefault(); onMenu(e, snapTo(beatAt(e.clientX), grid)); }} onPointerDown={seek} onKeyDown={keys} tabIndex={0} role="slider" aria-label="Playhead"
+          aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there. Right-click to change the tempo.">
           {numbers.map(n => <span key={n} style={{ left: n * bar }}>{n + 1}</span>)}
           <AtPlayhead transport={transport} zoom={zoom} className="tl-mark" />
         </div>

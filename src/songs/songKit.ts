@@ -3,12 +3,14 @@
 import { CABLE_COLORS } from '../core/cableColors';
 import { withInfo } from '../core/instrumentInfo';
 import { uid } from '../core/patch';
-import { makeClip, type Clip, type Note, type Song, type Track } from '../core/song';
-import type { Patch } from '../core/types';
+import { makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
+import type { ModType, Patch } from '../core/types';
 import { PRESETS } from '../presets';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const VEL = 0.8;
+/** Notes start at whole parts of a beat, so many to one, for thirds of a beat to add up to whole ones. */
+const FINE = 960;
 
 /** The MIDI number of a note such as "F#4"; C4 is 60. */
 function pitchOf(name: string): number {
@@ -17,17 +19,23 @@ function pitchOf(name: string): number {
   return NAMES.indexOf(note) + 12 * (+octave + 1);
 }
 
+/** A length as written: a number of beats, or a fraction such as 1:3. */
+const beats = (text: string) => { const [a, b = 1] = text.split(':').map(Number); return a / b; };
+
 /**
  * Notes written one after another, such as "1/ C4 E4 0.5/ - C4+E4+G4". A number and a slash set how many beats
- * those after it last; "-" is a rest, and "+" joins the notes of a chord.
+ * those after it last (1:3/ is a third of a beat); "-" is a rest, and "+" joins the notes of a chord. "60%" sets how hard those
+ * after it are played, and "|" goes back to the start for another voice.
  */
 export function melody(text: string): Note[] {
   const out: Note[] = [];
-  let start = 0, length = 1;
+  let start = 0, length = 1, vel = VEL;
   for (const word of text.trim().split(/\s+/)) {
-    if (word.endsWith('/')) { length = +word.slice(0, -1); continue; }
-    if (word !== '-') for (const name of word.split('+')) out.push({ pitch: pitchOf(name), start, length, vel: VEL });
-    start += length;
+    if (word.endsWith('/')) { length = beats(word.slice(0, -1)); continue; }
+    if (word.endsWith('%')) { vel = +word.slice(0, -1) / 100; continue; }
+    if (word === '|') { start = 0; length = 1; vel = VEL; continue; }
+    if (word !== '-') for (const name of word.split('+')) out.push({ pitch: pitchOf(name), start, length, vel });
+    start = Math.round((start + length) * FINE) / FINE;
   }
   return out;
 }
@@ -36,6 +44,41 @@ export function melody(text: string): Note[] {
 export function bars(from: number, to: number, notes: readonly Note[], every?: number): Clip {
   const clip = makeClip(from * 4, (to - from) * 4, notes.map(n => ({ ...n })));
   return every ? { ...clip, loop: every * 4 } : clip;
+}
+
+/** Notes moved up or down by some semitones. */
+export const moved = (notes: readonly Note[], semitones: number): Note[] => notes.map(n => ({ ...n, pitch: n.pitch + semitones }));
+
+/** Notes played ever harder or softer, from one velocity at the start to another at the end. */
+export function swell(notes: readonly Note[], from: number, to = from): Note[] {
+  const last = Math.max(...notes.map(n => n.start)) || 1;
+  return notes.map(n => ({ ...n, vel: from + (to - from) * n.start / last }));
+}
+
+/** Notes let go early, to a share of their length: detached, as short bows or plucked strings. */
+export const detached = (notes: readonly Note[], share: number): Note[] => notes.map(n => ({ ...n, length: n.length * share }));
+
+/** Only the highest of the notes that sound together, each until the next: a melody for an instrument with one voice. */
+export function topLine(notes: readonly Note[]): Note[] {
+  const sorted = [...notes].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
+  const starts = sorted.filter((n, i) => n.start !== sorted[i - 1]?.start);
+  return starts.map((n, i) => ({ ...n, length: Math.min(n.length, (starts[i + 1]?.start ?? Infinity) - n.start) }));
+}
+
+/** A long part of a published score: its phrases as text, and the bar where each is played with the phrase's number. Made by tools/midiToScore.ts. */
+export interface Score { phrases: readonly string[]; order: readonly (readonly [bar: number, phrase: number])[] }
+
+/** Of a note repeated at once, the share that sounds, so that the second is heard as a new note. */
+const REPEATED = 0.8;
+
+/** A score's clips, one for each phrase. beatsPerBar: of the song; change: what is done to the notes of each. */
+export function scoreClips(score: Score, beatsPerBar: number, change: (notes: Note[]) => Note[] = n => n): Clip[] {
+  const phrases = score.phrases.map(text => {
+    const notes = change(melody(text));
+    const parted = notes.map(n => (notes.some(x => x.pitch === n.pitch && Math.abs(x.start - n.start - n.length) < 1e-3) ? { ...n, length: n.length * REPEATED } : n));
+    return { notes: parted, length: Math.ceil(Math.max(...parted.map(n => n.start + n.length)) / beatsPerBar - 1e-3) * beatsPerBar };
+  });
+  return score.order.map(([bar, i]) => makeClip(bar * beatsPerBar, phrases[i].length, phrases[i].notes.map(n => ({ ...n }))));
 }
 
 /**
@@ -51,13 +94,35 @@ export function example(name: string, credit?: string): Patch {
   return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category, gm: p.gm });
 }
 
+/** The longest a player's notes ring after they end, as the R knob of ADSR in seconds. */
+const LONG_RING = 0.6;
+/** The jack of KEYS for one voice in place of each for several. */
+const ONE_VOICE: Record<string, string> = { pv: 'voct', pg: 'gate', pvel: 'vel' };
+
+/**
+ * An example instrument for a big orchestra, where so many play at once that each must be light on the processor. Its oscilloscope is
+ * bypassed, and so is its reverb, and a sound that rings long is cut shorter.
+ * hall: it keeps its reverb, for the others too. solo: it plays one voice, for a part with a single line, which takes a third of the work.
+ */
+export function player(name: string, { hall = false, solo = false } = {}): Patch {
+  const p = example(name), idle = new Set<ModType>(hall ? ['scope'] : ['scope', 'plate']), keys = p.modules.find(m => m.type === 'keys')?.id;
+  return {
+    ...p,
+    modules: p.modules.map(m => {
+      if (idle.has(m.type)) return { ...m, bypass: true };
+      return m.type === 'adsr' && m.params.r > LONG_RING ? { ...m, params: { ...m.params, r: LONG_RING } } : m;
+    }),
+    cables: solo ? p.cables.map(c => (c.from.m === keys && ONE_VOICE[c.from.p] ? { ...c, from: { ...c.from, p: ONE_VOICE[c.from.p] } } : c)) : p.cables,
+  };
+}
+
 /** What a song's track is written as. */
 interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: number; pan?: number }
 
-/** A song in 4/4, its tracks coloured in turn. */
-export function makeSong(name: string, bpm: number, tracks: TrackSpec[]): Song {
+/** A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise. */
+export function makeSong(name: string, bpm: number, tracks: TrackSpec[], { beatsPerBar = 4, tempos }: { beatsPerBar?: number; tempos?: TempoChange[] } = {}): Song {
   return {
-    name, bpm, beatsPerBar: 4,
+    name, bpm, beatsPerBar, ...(tempos ? { tempos } : {}),
     tracks: tracks.map(({ vol = 1, pan = 0, ...t }, i): Track => ({ id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, vol, pan })),
   };
 }

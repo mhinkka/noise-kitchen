@@ -53,9 +53,10 @@ and `src/modules/mult.tsx` (no knobs) are short and complete.
 ## Add an example instrument (preset)
 
 Presets are in `src/presets/`, one file per category (`bass.ts`, `pads.ts`, …), plus `subPresets.ts`
-(built from sub-patches), `scenePresets.ts` and `scriptPresets.ts`. Each is `{ name, category, desc, patch }`, with `gm`
+(built from sub-patches), `scenePresets.ts` and `scriptPresets.ts`; those made for General MIDI are in `gm/`. Each is `{ name, category, desc, patch }`, with `gm`
 when it stands for a General MIDI program (1–128, as in GM's own list; one built-in instrument for each number).
-Such an instrument ends in `touch()` from `presets/parts.ts`, a VCA that follows the velocity.
+Such an instrument ends in `touch()` from `presets/parts.ts`, a VCA that follows the velocity. It must sound at the pitch written: to have it an octave down on the computer keyboard, use
+`KEYS_AT(-1)`, not the oscillator's Freq. Match its level to the others with `tools/gmLevels.ts` (decision 25).
 Common parts such as `KEYS`, `OUT`, `SCOPE` and `MIX0` are in `presets/parts.ts`. A new file must be
 added to `PRESETS` in `presets/index.ts`.
 
@@ -121,6 +122,11 @@ category (one of `SONG_CATEGORIES` in `core/categories.ts`) and a Markdown descr
 
 - `melody('1/ C4 0.5/ - E4+G4')` writes notes: a number and a slash set the length in beats, `-` is a rest and `+`
   joins a chord. `bars(from, to, notes, every)` puts them in a clip, repeating every so many bars.
+  `1:3/` is a third of a beat, `60%` a velocity, and `|` starts another voice from the beginning.
+- **A long score** is made from a MIDI file with `tools/midiToScore.ts` (its header says how), into a file of its own such as
+  `allegrettoNotes.ts`; `scoreClips` makes the clips. Check the pitch of transposing instruments, which files often get wrong.
+- **A song with ten tracks or more** must be light enough to play live: use `player(name)` instead of `example(name)`, with
+  `solo` for each part that has one line. Render the busiest bars, and keep their cost below about 70% of real time.
 - `example(name)` is a built-in instrument. A song that needs a new sound gets a new preset (see above), so that it can be
   used in other songs too.
 - **A sequencer needs a gate.** With its Run on it also plays while the song is stopped, so let the track's note open

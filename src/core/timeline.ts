@@ -1,5 +1,6 @@
 // The rules of the timeline, apart from how it is drawn: its zoom levels and grid, how long it is, and where
 // clips end up when they are moved, resized or copied. Places are in beats. ui/tracks/ draws it.
+import { LANE_KINDS, LANES, shiftLane, withLane } from './lanes';
 import { clamp } from './params';
 import { uid } from './patch';
 import { MIN_LENGTH, songEnd, type Clip, type Song } from './song';
@@ -21,8 +22,14 @@ export const SNAPS: { id: Snap; label: string }[] = [
   { id: 'bar', label: 'Bar' }, { id: 'beat', label: 'Beat' }, { id: 'half', label: '1/2 beat' }, { id: 'quarter', label: '1/4 beat' }, { id: 'off', label: 'Off' },
 ];
 
+/** The part of a beat that fits evenly into a bar: a whole one, or less in bars such as 7/8, whose lines would drift apart from the beats. */
+export const beatLine = (beatsPerBar: number) => [1, 0.5].find(b => beatsPerBar % b === 0) ?? 0.25;
+
 /** The size of a grid in beats; 0 for none. */
-export const gridOf = (snap: Snap, beatsPerBar: number) => ({ bar: beatsPerBar, beat: 1, half: 0.5, quarter: 0.25, off: 0 })[snap];
+export function gridOf(snap: Snap, beatsPerBar: number): number {
+  const beat = beatLine(beatsPerBar);
+  return { bar: beatsPerBar, beat, half: Math.min(beat, 0.5), quarter: 0.25, off: 0 }[snap];
+}
 
 /** The line of the grid nearest to a beat, or the beat itself without a grid. Never before the start of the song. */
 export const snapTo = (beat: number, grid: number) => Math.max(0, grid > 0 ? Math.round(beat / grid) * grid : beat);
@@ -85,7 +92,7 @@ export function duplicateClips(placed: readonly PlacedClip[]): PlacedClip[] {
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 
 /**
- * A clip with its start or end moved to a beat, at least `min` beats from its other end. Its notes stay where they are in
+ * A clip with its start or end moved to a beat, at least `min` beats from its other end. Its notes and lanes stay where they are in
  * the song, and those it no longer covers are kept for when it is made longer again. In a repeating clip, the
  * repeats stay where they are too.
  */
@@ -99,5 +106,6 @@ export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = M
     const at = tidy((((n.start - by) % loop) + loop) % loop);
     return { ...n, start: at >= loop ? 0 : at };
   });
-  return { ...c, start, length: end - start, notes };
+  const moved: Clip = { ...c, start, length: end - start, notes };
+  return LANE_KINDS.reduce((clip, k) => (c.lanes?.[k] ? withLane(clip, k, shiftLane(c.lanes[k], by, loop, LANES[k].rest)) : clip), moved);
 }

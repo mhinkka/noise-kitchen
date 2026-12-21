@@ -1,8 +1,9 @@
 // The song's controls in the toolbar: back to the start, play and stop, record, loop, the playhead's place, and the tempo.
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
-import { MAX_BPM, MIN_BPM, setTempo, toggleLoop, type Song } from '../core/song';
+import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
 import { barBeat } from '../core/songTime';
+import { setTempoAt } from '../core/tempo';
 import { useRaf } from './hooks';
 import { setSettings } from './settings';
 import type { Recording } from './useRecording';
@@ -21,7 +22,9 @@ const usePlaying = (engine: Engine) => useSyncExternalStore(engine.transport.sub
 
 /** The transport's buttons, position and tempo. Space plays and stops too. */
 export function TransportBar({ engine, song, edits, recording }: { engine: Engine; song: Song; edits: SongEdits; recording: Recording }) {
-  const { transport } = engine, { bpm } = song;
+  const { transport } = engine;
+  // With tempo changes in the song, the tempo where the playhead is
+  const now = useSyncExternalStore(transport.subscribe, () => transport.bpm), bpm = song.tempos ? now : song.bpm;
   const looping = !!song.loop && !song.loop.off;
   const playing = usePlaying(engine);
   const place = useRef<HTMLSpanElement>(null);
@@ -71,7 +74,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
         <svg viewBox="0 0 12 10" width="14" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 1.2 9.8 2.7 8 4.2M9.6 2.7H3.2a2 2 0 0 0-2 2v.4M4 8.8 2.2 7.3 4 5.8M2.4 7.3h6.4a2 2 0 0 0 2-2v-.4" /></svg>
       </button>
       <span className="tport-at" ref={place} title="Where the song is: bar and beat" />
-      <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempo(s, v))} />
+      <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v))} />
     </span>
   );
 }
@@ -85,7 +88,7 @@ function Tempo({ bpm, onSet }: { bpm: number; onSet(v: number): void }) {
     el.value = String(bpm); // stays if the value was not usable; otherwise the new tempo makes a new field
   };
   return (
-    <label className="tport-bpm" title="The song’s tempo, in beats per minute">
+    <label className="tport-bpm" title="The song’s tempo where the playhead is, in beats per minute. Right-click the timeline to change the tempo from some bar on.">
       <input ref={field} type="number" min={MIN_BPM} max={MAX_BPM} step={1} defaultValue={bpm} aria-label="Song tempo"
         onBlur={apply} onKeyDown={e => { if (e.key === 'Enter') apply(); }} />bpm
     </label>

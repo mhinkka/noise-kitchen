@@ -27,7 +27,7 @@ export const LEADS: Preset[] = [
       '**Try:** turn **Harmonics** for a smaller or larger voice.',
     patch: build(
       [KEYS, ['osc', 'macro', { model: 7, harm: 0.45, timbre: 0.5, morph: 0.1, tcv: 0.9 }], ['lfo', 'lfo', { rate: 0.6, amp: 0.8 }],
-        ['env', 'adsr', { a: 0.04, d: 0.3, s: 0.85, r: 0.35 }], ['vca', 'vca'], touch(), ['dly', 'delay', { time: 0.36, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
+        ['env', 'adsr', { a: 0.04, d: 0.3, s: 0.85, r: 0.35 }], ['vca', 'vca'], touch(0.35), ['dly', 'delay', { time: 0.36, fb: 0.3, mix: 0.25 }], OUT, SCOPE],
       `keys.voct>osc.voct lfo.tri>osc.timbre osc.out>vca.in keys.gate>env.gate env.env>vca.cv vca.out>vel.in keys.vel>vel.cv vel.out>dly.in dly.out>out.l
        vca.out>scope.ch1 lfo.tri>scope.ch2`),
   },
@@ -55,7 +55,7 @@ export const LEADS: Preset[] = [
         ['vco1', 'vco', { freq: 0, fine: 0.08 }], ['vco2', 'vco', { freq: 0, fine: -0.08 }], ['vco3', 'vco', { freq: -12, pw: 0.35 }],
         ['mix', 'mix', { l1: 0.7, l2: 0.7, l3: 0.6, l4: 0, master: 0.7 }],
         ['vcf', 'vcf', { cutoff: 600, res: 0.35, cv: 0.45 }],
-        ['fenv', 'adsr', { a: 0.005, d: 0.4, s: 0.3, r: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.75, r: 0.35 }], ['vca', 'vca', { level: 0.8 }], touch(),
+        ['fenv', 'adsr', { a: 0.005, d: 0.4, s: 0.3, r: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.75, r: 0.35 }], ['vca', 'vca', { level: 0.8 }], touch(0.75),
         ['dly', 'delay', { time: 0.32, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
       `keys.voct>mult.ina keys.gate>mult.inb mult.a1>vco1.voct mult.a2>vco2.voct mult.a3>vco3.voct mult.b1>env.gate mult.b2>fenv.gate
        vco1.saw>mix.i1 vco2.saw>mix.i2 vco3.sqr>mix.i3 mix.out>vcf.in fenv.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv

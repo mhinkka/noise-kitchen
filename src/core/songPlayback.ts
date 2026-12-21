@@ -61,8 +61,14 @@ export function noteRoute(instrument: Patch): { names: string[]; unpatched: bool
   return { names, unpatched: !names.length && p.modules.some(m => m.type === 'trackin') };
 }
 
-/** noteTargets for every track of a song's engine patch (see songEnginePatch), by track id. */
-export function songNoteTargets(p: Patch): Map<string, string[]> {
+/** The ids of the modules that pitch bend and modulation reach: those that play the notes, and every TRACK IN, for its jacks. */
+const controlTargets = (p: Patch): string[] => [...new Set([...noteTargets(p), ...p.modules.filter(m => m.type === 'trackin').map(m => m.id)])];
+
+/** The modules of a track that its clips play: with their notes, and with their lanes (see core/lanes.ts). */
+export interface TrackTargets { notes: string[]; controls: string[] }
+
+/** The targets of every track of a song's engine patch (see songEnginePatch), by track id. */
+export function songNoteTargets(p: Patch): Map<string, TrackTargets> {
   const byTrack = new Map<string, Patch>();
   const of = (id: string) => {
     const track = trackOf(id) ?? '';
@@ -72,5 +78,5 @@ export function songNoteTargets(p: Patch): Map<string, string[]> {
   };
   for (const m of p.modules) of(m.id).modules.push(m);
   for (const c of p.cables) of(c.from.m).cables.push(c);
-  return new Map([...byTrack].map(([id, t]) => [id, noteTargets(t)]));
+  return new Map([...byTrack].map(([id, t]) => [id, { notes: noteTargets(t), controls: controlTargets(t) }]));
 }

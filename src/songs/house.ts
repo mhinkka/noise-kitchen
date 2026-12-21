@@ -6,12 +6,13 @@ import { bars, example, hold, makeSong, melody } from './songKit';
 
 /** The four chords that go round, a bar each, in C minor: Cm7, A♭maj7, Fm7 and Gm7. */
 const CHORDS = ['C4+D#4+G4+A#4', 'C4+D#4+G4+G#4', 'C4+D#4+F4+G#4', 'A#3+D4+F4+G4'];
-const BASS = ['C4', 'G#3', 'F4', 'G3'];
+const BASS = ['C2', 'G#1', 'F2', 'G1'];
 
 const KICK = melody('0.25/ C4 0.75/ - 0.25/ C4 0.75/ - 0.25/ C4 0.75/ - 0.25/ C4');
 const BASSLINE = melody(BASS.map(n => `0.5/ - 0.25/ ${n} ${n} 0.5/ - ${n} 0.5/ - 0.25/ ${n} ${n} 0.5/ - ${n}`).join(' '));
 const STABS = melody(CHORDS.map(c => `0.25/ ${c} 0.5/ - 0.25/ ${c} 0.5/ - 0.25/ ${c} 0.75/ - 0.25/ ${c} 1.25/ -`).join(' '));
-const PADS = melody(CHORDS.map(c => `4/ ${c}`).join(' '));
+/** The same chords, an octave lower. */
+const PADS = melody(CHORDS.map(c => `4/ ${c.replace(/\d/g, octave => String(+octave - 1))}`).join(' '));
 const TUNE = melody('1.5/ G5 0.5/ A#5 2/ C6 1.5/ G5 0.5/ D#5 2/ G#5 1.5/ F5 0.5/ G5 2/ G#5 1.5/ G5 0.5/ F5 2/ D5');
 
 /** The song, in bars: intro 0–8, groove 8–24, break 24–32, drop 32–48, and an outro to 56. */

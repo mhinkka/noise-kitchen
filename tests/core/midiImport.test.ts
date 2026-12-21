@@ -5,7 +5,7 @@ import { readMidiFile } from '../../src/core/midiFile';
 import { addParts, clipsOf, headroom, MAX_MIDI_NOTES, midiSong, nameOfFile, songOfParts, voicesAtOnce, type MidiPart } from '../../src/core/midiImport';
 import { sanitizeSong, songFromPatch, type Note } from '../../src/core/song';
 import { voicePatch } from '../fixtures';
-import { control, meter, midi, off, on, program, tempo, title, track } from '../midiBytes';
+import { bend, control, meter, midi, off, on, program, tempo, title, track } from '../midiBytes';
 
 const result = (...tracks: number[][]) => {
   const f = readMidiFile(midi(...tracks));
@@ -54,14 +54,37 @@ describe('midiSong', () => {
     expect(p).toMatchObject({ vol: 0.25, pan: 1, notes: [{ vel: 1 }] });
     const fadesIn = song(track([0, control(0, 11, 0)], [0, on(0, 60)], [96, off(0, 60)], [96, control(0, 11, 127)], [96, on(0, 62)], [192, off(0, 62)]));
     expect(fadesIn.parts[0].vol).toBe(1);
-    expect(fadesIn.remarks.join()).toMatch(/Volume or pan moves/);
+    expect(fadesIn.parts[0].lanes?.vol?.[0]).toEqual([0, 0]);
+    expect(fadesIn.remarks).toEqual([]);
   });
 
-  it('plays at the tempo of most of the music, and says what it leaves out', () => {
+  it('keeps the tempo changes and bars of any length, and says what it leaves out', () => {
     const m = song(track([0, tempo(200)], [0, meter(7, 8)], [10, tempo(100)], [900, tempo(60)], [901, meter(4, 4)]),
       track([0, on(0, 60)], [5, [0xe0, 0, 80]], [1000, off(0, 60)]));
-    expect([m.bpm, m.beatsPerBar]).toEqual([100, 4]);
-    expect(m.remarks).toEqual([expect.stringMatching(/changes 2 times.*100 bpm/), expect.stringMatching(/7\/8/), expect.stringMatching(/bar length changes once/), 'Left out: pitch bends.']);
+    expect([m.bpm, m.beatsPerBar, m.tempos?.map(t => t.bpm)]).toEqual([200, 3.5, [100, 60]]);
+    expect(m.tempos![1].beat).toBeCloseTo(900 / 96, 5);
+    expect(m.remarks).toEqual([expect.stringMatching(/bar length changes once/)]);
+    // Without a tempo at its start, a file goes at 120 until the first one
+    expect(song(track([0, on(0, 60)], [96, tempo(90)], [96, off(0, 60)]))).toMatchObject({ bpm: 120, tempos: [{ beat: 1, bpm: 90 }] });
+  });
+
+  it('bends the notes as far as the file says a wheel turned all the way does', () => {
+    const wheel = (...range: [number, number[]][]) => song(track(...range, [0, on(0, 60)], [96, bend(0, 0.5)], [192, bend(0, 0)], [288, off(0, 60)])).parts[0].lanes;
+    expect(wheel()).toEqual({ bend: [[1, 1], [2, 0]] });
+    expect(wheel([0, control(0, 101, 0)], [0, control(0, 100, 0)], [0, control(0, 6, 12)])).toEqual({ bend: [[1, 6], [2, 0]] });
+    // The same controllers after another setting was chosen mean something else
+    expect(wheel([0, control(0, 101, 0)], [0, control(0, 100, 1)], [0, control(0, 6, 12)])).toEqual({ bend: [[1, 1], [2, 0]] });
+  });
+
+  it('makes lanes of volume, pan and modulation that move, and counts the volume from the loudest', () => {
+    const { parts: [p] } = song(track([0, control(0, 7, 50)], [0, on(0, 60)], [48, control(0, 1, 127)], [96, control(0, 7, 100)], [96, control(0, 10, 127)], [192, off(0, 60)], [300, control(0, 7, 127)]));
+    expect([p.vol, p.pan]).toEqual([1, 0]);
+    expect(p.lanes).toEqual({ mod: [[0.5, 1]], vol: [[0, 0.25], [1, 1]], pan: [[1, 1]] });
+  });
+
+  it('gives each clip the part of the lanes that lies over it', () => {
+    const [a, b] = clipsOf([note(0), note(20)], 4, { bend: [[1, 2], [21, 0]] });
+    expect([a.lanes, b.lanes]).toEqual([{ bend: [[1, 2]] }, { bend: [[0, 2], [1, 0]] }]);
   });
 
   it('counts 6/8 as three beats', () => {

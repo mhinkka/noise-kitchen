@@ -39,7 +39,7 @@ export const KEYS_PLUCKS: Preset[] = [
       '**Try:** turn **Morph** to set how long it rings.',
     patch: build(
       [KEYS, ['osc', 'macro', { model: 11, harm: 0.15, timbre: 0.55, morph: 0.75 }],
-        touch(), ['velr', 'vca', { level: 1.25 }], ['dlyl', 'delay', { time: 0.28, fb: 0.35, mix: 0.3 }], ['dlyr', 'delay', { time: 0.42, fb: 0.35, mix: 0.3 }], OUT, SCOPE],
+        touch(2), ['velr', 'vca', { level: 2 }], ['dlyl', 'delay', { time: 0.28, fb: 0.35, mix: 0.3 }], ['dlyr', 'delay', { time: 0.42, fb: 0.35, mix: 0.3 }], OUT, SCOPE],
       `keys.pv>osc.voct keys.pg>osc.trig osc.out>vel.in osc.aux>velr.in keys.pvel>vel.cv keys.pvel>velr.cv vel.out>dlyl.in velr.out>dlyr.in
        dlyl.out>out.l dlyr.out>out.r vel.out>scope.ch1`),
   },

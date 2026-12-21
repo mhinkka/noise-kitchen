@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { isShareHash, isSongHash, readShareHash, readSongHash, songUrl } from '../../src/core/shareLink';
 import { addTrack, loopSong, makeClip, masterVol, mixTrack, putClip, sanitizeSong, setMasterVol, type Song, songFromPatch, toggleLoop } from '../../src/core/song';
-import { categorizeSong, cutSong, describeSong, freshSong, partOf, renameSong, secondsOf, songName } from '../../src/core/songShare';
+import { categorizeSong, cutSong, describeSong, freshSong, partOf, renameSong, songName } from '../../src/core/songShare';
 import { notesStarting } from '../../src/core/songPlayback';
 import { makeSub, sampleIds } from '../../src/core/subpatch';
 import { makeModule } from '../../src/core/patch';
@@ -101,7 +101,6 @@ describe('the part of a song to export', () => {
     expect(partOf(s, 'song', 2)).toEqual({ from: 0, to: 12 });
     expect(partOf(s, 'loop', 2)).toEqual({ from: 4, to: 8 });
     expect(partOf(s, 'bars', 2)).toEqual({ from: 0, to: 8 });
-    expect(secondsOf(s, 12)).toBe(6);
   });
 
   it('is missing without clips, with the loop off, or with no bars', () => {

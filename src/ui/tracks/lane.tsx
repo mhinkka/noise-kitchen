@@ -1,5 +1,6 @@
 // One track's lane on the timeline, with its clips.
 import { memo, useMemo } from 'react';
+import { LANE_KINDS, LANES } from '../../core/lanes';
 import type { Clip, Track } from '../../core/song';
 import { notesStarting } from '../../core/songPlayback';
 import { barBeat } from '../../core/songTime';
@@ -46,7 +47,7 @@ export function Lane({ track, name, zoom, beatsPerBar, selected, open, hint, on 
         const sel = selected.includes(c.id);
         return (
           <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`Clip at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats, ${c.notes.length || 'no'} notes${c.loop ? ', repeating' : ''}`}
+            aria-label={`Clip at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats, ${c.notes.length || 'no'} notes${c.loop ? ', repeating' : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
             <ClipNotes clip={c} />

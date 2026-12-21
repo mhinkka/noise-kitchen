@@ -4,7 +4,7 @@ import type { AudioHost } from '../audio/AudioModule';
 import { NoteModule } from '../audio/NoteModule';
 import { SongFollower } from '../audio/songClock';
 import { moduleColor } from '../core/moduleGroups';
-import { param, polyPort, port } from '../core/params';
+import { param, polyPort, port, vibratoParam } from '../core/params';
 import { MANY_VOICES, POLY_VOICES, voiceCount, voicesParam } from '../core/voiceCount';
 import { barBeat } from '../core/songTime';
 import type { ModuleSpec } from '../core/types';
@@ -42,6 +42,8 @@ export class TrackInAudio extends NoteModule {
     this.gateOutput('run');
     this.song = new SongFollower(() => host.song, id);
   }
+
+  protected pitchVolts() { return this.pitches.map(p => p.offset); }
 
   protected play(i: number, note: number, vel: number | null, t: number) {
     this.pitches[i].offset.setValueAtTime((note - MIDI_C4) / 12, t);
@@ -85,12 +87,11 @@ function TrackInPanel() {
       <LabeledLed label="Note" get={() => (audio()?.gateOpen() ? 1 : 0)} />
       <K p="rate" size="sm" />
     </Knobs>
-    <Knobs cols={1}><T p="v8" labels={['4 voices', '8 voices']} /></Knobs>
+    <Knobs cols={2}><T p="v8" labels={['4 voices', '8 voices']} /><K p="vib" size="sm" /></Knobs>
     <Grow />
-    <Outs cols={3}>
-      <J p="voct" out /><J p="gate" out /><J p="vel" out />
-      <J p="pv" out /><J p="pg" out /><J p="pvel" out />
-      <J p="clk" out /><J p="run" out />
+    <Outs cols={5}>
+      <J p="voct" out /><J p="gate" out /><J p="vel" out /><J p="bend" out /><J p="clk" out />
+      <J p="pv" out /><J p="pg" out /><J p="pvel" out /><J p="mod" out /><J p="run" out />
     </Outs>
   </>;
 }
@@ -98,13 +99,13 @@ function TrackInPanel() {
 const trackin: ModuleSpec = {
   def: {
     type: 'trackin', name: 'TRACK IN', full: 'Track notes and clock', hp: 11, color: moduleColor('trackin'),
-    params: [param('rate', 'Clock', 0, RATES.length - 1, 2, { step: 1, norand: true, fmt: v => '×' + (RATES[Math.round(v)] ?? 4) }), voicesParam],
+    params: [param('rate', 'Clock', 0, RATES.length - 1, 2, { step: 1, norand: true, fmt: v => '×' + (RATES[Math.round(v)] ?? 4) }), voicesParam, vibratoParam(50)],
     polyWidth: voiceCount,
     inputs: [],
     outputs: [
       port('voct', 'V/Oct', 'cv'), port('gate', 'Gate', 'gate'), port('vel', 'Vel', 'cv'),
       polyPort('pv', 'P V/O', 'cv', POLY_VOICES), polyPort('pg', 'P Gate', 'gate', POLY_VOICES), polyPort('pvel', 'P Vel', 'cv', POLY_VOICES),
-      port('clk', 'Clock', 'gate'), port('run', 'Run', 'gate'),
+      port('clk', 'Clock', 'gate'), port('run', 'Run', 'gate'), port('bend', 'Bend', 'cv'), port('mod', 'Mod', 'cv'),
     ],
   },
   doc: {
@@ -113,6 +114,7 @@ const trackin: ModuleSpec = {
     params: {
       rate: 'How fast Clock ticks: once per beat (×1) up to eight times (×8). ×4 is sixteenth notes, the step rate of most sequencers.',
       v8: 'How many notes at once the P jacks carry: four, or eight for long releases and big chords, so that notes are not cut off. Every module along the thick cables then runs eight voices, which takes twice the processor time.',
+      vib: 'How deep a vibrato the track’s Modulation lane adds to the pitch when it is all the way up. At zero it only moves the Mod jack.',
     },
     inputs: {},
     outputs: {
@@ -122,6 +124,8 @@ const trackin: ModuleSpec = {
       pv: 'Polyphonic pitch: four or eight voices on one thick cable, for chords. Patch it into a VCO and that VCO, with the modules after it, plays as many notes at once.',
       pg: 'Polyphonic gate: the gates of all voices on one cable.',
       pvel: 'Polyphonic velocity: each voice’s velocity on its own channel, 0–10 V.',
+      bend: 'The Pitch bend lane of the track’s clips, −5 to +5 V, where ±2 semitones reach the ends. The pitch jacks here are bent already; use this to move something else.',
+      mod: 'The Modulation lane of the track’s clips, 0–10 V. Patch it into VCF Cut, or into a VCA that sets how much of something is heard.',
       clk: 'Gates in time with the song while it plays, at the rate set by the Clock knob. Patch it into TURING Clk, DIV Clock or LOOPER Clock.',
       run: '10 V while the song plays. It rises with the first clock, so it can go into a Reset input to start something over each time the song starts.',
     },

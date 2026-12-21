@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
 import { loopSong, moveTrack, trackName, type Song } from '../../core/song';
-import { gridOf, placedClips, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { beatLine, gridOf, placedClips, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
@@ -21,6 +21,7 @@ import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useDraft, type SongEdits } from './songEdits';
 import { TrackHeader, type TrackActions } from './trackHeader';
 import { TrackRow } from './trackRow';
+import { TempoMenu } from './tempoMarks';
 import { useClips, type TimelineView } from './useClips';
 import { useTrackLoads } from './useTrackLoads';
 
@@ -42,6 +43,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; trackId?: string; beat?: number } | null>(null);
+
+  /** The tempo whose number is asked for, and where. */
+  const [tempo, setTempo] = useState<{ x: number; y: number; beat: number } | null>(null);
 
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -100,6 +104,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
   const span = spanOf(placedClips(song, clips.selected));
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
+    else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
     else if (act === 'play') transport.seek(menu!.beat!);
     else if (act === 'dup') clips.duplicate();
@@ -134,10 +139,11 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
       </div>
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1}>
-        <div className="tl-body" ref={body} style={{
-          width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : zoom}px`,
+        <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '')} ref={body} style={{
+          width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
         } as React.CSSProperties}>
-          <Ruler beats={beats} zoom={zoom} beatsPerBar={song.beatsPerBar} grid={grid} loop={shown.loop} transport={transport} view={view} draft={draft} edits={edits} />
+          <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+            onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">
             {shown.tracks.map((t, i) => (
               <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}>
@@ -161,7 +167,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions, 
             { act: 'remove', label: 'Remove', keys: 'Del', sep: true },
           ]} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
-          items={[{ act: 'new', label: 'New clip here', keys: 'Double-click' }, { act: 'play', label: 'Move the playhead here' }]} />)}
+          items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' }] : []),
+            { act: 'play', label: 'Move the playhead here' }, { act: 'tempo', label: 'Change the tempo here…', sep: true }]} />)}
+      {tempo && <TempoMenu key={tempo.beat} {...tempo} song={song} edits={edits} onClose={() => setTempo(null)} />}
     </section>
   );
 }

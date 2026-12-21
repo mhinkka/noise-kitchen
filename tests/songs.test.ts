@@ -4,7 +4,7 @@ import { enginePatch } from '../src/core/bypass';
 import { sanitizeSong, songEnd, type Song } from '../src/core/song';
 import { noteRoute, noteTargets, notesStarting } from '../src/core/songPlayback';
 import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
-import { melody } from '../src/songs/songKit';
+import { melody, scoreClips, topLine } from '../src/songs/songKit';
 
 const SONGS = EXAMPLE_SONGS.map(s => [s.name, s] as const);
 const song = (name: string): Song => EXAMPLE_SONGS.find(s => s.name === name)!.make();
@@ -41,6 +41,7 @@ describe('example songs', () => {
     const made = s.make();
     made.tracks.forEach((t, i) => {
       const p = enginePatch(t.instrument), id = noteTargets(p)[0], m = p.modules.find(x => x.id === id)!;
+      if (m.type === 'kit') return; // drums ring as they like
       const voices = m.params.poly || p.cables.some(c => c.from.m === id && c.from.p === 'pv') ? 4 : 1;
       const notes = played(made, i);
       for (const n of notes) expect(notes.filter(x => x.start <= n.start && x.end > n.start + 1e-6).length, `${t.name} at beat ${n.start}`).toBeLessThanOrEqual(voices);
@@ -67,9 +68,36 @@ describe('Prelude in C', () => {
   });
 });
 
+describe('The songs from scores', () => {
+  const shape = (name: string) => { const s = song(name); return [s.tracks.length, songEnd(s) / s.beatsPerBar, s.tracks.reduce((n, _, i) => n + played(s, i).length, 0)]; };
+
+  it('have all their tracks, bars and notes', () => {
+    expect(shape('The Entertainer')).toEqual([2, 152, 1394 + 1227]);
+    expect(shape('Eine kleine Nachtmusik')).toEqual([5, 137, 830 + 761 + 766 + 2 * 598]);
+    expect(shape('Symphony No. 7: Allegretto')).toEqual([12, 278, 5642]);
+    expect(shape('In the Hall of the Mountain King')).toEqual([14, 88, 2487]);
+  });
+});
+
+describe('songKit', () => {
+  it('parts notes repeated at once, and starts phrases at their bars', () => {
+    const clips = scoreClips({ phrases: ['C4 C4 D4'], order: [[0, 0], [5, 0]] }, 2);
+    expect(clips.map(c => [c.start, c.length])).toEqual([[0, 4], [10, 4]]);
+    expect(clips[1].notes.map(n => n.length)).toEqual([0.8, 1, 1]);
+  });
+
+  it('keeps the top line of chords, each note until the next', () => {
+    expect(topLine(melody('2/ C4+E4 | 1/ - D4')).map(n => [n.pitch, n.start, n.length])).toEqual([[64, 0, 1], [62, 1, 1]]);
+  });
+});
+
 describe('melody', () => {
   it('reads lengths, rests and chords', () => {
     expect(melody('1/ C4 0.5/ - F#4+A4').map(n => [n.pitch, n.start, n.length])).toEqual([[60, 0, 1], [66, 1.5, 0.5], [69, 1.5, 0.5]]);
     expect(() => melody('H4')).toThrow('Not a note');
+  });
+
+  it('reads thirds, loudness and further voices', () => {
+    expect(melody('1:3/ 50% C4 C4 C4 D4 | 2/ E4').map(n => [n.pitch, n.start, n.length, n.vel])).toEqual([[60, 0, 1 / 3, 0.5], [60, 1 / 3, 1 / 3, 0.5], [60, 2 / 3, 1 / 3, 0.5], [62, 1, 1 / 3, 0.5], [64, 0, 2, 0.8]]);
   });
 });

@@ -8,7 +8,7 @@ export type MidiEvent = { tick: number } & (
   | { kind: 'off'; channel: number; pitch: number }
   | { kind: 'control'; channel: number; control: number; value: number }
   | { kind: 'program'; channel: number; program: number }
-  | { kind: 'bend'; channel: number }
+  | { kind: 'bend'; channel: number; value: number }
   | { kind: 'tempo'; bpm: number }
   | { kind: 'meter'; beats: number; unit: number }
 );
@@ -103,7 +103,7 @@ function readTrack(r: Reader, into: MidiTrack, plain: boolean) {
       const control = r.data(), value = r.data();
       into.events.push({ tick, kind: 'control', channel, control, value });
     } else if (kind === 12) into.events.push({ tick, kind: 'program', channel, program: r.data() });
-    else if (kind === 14) { r.data(); r.data(); into.events.push({ tick, kind: 'bend', channel }); }
+    else if (kind === 14) { const low = r.data(), high = r.data(); into.events.push({ tick, kind: 'bend', channel, value: (high * 128 + low) / 8192 - 1 }); }
     else { r.data(); if (kind === 10) r.data(); } // how hard a key is pressed while held
   }
   throw new Cut(); // a track must say where it ends

@@ -3,6 +3,7 @@
 import type { TrackLevel } from '../core/song';
 import type { AudioHost } from './AudioModule';
 import { LevelTap } from './levelTap';
+import type { TrackStrip } from './transport';
 
 /** How quickly volume and pan follow their controls, in seconds: fast, but without clicks. */
 const SMOOTH = 0.012;
@@ -11,8 +12,11 @@ const SMOOTH = 0.012;
  * One track's channel strip, and the host its modules run in: the engine's, except that their
  * speakers are the strip. So an AUDIO module plays into its own track without knowing about tracks.
  */
-export class TrackBus implements AudioHost {
+export class TrackBus implements AudioHost, TrackStrip {
   private readonly volume: GainNode;
+  /** The volume lane of the track's clips, after the volume itself; and the pan lane, which is added to the pan. */
+  private readonly fader: GainNode;
+  private mover?: ConstantSourceNode;
   private readonly panner: StereoPannerNode;
   /** Made when the level is first read. */
   private tap?: LevelTap;
@@ -23,7 +27,8 @@ export class TrackBus implements AudioHost {
     this.volume = new GainNode(ctx, { gain: level.gain });
     // Always two channels: a mono signal would otherwise lose 3 dB in the middle
     this.panner = new StereoPannerNode(ctx, { pan: level.pan, channelCount: 2, channelCountMode: 'explicit' });
-    this.volume.connect(this.panner).connect(engine.speakers);
+    this.fader = new GainNode(ctx, { gain: 1 });
+    this.volume.connect(this.fader).connect(this.panner).connect(engine.speakers);
   }
 
   /** Moves the volume and pan to a new level. */
@@ -34,6 +39,17 @@ export class TrackBus implements AudioHost {
     this.level = level;
   }
 
+  move(kind: 'vol' | 'pan', value: number, t: number, time = SMOOTH) {
+    if (kind === 'pan' && !this.mover) {
+      this.mover = new ConstantSourceNode(this.ctx, { offset: 0 });
+      this.mover.connect(this.panner.pan);
+      this.mover.start();
+    }
+    const p = kind === 'vol' ? this.fader.gain : this.mover!.offset;
+    p.cancelScheduledValues(t); // such as going back to rest some time after the song stopped
+    p.setTargetAtTime(value, t, time);
+  }
+
   /** How loud the track is on the left and the right, as it goes into the mix; 1 is full scale. */
   levels() { return (this.tap ??= new LevelTap(this.panner, this.silentSink)).read(); }
 
@@ -41,6 +57,9 @@ export class TrackBus implements AudioHost {
   destroy() {
     this.tap?.destroy();
     this.volume.disconnect();
+    this.fader.disconnect();
+    this.mover?.stop();
+    this.mover?.disconnect();
     this.panner.disconnect();
   }
 

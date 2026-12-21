@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
 import { CABLE_COLORS } from '../core/cableColors';
+import { LANE_KINDS, type LaneKind } from '../core/lanes';
 import { DEFAULT_ROLL_ZOOM, DEFAULT_ZOOM, SNAPS, ZOOMS, type Snap } from '../core/timeline';
 
 /** What fills the window: the tracks, the shown track's instrument, or both with a divider between. */
@@ -48,6 +49,8 @@ export interface Settings {
   /** The piano roll's zoom, likewise, and what its notes snap to. */
   rollZoom: number;
   rollSnap: Snap;
+  /** The lane shown under the notes of the piano roll, if any. */
+  rollLane: LaneKind | 'off';
   /** Whether the other tracks are heard when the piano roll plays its clip. */
   rollOthers: boolean;
   /** The grid the starts of recorded notes are moved to; 'off' keeps them as played. */
@@ -85,7 +88,7 @@ const KEY = 'modsynth.settings.v1';
 const OLD_GUIDE_KEY = 'modsynth.guide.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollOthers: true, recordSnap: 'off', metronome: true };
+  const d: Settings = { uiRate: 'full', showGuide: true, showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, recordSnap: 'off', metronome: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return { ...d, showGuide: localStorage.getItem(OLD_GUIDE_KEY) !== 'hidden' };
@@ -102,6 +105,7 @@ function load(): Settings {
     if (!ZOOMS.some(z => z === s.timelineZoom)) s.timelineZoom = d.timelineZoom;
     if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
+    if (!LANE_KINDS.some(k => k === s.rollLane)) s.rollLane = 'off';
     s.cablePalette = tidyPalette(s.cablePalette) ?? d.cablePalette;
     s.showGuide = !!s.showGuide; s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.rollOthers = !!s.rollOthers; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;

@@ -6,7 +6,9 @@ import { importSamples } from '../audio/samples';
 import { songCategories } from '../core/categories';
 import { instrumentColor, instrumentName } from '../core/instrumentInfo';
 import { trackName, type Song, type Track } from '../core/song';
-import { MAX_SONG_NAME, partOf, secondsOf, songName } from '../core/songShare';
+import { MAX_SONG_NAME, partOf, songName } from '../core/songShare';
+import { secondsBetween } from '../core/songTime';
+import { tempoText } from '../core/tempo';
 import { isExampleSong } from '../songs';
 import { CategoryPicker } from './categoryPicker';
 import { songCategoryStore } from './categoryStore';
@@ -35,7 +37,7 @@ export const minutes = (seconds: number) => `${Math.floor(Math.round(seconds) / 
 /** A few words on a song: its tracks, tempo, and how long its clips last. */
 export function songSummary(s: Song) {
   const whole = partOf(s, 'song', 0);
-  return [trackCount(s), `${Math.round(s.bpm)} bpm`, ...(whole ? [minutes(secondsOf(s, whole.to))] : [])].join(' · ');
+  return [trackCount(s), tempoText(s), ...(whole ? [minutes(secondsBetween(s, 0, whole.to))] : [])].join(' · ');
 }
 
 /**

@@ -16,4 +16,6 @@ export interface NoteReceiver {
   noteOff(note: number, t: number, source: NoteSource): void;
   /** Releases every note the source started. */
   allOff(t: number, source: NoteSource): void;
+  /** Bends its notes by some semitones, or modulates them from 0 to 1, if it can. */
+  control?(kind: 'bend' | 'mod', value: number, t: number, source: NoteSource): void;
 }

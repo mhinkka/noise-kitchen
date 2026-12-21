@@ -28,12 +28,11 @@ describe('presets', () => {
     const numbers = PRESETS.flatMap(p => p.gm ?? []);
     expect(numbers.map(tidyGm)).toEqual(numbers);
     expect(new Set(numbers).size).toBe(numbers.length);
-    expect(numbers.length).toBe(24);
+    expect(numbers.length).toBe(129);
   });
 
   it('follow how hard a note is played when they have a General MIDI program', () => {
     for (const p of PRESETS.filter(x => x.gm && x.gm !== 'drums')) { // KIT does that by itself
-
       const { cables } = p.patch, has = (from: string, to: string) => cables.some(c => `${c.from.m}.${c.from.p}` === from && c.to.m === to);
       const chords = has('keys.pvel', 'vel');
       expect(chords || has('keys.vel', 'vel'), p.name).toBe(true);

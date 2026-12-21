@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { renderSong } from '../audio/offline';
 import { flatten } from '../core/subpatch';
 import { activeLoop, trackLevels, type Song } from '../core/song';
-import { partOf, secondsOf, type SongPart } from '../core/songShare';
+import { partOf, type SongPart } from '../core/songShare';
+import { secondsBetween } from '../core/songTime';
 import { loadSongExport, MAX_BARS, MAX_SECONDS, MAX_TAIL, saveSongExport, type SongExportSettings } from './exportSettings';
 import { RenderDialog } from './renderDialog';
 
@@ -23,7 +24,7 @@ export function SongExportDialog({ song, sampleRate, onClose }: { song: Song; sa
   // While the song lacks the part chosen, the nearest one stands in, without forgetting the choice
   const part: SongPart = partOf(song, chosen.part, bars) || chosen.part === 'bars' ? chosen.part : whole ? 'song' : 'bars';
   const range = partOf(song, part, bars);
-  const played = range ? secondsOf(song, range.to - range.from) : 0;
+  const played = range ? secondsBetween(song, range.from, range.to) : 0;
   const tooLong = played + tail > MAX_SECONDS;
   const inBars = (beats: number) => { const n = Math.round(beats / song.beatsPerBar * 100) / 100; return `${n} bar${n === 1 ? '' : 's'}`; };
 

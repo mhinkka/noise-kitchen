@@ -9,8 +9,8 @@ Why some things are the way they are is in [docs/decisions.md](docs/decisions.md
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
 [docs/daw-plan.md](docs/daw-plan.md). The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
-[docs/midi-plan.md](docs/midi-plan.md); its phases 1 to 4 are built: `Patch.gm`, the General MIDI program an
-instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), and the drum kit KIT (decision 24).
+[docs/midi-plan.md](docs/midi-plan.md); all its phases are built: `Patch.gm`, the General MIDI program an
+instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), the drum kit KIT (decision 24), an instrument for every program (`presets/gm/`, decision 25), tempo changes and lanes (decisions 26 and 27).
 
 ## Commands
 
@@ -18,7 +18,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
-| `npm test` | Vitest, about 1300 tests, a few seconds |
+| `npm test` | Vitest, about 1900 tests, a few seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -35,8 +35,9 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 | `src/ui/` | React components, dialogs, menus, stores that read and write `localStorage`. | everything |
 | `src/App.tsx` | Wiring only: the rack, the toolbar, which dialog is open, undo. New features go in their own file. | everything |
 | `src/styles/` | The global styles, one file per area, imported in order by `index.css`. | |
-| `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
+| `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, `gm/` for the General MIDI programs, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
 | `src/songs/` | The example songs, one file each, written with `songKit.ts`. `index.ts` lists them. | |
+| `tools/` | Development only: `gmLevels.ts` measures the loudness and tuning of the General MIDI instruments in the browser, `midiToScore.ts` turns a MIDI file into the note text of an example song. | everything |
 | `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
 
 Keep the split: put a pure rule in `core/` with a test, and the code that stores or shows it in `ui/`.
@@ -111,6 +112,12 @@ song that leaves or enters are in `core/songShare.ts`, its link in `core/shareLi
 properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the two audio exports share
 `renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own. A new field of `Song`,
 `Track` or `Clip` must be kept by `sanitizeSong`; files and links then carry it. See decision 17.
+
+**Tempo and lanes:** a song's tempo is a map (`Song.bpm` and `Song.tempos`). Never multiply beats by `bpm`: ask `core/songTime.ts` (`secondsBetween`,
+`beatsIn`, `tempoAt`), or use the time and speed of the `Span` at hand. `core/tempo.ts` holds the edits, `ui/tracks/tempoMarks.tsx` the marks.
+A clip's `lanes` (`core/lanes.ts`) hold pitch bend, modulation, volume and pan as steps. The transport sends the first two to the
+modules that play the notes (`NoteReceiver.control`, `audio/expression.ts`), the others to the track's strip (`TrackBus.move`), and
+`ui/roll/laneStrip.tsx` paints them.
 
 **Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiImport.ts` makes parts and then tracks of them, and
 `ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files

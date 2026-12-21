@@ -2,6 +2,7 @@
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
 import { tidySongCategory } from './categories';
 import { compactPatch } from './compactPatch';
+import type { Lanes } from './lanes';
 import { activeLoop, lastBarEnd, sanitizeSong, type Clip, type Note, type Song } from './song';
 import { MAX_DESC } from './instrumentInfo';
 import { uid } from './patch';
@@ -46,12 +47,15 @@ export const freshSong = (s: Song): Song => ({
 /** A number short enough for a link: to 1/10000, which in beats is far less than anyone hears. */
 const short = (x: number) => Math.round(x * 1e4) / 1e4;
 
+const shortLanes = (lanes: Lanes) => Object.fromEntries(Object.entries(lanes).map(([kind, points]) => [kind, points.map(([beat, value]) => [short(beat), short(value)])]));
+
 /** The song as a share link holds it: without ids and default knob values, and each note as a short list. */
 export const compactSong = (s: Song) => ({
   ...s,
+  ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
   tracks: s.tracks.map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(t.instrument),
-    clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]) })),
+    clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}) })),
   })),
 });
 
@@ -83,9 +87,6 @@ export function partOf(s: Song, part: SongPart, bars: number): { from: number; t
   const to = lastBarEnd(s);
   return to ? { from: 0, to } : null;
 }
-
-/** How long a number of beats lasts, in seconds. */
-export const secondsOf = (s: Song, beats: number) => beats * 60 / s.bpm;
 
 /** The song cut off at a beat, and not looping: no clip goes on past it, so neither does any note. */
 export function cutSong(s: Song, at: number): Song {

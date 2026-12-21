@@ -307,7 +307,7 @@ it stopped, so two detuned ones meet a note at another point of their beating, a
 each with an instrument, into tracks. The dialog (`ui/midiImport/`) sits between the last two. What a song cannot hold is said
 in `remarks`, in words for the user.
 - A broken file gives what could be read before the damage, and says so. Only a file without any notes is refused.
-- The tempo is the one that lasts for most of the music, not the first: many files begin with a tempo that lasts one beat.
+- Tempo changes, bends and moving volume come along since decisions 26 and 27. A volume that moves is counted from the loudest it gets.
 - Tracks are turned down together until their loudest moment fits (`headroom`). MIDI files set every channel near full volume.
 
 **Why.** The rules can be tested without a browser, on files the tests write themselves (`tests/midiBytes.ts`). Files found on the
@@ -337,3 +337,53 @@ scheduled like any other and lands on its sample.
 **Don't.**
 - Send notes with `postMessage`. Only the lights of the pads come that way, from the processor.
 - Make KIT end a drum when its key is let go. Drums ring out; the end of a note matters only to a recording.
+
+## 25. One built-in instrument for every General MIDI program, levelled by measurement
+
+**Decision.** Exactly one built-in instrument carries each program number, and a test holds that. They live in `src/presets/gm/`
+where no older instrument fitted, and share their building blocks in `gm/voice.ts` (`played`, `struck`, `puff`, `vibrato`…).
+Every one sounds at the pitch written, answers to velocity, and has been set to about −18 dB for a note.
+
+**Why.** Files count on instruments of equal loudness and true octaves. Some older ones (*Fat bass*, *Flute*, *Poly PWM strings*…) had
+their octave set on the oscillators; it moved to KEYS **Octave**, which shifts only the computer keyboard, and the notes of
+the example songs that use them were moved to sound the same.
+
+**Consequences.**
+- `tools/gmLevels.ts` renders a note, a low one, a high one and a chord of each, and gives loudness, peak, tuning and tail. Run it in the browser
+  on the dev server: `(await import('/tools/gmLevels.ts')).measure(1, 128)`, about a minute and a half. Do so after changing one.
+- MACRO's String model was up to 16 cents flat, as its loop did not count the delay of its own filters. It does now.
+
+**Don't.** Tune a low or high instrument with the oscillators' **Freq**. Use `KEYS_AT(octaves)`.
+
+## 26. A song's tempo is a map, and a stretch of time has one speed
+
+**Decision.** `Song.bpm` is the tempo at the start and `Song.tempos` the changes after it. `nextSpans` ends a stretch at each change, so every
+`Span` still has a single speed and nothing that works from spans had to change. What needs time without a span asks
+`secondsBetween` or `beatsIn`. The transport tells its subscribers when the tempo changes, and `transport.bpm` is the tempo at the playhead.
+
+**Why.** One rule in one place: steps, notes, the metronome and exports agree by construction.
+
+**Consequences.**
+- `jump` is false where a stretch was cut only for its tempo. Steps and held notes go on across it.
+- A gradual change is many small ones, which is how MIDI files write it.
+- `beatsPerBar` is in quarter notes and may be 3.5. Count beats from the start of each bar (`barBeatsIn`), not with `%` on whole beats,
+  and take grid lines from `beatLine`.
+
+**Don't.** Write `beats * 60 / song.bpm`.
+
+## 27. Lanes hold steps, and bends are added where the pitch is made
+
+**Decision.** `Clip.lanes` holds points of `[beat, value]`; a value lasts until the next point. Pitch bend is in semitones, volume from 0 to 1 of the
+track's own. KEYS, MIDI-CV and TRACK IN add bend and vibrato to their pitch voltages (`audio/expression.ts`), rather than leaving it to a cable.
+
+**Why.** Steps are what MIDI files hold, and painting them needs no curves. Bending at the source makes all instruments bend, those of the
+user too, with nothing to patch. The jacks **Bend** and **Mod** are there for moving something else.
+
+**Consequences.**
+- Bend and modulation go back to rest where a clip ends. Volume and pan hold until the next clip starts, and for a moment after the song
+  stops, as what rings on after a fade would otherwise come back.
+- The nodes that move the pitch are made at the first bend, so other instruments pay nothing.
+- MIDI-CV has **Vibrato** at zero to begin with: racks from before may patch its Mod jack themselves.
+- Painting changes only what was painted; after it the lane goes on as it did.
+
+**Don't.** Bend with an audio-rate signal into VCO FM: that input is exponential, and the pitch drifts.

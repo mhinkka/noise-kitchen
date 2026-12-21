@@ -4,17 +4,19 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
 import { isBlackKey, isPlayed, MAX_PITCH, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
+import { LANE_KINDS, LANES } from '../../core/lanes';
 import { noteName } from '../../core/params';
 import { rangeOfNotes } from '../../core/passage';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
-import { barStep, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
+import { barStep, beatLine, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
 import { setSettings, useSettings } from '../settings';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import type { Recording } from '../useRecording';
+import { LaneStrip } from './laneStrip';
 import { PassageBar } from './passageBar';
 import { RollRuler } from './rollRuler';
 import { usePassage } from './usePassage';
@@ -46,7 +48,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   engine: Engine; song: Song; clipId: string; edits: SongEdits; recording: Recording; onClose(): void;
 }) {
   const { transport } = engine;
-  const { rollZoom: zoom, rollSnap: snap } = useSettings();
+  const { rollZoom: zoom, rollSnap: snap, rollLane: lane } = useSettings();
   const { beatsPerBar } = song, grid = gridOf(snap, beatsPerBar);
   const draft = useDraft(song, edits);
   const { trackId, clip } = placedClips(song, [clipId])[0];
@@ -122,7 +124,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     if (head.current && headAt.current !== to) head.current.style.transform = headAt.current = to;
   }, true);
 
-  const bar = beatsPerBar * zoom, line = (grid || 1) * zoom;
+  const bar = beatsPerBar * zoom, line = (grid || beatLine(beatsPerBar)) * zoom;
   /** Where the first line of a grid of some pixels is, as the clip may start between its lines. */
   const offset = (size: number) => `${-(((clip.start + from) * zoom) % size)}px 0`;
   const bars = barStep(bar), firstBar = Math.ceil((clip.start + from) / beatsPerBar - 1e-6);
@@ -159,6 +161,12 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
         <label className="roll-vel" title="Velocity: how hard the selected notes are played">Velocity
           <input type="range" min={0.01} max={1} step={0.01} value={velocityOf(selected)} disabled={!selected.length} aria-label="Velocity of the selected notes"
             onPointerDown={again} onFocus={again} onChange={e => setVel(+e.target.value)} />
+        </label>
+        <label className="tl-snap" title="What to paint under the notes: pitch bend, modulation, volume or pan. A dot marks those this clip has.">Lane
+          <select value={lane} onChange={e => setSettings({ rollLane: e.target.value as typeof lane })}>
+            <option value="off">None{clip.lanes ? ' •' : ''}</option>
+            {LANE_KINDS.map(k => <option key={k} value={k}>{LANES[k].label}{clip.lanes?.[k] ? ' •' : ''}</option>)}
+          </select>
         </label>
         <label className="tl-snap" title="What notes snap to. Hold Alt while dragging to place them freely.">Snap
           <select value={snap} onChange={e => setSettings({ rollSnap: e.target.value as Snap })}>
@@ -208,6 +216,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
               <i className="roll-head" ref={head} aria-hidden="true" />
             </div>
           </div>
+          {lane !== 'off' && <LaneStrip key={lane} kind={lane} clip={clip} shown={shown} from={from} beats={beats} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />}
         </div>
       </div>
       {menu && (

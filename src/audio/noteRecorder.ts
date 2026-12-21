@@ -4,6 +4,7 @@
 import { quantizeBeat } from '../core/recording';
 import type { BeatRange } from '../core/passage';
 import { trackOf, type Note } from '../core/song';
+import { beatsIn } from '../core/songTime';
 import type { Transport } from './transport';
 
 /** The track whose instrument is played and recorded, if any, and whether recording is going on. */
@@ -129,11 +130,11 @@ export class NoteRecorder {
     const h = this.held.get(pitch);
     if (!h) return;
     this.held.delete(pitch);
-    const { bounds } = this, { bpm } = this.transport, loop = bounds ? undefined : this.transport.loop;
+    const { bounds } = this, loop = bounds ? undefined : this.transport.loop;
     const start = Math.max(bounds?.from ?? 0, quantizeBeat(h.start, this.grid, loop));
     if (bounds && start >= bounds.to) return; // meant for the beat after the last
     // Measured in time, as a note held while the loop goes round ends on an earlier beat than it starts
-    let length = Math.max(SHORTEST, (time - h.time) * bpm / 60);
+    let length = Math.max(SHORTEST, beatsIn(this.transport.tempo, h.start, time - h.time));
     if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
     if (bounds) length = Math.min(length, Math.max(SHORTEST, bounds.to - start));
     this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > this.grid / 2 + 1e-6 });

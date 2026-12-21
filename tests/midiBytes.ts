@@ -19,6 +19,9 @@ export const off = (ch: number, pitch: number) => [0x80 | ch, pitch, 0];
 export const control = (ch: number, number: number, value: number) => [0xb0 | ch, number, value];
 export const program = (ch: number, p: number) => [0xc0 | ch, p];
 
+/** The pitch wheel, from −1 to 1. */
+export const bend = (ch: number, to: number) => { const v = Math.min(16383, Math.round((to + 1) * 8192)); return [0xe0 | ch, v & 127, v >> 7]; };
+
 /** A chunk with its length. */
 export const chunk = (tag: string, data: number[]) => [...ascii(tag), ...big(data.length, 4), ...data];
 /** A track of events at ticks from the start, in order. */

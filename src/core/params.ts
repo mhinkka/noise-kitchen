@@ -36,6 +36,9 @@ export const toggle = (id: string, label: string, def: 0 | 1 = 0): ParamDef => p
 /** Declares a jack. Ports carry audio unless another kind is given. */
 export const port = (id: string, label: string, kind: PortKind = 'audio'): PortDef => ({ id, label, kind });
 
+/** How deep a vibrato the modulation wheel, or a track's Modulation lane, adds to the notes a module plays, in cents. */
+export const vibratoParam = (def: number) => param('vib', 'Vibrato', 0, 200, def, { step: 1, norand: true, fmt: v => (v < 0.5 ? 'off' : `${Math.round(v)} ct`) });
+
 /** Declares an output that always carries `voices` channels: a polyphonic cable. */
 export const polyPort = (id: string, label: string, kind: PortKind, voices: number): PortDef => ({ id, label, kind, poly: voices });
 
