@@ -116,9 +116,13 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   /** Follows the wheels of a MIDI keyboard, given one of its messages. Returns whether the message was about a wheel. */
   wheels(d: ArrayLike<number>): boolean {
     const cmd = d[0] & 0xf0, t = this.ctx.currentTime;
-    if (cmd === 0xe0) this.expression.turnWheel(Math.max(-1, ((d[2] << 7) | d[1]) / 8192 - 1), t);
-    else if (cmd === 0xb0 && d[1] === 1) this.expression.modulate(d[2] / 127, t, 'live');
-    else return false;
+    if (cmd === 0xe0) {
+      this.expression.turnWheel(Math.max(-1, ((d[2] << 7) | d[1]) / 8192 - 1), t);
+      this.host.wheelMoved?.(this.id, 'bend', this.expression.wheelBend, t);
+    } else if (cmd === 0xb0 && d[1] === 1) {
+      this.expression.modulate(d[2] / 127, t, 'live');
+      this.host.wheelMoved?.(this.id, 'mod', d[2] / 127, t);
+    } else return false;
     return true;
   }
 

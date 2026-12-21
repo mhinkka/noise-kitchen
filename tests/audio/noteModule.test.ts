@@ -43,3 +43,16 @@ describe('KEYS', () => {
     expect(at(volts, 2)).toBe(0);
   });
 });
+
+describe('the wheels of a MIDI keyboard', () => {
+  it('are told to the host, the pitch wheel in semitones, for recording', () => {
+    const told: [string, number][] = [];
+    const host = { ctx: new FakeContext(), resume() { /* nothing */ }, notePlayed() { /* nothing */ }, emitGate() { /* nothing */ },
+      wheelMoved: (_m: string, kind: string, value: number) => told.push([kind, Math.round(value * 100) / 100]) };
+    const k = new KeysAudio(host as unknown as AudioHost, 'k', { oct: 0, glide: 0, poly: 0, v8: 0 });
+    k.wheels([0xe0, 0x7f, 0x7f]); // all the way up: 2 semitones on KEYS
+    k.wheels([0xb0, 1, 127]);
+    k.wheels([0xb0, 74, 10]); // not a wheel
+    expect(told).toEqual([['bend', 2], ['mod', 1]]);
+  });
+});

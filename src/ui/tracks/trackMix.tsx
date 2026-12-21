@@ -1,0 +1,82 @@
+// A track's controls in the mix, shared by the head of its row and its strip in the mixer: the buttons with a light, its volume and pan,
+// which can follow lines along the song, and what it sends to effect tracks.
+import type { Engine } from '../../audio/Engine';
+import { MIX, type MixParam } from '../../core/mixLines';
+import { engineId, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, trackName, type Song, type Track } from '../../core/song';
+import { MAX_SEND, setSend } from '../../core/sends';
+import { MixSlider, type SliderLine } from '../mixSlider';
+import type { OpenLines } from '../useLines';
+import type { SongEdits } from './songEdits';
+
+/** What starts and removes the lines of a track's volume and pan. */
+export type MixLineActions = Pick<OpenLines, 'automateMix' | 'removeMixLine'>;
+
+/** What a slider of a track's volume or pan needs to follow its line. */
+export function trackSliderLine(t: Track, param: MixParam, engine: Engine, actions: MixLineActions): SliderLine {
+  const at = { module: MIX, param };
+  return {
+    engine, id: engineId(t.id, MIX), pd: MIX_PARAMS[param], lined: !!t.auto?.[param]?.length,
+    onAutomate: () => actions.automateMix(t.id, at), onRemove: () => actions.removeMixLine(t.id, at),
+  };
+}
+
+/**
+ * A button with a light, for one of a track's settings. kind: its class, as trk-mute; text: its face; label: what it does, before the track's
+ * name, for a screen reader. set: the song with it switched, or what else a click does.
+ */
+export function TrackToggle({ track, kind, on, text, label, title, set, edits }: {
+  track: Track; kind: string; on: boolean; text: React.ReactNode; label: string; title: string; edits: SongEdits;
+  set: ((s: Song) => Song) | { act(): void; disabled?: boolean };
+}) {
+  return (
+    <button className={`trk-tog trk-${kind}` + (on ? ' on' : '')} aria-pressed={on} aria-label={`${label} ${trackName(track)}`} title={title}
+      disabled={typeof set === 'object' && set.disabled} onClick={() => (typeof set === 'object' ? set.act() : edits.change(set))}><i className="swled" />{text}</button>
+  );
+}
+
+/** The buttons every track has in the mix: Enabled, Mute and Solo. Arm and the rest belong to the head of its row. between: what goes after Enabled. */
+export function MixToggles({ track: t, edits, between }: { track: Track; edits: SongEdits; between?: React.ReactNode }) {
+  return (
+    <>
+      <TrackToggle track={t} kind="enabled" on={!t.off} text="Enabled" label="Enable" edits={edits} set={s => mixTrack(s, t.id, { off: !t.off })}
+        title={t.off ? 'Enabled: this track is off and is not computed. Switch it on to play it.' : 'Enabled: switch off to stop computing this track, which spares the processor'} />
+      {between}
+      <TrackToggle track={t} kind="mute" on={!!t.mute} text="M" label="Mute" title="Mute: silence this track" edits={edits} set={s => mixTrack(s, t.id, { mute: !t.mute })} />
+      <TrackToggle track={t} kind="solo" on={!!t.solo} text="S" label="Solo" title="Solo: hear only the soloed tracks" edits={edits} set={s => mixTrack(s, t.id, { solo: !t.solo })} />
+    </>
+  );
+}
+
+/** A track's volume slider. upright: as the fader of a mixer; onHeard: told the volume heard while a line or a recording moves it. */
+export function TrackVolume({ track: t, engine, lines, edits, upright, onHeard }: {
+  track: Track; engine: Engine; lines: MixLineActions; edits: SongEdits; upright?: boolean; onHeard?(v: number): void;
+}) {
+  return (
+    <MixSlider label={`Volume of ${trackName(t)}`} title="Volume" short="Vol" value={t.vol} min={0} max={MAX_TRACK_VOL} text={`${Math.round(t.vol * 100)}%`} edits={edits}
+      onValue={(s, vol) => mixTrack(s, t.id, { vol })} line={{ ...trackSliderLine(t, 'vol', engine, lines), onHeard }} upright={upright} />
+  );
+}
+
+/** A track's pan slider. */
+export function TrackPan({ track: t, engine, lines, edits }: { track: Track; engine: Engine; lines: MixLineActions; edits: SongEdits }) {
+  return (
+    <MixSlider label={`Pan of ${trackName(t)}`} title="Pan" short="Pan" value={t.pan} min={-1} max={1} edits={edits}
+      onValue={(s, pan) => mixTrack(s, t.id, { pan })} line={trackSliderLine(t, 'pan', engine, lines)} />
+  );
+}
+
+/** The sliders of what a track sends to each effect track but itself, after its volume and pan; nothing when there are none. */
+export function TrackSends({ track: t, effects, edits }: { track: Track; effects: readonly { id: string; name: string }[]; edits: SongEdits }) {
+  const name = trackName(t), to = effects.filter(x => x.id !== t.id);
+  if (!to.length) return null;
+  return (
+    <div className="trk-sends" role="group" aria-label={`What ${name} sends to effect tracks`}>
+      {to.map(x => (
+        <MixSlider key={x.id} label={`Send from ${name} to ${x.name}`} short={`→ ${x.name}`}
+          title={`Send to ${x.name}: how much of this track goes into that effect track, after its volume and pan. Double-click for none.`}
+          value={t.sends?.[x.id] ?? 0} min={0} max={MAX_SEND} reset={0} text={`${Math.round((t.sends?.[x.id] ?? 0) * 100)}%`} edits={edits}
+          onValue={(s, v) => setSend(s, t.id, x.id, v)} />
+      ))}
+    </div>
+  );
+}

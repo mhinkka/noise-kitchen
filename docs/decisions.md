@@ -615,3 +615,52 @@ for `localStorage`. Through the strip a recording has volume, pan, lanes and sen
 - Recordings are stored as 16-bit mono WAV, at most 25 MB (about four minutes at 48 kHz). The browser is asked to keep its storage, and the person is told
   when a recording could not be stored or room runs short. Song files carry the recordings; share links cannot, and say so.
 - An offline render waits for the recordings to be decoded (`engine.track`), so exports and stems have them.
+
+## 43. A link may name a MIDI file, which is fetched with limits and only ever read as MIDI
+
+*Context.* `?midi=<address>` opens a MIDI file from elsewhere on the web as a new song and plays it, for quick links to play any file.
+Anyone can make such a link, so the person who opens it must not be exposed to more than by opening the file themselves.
+
+*Decision.* `core/midiLink.ts` decides which addresses are taken, `ui/midiLinkOpen.ts` fetches, and App opens the song as the Welcome dialog does.
+- Only web addresses are taken, `http` and `https`, named as such: never `file:`, `data:`, `blob:` or `javascript:` (a check of the origin alone would let `blob:`
+  through, as it shares the page's). An address with a user name or password is refused, and so is one longer than 2000 characters.
+- Plain `http` is allowed because the worst a changed file can do is what any MIDI file can: it is only read as MIDI (below). A secure page may not read
+  `http` at all (the browser blocks it as mixed content), so there the address is fetched in its `https` form; the page itself never loads anything
+  insecure. Where the page is `http` (localhost), the address is fetched as it is.
+- The fetch sends no cookies or other credentials (`credentials: 'omit'`) and no address of the page (`no-referrer`); the site must allow CORS, so it can
+  only be a file its site offers to everyone. The app never navigates to the address, so it cannot be used to send someone elsewhere.
+- At most 5 MB are read (streamed and stopped beyond that), within 20 seconds. The bytes only ever go to `readMidiFile`, which reports damage rather
+  than throwing; `midiSong` caps the notes (`MAX_MIDI_NOTES`). Nothing of the file is run or put into the page as HTML: its texts become the song's
+  description, shown as Markdown like any user text (decision 13), and the name taken from the address is plain text.
+- The link is taken out of the address at once, so a reload does not open it again over later changes, and the song is opened as one undoable step.
+  The Welcome dialog does not show over it.
+
+*Consequences.* A site that does not allow CORS cannot be linked to; the message says so. The file's site learns that someone fetched it, as with any
+page that loads a file. The browser may hold the sound until the first click or key, and the message says so then.
+
+## 44. The wheels of a MIDI keyboard are recorded into the lanes of the clip the notes go into
+
+*Context.* Clips have had Pitch bend and Modulation lanes since MIDI files were opened (decision 27), but a recording kept only the notes, so
+what a player did with the wheels was lost.
+
+*Decision.* A module that follows the wheels tells its host (`AudioHost.wheelMoved`), as it does of notes; the bend is told in semitones, as the
+lane holds it, so a module's own range is taken into account. `NoteRecorder.wheel` places each move in the song like a note, keeps one point for
+every 1/48 of a beat (a wheel sends far more than anyone hears), and hands them on at every tick of the module clock with the beat they write
+over from. `recordLane` (`core/recording.ts`) puts each point where a note played then would go, by the same rule (`placeOf`), so a bend before
+the first note of a take makes the clip that note joins. What the lane held between the first and the last move of a stretch is written over;
+the rest is kept, so a second take changes only where the wheel was moved. It is part of the take's one undo step. Recordings (audio clips)
+take neither notes nor lanes.
+
+*Consequences.* The Knobs button is not needed for the wheels: they are part of playing. A wheel left away from rest when the recording ends
+stays there until the clip ends, as a painted lane does.
+
+## 45. The mixer is the tracks pane in another form, not a view of its own
+
+*Context.* With effect tracks and sends, the heads of the rows grew crowded, and balancing a song meant scrolling through them.
+
+*Decision.* **Mixer** in the Tracks toolbar (`settings.mixer`) shows `ui/tracks/mixer.tsx` in place of the timeline, in the same pane. It is not
+a fourth view: the code that shows the split view when an instrument is asked for, and the divider, keep working, and the mixer can sit above the
+instrument. The strips use the same controls as the heads (`ui/tracks/trackMix.tsx`): the buttons, volume, pan with their lines, and sends. The
+fader is `MixSlider` with `upright`, a range input written vertically, and the master strip is `MasterVolume` with `upright`. The timeline stays
+mounted while hidden, so its scroll and zoom are where they were.
+

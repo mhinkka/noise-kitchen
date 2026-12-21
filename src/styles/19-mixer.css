@@ -1,0 +1,43 @@
+/* The mixer (ui/tracks/mixer.tsx): a strip for each track side by side, scrolling sideways, with the master at the end. */
+.mix{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--bg)}
+.mix-row{display:flex;gap:6px;min-height:100%;padding:8px;box-sizing:border-box}
+.mix-strip{flex:none;display:flex;flex-direction:column;gap:6px;width:106px;padding:0 6px 8px;border:1px solid #2c2d31;border-top:4px solid var(--trk,#555);border-radius:8px;background:var(--bar);font-size:12px}
+.mix-strip.off>:not(.mix-togs){opacity:.45}
+.mix-master{border-top-color:#fff;background:#202126}
+
+/* Buttons look as in the heads of the rows */
+.mix-strip button{min-height:28px;padding:2px 6px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;color:var(--ink);cursor:pointer}
+.mix-strip button:hover:not(:disabled){background:#34363c}
+.mix-name{margin:6px 0 0;padding:4px 2px;font-weight:600;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mix-strip button.mix-name{border-color:#0000;background:none}
+.mix-strip .mix-name[aria-current=true]{color:#ffd27a}
+.mix-master .mix-name{color:#fff}
+.mix-togs{display:flex;flex-wrap:wrap;gap:4px}
+.mix-togs .trk-tog{display:flex;align-items:center;gap:5px;flex:1 1 auto;justify-content:center;font-size:12px;font-weight:600;color:var(--mute)}
+.mix-togs .trk-tog.on{color:#ddd}
+.mix-togs .trk-enabled{flex-basis:100%}
+.mix-strip .trk-fx{align-self:center}
+
+/* Sends and pan, lying down, the name above the slider so that long names fit */
+.mix-strip .trk-sends{display:flex;flex-direction:column;gap:4px}
+.mix-strip .trk-sends .trk-slide{flex:none}
+.mix-strip .trk-slide:not(.upright){flex-direction:column;align-items:stretch;gap:1px}
+.mix-strip .trk-slide:not(.upright)>span{width:auto;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mix-strip .trk-slide:not(.upright) input{width:auto;flex:none;height:16px}
+
+/* The fader stands beside the meter, its low end at the bottom, and both take what height the strip has left */
+.mix-fader{flex:1 1 0;min-height:120px;display:flex;align-items:stretch;justify-content:center;gap:8px;position:relative;padding-bottom:18px}
+.mix-fader .lvlm{width:14px}
+.trk-slide.upright{flex-direction:column;align-items:center;height:100%;--knob:16px}
+.trk-slide.upright>span{display:none}
+.trk-slide.upright input{flex:1;width:24px;height:auto;min-height:0;writing-mode:vertical-lr;direction:rtl}
+.trk-slide.upright input::-webkit-slider-runnable-track{width:4px;height:auto}
+.trk-slide.upright input::-moz-range-track{width:4px;height:auto}
+.trk-slide.upright input::-webkit-slider-thumb{margin-top:0;margin-left:calc((4px - var(--knob))/2);width:22px;height:12px;border-radius:3px}
+.trk-slide.upright input::-moz-range-thumb{width:22px;height:12px;border-radius:3px}
+.mix-fader output,.mix-master .mvol output{position:absolute;left:0;right:0;bottom:0;text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
+.mix-master .mvol.upright{flex:1 1 0;min-height:120px;flex-direction:row;align-items:stretch;justify-content:center;gap:8px;padding:0 0 18px;position:relative}
+.mix-master .mvol.upright .lvlm{height:auto;width:14px}
+.mix-master .mvol.upright .trk-slide input{flex:1;width:24px;height:auto}
+
+@media (pointer:coarse){.mix-strip button{min-height:38px}.mix-strip{width:120px}}

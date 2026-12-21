@@ -20,6 +20,7 @@ import { setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
 import { isAudioFile, placeAudioFile, saveTakeFile } from './audioTakes';
+import { Mixer } from './mixer';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
 import { Lane, type LaneHandlers } from './lane';
@@ -63,7 +64,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer } = useSettings();
   const grid = gridOf(snap, song.beatsPerBar);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
@@ -191,14 +192,16 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
-    <section className={'trk-pane' + (narrow ? ' narrow' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (key(e)) e.preventDefault(); }}>
+    <section className={'trk-pane' + (narrow ? ' narrow' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) e.preventDefault(); }}>
       <div className="tools viewbar" role="toolbar" aria-label="Tracks">
         <SongMenu song={song} actions={songActions} />
         <span className="tspacer" />
         <button className={'tl-metro' + (metronome ? ' on' : '')} aria-pressed={metronome} onClick={() => setSettings({ metronome: !metronome })}
           title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
-        <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
-          title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>
+        <button className={'tl-metro' + (mixer ? ' on' : '')} aria-pressed={mixer} onClick={() => setSettings({ mixer: !mixer })}
+          title={mixer ? 'Mixer: every track as a strip with its fader, pan, sends and meter. Click to go back to the timeline.' : 'Mixer: show every track as a strip with its fader, pan, sends and meter, in place of the timeline'}><i className="swled" />Mixer</button>
+        {!mixer && <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
+          title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>}
         <label className="tl-snap" title="The length of a bar of the song. The notes stay where they are; the bar lines move.">Bar
           <select value={song.beatsPerBar} onChange={e => { const beatsPerBar = Number(e.target.value); edits.change(s => ({ ...s, beatsPerBar })); }}>
             {barLengths(song.beatsPerBar).map(b => <option key={b} value={b}>{meterName(b)}</option>)}
@@ -210,6 +213,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </label>
+        {!mixer && <>
         <label className="tl-snap" title="What clips and the playhead snap to. Hold Alt while dragging to place them freely.">Snap
           <select value={snap} onChange={e => setSettings({ timelineSnap: e.target.value as Snap })}>
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -219,9 +223,11 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           <button className="icon" aria-label="Zoom the timeline out" title="Zoom the timeline out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
           <button className="icon" aria-label="Zoom the timeline in" title="Zoom the timeline in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
         </span>
+        </>}
       </div>
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
-      <div className="tl-scroll" ref={scrollerRef} tabIndex={-1}>
+      {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
+      <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
         <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '')} ref={body} style={{
           width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
         } as React.CSSProperties}>

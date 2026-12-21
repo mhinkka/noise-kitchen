@@ -27,9 +27,11 @@ export interface SliderLine {
  * The slider. short: the text beside it; label: its full name; onValue: the song with the new value. reset: what a
  * double-click sets it to, if anything. All the moves of one drag, or one visit with the keyboard, make one undo step.
  */
-export function MixSlider({ label, short, title = label, value, min, max, text, reset, edits, onValue, line }: {
+export function MixSlider({ label, short, title = label, value, min, max, text, reset, edits, onValue, line, upright }: {
   label: string; short: string; title?: string; value: number; min: number; max: number; text?: string; reset?: number;
   edits: SongEdits; onValue(s: Song, v: number): Song; line?: SliderLine;
+  /** Standing up, as a fader of a mixer, with the low end at the bottom. */
+  upright?: boolean;
 }) {
   const fresh = useRef(true), input = useRef<HTMLInputElement>(null), shown = useRef(value);
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
@@ -58,7 +60,7 @@ export function MixSlider({ label, short, title = label, value, min, max, text, 
     edits.set(s => onValue(s, v));
   };
   return (
-    <label className={'trk-slide' + (line?.lined ? ' lined' : '')} title={line?.lined ? `${title}. It follows a line along the song.` : title}><span>{short}</span>
+    <label className={'trk-slide' + (upright ? ' upright' : '') + (line?.lined ? ' lined' : '')} title={line?.lined ? `${title}. It follows a line along the song.` : title}><span>{short}</span>
       <input ref={input} type="range" aria-label={label} aria-valuetext={text} min={min} max={max} step={0.01} value={value} onFocus={again}
         onPointerDown={e => {
           again();

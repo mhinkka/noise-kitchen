@@ -68,7 +68,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
       <button className={'recknobs' + (recordKnobs ? ' on' : '')} aria-pressed={recordKnobs} aria-label="Record knobs" onClick={() => setSettings({ recordKnobs: !recordKnobs })}
         title={recordKnobs ? 'Recording also writes the knobs and switches you turn, as lines along the song. Click to record notes only.'
           : 'Record knobs: click, and a recording also writes the knobs and switches you turn, as lines along the song'}>
-        <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" d="M2.4 8.4a4 4 0 1 1 5.2 0M5 5.4 7 2.9" /></svg>
+        <i className="swled" aria-hidden="true" />
         <span>Knobs</span>
       </button>
       <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop)}

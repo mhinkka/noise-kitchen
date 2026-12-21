@@ -404,6 +404,8 @@ export class Engine implements AudioHost {
 
   /** A note played live on a module, for the recorder (see AudioHost.notePlayed). */
   notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.recorder.played(moduleId, pitch, vel, t); }
+  /** A wheel moved live on a module, for the recorder (see AudioHost.wheelMoved). */
+  wheelMoved(moduleId: string, kind: 'bend' | 'mod', value: number, t: number) { this.recorder.wheel(moduleId, kind, value, t); }
 
   /** An envelope has been given a note (see AudioHost.stirred). */
   stirred(moduleId: string) { this.voiceRest.stirred(moduleId); }

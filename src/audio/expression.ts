@@ -38,6 +38,8 @@ export class Expression {
     this.modJack = host.own(new ConstantSourceNode(host.ctx, { offset: 0 }));
   }
 
+  /** How far the pitch wheel bends now, in semitones. */
+  get wheelBend() { return this.wheel * this.range; }
   /** Follows the pitch wheel, from −1 to 1. */
   turnWheel(position: number, t: number) { this.wheel = position; this.applyBend(t); }
   /** Bends by some semitones, for a lane. */

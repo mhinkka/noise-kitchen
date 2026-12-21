@@ -141,11 +141,14 @@ volume and pan. `TrackBus.setSends` wires the sends, which the engine does in `s
 `ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip. `audio/takeRecorder.ts` records the microphone for a track with `mic`, and `ui/tracks/audioTakes.ts` keeps takes
 and dropped files; `clipWave.tsx` draws them from `takePeaks.ts`. Song files embed them (`embedSongSamples`). See decision 42.
 
+**Mixer:** `ui/tracks/mixer.tsx` shows the tracks as strips in place of the timeline (`settings.mixer`); its controls are those of the heads, shared in `ui/tracks/trackMix.tsx` (decision 45).
+Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `AudioHost.wheelMoved`, `NoteRecorder.wheel`, `recordLane` in `core/recording.ts` (decision 44).
+
 **Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`).
 
 **Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiAbout.ts` makes the song's description of its texts, `core/midiImport.ts` makes parts and then tracks of them, and
 `ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files
-with `tests/midiBytes.ts`. See decision 23.
+with `tests/midiBytes.ts`. See decision 23. A link with `?midi=` opens a file from the web and plays it: `core/midiLink.ts` says which addresses are taken, `ui/midiLinkOpen.ts` fetches with limits (decision 43).
 
 **Deleting what is saved:** call `deleteSaved(store, name)` (`ui/deletions.ts`), never the store's own `takeOut`: the app records the deletion as a
 step of the song's undo history, whose steps are snapshots of the song or a `Deed` done outside it (`History.record` in `ui/useHistory.ts`).

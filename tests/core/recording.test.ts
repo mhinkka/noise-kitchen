@@ -1,7 +1,7 @@
 // Where recorded notes land in the song.
 import { describe, expect, it } from 'vitest';
 import { voicePatch } from '../fixtures';
-import { quantizeBeat, recordNote } from '../../src/core/recording';
+import { quantizeBeat, recordLane, recordNote } from '../../src/core/recording';
 import { makeClip, putClip, songFromPatch, type Clip, type Note, type Song } from '../../src/core/song';
 
 const note = (start: number, length = 0.5): Note => ({ pitch: 60, start, length, vel: 0.8 });
@@ -54,4 +54,28 @@ describe('recordNote', () => {
   });
 
   it('does nothing without its track', () => expect(recordNote(base, 'gone', note(0), [], 'x')).toBe(base));
+});
+
+describe('recordLane', () => {
+  const base = songFromPatch(voicePatch()), id = base.tracks[0].id;
+  const bends = (s: Song) => s.tracks[0].clips.map(c => [c.start, c.lanes?.bend ?? []]);
+
+  it('makes the clip a note would go into, and the note joins it', () => {
+    const s = recordLane(base, id, 'bend', 4.9, [[5, 1], [5.5, 2]], [], 'c1');
+    expect(bends(s)).toEqual([[4, [[1, 1], [1.5, 2]]]]);
+    const after = recordNote(s, id, note(5), ['c1'], 'c2');
+    expect(after.tracks[0].clips.map(c => [c.id, c.notes.length])).toEqual([['c1', 1]]);
+  });
+
+  it('writes over what the lane held while the wheel moved, and keeps the rest', () => {
+    const clip = { ...makeClip(0, 8, [note(0)]), lanes: { bend: [[1, 5], [2, 6], [3, 7], [6, 8]] as [number, number][] } };
+    const s = recordLane(putClip(base, id, clip), id, 'bend', 1.5, [[2.5, 0], [4, 1]], [], 'x');
+    expect(bends(s)).toEqual([[0, [[1, 5], [2.5, 0], [4, 1], [6, 8]]]]);
+  });
+
+  it('leaves recordings alone', () => {
+    const audio: Clip = { id: 'a', kind: 'audio', start: 0, length: 8, notes: [], audio: { sample: 'smp-1', at: 0, secs: 8 } };
+    const s = recordLane(putClip(base, id, audio), id, 'mod', 0.9, [[1, 0.5]], [], 'c1');
+    expect(s.tracks[0].clips.map(c => [c.id, c.lanes?.mod])).toEqual([['a', undefined], ['c1', [[1, 0.5]]]]);
+  });
 });

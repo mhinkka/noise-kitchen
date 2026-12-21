@@ -4,7 +4,7 @@ import { CABLE_COLORS } from './cableColors';
 import { GM_DRUMS, gmName, type GmProgram } from './generalMidi';
 import { LANE_KINDS, LANES, MAX_BEND, valueAt, withLane, type LaneKind, type LanePoint, type Lanes } from './lanes';
 import { aboutMidi } from './midiAbout';
-import type { MidiEvent, MidiFile } from './midiFile';
+import { readMidiFile, type MidiEvent, type MidiFile } from './midiFile';
 import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
 import { clamp } from './params';
 import { freshIds, uid } from './patch';
@@ -270,6 +270,14 @@ export const songOfParts = (m: MidiSong, name: string, played: readonly PlayedPa
 /** A song with some of a file's parts as further tracks. It keeps its own tempo and bars. */
 export const addParts = (s: Song, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
   ({ ...s, tracks: [...s.tracks, ...tracksOf(played, s.beatsPerBar, palette, s.tracks.length)] });
+
+/** The song in a MIDI file's bytes, or why there is none. Damaged bytes are reported, never thrown. */
+export function midiSongOfBytes(bytes: Uint8Array): MidiSong | { error: string } {
+  try {
+    const raw = readMidiFile(bytes);
+    return 'error' in raw ? raw : midiSong(raw);
+  } catch { return { error: 'That file could not be read.' }; }
+}
 
 /** A song's name from a file's. */
 export const nameOfFile = (file: string) => file.replace(/\.(midi?|kar|rmi)$/i, '').replace(/_+/g, ' ').trim().slice(0, MAX_NAME);

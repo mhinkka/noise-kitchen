@@ -3,6 +3,7 @@
 // complete. Who listens writes it into the song (ui/useRecording.ts).
 import { quantizeBeat } from '../core/recording';
 import type { BeatRange } from '../core/passage';
+import type { LanePoint } from '../core/lanes';
 import { trackOf, type Note } from '../core/song';
 import { beatsIn } from '../core/songTime';
 import { isTripletGrid, unswung } from '../core/swing';
@@ -12,6 +13,14 @@ import type { Transport } from './transport';
 export interface RecorderState { armed: string | null; recording: boolean }
 /** Complete notes, with their starts in beats from the start of the song. take: counts the recordings made. */
 export interface Recorded { trackId: string; notes: Note[]; take: number }
+
+/**
+ * Moves of a wheel, as points with their beats in the song, written over what the lane held from just after `from` up to the last.
+ * kind: which wheel, as the lane it goes into; take: counts the recordings made.
+ */
+export interface RecordedLane { trackId: string; kind: WheelKind; from: number; points: LanePoint[]; take: number }
+/** The wheels of a MIDI keyboard that are recorded: pitch bend, in semitones, and modulation, 0 to 1. */
+export type WheelKind = 'bend' | 'mod';
 
 /** A key held down. at: the beat where it was heard; start: that beat as it is written, when the song swings; time: when it was heard, on the audio clock. */
 interface Held { at: number; start: number; time: number; vel: number }
@@ -24,6 +33,9 @@ const SHORTEST = 1 / 16;
 const EARLY = 0.5;
 /** The most the speakers' delay is made up for, in seconds. Longer readings are not to be trusted. */
 const MAX_DELAY = 0.4;
+/** Wheel moves closer together than this, in beats, keep only the last: a wheel sends far more than anyone hears. */
+const WHEEL_STEP = 1 / 48;
+
 /** The same pitch twice within this time is one key heard by two modules, such as KEYS and MIDI-CV, in seconds. */
 const SAME_KEY = 0.005;
 
@@ -46,6 +58,9 @@ export class NoteRecorder {
   private bounds?: BeatRange;
   private readonly listeners = new Set<() => void>();
   private readonly writers = new Set<(r: Recorded) => void>();
+  private readonly laneWriters = new Set<(r: RecordedLane) => void>();
+  /** The wheel moves not yet handed on, and the beat each wheel's lane is written over from. */
+  private wheels = new Map<WheelKind, { from: number; points: LanePoint[]; last?: { time: number; value: number } }>();
 
   constructor(private readonly host: RecorderHost, private readonly transport: Transport) {
     // The song stopping ends a recording too
@@ -75,6 +90,11 @@ export class NoteRecorder {
     this.writers.add(cb);
     return () => { this.writers.delete(cb); };
   };
+  /** Calls cb with wheel moves as they are recorded. Returns a function that stops listening. */
+  readonly onLanes = (cb: (r: RecordedLane) => void) => {
+    this.laneWriters.add(cb);
+    return () => { this.laneWriters.delete(cb); };
+  };
   private change(next: Partial<RecorderState>) {
     this.current = { ...this.current, ...next };
     this.listeners.forEach(cb => cb());
@@ -95,6 +115,7 @@ export class NoteRecorder {
     if (!this.current.armed || this.current.recording) return;
     this.held.clear();
     this.waiting = [];
+    this.wheels.clear();
     this.take++;
     this.bounds = bounds;
     this.change({ recording: true });
@@ -105,6 +126,7 @@ export class NoteRecorder {
     if (!this.current.recording) return;
     for (const pitch of [...this.held.keys()]) this.end(pitch, this.heardAt(this.host.now()));
     this.write(() => true);
+    this.writeLanes();
     this.change({ recording: false });
   }
 
@@ -126,8 +148,33 @@ export class NoteRecorder {
     this.held.set(pitch, { at, start, time: from, vel });
   }
 
-  /** Hands on the notes that are due. */
+  /**
+   * A wheel moved live on a module at audio time t: a bend in semitones, or modulation from 0 to 1. A move during the count-in counts
+   * from the first beat, so the lane starts where the wheel is.
+   */
+  wheel(moduleId: string, kind: WheelKind, value: number, t: number) {
+    if (!this.current.recording || trackOf(moduleId) !== this.current.armed) return;
+    const time = this.heardAt(t), { startsAt } = this.transport;
+    if (startsAt === undefined) return;
+    let w = this.wheels.get(kind);
+    // The same move heard by two modules, such as KEYS and MIDI-CV
+    if (w?.last && w.last.value === value && Math.abs(time - w.last.time) < SAME_KEY) return;
+    const beat = unswung(this.transport.beatOf(Math.max(time, startsAt)), this.transport.tempo.swing);
+    if ((this.bounds && (beat >= this.bounds.to || beat < this.bounds.from)) || !Number.isFinite(beat)) return;
+    // Back to an earlier beat, as the loop went round: what was gathered is written first, and the new round starts afresh
+    if (w && beat < (w.points[w.points.length - 1]?.[0] ?? w.from) - 1e-6) {
+      this.writeLanes();
+      w = { from: beat - 1e-6, points: [] };
+    }
+    const points = w?.points ?? [], prev = points[points.length - 1];
+    if (prev && beat - prev[0] < WHEEL_STEP) points[points.length - 1] = [prev[0], value];
+    else points.push([beat, value]);
+    this.wheels.set(kind, { from: w?.from ?? beat - 1e-6, points, last: { time, value } });
+  }
+
+  /** Hands on the notes and wheel moves that are due. */
   advance() {
+    this.writeLanes();
     if (!this.waiting.length) return;
     // A note moved later by the grid, or to the loop's next round, must not be in the song before the song has
     // passed its place: the track would play what was only just heard
@@ -153,6 +200,20 @@ export class NoteRecorder {
     if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
     if (bounds) length = Math.min(length, Math.max(SHORTEST, bounds.to - start));
     this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > this.grid / 2 + 1e-6 });
+  }
+
+  /** Hands on the wheel moves gathered. The next ones are written over from the last of these, so nothing old is left between them. */
+  private writeLanes() {
+    const trackId = this.current.armed;
+    for (const [kind, w] of this.wheels) {
+      if (!w.points.length) continue;
+      const last = w.points[w.points.length - 1];
+      if (trackId) {
+        const out: RecordedLane = { trackId, kind, from: w.from, points: w.points, take: this.take };
+        this.laneWriters.forEach(cb => cb(out));
+      }
+      this.wheels.set(kind, { from: last[0] + 1e-6, points: [], last: w.last });
+    }
   }
 
   private write(due: (w: Waiting) => boolean) {

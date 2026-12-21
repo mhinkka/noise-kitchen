@@ -2,23 +2,21 @@
 // and a menu to rename, colour, copy, move and delete it.
 import { useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
-import { MIX, type MixParam } from '../../core/mixLines';
 import { cableColorName } from '../../core/cableOps';
 import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
-import { colorTrack, engineId, followsSong, followTrack, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, moveTrack, renameTrack, trackName, updateTrack, type Song, type Track } from '../../core/song';
-import { isEffectTrack, MAX_SEND, setSend } from '../../core/sends';
+import { colorTrack, followsSong, followTrack, moveTrack, renameTrack, trackName, updateTrack, type Song, type Track } from '../../core/song';
+import { isEffectTrack } from '../../core/sends';
 import { noteRoute } from '../../core/songPlayback';
 import { tipAttrs } from '../dropMenu';
 import { LevelMeter } from '../levelMeter';
 import { loadLevel } from '../loadMeter';
-import { MixSlider, type SliderLine } from '../mixSlider';
-import type { OpenLines } from '../useLines';
 import { ModuleMenu } from '../moduleMenu';
 import { instrumentTip } from '../presetMenu';
 import { useSettings } from '../settings';
 import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
 import { trackClipboard } from './trackClipboard';
+import { MixToggles, TrackPan, TrackSends, TrackToggle, TrackVolume, type MixLineActions } from './trackMix';
 
 /** Where the track's notes go, or what is missing for the instrument to play them. */
 /** The Mic button's face: a microphone, narrower than its name, which leaves Vol and Pan room on the same line. */
@@ -58,9 +56,13 @@ export interface TrackActions {
   onArm(id: string): void;
 }
 
+/** The mark of an effect track, in place of the buttons for notes. */
+export const EffectChip = () =>
+  <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>;
+
 /** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
 export function TrackHeader({ track: t, engine, lineActions, effects, shown, armed, place, count, load, loudness, lines, edits, actions, onGrip }: {
-  track: Track; engine: Engine; lineActions: Pick<OpenLines, 'automateMix' | 'removeMixLine'>;
+  track: Track; engine: Engine; lineActions: MixLineActions;
   /** The song's effect tracks, which this one can send to, with their names. */
   effects: readonly { id: string; name: string }[];
   shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
@@ -72,21 +74,10 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
   const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by));
-  const effect = isEffectTrack(t), sendTo = effect ? [] : effects.filter(x => x.id !== t.id);
-  /** What the volume or pan slider needs to follow its line. */
-  const lineOf = (param: MixParam): SliderLine => {
-    const at = { module: MIX, param };
-    return {
-      engine, id: engineId(t.id, MIX), pd: MIX_PARAMS[param], lined: !!t.auto?.[param]?.length,
-      onAutomate: () => lineActions.automateMix(t.id, at), onRemove: () => lineActions.removeMixLine(t.id, at),
-    };
-  };
-
+  const effect = isEffectTrack(t);
   /** A button with a light, for one of the track's settings. set: the song with it switched, or what else a click does. */
-  const toggle = (kind: string, on: boolean, text: React.ReactNode, label: string, title: string, set: ((s: Song) => Song) | { act(): void; disabled?: boolean }) => (
-    <button className={`trk-tog trk-${kind}` + (on ? ' on' : '')} aria-pressed={on} aria-label={`${label} ${name}`} title={title}
-      disabled={typeof set === 'object' && set.disabled} onClick={() => (typeof set === 'object' ? set.act() : edits.change(set))}><i className="swled" />{text}</button>
-  );
+  const toggle = (kind: string, on: boolean, text: React.ReactNode, label: string, title: string, set: ((s: Song) => Song) | { act(): void; disabled?: boolean }) =>
+    <TrackToggle track={t} kind={kind} on={on} text={text} label={label} title={title} set={set} edits={edits} />;
   const pick = (act: string) => {
     if (act === 'rename') setRenaming(true);
     else if (act === 'dup') actions.onDuplicate(t.id);
@@ -119,14 +110,10 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
           onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2 }); }}>⋯</button>
       </div>
       <div className="trk-line">
-        {toggle('enabled', !t.off, 'Enabled', 'Enable', t.off ? 'Enabled: this track is off and is not computed. Switch it on to play it.' : 'Enabled: switch off to stop computing this track, which spares the processor',
-          s => mixTrack(s, t.id, { off: !t.off }))}
-        {effect
-          ? <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>
+        <MixToggles track={t} edits={edits} between={effect
+          ? <EffectChip />
           : toggle('arm', armed, 'R', 'Arm', 'Arm: play this track from the computer keyboard and MIDI, ready to record. The record button in the toolbar starts recording.',
-            { act: () => actions.onArm(t.id), disabled: t.off })}
-        {toggle('mute', !!t.mute, 'M', 'Mute', 'Mute: silence this track', s => mixTrack(s, t.id, { mute: !t.mute }))}
-        {toggle('solo', !!t.solo, 'S', 'Solo', 'Solo: hear only the soloed tracks', s => mixTrack(s, t.id, { solo: !t.solo }))}
+            { act: () => actions.onArm(t.id), disabled: t.off })} />
         {!effect && toggle('mic', !!t.mic, MIC_ICON, 'Record the microphone on',
           t.mic ? 'Mic: recording this track records the microphone or line input, as a recording on the track. Click to record notes instead.'
             : 'Mic: switch on to record a voice or an instrument from the microphone onto this track, in place of notes. Arm it with R and press record.',
@@ -134,20 +121,11 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
         {!effect && toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
           s => followTrack(s, t.id, !followsSong(t)))}
         <div className="trk-mix">
-          <MixSlider label={`Volume of ${name}`} title="Volume" short="Vol" value={t.vol} min={0} max={MAX_TRACK_VOL} edits={edits} onValue={(s, vol) => mixTrack(s, t.id, { vol })} line={lineOf('vol')} />
-          <MixSlider label={`Pan of ${name}`} title="Pan" short="Pan" value={t.pan} min={-1} max={1} edits={edits} onValue={(s, pan) => mixTrack(s, t.id, { pan })} line={lineOf('pan')} />
+          <TrackVolume track={t} engine={engine} lines={lineActions} edits={edits} />
+          <TrackPan track={t} engine={engine} lines={lineActions} edits={edits} />
         </div>
       </div>
-      {sendTo.length > 0 && (
-        <div className="trk-sends" role="group" aria-label={`What ${name} sends to effect tracks`}>
-          {sendTo.map(x => (
-            <MixSlider key={x.id} label={`Send from ${name} to ${x.name}`} short={`→ ${x.name}`}
-              title={`Send to ${x.name}: how much of this track goes into that effect track, after its volume and pan. Double-click for none.`}
-              value={t.sends?.[x.id] ?? 0} min={0} max={MAX_SEND} reset={0} text={`${Math.round((t.sends?.[x.id] ?? 0) * 100)}%`} edits={edits}
-              onValue={(s, v) => setSend(s, t.id, x.id, v)} />
-          ))}
-        </div>
-      )}
+      {!effect && <TrackSends track={t} effects={effects} edits={edits} />}
       {loudness && <LevelMeter read={() => loudness(t.id)} label={`How loud ${name} is, left and right`} />}
       {menu && (
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}

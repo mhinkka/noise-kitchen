@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { installFakeAudio, type FakeContext } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
-import { NoteRecorder, type Recorded } from '../../src/audio/noteRecorder';
+import { NoteRecorder, type Recorded, type RecordedLane } from '../../src/audio/noteRecorder';
 import { TrackPlayer } from '../../src/audio/trackPlayer';
 import { Transport } from '../../src/audio/transport';
 import { setTempo, songEnginePatch, songFromPatch, type Song } from '../../src/core/song';
@@ -33,6 +33,22 @@ describe('NoteRecorder', () => {
     recorder = new NoteRecorder({ now: () => now, delay: () => delay }, transport);
     recorder.onNotes(r => void out.push(r));
     load(song());
+  });
+
+  it('records the wheels as points in beats of the song, a wheel moved in the count-in from the first beat', () => {
+    const lanes: RecordedLane[] = [];
+    recorder.onLanes(r => void lanes.push(r));
+    start(1);
+    run(0.5); recorder.wheel(`${track}|keys`, 'bend', 1, 0.5);
+    run(1.5); recorder.wheel(`${track}|keys`, 'bend', 2, 1.5);
+    recorder.wheel(`${track}|midicv`, 'bend', 2, 1.501); // the same move, heard twice
+    recorder.wheel(`${track}|keys`, 'bend', 2.5, 1.505); // too close to keep both
+    recorder.wheel(`other|keys`, 'mod', 1, 1.6); // not the armed track
+    run(1.6);
+    const points = lanes.flatMap(r => r.points.map(([b, v]) => [Math.round(b * 100) / 100, v]));
+    expect(points).toEqual([[0, 1], [0.45, 2.5]]); // the first beat comes at 1.05 s, after one beat counted in
+    expect(lanes.every(r => r.kind === 'bend' && r.trackId === track && r.take === 1)).toBe(true);
+    expect(lanes[1].from).toBeGreaterThan(lanes[0].points[0][0]); // each batch writes on from the one before
   });
 
   it('places notes in beats of the song, the first of which comes a moment after Play', () => {

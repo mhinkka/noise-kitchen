@@ -9,7 +9,7 @@ import { secondsBetween } from '../../core/songTime';
 import { tempoText } from '../../core/tempo';
 import { tipAttrs } from '../dropMenu';
 import { MidiPartList, MidiRemarks } from '../midiParts';
-import { asChosen, instrumentTip } from '../presetMenu';
+import { instrumentTip } from '../presetMenu';
 import { useSettings } from '../settings';
 import { minutes } from '../songDialog';
 import { MidiInstruments } from './instruments';
@@ -38,10 +38,7 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const played = useMemo(() => file.parts.flatMap((part, i) => {
-    const c = instruments.get(picks[i].key);
-    return picks[i].on && c ? [{ part, instrument: asChosen(c.value, c.name, c.info) }] : [];
-  }), [file, picks, instruments]);
+  const played = useMemo(() => file.parts.flatMap((part, i) => (picks[i].on ? instruments.playing(part, picks[i].key) ?? [] : [])), [file, picks, instruments]);
   const whole = useMemo(() => songOfParts(file, fileName, file.parts.map(part => ({ part, instrument: { modules: [], cables: [] } }))), [file, fileName]);
   const heavy = useMemo(() => voicesAtOnce(played.map(p => p.part)) > MAX_LIVE_VOICES, [played]);
 

@@ -29,6 +29,8 @@ export interface AudioHost {
   sourceVolts(moduleId: string, port: string, voice: number, t: number): number | undefined;
   /** Tells of a note played live on a module, for recording it. vel: 0–1, where 0 is the note's release. */
   notePlayed(moduleId: string, pitch: number, vel: number, t: number): void;
+  /** Tells of a wheel of a MIDI keyboard moved live on a module, for recording it: a bend in semitones, or modulation from 0 to 1. */
+  wheelMoved?(moduleId: string, kind: 'bend' | 'mod', value: number, t: number): void;
   /** Tells that a module idle until now (see AudioModule.idleAt) is not any more, at once when its gate opens. */
   stirred(moduleId: string): void;
   /**

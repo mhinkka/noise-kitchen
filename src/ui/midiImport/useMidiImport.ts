@@ -1,7 +1,7 @@
 // Getting hold of a MIDI file, by choosing it or by dropping it, and reading it for the dialog (midiDialog.tsx).
 import { useCallback, useState, type DragEvent } from 'react';
-import { MAX_MIDI_BYTES, readMidiFile } from '../../core/midiFile';
-import { midiSong, nameOfFile, type MidiSong } from '../../core/midiImport';
+import { MAX_MIDI_BYTES } from '../../core/midiFile';
+import { midiSongOfBytes, nameOfFile, type MidiSong } from '../../core/midiImport';
 
 /** A file read and ready for the dialog. */
 export interface OpenedMidi { file: MidiSong; name: string }
@@ -18,10 +18,8 @@ function chooseFile(accept: string): Promise<File | null> {
 
 /** Reads a file. One that is too large is not loaded whole, only far enough to be refused. */
 async function read(f: File): Promise<MidiSong | { error: string }> {
-  try {
-    const raw = readMidiFile(new Uint8Array(await f.slice(0, MAX_MIDI_BYTES + 1).arrayBuffer()));
-    return 'error' in raw ? raw : midiSong(raw);
-  } catch { return { error: 'That file could not be read.' }; }
+  try { return midiSongOfBytes(new Uint8Array(await f.slice(0, MAX_MIDI_BYTES + 1).arrayBuffer())); }
+  catch { return { error: 'That file could not be read.' }; }
 }
 
 /**

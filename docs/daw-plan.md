@@ -303,7 +303,7 @@ The plan was:
 
 ### Later
 
-Automation of knobs over time, audio clips, a mixer view, sends to shared effects.
+Automation of knobs over time, audio clips, a mixer view and sends to shared effects are all built now (decisions 36 to 42, and 45 for the mixer).
 
 ## Rules that matter for this work
 

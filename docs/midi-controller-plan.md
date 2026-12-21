@@ -56,4 +56,4 @@ exact port names on Windows.
 ## Later
 
 - Recording the pads into the drum track while the keys are recorded into another: today only the armed track is recorded.
-- Recording bend, modulation and knob movements into the lanes of a clip.
+- ~~Recording bend, modulation and knob movements into the lanes of a clip.~~ Built: knobs as lines along the song (decision 38), the wheels into the lanes of the clip (decision 44).

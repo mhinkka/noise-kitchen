@@ -1,10 +1,10 @@
-// Arming a track and recording it: what the record buttons do, and writing the recorded notes, knobs and microphone takes into the song.
+// Arming a track and recording it: what the record buttons do, and writing the recorded notes, wheels, knobs and microphone takes into the song.
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { uid } from '../core/patch';
 import type { Passage } from '../core/passage';
 import { recordLine } from '../core/recordedLine';
-import { recordNote } from '../core/recording';
+import { recordLane, recordNote } from '../core/recording';
 import { audioClip } from '../core/audioClips';
 import { micErrorText } from '../audio/microphone';
 import { keepTake } from './tracks/audioTakes';
@@ -71,6 +71,14 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       set(s => recordNote(s, r.trackId, note, own, id, into.current));
       take.current.clips = [...own, id];
     }
+  }), [recorder, inTake, latest]);
+
+  // The wheels of a MIDI keyboard go into the lanes of the clips the notes go into, in the same undo step
+  useEffect(() => recorder.onLanes(r => {
+    inTake(r.take);
+    const own = take.current.clips, id = uid('clip');
+    latest.current.edits.set(s => recordLane(s, r.trackId, r.kind, r.from, r.points, own, id, into.current));
+    take.current.clips = [...own, id];
   }), [recorder, inTake, latest]);
 
   // A take from the microphone is kept in the browser and written in as an audio clip, one undo step of its own

@@ -65,6 +65,9 @@ import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
 import { showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
+import { useMidiLink } from './ui/midiLinkOpen';
+import { songOfParts } from './core/midiImport';
+import { MidiInstruments } from './ui/midiImport/instruments';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
@@ -449,6 +452,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const soundOn = () => { engine.setOn(true); setSettings({ paused: false }); };
   /** Opens a song from the Welcome dialog and plays it. */
   const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(); playWhenReady(); };
+  // A link with ?midi= opens that file as a new song, with the instruments the MIDI dialog would first choose, and plays it
+  useMidiLink(r => {
+    if ('error' in r) { flash(r.error); return; }
+    const played = new MidiInstruments().defaults(r.file.parts);
+    if (!played.length) { flash('No instrument here can play that MIDI file.'); return; }
+    welcomeSong(songOfParts(r.file, r.name, played, getSettings().trackPalette));
+    if (engine.ctx.state !== 'running') flash(`Opened “${r.name}”. Click anywhere or press a key to hear it: the browser waits for that before it plays sound.`);
+  }, name => flash(`Fetching the MIDI file “${name}”…`));
   /** Opens an instrument from there, alone in a new song. */
   const welcomeInstrument = ({ patch: p, name: n, ...info }: Preset) => {
     loadSong(songFromPatch(asChosen(freshIds(p), n, info), getSettings().trackPalette));
