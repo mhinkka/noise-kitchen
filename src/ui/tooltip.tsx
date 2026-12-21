@@ -5,6 +5,7 @@ import { ModuleChips, readTipModules } from './moduleChips';
 import { InstrumentChips, readTipInstruments, TIP_INSTRUMENTS } from './instrumentChips';
 import { getSettings } from './settings';
 import { watchHoldTips } from './holdTip';
+import { jackAt } from './jackFinder';
 import { Markdown, MarkdownBox } from './markdown';
 import { MarkdownDialog, type Reading } from './markdownDialog';
 
@@ -114,8 +115,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     const inTip = (t: EventTarget | null) => t instanceof Node && !!box.current?.contains(t);
     const find = (t: EventTarget | null, x?: number, y?: number) =>
       (t instanceof Element ? t.closest<HTMLElement>('[data-tip]') : null) ??
-      // a cable end drawn over a jack should not hide the jack's tooltip
-      (x === undefined ? null : document.elementsFromPoint(x, y!).map(e => e.closest<HTMLElement>('[data-jack]')).find(Boolean) ?? null);
+      // A cable drawn over a jack should not hide the jack's tooltip. Anything else over it, such as a dialog, does
+      (x !== undefined && t instanceof Element && t.closest('.cables') ? jackAt(x, y!) : null);
     const show = (el: HTMLElement) => {
       live = el.hasAttribute(TIP_MARKDOWN) || el.hasAttribute(TIP_INSTRUMENTS);
       innerEl = null;

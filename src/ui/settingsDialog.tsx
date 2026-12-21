@@ -57,9 +57,9 @@ function RestartAudio({ delay }: { delay: OutputDelay }) {
 
 /**
  * The Settings dialog, with About behind a button in its header. delay: the engine's output delay watch,
- * for its restart button; sampleRate: the engine's, for About.
+ * for its restart button; sampleRate: the engine's, for About; onWelcome: opens the Welcome dialog in its place.
  */
-export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void; delay?: OutputDelay | null; sampleRate?: number }) {
+export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onClose(): void; onWelcome(): void; delay?: OutputDelay | null; sampleRate?: number }) {
   const s = useSettings();
   const [about, setAbout] = useState(false);
   useEffect(() => {
@@ -75,6 +75,7 @@ export function SettingsDialog({ onClose, delay, sampleRate }: { onClose(): void
         <header>
           <h2 id="settings-title">Settings</h2>
           <span className="head-actions">
+            <button className="about-btn" onClick={onWelcome}>Welcome…</button>
             <button className="about-btn" onClick={() => setAbout(true)}>About Noise Kitchen…</button>
             <button className="close" onClick={onClose} aria-label="Close">×</button>
           </span>

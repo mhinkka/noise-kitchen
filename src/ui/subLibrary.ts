@@ -1,6 +1,9 @@
 // My sub-patches: sub-patches saved in this browser, to add again from the Add module panel.
 import { sanitize, uid } from '../core/patch';
+import { MAX_NAME } from '../core/subpatch';
 import type { ModuleState } from '../core/types';
+import type { Removable } from './deletions';
+import { freeName } from './savedStore';
 import { savedChanged } from './savedChanges';
 
 /** A saved sub-patch: its name and the module itself. */
@@ -27,8 +30,17 @@ export function saveSub(m: ModuleState) {
   return write([{ name, saved: new Date().toISOString(), module: { ...m, bypass: undefined } }, ...readSubs().filter(x => x.name !== name)]);
 }
 
-/** Removes the saved sub-patch of that name. */
-export const deleteSub = (name: string) => write(readSubs().filter(x => x.name !== name));
+/** My sub-patches, as a place to delete them from. */
+export const savedSubs: Removable = {
+  takeOut(name) {
+    const list = readSubs(), gone = list.find(x => x.name === name);
+    if (!gone || !write(list.filter(x => x !== gone))) return null;
+    return () => {
+      const now = readSubs(), free = freeName(name, now.map(x => x.name), MAX_NAME), { module } = gone;
+      return write([{ ...gone, name: free, module: { ...module, sub: { ...module.sub!, name: free } } }, ...now]) ? free : null;
+    };
+  },
+};
 
 /** Whether a sub-patch of that name is saved. */
 export const isSavedSub = (name: string) => readSubs().some(x => x.name === name);

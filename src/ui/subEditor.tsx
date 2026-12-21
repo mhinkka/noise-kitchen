@@ -4,6 +4,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { knobChoices, MAX_KNOBS, MAX_NAME, type SubKnob, type SubPort } from '../core/subpatch';
 import type { ModuleState } from '../core/types';
+import { DeleteSavedButton } from './deleteButton';
+import { deleteSaved } from './deletions';
+import { useSavedVersion } from './savedChanges';
+import { isSavedSub, savedSubs } from './subLibrary';
 import { SubPortList } from './subPortList';
 
 /** What the dialog changes, as editSub (core/subpatch.ts) takes it. */
@@ -25,6 +29,9 @@ export function SubEditor({ mod, isNew, onChange, onCancel, onClose }: {
   const setIns = (ins: SubPort[]) => edit(d => ({ ...d, ins }));
   const setOuts = (outs: SubPort[]) => edit(d => ({ ...d, outs }));
   const setKnobs = (f: (xs: SubKnob[]) => SubKnob[]) => edit(d => ({ ...d, knobs: f(d.knobs) }));
+  useSavedVersion(); // drawn again once it is deleted
+  /** Whether My sub-patches holds one of this name. */
+  const saved = isSavedSub(name);
   const nameBox = useRef<HTMLInputElement>(null);
   const choices = knobChoices(s);
   const modules = [...new Set(choices.map(c => c.m))];
@@ -92,6 +99,7 @@ export function SubEditor({ mod, isNew, onChange, onCancel, onClose }: {
             <div className="filebtns">
               <button type="button" className="primary" onClick={onClose}>Done</button>
               <button type="button" onClick={() => { onCancel(); onClose(); }} title="Put back the name, labels and knobs it had when this opened">Cancel</button>
+              {saved && <DeleteSavedButton key={name} remove={{ name, run: () => deleteSaved(savedSubs, name) }} />}
             </div>
           </section>
         </form>

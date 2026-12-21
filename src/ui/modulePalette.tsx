@@ -16,7 +16,8 @@ import { useSavedVersion } from './savedChanges';
 import { setSettings, useSettings } from './settings';
 import { shortlistEntries, starOf, useRecent } from './shortlists';
 import { readInstalled } from './subLibraries';
-import { deleteSub, freshSub, readSubs, type SavedSub } from './subLibrary';
+import { deleteSaved } from './deletions';
+import { freshSub, readSubs, savedSubs, type SavedSub } from './subLibrary';
 
 /** What the palette does. */
 interface PaletteActions {
@@ -45,7 +46,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
     key, label: <><b className="pm-mod">{s.name}</b> {moduleCount(s.module)}</>,
     color: getDef('sub').color, onSelect: () => { moduleShortlists.noteAdded(k); onAddSub(freshSub(s)); }, star: star(k, s.name),
     title: `${about}.`, modules: moduleSummary(s.module.sub!.patch), tipTitle: `${s.name} · sub-patch`,
-    remove: own ? { name: s.name, run: () => deleteSub(s.name) } : undefined,
+    remove: own ? { name: s.name, run: () => deleteSaved(savedSubs, s.name) } : undefined,
   });
   const mine = (s: SavedSub) => `Your sub-patch, saved ${s.saved.slice(0, 10)}`;
   const fromLib = (library: string) => `From the library “${library}”`;

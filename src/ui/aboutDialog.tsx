@@ -3,8 +3,9 @@
 import { BUILD, REPO_URL, shortRevision, SITE_URL } from '../buildInfo';
 import { isBuiltinType, moduleOrder } from '../modules';
 import { PRESETS } from '../presets';
-import { Logo } from './logo';
+import { AppIntro } from './appIntro';
 import { MIC_TEXT, useMicPermission, type MicPermission } from './micPermission';
+import { OutLink } from './outLink';
 
 /** A build time as the reader's own date and time, or 'unknown'. */
 function builtAt(iso: string) {
@@ -23,10 +24,6 @@ function browserSupport(mic: MicPermission | null, sampleRate?: number) {
   ];
 }
 
-/** A link that opens in a new tab. */
-const Out = ({ href, children }: { href: string; children: React.ReactNode }) =>
-  <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
-
 /**
  * The About dialog. Its Esc is handled by the Settings dialog it sits over, which closes About first.
  * sampleRate: the audio engine's, shown with what the browser supports.
@@ -37,10 +34,10 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
   const rows: [string, React.ReactNode][] = [
     ['Built', builtAt(BUILD.time)],
     ['Revision', BUILD.commit
-      ? <Out href={`${REPO_URL}/commit/${BUILD.commit}`}><code>{shortRevision()}</code></Out>
+      ? <OutLink href={`${REPO_URL}/commit/${BUILD.commit}`}><code>{shortRevision()}</code></OutLink>
       : 'unknown'],
     ['Inside', `${builtin} modules, ${PRESETS.length} presets`],
-    ['License', <Out key="l" href={`${REPO_URL}/blob/main/LICENSE`}>Apache 2.0</Out>],
+    ['License', <OutLink key="l" href={`${REPO_URL}/blob/main/LICENSE`}>Apache 2.0</OutLink>],
   ];
 
   return (
@@ -51,20 +48,14 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
           <button className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <section className="lib-one">
-          <div className="about-head">
-            <Logo height={96} />
-            <div>
-              <h3>Noise Kitchen</h3>
-              <p className="empty">A modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables, play, listen and experiment.</p>
-            </div>
-          </div>
+          <AppIntro />
           <dl className="about-facts">
             {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
           <p className="about-links">
-            <Out href={SITE_URL}>Open the app on GitHub Pages</Out>
-            <Out href={REPO_URL}>Source code on GitHub</Out>
-            <Out href={`${REPO_URL}/issues`}>Report a problem or suggest an idea</Out>
+            <OutLink href={SITE_URL}>Open the app on GitHub Pages</OutLink>
+            <OutLink href={REPO_URL}>Source code on GitHub</OutLink>
+            <OutLink href={`${REPO_URL}/issues`}>Report a problem or suggest an idea</OutLink>
           </p>
           <h4>This browser</h4>
           <dl className="about-facts">

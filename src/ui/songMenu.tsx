@@ -7,6 +7,7 @@ import { songInstruments } from '../core/songInstruments';
 import { songName } from '../core/songShare';
 import { EXAMPLE_SONGS } from '../songs';
 import { Choices, type Choice } from './choices';
+import { deleteSaved } from './deletions';
 import { DropMenu, type MenuEntry, type TipSource } from './dropMenu';
 import { songSummary } from './songDialog';
 import { savedSongs } from './songLibrary';
@@ -31,11 +32,11 @@ export function songTip(name: string, song: Song): TipSource {
 }
 
 /** Every song to choose, the examples and those saved in this browser. onLoad gets the one chosen; current: the name of the one to mark. */
-function songsToChoose(onLoad: (s: Song) => void, current: string) {
+export function songsToChoose(onLoad: (s: Song) => void, current: string) {
   const choice = (key: string, name: string, value: Song, mine: boolean): Choice<Song> => ({
     name, value, mine, category: value.category,
     entry: () => ({ key, label: name, ...songTip(name, value), cur: name === current, onSelect: () => onLoad(value),
-      remove: mine ? { name, run: () => savedSongs.remove(name) } : undefined }),
+      remove: mine ? { name, run: () => deleteSaved(savedSongs, name) } : undefined }),
   });
   return new Choices([
     ...EXAMPLE_SONGS.map(s => choice(s.name, s.name, s.make(), false)),

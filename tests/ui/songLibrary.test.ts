@@ -27,7 +27,7 @@ describe('saved songs', () => {
     savedSongs.save(' DAWN ', a);
     expect(savedSongs.read().map(x => x.name)).toEqual(['DAWN', 'Dusk']);
     expect(savedSongs.read()[0].value).toEqual(a);
-    savedSongs.remove('DAWN');
+    savedSongs.takeOut('DAWN');
     expect(savedSongs.read().map(x => x.name)).toEqual(['Dusk']);
   });
 
@@ -44,7 +44,7 @@ describe('saved songs', () => {
     let told = 0;
     const stop = subscribeSaved(() => { told++; });
     savedSongs.save('a', song());
-    savedSongs.remove('a');
+    savedSongs.takeOut('a');
     expect(told).toBe(2);
     full = true;
     savedSongs.save('b', song());

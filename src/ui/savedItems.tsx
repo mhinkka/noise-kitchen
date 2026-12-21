@@ -24,7 +24,7 @@ export function SavedItems<T>({ items, empty, about, color, onLoad, onDelete }: 
             <div><b>{s.name}</b><span>{when(s.saved)} · {about(s.value)}</span></div>
             <button onClick={() => onLoad(s)}>Load</button>
             {confirm === s.name
-              ? <button className="danger" onClick={() => { onDelete(s.name); setConfirm(null); }}>Delete for good</button>
+              ? <button className="danger" onClick={() => { onDelete(s.name); setConfirm(null); }}>Really delete?</button>
               : <button onClick={() => setConfirm(s.name)} aria-label={`Delete ${s.name}`}>Delete</button>}
           </li>
         ))}

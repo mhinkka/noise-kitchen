@@ -1,7 +1,7 @@
 // The Instrument properties dialog, in two tabs. General: the instrument's name and description
 // (applied as you type, and undone with Undo like any other change), the modules it uses, and the
 // instruments saved in this browser (folded away). Export / Import: instrument files and JSON. At the
-// bottom, on both tabs: Save to browser, Share as a link and Export audio.
+// bottom, on both tabs: Save to browser, Share as a link, Export audio and, for one that is saved, Delete from browser.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { instrumentCategories } from '../core/categories';
@@ -11,7 +11,9 @@ import { GmPicker } from './gmPicker';
 import { instrumentCategoryStore } from './categoryStore';
 import type { Patch } from '../core/types';
 import { inEditor } from './codeEditor';
+import { deleteSaved } from './deletions';
 import { DescriptionField } from './descriptionField';
+import { DeleteSavedButton } from './deleteButton';
 import { prepareDownloads } from './download';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
@@ -57,7 +59,13 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const exists = lib.some(x => sameName(x.name, saveName));
+  /** The copy saved under this name, if any. */
+  const mine = builtin ? undefined : lib.find(x => sameName(x.name, saveName)), exists = !!mine;
+  const forget = (n: string) => {
+    const gone = deleteSaved(instrumentStore, n);
+    setLib(instrumentStore.read());
+    setNote(gone ? { t: `Deleted “${n}” from this browser. Undo brings it back. The rack keeps the instrument until you open another.` } : { t: 'This browser would not let the page change its stored data.', bad: true });
+  };
   const save = () => {
     if (!saveName || builtin) return;
     if (instrumentStore.save(saveName, patch)) {
@@ -91,7 +99,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
         <ModuleChips uses={modules} />
       </form>
       <SavedItems items={lib} about={p => `${p.modules.length} modules`} color={p => instrumentCategories.color(p.category)} onLoad={x => { onLoad(x.value, x.name); onClose(); }}
-        onDelete={n => { instrumentStore.remove(n); setLib(instrumentStore.read()); }}
+        onDelete={forget}
         empty="Nothing saved yet. Instruments you save appear here, in this browser only." />
     </>
   );
@@ -116,6 +124,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
             <button onClick={onShare}
               title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
             <button onClick={onExportAudio} title="Renders the rack to an audio file, faster than real time, without playing it.">Export audio…</button>
+            {mine && <DeleteSavedButton key={mine.name} remove={{ name: mine.name, run: () => forget(mine.name) }} />}
           </div>
         </footer>
         <ResizeGrip min={{ w: 380, h: 420 }} />

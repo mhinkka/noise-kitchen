@@ -31,7 +31,7 @@ import { SongExportDialog } from './ui/exportSong';
 import { MidiDialog } from './ui/midiImport/midiDialog';
 import { useMidiImport } from './ui/midiImport/useMidiImport';
 import type { SongActions } from './ui/songMenu';
-import { isPresetName } from './presets';
+import { isPresetName, type Preset } from './presets';
 import { isExampleSong } from './songs';
 import { Logo } from './ui/logo';
 import { ShareDialog, ShareSongDialog } from './ui/share';
@@ -40,7 +40,8 @@ import { CableMenu } from './ui/cableMenu';
 import { nextCableColor, recolorCable } from './core/cableOps';
 import { applyPreset, hasPresets } from './core/modulePresets';
 import { SubEditor, type SubChange } from './ui/subEditor';
-import { deleteSub, isSavedSub, saveSub } from './ui/subLibrary';
+import { deleteSaved, onDeletion } from './ui/deletions';
+import { isSavedSub, savedSubs, saveSub } from './ui/subLibrary';
 import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
 import { getSettings, setSettings, useSettings } from './ui/settings';
@@ -56,6 +57,8 @@ import { rackScale, useRackZoom } from './ui/zoom';
 import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
 import { showView, SplitView, ViewSwitch } from './ui/splitView';
+import { usePlayWhenReady } from './ui/usePlayWhenReady';
+import { WelcomeDialog } from './ui/welcomeDialog';
 import { TransportBar } from './ui/transportBar';
 import { TrackList } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
@@ -73,11 +76,11 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
 
-/** The whole app: toolbar, tracks, rack with cables, tutorial guide and dialogs. */
-export default function App({ engine, initial, onChange }: { engine: Engine; initial: Song; onChange(s: Song): void }) {
+/** The whole app: toolbar, tracks, rack with cables, tutorial guide and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
+export default function App({ engine, initial, onChange, greet, onGreeted }: { engine: Engine; initial: Song; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
   // The rack shows one track's instrument, the root; edits to it go into the song (see useSong)
   const { song, history, track, trackRef, show: showTrack, root, setRoot, changeRoot } = useSong(initial);
-  const { set: setSong, begin, change: changeSong, discard, undo, redo } = history;
+  const { set: setSong, begin, change: changeSong, record: recordDeed, discard, undo, redo } = history;
   // The rack shows the rack itself or the inside of a sub-patch; edits go through the view (see useSubView)
   const view = useSubView({ root, setRoot, changeRoot });
   const { here, hereRef, patch, setPatch, change } = view;
@@ -139,6 +142,9 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
   /** Shows or hides the guide panel; the choice is kept with the other settings. */
   const showGuide = (on: boolean) => setSettings({ showGuide: on });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(greet);
+  const onGreetedRef = useLatest(onGreeted);
+  const closeWelcome = useCallback(() => { setWelcomeOpen(false); onGreetedRef.current(); }, [onGreetedRef]);
   const [subLibsOpen, setSubLibsOpen] = useState(false);
   const closeSubLibs = useCallback(() => setSubLibsOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -178,6 +184,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
 
   // The engine plays every track, with bypassed modules taken out (see songEnginePatch)
   useEffect(() => { engine.syncSong(song); onChange(song); }, [engine, song, onChange]);
+  const playWhenReady = usePlayWhenReady(engine, song);
 
   // When another track comes on show, however that happens, leave behind what belonged to the last one's rack
   const [rackOf, setRackOf] = useState(track.id);
@@ -277,6 +284,19 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
+
+  // Something saved was deleted, wherever: a step of the song's own Undo (see ui/deletions.ts)
+  useEffect(() => onDeletion(d => {
+    recordDeed({
+      undo: () => {
+        const back = d.undo();
+        flash(back ? `Brought back “${d.name}”.` : `This browser has no room to bring back “${d.name}”. Delete something else, then press Undo again.`);
+        return back;
+      },
+      redo: () => { flash(`Deleted “${d.name}” again.`); return d.redo(); },
+    });
+    flash(`Deleted “${d.name}” from this browser. Undo brings it back.`);
+  }), [recordDeed, flash]);
 
   const recording = useRecording({ engine, song, track, edits: history, show: showTrack, flash });
 
@@ -380,6 +400,17 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }))); flash('Started a new song. Undo brings back the one you had.'); },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
     onMidi: f => void midi.open(f),
+  };
+  /** Ends a pause, as nothing would be heard of what was just opened to be heard. */
+  const soundOn = () => { engine.setOn(true); setSettings({ paused: false }); };
+  /** Opens a song from the Welcome dialog and plays it. */
+  const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(); playWhenReady(); };
+  /** Opens an instrument from there, alone in a new song. */
+  const welcomeInstrument = ({ patch: p, name: n, ...info }: Preset) => {
+    loadSong(songFromPatch(asChosen(freshIds(p), n, info)));
+    showView('instrument');
+    soundOn();
+    flash(`Opened “${n}” in a new song. Undo brings back the song you had.`);
   };
   /** Saves the song under its name, or opens Song properties to name it. */
   const saveSong = useCallback(() => {
@@ -880,7 +911,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu')) return;
+      if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu,.pm-over')) return;
       const k = e.key.toLowerCase();
       // With the rack out of sight, or the keys in the track list, nothing in the rack may change
       const elsewhere = getSettings().view === 'tracks' || !!(e.target as HTMLElement)?.closest?.('.trk-pane,.roll');
@@ -1007,7 +1038,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
     else if (act === 'savesub' || act === 'forgetsub') {
       const m = patchRef.current.modules.find(x => x.id === ids[0]);
       if (!m?.sub) return;
-      if (act === 'forgetsub') { deleteSub(m.sub.name); flash(`Removed “${m.sub.name}” from My sub-patches.`); }
+      if (act === 'forgetsub') deleteSaved(savedSubs, m.sub.name);
       else flash(saveSub(m) ? `Saved “${m.sub.name}” in My sub-patches: it is now in the Add module panel.` : 'This browser would not let the page store data.');
     }
   }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub]);
@@ -1036,7 +1067,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
             </svg>
             {audioOn ? 'Pause' : 'Resume'}
           </button>
-          <button className="icon cog" aria-label="Settings" title="Settings: live displays, guide, CPU meter, tooltips, cables, and About" onClick={() => setSettingsOpen(true)}>
+          <button className="icon cog" aria-label="Settings" title="Settings: live displays, guide, CPU meter, tooltips, cables, Welcome and About" onClick={() => setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
           </button>
         </div>
@@ -1089,7 +1120,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : menuMod.sub ? `${menuMod.sub.name} · sub-patch` : defOf(menuMod).full} />
       )}
       {subLibsOpen && <LibrariesDialog ctx={engine.ctx} onChanged={libraryChanged} onClose={closeSubLibs} />}
-      {settingsOpen && <SettingsDialog onClose={closeSettings} delay={engine.outputDelay} sampleRate={engine.ctx.sampleRate} />}
+      {settingsOpen && <SettingsDialog onClose={closeSettings} onWelcome={() => { closeSettings(); setWelcomeOpen(true); }} delay={engine.outputDelay} sampleRate={engine.ctx.sampleRate} />}
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
@@ -1108,6 +1139,7 @@ export default function App({ engine, initial, onChange }: { engine: Engine; ini
         onAdd={(add, n) => { changeSong(add); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
+      {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onClose={closeWelcome} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>

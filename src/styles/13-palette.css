@@ -34,16 +34,20 @@
 .pal-strip span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
 .pal-strip{display:flex;justify-content:center;align-items:flex-start}
 .pal-strip:hover{background:#2c2d32;color:#ffd27a}
-@media (pointer:coarse){.pal-entry{min-height:40px}.pal-top button{min-height:36px;min-width:40px}.pal-star{opacity:.6}.pal-entry:not(:last-child){padding-right:34px}}
+/* Touch devices, where nothing can be pointed at without pressing it: what a mouse finds by hovering always shows.
+   any-pointer: also a tablet with a mouse or trackpad, whose screen is still touched */
+@media (any-pointer:coarse){.pal-entry{min-height:40px}.pal-top button{min-height:36px;min-width:40px}.pal-star{opacity:.6}.pal-entry:not(:last-child){padding-right:34px}}
 /* On a small screen it lies over the view */
 @media (max-width:700px){.pal{position:absolute;z-index:40;top:0;bottom:0;left:0;width:min(290px,88%);box-shadow:6px 0 24px #000a}}
 /* The delete button of what the user saved, in palettes and menus: a bin, which asks once in red. In a palette it is left of the star */
-.pm-del,.tools :is(.pm-list,.pm-sub) .pm-del{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:auto;min-width:26px;min-height:26px;padding:0 6px;border:0;border-radius:5px;background:none;color:#8a8b90;font:600 12px/1 var(--cond);cursor:pointer;opacity:0}
+.pm-del,.tools :is(.pm-list,.pm-sub) .pm-del{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:auto;min-width:26px;min-height:26px;padding:0 6px;border:0;border-radius:5px;background:none;color:#8a8b90;font:600 12px/1 var(--cond);cursor:pointer}
+/* Hidden until its entry is pointed at. Not in the rule above, whose .tools selector would win over the ones that show it */
+.pm-del{opacity:0}
 .pal-own .pm-del{right:33px}
-li:hover>.pm-del,.pm-del:focus-visible,li:focus-within>.pm-del,.pm-del.asking,.tools :is(.pm-list,.pm-sub) .pm-del.asking{opacity:1}
+li:hover>.pm-del,.pm-del:focus-visible,li:focus-within>.pm-del,.pm-del.asking{opacity:1}
 .pm-del:hover,.tools :is(.pm-list,.pm-sub) .pm-del:hover{color:#ff9d92;background:#ffffff12}
 .pm-del.asking,.tools :is(.pm-list,.pm-sub) .pm-del.asking{color:#fff;background:#b3261e}
 .pm-own{position:relative}
 .tools :is(.pm-list,.pm-sub) .pm-own>button:first-child{padding-right:36px}
 .pal-list li.pal-own:hover>.pal-entry,.pal-list li.pal-own:focus-within>.pal-entry{padding-right:64px}
-@media (pointer:coarse){.pm-del,.tools :is(.pm-list,.pm-sub) .pm-del{opacity:.6;min-height:36px;min-width:34px}.pal-list li.pal-own>.pal-entry{padding-right:74px}.tools :is(.pm-list,.pm-sub) .pm-own>button:first-child{padding-right:44px}}
+@media (any-pointer:coarse){.pm-del:not(.asking){opacity:.6}.pm-del,.tools :is(.pm-list,.pm-sub) .pm-del{min-height:36px;min-width:34px}.pal-list li.pal-own>.pal-entry{padding-right:74px}.tools :is(.pm-list,.pm-sub) .pm-own>button:first-child{padding-right:44px}}

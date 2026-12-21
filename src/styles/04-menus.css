@@ -17,7 +17,9 @@
 .pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:#1f2024;
   color:var(--hc,#8a8d96);font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #3a3b40}
 .pm-head:first-child,.pm-searchrow+.pm-head{border-top:0}
-.pm-sub:has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
+:is(.pm-list,.pm-sub):has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
+/* A menu drawn over the page, from a button in a dialog: over the dialogs, under the tooltip */
+.tools.pm-over{position:fixed;top:0;left:0;z-index:65}
 /* A module's family colour before its name in menus */
 .pm-bar{flex:none;align-self:stretch;width:4px;min-height:16px;margin:2px 0;border-radius:2px}
 /* The same inside a line of text */

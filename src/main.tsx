@@ -13,6 +13,8 @@ import { saveFile } from './ui/download';
 import { fileName } from './ui/fileTab';
 import { songToFile } from './ui/songLibrary';
 import { songName } from './core/songShare';
+import { isShareHash, isSongHash } from './core/shareLink';
+import { WelcomeState } from './ui/welcomeState';
 import { SongStore, withOldName } from './ui/songStore';
 import './styles/index.css';
 
@@ -52,7 +54,10 @@ function onStall() {
 
 function start(data: HotData = {}) {
   registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
-  const initial = restoreSong(data?.song, data?.patch) ?? store.load() ?? songFromPatch(withOldName(tutorialPatch(true)));
+  const kept = restoreSong(data?.song, data?.patch) ?? store.load();
+  const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)));
+  const welcome = new WelcomeState(), { hash } = location;
+  const greet = welcome.due(!kept, isShareHash(hash) || isSongHash(hash));
   hot?.snapshot?.(() => ({ song: store.current }));
   const engine = new Engine(); // created once, outside React rendering
   // Restarting a lagging output is a setting
@@ -62,7 +67,7 @@ function start(data: HotData = {}) {
   // A rack paused before a reload stays paused
   if (getSettings().paused) engine.setOn(false);
   new StallWatch(() => engine.ctx, onStall);
-  createRoot(document.getElementById('root')!).render(<App engine={engine} initial={initial} onChange={onChange} />);
+  createRoot(document.getElementById('root')!).render(<App engine={engine} initial={initial} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} />);
 }
 
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

@@ -123,6 +123,12 @@ modules that play the notes (`NoteReceiver.control`, `audio/expression.ts`), the
 `ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files
 with `tests/midiBytes.ts`. See decision 23.
 
+**Deleting what is saved:** call `deleteSaved(store, name)` (`ui/deletions.ts`), never the store's own `takeOut`: the app records the deletion as a
+step of the song's undo history, whose steps are snapshots of the song or a `Deed` done outside it (`History.record` in `ui/useHistory.ts`).
+
+**Welcome:** `ui/welcomeDialog.tsx` shows at the first visit, which `WelcomeState` (`ui/welcomeState.ts`) decides in `main.tsx`: when nothing is
+saved yet, and not over a share link. To play a song just opened, use `usePlayWhenReady`: the engine has it only after the next render.
+
 **Levels:** `engine.loudness(trackId?)` gives the peaks that `ui/levelMeter.tsx` draws, for a track or the whole output.
 Lists of instruments and songs to choose from are made by `Choices` (`ui/choices.ts`), their categories by `CategoryRules`
 and `CategoryStore`, and the stars of both palettes by `ShortlistStore`. See decision 18 for where a song ends.
@@ -214,6 +220,7 @@ The user has asked for these; follow them in every change.
   - `ui/tabs.tsx` gives a dialog tabs.
 - **Toolbars.** What serves both views goes in the header in `App.tsx`, what only concerns the tracks in
   `ui/tracks/trackList.tsx`, and what only concerns the instrument in `ui/rackBar.tsx`. Menus need a `.tools` around them.
+  A `DropMenu` in a dialog needs `overPage`, or the dialog's edges cut it.
   What is added to a view is in the palette at its left: `ui/modulePalette.tsx` and `ui/instrumentPalette.tsx`, both
   on `ui/palette.tsx`, whose entries are menu entries. A palette stays on screen, so a store it shows must call
   `savedChanged()` (`ui/savedChanges.ts`) after writing.

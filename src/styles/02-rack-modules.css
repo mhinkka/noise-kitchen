@@ -37,7 +37,7 @@
 .help-btn{opacity:0}
 .mod:hover .x,.x:focus-visible,.mod:hover .help-btn,.help-btn:focus-visible{opacity:1}
 /* Touch screens have no hover: keep both header buttons visible */
-@media (hover:none){.x,.help-btn{opacity:1}}
+@media (hover:none),(any-pointer:coarse){.x,.help-btn{opacity:1}}
 .x:hover{background:#c33;color:#fff}
 /* Narrow modules: the title moves left so the two header buttons fit beside it */
 @container (max-width:130px){.mod-head{justify-content:flex-start;padding:4px 42px 0 6px}.screw.tl{display:none}}

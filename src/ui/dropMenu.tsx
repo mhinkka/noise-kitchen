@@ -1,16 +1,19 @@
 // A toolbar dropdown menu: a button opening a list of items, where an item can open a sub-menu, and
 // sub-menus can hold further sub-menus. Sub-menus are flyouts beside their entry (or inline on a
-// narrow screen). A sub-menu can have a search box. Used by the Instrument and Song menus.
+// narrow screen). A menu or sub-menu can have a search box. Used by the Instrument and Song menus, and the Welcome dialog.
 //
 // Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ModuleUse } from '../core/instrumentInfo';
 import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
 import { TIP_INSTRUMENTS, tipInstruments } from './instrumentChips';
 import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
+import { useLatest } from './hooks';
+import { subscribeSaved } from './savedChanges';
 import { TIP_MARKDOWN } from './tooltip';
 
 /** An entry that does something when chosen. */
@@ -143,6 +146,15 @@ function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
   return { position: 'fixed', top, maxHeight: h - top - EDGE, ...side };
 }
 
+/**
+ * Places the main list, of n entries, over the page: under its button at r and at least as wide, moved up over the button
+ * where there is no room below. The place does not change while a search changes how many entries there are.
+ */
+function overPageStyle(r: DOMRect, n: number): React.CSSProperties {
+  const h = window.innerHeight, top = Math.max(EDGE, Math.min(r.bottom + 4, h - EDGE - (n * ROW + 10)));
+  return { position: 'fixed', top, left: r.left, minWidth: r.width, maxWidth: window.innerWidth - r.left - EDGE, maxHeight: h - top - EDGE, overflowY: 'auto' };
+}
+
 /** Moves keyboard focus to the next (step 1) or previous (−1) entry inside root, wrapping around. which: what counts as one. */
 export function focusEntry(root: HTMLElement, step: number, which = 'input.pm-search, [role=menuitem]') {
   const all = [...root.querySelectorAll<HTMLElement>(which)];
@@ -158,30 +170,59 @@ const ROOT = '';
 /**
  * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments).
  * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
- * between entries. A sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
+ * between entries. A menu or sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, title, buttonTip, label, entries }: {
+export function DropMenu({ button, buttonClass, title, buttonTip, label, entries, search, overPage }: {
   button: React.ReactNode; buttonClass?: string; title?: string;
   /** The page tooltip of the button, in place of title, such as the instrument's own. Hidden while the menu is open. */
   buttonTip?: TipSource;
   label: string; entries(): MenuEntry[];
+  /** A search box at the top of the main list. */
+  search?: MenuSearch;
+  /** Draws the lists over the whole page rather than beside the button: for a button in a dialog, whose edges would cut them. */
+  overPage?: boolean;
 }) {
   const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
   const [searches, setSearches] = useState<Searches>({});
   // Keys of the open sub-menus, one per level, and where each one's entry is on screen
   const [path, setPath] = useState<{ key: string; rect: DOMRect }[]>([]);
+  /** Where the button was when the menu opened. */
+  const [from, setFrom] = useState<DOMRect | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  /** The lists, while they are drawn over the page. */
+  const over = useRef<HTMLDivElement>(null);
   const open = list !== null;
   const close = () => { setList(null); setPath([]); setSearches({}); };
 
   useEffect(() => {
     if (!open) return;
-    const down = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) close(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const down = (e: PointerEvent) => { if (![root, over].some(r => r.current?.contains(e.target as Node))) close(); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      close();
+      // In a dialog, Esc closes only the menu: the dialog leaves alone a key already dealt with
+      if (overPage) { e.preventDefault(); root.current?.querySelector('button')?.focus(); }
+    };
+    // Lists over the page do not move with their button
+    const moved = () => {
+      const now = root.current?.getBoundingClientRect();
+      if (overPage && from && now && Math.hypot(now.left - from.left, now.top - from.top) > 1) close();
+    };
     window.addEventListener('pointerdown', down);
-    window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key); };
-  }, [open]);
+    window.addEventListener('keydown', key, overPage);
+    window.addEventListener('scroll', moved, true);
+    window.addEventListener('resize', moved);
+    return () => {
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('keydown', key, overPage);
+      window.removeEventListener('scroll', moved, true);
+      window.removeEventListener('resize', moved);
+    };
+  }, [open, overPage, from]);
+
+  // What is saved changed under the open menu: an entry's bin, or an undo of it
+  const entriesRef = useLatest(entries);
+  useEffect(() => (open ? subscribeSaved(() => setList(entriesRef.current())) : undefined), [open, entriesRef]);
 
   /** Opens sub-menu key at level depth (closing deeper ones), or only closes deeper ones when key is null. */
   const openAt = (depth: number, key: string | null, el?: Element) => {
@@ -232,7 +273,7 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
     <li key={e.key} role="none" className={[e.sep && 'pm-sep', e.remove && 'pm-own'].filter(Boolean).join(' ') || undefined}
       onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
       {item(e)}
-      {e.remove && <DeleteButton remove={e.remove} onDone={() => setList(entries())} />}
+      {e.remove && <DeleteButton remove={e.remove} />}
     </li>
   ));
 
@@ -282,7 +323,7 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
   /** The open flyouts, one per level of path, each found among the entries of the level before. */
   const flyouts: React.ReactNode[] = [];
   if (list && !narrow) {
-    let items = list;
+    let items = shownOf(ROOT, list, search);
     for (let d = 0; d < path.length; d++) {
       const sub = items.find((e): e is MenuSub => e.kind === 'sub' && e.key === path[d].key);
       if (!sub) break;
@@ -291,14 +332,18 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
     }
   }
 
+  const main = list && level({
+    key: ROOT, label, items: list, find: search, depth: 0, className: 'pm-list',
+    style: overPage && from ? overPageStyle(from, list.length + (search ? 1 : 0)) : undefined,
+  });
+
   return (
     <div className="pmenu" ref={root}>
       <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} {...(buttonTip ? (open ? {} : tipAttrs(buttonTip)) : { title })}
-        onClick={() => (open ? close() : (setList(entries()), setPath([])))}>
+        onClick={e => (open ? close() : (setFrom(e.currentTarget.getBoundingClientRect()), setList(entries()), setPath([])))}>
         {button}<span className="pm-caret">▾</span>
       </button>
-      {list && level({ key: ROOT, label, items: list, depth: 0, className: 'pm-list' })}
-      {flyouts}
+      {overPage ? list && createPortal(<div className="tools pm-over" ref={over}>{main}{flyouts}</div>, document.body) : <>{main}{flyouts}</>}
     </div>
   );
 }

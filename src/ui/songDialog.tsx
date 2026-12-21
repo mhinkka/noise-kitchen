@@ -1,6 +1,6 @@
 // The Song properties dialog, in two tabs. General: the song's name, description and category (applied
 // at once, and undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files and JSON. At the
-// bottom, on both tabs: Save to browser, Share as a link and Export audio.
+// bottom, on both tabs: Save to browser, Share as a link, Export audio and, for one that is saved, Delete from browser.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { songCategories } from '../core/categories';
@@ -13,6 +13,8 @@ import { isExampleSong } from '../songs';
 import { CategoryPicker } from './categoryPicker';
 import { songCategoryStore } from './categoryStore';
 import { inEditor } from './codeEditor';
+import { DeleteSavedButton } from './deleteButton';
+import { deleteSaved } from './deletions';
 import { DescriptionField } from './descriptionField';
 import { ResizeGrip } from './dialogResize';
 import { prepareDownloads } from './download';
@@ -53,7 +55,9 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
   const nameInput = useRef<HTMLInputElement>(null);
   const nameField = useLiveField(onName);
   const [saved, setSaved] = useState(() => savedSongs.read());
-  const typed = song.name ?? '', name = typed.trim(), exists = saved.some(x => sameName(x.name, name)), example = isExampleSong(name);
+  const typed = song.name ?? '', name = typed.trim(), example = isExampleSong(name);
+  /** The copy saved under this name, if any. */
+  const mine = example ? undefined : saved.find(x => sameName(x.name, name)), exists = !!mine;
 
   useEffect(() => {
     nameInput.current?.focus();
@@ -69,6 +73,11 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
     setNote(savedSongs.save(name, song) ? { t: `Saved “${name}” in this browser.` }
       : { t: 'This browser would not store the song: its space may be full. Use Export file instead.', bad: true });
     setSaved(savedSongs.read());
+  };
+  const forget = (n: string) => {
+    const gone = deleteSaved(savedSongs, n);
+    setSaved(savedSongs.read());
+    setNote(gone ? { t: `Deleted “${n}” from this browser. Undo brings it back. The song stays open until you open another.` } : { t: 'This browser would not let the page change its stored data.', bad: true });
   };
   const load = (s: Song) => { onLoad(s); onClose(); };
   const importText = async (text: string) => {
@@ -100,7 +109,7 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
           ))}
         </ul>
       </form>
-      <SavedItems items={saved} onDelete={n => { savedSongs.remove(n); setSaved(savedSongs.read()); }} about={songSummary} color={s => songCategories.color(s.category)} onLoad={x => load({ ...x.value, name: x.name })}
+      <SavedItems items={saved} onDelete={forget} about={songSummary} color={s => songCategories.color(s.category)} onLoad={x => load({ ...x.value, name: x.name })}
         empty="Nothing saved yet. Songs you save appear here, in this browser only." />
     </>
   );
@@ -126,6 +135,7 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
               {exists ? 'Replace in browser' : 'Save to browser'}</button>
             <button onClick={onShare} title="A link that opens this song, with its instruments and notes, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
             <button onClick={onExportAudio} title="Renders the song to an audio file, faster than real time, without playing it.">Export audio…</button>
+            {mine && <DeleteSavedButton key={mine.name} remove={{ name: mine.name, run: () => forget(mine.name) }} />}
           </div>
         </footer>
         <ResizeGrip min={{ w: 380, h: 420 }} />

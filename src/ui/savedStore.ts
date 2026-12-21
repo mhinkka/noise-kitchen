@@ -1,12 +1,16 @@
 // A list of named things kept in this browser, such as the saved instruments and the saved songs.
 
+import type { PutBack, Removable } from './deletions';
 import { savedChanged } from './savedChanges';
 
 /** One saved thing: its name, when it was saved (an ISO date), and the thing itself. */
 export interface SavedItem<T> { name: string; saved: string; value: T }
 
+/** The longest name of a saved thing. */
+const MAX_SAVED_NAME = 60;
+
 /** Keeps named things of one kind in localStorage, newest first. Names differ by more than upper and lower case. */
-export class SavedStore<T> {
+export class SavedStore<T> implements Removable {
   /**
    * key: the storage key. field: what each thing is called in the stored data. check: the thing read back,
    * repaired, or null if it is not usable.
@@ -27,12 +31,19 @@ export class SavedStore<T> {
 
   /** Saves a thing, replacing one of the same name; false if the browser would not store it. */
   save(name: string, value: T): boolean {
-    const n = name.trim().slice(0, 60);
+    const n = name.trim().slice(0, MAX_SAVED_NAME);
     return this.write([{ name: n, saved: new Date().toISOString(), value }, ...this.read().filter(x => !sameName(x.name, n))]);
   }
 
-  /** Forgets the thing of this name. */
-  remove(name: string): boolean { return this.write(this.read().filter(x => x.name !== name)); }
+  /** Forgets the thing of this name; see Removable. What is given puts it back in its place in the list. */
+  takeOut(name: string): PutBack | null {
+    const items = this.read(), i = items.findIndex(x => x.name === name);
+    if (i < 0 || !this.write(items.filter((_, k) => k !== i))) return null;
+    return () => {
+      const now = this.read(), free = freeName(name, now.map(x => x.name), MAX_SAVED_NAME);
+      return this.write([...now.slice(0, i), { ...items[i], name: free }, ...now.slice(i)]) ? free : null;
+    };
+  }
 
   /** Changes everything saved with fn; false if the browser would not store it. */
   update(fn: (x: T) => T): boolean { return this.write(this.read().map(x => ({ ...x, value: fn(x.value) }))); }
@@ -47,3 +58,10 @@ export class SavedStore<T> {
 
 /** Whether two names count as the same. */
 export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** The name, or if one of those taken is the same, the name with the first free number after it: "Pad (2)". max: the most characters. */
+export function freeName(name: string, taken: readonly string[], max: number): string {
+  let free = name;
+  for (let n = 2; taken.some(t => sameName(t, free)); n++) free = `${name.slice(0, max - ` (${n})`.length)} (${n})`;
+  return free;
+}

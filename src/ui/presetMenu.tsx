@@ -8,6 +8,7 @@ import { gmLabel, gmMatches, type GmProgram } from '../core/generalMidi';
 import { PRESETS } from '../presets';
 import { instrumentCategoryStore } from './categoryStore';
 import { Choices, type Choice } from './choices';
+import { deleteSaved } from './deletions';
 import { moduleTip } from './moduleTip';
 import { DropMenu, type MenuEntry, type TipSource } from './dropMenu';
 import { instrumentStore, readLibrary } from './library';
@@ -49,7 +50,7 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
     return {
       key, name, value, mine, gm, info, category: info?.category ?? value.category, matches: text => gmMatches(gm, text),
       entry: () => ({ key, label: name, ...instrumentTip(name, value, info), cur: name === current, onSelect: () => onLoad(value, name, info),
-        remove: mine ? { name, run: () => instrumentStore.remove(name) } : undefined }),
+        remove: mine ? { name, run: () => deleteSaved(instrumentStore, name) } : undefined }),
     };
   };
   return [
