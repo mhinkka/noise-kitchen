@@ -1,5 +1,6 @@
 // Building blocks for writing the example songs: a short notation for notes, clips, and tracks that play the example
 // instruments.
+import { withLine, type Line } from '../core/automation';
 import { CABLE_COLORS } from '../core/cableColors';
 import { withInfo } from '../core/instrumentInfo';
 import { uid } from '../core/patch';
@@ -117,12 +118,22 @@ export function player(name: string, { hall = false, solo = false } = {}): Patch
 }
 
 /** What a song's track is written as. */
-interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: number; pan?: number }
+interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: number; pan?: number;
+  /** Knobs that follow a line, by "module.knob", with points in bars. */
+  lines?: Record<string, Line>;
+}
+
+/** An instrument with lines for its knobs, from points in bars. */
+const automated = (p: Patch, lines: Record<string, Line>, beatsPerBar: number) => Object.entries(lines).reduce((q, [knob, points]) => {
+  const [module, param] = knob.split('.');
+  return withLine(q, module, param, points.map(([bar, value]) => [bar * beatsPerBar, value]));
+}, p);
 
 /** A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise. */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[], { beatsPerBar = 4, tempos }: { beatsPerBar?: number; tempos?: TempoChange[] } = {}): Song {
   return {
     name, bpm, beatsPerBar, ...(tempos ? { tempos } : {}),
-    tracks: tracks.map(({ vol = 1, pan = 0, ...t }, i): Track => ({ id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, vol, pan })),
+    tracks: tracks.map(({ vol = 1, pan = 0, lines = {}, ...t }, i): Track =>
+      ({ id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatsPerBar), vol, pan })),
   };
 }

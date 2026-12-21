@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { clamp, param, port, toggle, wrap } from '../core/params';
+import { clamp, param, port, runParam, tempoParam, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Outs, prepareCanvas, T } from '../ui/controls';
@@ -168,8 +168,8 @@ const euclid: ModuleSpec = {
   def: {
     type: 'euclid', name: 'EUCLID', full: 'Euclidean rhythms', hp: 15, color: moduleColor('euclid'),
     params: [
-      param('bpm', 'Tempo', 40, 240, 120, { step: 1, fmt: v => v + ' bpm' }),
-      toggle('run', 'Run'),
+      tempoParam(40, 240, 120),
+      runParam(),
       ...CHANNELS.flatMap(c => [
         param('len' + c, `Length ${c}`, 1, MAX, DEFAULTS[c][0], { step: 1, fmt: steps }),
         param('hits' + c, `Hits ${c}`, 0, MAX, DEFAULTS[c][1], { step: 1, fmt: steps }),

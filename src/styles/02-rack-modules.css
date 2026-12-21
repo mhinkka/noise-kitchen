@@ -173,6 +173,7 @@
 
 .scope{width:100%;height:150px;border-radius:4px;border:3px solid #1b1b1d;background:#0b1210;box-shadow:inset 0 0 12px #000}
 .scope.env{height:44px;margin-bottom:4px}
+.scope.eqcurve{height:84px;margin-bottom:6px}
 .vu{display:flex;justify-content:center;gap:8px;height:90px}
 .vu div{width:12px;background:#1b1b1d;border-radius:2px;display:flex;align-items:flex-end;overflow:hidden}
 .vu span{display:block;width:100%;height:0;background:linear-gradient(0deg,#3fb950 0 60%,#f2b134 60% 85%,#e8423f 85%)}

@@ -1,4 +1,5 @@
 // My sub-patches: sub-patches saved in this browser, to add again from the Add module panel.
+import { moduleWithoutLines } from '../core/automation';
 import { sanitize, uid } from '../core/patch';
 import { MAX_NAME } from '../core/subpatch';
 import type { ModuleState } from '../core/types';
@@ -27,7 +28,7 @@ const write = (list: SavedSub[]) => { try { localStorage.setItem(KEY, JSON.strin
 /** Saves a sub-patch under its name, replacing one of the same name; false if storage is unavailable. */
 export function saveSub(m: ModuleState) {
   const name = m.sub?.name ?? 'SUB';
-  return write([{ name, saved: new Date().toISOString(), module: { ...m, bypass: undefined } }, ...readSubs().filter(x => x.name !== name)]);
+  return write([{ name, saved: new Date().toISOString(), module: { ...moduleWithoutLines(m), bypass: undefined } }, ...readSubs().filter(x => x.name !== name)]);
 }
 
 /** My sub-patches, as a place to delete them from. */

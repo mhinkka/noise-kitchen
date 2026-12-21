@@ -31,7 +31,12 @@ export const param = (id: string, label: string, min: number, max: number, def: 
   ({ id, label, min, max, def, fmt: pct, ...o });
 
 /** Declares an on/off switch stored as 0 or 1. */
-export const toggle = (id: string, label: string, def: 0 | 1 = 0): ParamDef => param(id, label, 0, 1, def, { step: 1 });
+export const toggle = (id: string, label: string, def: 0 | 1 = 0, o: Partial<ParamDef> = {}): ParamDef => param(id, label, 0, 1, def, { step: 1, fmt: v => (v >= 0.5 ? 'On' : 'Off'), ...o });
+
+/** Declares a sequencer's own tempo and its Run switch. The song takes both over, so neither can follow a line. */
+export const tempoParam = (min: number, max: number, def: number) => param('bpm', 'Tempo', min, max, def, { step: 1, noauto: true, fmt: v => v + ' bpm' });
+/** See tempoParam. */
+export const runParam = () => toggle('run', 'Run', 0, { noauto: true });
 
 /** Declares a jack. Ports carry audio unless another kind is given. */
 export const port = (id: string, label: string, kind: PortKind = 'audio'): PortDef => ({ id, label, kind });

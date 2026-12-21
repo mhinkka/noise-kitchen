@@ -5,6 +5,7 @@ import { quantizeBeat } from '../core/recording';
 import type { BeatRange } from '../core/passage';
 import { trackOf, type Note } from '../core/song';
 import { beatsIn } from '../core/songTime';
+import { isTripletGrid, unswung } from '../core/swing';
 import type { Transport } from './transport';
 
 /** The track whose instrument is played and recorded, if any, and whether recording is going on. */
@@ -12,8 +13,8 @@ export interface RecorderState { armed: string | null; recording: boolean }
 /** Complete notes, with their starts in beats from the start of the song. take: counts the recordings made. */
 export interface Recorded { trackId: string; notes: Note[]; take: number }
 
-/** A key held down. time: when it was heard, on the audio clock. */
-interface Held { start: number; time: number; vel: number }
+/** A key held down. at: the beat where it was heard; start: that beat as it is written, when the song swings; time: when it was heard, on the audio clock. */
+interface Held { at: number; start: number; time: number; vel: number }
 /** A note that is complete. played: the beat where it was released; next: it belongs to the loop's next round. */
 interface Waiting { note: Note; played: number; next: boolean }
 
@@ -109,9 +110,9 @@ export class NoteRecorder {
     const { startsAt, bpm } = this.transport;
     if (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY) return; // during the count-in
     const from = Math.max(time, startsAt);
-    const start = this.transport.beatOf(from);
+    const at = this.transport.beatOf(from), start = unswung(at, this.swing);
     if (this.bounds && start >= this.bounds.to) return;
-    this.held.set(pitch, { start, time: from, vel });
+    this.held.set(pitch, { at, start, time: from, vel });
   }
 
   /** Hands on the notes that are due. */
@@ -122,6 +123,9 @@ export class NoteRecorder {
     const { scheduled } = this.transport;
     this.write(w => scheduled < w.played || (!w.next && w.note.start <= scheduled));
   }
+
+  /** The swing to take out of what is played, so that it is written straight and swings when it plays. Triplets are played as they are written. */
+  private get swing() { return isTripletGrid(this.grid) ? undefined : this.transport.tempo.swing; }
 
   private heardAt(t: number) { return t - Math.min(MAX_DELAY, Math.max(0, this.host.delay())); }
 
@@ -134,7 +138,7 @@ export class NoteRecorder {
     const start = Math.max(bounds?.from ?? 0, quantizeBeat(h.start, this.grid, loop));
     if (bounds && start >= bounds.to) return; // meant for the beat after the last
     // Measured in time, as a note held while the loop goes round ends on an earlier beat than it starts
-    let length = Math.max(SHORTEST, beatsIn(this.transport.tempo, h.start, time - h.time));
+    let length = Math.max(SHORTEST, unswung(h.at + beatsIn(this.transport.tempo, h.at, time - h.time), this.swing) - h.start);
     if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
     if (bounds) length = Math.min(length, Math.max(SHORTEST, bounds.to - start));
     this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > this.grid / 2 + 1e-6 });

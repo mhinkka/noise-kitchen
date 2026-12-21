@@ -110,6 +110,13 @@ describe('a song saved and opened again', () => {
   });
 });
 
+describe('swing', () => {
+  it('is in the places of the notes, as a file cannot say it otherwise', () => {
+    const s = { ...songOf({ notes: [note(60, 0, 0.5), note(62, 0.5, 0.5)] }), swing: { unit: 0.5, share: 0.6 } };
+    expect(again(s).parts[0].notes.map(n => [Math.round(n.start * 10) / 10, Math.round(n.length * 10) / 10])).toEqual([[0, 0.6], [0.6, 0.4]]);
+  });
+});
+
 describe('channels', () => {
   const channelsOf = (s: Song) => s.tracks.map((_, i) => (events(s, i, 'program')[0] as { channel: number }).channel);
   it('are one for each track, passing by the drums', () => {

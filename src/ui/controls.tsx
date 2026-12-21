@@ -2,10 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clamp, fromNorm, parseValue, toNorm } from '../core/params';
+import { canAutomate, lineOf } from '../core/automation';
+import { knobPlace } from '../core/trackLines';
 import type { MidiMap, ParamDef, PortKind } from '../core/types';
 import { midiSupported, useControllerDevice } from './midi';
 import { usePanel } from './context';
+import { LONG_PRESS, LONG_PRESS_SLOP } from './gestures';
 import { useLatest, useRaf } from './hooks';
+import { ModuleMenu } from './moduleMenu';
 
 const KIND: Record<PortKind, string> = { audio: 'audio', cv: 'CV', gate: 'gate' };
 const SIZES = { lg: 58, md: 42, sm: 32 };
@@ -34,24 +38,47 @@ export function drawGrid(g: CanvasRenderingContext2D, W: number, H: number, cols
   for (let i = 1; i < rows; i++) { g.beginPath(); g.moveTo(0, (i * H) / rows); g.lineTo(W, (i * H) / rows); g.stroke(); }
 }
 
+/** What a control shows beside its own value while it follows a line: where the line holds it now, or undefined for its own value. */
+type Heard = () => number | undefined;
+
+/**
+ * Keeps a control's picture at the value heard, while it follows a line along the song. It writes to the page itself, at the redraw rate of
+ * the settings: through React's state, the panel would be drawn anew at every frame.
+ */
+function Follow({ heard, value, show }: { heard: Heard; value: number; show(v: number): void }) {
+  const last = useRef<number>();
+  // Drawing the control has put its own value back
+  useLayoutEffect(() => { last.current = undefined; });
+  useRaf(() => {
+    const v = heard() ?? value;
+    if (v !== last.current) show(last.current = v);
+  });
+  return null;
+}
+
 /** How long a finger must rest on a knob to open its value box, in milliseconds. */
 const KNOB_HOLD = 500;
 
 /**
  * A rotary knob for one parameter: drag, wheel, arrow keys, double-click to reset. Right-click, Enter,
  * or holding a finger still on it calls onEdit, to type a value. midi: the hardware control mapped to it;
- * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing.
+ * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing. heard: it follows a line along the song,
+ * and turns with it.
  */
-export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onEdit, midi, learning, locked }: {
+export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onEdit, midi, learning, locked, heard }: {
   pd: ParamDef; value: number; size: Size; color: string; tip?: string; tipTitle?: string;
-  onBegin(): void; onChange(v: number): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean;
+  onBegin(): void; onChange(v: number): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean; heard?: Heard;
 }) {
   const [active, setActive] = useState(false);
   const st = useRef<{ y: number; n: number; x0: number; y0: number; hold: number } | null>(null);
   const el = useRef<HTMLDivElement>(null);
-  const latestRef = useLatest({ value, onChange, onBegin });
-  const n = clamp(toNorm(pd, value), 0, 1);
-  const ang = -135 + n * 270;
+  const cap = useRef<SVGGElement>(null), says = useRef<HTMLSpanElement>(null);
+  /** The value it shows now, which turning it goes on from. */
+  const now = () => heard?.() ?? value;
+  const latestRef = useLatest({ now, onChange, onBegin });
+  const text = (v: number) => (pd.fmt ? pd.fmt(v) : v.toFixed(2));
+  const travel = (v: number) => clamp(toNorm(pd, v), 0, 1);
+  const turned = (v: number) => `rotate(${-135 + travel(v) * 270})`;
   const px = SIZES[size];
 
   useEffect(() => {
@@ -63,13 +90,14 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       if (performance.now() - last > 600) L.onBegin();
       last = performance.now();
       const step = pd.step ? pd.step / (pd.max - pd.min) : e.shiftKey ? 0.004 : 0.025;
-      L.onChange(fromNorm(pd, toNorm(pd, L.value) - Math.sign(e.deltaY) * step));
+      L.onChange(fromNorm(pd, toNorm(pd, L.now()) - Math.sign(e.deltaY) * step));
     };
     node.addEventListener('wheel', wheel, { passive: false });
     return () => node.removeEventListener('wheel', wheel);
   }, [pd, latestRef]);
 
   const nudge = (d: number) => {
+    const n = travel(now());
     onBegin();
     const step = pd.step ? pd.step / (pd.max - pd.min) : d;
     onChange(fromNorm(pd, n + Math.sign(d) * Math.max(Math.abs(d), step)));
@@ -90,7 +118,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       aria-valuemax={pd.max}
       aria-valuetext={pd.fmt?.(value)}
       aria-description={tip}
-      data-tip={tip && (midi ? `${tip} Played by MIDI CC ${midi.cc} on channel ${midi.ch}.` : tip)}
+      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : []), ...(heard ? [FOLLOWS] : [])].join(' ')}
       data-tip-title={tipTitle ?? pd.label}
       onContextMenu={e => { e.preventDefault(); edit(); }}
       onPointerDown={e => {
@@ -100,7 +128,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
         e.currentTarget.focus();
         // Touch and pen have no right button: holding the knob still opens the value box instead
         const hold = e.pointerType === 'mouse' ? 0 : window.setTimeout(edit, KNOB_HOLD);
-        st.current = { y: e.clientY, n, x0: e.clientX, y0: e.clientY, hold };
+        st.current = { y: e.clientY, n: travel(now()), x0: e.clientX, y0: e.clientY, hold };
         onBegin();
         setActive(true);
       }}
@@ -111,7 +139,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
         s.n = clamp(s.n + (s.y - e.clientY) * (e.shiftKey ? 0.0008 : 0.006), 0, 1);
         s.y = e.clientY;
         const v = fromNorm(pd, s.n);
-        if (v !== value) onChange(v);
+        if (v !== now()) onChange(v);
       }}
       onPointerUp={release}
       onPointerCancel={release}
@@ -124,7 +152,9 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       }}
     >
       {midi && <span className="kmidi" aria-hidden="true">{midi.cc}</span>}
-      <span className="kval">{pd.fmt ? pd.fmt(value) : value.toFixed(2)}</span>
+      {heard && <LineMark />}
+      {heard && <Follow heard={heard} value={value} show={v => { cap.current?.setAttribute('transform', turned(v)); if (says.current) says.current.textContent = text(v); }} />}
+      <span className="kval" ref={says}>{text(value)}</span>
       <svg viewBox="-60 -60 120 120" width={px} height={px} aria-hidden="true">
         {Array.from({ length: 11 }, (_, i) => (
           <line key={i} y1={-51} y2={-58} stroke="#3a3a3a" strokeWidth={i % 5 ? 2 : 4} transform={`rotate(${-135 + i * 27})`} />
@@ -132,7 +162,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
         <circle r={47} fill="url(#kSkirt)" />
         <circle r={47} fill="none" stroke="#000" strokeOpacity=".5" />
         <circle r={36} fill="url(#kCap)" />
-        <g transform={`rotate(${ang})`}>
+        <g ref={cap} transform={turned(value)}>
           <rect x={-4} y={-46} width={8} height={24} rx={3} fill={color} />
         </g>
         <circle r={36} fill="url(#kShine)" />
@@ -140,6 +170,23 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       <label>{pd.label}</label>
     </div>
   );
+}
+
+/** What the tooltip adds for a control with a line. */
+const FOLLOWS = 'It follows a line along the song: right-click it, or hold a finger on it, to see the line.';
+
+/** The mark on a control that follows a line. */
+const LineMark = () => (
+  <svg className="kline" viewBox="0 0 12 10" width="12" height="10" aria-hidden="true"><path d="M1.5 8.5 5 3l3 3 2.5-4.5" /></svg>
+);
+
+/** What a control needs of the line that parameter p of the module being rendered may follow: whether it can have one, and if it does, a reader of its value. */
+function useLine(pd: ParamDef) {
+  const { mod, a } = usePanel();
+  const can = canAutomate(pd);
+  if (!can || !lineOf(mod, pd.id)) return { can };
+  const at = knobPlace(mod, pd.id), id = a.engineId(at.module);
+  return { can, heard: () => a.engine.automation.heard(id, at.param) };
 }
 
 /** The definition, current value and tooltip of a parameter of the module being rendered. */
@@ -166,28 +213,31 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
   const { mod, spec, a, learn } = usePanel();
   const { pd, value, tip, title } = useParam(p);
   const [editAt, setEditAt] = useState<DOMRect | null>(null);
-  const midi = mod.midi?.[p];
+  const midi = mod.midi?.[p], { can, heard } = useLine(pd);
   if (lock) {
     return <Knob pd={pd} value={lock.value} size={size} color={spec.def.color} tip={lock.tip} tipTitle={title} onBegin={nothing} onChange={nothing} locked />;
   }
   return <>
-    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p}
+    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard}
       tip={tip} tipTitle={title} onBegin={a.begin} onChange={v => a.setParam(mod.id, p, v)} onEdit={setEditAt} />
-    {editAt && <KnobEditor at={editAt} pd={pd} value={value} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
+    {editAt && <KnobEditor at={editAt} pd={pd} value={heard?.() ?? value} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
       onSet={v => { a.begin(); a.setParam(mod.id, p, v); }}
-      onLearn={() => a.midiLearn(mod.id, p)} onUnmap={() => a.midiUnmap(mod.id, p)} />}
+      onLearn={() => a.midiLearn(mod.id, p)} onUnmap={() => a.midiUnmap(mod.id, p)}
+      line={can ? !!heard : undefined} onAutomate={() => a.automate(mod.id, p)} onRemoveLine={() => a.removeLine(mod.id, p)} />}
   </>;
 }
 
 /**
  * The box for typing a knob's value, opened under the knob at screen rectangle `at`. It also resets the
- * knob and maps it to a MIDI controller. Enter applies, Esc or a press outside closes it.
+ * knob, maps it to a MIDI controller and gives it a line to follow along the song. Enter applies, Esc or a press outside closes it.
  */
-function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, onUnmap, onClose }: {
+function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
   at: DOMRect; pd: ParamDef; value: number; title: string; midi?: MidiMap;
   /** The knob of a known controller the user gave it, from 1, or 0 for none. */
   knob: number; onKnob(n: number): void;
   onSet(v: number): void; onLearn(): void; onUnmap(): void; onClose(): void;
+  /** Whether the knob follows a line; undefined for one that cannot. */
+  line: boolean | undefined; onAutomate(): void; onRemoveLine(): void;
 }) {
   const fmt = pd.fmt ?? ((v: number) => v.toFixed(2));
   const [text, setText] = useState(() => fmt(value));
@@ -240,6 +290,13 @@ function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, 
           : <button type="button" disabled={!midiSupported()} title={midiSupported() ? 'Then move a knob or slider on your MIDI controller' : 'This browser has no Web MIDI'}
             onClick={() => { onLearn(); onClose(); }}>MIDI learn</button>}
       </div>
+      {line !== undefined && (
+        <div className="kedit-row">
+          <button type="button" onClick={() => { onAutomate(); onClose(); }}
+            title={line ? 'Shows the line it follows along the song, in the tracks view' : 'Draw a line along the song, in the tracks view, that turns this knob while the song plays'}>{line ? 'Show the line' : 'Automate'}</button>
+          {line && <button type="button" onClick={() => { onRemoveLine(); onClose(); }} title="The knob then stays at its own value">Remove the line</button>}
+        </div>
+      )}
       {controller && (
         <div className="kedit-row">
           <label>{controller.name}
@@ -255,18 +312,51 @@ function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, 
   );
 }
 
-/** On/off button bound to 0/1 parameter p. labels: text when off and when on (default: the parameter label). */
+/**
+ * On/off button bound to 0/1 parameter p. labels: text when off and when on (default: the parameter label). A right-click, or holding a
+ * finger on it, offers a line to follow along the song.
+ */
 export function T({ p, labels, className = 'tg', onToggle }: {
   p: string; labels?: [string, string]; className?: string; onToggle?(on: boolean): void;
 }) {
-  const { pd, value, tip, title, set } = useParam(p);
-  const on = value >= 0.5;
-  return (
-    <button className={className + (on ? ' on' : '')} aria-pressed={on} aria-label={pd.label} data-tip={tip} data-tip-title={title}
-      onClick={() => { set(on ? 0 : 1); onToggle?.(!on); }}>
-      <span className="swled" />{labels ? labels[on ? 1 : 0] : pd.label}
+  const { mod, a } = usePanel();
+  const { pd, value, tip, title, set } = useParam(p), { can, heard } = useLine(pd);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const el = useRef<HTMLButtonElement>(null), says = useRef<HTMLSpanElement>(null);
+  /** A finger resting on it: the timer, where it is, and whether it has opened the menu, so that lifting it does not switch. */
+  const hold = useRef({ timer: 0, x: 0, y: 0, opened: false });
+  const letGo = () => window.clearTimeout(hold.current.timer);
+  useEffect(() => letGo, []);
+  const on = value >= 0.5, text = (o: boolean) => (labels ? labels[o ? 1 : 0] : pd.label);
+  const show = (v: number) => {
+    const o = v >= 0.5;
+    el.current?.classList.toggle('on', o);
+    el.current?.setAttribute('aria-pressed', String(o));
+    if (says.current) says.current.textContent = text(o);
+  };
+  const click = () => {
+    if (hold.current.opened) { hold.current.opened = false; return; }
+    const to = (heard?.() ?? value) < 0.5;
+    set(to ? 1 : 0);
+    onToggle?.(to);
+  };
+  return <>
+    <button ref={el} className={className + (on ? ' on' : '')} aria-pressed={on} aria-label={pd.label} data-tip={tip && (heard ? `${tip} ${FOLLOWS}` : tip)} data-tip-title={title} onClick={click}
+      onContextMenu={can ? e => { e.preventDefault(); letGo(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
+      onPointerDown={can ? e => {
+        letGo();
+        const { clientX: x, clientY: y } = e;
+        const open = () => { hold.current.opened = true; setMenu({ x, y }); };
+        hold.current = { timer: e.pointerType === 'mouse' ? 0 : window.setTimeout(open, LONG_PRESS), x, y, opened: false };
+      } : undefined}
+      onPointerMove={e => { if (Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > LONG_PRESS_SLOP) letGo(); }} onPointerUp={letGo} onPointerCancel={letGo}>
+      <span className="swled" /><span ref={says}>{text(on)}</span>
+      {heard && <LineMark />}
+      {heard && <Follow heard={heard} value={value} show={show} />}
     </button>
-  );
+    {menu && <ModuleMenu x={menu.x} y={menu.y} title={title} onClose={() => { hold.current.opened = false; setMenu(null); }} onPick={act => (act === 'remove' ? a.removeLine : a.automate)(mod.id, p)}
+      items={[{ act: 'automate', label: heard ? 'Show the line' : 'Automate' }, ...(heard ? [{ act: 'remove', label: 'Remove the line' }] : [])]} />}
+  </>;
 }
 
 /** Patch jack for port p; out marks an output. Outputs sit on the dark plate, as on Eurorack panels. */

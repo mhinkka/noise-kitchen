@@ -1,8 +1,9 @@
 // SEQ-8: eight-step sequencer.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
+import { PlannedVolts } from '../audio/plannedVolts';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { noteName, param, port, toggle, wrap } from '../core/params';
+import { noteName, param, port, runParam, tempoParam, toggle, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { TempoK } from '../ui/tempoKnob';
@@ -20,6 +21,7 @@ const LOOKAHEAD = 0.12;
 /** Sequencer audio: schedules steps ahead on the audio clock. Public so its panel can show the playing step. */
 export class SeqAudio extends AudioModule {
   private readonly pitch: ConstantSourceNode;
+  private readonly planned = new PlannedVolts();
   private step = 0;
   private next = 0;
   private mode: RunMode = 'off';
@@ -62,9 +64,12 @@ export class SeqAudio extends AudioModule {
     if (this.marks.length > 2 * STEPS) this.marks.shift();
     if (P['g' + i] < 0.5) return;
     this.pitch.offset.setValueAtTime(P['p' + i] / 12, t);
+    this.planned.set(0, t, P['p' + i] / 12);
     this.sendGate('gate', true, t);
     this.sendGate('gate', false, t + dur * P.len);
   }
+
+  plannedVolts(port: string, _voice: number, t: number) { return port === 'voct' ? this.planned.at(0, t) : undefined; }
 
   /** The step sounding now (0–7), or −1 when stopped. */
   current() {
@@ -119,9 +124,9 @@ const seq: ModuleSpec = {
   def: {
     type: 'seq', name: 'SEQ-8', full: 'Step sequencer', hp: 26, color: moduleColor('seq'),
     params: [
-      param('bpm', 'Tempo', 40, 240, 120, { step: 1, fmt: v => v + ' bpm' }),
+      tempoParam(40, 240, 120),
       param('len', 'Length', 0.05, 0.95, 0.5),
-      toggle('run', 'Run'),
+      runParam(),
       ...STEP_IDS.map(i => param('p' + i, 'Step ' + (i + 1), -12, 24, DEFAULT_PITCH[i], { step: 1, fmt: noteName })),
       ...STEP_IDS.map(i => toggle('g' + i, 'Gate ' + (i + 1), DEFAULT_GATE[i] as 0 | 1)),
     ],

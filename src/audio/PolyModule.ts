@@ -54,6 +54,7 @@ export class PolyModule extends AudioModule {
       get song() { return host.song; },
       resume: () => host.resume(),
       emitGate: (moduleId, port, on, t) => host.emitGate(moduleId, port, on, t, voice),
+      sourceVolts: (moduleId, port, _voice, t) => host.sourceVolts(moduleId, port, voice, t),
       notePlayed: (moduleId, pitch, vel, t) => host.notePlayed(moduleId, pitch, vel, t),
       stirred: moduleId => host.stirred(moduleId),
       track: work => host.track(work),
@@ -65,6 +66,8 @@ export class PolyModule extends AudioModule {
   init() { for (const v of this.voices) v.init(); }
 
   update(state: ModuleState) { for (const v of this.voices) v.update(state); }
+
+  drive(k: string, v: number | undefined) { for (const x of this.voices) x.drive(k, v); }
 
   inputNode(port: string) { return this.ins.get(port); }
 

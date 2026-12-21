@@ -475,3 +475,61 @@ app's source code is public, so anybody can replace the package and build the ap
 **Consequences.**
 - The page is about 160 KB larger.
 - A new library is picked up by itself. `tests/licenses.test.ts` fails when it has no license text, or a license other than MIT and ISC: read what that one asks for first.
+
+## 34. Swing moves the moment things play, not the notes
+
+**Decision.** A song's `swing` bends time inside each pair of eighths or sixteenths (`core/swing.ts`). It is applied where beats become time: `playTimeOf` for
+notes, their ends, lanes and the steps of sequencers. The playhead, the metronome and the MIDI clock stay even (`timeOf`).
+
+**Why.** Moving the notes would lose where they were written, and sequencers have none to move. Bending time keeps the order of everything, so that a note never
+ends after the next one starts.
+
+**Consequences.**
+- Places of triplets are left alone: they are even already. The same goes for recording on a grid of triplets.
+- What is recorded is written straight (`unswung`), so that it plays back as it was played.
+- A MIDI file has no way to say swing, so a saved one has the notes where they play. Opened again, it is a straight song with late notes.
+- Pulses finer than 1/32 notes, as CLOCK counts, swing too but all last equally long.
+
+## 35. ARP asks for the pitches of a chord
+
+**Decision.** Gates reach ARP as events, a little ahead of time. It asks for the pitch of each at that moment with `host.sourceVolts`, which the module at the
+other end of the cable answers (`plannedVolts`).
+
+**Why.** To put a chord in order, ARP must know its pitches before they sound, and a voltage can only be read once it is there. Reading late would lose the first
+note of every chord.
+
+**Consequences.**
+- KEYS, MIDI-CV, TRACK IN and SEQ-8 answer. A module between them and ARP hides the notes; on a cable with one voice ARP then reads the voltage, a little late.
+- Pitch bends are not in the answer. A new module that plays notes ahead of time should keep a `PlannedVolts`.
+
+## 36. A line borrows its knob, and is kept with the module
+
+**Decision.** The line that a knob follows along the song is in `ModuleState.auto`. While the song plays, `Automation` sets the knob in the sound engine at every tick
+(`AudioModule.drive`). The knob's own value stays in `params`, and comes back after a stop. Outside a song, lines are dropped.
+
+**Why.** Playing must not make undo steps, save anything or spoil an instrument, so it cannot go through `setKnob`. A list of lines on the track would have to name each knob
+by the path to its module, and every grouping, copy and new id would have to put it right. With the module, all of that works by itself.
+
+**Consequences.**
+- `update()` keeps the own value of a driven knob up to date without calling `onParam`. Otherwise every edit of the song would make the knob jump.
+- After a stop a knob keeps to its line for as long as things ring (`RING`), as volume lanes do. A change of the song gives it back at once, so that turning it is heard.
+- `sanitize` drops lines unless it is asked to keep them, so an instrument loaded from anywhere has none. Loading another instrument on a track loses its lines, and the message says so.
+- The line of a knob on a sub-patch is with the module inside whose knob it is (`lineOf`, `withLine`).
+- Knobs move in steps of 25 ms, smoothed by the module's own glide. The measurements are in docs/automation-plan.md.
+- Lines are read on the straight grid, so a jump under a swung note comes with the note.
+
+## 37. The hand wins over a line, and a moving knob is not React's
+
+**Decision.** A knob turned while the song plays leaves its line (`Automation.take`) until the song stops or the user presses *Back to the line*. What it was turned to is its own value,
+an ordinary undo step. Panels show a moving knob by writing to the page in a frame loop (`Follow` in `ui/controls.tsx`), not through state. Points have no ids: the picked ones are known by their places in the line.
+
+**Why.** A knob that fights the hand cannot be tried out. Drawing the rack from state at every frame would cost more than the sound. Points are plain pairs in the saved song, and an edit
+rebuilds them, so neither an id nor the object itself would last.
+
+**Consequences.**
+- `take` comes before the change of the song. The knob waits where the line left it until the new value arrives, and turning goes on from the value heard, so nothing jumps.
+- A stopped song shows and gives every knob its own value, though the sound keeps to the line while it rings.
+- `movePoints` works from the line as it was when the drag began, and says where the moved points ended up, as they may pass others.
+- A double click is told by the last click, not by the browser: its first click may have added the very point the second one is on.
+- The line of a knob in a sub-patch is one row, under the path of names, however many panels show the knob.
+- Rows with lines make tracks of different heights, so a dragged track lands by `landingPlace`, which leaves its own height out.

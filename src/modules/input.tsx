@@ -138,9 +138,9 @@ const input: ModuleSpec = {
   def: {
     type: 'input', name: 'INPUT', full: 'Audio input', hp: 8, color: moduleColor('input'),
     params: [
-      toggle('on', 'On'),
+      toggle('on', 'On', 0, { noauto: true }),
       param('gain', 'Gain', 0, 4, 1, { fmt: v => '×' + v.toFixed(2) }),
-      toggle('clean', 'Raw input', 1),
+      toggle('clean', 'Raw input', 1, { noauto: true }),
     ],
     inputs: [],
     outputs: [port('l', 'L', 'audio'), port('r', 'R', 'audio')],

@@ -1,6 +1,6 @@
 // Built-in instruments, Effects & textures: effects and textures: sound processed, smeared and turned into atmospheres.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0 } from './parts';
+import { cells, KEYS, OUT, SCOPE, MIX0 } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Effects & textures. */
@@ -57,6 +57,17 @@ export const EFFECTS: Preset[] = [
         ['lfo', 'lfo', { rate: 0.2, amp: 1 }], ['svf', 'svf', { cutoff: 2000, res: 0.35, cv: 0.5 }], OUT, SCOPE],
       `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vca.in keys.gate>env.gate env.env>vca.cv
        vca.out>svf.in lfo.tri>svf.cut svf.lp>out.l svf.hp>out.r svf.lp>scope.ch1 svf.hp>scope.ch2`),
+  },
+  {
+    name: 'Radio drums', category: 'Effects & textures',
+    desc: 'A drum beat as an old pocket radio plays it: EQ cuts away the lows and the highs and pushes the middle forward.\n\n' +
+      'TRIGS plays KIT, and both sides of the kit go through EQ. The curve on its panel shows what is left of the sound.\n\n' +
+      '**Play:** press **Run** on TRIGS.\n\n' +
+      '**Try:**\n- Right-click the name of EQ and choose Bypass to hear the whole kit.\n- Turn **Low cut** slowly down to bring the bass drum back, as dance music does before the beat drops.\n- Turn **Freq 1** to move the peak.',
+    patch: build(
+      [['trigs', 'trigs', { bpm: 104, ...cells([[0, 7, 10], [4, 12], [0, 2, 4, 6, 8, 10, 12, 14], []]) }], ['kit', 'kit'],
+        ['eq', 'eq', { cut: 420, f1: 1400, g1: 9, q1: 1.2, lg: -6, hf: 3500, hg: -18, level: 8 }], OUT, SCOPE],
+      `trigs.o1>kit.kick trigs.o2>kit.snare trigs.o3>kit.closed kit.l>eq.l kit.r>eq.r eq.outl>out.l eq.outr>out.r kit.l>scope.ch1 eq.outl>scope.ch2`),
   },
   {
     name: 'Robot voice', category: 'Effects & textures',

@@ -4,7 +4,7 @@ import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } fr
 import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
 import { notesStarting, songNoteTargets } from '../core/songPlayback';
 import type { Passage } from '../core/passage';
-import { beatAt, nextSpans, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
+import { beatAt, nextSpans, playTimeOf, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
 import type { Patch } from '../core/types';
 import type { NoteReceiver } from './noteReceiver';
 import type { SongClock } from './songClock';
@@ -14,8 +14,9 @@ const LOOKAHEAD = 0.12;
 /** How long after pressing Play the first beat sounds, in seconds, so that it is not late. */
 const LEAD = 0.05;
 
-/** How long after a stop volume and pan go back to rest, in seconds, and how gently: what still rings after a fade must not come back. */
-const RING = 2.5, SETTLE = 0.3;
+/** How long after a stop volume, pan and automated knobs go back to rest, in seconds, and how gently (SETTLE): what still rings after a fade must not come back. */
+export const RING = 2.5;
+const SETTLE = 0.3;
 
 /** What of a track's channel strip the lanes of its clips move. */
 export interface TrackStrip {
@@ -122,7 +123,7 @@ export class Transport implements SongClock {
     this.moduleIds = patch.modules.map(m => m.id);
     this.range = activeLoop(s);
     this.end = lastBarEnd(s);
-    this.map = { bpm: s.bpm, tempos: s.tempos };
+    this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
     this.bar = s.beatsPerBar;
     if (this.on && this.cursor.time >= 0) this.refreshLanes();
     this.tell();
@@ -275,18 +276,18 @@ export class Transport implements SongClock {
     if (s.jump) this.endNotes(() => true, () => s.time);
     for (const p of this.parts) for (const kind of p.lanes) {
       if (s.jump) this.move(p, kind, laneAt(p.clips, kind, s.from), s.time);
-      for (const e of laneEvents(p.clips, kind, s.from, s.to)) this.move(p, kind, e.value, timeOf(s, e.beat));
+      for (const e of laneEvents(p.clips, kind, s.from, s.to)) this.move(p, kind, e.value, playTimeOf(s, e.beat));
     }
     for (const p of this.parts) {
       if (!p.targets.length || !this.hears(p.id)) continue;
       for (const n of notesStarting(p.clips, s.from, s.to)) {
         // Notes end before others start, also when the same pitch is played again before its end
-        this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => timeOf(s, Math.min(x.end, n.start)));
-        for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, timeOf(s, n.start), 'track');
+        this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => playTimeOf(s, Math.min(x.end, n.start)));
+        for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, playTimeOf(s, n.start), 'track');
         this.sounding.push({ track: p.id, targets: p.targets, pitch: n.pitch, end: n.end });
       }
     }
-    this.endNotes(x => x.end <= s.to, x => timeOf(s, Math.max(x.end, s.from)));
+    this.endNotes(x => x.end <= s.to, x => playTimeOf(s, Math.max(x.end, s.from)));
   }
 
   /** Moves a lane of a track: bend and modulation go to its modules, volume and pan to its channel strip. */

@@ -110,7 +110,7 @@ const midicv: ModuleSpec = {
   def: {
     type: 'midicv', name: 'MIDI-CV', full: 'MIDI to CV', hp: 15, color: moduleColor('midicv'),
     params: [
-      toggle('poly', 'Poly'),
+      toggle('poly', 'Poly', 0, { noauto: true }),
       param('ch', 'Channel', 0, 16, 0, { step: 1, fmt: v => (v < 0.5 ? 'all' : String(Math.round(v))) }),
       param('range', 'Bend', 0, 12, 2, { step: 1, fmt: v => `±${Math.round(v)} st` }),
       vibratoParam(0),

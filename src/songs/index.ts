@@ -73,9 +73,10 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'Written for Noise Kitchen.'),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
-    '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: pad and bells without the kick\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +
+    '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: pad and bells without the kick, and the filter of Pad opens slowly\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +
     'The kick, bass, chords, pad and bells are written notes. Tops and Acid are sequencers that follow the song, and are heard only while their track holds a note.\n\n' +
-    '**Try:**\n- make the first clip on Acid start sooner\n- loop the drop on the strip above the bar numbers, and press **M** on tracks to hear what each adds\n- click cells on TRIGS in Tops to change the beat'),
+    'The **Cutoff** of VCF on Acid and Pad follows a line along the song: press **▸ 1** on those tracks to see it.\n\n' +
+    '**Try:**\n- drag the points of the line on Acid\n- make the first clip on Acid start sooner\n- loop the drop on the strip above the bar numbers, and press **M** on tracks to hear what each adds\n- click cells on TRIGS in Tops to change the beat'),
   exampleSong('Rubber ball', 'Electronic', rubberBall,
     'A cheerful instrumental that hops along on short notes.\n\n' +
     'A plucked synth has the tune, and a xylophone answers in its gaps. The part from bar 21 has long notes for once. From bar 41 everything is a whole tone higher, an old trick to make the end feel brighter.\n\n' +

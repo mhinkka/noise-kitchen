@@ -3,6 +3,7 @@
 import { CABLE_COLORS } from './cableColors';
 import { GM_DRUMS, gmName, type GmProgram } from './generalMidi';
 import { LANE_KINDS, LANES, MAX_BEND, valueAt, withLane, type LaneKind, type LanePoint, type Lanes } from './lanes';
+import { aboutMidi } from './midiAbout';
 import type { MidiEvent, MidiFile } from './midiFile';
 import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
 import { clamp } from './params';
@@ -16,8 +17,8 @@ export const MAX_MIDI_NOTES = 50_000;
 /** What one program plays on one channel of one track: what becomes a track of the song. Its notes and lanes are in beats from the start of the song. */
 export interface MidiPart { name: string; gm: GmProgram; notes: Note[]; vol: number; pan: number; lanes?: Lanes }
 
-/** What a file comes to: its parts in order, its tempo with the changes of it, its bar, and what of it a song cannot hold, in words for the user. */
-export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; parts: MidiPart[]; remarks: string[] }
+/** What a file comes to: its parts in order, its tempo with the changes of it, its bar, what of it a song cannot hold, in words for the user, and what it says about itself, as Markdown. */
+export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; parts: MidiPart[]; remarks: string[]; about?: string }
 
 const { modulation: MODULATION, data: DATA, volume: VOLUME, pan: PAN, expression: EXPRESSION, dataFine: DATA_FINE, sustain: SUSTAIN, otherFine: OTHER_FINE, other: OTHER, settingFine: SETTING_FINE, setting: SETTING } = MIDI;
 /** How far a channel's wheel bends to begin with, in semitones. */
@@ -146,7 +147,8 @@ export function midiSong(file: MidiFile): MidiSong | { error: string } {
     const own = file.tracks[d.track].name, alone = drawn.filter(x => x.track === d.track).length === 1;
     return { name: ((alone && own) || (d.gm === 'drums' ? GM_DRUMS : gmName(d.gm))).slice(0, MAX_NAME), gm: d.gm, notes: d.notes, ...movement(d, channelOf(d.channel).moves) };
   });
-  return { ...tempoMap(tempos), beatsPerBar, parts, remarks };
+  const about = aboutMidi(file, parts.map(p => p.name));
+  return { ...tempoMap(tempos), beatsPerBar, parts, remarks, ...(about ? { about } : {}) };
 }
 
 /** A lane without the moves too small to hear, and with no more points than are worth keeping. It always comes back to rest exactly. */
@@ -261,9 +263,9 @@ function tracksOf(played: readonly PlayedPart[], beatsPerBar: number, palette: r
   }));
 }
 
-/** A new song of some of a file's parts, at least one. palette: the colours tracks take in turn. */
+/** A new song of some of a file's parts, at least one, described by what the file says of itself. palette: the colours tracks take in turn. */
 export const songOfParts = (m: MidiSong, name: string, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
-  ({ name, bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), beatsPerBar: m.beatsPerBar, tracks: tracksOf(played, m.beatsPerBar, palette, 0) });
+  ({ name, ...(m.about ? { desc: m.about } : {}), bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), beatsPerBar: m.beatsPerBar, tracks: tracksOf(played, m.beatsPerBar, palette, 0) });
 
 /** A song with some of a file's parts as further tracks. It keeps its own tempo and bars. */
 export const addParts = (s: Song, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>

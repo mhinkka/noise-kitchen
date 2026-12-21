@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
+import { hasLines } from './core/automation';
 import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/patch';
 import { instrumentName, withInfo, type ExampleInfo, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, setKnob, storeScene } from './core/scenes';
@@ -80,6 +81,8 @@ import { chooseKnob } from './core/controllerKnobs';
 import { MasterVolume } from './ui/masterVolume';
 import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
+import { useLines } from './ui/useLines';
+import { BackToLine } from './ui/backToLine';
 import { placedClips } from './core/timeline';
 import type { TrackActions } from './ui/tracks/trackHeader';
 import { Cables, cableTitle, type Drag } from './ui/cables';
@@ -404,10 +407,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
    * as a name of its own was about the old one.
    */
   const load = useCallback((p: Patch, n: string, info?: ExampleInfo) => {
-    const { id } = trackRef.current;
+    const { id, instrument } = trackRef.current;
     changeSong(s => renameTrack(updateInstrument(s, id, () => asChosen(freshIds(p), n, info)), id, ''));
     view.go(SubPath.ROOT);
-    flash(`Loaded “${n}”.`);
+    flash(`Loaded “${n}”.${hasLines(instrument) ? ' The lines that moved the knobs of the last instrument went with it. Undo brings them back.' : ''}`);
   }, [changeSong, trackRef, flash, view]);
 
   /**
@@ -428,7 +431,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     changeSong(() => opened);
     return opened;
   }, [engine, changeSong]);
-  const midi = useMidiImport(flash, closeDialog);
+  const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
   const songActions: SongActions = {
     onManage: () => setDialog('song'),
     onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }), getSettings().trackPalette)); flash('Started a new song. Undo brings back the one you had.'); },
@@ -508,12 +511,16 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flash(`MIDI CC ${map.cc} (channel ${map.ch}) now plays ${m ? defOf(m).name : ''} ${pd?.label ?? l.p}.`);
   }, [changeRoot, flash, rootRef]);
 
+  const lines = useLines({ engine, rootRef, trackRef, hereRef, beatsPerBar: song.beatsPerBar, change, flash });
+  const { automate, removeLine, turning } = lines;
+
   /** A knob moved by its MIDI controller, wherever it is: one undo step per gesture, a second apart. */
   const midiMove = useCallback((at: SubPath, m: string, p: string, v: number) => {
     if (performance.now() - midiMoved.current > 1000) begin();
     midiMoved.current = performance.now();
+    turning(at, m, p);
     setRoot(r => at.update(r, q => setKnob(q, m, p, v)));
-  }, [begin, setRoot]);
+  }, [begin, setRoot, turning]);
 
   /** Removes one cable (undoable), with a buzz and a note on touch screens. */
   const removeCable = useCallback((id: string) => {
@@ -675,7 +682,12 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const actions: Actions = useMemo(() => ({
     engine,
     begin,
-    setParam: (mid, k, v) => setPatch(p => setKnob(p, mid, k, v)), // a SCENES module's own knobs also move the knobs it stores
+    setParam: (mid, k, v) => {
+      turning(hereRef.current, mid, k);
+      setPatch(p => setKnob(p, mid, k, v)); // a SCENES module's own knobs also move the knobs it stores
+    },
+    automate,
+    removeLine,
     storeScene: (mid, slot) => change(p => storeScene(p, mid, slot)),
     recallScene: (mid, slot) => change(p => recallScene(p, mid, slot)),
     clearScene: (mid, slot) => change(p => clearScene(p, mid, slot)),
@@ -780,7 +792,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged]);
+  }), [engine, begin, change, changeRoot, discard, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, turning, automate, removeLine]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -1103,6 +1115,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           <ViewSwitch view={settings.view} />
           <TransportBar engine={engine} song={song} edits={history} recording={recording} />
           <MasterVolume engine={engine} song={song} edits={history} />
+          <BackToLine engine={engine} />
           <span className="tspacer" />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
           <button className={'power pause' + (audioOn ? ' on' : '')}
@@ -1121,7 +1134,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} flash={flash} />}
+          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
@@ -1192,7 +1205,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onAdd={(add, n) => { changeSong(add); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
-      {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onClose={closeWelcome} />}
+      {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => songActions.onMidi()} onClose={closeWelcome} />}
       <DeviceOffer covered={welcomeOpen} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
       <Tooltip volts={jackVolts} taps={JACK_TAPS} />
       {msg && <div className="toast" role="status">{msg}</div>}

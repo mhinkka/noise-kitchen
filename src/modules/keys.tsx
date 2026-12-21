@@ -163,7 +163,7 @@ const keys: ModuleSpec = {
     params: [
       param('oct', 'Octave', -3, 3, 0, { step: 1, fmt: v => (v > 0 ? '+' : '') + v }),
       param('glide', 'Glide', 0, 0.5, 0, { fmt: v => (v < 0.002 ? 'off' : sec(v)) }),
-      toggle('poly', 'Poly'),
+      toggle('poly', 'Poly', 0, { noauto: true }),
       voicesParam,
       vibratoParam(50),
     ],

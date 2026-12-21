@@ -27,7 +27,7 @@
 .guide ol b{display:block;font-weight:600}
 .guide ol span{display:block;color:#b7b7be;font-size:14px;line-height:1.4}
 .tips{margin:0;padding-left:18px;color:#b7b7be;font-size:14px;display:grid;gap:4px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(560px,92vw);padding:10px 16px;border-radius:8px;background:#2a1d08;border:1px solid #f2b134;color:#ffe2a6;z-index:50;box-shadow:0 6px 24px #000a}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(560px,92vw);padding:10px 16px;border-radius:8px;background:#2a1d08;border:1px solid #f2b134;color:#ffe2a6;z-index:75;box-shadow:0 6px 24px #000a}
 
 @media(max-width:1000px){
   .main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}

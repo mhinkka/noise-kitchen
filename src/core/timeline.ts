@@ -16,10 +16,11 @@ export function zoomStep(zoom: number, dir: 1 | -1): number {
 }
 
 /** What clips snap to. */
-export type Snap = 'bar' | 'beat' | 'half' | 'quarter' | 'off';
+export type Snap = 'bar' | 'beat' | 'half' | 'third' | 'quarter' | 'sixth' | 'eighth' | 'off';
 /** The grids to choose from. */
 export const SNAPS: { id: Snap; label: string }[] = [
-  { id: 'bar', label: 'Bar' }, { id: 'beat', label: 'Beat' }, { id: 'half', label: '1/2 beat' }, { id: 'quarter', label: '1/4 beat' }, { id: 'off', label: 'Off' },
+  { id: 'bar', label: 'Bar' }, { id: 'beat', label: 'Beat' }, { id: 'half', label: '1/2 beat' }, { id: 'third', label: '1/3 beat (triplet)' },
+  { id: 'quarter', label: '1/4 beat' }, { id: 'sixth', label: '1/6 beat (triplet)' }, { id: 'eighth', label: '1/8 beat' }, { id: 'off', label: 'Off' },
 ];
 
 /** The part of a beat that fits evenly into a bar: a whole one, or less in bars such as 7/8, whose lines would drift apart from the beats. */
@@ -28,7 +29,7 @@ export const beatLine = (beatsPerBar: number) => [1, 0.5].find(b => beatsPerBar 
 /** The size of a grid in beats; 0 for none. */
 export function gridOf(snap: Snap, beatsPerBar: number): number {
   const beat = beatLine(beatsPerBar);
-  return { bar: beatsPerBar, beat, half: Math.min(beat, 0.5), quarter: 0.25, off: 0 }[snap];
+  return { bar: beatsPerBar, beat, half: Math.min(beat, 0.5), third: 1 / 3, quarter: 0.25, sixth: 1 / 6, eighth: 0.125, off: 0 }[snap];
 }
 
 /** The line of the grid nearest to a beat, or the beat itself without a grid. Never before the start of the song. */
@@ -50,6 +51,15 @@ export function barStep(barWidth: number, room = 36): number {
   let step = 1;
   while (step * barWidth < room) step *= 2;
   return step;
+}
+
+/**
+ * Where in a list a dragged row lands, for a pointer at y: before the first of the others whose middle is below it. The others are taken to
+ * be closed up, as if the dragged one, at place `held`, had left the list; so it does not matter how tall it is, nor where it is shown meanwhile.
+ */
+export function landingPlace(rows: readonly { top: number; bottom: number }[], held: number, y: number): number {
+  const gap = rows[held].bottom - rows[held].top;
+  return rows.filter((r, i) => i !== held && (r.top + r.bottom) / 2 - (i > held ? gap : 0) < y).length;
 }
 
 /** A clip and the track it is on. */

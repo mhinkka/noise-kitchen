@@ -46,8 +46,13 @@ function Start<T>({ title, name, color, desc, tip, choices, button, onStart }: {
   );
 }
 
-/** onSong opens a song and plays it; onInstrument opens an instrument in a new song; onMidi opens a song to play from a MIDI keyboard. All leave closing to this dialog. */
-export function WelcomeDialog({ onSong, onInstrument, onMidi, onClose }: { onSong(s: Song): void; onInstrument(p: Preset): void; onMidi(): void; onClose(): void }) {
+/**
+ * onSong opens a song and plays it; onInstrument opens an instrument in a new song; onMidi opens a song to play from a MIDI keyboard. These leave closing to this
+ * dialog. onMidiFile asks for a MIDI file; the dialog stays until one has been read, so that nothing is lost by changing one's mind.
+ */
+export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClose }: {
+  onSong(s: Song): void; onInstrument(p: Preset): void; onMidi(): void; onMidiFile(): void; onClose(): void;
+}) {
   const [song, setSong] = useState(() => EXAMPLE_SONGS.find(s => s.name === FIRST_SONG)!.make());
   const [inst, setInst] = useState(() => PRESETS.find(p => p.name === FIRST_INSTRUMENT)!);
   const tune = songName(song);
@@ -80,6 +85,10 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onClose }: { onSon
               choices={instrumentsToChoose(instrumentChoices((_, name) => setInst(PRESETS.find(p => p.name === name)!), inst.name))}
               button="Open instrument" onStart={() => { onInstrument(inst); onClose(); }} />
           </div>
+          <section className="welcome-start welcome-midi welcome-file">
+            <div><h4>Have a MIDI file?</h4><p className="welcome-desc">Open it as a song, with an instrument for each of its parts. You see the parts first and can choose others.</p></div>
+            <button onClick={() => onMidiFile()}>Open MIDI file…</button>
+          </section>
           <h4>First steps</h4>
           <ul className="welcome-steps">
             <li><b>Play notes</b> with the keys A to ' on your computer keyboard, or on the KEYS module. W E T Y U O P are the sharps, and Z and X change the octave.</li>

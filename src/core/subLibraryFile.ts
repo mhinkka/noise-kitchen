@@ -1,6 +1,7 @@
 // Sub-patch library files: a named set of sub-patches in one .json file, to share sub-patches with
 // other people or move them to another browser. Installing one adds its sub-patches to the Add module
 // menu under the library's name. Samples loaded into SAMPLERs inside are embedded, as in instrument files.
+import { moduleWithoutLines } from './automation';
 import { sanitize } from './patch';
 import { sampleIds } from './subpatch';
 import type { ModuleState, Patch } from './types';
@@ -39,7 +40,7 @@ export function writeLibraryFile(lib: SubLibrary): string {
   return JSON.stringify({
     format: LIBRARY_FORMAT, version: LIBRARY_VERSION,
     name: lib.name, description: lib.description,
-    subs: lib.subs.map(s => ({ name: s.name, module: { ...s.module, bypass: undefined, midi: undefined, ctl: undefined } })),
+    subs: lib.subs.map(s => ({ name: s.name, module: { ...moduleWithoutLines(s.module), bypass: undefined, midi: undefined, ctl: undefined } })),
     ...(lib.samples ? { samples: lib.samples } : {}),
   }, null, 1);
 }

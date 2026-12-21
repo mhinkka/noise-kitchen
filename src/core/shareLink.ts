@@ -2,6 +2,7 @@
 // A patch is written without knob values that equal their defaults, compressed, and base64url-encoded:
 // a typical instrument makes a link of one or two thousand characters. Nothing is sent to a server,
 // as browsers keep the part after "#" to themselves.
+import { withoutLines } from './automation';
 import { compactPatch } from './compactPatch';
 import { sanitize } from './patch';
 import type { Song } from './song';
@@ -52,7 +53,7 @@ const holds = (hash: string, prefix: string) => hash.startsWith(prefix + 'z') ||
 const thisPage = () => location.href.split('#')[0];
 
 /** The address that opens this patch, under the given name: this page's address with the patch after "#". */
-export const shareUrl = (patch: Patch, name: string, base = thisPage()) => pack({ n: name, p: compactPatch(patch) }, PREFIX, base);
+export const shareUrl = (patch: Patch, name: string, base = thisPage()) => pack({ n: name, p: compactPatch(withoutLines(patch)) }, PREFIX, base);
 
 /** The address that opens this song. */
 export const songUrl = (song: Song, base = thisPage()) => pack(compactSong(song), SONG_PREFIX, base);

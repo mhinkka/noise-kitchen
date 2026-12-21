@@ -71,6 +71,7 @@ export class TrackBus implements AudioHost, TrackStrip {
   get song() { return this.engine.song; }
   resume() { this.engine.resume(); }
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number) { this.engine.emitGate(moduleId, port, on, t, voice); }
+  sourceVolts(moduleId: string, port: string, voice: number, t: number) { return this.engine.sourceVolts(moduleId, port, voice, t); }
   notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.engine.notePlayed(moduleId, pitch, vel, t); }
   stirred(moduleId: string) { this.engine.stirred(moduleId); }
   track(work: Promise<unknown>) { this.engine.track(work); }

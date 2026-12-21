@@ -1,6 +1,7 @@
 // Creating, copying and validating patches.
 import { getDef, isKnownType } from '../modules';
 import { placeholderFor, restorable } from './placeholder';
+import { moduleWithoutLines, sanitizeLines } from './automation';
 import { sanitizeCtl } from './controllerKnobs';
 import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
@@ -82,23 +83,25 @@ function sanitizeMidi(x: unknown, params: Record<string, number>): ModuleState['
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-/** Repairs a patch loaded from storage or a file so it only references known modules and ports. Returns null if it is not a patch. */
-export function sanitize(x: unknown): Patch | null {
+/** Repairs a patch loaded from storage or a file so it only references known modules and ports. Returns null if it is not a patch.
+ * keepLines: also the lines its knobs follow, for an instrument in a song; outside one they mean nothing. */
+export function sanitize(x: unknown, keepLines = false): Patch | null {
   const p = x as Patch;
   if (!p || !Array.isArray(p.modules) || !Array.isArray(p.cables)) return null;
+  const inner = (y: unknown) => sanitize(y, keepLines);
   type Raw = Record<string, unknown> & { id: string; type: string };
   const modules = (p.modules as unknown[])
     .filter((m): m is Raw => !!m && typeof (m as Raw).id === 'string' && typeof (m as Raw).type === 'string')
     // A placeholder whose type is known again turns back into its module; a module of an unknown type becomes a placeholder
     .map(m => (restorable(m, isKnownType) as Raw | null) ?? m)
     .map(m => (isKnownType(m.type) && m.type !== 'missing' ? (m as unknown as ModuleState) : placeholderFor(m, p.cables)))
-    .filter(m => m.type !== 'sub' || sanitizeSub(m.sub, sanitize))
+    .filter(m => m.type !== 'sub' || sanitizeSub(m.sub, inner))
     .map(m => {
-      if (m.type === 'missing') return m; // built just above, from the saved data
+      if (m.type === 'missing') return keepLines ? m : moduleWithoutLines(m); // built just above, from the saved data
       const ms = makeModule(m.type, m.id, Object.fromEntries(Object.entries(m.params || {}).filter(([, v]) => typeof v === 'number')));
       if (m.type === 'sub') {
         // A sub-patch keeps only what checks out inside it, and only its own knobs' values
-        ms.sub = sanitizeSub(m.sub, sanitize);
+        ms.sub = sanitizeSub(m.sub, inner);
         const knobs = new Set(ms.sub?.knobs.map(k => k.id));
         ms.params = Object.fromEntries(Object.entries(ms.params).filter(([k]) => knobs.has(k)));
         // Knobs left at their default (as in a share link) get it back
@@ -113,6 +116,9 @@ export function sanitize(x: unknown): Patch | null {
       if (midi) ms.midi = midi;
       const ctl = sanitizeCtl(m.ctl, ms.params);
       if (ctl) ms.ctl = ctl;
+      // A sub-patch keeps the lines of its knobs with the modules inside
+      const auto = keepLines && m.type !== 'sub' && sanitizeLines(m.auto, defOf(ms).params);
+      if (auto) ms.auto = auto;
       return ms;
     });
   const byId = new Map(modules.map(m => [m.id, m]));
@@ -143,5 +149,5 @@ function typesChanged(p: Patch): boolean {
  * nothing changes.
  */
 export function recheckTypes(p: Patch): Patch {
-  return typesChanged(p) ? sanitize(JSON.parse(JSON.stringify(p))) ?? p : p;
+  return typesChanged(p) ? sanitize(JSON.parse(JSON.stringify(p)), true) ?? p : p;
 }

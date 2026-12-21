@@ -4,8 +4,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
-import { loopSong, moveTrack, trackName, type Song } from '../../core/song';
-import { beatLine, gridOf, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { barLengths, meterName } from '../../core/meter';
+import { trackLines, knobKey, type TrackLine } from '../../core/trackLines';
+import { loopSong, moveTrack, trackName, type Song, type Track } from '../../core/song';
+import { flatten } from '../../core/subpatch';
+import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
@@ -14,12 +17,15 @@ import { setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
 import { SongMenu, type SongActions } from '../songMenu';
+import type { OpenLines } from '../useLines';
 import { Lane, type LaneHandlers } from './lane';
+import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
 import { AtPlayhead, Ruler } from './ruler';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useDraft, type SongEdits } from './songEdits';
+import { SwingSelect } from './swingSelect';
 import { TrackHeader, type TrackActions } from './trackHeader';
 import { trackClipboard } from './trackClipboard';
 import { trackKey } from './trackKeys';
@@ -34,11 +40,16 @@ const HEAD = 414, NARROW = 680;
 /** What there is to paste, if anything. */
 const copiedKind = () => trackClipboard.read()?.kind;
 
+/** The own value of the knob that a line moves. */
+const ownValue = (t: Track, l: TrackLine) => flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param] ?? l.pd.def;
+
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, flash }: {
+export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   onAdd: LoadInstrument;
+  /** Which tracks show the lines of their knobs. */
+  lines: OpenLines;
   /** Says something for a moment. */
   flash(text: string): void;
 }) {
@@ -109,7 +120,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       scroller: scrollerRef.current, upDown: true,
       move: p => {
         setLifted({ id, at: { x: p.clientX, y: p.clientY, ...grab } });
-        const to = rows().filter(r => r.dataset.track !== id).filter(r => { const b = r.getBoundingClientRect(); return (b.top + b.bottom) / 2 < p.clientY; }).length;
+        const slots = rows(), to = landingPlace(slots.map(r => r.getBoundingClientRect()), slots.findIndex(r => r.dataset.track === id), p.clientY);
         draft.preview(song.tracks[to].id === id ? null : s => moveTrack(s, id, to));
       },
       drop: () => { setLifted(null); draft.commit(); },
@@ -163,6 +174,12 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
         <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
           title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>
+        <label className="tl-snap" title="The length of a bar of the song. The notes stay where they are; the bar lines move.">Bar
+          <select value={song.beatsPerBar} onChange={e => { const beatsPerBar = Number(e.target.value); edits.change(s => ({ ...s, beatsPerBar })); }}>
+            {barLengths(song.beatsPerBar).map(b => <option key={b} value={b}>{meterName(b)}</option>)}
+          </select>
+        </label>
+        <SwingSelect song={song} edits={edits} />
         <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
           <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -186,13 +203,20 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">
-            {shown.tracks.map((t, i) => (
-              <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}>
-                <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+            {shown.tracks.map((t, i) => {
+              const own = trackLines(t.instrument), isOpen = lines.tracks.has(t.id);
+              return (
+              <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
+                lines={isOpen && own.map(l => (
+                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(t, l)} song={song} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+                    look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
+                ))}>
+                <TrackHeader track={t} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} selected={clips.selected} open={open} on={lane}
                   hint={clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
               </TrackRow>
-            ))}
+              );
+            })}
           </ul>
           <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />
         </div>

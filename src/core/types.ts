@@ -3,6 +3,7 @@
 import type { ComponentType } from 'react';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
 import type { GmProgram } from './generalMidi';
+import type { LanePoint } from './lanes';
 import type { MissingModule } from './placeholder';
 import type { Scene } from './sceneData';
 import type { SubPatch } from './subpatch';
@@ -12,7 +13,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 
 /** Every module type built into the app. Each one has a file in src/modules. */
 export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
-  | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
+  | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'eq' | 'arp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
   | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'newrow' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
 export type CustomType = `lib:${string}`;
@@ -22,10 +23,11 @@ export type ModType = BuiltinType | CustomType;
 /** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct. */
 export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
 
-/** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel; norand: Randomize leaves it alone. */
+/** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel; norand: Randomize leaves it alone;
+ * noauto: it cannot follow a line along the song (see core/automation.ts), as it builds the module again, starts and stops it, or follows the song itself. */
 export interface ParamDef {
   id: string; label: string; min: number; max: number; def: number;
-  exp?: boolean; step?: number; fmt?: (v: number) => string; norand?: boolean;
+  exp?: boolean; step?: number; fmt?: (v: number) => string; norand?: boolean; noauto?: boolean;
 }
 
 /**
@@ -84,6 +86,8 @@ export interface ModuleState {
   midi?: Record<string, MidiMap>;
   /** Knobs the user gave to a knob of a controller the app knows: parameter id → its number, from 1 (see core/controllerKnobs.ts). */
   ctl?: Record<string, number>;
+  /** Lines that knobs follow while the song plays: parameter id → points in beats of the song (see core/automation.ts). Only instruments in a song have them. */
+  auto?: Record<string, readonly LanePoint[]>;
   /** Taken out of the sound: an effect passes its input straight through, anything else is silent (see core/bypass.ts). */
   bypass?: boolean;
   /** For a sub-patch (type 'sub'): the modules inside it and the knobs and jacks it shows (see core/subpatch.ts). */

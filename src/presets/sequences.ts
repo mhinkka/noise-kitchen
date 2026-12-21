@@ -1,10 +1,24 @@
 // Built-in instruments, Sequences & arpeggios: sequences and arpeggios.
 import { build } from '../presetKit';
-import { OUT, SCOPE, MIX0 } from './parts';
+import { KEYS, OUT, SCOPE, MIX0 } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Sequences & arpeggios. */
 export const SEQUENCES: Preset[] = [
+  {
+    name: 'Held-chord arpeggio', category: 'Sequences & arpeggios',
+    desc: 'Hold a chord and ARP plays its notes one by one, up and down over two octaves, on a bright plucked synth with echoes.\n\n' +
+      'The thick cables from KEYS carry every note of the chord to ARP, which sends one note at a time to two detuned VCOs. An ADSR opens the VCF and the VCA for each of them, and DDL-2 sends echoes from side to side.\n\n' +
+      '**Play:** hold three or four keys. In a song, write long chords and it plays in time.\n\n' +
+      '**Try:**\n- Switch on **Hold** and let go of the keys.\n- Turn **Mode**, **Rate** and **Octaves** on ARP.\n- Turn **Cutoff** while it plays.',
+    patch: build(
+      [KEYS, ['arp', 'arp', { mode: 2, rate: 3, oct: 2, len: 0.45, bpm: 112 }],
+        ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.09 }], ['mix', 'mix', { ...MIX0, l1: 0.55, l2: 0.5 }],
+        ['env', 'adsr', { a: 0.002, d: 0.22, s: 0.15, r: 0.2 }], ['vcf', 'vcf', { cutoff: 700, res: 0.35, cv: 0.55 }], ['vca', 'vca'],
+        ['echo', 'ddl', { mode: 1, time: 0.65, fb: 0.4, mix: 0.3 }], OUT, SCOPE],
+      `keys.pv>arp.pv keys.pg>arp.pg arp.voct>vco1.voct arp.voct>vco2.voct arp.gate>env.gate vco1.saw>mix.i1 vco2.sqr>mix.i2
+       mix.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>echo.inl echo.outl>out.l echo.outr>out.r arp.voct>scope.ch1 vca.out>scope.ch2`),
+  },
   {
     name: 'FM bell sequence', category: 'Sequences & arpeggios',
     desc: 'SEQ-8 plays MACRO\'s FM model through its built-in low-pass gate: each step strikes a soft bell that rings into the PLATE reverb.\n\n' +

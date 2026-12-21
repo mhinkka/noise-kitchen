@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { bip, clamp, wrap, noteName, param, port, toggle } from '../core/params';
+import { bip, clamp, wrap, noteName, param, port, runParam, tempoParam, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
@@ -264,11 +264,11 @@ const seq3: ModuleSpec = {
   def: {
     type: 'seq3', name: 'SEQ-3x8', full: 'Three-row sequencer', hp: 36, color: moduleColor('seq3'),
     params: [
-      param('bpm', 'Tempo', 30, 300, 120, { step: 1, fmt: v => v + ' bpm' }),
+      tempoParam(30, 300, 120),
       param('tcv', 'Tempo CV', -1, 1, 1, { fmt: bip }),
       param('steps', 'Steps', 1, 8, 8, { step: 1, fmt: v => String(v) }),
       param('range', 'Range', 0, RANGES.length - 1, 4, { step: 1, fmt: v => RANGE_NAMES[Math.round(v)] }),
-      toggle('run', 'Run'),
+      runParam(),
       toggle('thru', 'Clock thru'),
       toggle('snap', 'Snap', 1),
       ...STEP_IDS.map(i => param('a' + i, `CV 1 step ${i + 1}`, 0, 1, DEFAULT_A[i])),

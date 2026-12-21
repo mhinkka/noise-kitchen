@@ -4,10 +4,13 @@ import { voiceCount } from '../core/voiceCount';
 import { Expression } from './expression';
 import { LiveNotes } from './liveNotes';
 import type { NoteReceiver, NoteSource } from './noteReceiver';
+import { PlannedVolts } from './plannedVolts';
 import { VoiceAllocator } from './voices';
 
 /** How long a gate voltage is low before a new note, in seconds, so that an input that reads the voltage sees it rise again. */
 const GATE_GAP = 0.001;
+/** The MIDI note that is 0 V: C4. */
+const ZERO_NOTE = 60;
 
 /**
  * A module that plays notes, with one voice or several. It hands each note to a voice; the subclass sets
@@ -20,6 +23,7 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   private readonly live: LiveNotes;
   /** Pitch bend and modulation. It is behind the jacks Bend and Mod. */
   private readonly expression: Expression;
+  private readonly planned = new PlannedVolts();
   /** When each gate voltage last rose. */
   private readonly rose = new Map<ConstantSourceNode, number>();
 
@@ -32,7 +36,7 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
     this.output('mod', this.expression.modJack);
     this.live = new LiveNotes((n, vel, t) => host.notePlayed(id, n, vel, t));
     this.voices = new VoiceAllocator({
-      play: (voice, note, vel, t) => this.play(voice, note, vel, t),
+      play: (voice, note, vel, t) => { this.planned.set(voice, t, (note - ZERO_NOTE) / 12); this.play(voice, note, vel, t); },
       stop: (voice, t) => this.stop(voice, t),
     }, params.poly >= 0.5 ? jackVoices : 1);
   }
@@ -69,6 +73,12 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
     } else gate.offset.setValueAtTime(0, Math.max(t, this.rose.get(gate) ?? 0)); // never before it rose, or it would stay open
     if (jack) this.host.emitGate(this.id, jack, on, t);
     this.sendPolyGate('pg', voice, on, t);
+  }
+
+  /** The pitch jacks know what they will play: P V/O every voice, V/Oct the first, and V1, V2 and so on their own. Bends are not in it. */
+  plannedVolts(port: string, voice: number, t: number) {
+    const own = /^v(\d)$/.exec(port);
+    return port === 'pv' ? this.planned.at(voice, t) : port === 'voct' ? this.planned.at(0, t) : own ? this.planned.at(+own[1] - 1, t) : undefined;
   }
 
   /** Starts MIDI note n with velocity 0–1, played live now unless told otherwise. Every new note retriggers a gate. */

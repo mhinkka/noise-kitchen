@@ -2,10 +2,24 @@
 import { describe, expect, it } from 'vitest';
 import { addTrack, loopSong, makeClip, putClip, songFromPatch, type Clip } from '../../src/core/song';
 import { notesStarting } from '../../src/core/songPlayback';
-import { clipsBetween, barStep, duplicateClips, gridOf, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
+import { clipsBetween, barStep, duplicateClips, gridOf, landingPlace, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
 import { voicePatch } from '../fixtures';
 
 const note = (pitch: number, start: number) => ({ pitch, start, length: 0.5, vel: 1 });
+
+describe('landingPlace', () => {
+  /** Rows on top of each other, of these heights. */
+  const stack = (heights: number[]) => heights.map((h, i) => { const top = heights.slice(0, i).reduce((a, b) => a + b, 0); return { top, bottom: top + h }; });
+  it('takes a row past others once the pointer is past their middles', () => {
+    const rows = stack([60, 60, 60, 60]);
+    expect([65, 85, 95, 145, 155, 500].map(y => landingPlace(rows, 1, y))).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([35, 25, -100].map(y => landingPlace(rows, 1, y))).toEqual([1, 0, 0]);
+  });
+  it('moves a tall row as easily, and the same wherever it is shown meanwhile', () => {
+    expect([65, 95].map(y => landingPlace(stack([60, 300, 60]), 1, y))).toEqual([1, 2]);
+    expect([85, 95].map(y => landingPlace(stack([60, 60, 300]), 2, y))).toEqual([1, 2]);
+  });
+});
 
 describe('zoom and grid', () => {
   it('steps through the levels and stops at the last', () => {

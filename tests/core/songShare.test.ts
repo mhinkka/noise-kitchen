@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { isShareHash, isSongHash, readShareHash, readSongHash, songUrl } from '../../src/core/shareLink';
 import { addTrack, loopSong, makeClip, masterVol, mixTrack, putClip, sanitizeSong, setMasterVol, type Song, songFromPatch, toggleLoop } from '../../src/core/song';
-import { categorizeSong, cutSong, describeSong, freshSong, partOf, renameSong, songName } from '../../src/core/songShare';
+import { categorizeSong, cutSong, describeSong, freshSong, partOf, renameSong, songName, stemsOf } from '../../src/core/songShare';
 import { notesStarting } from '../../src/core/songPlayback';
 import { makeSub, sampleIds } from '../../src/core/subpatch';
 import { makeModule } from '../../src/core/patch';
@@ -114,6 +114,18 @@ describe('the part of a song to export', () => {
     expect(s.loop).toBeUndefined();
     expect(notes.map(n => [n.pitch, n.start, n.end])).toEqual([[60, 0.25, 1.25], [64, 3, 4], [36, 4, 5], [36, 6, 7]]);
     expect(cutSong(song(), 4).tracks[1].clips).toEqual([]);
+  });
+});
+
+describe('stemsOf', () => {
+  it('gives each track that is heard as a song of its own, whatever is soloed there', () => {
+    const s = song(), [a, b] = s.tracks, sound = { modules: [makeModule('audio', 'out')], cables: [] };
+    const two = { ...s, tracks: [{ ...a, name: 'Lead!', instrument: sound }, { ...b, name: 'Bass', instrument: sound, solo: true, mute: undefined }] };
+    expect(stemsOf(two).map(x => [x.name, x.song.tracks.length, x.song.tracks[0].solo])).toEqual([['02-bass', 1, undefined]]);
+    const both = stemsOf({ ...two, tracks: two.tracks.map(t => ({ ...t, solo: undefined })) });
+    expect(both.map(x => x.name)).toEqual(['01-lead', '02-bass']);
+    expect(both[0].song.bpm).toBe(s.bpm);
+    expect(stemsOf({ ...two, tracks: two.tracks.map(t => ({ ...t, instrument: { modules: [], cables: [] } })) })).toEqual([]);
   });
 });
 

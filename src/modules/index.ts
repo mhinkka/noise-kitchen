@@ -4,6 +4,7 @@
 import { setCustomFamilies } from '../core/moduleGroups';
 import type { BuiltinType, CustomType, ModType, ModuleDef, ModuleSpec } from '../core/types';
 import adsr from './adsr';
+import arp from './arp';
 import atten from './atten';
 import audio from './audio';
 import chorus from './chorus';
@@ -14,6 +15,7 @@ import ddl from './ddl';
 import delay from './delay';
 import div from './div';
 import { hat, kick, snare } from './drums';
+import eq from './eq';
 import euclid from './euclid';
 import fold from './fold';
 import input from './input';
@@ -57,8 +59,8 @@ import sub from './sub';
 
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
-  keys, midicv, trackin, input, scenes, clock, div, euclid, seq, seq3, turing, trigs, vco, macro, sampler, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, chorus, delay, ddl, looper, grain, plate, scope, audio, newrow, sub, missing,
+  keys, midicv, trackin, input, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, plate, scope, audio, newrow, sub, missing,
 };
 
 /** Built-in types that are never added from the Add module panel: sub-patches are made from modules, placeholders appear on loading. */

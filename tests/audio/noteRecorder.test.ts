@@ -43,6 +43,15 @@ describe('NoteRecorder', () => {
     expect(out[0].notes[0].vel).toBe(0.5);
   });
 
+  it('writes what was played with the swing of the song straight, unless it is on a grid of triplets', () => {
+    load(song({ swing: { unit: 0.5, share: 2 / 3 } }));
+    start();
+    press(60, 1.05 + 2 / 3, 2.05);
+    recorder.setGrid(1 / 3);
+    press(62, 2.05 + 1 / 3, 2.05 + 2 / 3);
+    expect(notes()).toEqual(['60@1.50+0.50', '62@2.33+0.33']);
+  });
+
   it('makes up for the delay of the speakers', () => {
     delay = 0.1;
     start();

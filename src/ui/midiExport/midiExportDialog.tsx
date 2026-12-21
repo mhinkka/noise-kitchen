@@ -1,6 +1,7 @@
 // The dialog that saves a song as a MIDI file: which tracks go into it, the General MIDI program that is to play each, and
 // what such a file cannot keep of them. The rules are in core/midiExport.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasLines } from '../../core/automation';
 import type { GmProgram } from '../../core/generalMidi';
 import { goesAlong, midiExportTracks, midiOfSong, type MidiExportTrack } from '../../core/midiExport';
 import { writeMidiFile } from '../../core/midiWrite';
@@ -41,10 +42,12 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
   }, [onClose]);
 
   const unknown = tracks.filter((t, i) => picks[i].on && !t.known && picks[i].gm === t.gm).length;
+  const automated = song.tracks.some((t, i) => picks[i].on && hasLines(t.instrument));
   const sequenced = tracks.filter(t => t.sequenced).map(t => t.name);
   const remarks = [
-    ...(sequenced.length ? [`${listed(sequenced)} ${sequenced.length === 1 ? 'has' : 'have'} sequencers. What they play is made by the modules and is not in the file, only the notes in clips are.`] : []),
+    ...(sequenced.length ? [`${listed(sequenced)} ${sequenced.length === 1 ? 'has' : 'have'} sequencers or arpeggiators. What they play is made by the modules and is not in the file, only the notes in clips are.`] : []),
     ...(unknown ? [`${unknown === 1 ? 'One track has an instrument' : `${unknown} tracks have instruments`} without a MIDI program, marked with ≈, so a piano stands in. Choose another here, or for good in Instrument properties.`] : []),
+    ...(automated ? ['Some knobs follow lines along the song. Those are not in the file, as only the instruments of this app know what they mean.'] : []),
     ...made.remarks,
   ];
   const none = !picks.some(p => p.on);

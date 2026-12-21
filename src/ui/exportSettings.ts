@@ -46,10 +46,12 @@ export interface SongExportSettings {
   bars: number;
   /** How long the file goes on after the last note, in seconds. */
   tail: number;
+  /** A file for each track, rather than one of them all. */
+  stems: boolean;
 }
 
 const SONG_KEY = 'modsynth.songExport.v1';
-const SONG_DEFAULTS: SongExportSettings = { part: 'song', bars: 8, tail: 2 };
+const SONG_DEFAULTS: SongExportSettings = { part: 'song', bars: 8, tail: 2, stems: false };
 const PARTS: readonly unknown[] = ['song', 'loop', 'bars'] satisfies SongPart[];
 
 /** The saved choices, with defaults for anything missing or invalid. */
@@ -61,6 +63,7 @@ export function loadSongExport(): SongExportSettings {
       part: PARTS.includes(raw.part) ? raw.part : SONG_DEFAULTS.part,
       bars: Math.round(within(raw.bars, 1, MAX_BARS, SONG_DEFAULTS.bars)),
       tail: within(raw.tail, 0, MAX_TAIL, SONG_DEFAULTS.tail),
+      stems: raw.stems === true,
     };
   } catch { return { ...SONG_DEFAULTS }; }
 }

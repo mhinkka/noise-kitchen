@@ -22,6 +22,11 @@ export interface AudioHost {
    * polyphonic cable the edge belongs to; left out for a mono gate.
    */
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
+  /**
+   * The voltage that what is patched into an input will have at audio time t, which may lie a little ahead. voice: the channel of a
+   * polyphonic cable. undefined when the module there does not know (see AudioModule.plannedVolts).
+   */
+  sourceVolts(moduleId: string, port: string, voice: number, t: number): number | undefined;
   /** Tells of a note played live on a module, for recording it. vel: 0–1, where 0 is the note's release. */
   notePlayed(moduleId: string, pitch: number, vel: number, t: number): void;
   /** Tells that a module idle until now (see AudioModule.idleAt) is not any more, at once when its gate opens. */
@@ -66,6 +71,9 @@ export abstract class AudioModule {
   private readonly patchedOut = new Set<string>();
   private readonly nodes: AudioNode[] = [];
 
+  /** The own values of the knobs that follow a line now (see drive). */
+  private readonly driven = new Map<string, number>();
+
   /** Creates the module. host is the engine; params are its starting knob values. */
   constructor(protected readonly host: AudioHost, readonly id: string, params: Record<string, number>) {
     this.params = { ...params };
@@ -78,13 +86,30 @@ export abstract class AudioModule {
     for (const [k, v] of Object.entries(this.params)) this.onParam(k, v);
   }
 
-  /** Brings the module in line with its state in the patch, applying only parameters that changed. */
+  /** Brings the module in line with its state in the patch, applying only parameters that changed. A knob that is driven keeps to its line. */
   update(state: ModuleState) {
     for (const [k, v] of Object.entries(state.params)) {
-      if (this.params[k] === v) continue;
-      this.params[k] = v;
-      this.onParam(k, v);
+      if (this.driven.has(k)) this.driven.set(k, v); else this.setParam(k, v);
     }
+  }
+
+  /** Holds a knob at a value over its own, for a line it follows along the song; undefined gives it back. */
+  drive(k: string, v: number | undefined) {
+    const own = this.driven.get(k);
+    if (v === undefined) {
+      if (own === undefined) return;
+      this.driven.delete(k);
+      this.setParam(k, own);
+      return;
+    }
+    if (own === undefined) this.driven.set(k, this.params[k]);
+    this.setParam(k, v);
+  }
+
+  private setParam(k: string, v: number) {
+    if (this.params[k] === v) return;
+    this.params[k] = v;
+    this.onParam(k, v);
   }
 
   /** The node that feeds an input port, or undefined if there is no such port. */
@@ -167,6 +192,9 @@ export abstract class AudioModule {
    * A module that says so must call host.stirred() when a gate changes it.
    */
   idleAt(_now: number) { return false; }
+
+  /** The voltage an output will have at audio time t, from modules that schedule notes ahead; undefined from all others. voice: the channel of a polyphonic output. */
+  plannedVolts(_port: string, _voice: number, _t: number): number | undefined { return undefined; }
 
   /** Stops computing, or goes on, for modules marked rests in their definition (see VoiceRest). What is connected to nothing costs nothing. */
   rest(_on: boolean) { /* a module of browser nodes rests by itself once its outputs are unplugged */ }

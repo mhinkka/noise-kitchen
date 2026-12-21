@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { param, pct, port, toggle, wrap } from '../core/params';
+import { param, pct, port, runParam, tempoParam, toggle, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../ui/controls';
@@ -180,10 +180,10 @@ const trigs: ModuleSpec = {
   def: {
     type: 'trigs', name: 'TRIGS', full: 'Drum trigger grid', hp: 26, color: moduleColor('trigs'),
     params: [
-      param('bpm', 'Tempo', 40, 240, 110, { step: 1, fmt: v => v + ' bpm' }),
+      tempoParam(40, 240, 110),
       param('swing', 'Swing', 0, 1, 0, { fmt: pct }),
       param('len', 'Length', 1, STEPS, STEPS, { step: 1, fmt: v => v + ' steps' }),
-      toggle('run', 'Run'),
+      runParam(),
       ...ROW_IDS.flatMap(r => STEP_IDS.map(s => toggle(cell(r, s), `Row ${r + 1} step ${s + 1}`, DEFAULT[r](s) ? 1 : 0))),
     ],
     inputs: [port('clk', 'Clock', 'gate'), port('rst', 'Reset', 'gate')],

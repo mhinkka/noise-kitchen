@@ -20,6 +20,9 @@ export const touch = (level = 1.25): M => ['vel', 'vca', { level }];
 export const OUT: M = ['out', 'audio'];
 /** SCOPE, with the id scope. */
 export const SCOPE: M = ['scope', 'scope'];
+/** Cells of TRIGS lit at these steps and at no others. */
+export const cells = (rows: readonly (readonly number[])[]) =>
+  Object.fromEntries(rows.flatMap((on, r) => Array.from({ length: 16 }, (_, s) => [`c${r}_${s}`, on.includes(s) ? 1 : 0])));
 /** MIX knob values with all four input levels at 0, to spread and then raise some. */
 export const MIX0 = { l1: 0, l2: 0, l3: 0, l4: 0 };
 /**

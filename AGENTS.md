@@ -8,7 +8,8 @@ Step-by-step instructions for common changes are in [docs/recipes.md](docs/recip
 Why some things are the way they are is in [docs/decisions.md](docs/decisions.md): read the record
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
-[docs/daw-plan.md](docs/daw-plan.md). The plan for knobs that move along the song, not built yet, is in [docs/automation-plan.md](docs/automation-plan.md). The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
+[docs/daw-plan.md](docs/daw-plan.md). The plan for knobs that move along the song is in [docs/automation-plan.md](docs/automation-plan.md):
+lines can be drawn and play; recording knobs is its next phase. The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
 [docs/midi-plan.md](docs/midi-plan.md); all its phases are built: `Patch.gm`, the General MIDI program an
 instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), the drum kit KIT (decision 24), an instrument for every program (`presets/gm/`, decision 25), tempo changes and lanes (decisions 26 and 27).
 
@@ -18,7 +19,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
-| `npm test` | Vitest, about 1900 tests, a few seconds |
+| `npm test` | Vitest, about 2100 tests, a few seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -116,14 +117,23 @@ properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the
 
 **Tempo and lanes:** a song's tempo is a map (`Song.bpm` and `Song.tempos`). Never multiply beats by `bpm`: ask `core/songTime.ts` (`secondsBetween`,
 `beatsIn`, `tempoAt`), or use the time and speed of the `Span` at hand. `core/tempo.ts` holds the edits, `ui/tracks/tempoMarks.tsx` the marks.
+A song's `swing` (`core/swing.ts`) changes only when things play: `playTimeOf` for notes and lanes, `timeOf` for the playhead and for counting. See decision 34.
 A clip's `lanes` (`core/lanes.ts`) hold pitch bend, modulation, volume and pan as steps. The transport sends the first two to the
 modules that play the notes (`NoteReceiver.control`, `audio/expression.ts`), the others to the track's strip (`TrackBus.move`), and
 `ui/roll/laneStrip.tsx` paints them.
 
+**Automation:** a knob can follow a line along the song (`core/automation.ts`), kept with its module in `ModuleState.auto`. `audio/automation.ts` moves the knobs with
+`AudioModule.drive`, over their own values, which stay in `params`; playing never changes the song. A line belongs to its song: `sanitize` drops lines unless told to keep them, and whatever takes an
+instrument or a module out of a song calls `withoutLines` or `moduleWithoutLines`. Mark a knob `noauto` if it builds the module again, or starts and stops it. See decision 36.
+The rows with lines are `ui/tracks/lineRow.tsx`, what is done to points `useLinePoints.ts` over `core/linePoints.ts`, and `core/trackLines.ts` lists the lines of a track. `ui/useLines.ts` joins the panels, the rows and the
+engine: whatever changes a knob for the user's hand must call its `turning` first, so that the knob leaves its line. See decision 37.
+
 **Saving MIDI files:** `core/midiExport.ts` makes events of the tracks chosen, `core/midiWrite.ts` bytes of those, and `ui/midiExport/` is the dialog. The numbers
 MIDI gives to controllers are in `core/midiNumbers.ts`, and `ui/midiParts.tsx` is the list both dialogs show. A new kind of lane needs a place in both directions. See decision 32.
 
-**Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiImport.ts` makes parts and then tracks of them, and
+**Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`).
+
+**Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiAbout.ts` makes the song's description of its texts, `core/midiImport.ts` makes parts and then tracks of them, and
 `ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files
 with `tests/midiBytes.ts`. See decision 23.
 
@@ -154,7 +164,8 @@ it moves. `audio/midiClock.ts` sends the tempo. What a panel tells the user abou
 
 Gates and triggers are not audio signals in this app. A gate output calls `sendGate`, the engine hands
 it to the connected `gateInput` handlers with an exact time, and a 25 ms module clock (`tick`,
-`scanGates`) schedules what comes next. Audio and CV travel through Web Audio nodes.
+`scanGates`) schedules what comes next. A module that must know a pitch before it sounds, as ARP does, asks `host.sourceVolts`,
+which modules that schedule notes answer in `plannedVolts` (decision 35). Audio and CV travel through Web Audio nodes.
 
 ## Conventions
 

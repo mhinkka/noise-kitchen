@@ -1,9 +1,12 @@
 // Getting a song ready to leave this browser or come into it: its name, the short form a share link
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
 import { tidySongCategory } from './categories';
+import { mapPoints } from './automation';
 import { compactPatch } from './compactPatch';
+import { plainName } from './fileName';
 import type { Lanes } from './lanes';
-import { activeLoop, lastBarEnd, sanitizeSong, type Clip, type Note, type Song } from './song';
+import { activeLoop, lastBarEnd, sanitizeSong, trackLevels, trackName, type Clip, type Note, type Song, type Track } from './song';
+import { flatten } from './subpatch';
 import { MAX_DESC } from './instrumentInfo';
 import { uid } from './patch';
 
@@ -54,7 +57,7 @@ export const compactSong = (s: Song) => ({
   ...s,
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
   tracks: s.tracks.map(({ id: _id, ...t }) => ({
-    ...t, instrument: compactPatch(t.instrument),
+    ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),
     clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}) })),
   })),
 });
@@ -72,6 +75,17 @@ export function expandSong(x: unknown): Song | null {
 
 // ---------------------------------------------------------------------------------------------------
 // Audio files
+
+/** The tracks that are heard in the mix: on, not silenced by mute, solo or their volume, and with an AUDIO module. */
+export function heardTracks(s: Song): Track[] {
+  const gains = new Map(trackLevels(s).map(l => [l.id, l.gain]));
+  return s.tracks.filter(t => !t.off && gains.get(t.id)! > 0 && flatten(t.instrument).modules.some(m => m.type === 'audio' && !m.bypass));
+}
+
+/** Each track heard as a song of its own, as loud and as far to the side as it is in the mix, with a name for its file. */
+export const stemsOf = (s: Song): { name: string; song: Song }[] => heardTracks(s).map(({ mute: _mute, solo: _solo, ...t }) => ({
+  name: `${String(s.tracks.findIndex(x => x.id === t.id) + 1).padStart(2, '0')}-${plainName(trackName(t), 'track')}`, song: { ...s, tracks: [t] },
+}));
 
 /** What part of a song an audio file holds: all of it, the stretch that loops, or so many bars from the start. */
 export type SongPart = 'song' | 'loop' | 'bars';

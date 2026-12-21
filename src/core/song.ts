@@ -9,6 +9,8 @@ import { instrumentName, MAX_DESC, MAX_INSTRUMENT_NAME, tidyText } from './instr
 import { sanitizeLanes, type Lanes } from './lanes';
 import { clamp } from './params';
 import { freshIds, sanitize, uid } from './patch';
+import { MAX_BEAT } from './songTime';
+import { sanitizeSwing, type Swing } from './swing';
 import type { Patch } from './types';
 
 /** One note of a clip. start is in beats from the start of the clip; pitch is a MIDI note number; vel is 0–1. */
@@ -60,6 +62,8 @@ export interface Song {
   tempos?: TempoChange[];
   /** The length of a bar in quarter notes. It need not be whole: a bar of 7/8 is 3.5. */
   beatsPerBar: number;
+  /** How it swings when it plays; missing means straight. The notes stay where they are written. */
+  swing?: Swing;
   loop?: SongLoop;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
@@ -78,8 +82,9 @@ export const MAX_BEATS_PER_BAR = 16, BAR_PARTS = 4;
 export const MAX_TEMPOS = 5000;
 /** The loudest a track's volume, and the master volume, goes, as a gain. */
 export const MAX_TRACK_VOL = 2, MAX_MASTER_VOL = 2;
-/** The last beat a song can reach, and the shortest note or clip, in beats. */
-export const MAX_BEAT = 100_000, MIN_LENGTH = 1 / 64;
+export { MAX_BEAT };
+/** The shortest note or clip, in beats. */
+export const MIN_LENGTH = 1 / 64;
 /** The shortest stretch a clip repeats, in beats. */
 export const MIN_CLIP_LOOP = 0.25;
 
@@ -411,7 +416,7 @@ export function sanitizeSong(x: unknown): Song | null {
   const trackId = idKeeper('track'), clipId = idKeeper('clip');
   const saved = raws(x.tracks);
   const tracks = (saved.length ? saved : [{}]).map((t: Raw, i): Track => {
-    const instrument = sanitize(t.instrument) ?? { modules: [], cables: [] };
+    const instrument = sanitize(t.instrument, true) ?? { modules: [], cables: [] };
     const name = tidyText(t.name, MAX_INSTRUMENT_NAME);
     return {
       id: trackId(t.id),
@@ -434,6 +439,8 @@ export function sanitizeSong(x: unknown): Song | null {
   };
   const tempos = sanitizeTempos(x.tempos, out.bpm);
   if (tempos.length) out.tempos = tempos;
+  const swing = sanitizeSwing(x.swing);
+  if (swing) out.swing = swing;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

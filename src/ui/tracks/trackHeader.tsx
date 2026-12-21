@@ -47,9 +47,9 @@ export interface TrackActions {
   onArm(id: string): void;
 }
 
-/** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it. */
-export function TrackHeader({ track: t, shown, armed, place, count, load, loudness, edits, actions, onGrip }: {
-  track: Track; shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
+/** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
+export function TrackHeader({ track: t, shown, armed, place, count, load, loudness, lines, edits, actions, onGrip }: {
+  track: Track; shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
 }) {
   const name = trackName(t), played = instrumentName(t.instrument);
   const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
@@ -83,6 +83,8 @@ export function TrackHeader({ track: t, shown, armed, place, count, load, loudne
             const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
             if (by && place + by >= 0 && place + by < count) { e.preventDefault(); move(by); }
           }}>⠿</button>
+        {lines.count > 0 && <button className="trk-lines" aria-expanded={lines.open} aria-label={`Lines of ${name}`} onClick={lines.toggle}
+          title={`${lines.count === 1 ? 'One knob follows a line' : `${lines.count} knobs follow lines`} along the song. Click to ${lines.open ? 'hide' : 'show'} ${lines.count === 1 ? 'it' : 'them'}.`}>{lines.open ? '▾' : '▸'} {lines.count}</button>}
         {renaming
           ? <NameField name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n)); }} />
           : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>

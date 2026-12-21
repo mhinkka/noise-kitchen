@@ -21,6 +21,7 @@ const THROUGH: Partial<Record<ModType, [string, string, string?][]>> = {
   slew: [['in1', 'out1'], ['in2', 'out2']],
   atten: [['in1', 'out1'], ['in2', 'out2']],
   comp: [['l', 'outl'], ['r', 'outr', 'l']],
+  eq: [['l', 'outl'], ['r', 'outr', 'l']],
   chorus: [['l', 'outl'], ['r', 'outr', 'l']],
   delay: [['in', 'out']],
   ddl: [['inl', 'outl'], ['inr', 'outr', 'inl']],

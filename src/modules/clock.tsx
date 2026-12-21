@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { clamp, param, port, toggle } from '../core/params';
+import { clamp, port, runParam, tempoParam } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { useAudio, usePanel } from '../ui/context';
 import { Grow, Ins, J, Outs, T } from '../ui/controls';
@@ -179,7 +179,7 @@ function ClockPanel() {
 const clock: ModuleSpec = {
   def: {
     type: 'clock', name: 'CLOCK', full: 'Master clock', hp: 14, color: moduleColor('clock'),
-    params: [param('bpm', 'Tempo', 30, 300, 120, { step: 1, fmt: v => v + ' bpm' }), toggle('run', 'Run')],
+    params: [tempoParam(30, 300, 120), runParam()],
     inputs: [port('ext', 'Ext', 'gate'), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate')],
     outputs: [...RATIOS.map(([p, l]) => port(p, l, 'gate')), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate')],
   },

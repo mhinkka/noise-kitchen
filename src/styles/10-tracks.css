@@ -24,6 +24,9 @@
 .tport-bpm{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
 .tport-bpm input{width:58px;min-height:30px;padding:3px 5px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit;font-size:15px}
 
+/* While a knob is off its line */
+.tools button.backline{background:#3a3320;border-color:#8a6a22;color:#ffd27a}
+
 /* TRACK IN's position, and a Tempo knob the song has taken over */
 .trkinscreen{height:30px;margin:4px 0 10px;border:3px solid #1b1b1d;border-radius:4px;background:#0b1210}
 .knob.locked{cursor:default}

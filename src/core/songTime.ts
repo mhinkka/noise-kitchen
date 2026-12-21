@@ -1,10 +1,14 @@
 // The song's time: how beats turn into time, with tempo and loop, and the steps in a stretch of it.
-// It imports only types: the sequencer modules use it, and core/song.ts reaches the registry that lists
+// Of core/song.ts it imports only types: the sequencer modules use it, and core/song.ts reaches the registry that lists
 // those modules, so importing that from here would be a circular import.
 import type { Song } from './song';
+import { swung, type Swing } from './swing';
 
-/** The part of a song that says how fast it goes: the tempo it starts at, and the changes after that, in order. */
-export type Tempo = Pick<Song, 'bpm' | 'tempos'>;
+/** The part of a song that says how fast it goes: the tempo it starts at, the changes after that, in order, and how it swings. */
+export type Tempo = Pick<Song, 'bpm' | 'tempos' | 'swing'>;
+
+/** The last beat a song can reach. */
+export const MAX_BEAT = 100_000;
 
 /** The tempo at a beat. A change counts from its own beat on. */
 export function tempoAt({ bpm, tempos }: Tempo, beat: number): number {
@@ -42,9 +46,9 @@ export function beatsIn(t: Tempo, from: number, seconds: number): number {
 /**
  * A stretch of the song in one unbroken run, from beat `from` up to but not including beat `to`.
  * time: when it starts, on the audio clock; spb: seconds per beat. jump: the song did not arrive here by
- * playing on, but by starting, looping back or being moved.
+ * playing on, but by starting, looping back or being moved. swing: how the notes in it swing, if they do.
  */
-export interface Span { from: number; to: number; time: number; spb: number; jump: boolean }
+export interface Span { from: number; to: number; time: number; spb: number; jump: boolean; swing?: Swing }
 
 /** Where playing goes on from: at audio time `time` the song is at `beat`. */
 export interface Cursor { beat: number; time: number; jump: boolean }
@@ -55,16 +59,16 @@ export interface Cursor { beat: number; time: number; jump: boolean }
  * stretch, as each has one speed.
  */
 export function nextSpans(c: Cursor, until: number, tempo: Tempo, loop?: Song['loop']): { spans: Span[]; cursor: Cursor } {
-  const spans: Span[] = [];
+  const spans: Span[] = [], swing = tempo.swing && { swing: tempo.swing };
   let { beat, time, jump } = c;
   while (time < until) {
     const spb = 60 / tempoAt(tempo, beat), to = beat + (until - time) / spb;
     const back = loop && beat < loop.end ? loop.end : Infinity, stop = Math.min(back, nextChange(tempo, beat));
     if (to < stop) {
-      spans.push({ from: beat, to, time, spb, jump });
+      spans.push({ from: beat, to, time, spb, jump, ...swing });
       return { spans, cursor: { beat: to, time: until, jump: false } };
     }
-    spans.push({ from: beat, to: stop, time, spb, jump });
+    spans.push({ from: beat, to: stop, time, spb, jump, ...swing });
     time += (stop - beat) * spb;
     jump = stop === back;
     beat = jump ? loop!.start : stop;
@@ -72,8 +76,11 @@ export function nextSpans(c: Cursor, until: number, tempo: Tempo, loop?: Song['l
   return { spans, cursor: { beat, time, jump } };
 }
 
-/** When a beat of the span plays, on the audio clock. */
+/** When a beat of the span comes, on the audio clock: for the playhead and for counting. What is played there may come later (see playTimeOf). */
 export const timeOf = (s: Span, beat: number) => s.time + (beat - s.from) * s.spb;
+
+/** When what is written at a beat of the span plays, on the audio clock: as the song swings. */
+export const playTimeOf = (s: Span, beat: number) => timeOf(s, swung(beat, s.swing));
 
 /** Which of the spans, given in order, plays at audio time t: the last to have started, or else the first. */
 export function spanAt(spans: readonly Span[], t: number): number {
@@ -109,11 +116,15 @@ export function barBeatsIn(s: Span, beatsPerBar: number): { t: number; first: bo
   return out;
 }
 
-/** The steps of a grid of `perBeat` steps to the beat that start in the span. */
+/** Steps finer than this many to the beat are pulses to count rather than notes, and last equally long also in a song that swings. */
+const PULSES = 8;
+
+/** The steps of a grid of `perBeat` steps to the beat that start in the span. They swing with the song. */
 export function stepsIn(s: Span, perBeat: number): GridStep[] {
   const out: GridStep[] = [];
   for (let n = Math.ceil(s.from * perBeat); n < s.to * perBeat; n++) {
-    out.push({ n, t: timeOf(s, n / perBeat), dur: s.spb / perBeat });
+    const t = playTimeOf(s, n / perBeat);
+    out.push({ n, t, dur: s.swing && perBeat <= PULSES ? playTimeOf(s, (n + 1) / perBeat) - t : s.spb / perBeat });
   }
   return out;
 }

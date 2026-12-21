@@ -1,13 +1,10 @@
 // Built-in instruments, Drums & percussion: drums and percussion.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0, touch } from './parts';
+import { cells, KEYS, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
 /** A row of drums for the tour's sequencers: a step for each MIDI note, or 0 for a rest, on the 0–10 V range above note 36. A rest is a note above the last drum. */
 const drumRow = (row: string, notes: readonly number[]) => Object.fromEntries(notes.map((n, i) => [row + i, ((n || 84) - 36) / 120]));
-/** Cells of TRIGS lit at these steps and at no others. */
-const cells = (rows: readonly (readonly number[])[]) =>
-  Object.fromEntries(rows.flatMap((on, r) => Array.from({ length: 16 }, (_, s) => [`c${r}_${s}`, on.includes(s) ? 1 : 0])));
 
 /** The built-in instruments in the category Drums & percussion. */
 export const DRUMS: Preset[] = [

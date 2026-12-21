@@ -1,7 +1,8 @@
 # Plan: knobs that move along the song (automation)
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be
-"simplified", above all records 14, 15, 16, 27 and 28. Status: **nothing is built**. The decisions below marked *proposed* wait for the user.
+"simplified", above all records 14, 15, 16, 27 and 28. Status: **phases 1 and 2 are built** (decisions 36 and 37). The user has agreed to
+all five decisions below.
 
 ## What it should do
 
@@ -11,16 +12,16 @@ This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [de
 
 What exists already: clips have lanes for bend, modulation, volume and pan (decision 27). They hold steps, belong to a clip, and never touch a knob.
 
-## Decisions to make
+## Decisions made
 
-### 1. Lines belong to the track, not to a clip (*proposed*)
+### 1. Lines belong to the track, not to a clip
 
 A line runs along the whole song, in beats from its start. A sweep usually crosses several clips, and an instrument with its own sequencer may
 have one long clip or none.
 
 **The price:** moving a clip does not move the line under it. *Later*: a switch "Lines follow clips", which moves the points under a clip along with it.
 
-### 2. A knob has its own value, and the line only borrows it while the song plays (*proposed*)
+### 2. A knob has its own value, and the line only borrows it while the song plays
 
 The patch is never changed by playing. So playing makes no undo steps, saves nothing, and cannot spoil an instrument. When the song stops, the knob goes
 back to its own value. Before the first point the line has the value of that point, and after the last one that of the last.
@@ -28,19 +29,19 @@ back to its own value. Before the first point the line has the value of that poi
 Many other programs leave the knob where the line is at the playhead, also while stopped. Then a knob with a line could not be tried out
 without changing the line first.
 
-### 3. Turning a knob that has a line (*proposed*)
+### 3. Turning a knob that has a line
 
 - **While the song is stopped:** it changes the knob's own value, as today. The line stays.
 - **While it plays:** the user's hand wins. The knob leaves its line until the song stops or the user presses *Back to the line*, a button that
   appears in the toolbar while any knob is off its line. What was turned to is kept as the knob's own value, as an undo step like any other.
 - **While knobs are recorded (phase 3):** the turning is written into the line, from the touch until the release. After that the old line goes on.
 
-### 4. What records knobs (*proposed*)
+### 4. What records knobs
 
 A button **Knobs** beside Record, off to begin with, and remembered in Settings. With it on, a recording of the song writes notes and knobs. Off, everything works
 as it does today: many turn a knob while recording notes just to find a sound.
 
-### 5. Straight lines between points (*proposed*)
+### 5. Straight lines between points
 
 Points are joined by straight lines *in knob travel* (`toNorm`), so a cutoff sweeps evenly, as SCENES does (`between` in `core/scenes.ts`). Knobs with steps and
 switches jump at each point. Two points on one beat make a jump. Curved lines can come later.
@@ -92,6 +93,19 @@ early or late against the notes, which have exact times. This is accepted at fir
 - Firefox, where a parameter with anything scheduled on it costs more (`setNow` in `AudioModule.ts`);
 - zipper noise on VCF cutoff, VCA level, DELAY time and MACRO timbre: render a slow sweep and look at the spectrum.
 
+**Measured in phase 1** (Chrome; Firefox has not been measured). A sine of 1 kHz through a knob swept in 4 seconds has ripples from the 25 ms steps at:
+
+| Knob | Ripple, against the tone |
+|---|---|
+| VCA Level | −66 dB |
+| EQ Freq 1 | −53 dB |
+| MACRO Timbre | −53 dB |
+| VCF Cutoff | −51 dB |
+| DELAY Time | −19 dB: heard as a roughness while it sweeps, so this is one for phase 5 |
+
+A jump came up to 14 ms early, and one down to silence 37 ms late, most of it the glide of the knob. Lines on 30 knobs of *Atmosphere* made a render of 40 seconds take 5.7 s in place
+of 4.6 s: about 3% of one processor core when played live.
+
 ## What the user sees
 
 - **Starting:** right-click a knob (or hold it on a touch screen): its box, where MIDI learn is, gets **Automate**. It makes a line with one point at the playhead, at the knob's value, and shows it.
@@ -107,9 +121,9 @@ early or late against the notes, which have exact times. This is accepted at fir
 
 Each ends with `npm run check`, a look in the browser, and the README, AGENTS.md and a decision record brought up to date.
 
-1. **Lines that play.** The model, its rules, `sanitize` and the ways out, `drive`, `Automation`, and export. Tests: lines through every exit and entry, grouping, copied tracks, loops, seeking, a song edited
+1. **Lines that play.** *Built.* The model, its rules, `sanitize` and the ways out, `drive`, `Automation`, and export. Tests: lines through every exit and entry, grouping, copied tracks, loops, seeking, a song edited
    while it plays. Measure as above. Nothing to click yet, so try it with a song written in code.
-2. **Drawing lines.** *Automate* in the knob's box, the rows in the tracks view, points, and knobs that turn. Decision 3 with *Back to the line*. **After this phase the feature is useful.**
+2. **Drawing lines.** *Built.* Switches can have lines too, from their own right-click menu. *Automate* in the knob's box, the rows in the tracks view, points, and knobs that turn. Decision 3 with *Back to the line*. **After this phase the feature is useful.**
 3. **Recording knobs.** The *Knobs* button. Panels, MIDI learn (`MidiMapper`) and a known controller (`ControllerInput`) change knobs in three places: bring them to one that the recorder hears. MIDI has no release, so
    a movement ends half a second after its last message. Thin the points out when it ends, so that a sweep leaves a handful. One recording is one undo step, notes and knobs together. Soft takeover must meet the value *heard*.
 4. **The mix and scenes.** Lines for a track's volume and pan, the master volume, and SCENES' Morph, A and B. Morph moves other knobs through `morphScenes`, which works on a patch: a knob with a line of its own goes before Morph.

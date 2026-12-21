@@ -40,6 +40,10 @@ export interface Actions {
   controllerKnob(mid: string, param: string, n: number): void;
   /** Removes a knob's MIDI mapping. */
   midiUnmap(mid: string, param: string): void;
+  /** Gives a knob a line to follow along the song, if it has none, and shows it in the tracks view. */
+  automate(mid: string, param: string): void;
+  /** Takes a knob's line away. */
+  removeLine(mid: string, param: string): void;
   /** The id the audio engine knows a module by: inside a sub-patch, prefixed with the sub-patches around it. */
   engineId(mid: string): string;
   /** Shows the inside of a sub-patch in the rack. */

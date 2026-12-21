@@ -6,6 +6,7 @@ import { masterVol, songEnginePatch, trackLevels, trackOf, type Song, type Track
 import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
+import { Automation } from './automation';
 import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
 import { OutputDelay, outputDelayOf } from './outputDelay';
@@ -89,6 +90,8 @@ export class Engine implements AudioHost {
   /** Records what is played live into the armed track. */
   readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
   private readonly metronome = new Metronome(this, this.transport);
+  /** Moves knobs along the lines of the song last synced. */
+  readonly automation: Automation = new Automation(this.transport, id => this.mods.get(id), Engine.TICK);
   /** Tells MIDI devices the song's tempo, once it is given somewhere to send it. */
   readonly midiClock = new MidiClock(this.transport, () => performance.now());
   /** Whether the metronome clicks while recording. */
@@ -151,6 +154,7 @@ export class Engine implements AudioHost {
     if (!(this.ctx instanceof AudioContext)) return;
     const old = this.ctx, { patch, levels } = this;
     this.transport.contextLost();
+    this.automation.contextLost();
     this.recorder.contextLost();
     this.sync({ modules: [], cables: [] });
     this.masterTap?.destroy();
@@ -183,6 +187,7 @@ export class Engine implements AudioHost {
   tick() {
     const now = this.ctx.currentTime;
     this.transport.advance(now);
+    this.automation.advance(now);
     this.midiClock.advance(now);
     this.metronome.advance(now, this.clicking && this.recorder.state().recording);
     this.recorder.advance();
@@ -254,6 +259,7 @@ export class Engine implements AudioHost {
     this.playing = s;
     this.sync(p, trackLevels(s, this.alone));
     this.transport.setSong(s, p);
+    this.automation.setLines(p, this.ctx.currentTime);
   }
 
   /** The song last synced, and the track that is heard by itself while a passage of it plays alone. */
@@ -336,6 +342,15 @@ export class Engine implements AudioHost {
       if (c.from.m !== moduleId || c.from.p !== port) continue;
       this.mods.get(c.to.m)?.receiveGate(c.to.p, on, t, voice === undefined ? c.id : `${c.id}:${voice}`, voice);
     }
+  }
+
+  /** The voltage an input will have, asked of the module patched into it (see AudioHost.sourceVolts). */
+  sourceVolts(moduleId: string, port: string, voice: number, t: number): number | undefined {
+    for (const c of this.cables.values()) {
+      const volts = c.to.m === moduleId && c.to.p === port ? this.mods.get(c.from.m)?.plannedVolts(c.from.p, voice, t) : undefined;
+      if (volts !== undefined) return volts;
+    }
+    return undefined;
   }
 
   /** A note played live on a module, for the recorder (see AudioHost.notePlayed). */

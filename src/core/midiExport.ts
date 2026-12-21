@@ -8,11 +8,13 @@ import { enginePatch } from './bypass';
 import { gmFamily, gmName, type GmProgram } from './generalMidi';
 import { laneAt, laneEvents, LANES, type LaneKind } from './lanes';
 import type { MidiEvent, MidiFile, MidiTrack } from './midiFile';
+import { meterOf } from './meter';
 import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
 import { clamp } from './params';
 import { lastBarEnd, trackLevels, trackName, type Song, type Track } from './song';
 import { songName } from './songShare';
 import { noteTargets, notesStarting } from './songPlayback';
+import { swung, type Swing } from './swing';
 import type { ModType, Patch } from './types';
 
 /** Ticks to a beat: a 64th of a beat, the shortest note, and all triplets are whole numbers of them. */
@@ -24,7 +26,7 @@ const STAND_IN: GmProgram = 1;
 /** The highest gain a channel's volume can say. */
 const MOST_GAIN = (FULL / USUAL_VOLUME) ** 2;
 /** Modules that make notes of their own. */
-const SEQUENCERS: readonly ModType[] = ['seq', 'seq3', 'euclid', 'trigs'];
+const SEQUENCERS: readonly ModType[] = ['seq', 'seq3', 'euclid', 'trigs', 'arp'];
 
 /** A track as the dialog lists it. */
 export interface MidiExportTrack {
@@ -109,10 +111,10 @@ interface Sounding { track: Track; pitch: number; vel: number; from: number; to:
  * The notes of a channel, where a key can only be down once: a note that starts while another of its pitch sounds ends that one and
  * takes over the rest of it, and of two that start together one is kept. loud: the volume of the channel, if tracks share it.
  */
-function notesOf(tracks: readonly Track[], loud?: number): Sounding[] {
+function notesOf(tracks: readonly Track[], swing?: Swing, loud?: number): Sounding[] {
   const all = tracks.flatMap(track => notesStarting(track.clips, 0, Infinity).map((n): Sounding => {
-    const from = tickOf(n.start), share = loud ? track.vol * laneAt(track.clips, 'vol', n.start) / loud : 1;
-    return { track, pitch: n.pitch, vel: Math.max(1, byte(n.vel * share)), from, to: Math.max(from + 1, tickOf(n.end)) };
+    const from = tickOf(swung(n.start, swing)), share = loud ? track.vol * laneAt(track.clips, 'vol', n.start) / loud : 1;
+    return { track, pitch: n.pitch, vel: Math.max(1, byte(n.vel * share)), from, to: Math.max(from + 1, tickOf(swung(n.end, swing))) };
   })).sort((a, b) => a.from - b.from);
   const down = new Map<number, Sounding>(), out: Sounding[] = [];
   for (const n of all) {
@@ -126,13 +128,13 @@ function notesOf(tracks: readonly Track[], loud?: number): Sounding[] {
 }
 
 /** The events of a lane, without those that change nothing by the time they are numbers in a file. */
-function laneAs(t: Track, kind: LaneKind, event: (value: number) => MidiEvent & { tick: 0 }): MidiEvent[] {
+function laneAs(t: Track, kind: LaneKind, swing: Swing | undefined, event: (value: number) => MidiEvent & { tick: 0 }): MidiEvent[] {
   let last = JSON.stringify(event(LANES[kind].rest));
   return laneEvents(t.clips, kind, 0, Infinity).flatMap(({ beat, value }) => {
     const e = event(value), now = JSON.stringify(e);
     if (now === last) return [];
     last = now;
-    return [{ ...e, tick: tickOf(beat) }];
+    return [{ ...e, tick: tickOf(swung(beat, swing)) }];
   });
 }
 
@@ -140,8 +142,8 @@ function laneAs(t: Track, kind: LaneKind, event: (value: number) => MidiEvent & 
 const RANK: Partial<Record<MidiEvent['kind'], number>> = { off: 0, on: 2 };
 const inOrder = (events: MidiEvent[]) => events.sort((a, b) => a.tick - b.tick || (RANK[a.kind] ?? 1) - (RANK[b.kind] ?? 1));
 
-/** The tracks of a channel as tracks of the file. down: what all volumes are turned down by. */
-function channelTracks(channel: number, { gm, tracks }: Group, down: number): Map<Track, MidiTrack> {
+/** The tracks of a channel as tracks of the file. down: what all volumes are turned down by; swing: how the song swings, which a file says by where its notes are. */
+function channelTracks(channel: number, { gm, tracks }: Group, down: number, swing?: Swing): Map<Track, MidiTrack> {
   const shared = tracks.length > 1, [first] = tracks, loud = tracks.reduce((v, t) => Math.max(v, t.vol), 0);
   const control = (number: number, value: number) => ({ tick: 0 as const, kind: 'control' as const, channel, control: number, value });
   const setup: MidiEvent[] = [
@@ -153,13 +155,13 @@ function channelTracks(channel: number, { gm, tracks }: Group, down: number): Ma
     const range = clamp(Math.ceil(laneEvents(first.clips, 'bend', 0, Infinity).reduce((m, e) => Math.max(m, Math.abs(e.value)), 0)), 2, LANES.bend.max);
     if (hasLane(first, 'bend')) setup.push(control(MIDI.setting, 0), control(MIDI.settingFine, 0), control(MIDI.data, range), control(MIDI.dataFine, 0), control(MIDI.setting, FULL), control(MIDI.settingFine, FULL));
     lanes.push(
-      ...laneAs(first, 'bend', v => ({ tick: 0, kind: 'bend', channel, value: v / range })),
-      ...laneAs(first, 'mod', v => control(MIDI.modulation, byte(v))),
-      ...laneAs(first, 'vol', v => control(MIDI.expression, byte(Math.sqrt(v)))),
-      ...laneAs(first, 'pan', v => control(MIDI.pan, panByte(first.pan + v))),
+      ...laneAs(first, 'bend', swing, v => ({ tick: 0, kind: 'bend', channel, value: v / range })),
+      ...laneAs(first, 'mod', swing, v => control(MIDI.modulation, byte(v))),
+      ...laneAs(first, 'vol', swing, v => control(MIDI.expression, byte(Math.sqrt(v)))),
+      ...laneAs(first, 'pan', swing, v => control(MIDI.pan, panByte(first.pan + v))),
     );
   }
-  const notes = notesOf(tracks, shared ? loud : undefined);
+  const notes = notesOf(tracks, swing, shared ? loud : undefined);
   // Every track says what its channel is set to, as some programs keep only what is on the track itself
   return new Map(tracks.map(t => {
     const events = notes.filter(n => n.track === t).flatMap((n): MidiEvent[] => [
@@ -167,13 +169,6 @@ function channelTracks(channel: number, { gm, tracks }: Group, down: number): Ma
     const all = [...setup, ...inOrder([...lanes, ...events])];
     return [t, { name: trackName(t), events: all, end: all[all.length - 1].tick }];
   }));
-}
-
-/** A bar as MIDI writes it: so many of a part of a whole note. */
-function meterOf(beatsPerBar: number): { beats: number; unit: number } {
-  let beats = beatsPerBar, unit = 4;
-  while (beats % 1) { beats *= 2; unit *= 2; }
-  return { beats, unit };
 }
 
 const quoted = (names: readonly string[]) => names.map(n => `“${n}”`).join(', ').replace(/, (?=[^,]*$)/, ' and ');
@@ -191,7 +186,7 @@ function lossOf({ gm, tracks }: Group, chosen: readonly ChosenTrack[]): string[]
 export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: MidiFile; remarks: string[] } {
   const channels = byChannel(chosen), loudest = chosen.reduce((v, c) => Math.max(v, c.track.vol), 0);
   const down = Math.min(1, MOST_GAIN / (loudest || 1)); // together, so that they stay in balance
-  const written = new Map([...channels].flatMap(([channel, g]) => [...channelTracks(channel, g, down)]));
+  const written = new Map([...channels].flatMap(([channel, g]) => [...channelTracks(channel, g, down, s.swing)]));
   const tempos = [{ beat: 0, bpm: s.bpm }, ...(s.tempos ?? [])];
   const head: MidiTrack = {
     name: songName(s), end: tickOf(lastBarEnd(s) ?? 0),
