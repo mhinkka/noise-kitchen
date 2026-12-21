@@ -17,6 +17,7 @@ import type { History } from '../useHistory';
 import { aiKey } from './aiKey';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
+import { suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
 import { assistantPrompt, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
@@ -179,7 +180,7 @@ class AppBridge {
 const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL];
 
 /** The assistant: its loop, and what shows a change it made. */
-export interface Assistant { loop: AssistantLoop; show(c: Change): void }
+export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[] }
 
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
 export function useAssistant(app: AppView, actions: AppActions): Assistant {
@@ -199,5 +200,5 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
       };
     },
   }));
-  return useMemo(() => ({ loop, show: bridge.show }), [loop, bridge]);
+  return useMemo(() => ({ loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()) }), [loop, bridge]);
 }

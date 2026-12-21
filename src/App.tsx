@@ -1208,7 +1208,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
-        {aiShown && <AssistantPanel loop={assistant.loop} onShow={assistant.show} onClose={() => setSettings({ assistantOpen: false })} />}
+        {aiShown && <AssistantPanel loop={assistant.loop} onShow={assistant.show} suggest={assistant.suggest} onClose={() => setSettings({ assistantOpen: false })} />}
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}

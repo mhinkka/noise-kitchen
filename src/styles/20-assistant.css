@@ -59,3 +59,8 @@ body.ai-veiled .ai-panel{position:relative;z-index:71}
 .ai-approval .ai-allow{border-color:#d9a441;background:#5a4515;color:#ffe3a3;font-weight:600}
 .ai-approval b{font-weight:600;color:#d9c38c}
 .ai-approval.no{border-color:#5a4a2a;opacity:.8}
+
+/* Questions to start with, while the conversation is empty (assistantPanel.tsx) */
+.ai-suggest{display:flex;flex-direction:column;gap:6px;align-self:stretch}
+.ai-suggest button{min-height:32px;padding:6px 10px;border-radius:8px;border:1px solid #3a3f47;background:#1f2329;color:#d6dbe2;text-align:left;cursor:pointer;font:inherit;font-size:13px}
+.ai-suggest button:hover{border-color:#d97757;color:#fff}

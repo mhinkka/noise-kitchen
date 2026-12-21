@@ -1,6 +1,6 @@
 # Plan: a Claude assistant in the app
 
-Phases 0 to 5 are built (decisions 46 to 52 in docs/decisions.md): the key, the model and the effort are given in Settings, and the assistant is a chat that reads the app, explains, changes what the user sees, plays and records the song, changes songs and instruments, and saves, opens and deletes them, each answer one undo step; what cannot be undone (recording from the microphone) waits for the user's yes. In the app it is called the **Assistant**. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
+Phases 0 to 5 are built (decisions 46 to 52 in docs/decisions.md): the key, the model and the effort are given in Settings, and the assistant is a chat that reads the app, explains, changes what the user sees, plays and records the song, changes songs and instruments, and saves, opens and deletes them, each answer one undo step; what cannot be undone (recording from the microphone) waits for the user's yes. Phase 6 is built too: the suggestions (`core/ai/suggestions.ts`) and the eval ([docs/ai-eval.md](ai-eval.md)). The key stays for the session only, by the user's decision: it is never remembered on the device (decision 2). In the app it is called the **Assistant**. This plan says what to build and in which order. The questions it raised have all been answered by the user (at the end).
 
 ## What the user asked for
 
@@ -36,7 +36,7 @@ A page has no truly safe place. Anything the page's own scripts can read, a scri
 - **Never in plain `localStorage`**, never in songs, files, share links, exports, the undo history or logs.
 - **Decided by the user: at first the key is kept for this session only.** It is held in memory, never written to any storage, and gone
   when the tab closes; the user enters it again at the next visit. Nothing of it is left on the computer.
-- **Later, perhaps: remembered on this device**, as a tick box *Remember on this device* beside the field. It would be kept in IndexedDB,
+- **Decided by the user after phase 5: not remembered on the device.** What was considered: a tick box *Remember on this device* beside the field. It would be kept in IndexedDB,
   encrypted with AES-GCM under a key made by WebCrypto as not extractable, so that a copy of the browser's files, a backup, or a look at the
   storage in the developer tools shows only ciphertext. Anyone using that browser profile could still use the assistant on the key.
 - **Forget the key** takes it out of memory at once (and out of storage, once it can be kept there). Turning the assistant off is the same button.
@@ -301,7 +301,7 @@ the browser (decision 9).
    `edit_song`, `edit_instrument`, one undo step per answer, the song locked while an answer runs, the *Changes* list.
 5. **The library and approvals.** `library` inside the answer's transaction, saving over a saved item made undoable, recording through
    `transport`, the approval cards for what cannot be undone.
-6. **Polish.** Remembering the key on this device, if wanted (decision 2). Suggestions shown when the
+6. **Polish.** ~~Remembering the key on this device~~ (decided against: the key stays for the session only, decision 2). Suggestions shown when the
    panel opens ("Make this bass warmer", "Add a drum track"), and an eval: a set of requests with what a good result does, run by hand
    before a change of prompt or model.
 
@@ -309,7 +309,7 @@ Tests never call the API. The loop takes its client as a parameter (Strategy), a
 
 ## Questions for the user (all answered)
 
-1. ~~Where the key is kept~~: decided, for the session only at first; remembering it on the device may come later.
+1. ~~Where the key is kept~~: decided, for the session only; after phase 5 the user decided it is never remembered on the device.
 2. ~~The one visible trace~~: decided, the *Claude assistant* section in Settings holds only the key field while there is no key (decision 3).
 3. ~~What waits for approval~~: decided, anything that cannot be undone; and all the changes of one answer are one undoable action.
 4. ~~Cost~~: decided, no limit of the app's own; running out is reported (decision 7).

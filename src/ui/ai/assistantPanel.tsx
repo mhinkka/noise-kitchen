@@ -97,7 +97,7 @@ export function ClearConversation({ disabled }: { disabled?: boolean }) {
 }
 
 /** The panel. onClose hides it; the conversation stays. */
-export function AssistantPanel({ loop, onShow, onClose }: { loop: AssistantLoop; onShow: ShowChange; onClose(): void }) {
+export function AssistantPanel({ loop, onShow, suggest, onClose }: { loop: AssistantLoop; onShow: ShowChange; suggest(): string[]; onClose(): void }) {
   const chat = useSyncExternalStore(conversation.subscribe, () => conversation.get());
   const live = useSyncExternalStore(loop.subscribe, () => loop.live);
   const running = live !== null;
@@ -125,6 +125,14 @@ export function AssistantPanel({ loop, onShow, onClose }: { loop: AssistantLoop;
           <p className="ai-hello">Ask how to do something, what a module does, or why something sounds as it does. It sees what you see in the app,
             can read and change your song and its instruments, show you where things are, and play the song. Everything it changes in one answer is one
             step that Undo takes back.</p>
+        )}
+        {!chat.shown.length && !live && (
+          <div className="ai-suggest" aria-label="Suggestions">
+            {suggest().map(q => (
+              <button key={q} type="button" data-tip="Puts this in the field below, to send as it is or to change first"
+                onClick={() => { setText(q); field.current?.focus(); }}>{q}</button>
+            ))}
+          </div>
         )}
         {chat.shown.map((e, i) => <Entry key={i} e={e} onShow={onShow} />)}
         {live && <Entry e={live} live onShow={onShow} decide={yes => loop.decide(yes)} />}
