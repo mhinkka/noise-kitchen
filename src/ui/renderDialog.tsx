@@ -3,16 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { RenderCancelled, type RenderOptions } from '../audio/offline';
 import { encodeBuffer } from '../audio/Recorder';
-import { FORMATS, loadRecSettings, recordingName, saveRecSettings, type RecFormat } from '../audio/recordSettings';
+import { exportName } from '../core/fileName';
+import { extension, FORMATS, loadRecSettings, saveRecSettings, type RecFormat } from '../audio/recordSettings';
 import { prepareDownloads, saveFile } from './download';
 
 /**
- * An Export audio dialog. about: what it does, at the top; length: the controls for what to render;
+ * An Export audio dialog. noun: what is rendered, "song" or "instrument"; name: its name, for the file's. about: what it does, at the top; length: the controls for what to render;
  * children: remarks under them. Both get whether a render is under way. seconds: how long the file will be,
  * or 0 while nothing can be rendered; render makes its sound.
  */
-export function RenderDialog({ title, about, length, children, seconds, sampleRate, render, onClose }: {
-  title: string; about: string; length(busy: boolean): React.ReactNode; children(busy: boolean): React.ReactNode;
+export function RenderDialog({ title, noun, name: what, about, length, children, seconds, sampleRate, render, onClose }: {
+  title: string; noun: string; name: string; about: string; length(busy: boolean): React.ReactNode; children(busy: boolean): React.ReactNode;
   seconds: number; sampleRate: number; render(o: RenderOptions): Promise<AudioBuffer>; onClose(): void;
 }) {
   const [format, setFormatNow] = useState<RecFormat>(() => loadRecSettings().format);
@@ -38,7 +39,7 @@ export function RenderDialog({ title, about, length, children, seconds, sampleRa
     let made = false;
     try {
       const buf = await render({ sampleRate, onProgress: setProgress, cancelled: () => cancel.current });
-      const file = encodeBuffer(buf, settings), name = recordingName(settings.prefix, format);
+      const file = encodeBuffer(buf, settings), name = exportName(what, noun, extension(format), new Date());
       const took = (performance.now() - t0) / 1000;
       made = true;
       await saveFile(name, file);

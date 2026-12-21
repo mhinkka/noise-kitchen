@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { renderSong } from '../audio/offline';
 import { flatten } from '../core/subpatch';
 import { activeLoop, trackLevels, type Song } from '../core/song';
-import { partOf, type SongPart } from '../core/songShare';
+import { partOf, songName, type SongPart } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
 import { loadSongExport, MAX_BARS, MAX_SECONDS, MAX_TAIL, saveSongExport, type SongExportSettings } from './exportSettings';
 import { RenderDialog } from './renderDialog';
@@ -29,7 +29,7 @@ export function SongExportDialog({ song, sampleRate, onClose }: { song: Song; sa
   const inBars = (beats: number) => { const n = Math.round(beats / song.beatsPerBar * 100) / 100; return `${n} bar${n === 1 ? '' : 's'}`; };
 
   return (
-    <RenderDialog title="Export song" sampleRate={sampleRate} onClose={onClose} seconds={tooLong ? 0 : played}
+    <RenderDialog title="Export song" noun="song" name={songName(song)} sampleRate={sampleRate} onClose={onClose} seconds={tooLong ? 0 : played}
       render={o => renderSong(song, { ...range!, tail }, o)}
       about="Renders the song to a file without playing it, usually many times faster than real time. Every track sounds as it does when you press Play, with its volume, pan, mute and solo."
       length={busy => (

@@ -60,6 +60,21 @@ describe('Canon in D', () => {
   });
 });
 
+describe('Greensleeves', () => {
+  it('fills its verses exactly, tune, second part, variation, lute and bass alike', () => {
+    const s = song('Greensleeves'), verses = s.tracks.flatMap(t => t.clips.filter(c => c.length === 48 && !c.loop));
+    expect(verses).toHaveLength(12);
+    // Only the last verse ends early, as nothing follows its last note
+    for (const c of verses) expect(Math.max(...c.notes.map(n => n.start + n.length)), `bar ${c.start / 3}`).toBeCloseTo(c.start === 156 && c.notes[0].pitch > 60 ? 47.5 : 48);
+    expect(songEnd(s)).toBe(70 * 3);
+  });
+  it('has the notes of the tune on the beats of the variation', () => {
+    const s = song('Greensleeves'), tune = played(s, 0).filter(n => n.start < 60), varied = played(s, 2);
+    const same = tune.filter(n => n.start >= 12 && n.start % 1.5 === 0).map(n => varied.some(v => v.start === n.start + 96 && v.pitch === n.pitch));
+    expect(same.filter(Boolean).length / same.length).toBeGreaterThan(0.8);
+  });
+});
+
 describe('Prelude in C', () => {
   it('has the notes of the score: sixteen to a bar, and a chord at the end', () => {
     const s = song('Prelude in C'), notes = played(s, 0);

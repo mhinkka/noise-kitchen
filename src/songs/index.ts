@@ -6,10 +6,14 @@ import { allegretto } from './allegretto';
 import { ambient } from './ambient';
 import { canon, CANON_CREDIT } from './canon';
 import { entertainer } from './entertainer';
+import { greensleeves } from './greensleeves';
 import { house } from './house';
+import { largo } from './largo';
 import { mountainKing } from './mountainKing';
 import { nachtmusik } from './nachtmusik';
+import { neonHarbour } from './neonHarbour';
 import { prelude } from './prelude';
+import { rubberBall } from './rubberBall';
 
 /** A ready-made song: its name, and what builds it, with its name, description and category in it. */
 export interface ExampleSong { name: string; make(): Song }
@@ -46,16 +50,37 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     '**Try:**\n- drag the tempo marks above the bars, or add more, for an even wilder chase\n- drag a clip to another track to change who plays the tune\n- press **M** on Bass drum and cymbals\n\n' +
     'It asks much of the processor in its loud parts, so most instruments have their reverb bypassed. On a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
     'Notes after the public domain piano score in the Mutopia Project; the arrangement is Noise Kitchen’s.'),
+  exampleSong('New World Symphony: Largo', 'Classical', largo,
+    'The famous tune from the second movement of Antonín Dvořák’s ninth symphony, which he wrote in America in 1893, for a small orchestra on nine tracks.\n\n' +
+    'Low brass opens with chords that wander far from home and back. Then an English horn plays the tune, calm and a little homesick. A second tune follows on the clarinet, and at the end the whole orchestra plays both. The movement itself is much longer.\n\n' +
+    '**Try:**\n- press **S** on English horn and Strings, and hear how little the tune needs\n- make the tempo slower, as many conductors do\n- give English horn another instrument, such as Synth cello or Harmonica\n\n' +
+    'The arrangement is Noise Kitchen’s.'),
   exampleSong('The Entertainer', 'Jazz & blues', entertainer,
     'Scott Joplin’s famous ragtime from 1902, complete with its repeats, on an old bar-room piano.\n\n' +
     'Each hand has its own track. The left walks steadily between low notes and chords, while the right plays *ragged* time: its accents fall between the beats.\n\n' +
     '**Try:**\n- press **S** on each hand to hear how differently they move\n- give both tracks Sampled piano, Music box or Vibraphone\n- slow the tempo down; Joplin himself asked players not to hurry\n\n' +
     'Notes from the public domain edition in the Mutopia Project.'),
+  exampleSong('Greensleeves', 'Folk & traditional', greensleeves,
+    'An English tune from the 1500s that everybody still knows, for a small band of old instruments.\n\n' +
+    'It has four verses, each with its refrain. The recorder plays the tune over a lute, and then the fiddle takes it, with a cello below. In the third verse the dulcimer varies it in running notes, as players did at the time, while a drum and a tambourine join in. At the end the recorder has the tune again, and the fiddle a second part under it.\n\n' +
+    'A bar has six short beats in two groups of three. Here that counts as three beats to a bar.\n\n' +
+    '**Try:**\n- press **S** on Dulcimer and Lute in the third verse, and find the tune in the running notes\n- give Recorder another instrument, such as Pan flute or Whistle\n- press **M** on the drum for a quieter piece, and slow the tempo down\n\n' +
+    'The tune is traditional; the arrangement is Noise Kitchen’s.'),
+  exampleSong('Neon harbour', 'Pop & rock', neonHarbour,
+    'Synth-pop as in the early 1980s: a drum machine, a bass that jumps by octaves, and a synth that sings the hook in place of a singer.\n\n' +
+    '- **Hook**, from bars 9, 41 and 77\n- **Verse**, from bars 17 and 49, for the voice\n- **Chorus**, from bars 33 and 61, on other chords\n- **Break**, from bar 57, without the drums\n\n' +
+    '**Try:**\n- loop the chorus on the strip above the bar numbers, and record a tune of your own over it\n- turn **Cutoff** on Bass while it plays\n- give Lead another instrument from *Leads*\n\n' +
+    'Written for Noise Kitchen.'),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
     '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: pad and bells without the kick\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +
     'The kick, bass, chords, pad and bells are written notes. Tops and Acid are sequencers that follow the song, and are heard only while their track holds a note.\n\n' +
     '**Try:**\n- make the first clip on Acid start sooner\n- loop the drop on the strip above the bar numbers, and press **M** on tracks to hear what each adds\n- click cells on TRIGS in Tops to change the beat'),
+  exampleSong('Rubber ball', 'Electronic', rubberBall,
+    'A cheerful instrumental that hops along on short notes.\n\n' +
+    'A plucked synth has the tune, and a xylophone answers in its gaps. The part from bar 21 has long notes for once. From bar 41 everything is a whole tone higher, an old trick to make the end feel brighter.\n\n' +
+    '**Try:**\n- turn **Morph** on MACRO in Pluck for shorter or longer notes\n- press **S** on Pluck and Xylophone from bar 29, to hear them share the tune\n- set the tempo to 170\n\n' +
+    'Written for Noise Kitchen.'),
   exampleSong('Slow bells', 'Ambient', ambient,
     'A slow, quiet piece in A minor that is never the same twice.\n\n' +
     'Four chords go round on the pad, and low notes and a choir join it later. Nobody wrote the bells: slow LFOs choose their notes from a scale that fits every chord, and COIN decides by chance which beats ring.\n\n' +

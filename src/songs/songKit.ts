@@ -40,10 +40,10 @@ export function melody(text: string): Note[] {
   return out;
 }
 
-/** A clip from one bar to another, counted from 0, in 4/4. every: repeats its first so many bars until the end. */
-export function bars(from: number, to: number, notes: readonly Note[], every?: number): Clip {
-  const clip = makeClip(from * 4, (to - from) * 4, notes.map(n => ({ ...n })));
-  return every ? { ...clip, loop: every * 4 } : clip;
+/** A clip from one bar to another, counted from 0. every: repeats its first so many bars until the end. beatsPerBar: of the song. */
+export function bars(from: number, to: number, notes: readonly Note[], every?: number, beatsPerBar = 4): Clip {
+  const clip = makeClip(from * beatsPerBar, (to - from) * beatsPerBar, notes.map(n => ({ ...n })));
+  return every ? { ...clip, loop: every * beatsPerBar } : clip;
 }
 
 /** Notes moved up or down by some semitones. */

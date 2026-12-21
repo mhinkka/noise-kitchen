@@ -1177,7 +1177,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
-      {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
+      {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
         onDesc={(d, fresh) => { if (fresh) begin(); setSong(s => describeSong(s, d)); }}

@@ -1,6 +1,7 @@
 // The Export / Import tab of the Instrument and Song properties dialogs: a .json file out and in, and the
 // same as text to copy and paste.
 import { useState } from 'react';
+import { plainName } from '../core/fileName';
 import { CodeEditor } from './codeEditor';
 import { saveFile } from './download';
 
@@ -8,7 +9,7 @@ import { saveFile } from './download';
 export interface Note { t: string; bad?: boolean }
 
 /** The name of an exported file: what it holds, in plain letters, or else the noun. ending: what the name ends in. */
-export const fileName = (n: string, noun: string, ending = '.json') => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || noun) + ending;
+export const fileName = (n: string, noun: string, ending = '.json') => plainName(n, noun) + ending;
 
 /**
  * noun: what goes in and out, "instrument" or "song". name: its name, for the file's. text: makes the file's

@@ -1,6 +1,8 @@
 // How the AUDIO module's Rec button records: file format, quality and naming. Kept in this browser,
 // not in the instrument, since it is about the files you save rather than the sound.
 
+import { timestamp } from '../core/fileName';
+
 /** File formats: compressed MP3, or lossless WAV at a choice of sample depths. */
 export type RecFormat = 'mp3' | 'wav16' | 'wav24' | 'wav32f';
 
@@ -65,6 +67,5 @@ export function mbPerMinute(s: RecSettings, sampleRate: number) {
 
 /** A file name for a recording made now, such as noise-kitchen-2026-12-17-153000.mp3. */
 export function recordingName(prefix: string, format: RecFormat) {
-  const d = new Date(), p = (n: number) => String(n).padStart(2, '0');
-  return `${prefix}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${extension(format)}`;
+  return `${prefix}-${timestamp(new Date())}.${extension(format)}`;
 }

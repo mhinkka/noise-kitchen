@@ -10,8 +10,8 @@ import { RenderDialog } from './renderDialog';
 /** Modules that only make sound from someone playing them live, so they are silent in an export. */
 const LIVE: ModType[] = ['keys', 'midicv', 'trackin', 'input'];
 
-/** The Export audio dialog for the rack `patch`, rendered at sampleRate. */
-export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sampleRate: number; onClose(): void }) {
+/** The Export audio dialog for the rack `patch`, called name, rendered at sampleRate. */
+export function ExportDialog({ name, patch, sampleRate, onClose }: { name: string; patch: Patch; sampleRate: number; onClose(): void }) {
   // Every choice is kept as it is made, so the dialog opens with the same ones next time, even after a reload
   const [saved] = useState(loadExportSettings);
   const [seconds, setSecondsNow] = useState(saved.seconds);
@@ -34,7 +34,7 @@ export function ExportDialog({ patch, sampleRate, onClose }: { patch: Patch; sam
     : { ...flat, modules: flat.modules.map(m => stopped.includes(m) ? { ...m, params: { ...m.params, run: 1 } } : m) };
 
   return (
-    <RenderDialog title="Export audio" sampleRate={sampleRate} onClose={onClose} seconds={seconds}
+    <RenderDialog title="Export audio" noun="instrument" name={name} sampleRate={sampleRate} onClose={onClose} seconds={seconds}
       render={o => renderPatch(toRender(), Math.min(MAX_SECONDS, Math.max(1, seconds || 1)), o)}
       about="Renders the rack to a file without playing it, usually many times faster than real time. Sequencers and clocks start from their first step, so the same rack always gives the same file."
       length={busy => <label>Length <input type="number" min={1} max={MAX_SECONDS} value={seconds} disabled={busy}
