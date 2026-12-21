@@ -9,7 +9,7 @@ Why some things are the way they are is in [docs/decisions.md](docs/decisions.md
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
 The plan for the next large feature, tracks and a timeline (DAW support), is in
 [docs/daw-plan.md](docs/daw-plan.md). The plan for knobs that move along the song is in [docs/automation-plan.md](docs/automation-plan.md):
-all its phases are built: lines are drawn, recorded, follow the mix and SCENES, and DELAY Time moves in slopes (decisions 36 to 40). The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
+all its phases are built: lines are drawn, recorded, follow the mix and SCENES, and DELAY Time moves in slopes (decisions 36 to 40). The plan for a Claude assistant that helps with the app and can change it, hidden unless the user gives an API key, is in [docs/ai-plan.md](docs/ai-plan.md): nothing of it is built yet. The plan for opening MIDI files, with General MIDI instruments and a drum kit, is in
 [docs/midi-plan.md](docs/midi-plan.md); all its phases are built: `Patch.gm`, the General MIDI program an
 instrument stands for (`core/generalMidi.ts`), chords and velocity in the instruments that have one, opening files (see below), the drum kit KIT (decision 24), an instrument for every program (`presets/gm/`, decision 25), tempo changes and lanes (decisions 26 and 27).
 
