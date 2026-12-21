@@ -37,6 +37,7 @@ import type { SongActions } from './ui/songMenu';
 import { isPresetName, type Preset } from './presets';
 import { isExampleSong } from './songs';
 import { Logo } from './ui/logo';
+import { APP_NAME, SLOGAN } from './ui/slogan';
 import { ShareDialog, ShareSongDialog } from './ui/share';
 import { PresetDialog } from './ui/presetDialog';
 import { CableMenu } from './ui/cableMenu';
@@ -1093,7 +1094,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     <div className="app">
       <Defs />
       <header className="top">
-        <h1 title="Noise Kitchen: a modular synth to experiment with"><Logo /></h1>
+        <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
         <div className="tools">
           <span className="tgroup">
             <button className="icon" onClick={undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>

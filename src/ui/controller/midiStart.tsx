@@ -16,11 +16,12 @@ export function MidiStart({ onStart }: { onStart(): void }) {
       </section>
     );
   }
+  // Most people have none, so it comes first that nothing is missing without one
   const text = {
-    idle: 'Let the browser use it, and start with an instrument ready to play.',
-    asking: 'Your browser asks whether this page may use MIDI devices. Allow it, and the app finds your keyboard.',
-    refused: 'The browser does not let this page use MIDI. Allow it in the browser’s settings for this site, then try again.',
-    open: 'Plug it in: the app finds it by itself.',
+    idle: 'It is optional: everything works without one too. If you have one, let the browser use it, and start with an instrument ready to play.',
+    asking: 'Your browser asks whether this page may use MIDI devices. Allow it if you have one, and the app finds it. Without one you can say no: everything works just as well.',
+    refused: 'If not, there is nothing to do: everything works fine without one. If you have one, allow MIDI for this site in the browser’s settings, then try again.',
+    open: 'It is optional: everything works without one too. If you have one, plug it in, and the app finds it by itself.',
   }[state];
   return (
     <section className="welcome-start welcome-midi">

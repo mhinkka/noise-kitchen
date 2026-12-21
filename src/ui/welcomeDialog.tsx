@@ -17,8 +17,8 @@ import { OutLink } from './outLink';
 import { instrumentChoices, instrumentsToChoose, instrumentTip } from './presetMenu';
 import { songsToChoose, songTip } from './songMenu';
 
-/** The song and the instrument offered first: a tune most know, and both light for any computer. */
-export const FIRST_SONG = 'Canon in D', FIRST_INSTRUMENT = 'Lute keys';
+/** The song and the instrument offered first: a tune most know, and a layered sound that plays chords from KEYS. */
+export const FIRST_SONG = 'Canon in D', FIRST_INSTRUMENT = 'Atmosphere';
 
 /** The first paragraph of a description. */
 const opening = (desc = '') => desc.split('\n\n')[0];
