@@ -7,8 +7,8 @@ import { saveFile } from './download';
 /** A message at the bottom of a dialog. bad: something went wrong. */
 export interface Note { t: string; bad?: boolean }
 
-/** The name of an exported file: what it holds, in plain letters, or else the noun. */
-export const fileName = (n: string, noun: string) => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || noun) + '.json';
+/** The name of an exported file: what it holds, in plain letters, or else the noun. ending: what the name ends in. */
+export const fileName = (n: string, noun: string, ending = '.json') => (n.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || noun) + ending;
 
 /**
  * noun: what goes in and out, "instrument" or "song". name: its name, for the file's. text: makes the file's

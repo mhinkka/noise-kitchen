@@ -120,6 +120,9 @@ A clip's `lanes` (`core/lanes.ts`) hold pitch bend, modulation, volume and pan a
 modules that play the notes (`NoteReceiver.control`, `audio/expression.ts`), the others to the track's strip (`TrackBus.move`), and
 `ui/roll/laneStrip.tsx` paints them.
 
+**Saving MIDI files:** `core/midiExport.ts` makes events of the tracks chosen, `core/midiWrite.ts` bytes of those, and `ui/midiExport/` is the dialog. The numbers
+MIDI gives to controllers are in `core/midiNumbers.ts`, and `ui/midiParts.tsx` is the list both dialogs show. A new kind of lane needs a place in both directions. See decision 32.
+
 **Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiImport.ts` makes parts and then tracks of them, and
 `ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files
 with `tests/midiBytes.ts`. See decision 23.

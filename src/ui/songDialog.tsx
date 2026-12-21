@@ -44,11 +44,11 @@ export function songSummary(s: Song) {
 
 /**
  * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step), and onCategory the category; onLoad replaces the
- * song. onMidi asks for a MIDI file and opens it. onShare and onExportAudio close this dialog and open the Share or Export audio dialog.
+ * song. onMidi asks for a MIDI file and opens it. onSaveMidi, onShare and onExportAudio close this dialog and open their own.
  */
-export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMidi, onShare, onExportAudio, onClose }: {
+export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMidi, onSaveMidi, onShare, onExportAudio, onClose }: {
   ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
-  onLoad(s: Song): void; onMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
+  onLoad(s: Song): void; onMidi(): void; onSaveMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [note, setNote] = useState<Note | null>(null);
   const [tab, setTab] = useState<Tab>('general');
@@ -114,8 +114,9 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
     </>
   );
   const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song)} onImport={importText} say={setNote}
-    about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file from elsewhere opens as a song too.">
+    about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file is for other music programs: it holds the notes, but not the sounds.">
     <button onClick={() => onMidi()}>Open MIDI file…</button>
+    <button onClick={onSaveMidi}>Save as MIDI file…</button>
   </FileTab>;
 
   return (

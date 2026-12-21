@@ -391,11 +391,13 @@ Each ends with `npm run check`, a look and a listen in the browser, the README, 
 6. **Tempo map, then bend and modulation** (*built*, see decisions 26 and 27)**.** Each is a piece of its own. Bends and wheel moves
    played live are heard but not recorded yet.
 
+Writing MIDI files was added later (*built*, see decision 32).
+
 Phase 3 comes before the instruments so that real files can be played early and show which instruments matter most.
 
 ### Later
 
-Recording the wheels into the lanes; writing MIDI files; loading a SoundFont; BLOW and NOTE MAP; drum names beside the piano roll's keys; GM level 2.
+Recording the wheels into the lanes; loading a SoundFont; BLOW and NOTE MAP; drum names beside the piano roll's keys; GM level 2.
 
 ## Traps
 

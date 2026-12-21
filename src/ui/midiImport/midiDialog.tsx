@@ -8,6 +8,7 @@ import { MAX_SONG_NAME } from '../../core/songShare';
 import { secondsBetween } from '../../core/songTime';
 import { tempoText } from '../../core/tempo';
 import { tipAttrs } from '../dropMenu';
+import { MidiPartList, MidiRemarks } from '../midiParts';
 import { asChosen, instrumentTip } from '../presetMenu';
 import { useSettings } from '../settings';
 import { minutes } from '../songDialog';
@@ -51,7 +52,7 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
     ...(heavy ? ['Many notes sound at once, which may be too much for this computer to play without crackling. Leave some parts out, or export the song as audio, which always works.'] : []),
     ...file.remarks,
   ];
-  const all = picks.every(p => p.on), none = !played.length, own = name.trim();
+  const none = !played.length, own = name.trim();
 
   return (
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -66,27 +67,22 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
             <input id="midi-name" value={name} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" onChange={e => setName(e.target.value)} />
           </div>
           <p className="empty">{minutes(secondsBetween(whole, 0, songEnd(whole)))} · {tempoText(file)} · {file.beatsPerBar} beats to a bar</p>
-          <label className="midi-all"><input type="checkbox" checked={all} ref={el => { if (el) el.indeterminate = !all && !none; }}
-            onChange={() => setPicks(ps => ps.map(p => ({ ...p, on: !all })))} />{file.parts.length === 1 ? '1 part' : `All ${file.parts.length} parts`}</label>
-          <ul className="midi-parts">
-            {file.parts.map((p, i) => {
+          <MidiPartList noun="part" onTick={(on, i) => (i !== undefined ? set(i, { on }) : setPicks(ps => ps.map(p => ({ ...p, on }))))}
+            rows={file.parts.map((p, i) => {
               const { on, key } = picks[i], c = instruments.get(key);
-              return (
-                <li key={i} className={on ? undefined : 'out'}>
-                  <label><input type="checkbox" checked={on} onChange={e => set(i, { on: e.target.checked })} />
-                    <span className="midi-part"><b>{p.name}</b><small>{aboutPart(p)}</small></span></label>
-                  <span className="midi-near" aria-hidden="true">{c && c.gm !== p.gm ? '≈' : ''}</span>
+              return {
+                key: String(i), name: p.name, about: aboutPart(p), on, mark: c && c.gm !== p.gm ? '≈' : '',
+                choice: (
                   <select value={key} disabled={!on} aria-label={`Instrument for ${p.name}`} onChange={e => set(i, { key: e.target.value })}
                     {...(c ? tipAttrs(instrumentTip(c.name, c.value, c.info)) : {})}>
                     {instruments.groups.map(g => (
                       <optgroup key={g.label} label={g.label}>{g.choices.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
                     ))}
                   </select>
-                </li>
-              );
-            })}
-          </ul>
-          {remarks.length > 0 && <div className="note bad midi-remarks"><b>Good to know</b><ul>{remarks.map(r => <li key={r}>{r}</li>)}</ul></div>}
+                ),
+              };
+            })} />
+          <MidiRemarks remarks={remarks} />
         </section>
         <footer className="lib-foot">
           <div className="instbtns">

@@ -4,6 +4,7 @@ import { CABLE_COLORS } from './cableColors';
 import { GM_DRUMS, gmName, type GmProgram } from './generalMidi';
 import { LANE_KINDS, LANES, MAX_BEND, valueAt, withLane, type LaneKind, type LanePoint, type Lanes } from './lanes';
 import type { MidiEvent, MidiFile } from './midiFile';
+import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
 import { clamp } from './params';
 import { freshIds, uid } from './patch';
 import { makeClip, MAX_BEAT, MAX_BEATS_PER_BAR, MAX_BPM, MAX_TEMPOS, MAX_TRACK_VOL, MIN_BPM, MIN_LENGTH, BAR_PARTS, type Clip, type Note, type Song, type TempoChange, type Track } from './song';
@@ -18,12 +19,9 @@ export interface MidiPart { name: string; gm: GmProgram; notes: Note[]; vol: num
 /** What a file comes to: its parts in order, its tempo with the changes of it, its bar, and what of it a song cannot hold, in words for the user. */
 export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; parts: MidiPart[]; remarks: string[] }
 
-/** The controllers that matter here. */
-const MODULATION = 1, DATA = 6, VOLUME = 7, PAN = 10, EXPRESSION = 11, DATA_FINE = 38, SUSTAIN = 64, OTHER_FINE = 98, OTHER = 99, SETTING_FINE = 100, SETTING = 101;
-/** The channel General MIDI keeps for drums, counted from 0. */
-const DRUM_CHANNEL = 9;
-/** What a channel starts with, by General MIDI. */
-const FULL = 127, USUAL_VOLUME = 100, MIDDLE = 64, USUAL_BEND = 2;
+const { modulation: MODULATION, data: DATA, volume: VOLUME, pan: PAN, expression: EXPRESSION, dataFine: DATA_FINE, sustain: SUSTAIN, otherFine: OTHER_FINE, other: OTHER, settingFine: SETTING_FINE, setting: SETTING } = MIDI;
+/** How far a channel's wheel bends to begin with, in semitones. */
+const USUAL_BEND = 2;
 /** The smallest change of a lane that is kept, for pitch bend in semitones, and the most points of one: files send far more than anyone hears. */
 const FINEST = 0.01, FINEST_BEND = 0.03, MOST_POINTS = 5000;
 /** A rest of this many whole bars starts a new clip. */

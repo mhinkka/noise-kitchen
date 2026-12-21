@@ -1,0 +1,60 @@
+// Writes Standard MIDI Files: tracks of events into bytes, the reverse of core/midiFile.ts. It knows nothing of songs;
+// core/midiExport.ts makes the tracks.
+import type { MidiEvent, MidiFile } from './midiFile';
+
+/** The meta events written here. */
+const NAME = 0x03, END = 0x2f, TEMPO = 0x51, METER = 0x58;
+/** What the other two bytes of a meter say: a metronome click every quarter note, and 32nd notes to a quarter. */
+const CLICK = 24, THIRTY_SECONDS = 8;
+/** The pitch wheel's middle, and the furthest it goes. */
+const WHEEL_MIDDLE = 8192, WHEEL_MOST = 16383;
+
+/** A big-endian number of so many bytes. */
+const big = (n: number, bytes: number) => Array.from({ length: bytes }, (_, i) => Math.floor(n / 256 ** (bytes - 1 - i)) % 256);
+
+/** A number of any length, seven bits to a byte. */
+function varying(n: number): number[] {
+  const out = [n % 128];
+  while ((n = Math.floor(n / 128))) out.unshift(n % 128 + 128);
+  return out;
+}
+
+/** Adds items one by one, as a long list cannot be spread into a call. */
+function append(to: number[], items: Iterable<number>) { for (const x of items) to.push(x); }
+
+const meta = (type: number, data: ArrayLike<number>) => [0xff, type, ...varying(data.length), ...Array.from(data)];
+
+/** The bytes of an event, without its time. */
+function bytesOf(e: MidiEvent): number[] {
+  switch (e.kind) {
+    case 'tempo': return meta(TEMPO, big(Math.round(60e6 / e.bpm), 3));
+    case 'meter': return meta(METER, [e.beats, Math.round(Math.log2(e.unit)), CLICK, THIRTY_SECONDS]);
+    case 'on': return [0x90 | e.channel, e.pitch, e.vel];
+    case 'off': return [0x80 | e.channel, e.pitch, 0];
+    case 'control': return [0xb0 | e.channel, e.control, e.value];
+    case 'program': return [0xc0 | e.channel, e.program];
+    case 'bend': {
+      const v = Math.max(0, Math.min(WHEEL_MOST, Math.round((e.value + 1) * WHEEL_MIDDLE)));
+      return [0xe0 | e.channel, v % 128, v >> 7];
+    }
+  }
+}
+
+const chunk = (tag: string, data: readonly number[]) => [[...tag].map(c => c.charCodeAt(0)), big(data.length, 4), data];
+
+/** A file as bytes: format 1, with every track in a chunk of its own. The events of a track must be in order, on channels 0–15. */
+export function writeMidiFile(file: MidiFile): Uint8Array {
+  const out: number[] = [];
+  const put = (parts: readonly (readonly number[])[]) => { for (const p of parts) append(out, p); };
+  put(chunk('MThd', [...big(1, 2), ...big(file.tracks.length, 2), ...big(file.ticksPerBeat, 2)]));
+  for (const { name, events, end } of file.tracks) {
+    const data: number[] = [];
+    let last = 0;
+    const add = (tick: number, bytes: readonly number[]) => { append(data, varying(tick - last)); append(data, bytes); last = tick; };
+    if (name) add(0, meta(NAME, new TextEncoder().encode(name)));
+    for (const e of events) add(e.tick, bytesOf(e));
+    add(Math.max(last, end), meta(END, []));
+    put(chunk('MTrk', data));
+  }
+  return Uint8Array.from(out);
+}

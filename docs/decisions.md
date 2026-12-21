@@ -446,3 +446,19 @@ answer are one undo step.
 - A merged clip holds what is heard: repeats are written out, and notes outside their clip are left out, as the new one may reach there.
 - Clips moved with the arrow keys are asked about only when they reach a clip they were not over before, or they could never pass one.
 - Drawing or stretching a clip over another does not ask.
+
+## 32. A MIDI file is written as what the reader reads
+
+**Decision.** `core/midiExport.ts` turns tracks into the same `MidiFile` that `core/midiFile.ts` reads, and `core/midiWrite.ts` turns that into bytes. A test
+saves every example song, opens the file again and compares the notes, tempos and sounds.
+- Every track gets a channel of its own. When there are more than 15 besides the drums, the tracks most alike share one: the same sound first, then those that
+  move nothing, then those nearest in the picture. All drum tracks share channel 10.
+- On a shared channel the volume of each track goes into the velocity of its notes. Bends, modulation and moving pans are left out, as they would move the others too.
+- A key can only be down once on a channel, so a note that starts while another of its pitch sounds ends that one and takes over the rest of it.
+- Tracks louder than a channel can be are turned down together with all others, to keep the balance. The master volume is not written.
+
+**Why not a second port** for more channels: this app would read it, but many programs ignore it, and then two tracks would fight over one channel unnoticed.
+
+**Consequences.**
+- Notes that only hold a gate, for a sequencer behind TRACK IN, say nothing in a MIDI file. Such tracks are left out to begin with (`onlyStarts`).
+- What sequencers play is not written. It is made in the sound engine, and exists only as voltages.

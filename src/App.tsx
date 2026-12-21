@@ -30,6 +30,7 @@ import { instrumentStore } from './ui/library';
 import { savedSongs } from './ui/songLibrary';
 import { SongDialog } from './ui/songDialog';
 import { SongExportDialog } from './ui/exportSong';
+import { MidiExportDialog } from './ui/midiExport/midiExportDialog';
 import { MidiDialog } from './ui/midiImport/midiDialog';
 import { useMidiImport } from './ui/midiImport/useMidiImport';
 import type { SongActions } from './ui/songMenu';
@@ -132,7 +133,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const audioOff = !audioOn && engine.isOff();
   const [libOpen, setLibOpen] = useState(false);
   /** The Share link or Export audio dialog of the instrument or the song, or Song properties, when open. */
-  const [dialog, setDialog] = useState<'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | null>(null);
+  const [dialog, setDialog] = useState<'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
@@ -1177,13 +1178,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state))} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
-      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onClose={closeDialog}
+      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin(); setSong(s => renameSong(s, n)); }}
         onDesc={(d, fresh) => { if (fresh) begin(); setSong(s => describeSong(s, d)); }}
         onCategory={c => changeSong(s => categorizeSong(s, c))}
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
+      {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
       {midi.opened && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} onClose={midi.close}
         onOpen={s => { songActions.onLoad(s); midi.close(); }}
         onAdd={(add, n) => { changeSong(add); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}

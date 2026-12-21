@@ -1,4 +1,4 @@
-/* Opening a MIDI file (ui/midiImport). */
+/* Opening and saving MIDI files (ui/midiImport, ui/midiExport, ui/midiParts.tsx). */
 .lib.midi-open{width:min(720px,100%)}
 .midi-open .lib-one{flex:1 1 auto;min-height:0;padding-top:14px}
 .midi-name{display:flex;align-items:center;gap:12px;margin-bottom:10px}
