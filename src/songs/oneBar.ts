@@ -31,4 +31,4 @@ export const oneBar = (name: string): Song => makeSong(name, 104, [
   { name: 'Pad', instrument: example('Poly PWM strings'), clips: [following(bars(0, 64, PAD, 1), 'near', OVER)], vol: 0.25, pan: -0.2 },
   { name: 'Tune', instrument: example('Square lead'), clips: [
     bars(12, 20, VERSE_TUNE), bars(20, 28, CHORUS_TUNE), bars(28, 36, VERSE_TUNE), bars(44, 60, CHORUS_TUNE, 8), bars(60, 64, END_TUNE)], vol: 0.6, pan: 0.05 },
-], { key: { root: 9, scale: 'minor' }, chords: CHORDS });
+], { sections: [['Intro', 0], ['Verse', 4], ['Chorus', 20], ['Verse', 28], ['Bridge', 36], ['Chorus', 44], ['Outro', 60]], key: { root: 9, scale: 'minor' }, chords: CHORDS });

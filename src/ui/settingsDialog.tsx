@@ -5,7 +5,7 @@ import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AssistantSettings } from './ai/assistantSettings';
 import { AudioDetails } from './audioDetails';
-import { CablePaletteEditor, TrackPaletteEditor } from './paletteEditor';
+import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
 import { ResizeGrip } from './dialogResize';
@@ -91,6 +91,7 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
           {tab === 'colors' && <>
             <CablePaletteEditor />
             <TrackPaletteEditor />
+            <SectionPaletteEditor />
           </>}
           {tab === 'assistant' && <AssistantSettings />}
         </section>

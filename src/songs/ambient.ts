@@ -15,4 +15,4 @@ export const ambient = (name: string): Song => makeSong(name, 60, [
   { name: 'Pad', instrument: example('Poly PWM strings'), clips: [bars(0, 40, CHORDS, 8)], vol: 0.4 },
   { name: 'Low notes', instrument: example('String pad'), clips: [bars(8, 40, ROOTS, 8)], vol: 0.9 },
   { name: 'Choir', instrument: example('Choir pad'), clips: [bars(16, 32, VOICE, 8)], vol: 1, pan: 0.15 },
-], { key: { root: 9, scale: 'minor' }, chords: Array<typeof NAMES>(5).fill(NAMES).flat() });
+], { sections: [['Intro', 0], ['Low notes', 8], ['Choir', 16], ['Outro', 32]], key: { root: 9, scale: 'minor' }, chords: Array<typeof NAMES>(5).fill(NAMES).flat() });

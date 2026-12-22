@@ -32,6 +32,13 @@ export class Fields {
   }
   optNum(k: string, min: number, max: number): number | undefined { return this.has(k) ? this.num(k, min, max) : undefined; }
 
+  /** A whole number, such as one that counts bars. */
+  whole(k: string, min: number, max: number): number {
+    const v = this.num(k, min, max);
+    if (!Number.isInteger(v)) this.#fail(k, 'a whole number');
+    return v;
+  }
+
   optBool(k: string): boolean | undefined {
     if (!this.has(k)) return undefined;
     this.#used.add(k);

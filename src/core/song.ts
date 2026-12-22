@@ -77,8 +77,9 @@ export interface SongLoop { start: number; end: number; off?: boolean }
 /** Another tempo from a beat on, until the next change. */
 export interface TempoChange { beat: number; bpm: number }
 
-/** A named part of the song, such as Verse. length: in beats. Each starts where the one before it ends, the first at the start of the song. */
-export interface SongSection { name: string; length: number }
+/** A named part of the song, such as Verse. length: in beats. Each starts where the one before it ends, the first at the start of the song.
+ * color: its own, as #rrggbb; without it, its name gives it one. */
+export interface SongSection { name: string; length: number; color?: string }
 
 /** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
@@ -472,6 +473,9 @@ function sanitizeTempos(x: unknown, bpm: number): TempoChange[] {
   return all.filter((t, i) => t.bpm !== (all[i - 1]?.bpm ?? bpm)).slice(0, MAX_TEMPOS);
 }
 
+/** Whether something is a colour as #rrggbb. */
+const isColor = (x: unknown): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x);
+
 /** Sections with a name and a length, as far as a song can reach. */
 function sanitizeSections(x: unknown): SongSection[] {
   let end = 0;
@@ -479,7 +483,7 @@ function sanitizeSections(x: unknown): SongSection[] {
     const name = tidyText(r.name, MAX_SECTION_NAME)?.trim();
     if (!isNumber(r.length) || r.length < MIN_LENGTH || end + r.length > MAX_BEAT) return [];
     end += r.length;
-    return [{ name: name || 'Section', length: r.length }];
+    return [{ name: name || 'Section', length: r.length, ...(isColor(r.color) ? { color: r.color.toLowerCase() } : {}) }];
   }).slice(0, MAX_SECTIONS);
 }
 
@@ -502,7 +506,7 @@ export function sanitizeSong(x: unknown): Song | null {
     return {
       id: trackId(t.id),
       ...(name?.trim() ? { name } : {}),
-      color: typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : CABLE_COLORS[i % CABLE_COLORS.length],
+      color: isColor(t.color) ? t.color : CABLE_COLORS[i % CABLE_COLORS.length],
       instrument,
       clips: raws(t.clips).map(c => sanitizeClip(c, clipId)).filter((c): c is Clip => !!c),
       vol: number(t.vol, 0, MAX_TRACK_VOL, 1),

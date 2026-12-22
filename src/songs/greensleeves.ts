@@ -77,4 +77,4 @@ export const greensleeves = (name: string): Song => makeSong(name, 96, [
     ...STARTS.map((_, n) => verse(n, swell(LUTE, 0.65))), last('A2+E3+A3+C4')], vol: 0.4, pan: -0.1 },
   { name: 'Cello', instrument: player('Synth cello'), clips: [...[1, 2, 3].map(n => verse(n, swell(BASS, 0.7))), last('A2')], vol: 0.5 },
   { name: 'Drum and tambourine', instrument: player('GM drum kit'), clips: [bars(STARTS[2], STARTS[2] + VERSE, DRUMS, 2, BAR), bars(STARTS[3], END - 1, DRUMS, 2, BAR)], vol: 0.5 },
-], { hall: 0.25, key: { root: 9, scale: 'dorian' }, chords: progression([names(['A', 'G', 'AE', 'A']), ...STARTS.map(() => names(CHORDS)), 'Am Am'].join(' '), 0, BAR), beatsPerBar: BAR, tempos: [{ beat: (END - 2) * BAR, bpm: 84 }, { beat: (END - 1) * BAR, bpm: 70 }] });
+], { hall: 0.25, sections: [['Intro', 0], ...STARTS.flatMap(at => [['Verse', at], ['Refrain', at + VERSE / 2]] as const), ['Outro', END]], key: { root: 9, scale: 'dorian' }, chords: progression([names(['A', 'G', 'AE', 'A']), ...STARTS.map(() => names(CHORDS)), 'Am Am'].join(' '), 0, BAR), beatsPerBar: BAR, tempos: [{ beat: (END - 2) * BAR, bpm: 84 }, { beat: (END - 1) * BAR, bpm: 70 }] });

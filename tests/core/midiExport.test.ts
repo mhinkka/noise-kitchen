@@ -9,6 +9,7 @@ import { laneAt, type Lanes } from '../../src/core/lanes';
 import { addTrack, makeClip, mixTrack, putClip, songFromPatch, trackName, type Note, type Song } from '../../src/core/song';
 import { notesStarting, trackNotes } from '../../src/core/songPlayback';
 import { PRESETS } from '../../src/presets';
+import { placedSections } from '../../src/core/sections';
 import { swung } from '../../src/core/swing';
 import { EXAMPLE_SONGS } from '../../src/songs';
 import { voicePatch } from '../fixtures';
@@ -88,6 +89,9 @@ describe('a song saved and opened again', () => {
     const s = example.make(), chosen = all(s).filter(c => trackNotes(s, c.track).length), { file, remarks } = midiOfSong(s, chosen), m = midiSong(reread(file));
     if ('error' in m) throw new Error(m.error);
     expect(m.beatsPerBar).toBe(s.beatsPerBar);
+    const starts = (x: Pick<Song, 'sections'>) => placedSections(x).map(p => [p.name, p.start]);
+    expect(starts(m)).toEqual(starts(s));
+    expect(m.about ?? '').not.toContain('Markers');
     const speeds = (x: { bpm: number; tempos?: { bpm: number }[] }) => [x.bpm, ...(x.tempos ?? []).map(t => t.bpm)];
     expect(speeds(m)).toHaveLength(speeds(s).length);
     speeds(m).forEach((bpm, i) => expect(bpm).toBeCloseTo(speeds(s)[i], 2));

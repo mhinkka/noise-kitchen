@@ -40,6 +40,6 @@ export const rubberBall = (name: string): Song => makeSong(name, 140, [
     bars(0, 4, low(['G', 'G', 'G', 'G'])), bars(4, 20, low(TUNE_ROUND), 8), bars(20, 28, low(SONG_ROUND)), bars(28, 36, low(TUNE_ROUND)), bars(36, 40, low(['G', 'G', 'D', 'D'])),
     bars(40, 56, moved(low(TUNE_ROUND), UP), 8), bars(56, 58, moved(melody('1/ G2 0.5/ - G2'), UP))], vol: 0.36 },
   { name: 'Drums', instrument: example('GM drum kit'), clips: [bars(0, 20, HOP, 1), bars(20, 28, CLAPS, 1), bars(28, 36, HOP, 1), bars(36, 56, CLAPS, 1)], vol: 0.77 },
-], { key: { root: 7, scale: 'major' }, chords: [
+], { sections: [['Intro', 0], ['Tune', 4], ['Middle', 20], ['Tune', 28], ['Break', 36], ['Tune', 40], ['Outro', 56]], key: { root: 7, scale: 'major' }, chords: [
   ...progression([names(['G', 'G', 'G', 'G']), names(TUNE_ROUND), names(TUNE_ROUND), names(SONG_ROUND), names(TUNE_ROUND), names(['G', 'G', 'D', 'D'])].join(' ')),
   ...progression([names(TUNE_ROUND), names(TUNE_ROUND), names(['G', 'G'])].join(' '), UP)] });

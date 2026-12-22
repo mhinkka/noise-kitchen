@@ -76,7 +76,7 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
   exampleSong('Neon harbour', 'Pop & rock', neonHarbour,
     'Synth-pop as in the early 1980s: a drum machine, a bass that jumps by octaves, and a synth that sings the hook in place of a singer.\n\n' +
     '- **Hook**, from bars 9, 41 and 77\n- **Verse**, from bars 17 and 49, for the voice\n- **Chorus**, from bars 33 and 61, on other chords\n- **Break**, from bar 57, without the drums\n\n' +
-    '**Try:**\n- loop the chorus on the strip above the bar numbers, and record a tune of your own over it\n- turn **Cutoff** on Bass while it plays\n- give Lead another instrument from *Leads*' + OURS),
+    '**Try:**\n- drag a chorus in the row over the tracks to another place: all tracks go along\n- loop the chorus on the strip above the bar numbers, and record a tune of your own over it\n- turn **Cutoff** on Bass while it plays\n- give Lead another instrument from *Leads*' + OURS),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
     '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: pad and bells without the kick, and the filter of Pad opens slowly\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +

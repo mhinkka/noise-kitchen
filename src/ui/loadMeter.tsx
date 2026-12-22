@@ -80,9 +80,9 @@ export function LoadMeter({ engine, song, patch, onReveal }: { engine: Engine; s
   return (
     <div className="loadm" ref={box}>
       <button className="loadm-btn" aria-expanded={open} onClick={() => { setPerModule(null); setOpen(o => !o); }}
-        data-tip="Sound: how much of this computer's real-time audio budget the sound of all tracks uses now. It goes up with the notes that sound, and near 100% the sound starts to crackle. UI: how much of the page's time goes to redrawing scopes, meters and lights, updated every second; lower it with Live displays in Settings. Click for each module's share."
-        data-tip-title="CPU: sound and display load">
-        <span className="loadm-cpu">CPU</span>
+        data-tip="Rough estimates, as browsers do not tell the real load. Sound: how much of this computer's real-time audio budget the sound of all tracks uses now. It goes up with the notes that sound, and near 100% the sound starts to crackle. UI: how much of the page's time goes to redrawing scopes, meters and lights, updated every second; lower it with Live displays in Settings. Click for each module's share."
+        data-tip-title="CPU: estimated sound and display load">
+        <span className="loadm-cpu">CPU <small>estimate</small></span>
         {/* One bar for both: the sound's share in its own colour, then the display redraws' share after it */}
         <span className="loadm-bar stacked">
           <i style={{ width: load === null ? 0 : pct(Math.min(1, load)) }} />

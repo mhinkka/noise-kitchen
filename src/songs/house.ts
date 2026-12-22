@@ -34,4 +34,4 @@ export const house = (name: string): Song => makeSong(name, 124, [
   { name: 'Acid', instrument: example('Gated acid'), clips: [hold(16, 24), hold(40, 54)], vol: 0.6, pan: 0.25, lines: { 'vcf.cutoff': ACID_OPENS } },
   { name: 'Pad', instrument: example('Poly PWM strings'), clips: [bars(24, 32, PADS, 4), bars(32, 48, PADS, 4)], vol: 0.3, lines: { 'vcf.cutoff': PAD_OPENS } },
   { name: 'Bell', instrument: example('Electric bell'), clips: [bars(24, 32, TUNE, 4), bars(40, 48, TUNE, 4)], vol: 0.55, pan: 0.2 },
-], { key: { root: 0, scale: 'minor' }, chords: NAMES.repeat(14), swing: { unit: 1 / 4, share: 0.54 } });
+], { sections: [['Intro', 0], ['Groove', 8], ['Break', 24], ['Drop', 32], ['Outro', 48]], key: { root: 0, scale: 'minor' }, chords: NAMES.repeat(14), swing: { unit: 1 / 4, share: 0.54 } });

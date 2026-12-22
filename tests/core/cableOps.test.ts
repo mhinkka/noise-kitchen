@@ -1,6 +1,7 @@
 // Cable colours: stepping through the palette and recolouring one cable.
 import { describe, expect, it } from 'vitest';
-import { CABLE_COLOR_NAMES, cableColorName, MAX_PALETTE, newPaletteColor, nextCableColor, recolorCable, tidyPalette } from '../../src/core/cableOps';
+import { CABLE_COLOR_NAMES, cableColorName, MAX_PALETTE, newPaletteColor, nextCableColor, recolorCable, textOn, tidyPalette } from '../../src/core/cableOps';
+import { SECTION_COLORS } from '../../src/core/cableColors';
 import { CABLE_COLORS } from '../../src/core/patch';
 import type { Patch } from '../../src/core/types';
 
@@ -76,4 +77,12 @@ describe('adding a colour to a palette', () => {
       pal = [...pal, c];
     }
   });
+});
+
+describe('the colours of sections', () => {
+  it('have names, and white text can be read on all of them', () => {
+    for (const c of SECTION_COLORS) expect([cableColorName(c).startsWith('#'), textOn(c)]).toEqual([false, '#ffffff']);
+  });
+  it('take dark text once they are light', () => expect([textOn('#ffe680'), textOn('#000000')]).toEqual(['#111214', '#ffffff']));
+  it('are what a palette of them lacks first', () => expect(newPaletteColor(SECTION_COLORS.slice(1), SECTION_COLORS)).toBe(SECTION_COLORS[0]));
 });

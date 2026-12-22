@@ -34,7 +34,7 @@ const closing = (bass: string, tenor: string, run: string): Note[] => [
   ...melody(`4/ ${bass}`), ...melody(`0.25/ - 3.75/ ${tenor}`), ...melody(`0.25/ - - ${run}`),
 ];
 
-/** The song: a clip for every four bars, and one for the end. */
+/** The song: a clip for every four bars, and one for the end. Its sections go by the harmony. */
 export const prelude = (name: string): Song => makeSong(name, 66, [{
   name: 'Keys', instrument: example('Lute keys'), vol: 0.7,
   clips: [
@@ -46,4 +46,4 @@ export const prelude = (name: string): Song => makeSong(name, 66, [{
       ...melody('4/ C2+E4+G4+C5').map(n => ({ ...n, start: n.start + 8 })),
     ]),
   ],
-}], { key: { root: 0, scale: 'major' }, chords: NAMES });
+}], { sections: [['Opening', 0], ['To G', 4], ['Back to C', 11], ['Darker', 19], ['Over a low G', 23], ['Ending', 31]], key: { root: 0, scale: 'major' }, chords: NAMES });

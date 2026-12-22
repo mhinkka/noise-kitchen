@@ -39,7 +39,7 @@
 .mdopen svg{flex:none}
 .lib .saveform button.mdopen{display:flex;min-height:0;width:26px;height:24px;padding:0}
 /* A tooltip with a description takes the pointer, so its text can scroll and its button be pressed */
-.tip.live{pointer-events:auto}
+.tip.live{pointer-events:auto;overflow-y:auto}
 .tip .tipmd{--md-max:min(220px,40vh)}
 /* The separate dialog: the whole text, scrolling in the dialog */
 .mdd-overlay{z-index:70}

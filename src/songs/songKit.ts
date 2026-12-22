@@ -7,10 +7,11 @@ import { putTimedChords, type TimedChord } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
 import { withInfo } from '../core/instrumentInfo';
 import { uid } from '../core/patch';
-import { makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
+import { lastBarEnd, makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
 import type { Swing } from '../core/swing';
 import type { ModType, Patch } from '../core/types';
 import type { SongKey } from '../core/scales';
+import { sectionsFrom } from '../core/sections';
 import { PRESETS } from '../presets';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -159,6 +160,9 @@ const automated = (p: Patch, lines: Record<string, Line>, beatsPerBar: number) =
   return withLine(q, module, param, points.map(([bar, value]) => [bar * beatsPerBar, value]));
 }, p);
 
+/** The parts of a song: names, each with the bar where it starts, counted from 0. */
+type Parts = readonly (readonly [name: string, bar: number])[];
+
 /** The example instrument of an effect track that the tracks of a song with a hall share. */
 const HALL = 'Shared hall';
 
@@ -166,10 +170,11 @@ const HALL = 'Shared hall';
  * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
  * key, swing: the song's.
  * chords: the song's from its start, as text or made by progression, one to a bar unless told otherwise.
+ * sections: its parts, each a name with the bar it starts at, counted from 0; the last goes on to the end. Names that repeat are numbered.
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, tempos, hall, key, chords, swing }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing } = {}): Song {
+  { beatsPerBar = 4, tempos, hall, key, chords, swing, sections = [] }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
   const song: Song = {
@@ -182,5 +187,7 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
       ...(room ? [room] : []),
     ],
   };
+  const parts = sectionsFrom(sections.map(([title, bar]) => ({ name: title, start: bar * beatsPerBar })), lastBarEnd(song) ?? 0);
+  if (parts.length) song.sections = parts;
   return chords ? putTimedChords(song, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : song;
 }

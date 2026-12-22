@@ -1,7 +1,7 @@
 // The sections of a song: they lie end to end, on bar lines, and naming them changes no music.
 import { describe, expect, it } from 'vitest';
 import { overLimit } from '../../src/core/rearrange';
-import { copySection, deleteSection, deleteTime, dropPlace, freeName, insertTime, moveSection, moveSectionEnd, placedSections, removeSection, SECTION_NAMES, sectionAt, sectionColor, startSection } from '../../src/core/sections';
+import { colorOfName, colorSection, copySection, deleteSection, deleteTime, dropPlace, freeName, insertTime, moveSection, moveSectionEnd, placedSections, removeSection, renameSection, SECTION_NAMES, sectionAt, sectionColor, startSection } from '../../src/core/sections';
 import { MAX_SECTIONS, makeClip, putClip, sanitizeSong, songFromPatch, type Song } from '../../src/core/song';
 import { compactSong, expandSong } from '../../src/core/songShare';
 import { trackNotes } from '../../src/core/songPlayback';
@@ -126,9 +126,26 @@ describe('moving, copying and deleting sections', () => {
 
 describe('colours', () => {
   it('are the same for the same kind, and differ for those on offer', () => {
-    expect(sectionColor('Verse 2')).toBe(sectionColor('verse'));
-    expect(sectionColor('Drop 1')).toBe(sectionColor('Drop 2'));
-    expect(new Set(SECTION_NAMES.map(sectionColor)).size).toBe(SECTION_NAMES.length);
+    expect(colorOfName('Verse 2')).toBe(colorOfName('verse'));
+    expect(colorOfName('Drop 1')).toBe(colorOfName('Drop 2'));
+    expect(new Set(SECTION_NAMES.map(n => colorOfName(n))).size).toBe(SECTION_NAMES.length);
+  });
+  it('come out of the palette given, however short', () => {
+    expect(['Intro', 'Verse', 'Pre-chorus'].map(n => colorOfName(n, ['#111111', '#222222']))).toEqual(['#111111', '#222222', '#111111']);
+  });
+  it('are kept once given, through every change of the sections, storage and links', () => {
+    const s = colorSection(song(16, 'Intro 4, Verse 4, Chorus 8'), 1, '#123456'), colors = (x: Song) => x.sections!.map(y => `${y.name}${y.color ?? ''}`).join(' ');
+    expect(sectionColor(s.sections![1])).toBe('#123456');
+    expect(colors(s)).toBe('Intro Verse#123456 Chorus');
+    expect(colors(moveSection(s, 1, 0))).toBe('Verse#123456 Intro Chorus');
+    expect(colors(copySection(s, 1, 3))).toBe('Intro Verse#123456 Chorus Verse 2#123456');
+    expect(colors(insertTime(deleteTime(s, 0, 4), 4, 4))).toBe(colors(s));
+    expect(colors(moveSectionEnd(renameSection(s, 1, 'Solo'), 0, 8))).toBe('Intro Solo#123456 Chorus');
+    expect(colors(startSection(s, 24, 'Break'))).toBe('Intro Verse#123456 Break Chorus');
+    expect(sanitizeSong(JSON.parse(JSON.stringify(s)))!.sections).toEqual(s.sections);
+    expect(expandSong(JSON.parse(JSON.stringify(compactSong(s))))!.sections).toEqual(s.sections);
+    expect(colorSection(s, 1)).toEqual({ ...s, sections: s.sections!.map(({ name, length }) => ({ name, length })) });
+    expect(sanitizeSong({ ...s, sections: [{ name: 'A', length: 4, color: 'red' }] })!.sections).toEqual([{ name: 'A', length: 4 }]);
   });
 });
 

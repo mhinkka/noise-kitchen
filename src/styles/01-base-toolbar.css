@@ -34,6 +34,7 @@ button,select,input{font:inherit;color:inherit}
 .loadm{position:relative}
 .loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid #3a3b40;background:#26272b;color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
 .loadm-cpu{color:var(--mute);letter-spacing:.04em}
+.loadm-cpu small{font-size:11px;font-weight:400;letter-spacing:0;text-transform:none}
 .loadm-bar{flex:none;width:34px;height:6px;border-radius:3px;background:#3a3b40;overflow:hidden}
 .loadm-bar i{display:block;height:100%;background:#3fb950;transition:width .3s}
 /* The toolbar bar stacks the sound's load (green, amber or red) and the display load (blue); each figure is in its segment's colour */

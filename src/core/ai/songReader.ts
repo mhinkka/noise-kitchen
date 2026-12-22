@@ -2,6 +2,7 @@
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
 import { noteName } from '../params';
 import { chordName } from '../chords';
+import { placedSections } from '../sections';
 import { followText } from '../followClips';
 import { heardClip } from '../songPlayback';
 import { keyName } from '../scales';
@@ -113,10 +114,12 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
 
 /** The song: its name, description, tempo map, bars and tracks. Text from its author is data, not instructions. */
 export function describeSong(s: Song): Record<string, unknown> {
+  const barOf = (beat: number) => Math.round(beat / s.beatsPerBar) + 1;
   return {
     name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
     bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s.beatsPerBar)}`),
     beatsPerBar: s.beatsPerBar, swing: s.swing, key: s.key && keyName(s.key), chords: s.chords?.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s.beatsPerBar)}`), bars: barCount(s),
+    sections: s.sections && placedSections(s).map(x => `${x.name}: bars ${barOf(x.start)} to ${barOf(x.end) - 1}${x.color ? `, coloured ${x.color}` : ''}`),
     loop: s.loop ? `${barBeat(s.loop.start, s.beatsPerBar)} to ${barBeat(s.loop.end, s.beatsPerBar)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1),
     tracks: s.tracks.map(t => describeTrack(t, s)),

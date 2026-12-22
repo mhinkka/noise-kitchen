@@ -4,7 +4,8 @@ import { enginePatch } from '../src/core/bypass';
 import { chordAt, CHORDS } from '../src/core/chords';
 import { inKey } from '../src/core/scales';
 import { songNotesAt } from '../src/core/songNotes';
-import { sanitizeSong, songEnd, type Song } from '../src/core/song';
+import { placedSections } from '../src/core/sections';
+import { lastBarEnd, sanitizeSong, songEnd, type Song } from '../src/core/song';
 import { isEffectTrack } from '../src/core/sends';
 import { noteRoute, noteTargets, playsDrums, trackNotes } from '../src/core/songPlayback';
 import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
@@ -51,6 +52,27 @@ describe('example songs', () => {
       const notes = played(made, i);
       for (const n of notes) expect(notes.filter(x => x.start <= n.start && x.end > n.start + 1e-6).length, `${t.name} at beat ${n.start}`).toBeLessThanOrEqual(voices);
     });
+  });
+});
+
+describe('the sections of the songs', () => {
+  it.each(SONGS)('%s has them from its first bar to its last, each on a bar line', (_, s) => {
+    const made = s.make(), all = placedSections(made);
+    expect(all.length).toBeGreaterThan(3);
+    expect(all[all.length - 1].end).toBe(lastBarEnd(made));
+    for (const x of all) expect([x.length > 0, x.start % made.beatsPerBar]).toEqual([true, 0]);
+  });
+
+  /** The share of the notes in the first bars of a section that come again in another. */
+  const alike = (name: string, a: string, b: string, bars = 15) => {
+    const s = song(name), all = placedSections(s), notes = s.tracks.map((_, i) => played(s, i));
+    const of = (n: string) => { const { start } = all.find(x => x.name === n)!; return new Set(notes.flatMap((ns, i) => ns.filter(x => x.start >= start && x.start < start + bars * s.beatsPerBar).map(x => `${i} ${x.pitch} ${(x.start - start).toFixed(2)}`))); };
+    const one = of(a), two = of(b);
+    return [...one].filter(x => two.has(x)).length / one.size;
+  };
+  it.each([['The Entertainer', 'A', 'A 2'], ['Eine kleine Nachtmusik', 'Exposition', 'Recapitulation'], ['Symphony No. 7: Allegretto', 'Middle', 'Middle 2', 12], ['Neon harbour', 'Hook', 'Hook 2', 8],
+    ['One bar, many chords', 'Chorus', 'Chorus 2', 7]] as [string, string, string, number?][])('%s: %s comes again as %s', (name, a, b, bars) => {
+    expect(alike(name, a, b, bars)).toBeGreaterThan(0.8);
   });
 });
 

@@ -10,7 +10,7 @@ import { ToolInputError } from './toolInput';
 export const EDIT_TOOLS: BetaTool[] = [
   {
     name: 'edit_song', eager_input_streaming: true,
-    description: `Changes the song: its tracks, mix, tempo, key, chords and clips with their notes. The operations are done in order, and all of them or, if any is wrong, none. Everything you change while answering one message is one step that the user's Undo takes back. Returns what was done and the ids of what was made. Places are bars counted from 1 (decimals for a part of a bar); notes are placed in beats from their clip's start.
+    description: `Changes the song: its tracks, mix, tempo, key, chords, sections and clips with their notes. The operations are done in order, and all of them or, if any is wrong, none. Everything you change while answering one message is one step that the user's Undo takes back. Returns what was done and the ids of what was made. Places are bars counted from 1 (decimals for a part of a bar); notes are placed in beats from their clip's start.
 Operations, each an object with "op":
 - addTrack {instrument?: an example or saved instrument's name, or "empty"; name?}
 - removeTrack {track}, renameTrack {track, name}, moveTrack {track, position: from 1}, duplicateTrack {track}, colorTrack {track, color: "#rrggbb"}
@@ -24,6 +24,11 @@ Operations, each an object with "op":
 - setKey {key: a note and a scale, as "A minor" or "Bb major", or "none"}: marks the key and moves no notes (the user can move them with Transpose the song… in the Key menu)
 - setChords {chords, bar?: where they start (1 if left out), toEnd?: true to go round them to the end of the song}: puts chords in the row over the tracks, in place of those there; an empty list removes the chords from the bar on. Each chord is a name for one bar ("Am7", "F", "C/E", "N.C." for none) or {chord, bars}. They make no sound themselves
 - followChords {clips: ids, or track for all its clips; way: "shape" (the notes move with the root and keep their shape: basses, riffs, melodies), "near" (each goes to the nearest note of the new chord: pads, held chords) or "off"}: from then on their notes move whenever the chords change; not for drums. The notes must fit the chords there when it is switched on, as they are taken as written over them. So one bar that fits the first chord, in a clip repeating every bar, plays the whole progression: add it with addClip and repeatEvery, then followChords. To give clips new chords, make them follow first and then use setChords
+- setSections {sections: a list of {name, bar: the whole bar it starts at, color?: "#rrggbb", only if the user wants one, as names give colours}}: names the parts of the song (Intro, Verse, Chorus…), in place of the names there; each goes on to the next and the last to the end of the song, and an empty list removes the names. No music changes. Names that repeat are numbered (Verse, Verse 2)
+- moveSection {section: its name, before: another section's name, or "end"}, copySection {section, before?: right after itself if left out}: with all that is in its bars, on all tracks: clips, chords, tempo changes and lines. What comes after moves along
+- deleteSection {section}: with its bars and all that is in them; to remove only names use setSections
+- insertBars {bar, bars}: that many empty bars before a bar, on all tracks; deleteBars {bar: the first, bars}: takes bars out of all tracks, and what comes after moves up
+These last five can cut clips in two and give the pieces new ids: read_song again before naming clips after them. To repeat or reorder parts of a song use them, not one moveClip after another
 A note is {pitch: "C4", "F#3", "Bb2" or 0 to 127 (C4 is 60), beat: from the clip's start, length: in beats, velocity?: percent 1 to 100, 80 if left out}. Tracks are named by id or name, clips by id (read_song gives them).`,
     input_schema: {
       type: 'object', additionalProperties: false, required: ['operations'],

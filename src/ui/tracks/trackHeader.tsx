@@ -13,6 +13,7 @@ import { loadLevel } from '../loadMeter';
 import { ModuleMenu } from '../moduleMenu';
 import { instrumentTip } from '../presetMenu';
 import { useSettings } from '../settings';
+import { Swatches } from '../swatches';
 import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
 import { trackClipboard } from './trackClipboard';
@@ -139,12 +140,8 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
             { act: 'down', label: 'Move down', disabled: place === count - 1 },
             { act: 'remove', label: 'Delete track', keys: 'Del', sep: true },
           ]}>
-          <div className="swatches" role="group" aria-label="Track colour">
-            {palette.map(c => (
-              <button key={c} className={'swatch' + (c === t.color ? ' cur' : '')} style={{ background: c }} aria-label={cableColorName(c)} aria-pressed={c === t.color} title={cableColorName(c)}
-                onClick={() => { setMenu(null); edits.change(s => colorTrack(s, t.id, c), `Coloured the track “${name}” ${cableColorName(c).toLowerCase()}`); }} />
-            ))}
-          </div>
+          <Swatches label="Track colour" palette={palette} current={t.color}
+            onPick={c => { setMenu(null); edits.change(s => colorTrack(s, t.id, c), `Coloured the track “${name}” ${cableColorName(c).toLowerCase()}`); }} />
         </ModuleMenu>
       )}
     </div>

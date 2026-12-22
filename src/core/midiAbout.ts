@@ -53,7 +53,7 @@ export function aboutMidi(file: MidiFile, shown: readonly string[]): string | un
   const list = (label: string, values: readonly string[]) => (values.length ? [`**${label}:**\n${values.map(v => `- ${plain(v)}`).join('\n')}`] : []);
   const all = [
     ...line('Title', titles), ...line('Copyright', copyright), ...(file.key ? line('Key', [keyName(file.key)]) : []),
-    ...list('Notes', notes), ...list('Track texts', names), ...line('Sections', markers),
+    ...list('Notes', notes), ...list('Track texts', names), ...line('Markers', markers),
   ].join('\n\n');
   if (all.length <= MAX_DESC) return all || undefined;
   // Cut between words, so that no mark is cut in two

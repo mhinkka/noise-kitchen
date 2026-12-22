@@ -1,7 +1,7 @@
 # Plan: the sections of a song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 14, 15, 31, 34, 36, 42, 51, 58 and 59.
-Status: **phases 1 to 3 are built** (decisions 63 to 65). The user has agreed to all five decisions below.
+Status: **all its phases are built** (decisions 63 to 65 and 67); the assistant's eval was not run (see phase 4). The user has agreed to all five decisions below.
 
 ## What it should do
 
@@ -115,7 +115,7 @@ Changes:
 - **Lines:** `mapPoints` (`core/automation.ts`) changes one point at a time and does not know the knob. A function that changes whole lines and gets the `ParamDef` is needed, also inside sub-patches; make `mapPoints` a use of it.
 - **The ruler** (`ui/tracks/ruler.tsx`): the row is its top strip, over the loop. Edges are dragged as `RulerMarks` are. Dragging a section by its body is new, with the draft (`useDraft`) as for clips.
 - **MIDI:** a section is written as a marker (`midiExport.ts`). `MidiText` already reads markers; opening a file makes sections of those on bar lines (`midiImport.ts`). `aboutMidi` then leaves them out of the description.
-- **The assistant:** `read_song` lists the sections; `edit_song` gets `setSections`, `moveSection`, `copySection`, `removeSection` and `insertBars`. Run the eval before and after.
+- **The assistant:** `read_song` lists the sections; `edit_song` gets `setSections`, `moveSection`, `copySection`, `deleteSection`, `insertBars` and `deleteBars`. Run the eval before and after.
 - **Undo:** each edit is one labelled step, such as *Moved Chorus before Verse 2*.
 
 ## What the user sees
@@ -135,7 +135,8 @@ Each ends with `npm run check`, a look in the browser on a mouse and a phone siz
 1. **Rearranging.** *Built.* `core/rearrange.ts` with its tests, and the two entries of the ruler's menu for inserting and deleting bars. The hardest phase, and **useful by itself**.
 2. **The section row.** *Built.* `core/sections.ts`, `Song.sections`, the row, names, edges, colours, playing and looping a section, and files and links.
 3. **Moving and copying.** *Built.* Dragging, the rest of the menu, the keys.
-4. **Around it.** MIDI markers in and out, the assistant's operations, sections for the example songs. A list of where their parts begin exists only for some, so listen to or read the others first.
+4. **Around it.** *Built.* MIDI markers in and out, the assistant's operations, sections for the example songs. The parts of the songs from scores were found from their notes: where bars come again, and where
+   the music gets fuller or thinner. Still to do by hand, as it needs a key or a plan: the eval ([ai-eval.md](ai-eval.md), cases 30 to 32 are new).
 
 ## Later
 

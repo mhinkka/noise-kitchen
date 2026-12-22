@@ -21,4 +21,4 @@ export const rain = (name: string): Song => makeSong(name, 84, [
   { name: 'Pad', instrument: example('Poly PWM strings'), clips: [following(bars(0, 48, PAD, 1), 'near', OVER)], vol: 0.24, pan: -0.15 },
   { name: 'Melody', instrument: example('Wandering melody'), clips: [hold(4, 24), hold(28, 46)], vol: 1.1, pan: 0.1 },
   { name: 'Bells', instrument: example('Gated bells'), clips: [hold(0, 8), hold(20, 47)], vol: 0.32, pan: 0.25 },
-], { key: { root: 2, scale: 'major' }, chords: CHORDS });
+], { sections: [['Intro', 0], ['Verse', 8], ['Chorus', 16], ['Break', 24], ['Verse', 28], ['Chorus', 36], ['Outro', 44]], key: { root: 2, scale: 'major' }, chords: CHORDS });

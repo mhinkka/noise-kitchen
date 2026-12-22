@@ -1,6 +1,6 @@
 // Cable colours: the palette new cables take their colours from, and pure patch edits on a cable's
 // colour. Each edit returns a new patch, so the app can hand it straight to its undo history.
-import { CABLE_COLOR_NAMES, CABLE_COLORS } from './cableColors';
+import { CABLE_COLOR_NAMES, CABLE_COLORS, SECTION_COLOR_NAMES, SECTION_COLORS } from './cableColors';
 import type { Patch } from './types';
 
 export { CABLE_COLOR_NAMES };
@@ -10,10 +10,17 @@ export const MIN_PALETTE = 2, MAX_PALETTE = 12;
 
 const HEX = /^#[0-9a-f]{6}$/;
 
+/** The names of all default colours. */
+const NAMES = new Map<string, string>([...CABLE_COLORS.map((c, i) => [c, CABLE_COLOR_NAMES[i]] as const), ...SECTION_COLORS.map((c, i) => [c, SECTION_COLOR_NAMES[i]] as const)]);
+
 /** A colour's name: the default ones by name, others as their #rrggbb code. */
-export function cableColorName(c: string) {
-  const i = (CABLE_COLORS as readonly string[]).indexOf(c.toLowerCase());
-  return i >= 0 ? CABLE_COLOR_NAMES[i] : c.toUpperCase();
+export const cableColorName = (c: string) => NAMES.get(c.toLowerCase()) ?? c.toUpperCase();
+
+/** The colour of text that can be read on a colour given as #rrggbb: white, or nearly black on a light one. */
+export function textOn(color: string): string {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  // White needs a contrast of 3 at least, as large text does by the rules for accessible pages
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3 ? '#ffffff' : '#111214';
 }
 
 /**
@@ -36,9 +43,9 @@ export function recolorCable(p: Patch, id: string, color: string): Patch {
   return { ...p, cables: p.cables.map(c => (c.id === id ? { ...c, color } : c)) };
 }
 
-/** A colour to add to a palette: the first default colour it lacks, or else an evenly spread new hue. */
-export function newPaletteColor(palette: readonly string[]): string {
-  const missing = CABLE_COLORS.find(c => !palette.includes(c));
+/** A colour to add to a palette: the first default colour it lacks, or else an evenly spread new hue. defaults: the colours that kind of palette starts with. */
+export function newPaletteColor(palette: readonly string[], defaults: readonly string[] = CABLE_COLORS): string {
+  const missing = defaults.find(c => !palette.includes(c));
   if (missing) return missing;
   // golden-angle hues spread well whatever is already there
   const h = (palette.length * 137.5) % 360;

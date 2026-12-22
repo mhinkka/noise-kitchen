@@ -16,7 +16,7 @@ describe('aboutMidi', () => {
     const file = read(track([0, title('Autumn')], [0, text(2, '© 1999 A. Composer')], [0, text(1, 'Sequenced by hand')], [0, text(1, 'at https://a.test/my_page')], [0, meta(0x59, 0xfe, 1)], [96, text(6, 'Verse')], [192, text(6, 'Chorus')]),
       tune([0, title('Flute')], [0, text(4, 'Pan flute')]), track([0, title('Thanks to all')]));
     expect(aboutMidi(file, ['Flute'])).toBe('**Title:** Autumn\n\n**Copyright:** © 1999 A. Composer\n\n**Key:** G minor\n\n'
-      + '**Notes:**\n- Sequenced by hand\n- at https://a.test/my_page\n\n**Track texts:**\n- Pan flute\n- Thanks to all\n\n**Sections:** Verse, Chorus');
+      + '**Notes:**\n- Sequenced by hand\n- at https://a.test/my_page\n\n**Track texts:**\n- Pan flute\n- Thanks to all\n\n**Markers:** Verse, Chorus');
   });
 
   it('shows signs as they are, and says each thing once', () => {

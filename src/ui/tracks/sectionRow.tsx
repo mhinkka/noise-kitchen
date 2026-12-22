@@ -3,13 +3,16 @@
 // The rules are in core/sections.ts.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
-import { copySection, deleteSection, dropPlace, freeName, moveSection, moveSectionEnd, placeAfterMove, placedSections, removeSection, renameSection, SECTION_NAMES, sectionAt, sectionColor, startSection, type PlacedSection } from '../../core/sections';
+import { cableColorName, textOn } from '../../core/cableOps';
+import { colorOfName, colorSection, copySection, deleteSection, dropPlace, freeName, moveSection, moveSectionEnd, placeAfterMove, placedSections, removeSection, renameSection, SECTION_NAMES, sectionAt, sectionColor, startSection, type PlacedSection } from '../../core/sections';
 import { loopSong, MAX_SECTION_NAME, MAX_SECTIONS, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { snapDown } from '../../core/timeline';
 import { quoted } from '../../core/undoLabels';
 import { ModuleMenu } from '../moduleMenu';
 import { playSong } from '../playSong';
+import { useSettings } from '../settings';
+import { Swatches } from '../swatches';
 import { barNumber, barsText, InsertBarsMenu, rearrangeSong } from './barEdits';
 import { pressDrag } from './pressDrag';
 import { Strip, type StripView } from './rulerMarks';
@@ -48,7 +51,8 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
   const closeInserting = useCallback(() => setInserting(null), []);
   /** Which of the sections shown is being dragged. */
   const [lifted, setLifted] = useState<number | null>(null);
-  const { shown } = draft, sections = placedSections(shown), bar = song.beatsPerBar;
+  const { shown } = draft, sections = placedSections(shown), bar = song.beatsPerBar, palette = useSettings().sectionPalette;
+  const look = (x: PlacedSection) => { const color = sectionColor(x, palette); return { left: x.start * zoom, width: x.length * zoom, color: textOn(color), '--sec': color } as React.CSSProperties; };
 
   /** A press on a beat: the menu of the section there, or the box that starts one. */
   const openAt = (x: number, y: number, on: number) => {
@@ -125,7 +129,7 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
     <Strip className="tl-sections" label="Sections" view={view} position={() => engine.transport.position()} onOpen={openAt}
       title="Click a bar to start a section there, such as a verse or a chorus.">
       {sections.map(x => (
-        <button key={x.index} className={'tl-section' + (x.index === lifted ? ' lifted' : '')} style={{ left: x.start * zoom, width: x.length * zoom, '--sec': sectionColor(x.name) } as React.CSSProperties}
+        <button key={x.index} className={'tl-section' + (x.index === lifted ? ' lifted' : '')} style={look(x)}
           aria-label={`${x.name}, ${barsText(shown, x.start, x.end)}`} title={`${x.name}, ${barsText(shown, x.start, x.end)}. Click for its menu. Drag it to move it with all that is in it, on all tracks; hold Ctrl to copy it.`}
           onPointerDown={e => sectionDown(e, x)} onKeyDown={e => key(e, x)}><span>{x.name}</span></button>
       ))}
@@ -145,13 +149,14 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
 function SectionMenu({ x, y, beat, song, engine, edits, onRemove, onRearrange, onName, onInsert, onClose }: At & {
   song: Song; engine: Engine; edits: SongEdits; onRemove(x: PlacedSection): void; onRearrange(r?: Rearranging): void; onName(index?: number): void; onInsert(beat: number): void; onClose(): void;
 }) {
-  const it = sectionAt(song, beat);
+  const it = sectionAt(song, beat), palette = useSettings().sectionPalette;
   if (!it) return null;
   const all = placedSections(song), earlier = nudging(all, it, -1), later = nudging(all, it, 1);
   const pick = (act: string) => {
     if (act === 'play') playSong(engine, it.start);
     else if (act === 'loop') edits.change(s => loopSong(s, it.start, it.end), `Looped ${quoted(it.name)}`);
     else if (act === 'rename') onName(it.index);
+    else if (act === 'plaincolor') edits.change(s => colorSection(s, it.index), `Took the colour of ${quoted(it.name)} from its name`);
     else if (act === 'start') onName();
     else if (act === 'duplicate') onRearrange(duplicating(all, it));
     else if (act === 'earlier') onRearrange(earlier);
@@ -161,11 +166,12 @@ function SectionMenu({ x, y, beat, song, engine, edits, onRemove, onRearrange, o
     else onRemove(it);
   };
   return (
-    <ModuleMenu x={x} y={y} title={`${it.name}, ${barsText(song, it.start, it.end)}`} color={sectionColor(it.name)} onClose={onClose} onPick={pick}
+    <ModuleMenu x={x} y={y} title={`${it.name}, ${barsText(song, it.start, it.end)}`} color={sectionColor(it, palette)} onClose={onClose} onPick={pick}
       items={[
         { act: 'play', label: 'Play from here' },
         { act: 'loop', label: 'Loop this section' },
         { act: 'rename', label: 'Rename…', sep: true },
+        ...(it.color ? [{ act: 'plaincolor', label: 'Colour by its name', tip: 'Takes away its own colour, so that it looks like others of its name again.' }] : []),
         ...(beat > it.start ? [{ act: 'start', label: `Start another section at bar ${barNumber(song, beat)}…`, disabled: (song.sections?.length ?? 0) >= MAX_SECTIONS }] : []),
         { act: 'duplicate', label: 'Duplicate', keys: 'Ctrl+D', sep: true, tip: 'Puts a copy of it, with all that is in it, right after it.' },
         { act: 'earlier', label: 'Move earlier', keys: 'Alt+←', disabled: !earlier },
@@ -173,13 +179,17 @@ function SectionMenu({ x, y, beat, song, engine, edits, onRemove, onRearrange, o
         { act: 'insert', label: 'Insert empty bars before it…' },
         { act: 'remove', label: 'Remove the name only', keys: 'Del', sep: true, tip: 'The section before it goes on over its bars. The music stays.' },
         { act: 'delete', label: 'Delete the section and its bars', tip: 'Takes its bars out of all tracks. What comes after moves up.' },
-      ]} />
+      ]}>
+      <Swatches label="Section colour" palette={palette} current={sectionColor(it, palette)}
+        onPick={c => { onClose(); edits.change(s => colorSection(s, it.index, c), `Coloured ${quoted(it.name)} ${cableColorName(c).toLowerCase()}`); }} />
+    </ModuleMenu>
   );
 }
 
 /** Asks for a section's name: one of the usual ones by a click, or any other typed. A name that is taken gets a number. */
 function NameBox({ x, y, beat, rename, song, edits, onClose }: Naming & { song: Song; edits: SongEdits; onClose(): void }) {
   const field = useRef<HTMLInputElement>(null), old = rename === undefined ? undefined : song.sections?.[rename]?.name;
+  const palette = useSettings().sectionPalette;
   useEffect(() => {
     // For another name of one that has one: after the menu, which gives the keyboard to its first entry
     if (rename === undefined) return undefined;
@@ -197,7 +207,7 @@ function NameBox({ x, y, beat, rename, song, edits, onClose }: Naming & { song: 
   return (
     <ModuleMenu x={x} y={y} title={old === undefined ? `A section from bar ${barNumber(song, beat)} on` : `Rename ${old}`} items={[]} onPick={() => {}} onClose={onClose}>
       <div className="tl-chordpick tl-sectionpick">
-        {SECTION_NAMES.map(n => <button key={n} style={{ '--sec': sectionColor(n) } as React.CSSProperties} onClick={() => take(n)}>{n}</button>)}
+        {SECTION_NAMES.map(n => <button key={n} style={{ '--sec': colorOfName(n, palette) } as React.CSSProperties} onClick={() => take(n)}>{n}</button>)}
       </div>
       <label className="tl-numberfield tl-sectionname">
         <input ref={field} defaultValue={old} placeholder="Another name" aria-label="Name of the section" maxLength={MAX_SECTION_NAME} spellCheck={false} autoComplete="off"

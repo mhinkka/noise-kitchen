@@ -46,4 +46,4 @@ export const neonHarbour = (name: string): Song => makeSong(name, 132, [
     bars(56, 60, swell(arp(ROUND), 0.7)), bars(76, 84, swell(arp(ROUND), 0.7), 4)], vol: 0.24, pan: 0.35 },
   { name: 'Strings', instrument: example('Poly PWM strings'), clips: [
     bars(8, 32, pad(ROUND), 4), bars(32, 40, pad(LIFT)), bars(40, 60, pad(ROUND), 4), bars(60, 76, pad(LIFT), 8), bars(76, 84, pad(ROUND), 4)], vol: 0.23, pan: -0.25 },
-], { key: { root: 4, scale: 'minor' }, chords: NAMES });
+], { sections: [['Intro', 0], ['Hook', 8], ['Verse', 16], ['Chorus', 32], ['Hook', 40], ['Verse', 48], ['Break', 56], ['Chorus', 60], ['Hook', 76]], key: { root: 4, scale: 'minor' }, chords: NAMES });

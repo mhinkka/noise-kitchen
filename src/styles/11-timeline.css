@@ -31,7 +31,7 @@
 /* The sections (sectionRow.tsx). A name stays in sight while its section is, so what cuts it must not be a scroller of its own: clip, not hidden */
 .tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid #000;cursor:pointer;background:repeating-linear-gradient(90deg,#3a3b41 0 1px,#0000 1px var(--bar)),#17181a}
 .tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
-.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid #000;border-radius:4px;overflow:clip;text-align:left;background:var(--sec);color:#fff;font:600 14px/1 var(--cond);cursor:pointer}
+.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid #000;border-radius:4px;overflow:clip;text-align:left;background:var(--sec);font:600 14px/1 var(--cond);cursor:pointer}
 .tl-section span{position:sticky;left:var(--head);display:block;box-sizing:border-box;width:max-content;max-width:100%;padding:0 8px;overflow:hidden;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
 .narrow :is(.tl-section span,.tl-sections p){left:0}
 .tl-section:hover{filter:brightness(1.15)}

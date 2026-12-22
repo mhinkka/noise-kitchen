@@ -9,6 +9,7 @@ import { watchHoldTips } from './holdTip';
 import { jackAt } from './jackFinder';
 import { Markdown, MarkdownBox } from './markdown';
 import { MarkdownDialog, type Reading } from './markdownDialog';
+import { PointerSpot, useTipPlace, type Placeable } from './useTipPlace';
 
 /** The attribute that marks a tooltip text written in Markdown, such as an instrument's description. */
 export const TIP_MARKDOWN = 'data-tip-md';
@@ -65,31 +66,13 @@ export interface JackTaps {
 }
 
 /** A tooltip to show: its heading, the line under it and its text, the control it belongs to, and where that control is. */
-interface Shown { title: string; sub: string; text: string; r: DOMRect; el: HTMLElement }
+interface Shown extends Placeable { title: string; sub: string; text: string; r: DOMRect; el: HTMLElement }
+
+/** Whether the pointer can go onto an element's tooltip, to scroll its description or point at a chip. */
+const isUsable = (el: HTMLElement) => el.hasAttribute(TIP_MARKDOWN) || el.hasAttribute(TIP_INSTRUMENTS);
 
 /** What an element's data-tip attributes say to show. */
-const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', sub: el.dataset.tipSub ?? '', text: el.dataset.tip ?? '', r: el.getBoundingClientRect(), el });
-
-/**
- * Where a tooltip of size b goes for a control at r: below it, or above when there is no room, kept inside
- * the window (over the control when it fits neither). With side ("right" or "left", as menu entries and
- * chips in a tooltip ask), beside the control instead: on that side, else the other, else below or above.
- */
-function placeTip(r: DOMRect, b: DOMRect, side?: string): { x: number; y: number } {
-  const m = 8;
-  if (side === 'right' || side === 'left') {
-    const right = r.right + m, left = r.left - m - b.width;
-    const fitsRight = right + b.width <= innerWidth - m, fitsLeft = left >= m;
-    const x = side === 'right' ? (fitsRight ? right : fitsLeft ? left : null) : (fitsLeft ? left : fitsRight ? right : null);
-    // Beside the control, moved up to fit; a tooltip taller than the window keeps its top in view
-    if (x !== null) return { x, y: Math.max(m, Math.min(r.top, innerHeight - b.height - m)) };
-    // No room on either side (a narrow window): below or above, as for other controls
-  }
-  const x = Math.min(Math.max(m, r.left + r.width / 2 - b.width / 2), innerWidth - b.width - m);
-  const below = r.bottom + m, above = r.top - b.height - m;
-  // Too tall for either (a long tooltip on a phone): as low as it fits, over the control, top in view
-  return { x, y: below + b.height < innerHeight - m ? below : above >= m ? above : Math.max(m, innerHeight - b.height - m) };
-}
+const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', sub: el.dataset.tipSub ?? '', text: el.dataset.tip ?? '', r: el.getBoundingClientRect(), side: el.dataset.tipSide, el });
 
 /**
  * One tooltip for the whole page. Any element with data-tip (and optionally data-tip-title)
@@ -102,11 +85,10 @@ function placeTip(r: DOMRect, b: DOMRect, side?: string): { x: number; y: number
  */
 export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps }) {
   const [tip, setTip] = useState<Shown | null>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [pointer] = useState(() => new PointerSpot());
   const box = useRef<HTMLDivElement>(null);
   /** The tooltip of a chip inside the tooltip, shown beside the chip. */
   const [inner, setInner] = useState<Shown | null>(null);
-  const [innerPos, setInnerPos] = useState<{ x: number; y: number } | null>(null);
   const innerBox = useRef<HTMLDivElement>(null);
   /** The description open in a separate dialog, from the button under a long one. */
   const [reading, setReading] = useState<Reading | null>(null);
@@ -128,10 +110,10 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       // A cable drawn over a jack should not hide the jack's tooltip. Anything else over it, such as a dialog, does
       (x !== undefined && t instanceof Element && t.closest('.cables') ? jackAt(x, y!) : null);
     const show = (el: HTMLElement) => {
-      live = el.hasAttribute(TIP_MARKDOWN) || el.hasAttribute(TIP_INSTRUMENTS);
+      live = isUsable(el);
       innerEl = null;
       setInner(null);
-      setTip(shownOf(el));
+      setTip({ ...shownOf(el), usable: live });
     };
     /** The chip inside the tooltip whose own tooltip is shown, if any. */
     let innerEl: HTMLElement | null = null;
@@ -141,7 +123,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       const chip = el && box.current?.contains(el) ? el : null;
       if (chip === innerEl) return;
       innerEl = chip;
-      setInner(chip && (chip.dataset.tip || chip.dataset.tipSub || chip.hasAttribute('data-tip-mods')) ? shownOf(chip) : null);
+      setInner(chip && (chip.dataset.tip || chip.dataset.tipSub || chip.hasAttribute('data-tip-mods')) ? { ...shownOf(chip), side: 'right' } : null);
     };
     const hide = () => { clearTimeout(timer); clearTimeout(leaveTimer); cur = null; live = false; innerEl = null; setInner(null); setTip(null); };
     hideRef.current = hide;
@@ -225,19 +207,14 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     };
   }, [taps]);
 
-  // Place the tooltip by its control (see placeTip); menu entries ask for a side with data-tip-side
+  useEffect(() => pointer.watch(), [pointer]);
+  const place = useTipPlace(tip, box, pointer);
+  // A chip's description longer than the box fades out at the bottom, so it reads as cut, not as ending there
   useLayoutEffect(() => {
-    if (!tip || !box.current) { setPos(null); return; }
-    setPos(placeTip(tip.r, box.current.getBoundingClientRect(), tip.el.dataset.tipSide));
-  }, [tip]);
-  // A chip's tooltip goes beside the chip, on the side away from the window's edge if it must
-  useLayoutEffect(() => {
-    if (!inner || !innerBox.current) { setInnerPos(null); return; }
-    // A description longer than the box fades out at the bottom, so it reads as cut, not as ending there
-    const md = innerBox.current.querySelector<HTMLElement>('.tipinner-md');
+    const md = innerBox.current?.querySelector<HTMLElement>('.tipinner-md');
     md?.classList.toggle('cut', md.scrollHeight > md.clientHeight + 1);
-    setInnerPos(placeTip(inner.el.getBoundingClientRect(), innerBox.current.getBoundingClientRect(), 'right'));
   }, [inner]);
+  const innerPlace = useTipPlace(inner, innerBox, pointer);
 
   const mods = tip ? readTipModules(tip.el) : null;
   const insts = tip ? readTipInstruments(tip.el) : null;
@@ -247,7 +224,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
   return (
     <>
       {tip && (tip.text || tip.sub || mods || insts) && (
-        <div ref={box} className={'tip' + (md || insts ? ' live' : '')} role="tooltip" style={pos ? { left: pos.x, top: pos.y } : { visibility: 'hidden', left: 0, top: 0 }}>
+        <div ref={box} className={'tip' + (md || insts ? ' live' : '')} role="tooltip" style={place}>
           {tip.title && <b>{tip.title}</b>}
           {tip.sub && <span className="tipsub">{tip.sub}</span>}
           {tip.text && (md ? <MarkdownBox text={tip.text} className="tipmd" onOpen={read} inTooltip /> : <span>{tip.text}</span>)}
@@ -258,7 +235,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
         </div>
       )}
       {inner && (
-        <div ref={innerBox} className="tip tipinner" role="tooltip" style={innerPos ? { left: innerPos.x, top: innerPos.y } : { visibility: 'hidden', left: 0, top: 0 }}>
+        <div ref={innerBox} className="tip tipinner" role="tooltip" style={innerPlace}>
           {inner.title && <b>{inner.title}</b>}
           {inner.sub && <span className="tipsub">{inner.sub}</span>}
           {inner.text && (inner.el.hasAttribute(TIP_MARKDOWN) ? <div className="tipinner-md"><Markdown text={inner.text} /></div> : <span>{inner.text}</span>)}

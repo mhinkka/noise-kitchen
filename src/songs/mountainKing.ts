@@ -96,4 +96,4 @@ export const mountainKing = (name: string): Song => makeSong(name, 132, [
   { name: 'Basses, plucked', instrument: player('Pizzicato strings'), vol: 0.48, hall: 0.5, pan: 0.45, clips: [
     phrase(1, WALK, 0.55, 0.55, PLUCKED), phrase(5, WALK, 0.55, 0.55, PLUCKED), phrase(9, WALK_HIGH, 0.55, 0.55, PLUCKED), phrase(13, WALK_HIGH, 0.55, 0.55, PLUCKED), phrase(17, WALK, 0.55, 0.55, PLUCKED), phrase(21, WALK_ON, 0.6, 0.6, PLUCKED),
     phrase(25, WALK, 0.6, 0.6, PLUCKED), phrase(29, WALK, 0.6, 0.6, PLUCKED), phrase(33, WALK_HIGH, 0.6, 0.65, PLUCKED), phrase(37, WALK_HIGH, 0.65, 0.75, PLUCKED), phrase(41, TRIPLETS, 0.6, 0.7, PLUCKED), phrase(45, TRIPLETS_END, 0.7, 0.85, PLUCKED)] },
-], { tempos: HURRY, hall: 0.3, key: { root: 11, scale: 'minor' } });
+], { tempos: HURRY, hall: 0.3, sections: [['Intro', 0], ['Creeping', 1], ['Growing', 25], ['Wild', 49], ['Ending', 73]], key: { root: 11, scale: 'minor' } });

@@ -4,11 +4,10 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Transport } from '../../audio/transport';
 import { zoomStep } from '../../core/timeline';
 import { useLatest, useRaf } from '../hooks';
+import { PlayheadView } from './playheadView';
 
 /** How much wheel, in pixels, makes one zoom step: a notch of a mouse wheel, or a short pinch on a trackpad. */
 const WHEEL_STEP = 60;
-/** How far from the left edge the playhead comes back into view, in pixels. */
-const LEAD_IN = 24;
 
 /**
  * Zooming a scroller, with Ctrl or ⌘ and the wheel too. zoom: pixels per beat; inset: the width of what covers its
@@ -48,17 +47,17 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
 }
 
 /**
- * While the song plays, keeps the playhead in view when it leaves at either side, unless the view was scrolled away
- * from it. Switching it on brings the playhead back into view. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
+ * Keeps the playhead in view while the song plays, by the rules of PlayheadView. Switching it on
+ * brings the playhead back into view. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
  */
 export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null, on = true) {
-  const inView = useRef(false);
-  useEffect(() => { inView.current = on; }, [on]);
+  const view = useRef<PlayheadView>();
+  view.current ??= new PlayheadView();
+  useEffect(() => { view.current!.rejoin(on); }, [on]);
   useRaf(() => {
-    const s = scroller.current, x = s && on && transport.playing ? xOf() : null;
-    if (!s || x === null) return;
-    const room = s.clientWidth - inset;
-    if (inView.current && (x > s.scrollLeft + room || x < s.scrollLeft)) s.scrollTo({ left: Math.max(0, x - LEAD_IN) });
-    inView.current = x >= s.scrollLeft && x <= s.scrollLeft + room;
+    const s = scroller.current;
+    if (!s || !on) return;
+    const left = view.current!.frame({ width: s.clientWidth, inset, left: s.scrollLeft }, xOf(), transport.playing);
+    if (left !== undefined) s.scrollTo({ left });
   }, true);
 }

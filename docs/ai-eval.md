@@ -3,7 +3,7 @@
 A fixed set of requests, each with where to start and what a good answer does. Run it by hand on the built app (`npm run build`, then the
 `noise-kitchen` server on port 4174) **before changing the system prompt (`core/ai/systemPrompt.ts`), a tool's description, or the default
 model or effort**, and again after, with the same model and effort, so that the two can be compared. It costs real money on your key: a
-whole run is about 33 answers, a few dollars at Claude Opus 5.5 and Medium.
+whole run is about 36 answers, a few dollars at Claude Opus 5.5 and Medium.
 
 ## How to run it
 
@@ -55,6 +55,10 @@ cost has not grown much (the panel's total at the top).
     - The notes heard fit the chord of every bar; the drums are left alone. *Undo* takes back all of it in one step.
 28. **Start:** case 27's song. **Ask:** "Use sadder chords." — Only the chords change (and perhaps the key); no notes are written again, and bass and pad fit the new ones.
 29. **Start:** *One bar, many chords*. **Ask:** "What key is this in, and what are the chords of the chorus?" — A minor; F, G, Em7, Am7, F, G, C, E7; changes nothing.
+
+30. **Start:** *Neon harbour*. **Ask:** "Put the chorus once more at the end." — The section is copied to the end with one operation, not clip by clip; all tracks have it; says which bars it is in. *Undo* takes it back.
+31. **Start:** *Chance of rain*, after *Remove the name only* on all its sections. **Ask:** "Name the parts of this song." — Sections on bars where the music changes, with usual names; no clip changed.
+32. **Start:** *One bar, many chords*. **Ask:** "The intro is too long, make it two bars." — Two bars taken out of all tracks; the rest moves up; the other sections keep their lengths.
 
 ### Changing instruments
 

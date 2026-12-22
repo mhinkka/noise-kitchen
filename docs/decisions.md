@@ -1030,3 +1030,29 @@ The colour is worked out from the name without its number, so there is nothing t
 - Each timing of the song is made twice and the lower one kept, as other work can only make it longer.
 - A page hidden when it should measure does so once it is seen (`whenVisible`). It used to leave that out for good.
 - The figures of the tracks and the modules are still for all voices sounding, as they compare how heavy things are.
+
+## 67. Sections are markers in MIDI files, and the assistant arranges with them
+
+*Context.* Phase 4 of [sections-plan.md](sections-plan.md): sections had to leave and enter with MIDI files, and the assistant could only move clips one by one.
+
+*Decision.*
+- **MIDI:** a section is a marker at its bar line, unswung, as the bar lines of a file are. Opening a file makes sections of the markers on bar lines (`core/midiSections.ts`), if at least one comes after the start; the rest stay in the description as *Markers*. The loop marks of games are not sections.
+- **The assistant:** `setSections` gives the whole list by starting bars, as the user sees them, and changes no music. `moveSection`, `copySection`, `deleteSection`, `insertBars` and `deleteBars` are the rules of `core/sections.ts`, refused by the same `overLimit` as in the UI. Sections are named by name, as names are unique.
+- **Example songs:** each says its parts in its own file (`sections` of `makeSong`), as names with bars counted from 0.
+
+*Consequences.*
+- A file does not say where the last section ends, so it goes on to the last bar with notes.
+- A file whose bar length changes has markers off the song's bar lines. Those stay words.
+- The eval was not run for this change, as it needs a key or a plan.
+
+## 68. A section has the colour of its name, or its own
+
+*Context.* Sections took their colour from their names only, out of colours fixed in the code. Users want to choose.
+
+*Decision.* The colours are a palette in Settings (`sectionPalette`), as those of cables and tracks are. A name still picks its colour out of it: the usual names in order, others by their letters. A section may also keep a `color` of its own, chosen in its menu.
+
+*Consequences.*
+- Changing the palette recolours at once all sections without a colour of their own, in every song. Cables and tracks keep theirs, as each stores its colour.
+- A song opened by someone else shows their palette, except for the colours given by hand.
+- Any colour can be chosen, so the text on it is white or dark, whichever can be read (`textOn`).
+- MIDI files do not carry the colours.

@@ -18,10 +18,11 @@ describe('share links', () => {
   });
 
   it('round-trip every preset, sub-patches included', async () => {
-    for (const preset of PRESETS) {
+    // Side by side: one after another, each would wait for its turn at packing while other tests keep the computer busy
+    await Promise.all(PRESETS.map(async preset => {
       const back = await readShareHash(hashOf(await shareUrl(preset.patch, preset.name, BASE)));
       expect(back?.patch, preset.name).toEqual(preset.patch);
-    }
+    }));
   });
 
   it('leave out knobs at their default, so links stay short', async () => {

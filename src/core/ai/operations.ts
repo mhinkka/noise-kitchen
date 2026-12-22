@@ -24,6 +24,7 @@ import { SubPath } from '../subPath';
 import type { ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
 import { Fields, operationsOf } from './opFields';
+import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** One thing a call did, in the user's words, with what it names, so that the panel's Changes list can show it. */
@@ -123,6 +124,13 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
   const changes: Change[] = [], made: Record<string, string> = {};
   for (const { op, f } of operationsOf(ops)) {
     const track = (k = 'track') => trackIn(s, f.str(k));
+    if (isSectionOp(op)) {
+      const { song: after, text } = applySectionOp(s, op, f);
+      s = after;
+      changes.push({ text });
+      f.done();
+      continue;
+    }
     switch (op) {
       case 'addTrack': {
         const name = f.optStr('instrument'), own = f.optStr('name');
@@ -296,7 +304,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords'] as const;
+  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords', ...SECTION_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;
