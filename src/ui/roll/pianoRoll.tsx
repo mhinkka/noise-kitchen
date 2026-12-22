@@ -1,6 +1,6 @@
 // The piano roll: the notes of one clip, drawn on a grid of time and pitch. It covers the instrument while a clip is
 // open. This file lays it out; useNotes.ts holds what is done to the notes, and core/notes.ts the rules.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
 import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
@@ -19,11 +19,11 @@ import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
-import { soundOn } from '../soundOn';
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
 import { OthersButton, PassageBar } from './passageBar';
 import { Toolbar } from '../toolbar';
+import { RollKeys } from './rollKeys';
 import { RollRuler } from './rollRuler';
 import { usePassage } from './usePassage';
 import { pitchOfRow, useNotes, type RollView } from './useNotes';
@@ -31,8 +31,8 @@ import { notesLabel } from '../../core/undoLabels';
 
 /** The width of the keys, and the height of a row for a mouse and for fingers, in pixels. */
 const KEYS = 52, ROW = 14, TOUCH_ROW = 22;
-/** MIDI note number of C4, around which an empty clip opens, and the velocity of the keys at the left. */
-const C4 = 60, KEY_VEL = 0.8;
+/** MIDI note number of C4, around which an empty clip opens. */
+const C4 = 60;
 /** Every pitch, from the top row down. */
 const PITCHES = Array.from({ length: MAX_PITCH + 1 }, (_, i) => MAX_PITCH - i);
 /** Whether a line under a pitch is to stand out, and the pitch to be named: the root of the key, or C without one. */
@@ -42,15 +42,6 @@ const rowsOf = (key?: SongKey) => `linear-gradient(${PITCHES.slice(0, 12).map((p
   const at = (px = 0) => `calc(${i + 1}*var(--row) - ${px}px)`;
   return `${key ? (inKey(key, p) ? '#232428' : '#0f1012') : isBlackKey(p) ? '#131416' : '#1c1d20'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? '#8a7340' : '#55575e') : '#26272b'} ${at(1)} ${at()}`;
 }).join(',')})`;
-
-/** The keys at the left. Pressing one plays the track's instrument, also after a pause, and is recorded like any other playing. */
-const Keys = memo(function Keys({ onDown, song }: { onDown(e: React.PointerEvent): void; song?: SongKey }) {
-  return (
-    <div className="roll-keys" onPointerDown={onDown} aria-hidden="true">
-      {PITCHES.map(p => <div key={p} data-pitch={p} className={isBlackKey(p) ? 'bl' : undefined}>{isBase(p, song) && pitchName(p, song)}</div>)}
-    </div>
-  );
-});
 
 /** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows the instrument again. */
 export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
@@ -72,19 +63,10 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [row] = useState(() => (matchMedia('(pointer:coarse)').matches ? TOUCH_ROW : ROW));
 
-  // Notes sound while they are pressed, and the keys at the left are played
-  const [players] = useState(() => ({ hear: new TrackPlayer(engine, 'preview'), keys: new TrackPlayer(engine, 'live') }));
-  useEffect(() => () => { players.hear.allOff(); players.keys.allOff(); }, [players]);
-  const hear = (n: Pick<Note, 'pitch' | 'vel'> | null) => { players.hear.allOff(); if (n) players.hear.on(trackId, n.pitch, n.vel); };
-  const playKey = useCallback((e: React.PointerEvent) => {
-    const pitch = (e.target as HTMLElement).dataset.pitch;
-    if (e.button !== 0 || pitch === undefined) return;
-    soundOn(engine);
-    players.keys.on(trackId, +pitch, KEY_VEL);
-    const up = () => { players.keys.off(+pitch); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
-  }, [engine, players, trackId]);
+  // Notes sound while they are pressed
+  const [preview] = useState(() => new TrackPlayer(engine, 'preview'));
+  useEffect(() => () => preview.allOff(), [preview]);
+  const hear = (n: Pick<Note, 'pitch' | 'vel'> | null) => { preview.allOff(); if (n) preview.on(trackId, n.pitch, n.vel); };
 
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -215,7 +197,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
           <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} beatsPerBar={beatsPerBar} zoom={zoom} left={beat => (beat - from) * zoom}
             range={chosen} onChoose={passage.choose} />
           <div className="roll-main">
-            <Keys onDown={playKey} song={key} />
+            <RollKeys engine={engine} trackId={trackId} pitches={PITCHES} named={isBase} song={key} />
             <div className="roll-grid" ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
               style={{
                 height: PITCHES.length * row,

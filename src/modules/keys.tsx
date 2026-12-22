@@ -1,5 +1,5 @@
 // KEYS: monophonic keyboard controller (computer keys, mouse and MIDI).
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { keyLabel, useComputerKeys } from '../ui/computerKeys';
 import { useLiveNotes } from '../ui/liveNotes';
 import { useMidiInput } from '../ui/midi';
@@ -9,7 +9,7 @@ import { clamp, noteName, param, polyPort, port, sec, toggle, vibratoParam } fro
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../ui/controls';
-import { useLatest } from '../ui/hooks';
+import { usePointerKeys } from '../ui/pointerKeys';
 import { soundOn } from '../ui/soundOn';
 import { moduleColor } from '../core/moduleGroups';
 import { MANY_VOICES, POLY_VOICES, voiceCount, voicesParam } from '../core/voiceCount';
@@ -90,11 +90,9 @@ function KeysPanel() {
   const player = useLiveNotes(audio, ['keys', 'midi']);
   const [down, setDown] = useState<Set<number>>(new Set());
   const base = MIDI_C4 + mod.params.oct * 12;
-  const ptr = useRef<number | null>(null);
 
   const on = (n: number, vel = 0.8) => { player()?.noteOn(n, vel); setDown(s => new Set(s).add(n)); };
   const off = (n: number) => { audio()?.noteOff(n); setDown(s => { const c = new Set(s); c.delete(n); return c; }); };
-  const offRef = useLatest(off);
 
   useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, -3, 3)); });
   const midi = useMidiInput(d => {
@@ -106,27 +104,7 @@ function KeysPanel() {
     else if (cmd === 0xb0 && (d[1] === 123 || d[1] === 120)) { audio()?.allOff(); setDown(new Set()); }
   });
 
-  // Mouse playing: press a key, slide across others, release anywhere
-  useEffect(() => {
-    const up = () => { if (ptr.current !== null) { offRef.current(ptr.current); ptr.current = null; } };
-    addEventListener('pointerup', up);
-    return () => removeEventListener('pointerup', up);
-  }, [offRef]);
-  const keyDown = (n: number) => (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    ptr.current = n;
-    soundOn(a.engine);
-    on(n);
-  };
-  const keyEnter = (n: number) => (e: React.PointerEvent) => {
-    if (ptr.current === null || !e.buttons) return;
-    off(ptr.current);
-    ptr.current = n;
-    on(n);
-  };
-  const key = (s: number) => ({ onPointerDown: keyDown(base + s), onPointerEnter: keyEnter(base + s) });
+  const pointer = usePointerKeys({ on, off, press: () => soundOn(a.engine) }), key = (s: number) => pointer(base + s);
 
   return <>
     <Knobs cols={6}>

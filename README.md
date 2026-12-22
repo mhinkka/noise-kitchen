@@ -34,7 +34,7 @@ Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reorder
 
 Double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each.
 
-Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
+Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
 
 It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *Other tracks* chooses whether the rest of the song plays along.
 

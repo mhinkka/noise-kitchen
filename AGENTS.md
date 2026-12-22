@@ -109,7 +109,7 @@ drop. See decision 15. Clips dropped on others are first asked about (`core/clip
 The timeline tells which beats it shows in `timelineWindow` (`ui/tracks/timelineWindow.ts`), which the toolbar's progress bar (`ui/songPlace.tsx`) marks.
 
 The piano roll is `ui/roll/`, built the same way: `pianoRoll.tsx` lays it out over the rack, `useNotes.ts` holds what is
-done to notes, and the rules are in `core/notes.ts`. Notes have no ids; a note is known by being the same object.
+done to notes, and the rules are in `core/notes.ts`. Notes have no ids; a note is known by being the same object. Its keys (`rollKeys.tsx`) are those of KEYS standing upright: both play through `usePointerKeys` (`ui/pointerKeys.ts`) and share their colours. They show (`pressedKeys.ts`) all notes played by hand, from `engine.held` (`audio/heldNotes.ts`), and those the song plays, from `transport.pitchesNow` (`audio/playedNotes.ts`).
 Its own play and record buttons (`passageBar.tsx`, `usePassage.ts`) run a passage of the song on the same transport: see decision 19.
 
 **Saving, sharing and exporting:** `ui/savedStore.ts` is the list of named things in the browser behind both

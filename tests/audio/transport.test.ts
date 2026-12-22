@@ -58,6 +58,28 @@ describe('Transport', () => {
     expect(log).toEqual(['+60@0.050 track', '-60@1.050', '+60@1.050 track', '-60@1.550', '+64@1.550 track', '-64@2.050']);
   });
 
+  it('tells which pitches sound now, not those it has only scheduled, until they end or the song stops', () => {
+    const s = song([note(64, 0, 1), note(60, 0, 1), note(62, 1, 1), note(62, 2, 2)]), { id } = s.tracks[0];
+    /** The pitches from time t on. */
+    const heard = (t: number) => { run(t); return transport.pitchesNow(id); };
+    load(s);
+    expect(transport.pitchesNow(id)).toEqual([]);
+    transport.play();
+    expect([heard(0.025), heard(0.5), heard(1.5), heard(2.5)]).toEqual([[], [60, 64], [62], [62]]);
+    expect(transport.pitchesNow('another')).toEqual([]);
+    transport.stop();
+    now += 0.2;
+    expect(transport.pitchesNow(id)).toEqual([]);
+  });
+
+  it('tells them for a passage that loops, too', () => {
+    const s = song([note(60, 2, 1)]), { id } = s.tracks[0];
+    load(s);
+    transport.playPassage({ from: 2, to: 4, loop: true, only: id });
+    const heard = [0.5, 1.5, 2.5, 3.5].map(t => { run(t); return transport.pitchesNow(id); });
+    expect(heard).toEqual([[60], [], [60], []]);
+  });
+
   it('leaves no note sounding when bars are put in or taken out under it', () => {
     const s = song([note(60, 0, 6)]);
     for (const change of [(x: Song) => insertBeats(x, 4, 4), (x: Song) => deleteBeats(x, 0, 4)]) {

@@ -10,6 +10,7 @@ import type { Cable, Patch } from '../core/types';
 import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
 import { Automation, type Drivable } from './automation';
+import { HeldNotes } from './heldNotes';
 import { KnobRecorder } from './knobRecorder';
 import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
@@ -109,6 +110,8 @@ export class Engine implements AudioHost {
   private takeShift = 0;
   /** How much earlier microphone takes go than measured, in seconds (see takes). */
   setTakeShift(seconds: number) { this.takeShift = seconds; }
+  /** The notes held by hand on each track now. */
+  readonly held = new HeldNotes();
   readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
   private readonly metronome = new Metronome(this, this.transport);
   /** Moves knobs along the lines of the song last synced. */
@@ -183,6 +186,7 @@ export class Engine implements AudioHost {
     this.clips.reset();
     this.automation.contextLost();
     this.recorder.contextLost();
+    this.held.contextLost();
     this.sync({ modules: [], cables: [] });
     this.masterTap?.destroy();
     this.master.disconnect();
@@ -364,7 +368,7 @@ export class Engine implements AudioHost {
       const reshaped = !!link && (link.from !== this.layout.outChannels(c.from.m, c.from.p) || link.to !== this.layout.inChannels(c.to.m, c.to.p));
       if (!sameEnds(c, want.get(c.id)) || reshaped || rebuild.has(c.from.m) || rebuild.has(c.to.m)) this.unplug(c);
     }
-    for (const [id, m] of [...this.mods]) if (!ids.has(id) || rebuild.has(id)) { m.destroy(); this.mods.delete(id); this.codes.delete(id); }
+    for (const [id, m] of [...this.mods]) if (!ids.has(id) || rebuild.has(id)) { m.destroy(); this.mods.delete(id); this.codes.delete(id); this.held.gone(id); }
     for (const [key, an] of [...this.meters]) {
       const id = key.slice(0, key.indexOf(':'));
       if (!ids.has(id) || rebuild.has(id)) { an.disconnect(); this.meters.delete(key); }
@@ -410,8 +414,11 @@ export class Engine implements AudioHost {
     return undefined;
   }
 
-  /** A note played live on a module, for the recorder (see AudioHost.notePlayed). */
-  notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.recorder.played(moduleId, pitch, vel, t); }
+  /** A note played live on a module, for the recorder and for the keys that show it (see AudioHost.notePlayed). */
+  notePlayed(moduleId: string, pitch: number, vel: number, t: number) {
+    this.recorder.played(moduleId, pitch, vel, t);
+    this.held.played(moduleId, pitch, vel);
+  }
   /** A wheel moved live on a module, for the recorder (see AudioHost.wheelMoved). */
   wheelMoved(moduleId: string, kind: 'bend' | 'mod', value: number, t: number) { this.recorder.wheel(moduleId, kind, value, t); }
 

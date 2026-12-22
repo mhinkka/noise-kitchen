@@ -9,6 +9,7 @@ import type { Passage } from '../core/passage';
 import { beatAt, nextSpans, playTimeOf, secondsBetween, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
 import type { Patch } from '../core/types';
 import type { NoteReceiver } from './noteReceiver';
+import { PlayedNotes } from './playedNotes';
 import type { SongClock } from './songClock';
 
 /** How far ahead of the audio clock the song is scheduled, in seconds: longer than a tick, as in the sequencers. */
@@ -94,6 +95,8 @@ export class Transport implements SongClock {
   private following: ReadonlySet<string> = new Set();
   private moduleIds: readonly string[] = [];
   private sounding: Sounding[] = [];
+  /** The notes handed out, with their times, for showing them. */
+  private readonly played = new PlayedNotes();
   /** The lanes that are not at rest now, by track and kind, and where they were last moved to. */
   private readonly moved = new Map<string, { part: Part; kind: LaneKind; value: number }>();
   private held = new Set<string>();
@@ -243,6 +246,9 @@ export class Transport implements SongClock {
     return (this.parts.find(p => p.id === trackId)?.targets ?? []).flatMap(id => this.host.receiver(id) ?? []);
   }
 
+  /** The pitches a track's clips sound now, from the lowest up. */
+  pitchesNow(trackId: string): number[] { return this.played.at(trackId, this.host.now()); }
+
   follows(id: string) { return this.following.has(trackOf(id) ?? ''); }
   plays(id: string) { return this.on && this.hears(trackOf(id)); }
   /** Whether a track is heard, as far as the passage playing decides. */
@@ -253,6 +259,7 @@ export class Transport implements SongClock {
   /** Schedules what falls due. The engine calls it at every tick of the module clock, before the modules. */
   advance(now: number) {
     if (!this.on) return;
+    this.played.forget(now);
     let { cursor } = this;
     const { ending } = this;
     if (ending !== undefined && cursor.beat >= ending) {
@@ -289,6 +296,7 @@ export class Transport implements SongClock {
   contextLost() {
     const beat = this.position();
     this.sounding = []; // the modules holding them go too
+    this.played.clear();
     this.moved.clear();
     this.due = [];
     this.recent = [];
@@ -315,6 +323,7 @@ export class Transport implements SongClock {
         // Notes end before others start, also when the same pitch is played again before its end
         this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => playTimeOf(s, Math.min(x.end, n.start)));
         for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, playTimeOf(s, n.start), 'track');
+        this.played.start(p.id, n.pitch, playTimeOf(s, n.start));
         this.sounding.push({ track: p.id, targets: p.targets, pitch: n.pitch, end: n.end });
       }
     }
@@ -378,7 +387,10 @@ export class Transport implements SongClock {
     const ending = this.sounding.filter(which).sort((a, b) => a.end - b.end);
     if (!ending.length) return;
     this.sounding = this.sounding.filter(n => !ending.includes(n));
-    for (const n of ending) for (const id of n.targets) this.host.receiver(id)?.noteOff(n.pitch, when(n), 'track');
+    for (const n of ending) {
+      this.played.end(n.track, n.pitch, when(n));
+      for (const id of n.targets) this.host.receiver(id)?.noteOff(n.pitch, when(n), 'track');
+    }
   }
 
   /** Releases every note, after the last one already scheduled to start. */
@@ -388,6 +400,7 @@ export class Transport implements SongClock {
       this.host.receiver(id)?.allOff(t, 'track');
     }
     this.sounding = [];
+    this.played.endAll(t);
     this.host.audio?.stopAll(t);
   }
 }
