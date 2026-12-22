@@ -1,12 +1,12 @@
 // The mixer: every track as a strip side by side, with its name, its buttons, what it sends to effect tracks, its pan, a fader for its
-// volume and its meter, and the master volume at the end. It shows in the tracks pane in place of the timeline (the Mixer button).
+// volume with its meter and levels in dB, and the master volume at the end. It shows in the tracks pane in place of the timeline (the Mixer button).
 // The controls are those of the heads of the rows (trackMix.tsx), so both change the song the same way, lines along the song included.
 import { useCallback, useRef } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
 import { isEffectTrack } from '../../core/sends';
-import { trackName, type Song, type Track } from '../../core/song';
-import { LevelMeter } from '../levelMeter';
+import { MAX_TRACK_VOL, trackName, type Song, type Track } from '../../core/song';
+import { Fader, volumeText } from '../fader';
 import { MasterVolume } from '../masterVolume';
 import type { SongEdits } from './songEdits';
 import { EffectChip, type TrackActions } from './trackHeader';
@@ -29,7 +29,7 @@ export function Mixer({ engine, song, shownId, effects, lines, edits, actions, l
         ))}
         <section className="mix-strip mix-master" aria-label="Master">
           <span className="mix-name">Master</span>
-          <MasterVolume engine={engine} song={song} edits={edits} lines={lines} upright />
+          <MasterVolume engine={engine} song={song} edits={edits} lines={lines} upright live={live} />
         </section>
       </div>
     </div>
@@ -42,18 +42,15 @@ function Strip({ track: t, engine, shown, effects, lines, edits, onName, loudnes
   onName(): void; loudness: ((id: string) => readonly [number, number]) | null;
 }) {
   const name = trackName(t), effect = isEffectTrack(t), out = useRef<HTMLOutputElement>(null);
-  const percent = (v: number) => `${Math.round(v * 100)}%`;
   return (
     <section className={'mix-strip' + (t.off ? ' off' : '')} aria-label={name} style={{ '--trk': t.color } as React.CSSProperties}>
       <button className="mix-name" aria-current={shown} onClick={onName} title={`${name}, played by ${instrumentName(t.instrument)}. Click to show its instrument.`}>{name}</button>
       <div className="mix-togs"><MixToggles track={t} edits={edits} /></div>
       {effect ? <EffectChip /> : <TrackSends track={t} effects={effects} edits={edits} />}
       <TrackPan track={t} engine={engine} lines={lines} edits={edits} />
-      <div className="mix-fader">
-        {loudness && <LevelMeter read={() => loudness(t.id)} label={`How loud ${name} is, left and right`} />}
-        <TrackVolume track={t} engine={engine} lines={lines} edits={edits} upright onHeard={v => { if (out.current) out.current.textContent = percent(v); }} />
-        <output ref={out}>{percent(t.vol)}</output>
-      </div>
+      <Fader name={name} read={loudness && (() => loudness(t.id))} volume={t.vol} max={MAX_TRACK_VOL} out={out}>
+        <TrackVolume track={t} engine={engine} lines={lines} edits={edits} upright onHeard={v => { if (out.current) out.current.textContent = volumeText(v); }} />
+      </Fader>
     </section>
   );
 }

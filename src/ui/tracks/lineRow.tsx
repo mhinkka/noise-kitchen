@@ -147,7 +147,7 @@ function ValueField({ pd, value, onSet }: { pd: ParamDef; value: number; onSet(v
     return () => cancelAnimationFrame(t);
   }, []);
   return (
-    <label className="tl-tempofield">
+    <label className="tl-numberfield">
       <input ref={field} defaultValue={textOf(pd, value)} aria-label="Value" aria-invalid={bad} spellCheck={false} autoComplete="off"
         onKeyDown={e => {
           if (e.key !== 'Enter') return;

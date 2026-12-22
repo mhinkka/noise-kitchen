@@ -43,6 +43,19 @@ export function beatsIn(t: Tempo, from: number, seconds: number): number {
   return at - from;
 }
 
+/** How many beats go by in some seconds up to a beat: how long before it something started. */
+export function beatsBack(t: Tempo, to: number, seconds: number): number {
+  let at = to;
+  for (let left = seconds; left > 0;) {
+    const start = t.tempos?.filter(x => x.beat < at).pop()?.beat ?? -Infinity, spb = 60 / tempoAt(t, Number.isFinite(start) ? start : -1);
+    const needs = (at - start) * spb;
+    if (needs >= left) return to - at + left / spb;
+    left -= needs;
+    at = start;
+  }
+  return to - at;
+}
+
 /**
  * A stretch of the song in one unbroken run, from beat `from` up to but not including beat `to`.
  * time: when it starts, on the audio clock; spb: seconds per beat. jump: the song did not arrive here by

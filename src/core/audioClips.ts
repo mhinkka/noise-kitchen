@@ -2,6 +2,7 @@
 // the browser (audio/samples.ts); the clip only names it and says where it lies. A recording keeps its own speed whatever the tempo, so its
 // place is the beat where its first sound plays, and how far into it a beat lies is worked out in seconds (secondsBetween).
 // Pure rules only: audio/clipPlayer.ts plays them, ui/tracks draws them.
+import { dbOf } from './levels';
 import { uid } from './patch';
 import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
@@ -99,7 +100,7 @@ export function withGain(c: Clip, db: number): Clip {
 }
 
 /** How loud a recording plays, in decibels: 0 as it was recorded. */
-export const gainDb = (t: AudioTake) => 20 * Math.log10(Math.max(1e-4, t.gain ?? 1));
+export const gainDb = (t: AudioTake) => dbOf(Math.max(1e-4, t.gain ?? 1));
 
 /**
  * An audio clip made as long as its recording again, after its edges were trimmed: from the recording's first sound, or the song's start, to its end.

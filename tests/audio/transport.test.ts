@@ -7,6 +7,7 @@ import type { Engine as EngineType } from '../../src/audio/Engine';
 import type { NoteReceiver } from '../../src/audio/noteReceiver';
 import { Transport } from '../../src/audio/transport';
 import { engineId, followTrack, makeClip, putClip, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
+import { deleteBeats, insertBeats } from '../../src/core/rearrange';
 import { makeModule } from '../../src/core/patch';
 import type { Patch } from '../../src/core/types';
 import { build as buildPreset, type M } from '../../src/presetKit';
@@ -55,6 +56,23 @@ describe('Transport', () => {
     transport.play();
     run(3);
     expect(log).toEqual(['+60@0.050 track', '-60@1.050', '+60@1.050 track', '-60@1.550', '+64@1.550 track', '-64@2.050']);
+  });
+
+  it('leaves no note sounding when bars are put in or taken out under it', () => {
+    const s = song([note(60, 0, 6)]);
+    for (const change of [(x: Song) => insertBeats(x, 4, 4), (x: Song) => deleteBeats(x, 0, 4)]) {
+      log = [];
+      transport.stop();
+      transport.seek(0);
+      load(s);
+      transport.play();
+      run(now + 2);
+      load(change(s));
+      run(now + 12);
+      const on = log.filter(x => x.startsWith('+')).length, off = log.filter(x => x.startsWith('-')).length;
+      expect(on, log.join()).toBeGreaterThan(0);
+      expect(off, log.join()).toBe(on);
+    }
   });
 
   it('moves the notes of a clip that follows the chords, and releases what it started when a chord changes meanwhile', () => {

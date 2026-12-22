@@ -967,3 +967,19 @@ notes (*Sub-patch song*, *Switchyard* and *Scene melody*), and a test names them
   draws a line across it. `core/quantize.ts` moves each step a twentieth of a semitone up, so such a note goes to the lower of the two.
 - The orchestral songs share one hall instead of a reverb on each track, which takes about 30% less of the processor. Their levels were measured before and after, and set to match.
 - *House arrangement* swings lightly. The other songs are played as they are written.
+
+## 63. Rearranging a song is one deed: stretches of it laid end to end
+
+*Context.* Moving, copying and deleting a part of the song, and putting bars in, must take clips, chords, tempo changes and lines along, on all tracks. Written one by one, each would have its own way to forget something.
+
+*Decision.* `rearranged` (`core/rearrange.ts`) makes a song of a list of stretches of the old one, or of empty beats. Every such edit is only a list. Stretches that follow each other already are joined first, so a clip is cut only at a real
+seam, and a song put together as it was keeps the very same clips. The timeline is the song: there is no separate play order.
+
+*Consequences.*
+- A note held across a cut starts again after it if a beat of it is left, but not on tracks that play drums. In a clip that follows the chords the notes are then written down as heard first, as a note goes by the chord where it starts.
+- A repeating clip cut within a round has its round turned, as when it is trimmed by hand. Where a note sounds across the cut, or in a recording, turning would change every round to come, so the rest of that round becomes a clip of its own.
+- Each stretch starts with the tempo and the chord it had, and a line gets its value on both sides of a seam. What would change nothing is not added.
+- `AudioTake.at` is in beats before the clip, so a cut recording works it out again where the tempo before it is another (`beatsBack`).
+- The loop goes along, and grows or shrinks with bars put in or taken out inside it. It is taken away when what it held is torn apart.
+- The tests compare every stretch of every example song with the same beats of the old one: notes with their lengths, chords, tempo and lines.
+- Swing goes by a beat's place in the song (decision 34), so with bars that are no whole number of beats, as 7/8, a move can swing other notes. Sequencers may stand at another step, and random ones do not repeat.

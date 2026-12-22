@@ -94,8 +94,8 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
         </div>
         {song.tempos && <TempoMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onTempo} />}
         {chords}
-        <div className="tl-bars" ref={place} onContextMenu={e => { e.preventDefault(); onMenu(e, snapTo(beatAt(e.clientX), grid)); }} onPointerDown={seek} onKeyDown={keys} tabIndex={0} role="slider" aria-label="Playhead"
-          aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there. Right-click to change the tempo.">
+        <div className="tl-bars" ref={place} onContextMenu={e => { e.preventDefault(); onMenu(e, Math.max(0, beatAt(e.clientX))); }} onPointerDown={seek} onKeyDown={keys} tabIndex={0} role="slider" aria-label="Playhead"
+          aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there. Right-click to change the tempo, or to insert or delete bars.">
           {numbers.map(n => <span key={n} style={{ left: n * bar }}>{n + 1}</span>)}
           <AtPlayhead transport={transport} zoom={zoom} className="tl-mark" />
         </div>

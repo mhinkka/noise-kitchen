@@ -102,10 +102,17 @@ export const withoutLines = (p: Patch): Patch => ({ ...p, modules: p.modules.map
 /** Whether any knob of an instrument has a line. */
 export const hasLines = (p: Patch): boolean => p.modules.some(m => !!m.auto || (isSub(m) && hasLines(m.sub.patch)));
 
-/** An instrument with every point of its lines changed by fn. */
-export const mapPoints = (p: Patch, fn: (point: LanePoint) => LanePoint): Patch => (!hasLines(p) ? p : {
-  ...p, modules: p.modules.map(m => deep(m, x => (x.auto ? { ...x, auto: Object.fromEntries(Object.entries(x.auto).map(([k, points]) => [k, points.map(fn)])) } : x))),
+/** An instrument with every line changed by fn, which gets the knob it is of. */
+export const mapLines = (p: Patch, fn: (points: Line, pd: ParamDef) => Line): Patch => (!hasLines(p) ? p : {
+  ...p, modules: p.modules.map(m => deep(m, x => {
+    if (!x.auto) return x;
+    const { params } = defOf(x);
+    return { ...x, auto: Object.fromEntries(Object.entries(x.auto).map(([k, points]) => { const pd = params.find(q => q.id === k); return [k, pd ? fn(points, pd) : points]; })) };
+  })),
 });
+
+/** An instrument with every point of its lines changed by fn. */
+export const mapPoints = (p: Patch, fn: (point: LanePoint) => LanePoint): Patch => mapLines(p, points => points.map(fn));
 
 const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 

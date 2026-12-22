@@ -3,14 +3,16 @@ import { useRef } from 'react';
 import { meterFall, meterHeight } from '../core/levels';
 import { useRaf } from './hooks';
 
-/** The meter. read: the peak of each of its two channels now, where 1 is full scale; label: what it shows, as its tooltip. */
-export function LevelMeter({ read, label }: { read(): readonly [number, number]; label: string }) {
+/** The meter. read: the peak of each of its two channels now, where 1 is full scale; label: what it shows, as its tooltip; onPeak: told the louder of the two at every frame. */
+export function LevelMeter({ read, label, onPeak }: { read(): readonly [number, number]; label: string; onPeak?(peak: number): void }) {
   const covers = useRef<(HTMLElement | null)[]>([]);
   const shown = useRef([0, 0]), last = useRef(0);
   useRaf(() => {
     const now = performance.now(), seconds = Math.min(1, (now - last.current) / 1000);
     last.current = now;
-    read().forEach((peak, i) => {
+    const peaks = read();
+    onPeak?.(Math.max(...peaks));
+    peaks.forEach((peak, i) => {
       const h = meterFall(shown.current[i], meterHeight(peak), seconds);
       if (h === shown.current[i]) return; // written only when it changes, as it is read at every frame
       shown.current[i] = h;

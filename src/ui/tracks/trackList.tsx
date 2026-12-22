@@ -8,7 +8,8 @@ import { barLengths, meterName } from '../../core/meter';
 import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
 import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
 import { effectTracks, isEffectTrack } from '../../core/sends';
-import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_CLIP_GAIN, wholeTake, withGain } from '../../core/audioClips';
+import { dbText } from '../../core/levels';
+import { GAIN_STEP_DB, isAudioClip, MAX_CLIP_GAIN, wholeTake, withGain } from '../../core/audioClips';
 import { loopSong, masterVol, moveTrack, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
@@ -29,6 +30,7 @@ import type { OpenLines } from '../useLines';
 import { followItems, pickFollow } from './followMenu';
 import { Lane, type LaneHandlers } from './lane';
 import { KeyButton } from './keyMenu';
+import { barItems, deleteLoopBars, InsertBarsMenu } from './barEdits';
 import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
@@ -83,6 +85,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
 
   /** The tempo whose number is asked for, and where. */
   const [tempo, setTempo] = useState<{ x: number; y: number; beat: number } | null>(null);
+
+  /** Where empty bars are to go, while it is asked how many. */
+  const [bars, setBars] = useState<{ x: number; y: number; beat: number } | null>(null);
 
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -192,7 +197,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
     else if (act === 'chords') chordWriter(menu!.trackId)?.run();
-    else if (act === 'play') transport.seek(menu!.beat!);
+    else if (act === 'play') transport.seek(menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid));
+    else if (act === 'insertbars') setBars({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
+    else if (act === 'deletebars') deleteLoopBars(song, edits);
     else if (act === 'dup') clips.duplicate();
     else if (act === 'copy' || act === 'cut') copyClips(act === 'cut');
     else if (act === 'paste') paste(menu!.trackId!, snapDown(menu!.beat!, grid));
@@ -282,7 +289,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       </div>
       </WithPalette>
       {menu && (menu.clipId
-        ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${gainDb(menuTake) >= 0 ? '+' : '−'}${Math.abs(gainDb(menuTake)).toFixed(1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
+        ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={[
             // What the clip plays, then where the song plays, then the clipboard, and removing it last
             ...(menuTake ? [
@@ -303,8 +310,9 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
             ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
             { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind() }] : []),
-            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…', sep: true }]} />)}
+            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…', sep: true }, ...barItems(song, menu.beat ?? 0)]} />)}
       {clips.asking && <OverlapDialog under={clips.asking.under} onChoose={clips.settle} />}
+      {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
       {tempo && <TempoMenu key={tempo.beat} {...tempo} song={song} edits={edits} onClose={() => setTempo(null)} />}
     </section>
   );
