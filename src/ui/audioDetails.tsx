@@ -1,5 +1,5 @@
-// The audio details in Settings: what the output delay watch measures, how, and the latest restarts,
-// to see on a tablet whether lag is noticed, and a button that copies it all as text to send on.
+// What the output delay watch measures, for Settings: how late the sound is now, beside the buttons that help against it, and the audio details,
+// how it is measured and the latest restarts, to see on a tablet whether lag is noticed, with a button that copies it all as text to send on.
 import { useEffect, useState } from 'react';
 import type { DelayReport, OutputDelay } from '../audio/outputDelay';
 
@@ -31,23 +31,42 @@ export function detailRows(r: DelayReport, installed: boolean): [string, string]
   ];
 }
 
+/** How late the sound is, in words for the user. Where the browser does not tell, only what was added since the sound started is known. */
+export function lagText(r: Pick<DelayReport, 'state' | 'method' | 'current'>): string {
+  if (r.state !== 'running') return 'How late the sound is shows here while it is on.';
+  if (r.current === null) return 'Measuring how late the sound is…';
+  if (r.method === 'speakers') return `Now the sound comes ${ms(r.current)} late.`;
+  return r.current < 0.0005 ? 'Now the sound is no later than when it started.' : `Now the sound comes ${ms(r.current)} later than when it started.`;
+}
+
+/** What the delay watch knows, read every second while on. */
+function useDelayReport(delay: OutputDelay, on: boolean): DelayReport {
+  const [report, setReport] = useState(() => delay.report());
+  useEffect(() => {
+    if (!on) return;
+    const read = () => setReport(delay.report()), first = window.setTimeout(read), t = window.setInterval(read, 1000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [delay, on]);
+  return report;
+}
+
+/** How late the sound is now. */
+export function LagNow({ delay }: { delay: OutputDelay }) {
+  return <b className="set-lag">{lagText(useDelayReport(delay, true))}</b>;
+}
+
 /** A closed section in Settings that, opened, reads the delay watch every second. */
 export function AudioDetails({ delay }: { delay: OutputDelay }) {
   const [open, setOpen] = useState(false);
-  const [report, setReport] = useState(() => delay.report());
+  const report = useDelayReport(delay, open);
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const t = window.setInterval(() => setReport(delay.report()), 1000);
-    return () => clearInterval(t);
-  }, [delay, open]);
   const rows = detailRows(report, homeScreen());
   const copy = () => {
     const text = rows.map(([k, v]) => `${k || ' '}: ${v}`).join('\n');
     void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {});
   };
   return (
-    <details className="set-details" onToggle={e => { const o = (e.target as HTMLDetailsElement).open; setOpen(o); if (o) setReport(delay.report()); }}>
+    <details className="set-details" onToggle={e => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>Audio details</summary>
       <dl className="about-facts">
         {rows.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}

@@ -1,6 +1,6 @@
 // Where the song is, in the toolbar: the playhead's bar and beat, the song's length in bars, and behind them a bar that fills as the song
 // goes on, with a mark at each end of the part that the tracks view shows. A press
-// or a drag on it moves that view, unless the view follows the playhead. The position is written straight into the page at every frame, without a render (useRaf).
+// or a drag on it moves that view, and switches Auto-scroll off, as the view would jump back to the playhead at once. The position is written straight into the page at every frame, without a render (useRaf).
 import { useEffect, useMemo, useRef } from 'react';
 import type { Engine } from '../audio/Engine';
 import { clamp } from '../core/params';
@@ -9,7 +9,7 @@ import { barBeat, secondsBetween } from '../core/songTime';
 import { shareOf } from '../core/timeline';
 import { useRaf } from './hooks';
 import { minutes } from './songDialog';
-import { useSettings } from './settings';
+import { setSettings, useSettings } from './settings';
 import { timelineWindow, useTimelineWindow } from './tracks/timelineWindow';
 
 /** A place in the song in seconds, and the song's length if it has one: "14.2 of 153.1 seconds (0:14 of 2:33)". */
@@ -34,15 +34,14 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   const { transport } = engine, bars = barCount(song);
   const length = useMemo(() => secondsBetween(song, 0, lastBarEnd(song) ?? 0), [song]);
   const box = useRef<HTMLSpanElement>(null), place = useRef<HTMLSpanElement>(null), fill = useRef<HTMLSpanElement>(null);
-  // While the view follows the playhead it would jump back at once, so then the bar only shows
-  const { followPlayhead } = useSettings(), moves = useTimelineWindow() !== null && !!bars && !followPlayhead;
+  const { followPlayhead } = useSettings(), moves = useTimelineWindow() !== null && !!bars;
   /** Brings the place under the pointer to the middle of the tracks view. */
   const moveTo = (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     timelineWindow.centre(clamp((e.clientX - r.left) / r.width, 0, 1) * bars * song.beatsPerBar);
   };
   const press = moves ? {
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button !== 0 || !e.isPrimary) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); moveTo(e); },
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button !== 0 || !e.isPrimary) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); if (followPlayhead) setSettings({ followPlayhead: false }); moveTo(e); },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) moveTo(e); },
   } : {};
   // Each is written only when it changes, as they are read at every frame
@@ -62,7 +61,7 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
 
   return (
     <span ref={box} {...press} className={'tport-at' + (bars ? ' long' : '') + (moves ? ' moves' : '')} style={bars ? { minWidth: widest(bars, song.beatsPerBar) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
-      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on, and the two marks in it show which part of the song you see in the tracks view.${moves ? ' Press or drag here to move that view.' : ' With Auto-scroll off, press or drag here to move that view.'}`
+      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on, and the two marks in it show which part of the song you see in the tracks view.${moves ? ` Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : ''}`
         : 'Bar and beat. The length of the song shows once it has clips.'}>
       <span className="tport-fill" ref={fill} aria-hidden="true" />
       {!!bars && <ShownPart length={bars * song.beatsPerBar} />}

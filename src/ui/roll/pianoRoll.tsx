@@ -19,6 +19,7 @@ import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
+import { soundOn } from '../soundOn';
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
 import { OthersButton, PassageBar } from './passageBar';
@@ -42,7 +43,7 @@ const rowsOf = (key?: SongKey) => `linear-gradient(${PITCHES.slice(0, 12).map((p
   return `${key ? (inKey(key, p) ? '#232428' : '#0f1012') : isBlackKey(p) ? '#131416' : '#1c1d20'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? '#8a7340' : '#55575e') : '#26272b'} ${at(1)} ${at()}`;
 }).join(',')})`;
 
-/** The keys at the left. Pressing one plays the track's instrument, and is recorded like any other playing. */
+/** The keys at the left. Pressing one plays the track's instrument, also after a pause, and is recorded like any other playing. */
 const Keys = memo(function Keys({ onDown, song }: { onDown(e: React.PointerEvent): void; song?: SongKey }) {
   return (
     <div className="roll-keys" onPointerDown={onDown} aria-hidden="true">
@@ -78,11 +79,12 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const playKey = useCallback((e: React.PointerEvent) => {
     const pitch = (e.target as HTMLElement).dataset.pitch;
     if (e.button !== 0 || pitch === undefined) return;
+    soundOn(engine);
     players.keys.on(trackId, +pitch, KEY_VEL);
     const up = () => { players.keys.off(+pitch); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
-  }, [players, trackId]);
+  }, [engine, players, trackId]);
 
   const [width, setWidth] = useState(0);
   useEffect(() => {

@@ -134,4 +134,19 @@ export const KEYS_PLUCKS: Preset[] = [
       `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
        vca.out>dly.in dly.out>plate.l plate.l>out.l plate.r>out.r keys.pv>scope.ch1 vca.out>scope.ch2`),
   },
+  {
+    name: 'Choir and kalimba', category: 'Keys & plucks',
+    desc: 'Two samples on one keyboard: a choir up to B4, and a kalimba from C5 up. MULTI plays each for its own notes; the choir loops for as long as a key is held. It plays chords, and harder notes are louder.\n\n' +
+      '**Play:** hold a chord low, and play a tune above it.\n\n' +
+      '**Try:**\n- Click a sample in MULTI’s list, and move the keys it plays for with **Lowest** and **Highest**.\n- Under *Volume*, drag the points of the envelope.\n- Press **Load files** to add sounds of your own.',
+    patch: build(
+      [KEYS8, ['multi', 'multi', { rel: 20 }, {
+        zones: [
+          { sample: 'builtin:vox', low: 0, high: 71, root: 60, cents: 0, gain: 0.7, pan: -0.2, loop: { from: 0, to: 96000, kind: 'forward' } },
+          { sample: 'builtin:kalimba', low: 72, high: 127, root: 60, cents: 0, gain: 1.2, pan: 0.2 },
+        ],
+        vol: { points: [[0, 0], [0.012, 1], [0.6, 0]], hold: 1 },
+      }], ['room', 'plate', { wet: 0.25 }], OUT, SCOPE],
+      `keys.pv>multi.voct keys.pg>multi.gate keys.pvel>multi.vel multi.l>room.l multi.r>room.r room.l>out.l room.r>out.r multi.l>scope.ch1 multi.r>scope.ch2`),
+  },
 ];

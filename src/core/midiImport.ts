@@ -39,7 +39,7 @@ const gainOf = (volume: number, expression: number) => clamp((volume * expressio
 /** A pan controller as −1 (left) to 1 (right). */
 const panOf = (pan: number) => clamp((pan - MIDDLE) / (FULL - MIDDLE), -1, 1);
 /** Beats without the crumbs that dividing leaves, which would only make the saved song longer. */
-const tidy = (beats: number) => Math.round(beats * 1e6) / 1e6;
+export const tidy = (beats: number) => Math.round(beats * 1e6) / 1e6;
 const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
 
 /** A part while it is put together. */
@@ -166,7 +166,7 @@ function keyOf(file: MidiFile, parts: readonly MidiPart[]): SongKey | undefined 
 }
 
 /** A lane without the moves too small to hear, and with no more points than are worth keeping. It always comes back to rest exactly. */
-function coarser(points: readonly LanePoint[], finest: number, rest: number): LanePoint[] {
+export function coarser(points: readonly LanePoint[], finest: number, rest: number): LanePoint[] {
   const out: LanePoint[] = [];
   for (const p of points) {
     const last = out[out.length - 1]?.[1] ?? rest;
@@ -196,6 +196,17 @@ function movement({ notes, vol, pan }: Draft, moves: Record<LaneKind, LanePoint[
   return { vol: fades ? loudest : vol, pan: pans ? 0 : pan, ...(Object.keys(lanes).length ? { lanes } : {}) };
 }
 
+/** A clip from one beat to another, with these notes and what the lanes do meanwhile, all in beats from the start of the song. */
+export function cutClip(notes: readonly Note[], lanes: Lanes, start: number, end: number): Clip {
+  const clip = makeClip(start, end - start, notes.map(n => ({ ...n, start: tidy(n.start - start) })));
+  return LANE_KINDS.reduce((c, kind) => {
+    const lane = lanes[kind];
+    if (!lane) return c;
+    const inside = lane.filter(p => p[0] > start && p[0] < end).map((p): LanePoint => [tidy(p[0] - start), p[1]]);
+    return withLane(c, kind, [[0, valueAt(lane, start, LANES[kind].rest)], ...inside]);
+  }, clip);
+}
+
 /** Notes in order as clips, with the lanes that move over them: a new one after every long rest. Clips start and end on bars. */
 export function clipsOf(notes: readonly Note[], beatsPerBar: number, lanes: Lanes = {}): Clip[] {
   const out: Clip[] = [];
@@ -203,13 +214,7 @@ export function clipsOf(notes: readonly Note[], beatsPerBar: number, lanes: Lane
   const close = () => {
     const start = from * beatsPerBar, end = to * beatsPerBar;
     if (!group.length) return;
-    const clip = makeClip(start, end - start, group.map(n => ({ ...n, start: tidy(n.start - start) })));
-    out.push(LANE_KINDS.reduce((c, kind) => {
-      const lane = lanes[kind];
-      if (!lane) return c;
-      const inside = lane.filter(p => p[0] > start && p[0] < end).map((p): LanePoint => [tidy(p[0] - start), p[1]]);
-      return withLane(c, kind, [[0, valueAt(lane, start, LANES[kind].rest)], ...inside]);
-    }, clip));
+    out.push(cutClip(group, lanes, start, end));
   };
   for (const n of notes) {
     const bar = Math.floor(n.start / beatsPerBar + 1e-6), last = Math.max(bar + 1, Math.ceil((n.start + n.length) / beatsPerBar - 1e-6));
@@ -225,10 +230,10 @@ export function clipsOf(notes: readonly Note[], beatsPerBar: number, lanes: Lane
  * What a note at full velocity adds to the peaks of a mix, where 1 is full scale. Measured with the built-in instruments: a note
  * alone reaches 0.5, but the notes of a chord line up now and then, which adding their power does not count.
  */
-const NOTE_PEAK = 0.7;
+export const NOTE_PEAK = 0.7;
 
 /** The stretches of notes as steps of the loudness they add, in order: their power, as different sounds add up by it. */
-function powerSteps(parts: readonly MidiPart[]) {
+function powerSteps(parts: readonly Pick<MidiPart, 'notes' | 'vol'>[]) {
   return parts.flatMap(p => p.notes.flatMap(n => {
     const power = (n.vel * p.vol) ** 2;
     return [{ at: n.start, power }, { at: n.start + n.length, power: -power }];
@@ -239,7 +244,7 @@ function powerSteps(parts: readonly MidiPart[]) {
  * How much the tracks must be turned down for their loudest moment to stay below full scale: 1 or less. MIDI files put
  * every track near full volume, and leave the rest to the sound card.
  */
-export function headroom(parts: readonly MidiPart[]): number {
+export function headroom(parts: readonly Pick<MidiPart, 'notes' | 'vol'>[]): number {
   let now = 0, most = 0;
   for (const e of powerSteps(parts)) most = Math.max(most, now += e.power);
   return Math.min(1, 1 / (NOTE_PEAK * Math.sqrt(most) || 1));

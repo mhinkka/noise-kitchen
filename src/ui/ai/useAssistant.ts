@@ -46,7 +46,7 @@ export interface AppView {
 /** Which of the app's dialogs and windows is open, for the dialog's title. */
 export interface OpenDialogs {
   settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
-  midiFile: boolean; other: 'samples' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
+  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
 }
 
 /** The titles of the dialogs App keeps in one state. */
@@ -62,7 +62,7 @@ export function openDialogTitle(d: OpenDialogs): string | null {
   if (d.presets) return 'Module presets';
   if (d.subPatch) return 'Sub-patch: jacks and knobs';
   if (d.libraries) return 'Module libraries';
-  if (d.midiFile) return 'Import MIDI file';
+  if (d.midiFile) return d.midiFile === 'midi' ? 'Import MIDI file' : 'Import tracker file';
   if (d.instrument) return 'Instrument properties';
   return d.other ? OTHER[d.other] : null;
 }

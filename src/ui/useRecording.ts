@@ -12,7 +12,8 @@ import { localId, putClip, trackName, type Song, type Track } from '../core/song
 import { noteRoute } from '../core/songPlayback';
 import { gridOf } from '../core/timeline';
 import { useLatest } from './hooks';
-import { getSettings, setSettings, useSettings } from './settings';
+import { getSettings, useSettings } from './settings';
+import { soundOn } from './soundOn';
 import type { SongEdits } from './tracks/songEdits';
 
 /** The state of recording, and its buttons. */
@@ -108,9 +109,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       if (t.off) { say('This track is off. Switch on Enabled to record on it.'); return false; }
       if (!t.mic && !getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
       recorder.arm(t.id);
-      // Recording also ends a pause, as Play does
-      engine.setOn(true);
-      setSettings({ paused: false });
+      soundOn(engine);
       return true;
     },
     /** How many beats are counted in. */

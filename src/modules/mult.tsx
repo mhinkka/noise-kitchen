@@ -28,6 +28,11 @@ class MultAudio extends AudioModule {
     });
   }
 
+  /** What is planned at the input its outputs copy. */
+  plannedVolts(port: string, voice: number, t: number) {
+    return this.host.sourceVolts(this.id, port[0] === 'b' && this.isPatched('inb') ? 'inb' : 'ina', voice, t);
+  }
+
   protected onPatched(p: string, on: boolean) {
     // A cable in In B takes section B over from the copy of In A
     if (p === 'inb') this.setNow(this.normal.gain, on ? 0 : 1);

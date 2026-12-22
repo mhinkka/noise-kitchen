@@ -10,7 +10,7 @@ const MINOR = ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯'
 const keyName = ({ sharps, minor }: { sharps: number; minor: boolean }) => `${(minor ? MINOR : MAJOR)[sharps + 7]} ${minor ? 'minor' : 'major'}`;
 
 /** Text from a file as Markdown that shows it as it is. Web addresses stay whole. */
-const plain = (text: string) => text.replace(/\s+/g, ' ').split(' ').map(w => (/^https?:\/\//i.test(w) ? w : w.replace(/[\\`*_[\]<>#|~]/g, '\\$&')))
+export const plain = (text: string) => text.replace(/\s+/g, ' ').split(' ').map(w => (/^https?:\/\//i.test(w) ? w : w.replace(/[\\`*_[\]<>#|~]/g, '\\$&')))
   .join(' ').replace(/^([-+])(?=\s)/, '\\$1').replace(/^(\d+)([.)])(?=\s)/, '$1\\$2');
 
 /** Different texts, the first of each. Capitals make no difference. */
@@ -55,8 +55,12 @@ export function aboutMidi(file: MidiFile, shown: readonly string[]): string | un
     ...line('Title', titles), ...line('Copyright', copyright), ...(file.key ? line('Key', [keyName(file.key)]) : []),
     ...list('Notes', notes), ...list('Track texts', names), ...line('Markers', markers),
   ].join('\n\n');
+  return fitDesc(all);
+}
+
+/** A description no longer than a song keeps, cut between words so that no mark is cut in two; undefined for none. */
+export function fitDesc(all: string): string | undefined {
   if (all.length <= MAX_DESC) return all || undefined;
-  // Cut between words, so that no mark is cut in two
   const cut = all.slice(0, MAX_DESC - 2);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n')))} …`;
 }

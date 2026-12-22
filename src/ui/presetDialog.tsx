@@ -45,7 +45,7 @@ export function PresetDialog({ mod, title, onLoad, onClose }: {
           <button className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <section className="lib-one">
-          <p className="empty">A preset keeps this module’s knob settings{mod.sample ? ' and its sample' : ''}{mod.code !== undefined ? ', its code and its name' : ''}, to load into any {title} module. Presets are kept in this browser.</p>
+          <p className="empty">A preset keeps this module’s knob settings{mod.sample ? ' and its sample' : mod.multi ? ', its samples and its envelopes' : ''}{mod.code !== undefined ? ', its code and its name' : ''}, to load into any {title} module. Presets are kept in this browser.</p>
           <div className="sharerow presetrow">
             <input value={name} maxLength={MAX_PRESET_NAME} placeholder="Name for the current settings" aria-label="Preset name"
               onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); }} />

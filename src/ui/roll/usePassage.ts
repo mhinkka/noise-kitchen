@@ -5,6 +5,7 @@ import { fitRange, passageOf, type BeatRange } from '../../core/passage';
 import type { Clip } from '../../core/song';
 import { useLatest } from '../hooks';
 import { getSettings, setSettings, useSettings } from '../settings';
+import { soundOn } from '../soundOn';
 import type { Recording } from '../useRecording';
 
 /** The chosen part of the clip, and what plays and records it. */
@@ -42,9 +43,7 @@ export function usePassage(engine: Engine, clip: Clip, trackId: string, recordin
     return {
       play: () => {
         if (transport.passage) { transport.stop(); return; }
-        // Playing also ends a pause, as the toolbar's Play does
-        engine.setOn(true);
-        setSettings({ paused: false });
+        soundOn(engine);
         transport.playPassage(passage());
       },
       record: () => {

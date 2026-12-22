@@ -1,6 +1,7 @@
 // Managing samples: every change and its undo, files that bring samples, and finding all places that use one. There is no IndexedDB here, so the
 // samples live in memory only, as in a browser that stores nothing.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { addZone, EMPTY_MULTI } from '../../src/core/multi';
 import { addSample, exportSamples, getBuffer, importSamples, listSamples, onSampleSounds, setSamples, storedSample } from '../../src/audio/samples';
 import { writeClip } from '../../src/core/clipboard';
 import { emptySub } from '../sampleFixtures';
@@ -106,6 +107,7 @@ describe('the places that use a sample', () => {
   const ID = 'smp-here', sampler: ModuleState = { id: 's1', type: 'sampler', params: {}, sample: ID };
   const patch: Patch = { modules: [sampler], cables: [] }, empty: Song = songFromPatch({ modules: [], cables: [], name: 'Lead' });
   const withClip: Song = { ...empty, tracks: empty.tracks.map(t => ({ ...t, clips: [{ id: 'c1', start: 0, length: 4, notes: [], kind: 'audio', audio: { sample: ID, at: 0, secs: 2 } }] })) };
+  const multi: ModuleState = { id: 'm1', type: 'multi', params: {}, multi: addZone(EMPTY_MULTI, { sample: ID }).multi };
   const inSub = emptySub(patch);
   const found = (song = empty) => samplePlaces(sampleHolders(song), ID).map(p => p.text);
 
@@ -116,6 +118,7 @@ describe('the places that use a sample', () => {
     ['a saved sub-patch', () => saveSub(inSub), 'Sub-patch “Inner” in My sub-patches'],
     ['an installed library', () => install({ name: 'Lib', description: '', subs: [{ name: 'Inner', module: inSub }] }), 'Library “Lib”'],
     ['a module preset', () => savePreset(sampler, 'Hit'), 'Module preset “Hit”'],
+    ['a preset of a MULTI', () => savePreset(multi, 'Kit'), 'Module preset “Kit”'],
     ['copied modules', () => writeClip({ modules: [sampler], cables: [], inputs: [] }), 'Modules copied last'],
     ['copied clips', () => trackClipboard.write({ kind: 'clips', rows: [withClip.tracks[0].clips] }), 'Track or clips copied last'],
     ['a copied track', () => trackClipboard.write({ kind: 'track', track: withClip.tracks[0] }), 'Track or clips copied last'],

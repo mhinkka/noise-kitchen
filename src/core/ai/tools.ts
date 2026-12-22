@@ -40,10 +40,10 @@ export const READ_TOOLS: BetaTool[] = [
   },
   {
     name: 'read_song', eager_input_streaming: true,
-    description: 'The song: name, tempo, bars, loop and every track with its instrument, volume, pan, sends and clips (summarised). Give a track (its id or name) to see all its clips, and a clip id to see its notes.',
+    description: 'The song: name, tempo, bars, loop and every track with its instrument, volume, pan, sends and clips (summarised). Give a track (its id or name) to see all its clips, and a clip id to see its notes, some hundreds at a time.',
     input_schema: {
       type: 'object', additionalProperties: false,
-      properties: { track: optional('string', 'A track id or name, for all its clips.'), clip: optional('string', 'A clip id, for its notes.') },
+      properties: { track: optional('string', 'A track id or name, for all its clips.'), clip: optional('string', 'A clip id, for its notes.'), notesFrom: optional('number', 'With a clip of many notes: the number of the first note to list, from 1.') },
     },
   },
   {
@@ -74,7 +74,7 @@ export const READ_TOOLS: BetaTool[] = [
       type: 'object', additionalProperties: false, required: ['file'],
       properties: {
         file: { type: 'string', description: 'The name of the attached file.' },
-        track: optional('string', 'A track id or name in the file, for all its clips.'), clip: optional('string', 'A clip id in the file, for its notes.'),
+        track: optional('string', 'A track id or name in the file, for all its clips.'), clip: optional('string', 'A clip id in the file, for its notes.'), notesFrom: optional('number', 'With a clip of many notes: the number of the first note to list, from 1.'),
         instrument: optional('boolean', 'With a track of a song file: its instrument instead of its clips.'),
         from: optional('number', 'Of a text: the character to read from.'),
       },
@@ -111,7 +111,7 @@ function run(app: AppReader, name: string, i: Checked): unknown {
       const { patch, selected } = app.rack();
       return { description: describeUi(app.ui()), rack: describePatch(patch), selected: patch.modules.filter(m => selected.includes(m.id)).map(moduleLabel) };
     }
-    case 'read_song': return readSongPart(s, { track: said(i.track), clip: said(i.clip) });
+    case 'read_song': return readSongPart(s, { track: said(i.track), clip: said(i.clip), notesFrom: Number(i.notesFrom ?? 1) });
     case 'read_instrument': {
       const t = trackOf(i.track);
       return { track: trackName(t), trackId: t.id, ...describeInstrument(t.instrument, i.openSubPatches === true) };
@@ -121,7 +121,7 @@ function run(app: AppReader, name: string, i: Checked): unknown {
     case 'read_file': {
       const name = said(i.file) ?? '', f = app.attached.get(name), { names } = app.attached;
       if (!f) throw new ToolInputError(`No file “${name}” is attached. ${names.length ? `These are: ${names.map(n => `“${n}”`).join(', ')}.` : 'None are kept: ask the user to attach it again.'}`);
-      return readAttached(f, { track: said(i.track), clip: said(i.clip), instrument: i.instrument === true, from: Number(i.from ?? 0) });
+      return readAttached(f, { track: said(i.track), clip: said(i.clip), notesFrom: Number(i.notesFrom ?? 1), instrument: i.instrument === true, from: Number(i.from ?? 0) });
     }
     default: throw new ToolInputError(`There is no tool called ${name}.`);
   }

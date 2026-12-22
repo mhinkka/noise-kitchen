@@ -1,4 +1,5 @@
 // ARP: arpeggiator. Plays the notes of a chord one after another, in time with the song or a clock.
+import { PlannedVolts } from '../audio/plannedVolts';
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower } from '../audio/songClock';
 import { ARP_MODES, arpRound, ChordKeys, type ChordNote } from '../core/arpeggio';
@@ -41,6 +42,7 @@ export class ArpAudio extends AudioModule {
   /** Whether the song ran it at the last tick. */
   private withSong = false;
   private clockAt = -Infinity;
+  private readonly planned = new PlannedVolts();
   /** When the last step began and its gate ends. */
   private sounding = { from: -Infinity, to: -Infinity };
 
@@ -55,6 +57,8 @@ export class ArpAudio extends AudioModule {
     this.gateOutput('gate');
     this.song = new SongFollower(() => host.song, id);
   }
+
+  plannedVolts(port: string, _voice: number, t: number) { return port === 'voct' ? this.planned.at(0, t) : undefined; }
 
   /** Whether the gate is high now. */
   gateOpen() { const now = this.ctx.currentTime; return now >= this.sounding.from && now < this.sounding.to; }
@@ -135,6 +139,7 @@ export class ArpAudio extends AudioModule {
     } else this.last = round[this.place++ % round.length];
     const to = t + clamp(dur * this.params.len, GAP, Math.max(GAP, dur - GAP));
     this.pitch.offset.setValueAtTime(this.last, t);
+    this.planned.set(0, t, this.last);
     this.sendGate('gate', true, t);
     this.sendGate('gate', false, to);
     this.sounding = { from: t, to };

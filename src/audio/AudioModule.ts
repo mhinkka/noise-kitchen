@@ -1,5 +1,6 @@
 // Base class for the audio side of every module.
 import type { ModuleState } from '../core/types';
+import { glide, SMOOTH } from './glide';
 import type { SongClock } from './songClock';
 
 /** Called when a gate goes high (on) or low, at audio-clock time t. */
@@ -45,8 +46,6 @@ export interface AudioHost {
   sendReturn?(): AudioNode;
 }
 
-/** Standard smoothing time for parameter changes, in seconds. */
-const SMOOTH = 0.012;
 /** A voltage on a gate input opens the gate at GATE_ON volts or more and closes it at GATE_OFF or less. */
 const GATE_ON = 1, GATE_OFF = 0.1;
 /** Samples kept for reading gate voltages: more than the time between two scans. */
@@ -337,9 +336,9 @@ export abstract class AudioModule {
     this.host.emitGate(this.id, port, on, t, voice);
   }
 
-  /** Glides an audio parameter to a new value without clicks. */
+  /** Glides an audio parameter to a new value without clicks; before any sound is made, it is there at once. */
   protected smooth(p: AudioParam, value: number, time = SMOOTH) {
-    p.setTargetAtTime(value, this.ctx.currentTime, time);
+    glide(p, value, this.ctx.currentTime, time);
   }
 
   /**

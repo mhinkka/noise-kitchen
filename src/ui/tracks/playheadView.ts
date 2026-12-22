@@ -15,7 +15,13 @@ export class PlayheadView {
   /** Where the playhead was when the view was hidden, or null while the view shows. */
   #hiddenAt: { x: number | null } | null = null;
 
-  /** Brings the playhead back into view at the next frame, or with false leaves the view where it is. */
+  /** Whether to go to the playhead at the next frame, also while nothing plays. */
+  #wanted = false;
+
+  /** Goes to the playhead at the next frame if it is out of view, whether the song plays or not. */
+  show() { this.#inView = this.#wanted = true; }
+
+  /** Brings the playhead back into view at the next frame the song plays, or with false leaves the view where it is. */
   rejoin(on: boolean) { this.#inView = on; }
 
   /** Where to scroll at a frame, or undefined to stay. x: where the playhead is, in pixels from the first beat, or null while it is not here. */
@@ -24,7 +30,8 @@ export class PlayheadView {
     const moved = !!this.#hiddenAt && this.#hiddenAt.x !== x;
     this.#hiddenAt = null;
     if (moved) this.#inView = true;
-    if (x === null || (!playing && !moved)) return undefined;
+    if (x === null || (!playing && !moved && !this.#wanted)) return undefined;
+    this.#wanted = false;
     const inside = (from: number) => x >= from && x <= from + width - inset;
     const to = this.#inView && !inside(left) ? Math.max(0, x - LEAD_IN) : undefined;
     this.#inView = inside(to ?? left);

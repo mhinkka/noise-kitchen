@@ -2,6 +2,7 @@
 // jacks chosen for it. The rack treats a sub-patch as a single module; the audio engine never sees it,
 // because the patch it plays has every sub-patch expanded back into its modules (see flatten), much as
 // bypass works. Sub-patches can hold sub-patches.
+import { samplesOf } from './multi';
 import { getDef, getSpec } from '../modules';
 import { isPlaceholder, placeholderDef } from './placeholder';
 import { withRenamedScenes } from './sceneData';
@@ -220,7 +221,7 @@ function expansion(p: Patch) {
 export const hasSubs = (p: Patch) => p.modules.some(isSub);
 
 /** The ids of the samples a patch uses, each once, inside sub-patches too. */
-export const sampleIds = (p: Patch): string[] => [...new Set(flatten(p).modules.flatMap(m => m.sample || []))];
+export const sampleIds = (p: Patch): string[] => [...new Set(flatten(p).modules.flatMap(samplesOf))];
 
 /**
  * The patch with every sub-patch replaced by the modules inside it, as the audio engine plays it.

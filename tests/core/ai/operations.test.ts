@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answerLabel, runEdit } from '../../../src/core/ai/editTools';
 import { editInstrument, editSong, pitchOf, type EditWorld } from '../../../src/core/ai/operations';
+import { readSongPart } from '../../../src/core/ai/songReader';
 import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { makeModule } from '../../../src/core/patch';
 import { songFromPatch, type Song } from '../../../src/core/song';
@@ -47,6 +48,35 @@ describe('edit_song', () => {
     expect(r.changes[0]).toMatchObject({ text: 'Added a clip of 2 notes to “Lead” at bar 2', clip: clip.id });
     const again = editSong(r.song, [{ op: 'setNotes', clip: clip.id, notes: [{ pitch: 60, beat: 0, length: 4 }] }, { op: 'moveClip', clip: clip.id, bar: 5 }], world).song;
     expect(again.tracks[0].clips[0]).toMatchObject({ start: 16, notes: [{ pitch: 60 }] });
+  });
+
+  it('changes the notes of a pitch where they are, in a clip far longer than is read at once', () => {
+    const notes = Array.from({ length: 1114 }, (_, i) => ({ pitch: i % 2 ? 51 : 36, beat: i / 2, length: 0.25, velocity: 50 }));
+    const r = editSong(song, [{ op: 'addClip', track: first, bar: 1, bars: 140, notes }], world), { id } = r.song.tracks[0].clips[0];
+    const count = (s: Song, pitch: number) => s.tracks[0].clips.reduce((n, c) => n + c.notes.filter(x => x.pitch === pitch).length, 0);
+    const swapped = editSong(r.song, [{ op: 'changeNotes', clip: id, pitches: ['D#3'], toPitch: 'F#2' }], world);
+    expect([count(swapped.song, 51), count(swapped.song, 42), count(swapped.song, 36)]).toEqual([0, 557, 557]);
+    expect(swapped.changes[0].text).toBe('Changed 557 notes on “Lead”');
+    // From bar 2 up to bar 3: beats 4 to 8
+    const part = editSong(r.song, [{ op: 'changeNotes', track: 'Lead', fromBar: 2, toBar: 3, velocityTimes: 150, transpose: 1, shift: 0.5 }], world).song.tracks[0].clips[0].notes;
+    expect(part.filter(n => n.vel === 0.75)).toHaveLength(8);
+    expect(part[8]).toEqual({ pitch: 37, start: 4.5, length: 0.25, vel: 0.75 });
+    expect(count(editSong(r.song, [{ op: 'changeNotes', clip: id, pitches: [51], remove: true }], world).song, 51)).toBe(0);
+    fails(() => editSong(r.song, [{ op: 'changeNotes', clip: id, pitches: [50], toPitch: 42 }], world), /no note there matches/);
+    fails(() => editSong(r.song, [{ op: 'changeNotes', clip: id, pitches: [51] }], world), /needs what to change/);
+    fails(() => editSong(r.song, [{ op: 'changeNotes', toPitch: 42 }], world), /either a clip, or a track/);
+  });
+
+  it('lists the notes of a long clip part by part, and of a split one only those it plays', () => {
+    const notes = Array.from({ length: 900 }, (_, i) => ({ pitch: i % 2 ? 51 : 36, beat: i / 2, length: 0.25 }));
+    const r = editSong(song, [{ op: 'addClip', track: first, bar: 1, bars: 113, notes }], world), { id } = r.song.tracks[0].clips[0];
+    const read = (s: Song, clip: string, notesFrom?: number) => readSongPart(s, { clip, notesFrom }).clip as { notes: number; noteList: string[]; listed?: string; pitches?: object; notesOutsideTheClip?: string };
+    expect(read(r.song, id)).toMatchObject({ notes: 900, listed: 'notes 1 to 400 of 900; ask again with notesFrom 401 for the next', pitches: { C2: 450, 'D#3': 450 } });
+    expect(read(r.song, id, 801)).toMatchObject({ listed: 'notes 801 to 900 of 900' });
+    expect(read(r.song, id, 801).noteList[0]).toMatch(/^C2 at 400 /);
+    const split = editSong(r.song, [{ op: 'splitClip', clip: id, bar: 101 }], world), after = split.song.tracks[0].clips[1];
+    expect(read(split.song, after.id)).toMatchObject({ notes: 100, notesOutsideTheClip: expect.stringMatching(/^800 more/) });
+    expect(read(split.song, after.id).noteList[0]).toMatch(/^C2 at 0 /);
   });
 
   it('changes the tempo, the master volume and the song’s name', () => {

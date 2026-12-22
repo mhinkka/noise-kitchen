@@ -48,12 +48,17 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
 
 /**
  * Keeps the playhead in view while the song plays, by the rules of PlayheadView. Switching it on
- * brings the playhead back into view. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
+ * goes to the playhead at once if it is out of view, also while the song is stopped. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
  */
 export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null, on = true) {
   const view = useRef<PlayheadView>();
   view.current ??= new PlayheadView();
-  useEffect(() => { view.current!.rejoin(on); }, [on]);
+  const was = useRef(on);
+  useEffect(() => {
+    // Only switching it on goes there at once: a view just opened stays where it was left
+    if (on && !was.current) view.current!.show(); else view.current!.rejoin(on);
+    was.current = on;
+  }, [on]);
   useRaf(() => {
     const s = scroller.current;
     if (!s || !on) return;

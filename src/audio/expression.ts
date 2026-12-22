@@ -1,6 +1,7 @@
 // How the notes of a module are bent and made to vibrate: by the wheels of a MIDI keyboard, and by the lanes of the track's clips.
 // What it does is added to the pitch where the voltages start, so every instrument follows without a cable.
 import type { NoteSource } from './noteReceiver';
+import { PlannedVolts } from './plannedVolts';
 
 /** How fast the vibrato of the modulation wheel is, in hertz. */
 const VIBRATO_RATE = 5.5;
@@ -31,6 +32,7 @@ export class Expression {
   /** The modulation of each source, where the most counts. */
   private readonly mod = new Map<NoteSource, number>();
   private range = USUAL_RANGE;
+  private readonly planned = new PlannedVolts();
   private cents = 0;
 
   constructor(private readonly host: ExpressionHost) {
@@ -38,12 +40,14 @@ export class Expression {
     this.modJack = host.own(new ConstantSourceNode(host.ctx, { offset: 0 }));
   }
 
+  /** What the jack Mod is told to be at audio time t. */
+  modAt(t: number) { return this.planned.at(0, t) ?? 0; }
   /** How far the pitch wheel bends now, in semitones. */
   get wheelBend() { return this.wheel * this.range; }
   /** Follows the pitch wheel, from −1 to 1. */
   turnWheel(position: number, t: number) { this.wheel = position; this.applyBend(t); }
-  /** Bends by some semitones, for a lane. */
-  bendBy(semitones: number, t: number) { this.bend = semitones; this.applyBend(t); }
+  /** Bends by some semitones, for a lane. atOnce: a note starts there, which a glide of any length would be heard to slide into. */
+  bendBy(semitones: number, t: number, atOnce = false) { this.bend = semitones; this.applyBend(t, atOnce); }
   /** Follows a modulation wheel, or a lane, from 0 to 1. */
   modulate(amount: number, t: number, source: NoteSource) { this.mod.set(source, amount); this.applyMod(t); }
   /** How far the pitch wheel bends, in semitones. */
@@ -51,16 +55,17 @@ export class Expression {
   /** How deep the vibrato is with the modulation wheel all the way up, in cents. */
   setVibrato(cents: number) { this.cents = cents; if (this.mod.size) this.applyMod(this.host.ctx.currentTime); }
 
-  private applyBend(t: number) {
+  private applyBend(t: number, atOnce = false) {
     const volts = (this.wheel * this.range + this.bend) / 12;
-    this.follow(this.bendJack.offset, Math.max(-5, Math.min(5, (this.wheel + this.bend / USUAL_RANGE) * 5)), t);
+    this.follow(this.bendJack.offset, Math.max(-5, Math.min(5, (this.wheel + this.bend / USUAL_RANGE) * 5)), t, atOnce);
     if (volts && !this.pitch) this.pitch = this.toPitches(new ConstantSourceNode(this.host.ctx, { offset: 0 }));
-    if (this.pitch) this.follow(this.pitch.offset, volts, t);
+    if (this.pitch) this.follow(this.pitch.offset, volts, t, atOnce);
   }
 
   private applyMod(t: number) {
     const amount = Math.max(0, ...this.mod.values()), depth = amount * this.cents / 1200;
     this.follow(this.modJack.offset, amount * 10, t);
+    this.planned.set(0, t, amount * 10);
     if (depth && !this.vibrato) {
       this.vibrato = this.toPitches(new GainNode(this.host.ctx, { gain: 0 }));
       this.host.own(new OscillatorNode(this.host.ctx, { frequency: VIBRATO_RATE })).connect(this.vibrato);
@@ -68,7 +73,7 @@ export class Expression {
     if (this.vibrato) this.follow(this.vibrato.gain, depth, t);
   }
 
-  private follow(p: AudioParam, value: number, t: number) { p.setTargetAtTime(value, t, FOLLOW); }
+  private follow(p: AudioParam, value: number, t: number, atOnce = false) { if (atOnce) p.setValueAtTime(value, t); else p.setTargetAtTime(value, t, FOLLOW); }
 
   /** Adds a node's voltage to every pitch. */
   private toPitches<T extends AudioNode>(node: T): T {

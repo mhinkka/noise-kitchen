@@ -1,7 +1,7 @@
 # Plan: managing samples, and opening tracker modules (MOD and XM)
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be "simplified".
-Status: **phase 0 is built** (decision 82 in decisions.md). Nothing of the trackers themselves is.
+Status: **phases 0 to 2 are built** (decisions 82 to 84 in decisions.md): samples can be managed, MULTI plays them, and MOD files open as songs. Not done of phase 2: the user has yet to listen to files they know.
 
 ## What the user asked for
 
@@ -238,7 +238,7 @@ interface TrackerSample { name: string; data: Int16Array; loop?: Loop; volume: n
 interface Zone { sample: string; low: number; high: number; root: number; cents: number; gain: number; pan: number; loop?: Loop }
 interface Loop { from: number; to: number; kind: 'forward' | 'both' }          // in samples of the stored file
 interface Envelope { points: [secs: number, value: number][]; hold?: number; loop?: [from: number, to: number] }
-interface Multi { zones: Zone[]; vol?: Envelope; pan?: Envelope; fade?: number }
+interface Multi { zones: Zone[]; vol?: Envelope; pan?: Envelope }
 
 // audio/samples.ts: a stored sample. The fields after bytes are new, and may be missing in those stored before
 interface Stored { name: string; bytes: ArrayBuffer; category?: string; added?: number; secs?: number }
@@ -275,7 +275,9 @@ the same id, name, category and bytes; renaming a category onto one that exists;
 
 In the browser: 500 samples in the list, a phone-sized window, and a sample deleted while it plays.
 
-### Phase 1: MULTI
+### Phase 1: MULTI (built)
+
+Different from what is planned above (decision 83): there is no `fade` field, as the **Release** knob is the fade. Its top means no fade, for an envelope that ends in silence.
 
 Decisions 3 and 4. A sample can be dropped on a zone.
 
@@ -284,7 +286,7 @@ files, links and presets; the samples of all its zones are found as used.
 
 By measurement: the pitch of a 32-sample loop, and the processor's load with eight voices.
 
-### Phase 2: MOD files
+### Phase 2: MOD files (built)
 
 Decisions 1, 2, 5 to 10, and 12 for the new category, for files of 1 to 32 channels, with all their effects.
 
@@ -311,7 +313,7 @@ What listening showed; the assistant reading attached tracker files, and *Modify
   and a new place that can hold a sample must be added to it.
 - **Two tabs:** one deletes a sample while the other plays it. The other keeps it in memory until it is closed, and must not write it back.
 - **Sameness by ear** cannot be judged by the agent. The tests cover pitch, time and loudness; the user must listen after phases 2 and 3.
-- **Bends at the start of a note:** if the 4 ms chirp is heard, bends that fall on a new note need to jump rather than follow.
+- **Bends at the start of a note** jump rather than follow since phase 2 (decision 84), so that no chirp is heard.
 - **Many tracks:** an XM file with 30 instruments is 30 tracks. Resting voices cost little, but the page has more to draw.
 - **MOD files have no version in them**, and trackers disagree on details: ProTracker's 9xx is one. We follow the common behaviour and do not guess.
 

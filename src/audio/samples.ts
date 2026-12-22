@@ -159,6 +159,9 @@ function write(fn: () => Promise<unknown>): Promise<boolean> {
 /** A loaded sample as it is kept, or undefined for a built-in or unknown one. */
 export const storedSample = (id: string): StoredSample | undefined => mem.get(id);
 
+/** The same, once the samples kept in this browser are read. */
+export const loadedSample = async (id: string) => { await ready; return mem.get(id); };
+
 /**
  * Makes loaded samples what is given, null for deleting one. They change at once here; the answer says whether the browser stored all of it.
  * One that is changed is only written if the database still has it, so that another tab's deleting it stays.

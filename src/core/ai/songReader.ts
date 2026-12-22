@@ -18,7 +18,7 @@ import { ToolInputError, trackIn } from './toolInput';
 
 /** How many clips of a track are listed before the rest are only counted. */
 const CLIPS_LISTED = 24;
-/** How many notes of a clip are listed when one clip is asked for. */
+/** How many notes of a clip are listed at a time when one clip is asked for. */
 const NOTES_LISTED = 400;
 /** How many points of a line are listed. */
 const POINTS_LISTED = 40;
@@ -88,8 +88,18 @@ export const pitchText = (pitch: number) => noteName(pitch - 60).replace('♯', 
 /** A note as "E4 at 0.5 for 0.5, velocity 80%": its place and length in beats from the clip's start, as edit_song takes them. */
 const noteText = (n: Note) => `${pitchText(n.pitch)} at ${beats(n.start)} for ${beats(n.length)}, velocity ${pct(n.vel)}`;
 
-/** A clip in one line, or with all its notes. */
-export function describeClip(c: Clip, s: Song, withNotes = false): Record<string, unknown> {
+/** The notes of a clip that play. A clip that was split or shortened keeps those outside it, unheard, for when it is made longer again. */
+const playing = (c: Clip): Note[] => c.notes.filter(n => n.start >= 0 && n.start < (c.loop ?? c.length));
+
+/** How often each pitch plays, from the lowest, as {"C2": 32, "F#2": 64}. */
+function pitchCounts(notes: readonly Note[]): Record<string, number> {
+  const counts = new Map<number, number>();
+  for (const n of notes) counts.set(n.pitch, (counts.get(n.pitch) ?? 0) + 1);
+  return Object.fromEntries([...counts].sort((a, b) => a[0] - b[0]).map(([p, n]) => [pitchText(p), n]));
+}
+
+/** A clip in one line, or with its notes: as many as are listed at a time, from note number notesFrom on, counted from 1. */
+export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<string, unknown> {
   const out: Record<string, unknown> = {
     id: c.id, kind: c.kind, from: barBeat(c.start, s.beatsPerBar), to: barBeat(c.start + c.length, s.beatsPerBar), beats: beats(c.length),
   };
@@ -101,15 +111,20 @@ export function describeClip(c: Clip, s: Song, withNotes = false): Record<string
     if (c.audio?.fadeIn) out.fadesIn = `${beats(c.audio.fadeIn)} seconds`;
     if (c.audio?.fadeOut) out.fadesOut = `${beats(c.audio.fadeOut)} seconds`;
   }
-  else out.notes = c.notes.length;
+  else {
+    const n = playing(c).length;
+    out.notes = n;
+    if (n < c.notes.length) out.notesOutsideTheClip = `${c.notes.length - n} more, kept but not played, as the clip was split or shortened`;
+  }
   if (c.follow) out.follows = `${followText(c.follow.way)}; the notes are listed as heard${c.loop ? ' in the first round' : ''}`;
   if (c.loop) out.repeatsEvery = `${beats(c.loop)} beats`;
   if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
-  if (withNotes && c.kind !== 'audio') {
-    const sorted = [...heardClip(s, c).notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  if (notesFrom !== undefined && c.kind !== 'audio') {
+    const sorted = playing(heardClip(s, c)).sort((a, b) => a.start - b.start || a.pitch - b.pitch), first = Math.max(1, Math.floor(notesFrom)), last = first - 1 + NOTES_LISTED;
     out.noteFormat = `pitch at beat for length, velocity: in beats from the clip’s start, ${s.beatsPerBar} beats to a bar`;
-    out.noteList = sorted.slice(0, NOTES_LISTED).map(noteText);
-    if (sorted.length > NOTES_LISTED) out.notesLeftOut = sorted.length - NOTES_LISTED;
+    if (sorted.length > NOTES_LISTED) out.pitches = pitchCounts(sorted);
+    out.noteList = sorted.slice(first - 1, last).map(noteText);
+    if (first > 1 || sorted.length > last) out.listed = `notes ${first} to ${Math.min(last, sorted.length)} of ${sorted.length}${sorted.length > last ? `; ask again with notesFrom ${last + 1} for the next` : ''}`;
   }
   return out;
 }
@@ -139,15 +154,15 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
   return out;
 }
 
-/** Which part of a song to tell of: a track by its id or name, for all its clips, or a clip by its id, for its notes; neither, the whole in short. */
-export interface SongPart { track?: string; clip?: string }
+/** Which part of a song to tell of: a track by its id or name, for all its clips, or a clip by its id, for its notes from number notesFrom on; neither, the whole in short. */
+export interface SongPart { track?: string; clip?: string; notesFrom?: number }
 
 /** A song, or the part of it asked for. instrument: with a track, its instrument instead of its clips. Throws a ToolInputError for a part that is not there. */
-export function readSongPart(s: Song, { track, clip }: SongPart, instrument = false): Record<string, unknown> {
+export function readSongPart(s: Song, { track, clip, notesFrom = 1 }: SongPart, instrument = false): Record<string, unknown> {
   if (clip !== undefined) {
     for (const t of s.tracks) {
       const c = t.clips.find(x => x.id === clip);
-      if (c) return { track: trackName(t), clip: describeClip(c, s, true) };
+      if (c) return { track: trackName(t), clip: describeClip(c, s, notesFrom) };
     }
     throw new ToolInputError(`There is no clip “${clip}”. Reading a track lists its clips.`);
   }

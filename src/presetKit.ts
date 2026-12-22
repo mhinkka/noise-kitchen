@@ -4,14 +4,15 @@ import { buildPatch, makeModule, sanitize } from './core/patch';
 import { editSub, makeSub, type SubPort } from './core/subpatch';
 import { captureScene, morphScenes } from './core/scenes';
 import type { Scene } from './core/sceneData';
+import type { Multi } from './core/multi';
 import type { ModType, Patch } from './core/types';
 
-/** A module in a preset: id, type, knob settings, and for a SAMPLER its sample. */
-export type M = [id: string, type: ModType, params?: Record<string, number>, sample?: string];
+/** A module in a preset: id, type, knob settings, and for a SAMPLER its sample, or for a MULTI what it plays. */
+export type M = [id: string, type: ModType, params?: Record<string, number>, sample?: string | Multi];
 
 /** Builds a patch from module specs and a wiring list such as "keys.gate>env.gate vco.saw>vcf.in". */
 export function build(mods: M[], wires: string): Patch {
-  const modules = mods.map(([id, t, p, smp]) => (smp ? { ...makeModule(t, id, p), sample: smp } : makeModule(t, id, p)));
+  const modules = mods.map(([id, t, p, smp]) => (smp ? { ...makeModule(t, id, p), ...(typeof smp === 'string' ? { sample: smp } : { multi: smp }) } : makeModule(t, id, p)));
   const tuples = wires.trim().split(/\s+/).map((w, i): [string, string, string, string, number] => {
     const [a, b] = w.split('>');
     const [fm, fp] = a.split('.'), [tm, tp] = b.split('.');

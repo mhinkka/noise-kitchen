@@ -10,6 +10,7 @@ import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../ui/controls';
 import { useLatest } from '../ui/hooks';
+import { soundOn } from '../ui/soundOn';
 import { moduleColor } from '../core/moduleGroups';
 import { MANY_VOICES, POLY_VOICES, voiceCount, voicesParam } from '../core/voiceCount';
 import { changedKnob } from '../core/undoLabels';
@@ -116,6 +117,7 @@ function KeysPanel() {
     e.preventDefault();
     (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
     ptr.current = n;
+    soundOn(a.engine);
     on(n);
   };
   const keyEnter = (n: number) => (e: React.PointerEvent) => {

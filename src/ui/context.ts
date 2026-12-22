@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react';
 import type { Engine } from '../audio/Engine';
 import type { AudioModule } from '../audio/AudioModule';
+import type { Multi } from '../core/multi';
 import type { ModType, ModuleSpec, ModuleState } from '../core/types';
 
 /** Actions the app offers to module panels. */
@@ -40,6 +41,10 @@ export interface Actions {
   setSample(mid: string, id: string): void;
   /** Loads an audio file into a SAMPLER. */
   loadSample(mid: string, file: File): void;
+  /** Changes what a MULTI plays, as one undo step with a label; without one it belongs to the step begin() has made. */
+  changeMulti(mid: string, fn: (m: Multi) => Multi, label?: string): void;
+  /** Loads audio files into a MULTI: as samples of their own, or the first of them in place of zone `at`'s. */
+  loadZones(mid: string, files: readonly File[], at?: number): void;
   /** Opens the samples window, at a sample if one is given. */
   manageSamples(id?: string): void;
   /** Waits for the next MIDI control change and maps it to a knob. */

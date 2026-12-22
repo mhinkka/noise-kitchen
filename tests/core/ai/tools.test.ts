@@ -39,7 +39,7 @@ describe('the assistant’s read tools', () => {
     for (const t of READ_TOOLS) expect(t).toMatchObject({ eager_input_streaming: true, input_schema: { type: 'object', additionalProperties: false } });
   });
   it('check each input against its schema before running', () => {
-    expect(checkInput('read_song', { track: 'Bass' })).toEqual({ ok: true, value: { track: 'Bass', clip: null } });
+    expect(checkInput('read_song', { track: 'Bass' })).toEqual({ ok: true, value: { track: 'Bass', clip: null, notesFrom: null } });
     expect(checkInput('read_song', { track: 3 })).toMatchObject({ ok: false });
     expect(checkInput('read_song', { tracks: 'x' })).toMatchObject({ ok: false });
     expect(checkInput('read_song', 'Bass')).toMatchObject({ ok: false });

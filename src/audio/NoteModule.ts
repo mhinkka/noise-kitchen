@@ -75,8 +75,9 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
     this.sendPolyGate('pg', voice, on, t);
   }
 
-  /** The pitch jacks know what they will play: P V/O every voice, V/Oct the first, and V1, V2 and so on their own. Bends are not in it. */
+  /** The pitch jacks know what they will play: P V/O every voice, V/Oct the first, and V1, V2 and so on their own. Bends are not in it. So does Mod. */
   plannedVolts(port: string, voice: number, t: number) {
+    if (port === 'mod') return this.expression.modAt(t);
     const own = /^v(\d)$/.exec(port);
     return port === 'pv' ? this.planned.at(voice, t) : port === 'voct' ? this.planned.at(0, t) : own ? this.planned.at(+own[1] - 1, t) : undefined;
   }
@@ -109,8 +110,8 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   }
 
   /** Bends the notes by some semitones, or modulates them from 0 to 1. */
-  control(kind: 'bend' | 'mod', value: number, t: number, source: NoteSource) {
-    if (kind === 'bend') this.expression.bendBy(value, t); else this.expression.modulate(value, t, source);
+  control(kind: 'bend' | 'mod', value: number, t: number, source: NoteSource, atOnce = false) {
+    if (kind === 'bend') this.expression.bendBy(value, t, atOnce); else this.expression.modulate(value, t, source);
   }
 
   /** Follows the wheels of a MIDI keyboard, given one of its messages. Returns whether the message was about a wheel. */

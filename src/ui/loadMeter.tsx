@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../audio/Engine';
 import { measureModules } from '../audio/offline';
+import { samplesOf } from '../core/multi';
 import type { Song } from '../core/song';
 import type { Patch } from '../core/types';
 import { defOf } from '../core/subpatch';
@@ -14,7 +15,7 @@ const WARN = 0.5, HIGH = 0.8;
 
 /** What changes how heavy the rack is: its modules, their bypass, sample and voice-making cables. Not knob moves. */
 export const patchShape = (p: Patch) =>
-  p.modules.map(m => `${m.id}${m.bypass ? '!' : ''}${m.sample ?? ''}`).join() + '|' + p.cables.map(c => c.id).join();
+  p.modules.map(m => `${m.id}${m.bypass ? '!' : ''}${samplesOf(m).join('+')}`).join() + '|' + p.cables.map(c => c.id).join();
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** How a load is coloured: 'ok', 'warn' when it is getting high, or 'high' when it is too high. */

@@ -9,12 +9,12 @@ export class SamplePreview {
   /** Counts what was asked for, so that one decoded after another was asked for stays silent. */
   private asked = 0;
 
-  /** Plays a sample from its start, in place of any playing. onEnd: called when it has ended by itself, or could not be played. Call it from a click. */
-  async play(id: string, onEnd: () => void) {
+  /** Plays a sample from its start, by its id or as its sound, in place of any playing. onEnd: called when it has ended by itself, or could not be played. Call it from a click. */
+  async play(sample: string | (() => AudioBuffer), onEnd: () => void) {
     this.stop();
     const { asked } = this, ctx = (this.ctx ??= new AudioContext());
     void ctx.resume().catch(() => {});
-    const buffer = await getBuffer(ctx, id);
+    const buffer = typeof sample === 'string' ? await getBuffer(ctx, sample) : sample();
     if (asked !== this.asked) return;
     if (!buffer) { onEnd(); return; }
     const source = new AudioBufferSourceNode(ctx, { buffer });

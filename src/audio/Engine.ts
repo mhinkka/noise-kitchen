@@ -15,7 +15,9 @@ import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
 import { OutputDelay, outputDelayOf } from './outputDelay';
 import { TrackBus } from './trackBus';
+import { glide } from './glide';
 import { LevelTap } from './levelTap';
+import { masterLimiter } from './limiter';
 import { Metronome } from './metronome';
 import { MidiClock } from './midiClock';
 import { NoteRecorder } from './noteRecorder';
@@ -31,8 +33,6 @@ const RENEW_PAUSE_MS = 300;
 const TICK_MS = 25;
 /** Samples per signal-level reading (about 5 ms). */
 const METER_SIZE = 256;
-/** How quickly the master volume follows its slider, in seconds: fast, but without clicks. */
-const SMOOTH = 0.012;
 /** The voltage shown as full signal strength: a full-scale audio signal. */
 const FULL_SCALE = 5;
 
@@ -152,7 +152,7 @@ export class Engine implements AudioHost {
   /** Makes ctx the engine's context: builds the output chain on it and forwards its state changes. */
   private useContext(ctx: BaseAudioContext) {
     this.context = ctx;
-    const lim = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
+    const lim = masterLimiter(ctx);
     lim.connect(ctx.destination);
     this.limiter = lim;
     // A new context starts from the own value: the lines take it over again at the next tick (see Automation.contextLost)
@@ -267,7 +267,7 @@ export class Engine implements AudioHost {
   private setMaster(vol: number) {
     if (vol === this.masterVol) return;
     this.masterVol = vol;
-    if (this.masterDriven === undefined) this.master.gain.setTargetAtTime(vol, this.ctx.currentTime, SMOOTH);
+    if (this.masterDriven === undefined) glide(this.master.gain, vol, this.ctx.currentTime);
   }
 
   /** Where a line holds the master volume while the song plays, over its own value; undefined while none does. */
@@ -277,7 +277,7 @@ export class Engine implements AudioHost {
     drive: (param, v) => {
       if (param !== 'vol' || v === this.masterDriven) return;
       this.masterDriven = v;
-      this.master.gain.setTargetAtTime(v ?? this.masterVol, this.ctx.currentTime, SMOOTH);
+      glide(this.master.gain, v ?? this.masterVol, this.ctx.currentTime);
     },
   };
 
@@ -423,6 +423,12 @@ export class Engine implements AudioHost {
 
   /** Computes every voice from the next sync on, heard or not: for measuring how heavy a patch can get. */
   neverRest() { this.voiceRest.enabled = false; }
+
+  /** Lets the sound out as it is mixed, past the limiter: for a render that is limited afterwards (see limited in limiter.ts). */
+  bypassLimiter() {
+    this.master.disconnect(this.limiter);
+    this.master.connect(this.ctx.destination);
+  }
 
   /** The modules that play a track's notes, for playing it by hand (see TrackPlayer). */
   receivers(trackId: string) { return this.transport.receivers(trackId); }

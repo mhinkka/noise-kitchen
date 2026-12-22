@@ -1,12 +1,13 @@
-// Module presets: a module's settings (knobs, plus its sample, script code or name where it has them)
+// Module presets: a module's settings (knobs, plus its sample or samples, script code or name where it has them)
 // kept apart from any rack, to load into another module of the same type. These are the pure parts;
 // ui/modulePresetStore.ts keeps them in the browser.
+import { sanitizeMulti } from './multi';
 import { clamp } from './params';
 import { defOf } from './subpatch';
 import type { ModType, ModuleState, Patch } from './types';
 
 /** What a preset holds: a module's settings without its place in a rack (id, cables, MIDI, bypass). */
-export type PresetState = Pick<ModuleState, 'params' | 'sample' | 'code' | 'name'>;
+export type PresetState = Pick<ModuleState, 'params' | 'sample' | 'multi' | 'code' | 'name'>;
 
 /** A saved preset: its name, the module type it is for, when it was saved, and the settings. */
 export interface ModulePreset { name: string; type: ModType; saved: string; state: PresetState }
@@ -27,6 +28,7 @@ export const presetName = (raw: string) => raw.trim().replace(/\s+/g, ' ').slice
 export function presetOf(m: ModuleState): PresetState {
   const s: PresetState = { params: { ...m.params } };
   if (m.sample) s.sample = m.sample;
+  if (m.multi) s.multi = m.multi;
   if (m.code !== undefined) s.code = m.code;
   if (m.name) s.name = m.name;
   return s;
@@ -43,6 +45,8 @@ export function checkPresetState(x: unknown): PresetState | null {
   for (const [k, v] of Object.entries(r.params as Record<string, unknown>)) if (typeof v === 'number' && Number.isFinite(v)) params[k] = v;
   const s: PresetState = { params };
   if (typeof r.sample === 'string') s.sample = r.sample;
+  const multi = sanitizeMulti(r.multi);
+  if (multi) s.multi = multi;
   if (typeof r.code === 'string') s.code = r.code;
   if (typeof r.name === 'string') s.name = r.name;
   return s;
@@ -51,7 +55,7 @@ export function checkPresetState(x: unknown): PresetState | null {
 /**
  * Loads preset settings into module mid. Every knob the module has takes the preset's value, kept
  * within the knob's range, or its default if the preset lacks it (a preset from an older version);
- * values for knobs the module does not have are dropped. The sample, code and name are replaced too.
+ * values for knobs the module does not have are dropped. The samples, code and name are replaced too.
  * The module's id, cables, MIDI mappings and bypass stay as they were.
  */
 export function applyPreset(p: Patch, mid: string, s: PresetState): Patch {
@@ -59,7 +63,7 @@ export function applyPreset(p: Patch, mid: string, s: PresetState): Patch {
     ...p,
     modules: p.modules.map(m => {
       if (m.id !== mid) return m;
-      const next: ModuleState = { ...m, sample: s.sample, code: m.code === undefined ? undefined : s.code ?? m.code, name: s.name };
+      const next: ModuleState = { ...m, sample: s.sample, multi: s.multi, code: m.code === undefined ? undefined : s.code ?? m.code, name: s.name };
       // The knobs come from the module as the preset makes it: a SCRIPT's knobs depend on its code
       const params: Record<string, number> = {};
       for (const pd of defOf(next).params) {

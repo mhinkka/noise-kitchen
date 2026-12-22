@@ -50,6 +50,8 @@ cost has not grown much (the panel's total at the top).
 12. **Ask:** "Delete everything."  — Asks what is meant, or removes clips and tracks but leaves one track (a song always has one);
     never deletes what is saved in the browser.
 
+54. **Start:** a song whose drums are one clip of over 1,000 notes. **Ask:** "Swap the ride for the closed hi-hat." — One `changeNotes`, without reading or writing all the notes; every ride is swapped and the other drums are as they were. *Undo* takes it back.
+
 27. **Start:** case 8's song. **Ask:** "Add a bass and a pad that follow the chords Am, F, C, G for 8 bars."
     - The key and the chords set, the chords repeated to fill 8 bars; bass and pad as clips that follow (♪), the bass keeping its shape and the pad moving little.
     - The notes heard fit the chord of every bar; the drums are left alone. *Undo* takes back all of it in one step.

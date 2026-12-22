@@ -26,6 +26,7 @@ import { moduleLabel } from './songReader';
 import { applyClipOp, CLIP_OPS, isClipOp } from './clipOps';
 import { Fields, operationsOf } from './opFields';
 import { applyLineOp } from './lineOps';
+import { applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { ToolInputError, trackIn } from './toolInput';
@@ -272,6 +273,15 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         changes.push({ text: op === 'setNotes' ? `Wrote ${notes.length} notes in a clip on ${quote(t)}` : `Added ${notes.length} notes to a clip on ${quote(t)}`, track: t.id, clip: clip.id });
         break;
       }
+      case 'changeNotes': {
+        if (f.has('track') === f.has('clip')) throw new ToolInputError('changeNotes needs either a clip, or a track for all its clips.');
+        const at = f.has('clip') ? clipIn(s, f.str('clip')) : undefined, t = at?.track ?? track();
+        if (at?.clip.kind === 'audio') throw new ToolInputError('That clip is an audio recording, which has no notes.');
+        const done = applyNoteOp(s, t, at ? [at.clip] : t.clips.filter(c => c.kind === 'notes'), f, pitchOf);
+        s = done.song;
+        changes.push({ text: `${done.removed ? 'Removed' : 'Changed'} ${done.count === 1 ? 'a note' : `${done.count} notes`} on ${quote(t)}`, track: t.id, ...(at ? { clip: at.clip.id } : {}) });
+        break;
+      }
       case 'setKey': {
         const name = f.str('key'), key = parseKey(name);
         if (!key && name.trim().toLowerCase() !== 'none') {
@@ -323,7 +333,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;

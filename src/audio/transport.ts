@@ -19,6 +19,8 @@ const LEAD = 0.05;
 /** How long after a stop volume, pan and automated knobs go back to rest, in seconds, and how gently (SETTLE): what still rings after a fade must not come back. */
 export const RING = 2.5;
 const SETTLE = 0.3;
+/** The time a lane takes where a note starts with it: too short to hear, and the pitch takes none at all. */
+const AT_ONCE = 0.001;
 
 /** What of a track's channel strip the lanes of its clips move. */
 export interface TrackStrip {
@@ -301,7 +303,11 @@ export class Transport implements SongClock {
     if (s.jump) { this.endNotes(() => true, () => s.time); this.host.audio?.stopAll(s.time); }
     for (const p of this.parts) for (const kind of p.lanes) {
       if (s.jump) this.move(p, kind, laneAt(p.clips, kind, s.from), s.time);
-      for (const e of laneEvents(p.clips, kind, s.from, s.to)) this.move(p, kind, e.value, playTimeOf(s, e.beat));
+      const events = laneEvents(p.clips, kind, s.from, s.to);
+      if (!events.length) continue;
+      // Where a note starts, its pitch and volume are there with it
+      const starts = new Set(kind === 'bend' || kind === 'vol' ? notesStarting(p.clips, s.from, s.to, p.harmony).map(n => n.start) : []);
+      for (const e of events) this.move(p, kind, e.value, playTimeOf(s, e.beat), starts.has(e.beat) ? AT_ONCE : undefined);
     }
     for (const p of this.parts) {
       if (!p.targets.length || !this.hears(p.id)) continue;
@@ -347,7 +353,7 @@ export class Transport implements SongClock {
     const key = `${part.id}/${kind}`;
     if (value === LANES[kind].rest) this.moved.delete(key); else this.moved.set(key, { part, kind, value });
     if (kind === 'vol' || kind === 'pan') this.host.strip?.(part.id)?.move(kind, value, t, gently);
-    else for (const id of part.controls) this.host.receiver(id)?.control?.(kind, value, t, 'track');
+    else for (const id of part.controls) this.host.receiver(id)?.control?.(kind, value, t, 'track', gently === AT_ONCE);
   }
 
   /** Puts the lanes right after the song was changed while it plays: painted over, removed, or on an instrument that is new. */

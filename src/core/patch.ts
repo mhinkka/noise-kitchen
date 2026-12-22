@@ -3,6 +3,7 @@ import { getDef, isKnownType } from '../modules';
 import { placeholderFor, restorable } from './placeholder';
 import { moduleWithoutLines, sanitizeLines } from './automation';
 import { sanitizeCtl } from './controllerKnobs';
+import { sanitizeMulti } from './multi';
 import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, moduleName, sanitizeSub } from './subpatch';
@@ -108,6 +109,8 @@ export function sanitize(x: unknown, keepLines = false): Patch | null {
         for (const pd of defOf(ms).params) ms.params[pd.id] ??= pd.def;
       }
       if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
+      const multi = m.type === 'multi' && sanitizeMulti(m.multi);
+      if (multi) ms.multi = multi;
       if (m.bypass === true) ms.bypass = true;
       if (m.type === 'script' && typeof m.code === 'string') ms.code = m.code.slice(0, MAX_SCRIPT);
       if (m.type === 'script' && typeof m.name === 'string') { const n = moduleName(m.name); if (n) ms.name = n; }

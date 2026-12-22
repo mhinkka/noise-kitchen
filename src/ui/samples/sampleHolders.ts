@@ -2,6 +2,7 @@
 // modules or clips must be added here, or a sample it needs could be deleted unasked.
 // The undo history is not one: its steps go back in order, so a sample deleted comes back before the song that used it.
 import { readClip } from '../../core/clipboard';
+import { samplesOf } from '../../core/multi';
 import { samplesOfSong, songHolder, trackHolders, type SampleHolder } from '../../core/sampleUse';
 import type { Song } from '../../core/song';
 import { sampleIds } from '../../core/subpatch';
@@ -30,7 +31,7 @@ export function sampleHolders(song: Song): SampleHolder[] {
     ...readLibrary().map(i => ({ where: `Saved instrument “${i.name}”`, ids: new Set(sampleIds(i.patch)) })),
     ...readSubs().map(s => ({ where: `Sub-patch “${s.name}” in My sub-patches`, ids: ofModules([s.module]) })),
     ...readInstalled().map(l => ({ where: `Library “${l.name}”`, ids: ofModules(l.subs.map(s => s.module)) })),
-    ...readAllPresets().map(p => ({ where: `Module preset “${p.name}”`, ids: new Set(p.state.sample ? [p.state.sample] : []) })),
+    ...readAllPresets().map(p => ({ where: `Module preset “${p.name}”`, ids: new Set(samplesOf(p.state)) })),
     { where: 'Modules copied last', ids: ofModules(readClip()?.modules ?? []) },
     { where: 'Track or clips copied last', ids: ofCopied(trackClipboard.read()) },
   ];

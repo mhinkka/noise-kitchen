@@ -245,13 +245,15 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
  * The box for typing a knob's value, opened under the knob at screen rectangle `at`. It also resets the
  * knob, maps it to a MIDI controller and gives it a line to follow along the song. Enter applies, Esc or a press outside closes it.
  */
-function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
+export function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
   at: DOMRect; pd: ParamDef; value: number; title: string; midi?: MidiMap;
   /** The knob of a known controller the user gave it, from 1, or 0 for none. */
-  knob: number; onKnob(n: number): void;
-  onSet(v: number): void; onLearn(): void; onUnmap(): void; onClose(): void;
+  knob?: number; onKnob?(n: number): void;
+  onSet(v: number): void;
+  /** Left out for a knob that is no parameter of a module: it cannot be mapped. */
+  onLearn?(): void; onUnmap?(): void; onClose(): void;
   /** Whether the knob follows a line; undefined for one that cannot. */
-  line: boolean | undefined; onAutomate(): void; onRemoveLine(): void;
+  line?: boolean; onAutomate?(): void; onRemoveLine?(): void;
 }) {
   const fmt = pd.fmt ?? ((v: number) => v.toFixed(2));
   const [text, setText] = useState(() => fmt(value));
@@ -299,19 +301,19 @@ function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, 
       </div>
       <div className="kedit-row">
         <button type="button" onClick={() => { onSet(pd.def); onClose(); }}>Default</button>
-        {midi
-          ? <button type="button" onClick={() => { onUnmap(); onClose(); }} title={`Played by CC ${midi.cc}, channel ${midi.ch}`}>Forget MIDI CC {midi.cc}</button>
+        {!onLearn ? null : midi
+          ? <button type="button" onClick={() => { onUnmap?.(); onClose(); }} title={`Played by CC ${midi.cc}, channel ${midi.ch}`}>Forget MIDI CC {midi.cc}</button>
           : <button type="button" disabled={!midiSupported()} title={midiSupported() ? 'Then move a knob or slider on your MIDI controller' : 'This browser has no Web MIDI'}
             onClick={() => { onLearn(); onClose(); }}>MIDI learn</button>}
       </div>
       {line !== undefined && (
         <div className="kedit-row">
-          <button type="button" onClick={() => { onAutomate(); onClose(); }}
+          <button type="button" onClick={() => { onAutomate?.(); onClose(); }}
             title={line ? 'Shows the line it follows along the song, in the tracks view' : 'Draw a line along the song, in the tracks view, that turns this knob while the song plays'}>{line ? 'Show the line' : 'Automate'}</button>
-          {line && <button type="button" onClick={() => { onRemoveLine(); onClose(); }} title="The knob then stays at its own value">Remove the line</button>}
+          {line && <button type="button" onClick={() => { onRemoveLine?.(); onClose(); }} title="The knob then stays at its own value">Remove the line</button>}
         </div>
       )}
-      {controller && (
+      {controller && onKnob && (
         <div className="kedit-row">
           <label>{controller.name}
             <select value={knob} onChange={e => { onKnob(+e.target.value); onClose(); }}>

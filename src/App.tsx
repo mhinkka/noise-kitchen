@@ -43,6 +43,8 @@ import { SongExportDialog } from './ui/exportSong';
 import { MidiExportDialog } from './ui/midiExport/midiExportDialog';
 import { MidiDialog } from './ui/midiImport/midiDialog';
 import { useMidiImport } from './ui/midiImport/useMidiImport';
+import { TrackerDialog } from './ui/trackerImport/trackerDialog';
+import { soundOn } from './ui/soundOn';
 import type { SongActions } from './ui/songMenu';
 import { isPresetName, type Preset } from './presets';
 import { isExampleSong } from './songs';
@@ -53,6 +55,8 @@ import { SamplesDialog } from './ui/samples/samplesDialog';
 import { PresetDialog } from './ui/presetDialog';
 import { CableMenu } from './ui/cableMenu';
 import { nextCableColor, recolorCable } from './core/cableOps';
+import { loadZones } from './ui/multi/loadZones';
+import { EMPTY_MULTI, sanitizeMulti } from './core/multi';
 import { applyPreset, hasPresets } from './core/modulePresets';
 import { SubEditor, type SubChange } from './ui/subEditor';
 import { deleteSaved, onDeletion } from './ui/deletions';
@@ -469,7 +473,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
     dialog: openDialogTitle({ settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
-      presets: !!presetFor, subPatch: !!subEdit, midiFile: !!midi.opened, other: dialog }),
+      presets: !!presetFor, subPatch: !!subEdit, midiFile: midi.opened?.kind, other: dialog }),
   }, {
     // What the assistant may do to the UI: what the user's own clicks do (called while it answers, after this render)
     engine, showTrack, zoomTo, select: setSelected, reveal: id => reveal([id]),
@@ -494,17 +498,22 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
     onMidi: f => void midi.open(f),
   };
-  /** Ends a pause, as nothing would be heard of what was just opened to be heard. */
-  const soundOn = () => { engine.setOn(true); setSettings({ paused: false }); };
   /** Opens a song from the Welcome dialog and plays it. */
-  const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(); playWhenReady(); };
-  /** After a MIDI file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
+  const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(engine); playWhenReady(); };
+  /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
   const midiImported = () => { if (midi.opened?.toTracks) showView('tracks'); midi.close(); };
+  /** Adds the tracks of such a file to the song. warning: what else to say. */
+  const addImported = (add: (s: Song) => Song, n: number, warning = '') => {
+    const what = `Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”`;
+    changeSong(add, what);
+    midiImported();
+    flash(`${what}. Undo takes ${n === 1 ? 'it' : 'them'} away.${warning && ` ${warning}`}`);
+  };
   /** Opens an instrument from there, alone in a new song. */
   const welcomeInstrument = ({ patch: p, name: n, ...info }: Preset) => {
     loadSong(songFromPatch(asChosen(freshIds(p), n, info), getSettings().trackPalette));
     showView('instrument');
-    soundOn();
+    soundOn(engine);
     flash(`Opened “${n}” in a new song. Undo brings back the song you had.`);
   };
   /** Opens a song to play from a MIDI keyboard: its first track armed, and beside it what the controls do. */
@@ -513,7 +522,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     recording.arm(keys.id);
     showView('split');
     setSettings({ controllerGuide: true });
-    soundOn();
+    soundOn(engine);
     flash('Ready to play. The red button records you. Undo brings back the song you had.');
   };
   /** Saves the song under its name, or opens Song properties to name it. */
@@ -732,6 +741,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flash(`Removed ${name}. Undo brings ${ids.length === 1 ? 'it' : 'them'} back.`);
   }, [change, flash, what]);
 
+  const changeMulti = useCallback<Actions['changeMulti']>((mid, fn, label) => {
+    const next = (p: Patch): Patch => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, multi: sanitizeMulti(fn(m.multi ?? EMPTY_MULTI)) } : m)) });
+    if (label) change(next, label); else setPatch(next);
+  }, [change, setPatch]);
+
   const actions: Actions = useMemo(() => ({
     engine,
     begin,
@@ -801,6 +815,12 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     help: t => setHelpType(t),
     setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) }), `Chose a sample for ${what([mid])}`),
+    changeMulti,
+    loadZones: (mid, files, at) => {
+      engine.resume();
+      flash(files.length === 1 ? `Loading “${files[0].name}”…` : `Loading ${files.length} files…`);
+      void loadZones(engine.ctx, files, at).then(({ fn, label, says }) => { if (fn) changeMulti(mid, fn, label); flash(says); });
+    },
     manageSamples: openSamples,
     loadSample: (mid, file) => {
       engine.resume();
@@ -846,7 +866,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, openSamples, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what]);
+  }), [engine, begin, change, changeRoot, discard, openSamples, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -1244,14 +1264,16 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
-      {midi.opened && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
+      {midi.opened?.kind === 'midi' && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
         onOpen={(s, how) => {
           const opened = loadSong(s);
           midiImported();
           if (how) assistant.improve(opened, how);
           flash(`Opened “${songName(s)}”.${how?.savedAs ? ` The original is saved as “${how.savedAs}”.` : ''} Undo brings back the song you had.`);
         }}
-        onAdd={(add, n) => { changeSong(add, `Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”`); midiImported(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
+        onAdd={addImported} />}
+      {midi.opened?.kind === 'tracker' && <TrackerDialog ctx={engine.ctx} file={midi.opened.file} name={midi.opened.name} song={song} onClose={midi.close} onAdd={addImported}
+        onOpen={(s, warning = '') => { loadSong(s); midiImported(); flash(`Opened “${songName(s)}”.${warning && ` ${warning}`} Undo brings back the song you had.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <AssistantVeil on={history.transacting} onStop={() => assistant.loop.stop()} />

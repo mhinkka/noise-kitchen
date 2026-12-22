@@ -1,6 +1,7 @@
 // SEQ-3x8: an eight-step sequencer with three rows of control voltages, a trigger row, one gate
 // output per step, an internal or external clock, and run, reset and step-count control.
 import { useRef } from 'react';
+import { PlannedVolts } from '../audio/plannedVolts';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
 import { bip, clamp, wrap, noteName, param, port, runParam, tempoParam, toggle } from '../core/params';
@@ -45,6 +46,7 @@ export class Seq3Audio extends AudioModule {
   /** What gives the steps while no clock is patched. */
   private mode: RunMode = 'off';
   private readonly song: SongFollower;
+  private readonly planned = new PlannedVolts();
   /** Flipped by each trigger on the RUN input, which toggles the run state like the button. */
   private runFlip = false;
   /** Time the last step began, for the step lights. */
@@ -185,8 +187,8 @@ export class Seq3Audio extends AudioModule {
       this.sendGate('s' + this.step, false, t);
     }
     this.step = s;
+    this.setCvs(s, t); // before the gates, whose modules may ask for the pitch
     this.sendGate('s' + s, true, t);
-    this.setCvs(s, t);
     this.marks.push([t, s]);
     if (this.marks.length > 2 * STEPS) this.marks.shift();
   }
@@ -197,8 +199,11 @@ export class Seq3Audio extends AudioModule {
       let v = lo + this.params[r.p + s] * (hi - lo);
       if (i === 0 && this.params.snap >= 0.5) v = Math.round(v * 12) / 12; // semitones on V/Oct
       this.cvs[i].offset.setValueAtTime(v, t);
+      this.planned.set(i, t, v);
     });
   }
+
+  plannedVolts(port: string, _voice: number, t: number) { const i = ROWS.findIndex(r => r.out === port); return i < 0 ? undefined : this.planned.at(i, t); }
 
   private pulse(port: string, t: number) {
     this.sendGate(port, true, t);

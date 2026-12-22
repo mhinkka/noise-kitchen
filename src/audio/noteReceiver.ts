@@ -16,8 +16,8 @@ export interface NoteReceiver {
   noteOff(note: number, t: number, source: NoteSource): void;
   /** Releases every note the source started. */
   allOff(t: number, source: NoteSource): void;
-  /** Bends its notes by some semitones, or modulates them from 0 to 1, if it can. */
-  control?(kind: 'bend' | 'mod', value: number, t: number, source: NoteSource): void;
+  /** Bends its notes by some semitones, or modulates them from 0 to 1, if it can. atOnce: with no glide, as a note starts there. */
+  control?(kind: 'bend' | 'mod', value: number, t: number, source: NoteSource, atOnce?: boolean): void;
   /** The sustain pedal of the live player: while down, notes let go of keep sounding. */
   sustain?(down: boolean, t: number): void;
   /** Follows the wheels of a MIDI keyboard, given one of its messages. Returns whether the message was about a wheel. */

@@ -1,4 +1,5 @@
 // Records a stereo signal to MP3 or WAV, encoding as it plays so only the finished file's bytes are kept.
+import { wavHeader } from '../core/wavFile';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { RecSettings } from './recordSettings';
 import { Resampler } from './resampler';
@@ -87,15 +88,8 @@ function wavEncoder(channels: number, rate: number, kind: 'wav16' | 'wav24' | 'w
     },
     flush: () => null,
     finish(parts, frames) {
-      const data = frames * channels * bytes, h = new DataView(new ArrayBuffer(44));
-      const tag = (o: number, s: string) => { for (let i = 0; i < 4; i++) h.setUint8(o + i, s.charCodeAt(i)); };
-      tag(0, 'RIFF'); h.setUint32(4, 36 + data, true); tag(8, 'WAVE');
-      tag(12, 'fmt '); h.setUint32(16, 16, true);
-      h.setUint16(20, kind === 'wav32f' ? 3 : 1, true); // 3 = IEEE float, 1 = integer PCM
-      h.setUint16(22, channels, true); h.setUint32(24, rate, true);
-      h.setUint32(28, rate * channels * bytes, true); h.setUint16(32, channels * bytes, true); h.setUint16(34, bytes * 8, true);
-      tag(36, 'data'); h.setUint32(40, data, true);
-      return new Blob([h.buffer, ...parts] as BlobPart[], { type: 'audio/wav' });
+      const header = wavHeader({ channels, rate, bits: bytes * 8, float: kind === 'wav32f' }, frames * channels * bytes);
+      return new Blob([header, ...parts] as BlobPart[], { type: 'audio/wav' });
     },
   };
 }

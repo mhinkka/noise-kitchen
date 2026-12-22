@@ -1300,3 +1300,50 @@ Samples are added first, which is what may fail for want of room; none is delete
 - Files outside the browser cannot be searched. They hold their own samples.
 - Deleted samples stay in memory while the undo history has them. After a reload they are gone for good.
 - Another tab shows a change only after it is loaded again.
+
+## 83. MULTI plays several samples, and knows a note's pitch before it sounds
+
+*Context.* Instruments of tracker modules have up to 16 samples, each for its own keys, with short loops and with envelopes of many points (docs/tracker-plan.md). SAMPLER plays one sample, at a rate that follows a pitch signal.
+
+*Decision.*
+- **`ModuleState.multi` holds the zones and envelopes** (`core/multi.ts`), not knobs: their number varies. Anything that looks for the samples of a module asks `samplesOf`.
+- **The first zone in the list that has the note plays it**, so the order matters where zones overlap, and reading a file must not sort them.
+- **Which zone plays is decided as the gate comes**, before the pitch signal does. MULTI asks `host.sourceVolts` for the pitch and the start, as ARP does (decision 35), and reads the signal as it is now where nothing upstream can tell. So KEYS (its Mod too), SEQ-3x8, ARP and MULT answer `plannedVolts`.
+- **A loop the browser cannot play exactly is written out** (`core/loopSound.ts`): to-and-fro loops, and ones so short that rounding would put them out of tune, become longer forward loops. The sample stays as it is in its file.
+- **WAV files are read by our own code** (`core/wavFile.ts`) at the rate they have. The browser would convert them to its own rate, and lose the numbers, the loop and the root note.
+- **Envelopes are worked out ahead** (`EnvelopeWalk`) and written to audio parameters piece by piece, as a held loop has no end.
+- **Release is the fade.** At its top there is none, which counts only if the volume envelope ends in silence; else the note would never end.
+- **A note in a file's name counts before the one written in it**, as many programs write C4 into every file.
+
+*Consequences.*
+- A new module that passes pitches on should answer `plannedVolts`, or the first note after a jump may play the zone of the one before.
+- Measured: loops of 32 samples and to-and-fro loops of 17 are in tune to a thousandth of a cent, and eight voices of the example *Choir and kalimba* take about a twentieth of the time there is.
+
+## 84. A tracker file is played through without a sound, and the song is what was heard
+
+*Context.* MOD files hold effects that work tick by tick and on each other: a slide goes on from where a vibrato left the pitch, a volume slide from what the last pattern did (docs/tracker-plan.md).
+
+*Decision.*
+- **`playThrough` goes through the module as a tracker does** and notes each change of pitch, volume and place. The song is made of that, so no effect needs a translation, and any mix of them comes out right.
+- **A track for each sample.** Notes share one where they can sound together: lanes move all notes of a track, so two that bend, or the same pitch twice, need a second track.
+- **Four rows are a beat**, unless the tempo would leave what a song can have (then 8 or 2). A change of speed is a change of tempo, so notes stay on the grid. Long and short rows by turns all through become swing.
+- **What makes a note start is in its lanes at its very start**, so the transport jumps to a bend or a volume there (`AT_ONCE`) and glides to all others. This holds for MIDI files too.
+- **Tracks are turned down for the limiter.** Samples are often as loud as they can be: at the level of MIDI files the limiter would press them together all the time (measured).
+- **Samples are kept only when the song is opened**, as WAV files, and compared byte for byte with those here, so that opening a file again adds none.
+- **Half the stereo width** unless the user asks for the original, whose hard left and right tire the ear on headphones.
+
+*Consequences.*
+- A new format needs a reader that gives a `TrackerModule`, and any effects of its own in `play.ts`.
+- Measured: the pitch is right to 0.1 cent from the first 30 ms of a note, and held notes at full volume are within about 0.2 dB of a plain player of the same ticks. Fast volume slides lag by the 12 ms of the track's strip.
+
+## 85. The assistant changes notes where they are
+
+*Context.* Asked to swap one drum in a clip of 1,114 notes, the assistant gave up: it could read only the first 400, and `setNotes` needs the whole list. Splitting the clip did not help, as each part keeps the notes outside it (decision 76) and those were listed first.
+
+*Decision.*
+- **`changeNotes`** (`core/ai/noteOps.ts`) picks notes by pitch and bars, in a clip or a whole track, and changes their pitch, loudness, length or place, or removes them. The list never goes through the model.
+- **`read_song` goes on from `notesFrom`**, says how many there are, and counts the pitches of a long clip.
+- **Only the notes a clip plays are listed.** Those outside it are counted apart.
+
+*Consequences.*
+- Tools' descriptions changed, so docs/ai-eval.md has a new case (54).

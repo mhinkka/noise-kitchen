@@ -20,7 +20,11 @@
   .midi-parts li{flex-wrap:wrap}
   .midi-parts label{flex:1 1 100%}
   .midi-parts select{flex:1}
+  .midi-parts li:has(.trackerplay){flex-wrap:nowrap}
+  .midi-parts li:has(.trackerplay) label{flex:1 1 0}
 }
+.trackerwide{margin-top:10px}
+.trackerplay{flex:none}
 /* A file held over the tracks, about to be dropped */
 .trk-pane.midi-drop{outline:2px dashed #f2b134;outline-offset:-4px}
 /* Having the assistant improve the song (ui/midiImport/improveChoice.tsx) */

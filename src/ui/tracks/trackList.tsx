@@ -197,7 +197,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow);
   useTellWindow(scrollerRef, zoom, width - head, !mixer && shownView !== 'instrument');
 
-  // An audio file goes on the track it is dropped on; a MIDI file opens as a song
+  // An audio file goes on the track it is dropped on; a MIDI or tracker file opens as a song
   const drop = useFileDrop((f, at) => {
     if (!isAudioFile(f)) { songActions.onMidi(f); return; }
     const track = song.tracks[view.rowAt(at.y)] ?? song.tracks[0];
@@ -282,7 +282,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
         ),
         autoscroll: !mixer && (
           <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
-            title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>
+            title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to go to the playhead, and keep it in view while the song plays.'}><i className="swled" />Auto-scroll</button>
         ),
         bar: (
           <label className="tl-snap" title="The length of a bar of the song. The notes stay where they are; the bar lines move.">Bar

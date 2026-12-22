@@ -7,6 +7,7 @@ import { secondsBetween } from '../core/songTime';
 import type { LoadRange } from '../core/soundLoad';
 import type { Patch } from '../core/types';
 import { Engine } from './Engine';
+import { limited, LIMITER_DELAY } from './limiter';
 import { renderWithClock } from './renderClock';
 
 /** Options for rendering. */
@@ -38,9 +39,10 @@ const rack = (patch: Patch) => (e: Engine) => e.sync(enginePatch(patch));
 /**
  * Renders `seconds` of what `load` gives the engine, from the moment it starts. Every few
  * milliseconds of audio, modules schedule their notes, exactly as with the live clock (see renderClock.ts).
+ * What comes out has not been through the master limiter yet: that is done with `limited`.
  */
 async function render(load: (e: Engine) => void, seconds: number, o: RenderOptions) {
-  const { ctx, engine } = await offlineEngine(load, seconds, o.sampleRate);
+  const { ctx, engine } = await offlineEngine(e => { e.bypassLimiter(); load(e); }, seconds, o.sampleRate);
   let stop = false;
   const buf = await renderWithClock(ctx, Engine.TICK, t => {
     if (o.cancelled?.()) stop = true;
@@ -59,12 +61,10 @@ async function render(load: (e: Engine) => void, seconds: number, o: RenderOptio
  * Renders `seconds` of the patch, as heard through its AUDIO modules and the master limiter: sequencers and
  * clocks run from their first step.
  */
-export const renderPatch = async (patch: Patch, seconds: number, o: RenderOptions) => (await render(rack(patch), seconds, o)).buf;
+export const renderPatch = async (patch: Patch, seconds: number, o: RenderOptions) => limited((await render(rack(patch), seconds, o)).buf);
 
 /** How much longer than the song a render of it is, in seconds: more than it takes the transport to start. */
 const START = 0.1;
-/** How late the master limiter lets sound out, in seconds: browsers' compressors look this far ahead. */
-const LIMITER_DELAY = 0.006;
 
 /**
  * Renders a song between two beats, with all its tracks as they are mixed, and then `tail` seconds of what
@@ -80,9 +80,7 @@ export async function renderSong(song: Song, { from, to, tail }: { from: number;
   }, seconds + START, o);
   // The transport starts a moment after Play, and the limiter holds the sound back: both are left out of the file
   const skip = Math.round(((engine.transport.startsAt ?? 0) + LIMITER_DELAY) * o.sampleRate), length = Math.max(1, Math.round(seconds * o.sampleRate));
-  const out = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length, sampleRate: o.sampleRate });
-  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(skip, skip + length), c);
-  return out;
+  return limited(buf, skip, length);
 }
 
 /** The end of the measurement under way, if any. */

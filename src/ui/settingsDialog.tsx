@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AssistantSettings } from './ai/assistantSettings';
-import { AudioDetails } from './audioDetails';
+import { AudioDetails, LagNow } from './audioDetails';
 import { BackupRow } from './backupRow';
 import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
 import { Choice, Toggle } from './settingRows';
@@ -22,7 +22,7 @@ function RestartAudio({ delay }: { delay: OutputDelay }) {
   const [restarting, setRestarting] = useState(false);
   return (
     <p className="set-delay">
-      <span>Sound late, or still playing after you stopped it? Start the audio afresh. If that does not help, reload the app: the rack is kept, undo history is not.</span>
+      <span>Sound late, or still playing after you stopped it? Start the audio afresh. If that does not help, reload the app: the rack is kept, undo history is not. <LagNow delay={delay} /></span>
       <span className="set-delay-btns">
         <button disabled={restarting} onClick={() => { setRestarting(true); void delay.restart().finally(() => setRestarting(false)); }}>
           {restarting ? 'Restarting…' : 'Restart audio now'}

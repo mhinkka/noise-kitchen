@@ -1,0 +1,44 @@
+/* MULTI: its tabs, the list of samples, the settings of one, and the envelopes. */
+.mlt{gap:5px;min-height:0}
+.mlt-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.mlt-tabs .tg{height:24px}
+.mlt-tabs .tg.on{background:#e9e6dc;color:#1e1f22}
+.mlt-tabs .tg .swled{background:#555;box-shadow:none}
+.mlt-tabs .tg .swled.lit{background:#7dff7a;box-shadow:0 0 6px #7dff7a}
+.mlt-cols{display:grid;grid-template-columns:196px minmax(0,1fr);gap:8px;height:206px}
+.mlt-left,.mlt-right{display:flex;flex-direction:column;gap:5px;min-height:0;min-width:0}
+.mlt-rows{flex:1;min-height:0;overflow-y:auto;border:3px solid #1b1b1d;border-radius:4px;background:#11151a;color:#dfe4ea;font:600 13px var(--cond)}
+.mlt-row{display:flex;align-items:center;gap:6px;height:22px;padding:0 2px 0 6px;cursor:pointer}
+.mlt-row:hover{background:#1d242c}
+.mlt-row.on{background:#2b3a4a}
+.mlt-row.drop{outline:2px dashed var(--acc);outline-offset:-2px}
+.mlt-lit{flex:none;width:7px;height:7px;border-radius:50%;background:#2c3a30}
+.mlt-lit.lit{background:#7dff7a;box-shadow:0 0 6px #7dff7a}
+.mlt-bar{flex:none;width:3px;height:13px;border-radius:2px;background:#555}
+.mlt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlt-range{color:#9aa6b2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mlt-row button{flex:none;width:22px;height:22px;padding:0;border:0;background:none;color:#9aa6b2;font-size:15px;cursor:pointer}
+.mlt-row button:hover{color:#fff}
+.mlt-none{margin:26px 10px;text-align:center;color:#8b96a3}
+.mlt-wave.still{cursor:default}
+.mlt .smprow select{min-width:0;height:26px}
+.mlt .smprow .tg{height:26px}
+.mlt-loop label{display:flex;align-items:center;gap:3px;color:#3a3b40;font:600 12px var(--cond)}
+.mlt-loop input{width:62px;height:26px;box-sizing:border-box;border:1px solid #1b1b1d;border-radius:4px;background:#2a2b30;color:#fff;font:600 13px var(--cond);padding:0 4px;font-variant-numeric:tabular-nums}
+.mlt-knobs{display:grid;grid-template-columns:repeat(6,1fr)}
+.mlt-env svg{display:block;width:100%;border:3px solid #1b1b1d;border-radius:4px;background:#11151a;box-sizing:border-box;touch-action:none}
+.mlt-env polyline{fill:none;stroke-width:2}
+.mlt-envloop{fill:rgba(125,200,255,.16)}
+.mlt-mid{stroke:#39424c}
+.mlt-hold{stroke:#ffd54a;stroke-dasharray:3 3}
+.mlt-pt{cursor:grab;outline:none}
+.mlt-pt circle{fill:#fff}
+.mlt-pt .mlt-reach{fill:transparent}
+.mlt-pt.on circle:last-child{fill:#ffd54a}
+.mlt-pt:focus-visible circle:last-child{stroke:#fff;stroke-width:2}
+.mlt-say{margin:4px 0;color:#3a3b40;font:600 13px var(--cond);font-variant-numeric:tabular-nums}
+.mlt-envbtns{display:grid;grid-template-columns:repeat(6,auto);gap:4px}
+.mlt-envbtns .tg:disabled{opacity:.45;cursor:default}
+.mlt-noenv{display:grid;justify-items:center;gap:10px;padding:26px 20px;color:#3a3b40;text-align:center}
+.mlt-bottom{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:end}
+.mlt-main{display:flex;gap:6px}

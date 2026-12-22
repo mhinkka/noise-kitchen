@@ -34,7 +34,7 @@ Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reorder
 
 Double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each.
 
-Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument. Parts the clip does not play are dark.
+Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
 
 It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *Other tracks* chooses whether the rest of the song plays along.
 
@@ -64,7 +64,7 @@ Recordings are drawn as waveforms; drag them, trim them at their edges, or make 
 
 Beside the play buttons, the toolbar shows the bar and beat the song is at and how many bars it has, as `12.3 / 64`, over a bar that fills as the song goes on. Two upright marks in it show which part of the song you see in the tracks view; they follow as you scroll or zoom.
 
-With *Auto-scroll* off, press or drag on the bar to move the tracks view to that part of the song (the song goes on playing where it was). Rest the pointer on it (or hold a finger) to see the position and the length in seconds and minutes, counting along while the song plays.
+Press or drag on the bar to move the tracks view to that part of the song (the song goes on playing where it was). This switches *Auto-scroll* off. Rest the pointer on it (or hold a finger) to see the position and the length in seconds and minutes, counting along while the song plays.
 
 #### Song tempo
 
@@ -124,7 +124,7 @@ Opening another song can be undone. Point at a song in the menu, or at the Song 
 
 #### Import MIDI files
 
-*Import MIDI file…* in the Song menu, or a `.mid` file dropped on the tracks, makes a song of it: a track for each part, with the built-in instrument that stands for its MIDI program, its volume, its pan and its notes, lengthened where the pedal holds them. Tempo changes, pitch bends, vibrato, fades and moving pans come along, and bars may be of any length, such as 7/8.
+*Import MIDI or tracker file…* in the Song menu, or a `.mid` file dropped on the tracks, makes a song of it: a track for each part, with the built-in instrument that stands for its MIDI program, its volume, its pan and its notes, lengthened where the pedal holds them. Tempo changes, pitch bends, vibrato, fades and moving pans come along, and bars may be of any length, such as 7/8.
 
 A dialog first shows the parts; leave some out, choose other instruments, and then open them as a new song or add them to the one you have.
 
@@ -137,6 +137,12 @@ Once the assistant is enabled, the dialog also offers **Modify it with the assis
 The assistant then works by itself, in two to four passes that the panel shows, and **Stop** ends it. The app refuses any edit that breaks your choice. Undo brings back the plain song, and Redo the modified one; tick *Also save the original as its own song* to keep the plain one in the Song menu too, and save the modified one yourself.
 
 The assistant cannot hear the song, so it goes by the notes, what it knows of the style, and measured levels: at the end it measures how loud each part is and how much of your computer the sound takes, and corrects the mix.
+
+#### Import tracker files
+
+The same menu entry, or a file dropped on the tracks, opens **MOD files** of ProTracker and the trackers that followed it, with 1 to 32 channels, as songs to edit: a track for each sample, played by KEYS and MULTI, a clip and a section for each pattern, and the effects as pitch bends, volume and pan. Uneven speeds become tempo changes, or swing where they go by turns.
+
+A dialog first shows the samples; hear them, leave some out, and choose *Original stereo* for channels wholly left and right. The samples go into a category of the song's name, and opening the same file again adds none. What a song cannot hold, such as the Amiga's filter, is named in the dialog. A song that goes round has its loop marked: switch *Loop* on. XM, S3M and IT files do not open yet.
 
 #### Save a song as a MIDI file
 
@@ -154,7 +160,7 @@ Choose the whole song, the loop, or a number of bars, and how long the end rings
 
 #### The essentials
 
-Noise Kitchen has **54 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
+Noise Kitchen has **55 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
 
 **Patch cables** droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar. A **polyphonic cable** is one thick cable that carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 
@@ -240,6 +246,8 @@ The built-in instruments cannot be changed for good: to save one, or change its 
 
 Your own samples can be loaded into SAMPLER, or recorded straight into it from the microphone with its **Rec** button (up to 30 seconds; the silence at each end is cut and the level evened out).
 
+**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop. *Choir and kalimba* in the Instrument menu shows how it works.
+
 #### Sub-patches
 
 Select modules and press Ctrl+G to wrap them into one module. The cables crossing into or out of the group become its jacks, and you choose which knobs inside to show on its panel.
@@ -286,7 +294,7 @@ The assistant shows only once you give a Claude API key of your own in Settings 
 
 It is a panel at the right edge of the app, which folds into a strip as *Add track* and *Add module* do at the left (click the strip, or press Ctrl+I) and whose left edge you can drag to make it wider (its width, and whether it is open, are remembered). Drag the divider over the message field to make that higher, up to half of the window. There you can ask how to do something, what a module does, or why your patch sounds as it does, or ask for a change.
 
-The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide.
+The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide. It can change chosen notes in clips of any length, such as every ride cymbal to a hi-hat.
 
 It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, set the tempo, the key and the chords, write clips and their notes, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
 
@@ -322,7 +330,7 @@ In *Assistant* you can give a Claude API key of your own (made in the Claude Con
 
 **Keep the sound in time** watches how far the speakers lag behind the sound being computed and shows a message when that delay has clearly grown (restarting is then up to you, with the button below). Where the browser does not report the speakers' delay (Safari), the delay is read from the drift between the audio clock and the page's clock.
 
-A **Restart audio now** button does the same by hand (moving each time to a sample rate not used lately, between 48 and 44.1 kHz, remembered across visits: Safari on iPad keeps an output per sample rate, and one that has fallen behind stays behind even after a reload; MP3 recordings made at the rates between are converted to 48 kHz as they are encoded), for sound that is late or still playing after it was stopped, and **Reload app** reloads the page with the rack kept, for when that is not enough.
+Beside it, Settings show how late the sound is now. A **Restart audio now** button does the same by hand (moving each time to a sample rate not used lately, between 48 and 44.1 kHz, remembered across visits: Safari on iPad keeps an output per sample rate, and one that has fallen behind stays behind even after a reload; MP3 recordings made at the rates between are converted to 48 kHz as they are encoded), for sound that is late or still playing after it was stopped, and **Reload app** reloads the page with the rack kept, for when that is not enough.
 
 On an iPad or iPhone the audio also restarts on a fresh sample rate at the first tap after the app opens, and after locking it or switching apps (away more than 3 seconds): iOS can bring the sound back late. Every automatic restart happens at the end of a tap, a click or a key, as the button's does, because only then does iOS let a page start sound properly.
 
@@ -355,6 +363,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 
 - **Patches:** making modules, fresh ids, and checking loaded patches and their MIDI mappings (`sanitize`).
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
+- **MULTI:** which sample a note plays, loops, envelopes, and WAV files written and read back.
 - **Songs:** tracks and clips, the mix, checking a loaded song, saving it, song files and links, reading MIDI files, whole and broken, and making songs of them, saving songs as MIDI files that open the same again, the part an export holds, and taking over the single rack of an older version.
 - **Playing a song:** beats to time with tempo changes and loops, bends and fades in the lanes of clips, notes starting and ending at exact times, which modules play a track's notes, and sequencers that start, step and stop with the song.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
@@ -482,7 +491,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Copy, cut and paste a whole track | Click its name, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |
 | Delete a track | The bin on the track, or Delete after clicking its name. After the last one, an empty track is left | The bin on the track |
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
-| Scroll freely while the song plays | Switch off *Auto-scroll* over the tracks; switch it on to bring the playhead back into view. The tracks also go to it when you come back from the Mixer or the instrument | The same |
+| Scroll freely while the song plays | Switch off *Auto-scroll* over the tracks; switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
 | Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | The − / + buttons |
 | Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
 | Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |
@@ -515,7 +524,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
 | Read about the instrument on the rack | Hover over its name over the rack, or over the track's name | Hold a finger on its name; lifting the finger does not open the menu |
-| Import a MIDI file | Song menu → *Import MIDI file…*, or drop the file on the tracks | Song menu → *Import MIDI file…* |
+| Import a MIDI or tracker (MOD) file | Song menu → *Import MIDI or tracker file…*, or drop the file on the tracks | Song menu → *Import MIDI or tracker file…* |
 | Save as a MIDI file | Song menu → *Song properties…* → Export / Import → *Save as MIDI file…* | The same |
 | Read about a song and its instruments | Hover over a song in the Song menu, or over the Song button; then over an instrument in the tooltip | Hold a finger on the song; then tap an instrument in the tooltip |
 | Read about an instrument in Instruments by Module or by Category | Hover over it: its tooltip shows its description and the modules it uses. Move onto the tooltip to scroll a long description or open it in a separate dialog | Hold a finger on it; lifting the finger does not load it. Tap the tooltip's icon to open the description in a separate dialog |
@@ -532,7 +541,7 @@ Copies keep every setting. Cables between the copied modules always come along. 
 
 ### Polyphonic cables
 
-Some outputs carry several voices on one cable, drawn thicker: **P V/O**, **P Gate** and **P Vel** on KEYS, MIDI-CV and TRACK IN, and the outputs of any polyphonic module that receives them. VCO, MACRO, SAMPLER, VCF, SVF, ADSR, VCA, FOLD, RING, SLEW and QUANT are polyphonic: patched from a thick cable they run one voice per channel. The cables carry four voices, or eight with the **Voices** button on KEYS or TRACK IN, for sounds that ring long; eight take twice the processor time. P Vel into the CV of a second VCA makes harder notes louder, voice by voice. KEYS, MIDI-CV and TRACK IN bend all their pitches with the pitch wheel, or the track's *Pitch bend* lane; the modulation wheel or lane adds vibrato, as deep as **Vibrato** says, and moves the **Mod** jack. A voice whose ADSR has closed its VCA is not computed until its next note, so its cables show no signal in the meantime; a SCOPE patched before the VCA keeps it running. A thin cable into a polyphonic module reaches every voice, so one LFO can sweep every filter. A thick cable into any other module is summed, so a polyphonic VCA can go straight into a mixer, an effect or AUDIO. The *Poly cable pad* preset shows it.
+Some outputs carry several voices on one cable, drawn thicker: **P V/O**, **P Gate** and **P Vel** on KEYS, MIDI-CV and TRACK IN, and the outputs of any polyphonic module that receives them. VCO, MACRO, SAMPLER, MULTI, VCF, SVF, ADSR, VCA, FOLD, RING, SLEW and QUANT are polyphonic: patched from a thick cable they run one voice per channel. The cables carry four voices, or eight with the **Voices** button on KEYS or TRACK IN, for sounds that ring long; eight take twice the processor time. P Vel into the CV of a second VCA makes harder notes louder, voice by voice. KEYS, MIDI-CV and TRACK IN bend all their pitches with the pitch wheel, or the track's *Pitch bend* lane; the modulation wheel or lane adds vibrato, as deep as **Vibrato** says, and moves the **Mod** jack. A voice whose ADSR has closed its VCA is not computed until its next note, so its cables show no signal in the meantime; a SCOPE patched before the VCA keeps it running. A thin cable into a polyphonic module reaches every voice, so one LFO can sweep every filter. A thick cable into any other module is summed, so a polyphonic VCA can go straight into a mixer, an effect or AUDIO. The *Poly cable pad* preset shows it.
 
 ### Voltage conventions
 
@@ -549,7 +558,7 @@ The modules share the voltage conventions of hardware modular synths:
 |---|---|
 | Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **TRACK IN** the track's notes and the song's clock · **INPUT** audio input (microphone or line) · **RETURN** what other tracks send to an effect track · **SCENES** knob snapshots and morph |
 | Timing and sequencing | **CLOCK** master clock · **DIV** clock divider and multiplier · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid · **ARP** arpeggiator |
-| Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **NOISE** noise source |
+| Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **SAMPLER** sample player · **MULTI** player of several samples, each for its own keys · **NOISE** noise source |
 | Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap · **KIT** a whole drum kit, with a pad and a note for each of its 47 drums |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
 | Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **SWITCH** A/B switch · **SEQ-SW** sequential switch · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |

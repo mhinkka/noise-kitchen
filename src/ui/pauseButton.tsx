@@ -1,5 +1,5 @@
-// The button that pauses all sound, and resumes it. It is in the instrument view's toolbar, as it serves playing the rack live: Play and
-// Record end a pause by themselves (playSong.ts, useRecording.ts). It pauses the whole audio engine, so every track is silent.
+// The button that pauses all sound, and resumes it. It is in the instrument view's toolbar, as it serves playing the rack live: Play,
+// Record and the piano keys end a pause by themselves (soundOn.ts). It pauses the whole audio engine, so every track is silent.
 import { useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { setSettings } from './settings';

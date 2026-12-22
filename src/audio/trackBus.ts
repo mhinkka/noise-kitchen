@@ -3,12 +3,10 @@
 // effect tracks; an effect track's strip gathers what is sent to it for its RETURN module (core/sends.ts).
 import type { TrackLevel } from '../core/song';
 import type { AudioHost } from './AudioModule';
+import { glide, SMOOTH } from './glide';
 import { LevelTap } from './levelTap';
 import type { Drivable } from './automation';
 import type { TrackStrip } from './transport';
-
-/** How quickly volume and pan follow their controls, in seconds: fast, but without clicks. */
-const SMOOTH = 0.012;
 
 /**
  * One track's channel strip, and the host its modules run in: the engine's, except that their
@@ -58,8 +56,8 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   /** Sets the strip to the level, with what lines hold over it. */
   private apply() {
     const t = this.ctx.currentTime, gain = this.level.silent ? 0 : this.driven.vol ?? this.level.gain, pan = this.driven.pan ?? this.level.pan;
-    if (gain !== this.applied.gain) this.volume.gain.setTargetAtTime(gain, t, SMOOTH);
-    if (pan !== this.applied.pan) this.panner.pan.setTargetAtTime(pan, t, SMOOTH);
+    if (gain !== this.applied.gain) glide(this.volume.gain, gain, t);
+    if (pan !== this.applied.pan) glide(this.panner.pan, pan, t);
     this.applied = { gain, pan };
   }
 
@@ -90,7 +88,7 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     }
     for (const [id, w] of want) {
       const s = this.sending.get(id);
-      if (s) { s.gain.gain.setTargetAtTime(w.gain, t, SMOOTH); continue; }
+      if (s) { glide(s.gain.gain, w.gain, t); continue; }
       const gain = new GainNode(this.ctx, { gain: w.gain });
       this.panner.connect(gain).connect(w.to);
       this.sending.set(id, { gain, to: w.to });

@@ -28,6 +28,15 @@ describe('PlayheadView', () => {
       expect(v.frame(part(2976), 3400, true)).toBe(3376);
     }
   });
+  it('goes to the playhead when following is switched on, playing or not, unless it is in view', () => {
+    const v = new PlayheadView();
+    v.frame(part(2000), 420, false);
+    v.show();
+    expect(v.frame(part(2000), 420, false)).toBe(396);
+    expect(v.frame(part(900), 420, false)).toBeUndefined(); // once: scrolling away again is left alone
+    v.show();
+    expect(v.frame(part(100), 420, false)).toBeUndefined();
+  });
   it('stays where it was if the playhead did not move while hidden, or is in view', () => {
     const v = new PlayheadView();
     v.frame(part(2000, 0), 100, false);

@@ -32,6 +32,7 @@ import midicv from './midicv';
 import mix from './mix';
 import mix8 from './mix8';
 import mult from './mult';
+import multi from './multi';
 import seqsw from './seqsw';
 import sw from './switch';
 import newrow from './newrow';
@@ -60,7 +61,7 @@ import sub from './sub';
 
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
-  keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
+  keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, multi, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, plate, scope, audio, newrow, sub, missing,
 };
 

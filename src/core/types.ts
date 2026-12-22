@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
 import type { GmProgram } from './generalMidi';
 import type { LanePoint } from './lanes';
+import type { Multi } from './multi';
 import type { MissingModule } from './placeholder';
 import type { Scene } from './sceneData';
 import type { SubPatch } from './subpatch';
@@ -12,7 +13,7 @@ import type { SubPatch } from './subpatch';
 export type PortKind = 'audio' | 'cv' | 'gate';
 
 /** Every module type built into the app. Each one has a file in src/modules. */
-export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
+export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'multi' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'eq' | 'arp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
   | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
@@ -96,6 +97,8 @@ export interface ModuleState {
   sub?: SubPatch;
   /** For a SCENES module: its stored scenes, slot 1 first; an empty slot is null (see core/scenes.ts). */
   scenes?: (Scene | null)[];
+  /** For a MULTI module: its samples, each with the notes it plays for, and its envelopes (see core/multi.ts). */
+  multi?: Multi;
   /** For a SCRIPT module: its code, a JavaScript class run in the audio worklet (see core/scriptCode.ts). */
   code?: string;
   /** A name given to the module (SCRIPT), shown on its panel and in menus instead of its type's name. */
