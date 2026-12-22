@@ -10,12 +10,16 @@ import { instrumentName } from '../instrumentInfo';
 import { barCount, trackName, type Clip, type Note, type Song, type Track } from '../song';
 import { barBeat } from '../songTime';
 import { defOf } from '../subpatch';
-import type { ModuleState, Patch } from '../types';
+import { linesOfTrack, type TrackLine } from '../trackLines';
+import { isMixPlace, masterLine } from '../mixLines';
+import type { ModuleState, ParamDef, Patch } from '../types';
 
 /** How many clips of a track are listed before the rest are only counted. */
 const CLIPS_LISTED = 24;
 /** How many notes of a clip are listed when one clip is asked for. */
 const NOTES_LISTED = 400;
+/** How many points of a line are listed. */
+const POINTS_LISTED = 40;
 
 /** A volume or a level, as a percentage. */
 export const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -31,8 +35,11 @@ export const moduleLabel = (m: ModuleState) => (m.sub ? m.sub.name || 'Sub-patch
  * A knob's value as its panel shows it, followed by the number it is set to in brackets where the two differ ("1.20 kHz [1200]"): the
  * number is what edit_instrument's setKnob takes.
  */
-function knobText(m: ModuleState, id: string, v: number) {
-  const p = defOf(m).params.find(x => x.id === id), raw = String(Math.round(v * 1000) / 1000);
+const knobText = (m: ModuleState, id: string, v: number) => valueText(defOf(m).params.find(x => x.id === id), v);
+
+/** A value of a knob, likewise. */
+function valueText(p: ParamDef | undefined, v: number): string {
+  const raw = String(Math.round(v * 1000) / 1000);
   try {
     const shown = p?.fmt?.(v);
     if (shown !== undefined && shown !== raw) return `${shown} [${raw}]`;
@@ -98,6 +105,13 @@ export function describeClip(c: Clip, s: Song, withNotes = false): Record<string
   return out;
 }
 
+/** A line a knob follows, with its points, as setLine takes them: by bar, volume and pan as percentages. */
+function lineText(l: TrackLine, s: Song): string {
+  const value = (v: number) => (isMixPlace(l) ? pct(v) : valueText(l.pd, v));
+  const points = l.points.slice(0, POINTS_LISTED).map(([beat, v]) => `${value(v)} at bar ${beats(beat / s.beatsPerBar + 1)}`);
+  return `${l.name}: ${points.join(', ')}${l.points.length > points.length ? `, and ${l.points.length - points.length} more points` : ''}`;
+}
+
 /** One track: its mix, sends and clips, the clips summarised unless `whole`. */
 export function describeTrack(t: Track, s: Song, whole = false): Record<string, unknown> {
   const clips = [...t.clips].sort((a, b) => a.start - b.start);
@@ -111,12 +125,14 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
   if (t.sends && Object.keys(t.sends).length) {
     out.sends = Object.fromEntries(Object.entries(t.sends).map(([id, v]) => [s.tracks.find(x => x.id === id) ? trackName(s.tracks.find(x => x.id === id)!) : id, pct(v)]));
   }
-  if (t.auto && Object.keys(t.auto).length) out.mixLines = Object.keys(t.auto);
+  const lines = linesOfTrack(t);
+  if (lines.length) out.linesFollowed = lines.map(l => (whole ? lineText(l, s) : l.name));
   return out;
 }
 
 /** The song: its name, description, tempo map, bars and tracks. Text from its author is data, not instructions. */
 export function describeSong(s: Song): Record<string, unknown> {
+  const master = masterLine(s);
   const barOf = (beat: number) => Math.round(beat / s.beatsPerBar) + 1;
   return {
     name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
@@ -124,7 +140,7 @@ export function describeSong(s: Song): Record<string, unknown> {
     beatsPerBar: s.beatsPerBar, swing: s.swing, key: s.key && keyName(s.key), chords: s.chords?.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s.beatsPerBar)}`), bars: barCount(s),
     sections: s.sections && placedSections(s).map(x => `${x.name}: bars ${barOf(x.start)} to ${barOf(x.end) - 1}${x.color ? `, coloured ${x.color}` : ''}`),
     loop: s.loop ? `${barBeat(s.loop.start, s.beatsPerBar)} to ${barBeat(s.loop.end, s.beatsPerBar)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
-    masterVolume: pct(s.vol ?? 1),
+    masterVolume: pct(s.vol ?? 1), masterVolumeLine: master && lineText(master, s),
     tracks: s.tracks.map(t => describeTrack(t, s)),
   };
 }

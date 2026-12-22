@@ -77,7 +77,7 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="lib midi-open" role="dialog" aria-modal="true" aria-labelledby="midi-title">
         <header>
-          <h2 id="midi-title">Open MIDI file</h2>
+          <h2 id="midi-title">Import MIDI file</h2>
           <button className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <section className="lib-one">

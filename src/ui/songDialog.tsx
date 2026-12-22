@@ -115,7 +115,7 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
   );
   const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song)} onImport={importText} say={setNote}
     about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file is for other music programs: it holds the notes, but not the sounds.">
-    <button onClick={() => onMidi()}>Open MIDI file…</button>
+    <button onClick={() => onMidi()}>Import MIDI file…</button>
     <button onClick={onSaveMidi}>Save as MIDI file…</button>
   </FileTab>;
 

@@ -2,6 +2,7 @@
 // as the samples of instruments (audio/samples.ts), which is limited, so the person is told when one could not be kept or room runs short.
 import { encodeBuffer } from '../../audio/Recorder';
 import { addSample, getBuffer, MAX_BYTES, sampleName } from '../../audio/samples';
+import { isMidiFile } from '../midiImport/midiFiles';
 import { exportName } from '../../core/fileName';
 import { saveFile } from '../download';
 import { audioClip } from '../../core/audioClips';
@@ -13,7 +14,7 @@ import { takePeaks } from './takePeaks';
 const AUDIO_NAME = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|aac|webm|aif|aiff)$/i;
 
 /** Whether a file is audio to put on a track, rather than a MIDI file or something else. */
-export const isAudioFile = (f: File) => (f.type.startsWith('audio/') && !/midi/i.test(f.type)) || AUDIO_NAME.test(f.name);
+export const isAudioFile = (f: File) => !isMidiFile(f) && (f.type.startsWith('audio/') || AUDIO_NAME.test(f.name));
 
 /** A recording kept: its sample id and length. warning: what the person should know, as when it is kept only until the page is closed. */
 export interface KeptTake { sample: string; secs: number; warning?: string }

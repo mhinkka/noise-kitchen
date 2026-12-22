@@ -2,6 +2,8 @@
 // levels the notes, the tempo and the length of it stay, and every part is still heard; at every level the instruments the user chose by
 // hand stay, and what the file says about itself. Whatever operation was used, the song it makes is compared with the
 // one opened, so new operations need no rule of their own. It also adds to the description that the song was improved. See decision 69.
+import { lineAt } from '../automation';
+import { masterLine, mixLinesOf } from '../mixLines';
 import { MAX_DESC } from '../instrumentInfo';
 import { isEffectTrack } from '../sends';
 import { barCount, sanitizeSong, trackName, type Note, type Song, type Track } from '../song';
@@ -39,6 +41,17 @@ export function playsChords(notes: readonly Pick<Note, 'start'>[]): boolean {
 /** What a track plays, as text to compare: its clips, with their notes as heard and their lanes. */
 const playedBy = (s: Song, t: Track) =>
   JSON.stringify(t.clips.map(c => [c.kind, c.start, c.length, c.loop ?? 0, c.lanes ?? {}, heardClip(s, c).notes.map(n => [n.pitch, n.start, n.length, n.vel])]));
+
+/** Below this volume nothing is heard, and the share of a part's notes that a line may silence, as fades do. */
+const SILENT = 0.02, FADED_SHARE = 0.25;
+
+/** Whether the lines of a track's volume and of the master's leave too much of the track unheard. */
+function silenced(s: Song, t: Track): boolean {
+  const lines = [...mixLinesOf(t).filter(l => l.param === 'vol'), ...[masterLine(s)].flatMap(l => l ?? [])];
+  if (!lines.length) return false;
+  const notes = trackNotes(s, t);
+  return notes.filter(n => lines.some(l => lineAt(l.points, l.pd, n.start) < SILENT)).length > notes.length * FADED_SHARE;
+}
 
 /** What sets the time of a song, as text to compare. */
 const timeOf = (s: Song) => JSON.stringify([s.bpm, s.tempos ?? [], s.beatsPerBar, s.swing ?? 0]);
@@ -95,7 +108,8 @@ export class KeepRule {
   /** What of a track's music is lost. */
   private lostNotes(was: Track, now: Track, after: Song): string | undefined {
     if (playedBy(after, now) !== this.played.get(was.id)) return 'its clips and notes must stay exactly as they are, and be heard as they are.';
-    if ((now.mute && !was.mute) || (now.off && !was.off) || now.solo || (now.vol < 0.02 && was.vol >= 0.02)) return 'every part must still be heard: do not mute, solo or switch off tracks, or turn one down to nothing.';
+    if ((now.mute && !was.mute) || (now.off && !was.off) || now.solo || (now.vol < SILENT && was.vol >= SILENT)) return 'every part must still be heard: do not mute, solo or switch off tracks, or turn one down to nothing.';
+    if (silenced(after, now) && !silenced(this.original, was)) return 'the line of its volume, or of the master volume, silences more than a quarter of its notes. A fade is fine at the start or the end; every part must still be heard.';
     return undefined;
   }
 

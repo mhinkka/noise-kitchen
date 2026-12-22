@@ -11,7 +11,12 @@ import { barCount, trackName, type Song, type Track } from '../song';
 import { playsDrums, playsSeveral, trackNotes } from '../songPlayback';
 import { barBeat } from '../songTime';
 import { playsChords } from './keepRule';
-import { panText, pct, pitchText } from './songReader';
+import { canAutomate, stepped } from '../automation';
+import { groupOf } from '../moduleGroups';
+import { defOf } from '../subpatch';
+import { levels } from '../subPath';
+import { linesOfTrack } from '../trackLines';
+import { moduleLabel, panText, pct, pitchText } from './songReader';
 
 /** What is known of a track beyond the song: the program its file asked for, and whether the user chose its instrument by hand. */
 export interface TrackOrigin { gm: GmProgram; byHand: boolean }
@@ -36,6 +41,9 @@ export function stretchesOf(s: Song): Stretch[] {
   }));
 }
 
+/** A knob's value without needless decimals. */
+const tidy = (v: number) => Math.round(v * 1000) / 1000;
+
 /** A list cut to what is worth telling. */
 const some = (list: readonly string[]) => list.slice(0, MAX_LISTED).join(', ') + (list.length > MAX_LISTED ? ` and ${list.length - MAX_LISTED} more` : '');
 
@@ -43,6 +51,7 @@ const some = (list: readonly string[]) => list.slice(0, MAX_LISTED).join(', ') +
 function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: TrackOrigin): string {
   const notes = trackNotes(s, t), drums = playsDrums(t.instrument), pitches = notes.map(n => n.pitch);
   const lanes = [...new Set(t.clips.flatMap(c => Object.keys(c.lanes ?? {})))];
+  const lines = linesOfTrack(t).map(l => l.name);
   const sends = Object.entries(t.sends ?? {}).map(([id, v]) => `${pct(v)} to ${id}`);
   return [
     `- ${t.id} “${trackName(t)}”: played by “${instrumentName(t.instrument)}”${origin?.byHand ? ' (chosen by the user: keep it)' : ''}`,
@@ -50,6 +59,7 @@ function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: Tr
     `volume ${pct(t.vol)}`, `pan ${panText(t.pan)}`,
     sends.length > 0 && `sends ${sends.join(', ')}`,
     lanes.length > 0 && `lanes that move ${lanes.join(', ')}`,
+    lines.length > 0 && `lines followed by ${lines.join(', ')}`,
     ...(notes.length ? [
       drums ? 'drums' : `${playsChords(notes) ? 'chords' : 'a single line'}, ${pitchText(pitches.reduce((a, b) => Math.min(a, b)))} to ${pitchText(pitches.reduce((a, b) => Math.max(a, b)))}`,
       !drums && !playsSeveral(t.instrument) && 'its instrument plays one note at a time',
@@ -76,6 +86,21 @@ export function harmonyOutline(s: Song): string {
   return weights.map((w, bar) => {
     const longest = [...w].sort((a, b) => b[1] - a[1]).slice(0, MAX_PITCHES).map(([p]) => pitchText(60 + p).replace(/\d+$/, ''));
     return `${bar + 1}: ${longest.length ? `${pitchText(lowest[bar])} | ${longest.join(' ')}` : '–'}`;
+  }).join('\n');
+}
+
+/** The families of modules whose knobs are worth moving along a song, and the module among them that only opens and closes. */
+const MOVING_FAMILIES = ['filter', 'fx'], NOT_MOVED = 'vca';
+
+/** The knobs worth a line, filters' and effects', by track, with their values and ranges as setLine takes them: so that no instrument need be read for it. */
+export function knobsToMove(s: Song): string {
+  return s.tracks.flatMap(t => {
+    const modules = levels(t.instrument).flatMap(({ patch, path }) => patch.modules.flatMap(m => {
+      if (!MOVING_FAMILIES.includes(groupOf(m.type).id) || m.type === NOT_MOVED) return [];
+      const knobs = defOf(m).params.filter(p => canAutomate(p) && !stepped(p));
+      return knobs.length ? [`${path.prefix}${m.id} (${moduleLabel(m)}): ${knobs.map(p => `${p.label || p.id} ${tidy(m.params[p.id] ?? p.def)} (${p.min} to ${p.max})`).join(', ')}`] : [];
+    }));
+    return modules.length ? [`- ${t.id} “${trackName(t)}”: ${modules.join('; ')}`] : [];
   }).join('\n');
 }
 

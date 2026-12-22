@@ -330,7 +330,7 @@ that do sound, with their long releases.
 
 ## Opening a file
 
-*Open MIDI file…* in the Song menu, in Song properties → Export / Import, and by dropping a `.mid` file on the Tracks view.
+*Import MIDI file…* in the Song menu, in Song properties → Export / Import, and by dropping a `.mid` file on the Tracks view.
 It **replaces the song** as opening any song does, with Undo, or adds its tracks to the song there. A dialog first shows:
 
 - the name, length, tempo and bar length;

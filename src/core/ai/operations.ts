@@ -24,6 +24,8 @@ import { SubPath } from '../subPath';
 import type { ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
 import { Fields, operationsOf } from './opFields';
+import { applyLineOp } from './lineOps';
+import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { ToolInputError, trackIn } from './toolInput';
 
@@ -295,6 +297,12 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         });
         break;
       }
+      case 'setLine': {
+        const { song: after, change } = applyLineOp(s, f);
+        s = after;
+        changes.push(change);
+        break;
+      }
       default: throw new ToolInputError(`There is no song operation “${op}”. They are: ${SONG_OPS.join(', ')}.`);
     }
     f.done();
@@ -304,7 +312,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords', ...SECTION_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...SECTION_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;
@@ -314,13 +322,6 @@ function gate(s: Song): Song {
   const out = sanitizeSong(s);
   if (!out) throw new ToolInputError('The song would not be valid after these operations; nothing was changed.');
   return out;
-}
-
-/** A module in a patch by id, or an error listing the modules. */
-function moduleIn(p: Patch, id: string): ModuleState {
-  const m = p.modules.find(x => x.id === id);
-  if (!m) throw new ToolInputError(`There is no module “${id}” here. The modules: ${p.modules.map(x => `${moduleLabel(x)} (${x.id})`).join(', ') || 'none'}.`);
-  return m;
 }
 
 /** A jack as "module.port", the port by id or label (case ignored), among the module's outputs or inputs. */
@@ -435,13 +436,7 @@ export function editInstrument(song: Song, trackKey: string, pathIds: readonly s
 
   /** Sets a knob by id or label to a value in its own range; returns its label. */
   function setKnob(moduleId: string, knob: string, v: unknown): string {
-    const m = moduleIn(here(), moduleId), params = defOf(m).params, k = knob.toLowerCase();
-    const p = params.find(x => x.id.toLowerCase() === k) ?? params.find(x => x.label.toLowerCase() === k);
-    if (!p) throw new ToolInputError(`${moduleLabel(m)} (${m.id}) has no knob “${knob}”. Its knobs: ${params.map(x => `${x.label || x.id} (${x.min} to ${x.max})`).join(', ') || 'none'}.`);
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < p.min || v > p.max) {
-      throw new ToolInputError(`${p.label || p.id} of ${moduleLabel(m)} takes a number from ${p.min} to ${p.max}, the number in brackets in read_instrument.`);
-    }
-    const value = p.step ? Math.round(v / p.step) * p.step : v;
+    const m = moduleIn(here(), moduleId), p = knobIn(m, knob), value = knobValue(m, p, v);
     change(q => ({ ...q, modules: q.modules.map(x => (x.id === m.id ? { ...x, params: { ...x.params, [p.id]: value } } : x)) }));
     return p.label || p.id;
   }

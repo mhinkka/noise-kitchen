@@ -46,6 +46,18 @@ describe('what an improvement keeps', () => {
     }
   });
 
+  it('allows lines and fades, but none that silences a part', () => {
+    const line = (knob: object, points: [number, number][]) => [{ op: 'setLine', ...knob, points: points.map(([bar, value]) => ({ bar, value })) }];
+    const lead = { track: 'Lead', knob: 'volume' }, master = { knob: 'volume' };
+    for (const level of ['sounds', 'parts'] as const) {
+      expect(edited(imported(), line(lead, [[1, 0], [2, 80]]), level).tracks[1].auto?.vol).toHaveLength(2);
+      expect(edited(imported(), line(master, [[4, 100], [5, 0]]), level).auto?.vol).toHaveLength(2);
+      refused(() => edited(imported(), line(lead, [[1, 0]]), level), /silences more than a quarter/);
+      refused(() => edited(imported(), line(master, [[1, 100], [2, 0]]), level), /silences more than a quarter/);
+    }
+    expect(edited(imported(), line(lead, [[1, 0]]), 'free').tracks[1].auto?.vol).toHaveLength(1);
+  });
+
   it('takes no example song for changed when nothing was done to it', () => {
     for (const e of EXAMPLE_SONGS) {
       const s = e.make();

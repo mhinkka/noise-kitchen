@@ -2,9 +2,10 @@
 import { useCallback, useState, type DragEvent } from 'react';
 import { MAX_MIDI_BYTES } from '../../core/midiFile';
 import { midiSongOfBytes, nameOfFile, type MidiSong } from '../../core/midiImport';
+import { MIDI_ACCEPT } from './midiFiles';
 
-/** A file read and ready for the dialog. */
-export interface OpenedMidi { file: MidiSong; name: string }
+/** A file read and ready for the dialog. toTracks: the tracks view is to show once it has been imported. */
+export interface OpenedMidi { file: MidiSong; name: string; toTracks: boolean }
 
 /** Asks for a file with the browser's own dialog, or null if none is chosen. Call it from a click. */
 function chooseFile(accept: string): Promise<File | null> {
@@ -28,13 +29,13 @@ async function read(f: File): Promise<MidiSong | { error: string }> {
  */
 export function useMidiImport(say: (text: string) => void, onRead: () => void) {
   const [opened, setOpened] = useState<OpenedMidi | null>(null);
-  const open = useCallback(async (dropped?: File) => {
-    const f = dropped ?? await chooseFile('.mid,.midi,.kar,.rmi,audio/midi,audio/x-midi');
+  const open = useCallback(async (dropped?: File, toTracks = false) => {
+    const f = dropped ?? await chooseFile(MIDI_ACCEPT);
     if (!f) return;
     const file = await read(f);
     if ('error' in file) { say(`${f.name}: ${file.error}`); return; }
     onRead();
-    setOpened({ file, name: nameOfFile(f.name) });
+    setOpened({ file, name: nameOfFile(f.name), toTracks });
   }, [say, onRead]);
   return { opened, open, close: useCallback(() => setOpened(null), []) };
 }

@@ -87,7 +87,7 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClos
           </div>
           <section className="welcome-start welcome-midi welcome-file">
             <div><h4>Have a MIDI file?</h4><p className="welcome-desc">Open it as a song, with an instrument for each of its parts. You see the parts first and can choose others.</p></div>
-            <button onClick={() => onMidiFile()}>Open MIDI file…</button>
+            <button onClick={() => onMidiFile()}>Import MIDI file…</button>
           </section>
           <h4>First steps</h4>
           <ul className="welcome-steps">

@@ -25,7 +25,7 @@ describe('improving a song from a MIDI file', () => {
     const { it: i, opened, log, ran, rules } = improver(2);
     await i.improve(opened, how);
     expect(log).toEqual(['begin', 'run']);
-    expect(ran.map(s => s.shown)).toEqual(['Improve this song from a MIDI file: Jarre composition. First the sounds (1 of 2).', 'Now the mix (2 of 2).']);
+    expect(ran.map(s => s.shown)).toEqual(['Improve this song from a MIDI file: Jarre composition. First the sounds (1 of 2).', 'Now the mix and movement (2 of 2).']);
     expect(ran[0].sent()).toContain(opened.tracks[0].id);
     expect(ran[0].closing).toBeUndefined();
     expect(ran[1].closing).toContain('“Tune (original)”');

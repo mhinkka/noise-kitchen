@@ -4,7 +4,7 @@
 // holds the instructions and the song in few words. What must stay is also held by core/ai/keepRule.ts. See decision 69.
 import type { Song } from '../song';
 import type { ImproveLevel } from './keepRule';
-import { harmonyOutline, songDigest, type TrackOrigin } from './songDigest';
+import { harmonyOutline, knobsToMove, songDigest, type TrackOrigin } from './songDigest';
 
 /** The most characters of the user's words on the music. */
 export const MAX_WISH = 500;
@@ -62,9 +62,10 @@ const PARTS = `This pass is about new parts only.
 - Do not double what a track plays already.
 End with two or three short sentences for the user on what you added.`;
 
-const MIX = `This pass is about the mix, and it is the last.
+const MIX = `This pass is about the mix and movement, and it is the last. Its operations are all in edit_song: setInstrument is done, and what you need is below.
 - Set each track's volume and pan: the melody and the bass clear, pads behind, low parts in the middle, others spread out. Lower tracks rather than raise them, so that the sum does not get too loud.
 - Add one or two shared effects where they suit the style: addTrack with the example “Shared hall”, whose modules you can then change with edit_instrument (keep its RETURN). Then send tracks to it, more for pads and leads, little or none for bass and kick.
+- Let the sound move with setLine, where the style asks for it: a filter that opens slowly over a section or through a build-up, a phaser or an echo that swells, a pad that fades in, a fade at the end. Two to five lines of a few points each, over whole sections, are plenty; keep them on filters, effects and volumes, and start from the values below. A line may not silence a part for long, and effects should not grow louder than the parts.
 - If no sections are named and you can tell the parts from the stretches, name them with setSections. If no key is marked and you are sure of it, set it.
 - Give tracks clear names if theirs say nothing, such as “Track 3” or a person's name.
 End with a short summary for the user of what was done in all passes and why, and one or two things they could ask for next.`;
@@ -77,7 +78,7 @@ export function improvePasses({ level, wish, origins, instruments }: ImproveBrie
     { name: 'the sounds', task: SOUNDS, more: choice },
     ...(level === 'free' ? [{ name: 'the arrangement', task: ARRANGE, more: harmony }] : []),
     ...(level !== 'sounds' ? [{ name: 'new parts', task: PARTS, more: (song: Song) => `${choice()}\n\n${harmony(song)}` }] : []),
-    { name: 'the mix', task: MIX },
+    { name: 'the mix and movement', task: MIX, more: song => `Knobs that can follow a line, by track: the module's id, its knobs, their values now and their ranges.\n<knobs>\n${knobsToMove(song)}\n</knobs>` },
   ];
   return passes.map(({ name, task, more }, i) => ({
     shown: `${i ? 'Now' : `Improve this song from a MIDI file${wish ? `: ${wish}` : ''}. First`} ${name} (${i + 1} of ${passes.length}).`,

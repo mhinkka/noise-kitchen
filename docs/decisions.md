@@ -1070,8 +1070,24 @@ The colour is worked out from the name without its number, so there is nothing t
 - **The original** can be saved as a song of its own, before anything is opened or asked, under a name that is free. It is a save like the user's own: Undo does not take it out.
 
 *Consequences.*
-- The assistant cannot hear, nor draw lines on knobs yet.
+- The assistant cannot hear. It could not draw lines on knobs either, until decision 70.
 - The description keeps what the file says and says that the song was improved, after the user's words. It never says that an artist made it.
 - A pass that fails ends the improvement; what the passes before it did stays, and Undo takes it all back.
 - The page saves the song after each change, so a page closed in the middle comes back with what was done so far, and without its Undo. The saved original is the way back.
 - The real model has not been tried: tests answer from a script. The eval has cases 33 to 37 for it.
+
+## 70. The assistant draws a whole line at once, and is given the knobs worth moving
+
+*Context.* Music such as slow electronic pieces lives by movement: filters that open, echoes that swell, fades. The app has lines on knobs (decision 36), but the assistant could neither draw nor read them.
+
+*Decision.*
+- **One operation, `setLine`,** in `edit_song`, for a knob of an instrument, a track's volume and pan, and the master volume. It gives the whole line, in place of the one there, and an empty list removes it. Points are bars and values, as in the other operations; between them the line moves by itself, so a sweep takes two.
+- **Not in `edit_instrument`,** as a line belongs to the song, not the instrument, and one call can then draw lines on several tracks.
+- **Reading:** `read_song` with a track tells the points of its lines; the whole song only their names.
+- **The last pass of an improvement is given the knobs to move:** those of filters and effects, with their values and ranges (`knobsToMove`). Without that list it would first have to read every instrument, and on a Claude plan it gets only a few rounds.
+- **`KeepRule` looks at volume lines:** at the levels that keep every part, a line of a track or of the master may silence at most a quarter of a part's notes. Fades pass, and turning a part off by a line does not.
+
+*Consequences.*
+- A filter closed by a line can still make a part very quiet: the rule sees volumes only. Measuring (phase 3 of the plan) would show it.
+- `setInstrument` takes the lines of the old instrument away, so the sounds come before the movement.
+- Lines are in no way marked as the assistant's: the user draws on them as on any other.

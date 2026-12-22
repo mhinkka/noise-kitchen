@@ -56,7 +56,7 @@ export function openDialogTitle(d: OpenDialogs): string | null {
   if (d.presets) return 'Module presets';
   if (d.subPatch) return 'Sub-patch: jacks and knobs';
   if (d.libraries) return 'Module libraries';
-  if (d.midiFile) return 'Open MIDI file';
+  if (d.midiFile) return 'Import MIDI file';
   if (d.instrument) return 'Instrument properties';
   return d.other ? OTHER[d.other] : null;
 }
