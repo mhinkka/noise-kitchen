@@ -1,4 +1,4 @@
-// Keeping recordings for audio clips in the browser: files dropped on a track, and takes from the microphone. They go into the same store
+// Keeping recordings for audio clips in the browser, and putting stored samples on tracks: files dropped on a track, and takes from the microphone. They go into the same store
 // as the samples of instruments (audio/samples.ts), which is limited, so the person is told when one could not be kept or room runs short.
 import { encodeBuffer } from '../../audio/Recorder';
 import { addSample, getBuffer, MAX_BYTES, sampleName } from '../../audio/samples';
@@ -12,6 +12,9 @@ import { takePeaks } from './takePeaks';
 
 /** File names of audio formats browsers can play, for files whose type the browser does not say. */
 const AUDIO_NAME = /\.(wav|wave|mp3|ogg|oga|opus|flac|m4a|aac|webm|aif|aiff)$/i;
+
+/** The same for the browser's dialog for choosing files. */
+export const AUDIO_FILES = 'audio/*,.wav,.mp3,.ogg,.opus,.flac,.aif,.aiff,.m4a';
 
 /** Whether a file is audio to put on a track, rather than a MIDI file or something else. */
 export const isAudioFile = (f: File) => !isMidiFile(f) && (f.type.startsWith('audio/') || AUDIO_NAME.test(f.name));
@@ -74,6 +77,13 @@ export async function placeAudioFile(ctx: BaseAudioContext, f: File, at: DropPla
   } catch (e) {
     say(e instanceof Error ? e.message : `${f.name} could not be loaded.`);
   }
+}
+
+/** A stored sample as a recording for a clip, or undefined if it cannot be played. say: tells the person so. */
+export async function sampleTake(ctx: BaseAudioContext, id: string, say: (text: string) => void): Promise<KeptTake | undefined> {
+  const buffer = await getBuffer(ctx, id);
+  if (!buffer) { say('This sample could not be read.'); return undefined; }
+  return { sample: id, secs: buffer.duration };
 }
 
 /** Saves a recording as a WAV file, in stereo if it was recorded so, named after it. say: tells the person why it could not be. */

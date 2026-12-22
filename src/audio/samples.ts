@@ -129,6 +129,8 @@ async function persist(id: string, s: Stored) {
 
 /** Display name of a sample, or undefined if it is unknown. */
 export function sampleName(id: string) { return BUILTINS[id]?.name ?? mem.get(id)?.name; }
+/** The bytes of a loaded sample's file, as it was loaded; undefined for a built-in or unknown one. */
+export const sampleBytes = (id: string): ArrayBuffer | undefined => mem.get(id)?.bytes;
 /** Every sample: built-ins first, then loaded files. The same array is returned until the list changes. */
 export function listSamples(): SampleInfo[] {
   return (snapshot ??= [

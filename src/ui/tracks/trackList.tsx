@@ -3,13 +3,14 @@
 // keeps the scrolling and the zoom; the parts are in the files beside it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
+import { sampleName } from '../../audio/samples';
 import { instrumentName } from '../../core/instrumentInfo';
 import { barLengths, meterName } from '../../core/meter';
 import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
 import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
 import { effectTracks, isEffectTrack } from '../../core/sends';
 import { dbText } from '../../core/levels';
-import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_CLIP_GAIN, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
+import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, songTakes, wholeTake, withGain, withGainDb } from '../../core/audioClips';
 import { splitPlace } from '../../core/clipCut';
 import { withFades } from '../../core/clipFades';
 import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
@@ -23,11 +24,14 @@ import { quoted } from '../../core/undoLabels';
 import { ModuleMenu } from '../moduleMenu';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
+import { useLatest } from '../hooks';
 import type { LoadInstrument } from '../presetMenu';
 import { setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
-import { isAudioFile, placeAudioFile, saveTakeFile } from './audioTakes';
+import { AUDIO_FILES, isAudioFile, placeAudioFile, sampleTake, saveTakeFile, type DropPlace, type KeptTake } from './audioTakes';
+import { chooseFiles } from '../chooseFiles';
+import { clipItems } from './clipMenu';
 import { Mixer } from './mixer';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
@@ -44,6 +48,8 @@ import { FitMenu } from './fitMenu';
 import { RoundsMenu } from './roundsMenu';
 import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
+import { SampleDialog } from './sampleDialog';
+import { SampleMenu } from './sampleMenu';
 import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useTellWindow } from './timelineWindow';
@@ -56,6 +62,7 @@ import { TrackRow } from './trackRow';
 import { TempoMenu } from './tempoMarks';
 import { useClips, type TimelineView } from './useClips';
 import { useFades } from './useFades';
+import { useMouseLane } from './useMouseLane';
 import { useTrackLoads } from './useTrackLoads';
 
 /** The width of the track heads, and the width of the view under which they go above their lanes, in pixels. */
@@ -100,9 +107,13 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   /** Where empty bars are to go, while it is asked how many. */
   const [bars, setBars] = useState<{ x: number; y: number; beat: number } | null>(null);
 
-  /** The clip whose round is being chosen, and where the menu is. */
+  /** The sample whose properties are shown. */
+  const [sampleShown, setSampleShown] = useState<string | null>(null);
+  /** Where a sample is to go, while it is chosen which. */
+  const [sampling, setSampling] = useState<{ x: number; y: number; trackId: string; beat: number } | null>(null);
   /** Where the box that fits a recording to the tempo is open, and for which clip. */
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
+  /** The clip whose round is being chosen, and where the menu is. */
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
   const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
@@ -142,6 +153,10 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const clips = useClips({ song, edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: actions.onShow, onOpen,
     // With the notes of one clip on show, choosing another shows its notes
     onClick: id => { if (open) onOpen(id); }, onMenu: (x, y, at) => setMenu({ x, y, ...at }) });
+  /** Puts a stored sample on a track, once it is decoded: by then the song may be another than when it was chosen. */
+  const placeTake = useLatest((at: DropPlace, take: KeptTake) => {
+    if (song.tracks.some(t => t.id === at.trackId)) clips.add(at.trackId, audioClip(song, at.beat, take), `Put the sample ${quoted(sampleName(take.sample) ?? 'Sample')} on a track`);
+  });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
   const lane: LaneHandlers = {
     ...clips, ...fades, onOpen,
@@ -194,7 +209,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const copyClips = (cut: boolean) => {
     const n = clips.copy();
     if (cut) clips.remove();
-    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} at the playhead, on the track shown.`);
+    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.`);
   };
   /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead, which then moves past them for the next paste. */
   const paste = (trackId: string, beat?: number) => {
@@ -206,7 +221,13 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       if (beat === undefined && end !== undefined && !transport.playing) transport.seek(end);
     }
   };
-  const key = (e: React.KeyboardEvent) => trackKey(e, { shownId, clipsSelected: clips.selected.length > 0, actions, copyClips, paste }) || clips.key(e);
+  const mouseLane = useMouseLane();
+  /** A paste with the keys: copied clips go where the mouse is, if it is over a lane. */
+  const pasteByKey = (trackId: string) => {
+    const at = copiedKind() === 'clips' ? mouseLane() : undefined;
+    if (at) paste(at.trackId, snapDown(Math.max(0, view.beatAt(at.x)), grid)); else paste(trackId);
+  };
+  const key = (e: React.KeyboardEvent) => trackKey(e, { shownId, clipsSelected: clips.selected.length > 0, actions, copyClips, paste: pasteByKey }) || clips.key(e);
   /** The recording of the clip the menu is for, if it is an audio clip. */
   const menuClip = menu?.clipId ? placedClips(song, [menu.clipId])[0]?.clip : undefined;
   const menuTake = menuClip && isAudioClip(menuClip) ? menuClip.audio : undefined;
@@ -217,6 +238,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
+    else if (act === 'sample') setSampling({ x: menu!.x, y: menu!.y, trackId: menu!.trackId!, beat: snapDown(menu!.beat!, grid) });
     else if (act === 'chords') chordWriter(menu!.trackId)?.run();
     else if (act === 'play') transport.seek(menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid));
     else if (act === 'insertbars') setBars({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
@@ -236,6 +258,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, clips.selected), 'Crossfaded recordings');
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
     else if (pickFollow(act, clips.selected, edits)) return;
+    else if (act === 'sampleinfo') setSampleShown(menuTake!.sample);
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };
   /** Where the clip the menu is for would be split: near where the menu was opened. */
@@ -322,35 +345,21 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={[
-            // What the clip plays, then where the song plays, then the clipboard, and removing it last
-            ...(menuTake ? [
-              { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (menuTake.gain ?? 1) >= MAX_CLIP_GAIN },
-              { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
-              { act: 'level', label: 'Set the volume…' },
-              ...(overlapWays(song, clips.selected).crossfade ? [{ act: 'crossfade', label: 'Crossfade where it overlaps' }] : []),
-              ...(menuTake.fadeIn || menuTake.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
-              ...(menuTake.rounds ? [{ act: 'round', label: `Choose the round… (${menuTake.rounds.now + 1} of ${menuTake.rounds.count})` }] : []),
-              { act: 'fit', label: menuTake.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…' },
-              { act: 'whole', label: `Show the whole ${menuTake.rounds ? 'round' : 'recording'}` },
-            ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click' }]),
-            { act: 'repeat', label: menuTake ? (clips.repeats ? 'Play the recording only once' : 'Repeat the recording when made longer') : clips.repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
-            ...(menuTake ? [{ act: 'save', label: 'Save the recording as a file…' }] : []),
-            ...followItems(song, clips.selected),
-            { act: 'loop', label: 'Loop the song here', sep: true },
-            { act: 'split', label: splitBeat === undefined ? 'Split here' : `Split at ${barBeat(splitBeat, song.beatsPerBar)}`, disabled: splitBeat === undefined, sep: true },
-            { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
-            { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
-            { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
-            { act: 'remove', label: 'Remove', keys: 'Del', sep: true },
-          ]} />
+          items={clipItems({ take: menuTake, repeats: clips.repeats, crossfades: overlapWays(song, clips.selected).crossfade,
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song.beatsPerBar), follow: followItems(song, clips.selected) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
+            { act: 'sample', label: `Add a sample at ${barBeat(snapDown(menu.beat ?? 0, grid), song.beatsPerBar)}…` },
             ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
-            { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind() }] : []),
-            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…', sep: true }, ...barItems(song, menu.beat ?? 0)]} />)}
+            { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind(), sep: true }] : []),
+            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…' }, ...barItems(song, menu.beat ?? 0)]} />)}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
+      {sampling && <SampleMenu x={sampling.x} y={sampling.y} inSong={songTakes(song)} onClose={() => setSampling(null)}
+        title={`Add a sample to ${quoted(trackName(song.tracks.find(t => t.id === sampling.trackId) ?? song.tracks[0]))} at ${barBeat(sampling.beat, song.beatsPerBar)}`}
+        onPick={id => void sampleTake(engine.ctx, id, flash).then(take => { if (take) placeTake.current(sampling, take); })}
+        onFile={() => void chooseFiles({ accept: AUDIO_FILES }).then(([f]) => { if (f) void placeAudioFile(engine.ctx, f, sampling, edits, flash); })} />}
+      {sampleShown && <SampleDialog id={sampleShown} song={song} ctx={engine.ctx} onClose={() => setSampleShown(null)} />}
       {fitting && <FitMenu {...fitting} song={song} selected={clips.selected} edits={edits} onClose={() => setFitting(null)} />}
       {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}

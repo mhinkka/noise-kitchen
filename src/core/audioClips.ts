@@ -31,8 +31,8 @@ export interface AudioTake {
   bpm?: number;
 }
 
-/** The ids samples are stored under, and so those an audio clip can name. */
-export const SAMPLE_ID = /^smp-[\w-]+$/;
+/** The ids an audio clip can name: those samples are stored under, and those of the app's own samples. */
+export const SAMPLE_ID = /^(?:smp-[\w-]+|builtin:\w+)$/;
 /** The loudest an audio clip plays, as a gain. */
 export const MAX_CLIP_GAIN = 4;
 /** The longest a recording can be, in seconds: what 25 MB of 16-bit mono at 48 kHz holds, and more than enough for a loop. */

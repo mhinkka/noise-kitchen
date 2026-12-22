@@ -11,9 +11,12 @@ export const loadedSamples = (patches: readonly Patch[]) =>
 
 /** The `samples` field of a file holding these instruments: nothing when they use no loaded samples. */
 export async function embedSamples(patches: readonly Patch[], more: readonly string[] = []): Promise<{ samples?: EmbeddedSamples }> {
-  const ids = [...new Set([...loadedSamples(patches), ...more])];
+  const ids = [...new Set([...loadedSamples(patches), ...more.filter(id => !isBuiltin(id))])];
   return ids.length ? { samples: await exportSamples(ids) } : {};
 }
+
+/** The recordings of a song's audio clips that are not the app's own samples, which every browser has. */
+export const loadedTakes = (s: Song) => songTakes(s).filter(id => !isBuiltin(id));
 
 /** The `samples` field of a song's file: the loaded samples of its instruments, and the recordings of its audio clips. */
 export const embedSongSamples = (s: Song) => embedSamples(s.tracks.map(t => t.instrument), songTakes(s));

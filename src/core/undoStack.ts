@@ -22,6 +22,9 @@ export interface UndoMove<T> {
   done: boolean;
 }
 
+/** The labels of all steps: those that can be undone, the last done first, and those that can be redone, the next first. */
+export interface UndoSteps { past: string[]; future: string[] }
+
 /** Most undo steps kept; the oldest are dropped beyond this. */
 export const MAX_UNDO_STEPS = 200;
 
@@ -88,6 +91,23 @@ export class UndoStack<T> {
   /** Does again the last step undone. Nothing while a transaction is open. */
   redo(current: T): UndoMove<T> | undefined { return this.open ? undefined : this.move(this.future, this.past, 'redo', current); }
 
+  /**
+   * Undoes (by below 0) or redoes several steps in a row. Returns the value to show, if any step brought one. Stops at a deed that could not
+   * be done, or where there are no more steps.
+   */
+  jump(current: T, by: number): T | undefined {
+    let value: T | undefined;
+    for (let n = Math.abs(by); n > 0; n--) {
+      const m = by < 0 ? this.undo(value ?? current) : this.redo(value ?? current);
+      if (m?.value !== undefined) value = m.value;
+      if (!m?.done) break;
+    }
+    return value;
+  }
+
+  /** The labels of every step that would change something, as jump() counts them. */
+  steps(current: T): UndoSteps { return { past: UndoStack.labels(this.past, current), future: UndoStack.labels(this.future, current) }; }
+
   /** The label of the step Undo would take back, or undefined if there is none. */
   undoLabel(current: T): string | undefined { return UndoStack.next(this.past, current)?.label; }
 
@@ -105,6 +125,18 @@ export class UndoStack<T> {
     if (this.past.length > this.max) this.past.shift();
     this.clearedFuture = this.future;
     this.future = [];
+  }
+
+  /** The labels of a stack's steps from its top, without those that would change nothing once the ones above them are gone. */
+  private static labels<T>(steps: readonly UndoStep<T>[], current: T): string[] {
+    const out: string[] = [];
+    let value = current;
+    for (const s of [...steps].reverse()) {
+      if (UndoStack.idle(s, value)) continue;
+      out.push(s.label);
+      if ('value' in s) value = s.value;
+    }
+    return out;
   }
 
   /** The step on top of a stack that changed something. */

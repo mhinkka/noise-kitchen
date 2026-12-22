@@ -4,8 +4,7 @@ import { LONG_LINK, shareUrl, songUrl } from '../core/shareLink';
 import type { Song } from '../core/song';
 import { songName } from '../core/songShare';
 import type { Patch } from '../core/types';
-import { songTakes } from '../core/audioClips';
-import { loadedSamples } from './fileSamples';
+import { loadedSamples, loadedTakes } from './fileSamples';
 
 /** The Share link dialog for the rack `patch` named `name`. */
 export function ShareDialog({ name, patch, onClose }: { name: string; patch: Patch; onClose(): void }) {
@@ -17,7 +16,7 @@ export function ShareDialog({ name, patch, onClose }: { name: string; patch: Pat
 /** The Share link dialog for a song. */
 export function ShareSongDialog({ song, onClose }: { song: Song; onClose(): void }) {
   const makeUrl = useCallback(() => songUrl(song), [song]);
-  return <LinkDialog name={songName(song)} makeUrl={makeUrl} ownSamples={loadedSamples(song.tracks.map(t => t.instrument)).length > 0} takes={songTakes(song).length > 0} exportIn="Song properties" onClose={onClose}
+  return <LinkDialog name={songName(song)} makeUrl={makeUrl} ownSamples={loadedSamples(song.tracks.map(t => t.instrument)).length > 0} takes={loadedTakes(song).length > 0} exportIn="Song properties" onClose={onClose}
     about="Anyone who opens this link gets this song, with its tracks, instruments and notes. The song" />;
 }
 

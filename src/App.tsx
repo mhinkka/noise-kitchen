@@ -311,7 +311,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
-  const { undo, redo } = useToldUndo(history, flash);
+  const { undo, redo, jump } = useToldUndo(history, flash);
 
   // Something saved was deleted, wherever: a step of the song's own Undo (see ui/deletions.ts)
   useEffect(() => onDeletion(d => {
@@ -1145,7 +1145,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
         <div className="tools">
           <span className="tgroup">
-            <UndoButtons history={history} onUndo={undo} onRedo={redo} />
+            <UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} />
           </span>
           <ViewSwitch view={settings.view} />
           <TransportBar engine={engine} song={song} edits={history} recording={recording} />

@@ -1,7 +1,7 @@
 // Undo and redo for a value edited in many small steps (the song), and for deeds outside it that share its Undo.
 // The rules are core/undoStack.ts; this hook keeps one with the value, for React.
 import { useCallback, useMemo, useState } from 'react';
-import { UndoStack, type Deed } from '../core/undoStack';
+import { UndoStack, type Deed, type UndoSteps } from '../core/undoStack';
 import { useLatest } from './hooks';
 
 export type { Deed } from '../core/undoStack';
@@ -24,6 +24,10 @@ export interface History<T> {
   undo(): T | undefined;
   /** Goes forward one undone step, and returns the value likewise. */
   redo(): T | undefined;
+  /** Goes several steps at once: back by a number below 0, ahead by one above. */
+  jump(by: number): void;
+  /** The labels of all steps to undo and to redo, the nearest first. */
+  steps(): UndoSteps;
   canUndo: boolean;
   canRedo: boolean;
   /** What Undo would take back, or undefined if nothing. */
@@ -69,6 +73,12 @@ export function useHistory<T>(initial: T): History<T> {
     return m?.value;
   }, [stack, valueRef, recount]);
   const undo = useCallback(() => move('undo'), [move]);
+  const jump = useCallback((by: number) => {
+    const next = stack.jump(valueRef.current, by);
+    if (next !== undefined) setValue(next);
+    recount();
+  }, [stack, valueRef, recount]);
+  const steps = useCallback(() => stack.steps(valueRef.current), [stack, valueRef]);
   const openTransaction = useCallback(() => { stack.openTransaction(valueRef.current); setTransacting(true); }, [stack, valueRef]);
   const commit = useCallback((label: string) => { stack.commit(valueRef.current, label); setTransacting(false); recount(); }, [stack, valueRef, recount]);
   const redo = useCallback(() => move('redo'), [move]);
@@ -79,7 +89,7 @@ export function useHistory<T>(initial: T): History<T> {
   const redoLabel = useMemo(() => (counts.future ? stack.redoLabel(value) : undefined), [stack, counts, value]);
 
   return useMemo(() => ({
-    value, set: setValue, begin, change, record, discard, undo, redo,
+    value, set: setValue, begin, change, record, discard, undo, redo, jump, steps,
     canUndo: !transacting && counts.past > 0, canRedo: !transacting && counts.future > 0, undoLabel, redoLabel, recent, openTransaction, commit, transacting,
-  }), [value, begin, change, record, discard, undo, redo, counts, undoLabel, redoLabel, recent, openTransaction, commit, transacting]);
+  }), [value, begin, change, record, discard, undo, redo, jump, steps, counts, undoLabel, redoLabel, recent, openTransaction, commit, transacting]);
 }

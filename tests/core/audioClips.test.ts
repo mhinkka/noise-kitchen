@@ -14,7 +14,7 @@ const T60 = { bpm: 60 };
 describe('audio clips', () => {
   it('are kept through storage, and dropped when their recording is not a stored sample', () => {
     const s = songFromPatch(voicePatch());
-    const raw = JSON.parse(JSON.stringify({ ...s, tracks: [{ ...s.tracks[0], clips: [take(2, 4, -1, 6), { ...take(8, 2), audio: { sample: 'builtin:kick', at: 0, secs: 1 } }] }] }));
+    const raw = JSON.parse(JSON.stringify({ ...s, tracks: [{ ...s.tracks[0], clips: [take(2, 4, -1, 6), { ...take(8, 2), audio: { sample: 'kick.wav', at: 0, secs: 1 } }] }] }));
     const back = sanitizeSong(raw)!.tracks[0].clips;
     expect(back).toHaveLength(1);
     expect(isAudioClip(back[0])).toBe(true);

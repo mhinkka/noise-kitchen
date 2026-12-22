@@ -76,7 +76,7 @@ its instrument's (`trackName`).
 ## How a change reaches the sound
 
 1. UI code changes the song through the undo history (`ui/useHistory.ts`, with the rules in `core/undoStack.ts`). Every step needs a
-   label saying what it did, in the user's words (`core/undoLabels.ts` builds the common ones); Undo and Redo show it (decision 47). The rack shows one track's
+   label saying what it did, in the user's words (`core/undoLabels.ts` builds the common ones); Undo and Redo show it (decision 47). Holding either button (`ui/useHold.ts`) opens the list of all steps (`ui/undoList.tsx`), which goes to one with `History.jump`. The rack shows one track's
    instrument: `ui/useSong.ts` gives it as `root`, with `setRoot` and `changeRoot` that write into the song.
    The history has:
    - `change(fn)` records one undo step and applies one change.
@@ -149,7 +149,8 @@ volume and pan. `TrackBus.setSends` wires the sends, which the engine does in `s
 
 **Audio clips:** a `Clip` of kind `audio` plays a recording kept as a sample (`AudioTake`, `core/audioClips.ts`); `audioStarting` says what starts in a span, the transport hands it to
 `ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip. `audio/takeRecorder.ts` records the microphone for a track with `mic`, and `ui/tracks/audioTakes.ts` keeps takes
-and dropped files; `clipWave.tsx` draws them from `takePeaks.ts`. Song files embed them (`embedSongSamples`). See decision 42.
+and dropped files; `clipWave.tsx` draws them from `takePeaks.ts`. Song files embed them (`embedSongSamples`), but not the built-in samples, which clips may play too. See decision 42.
+The menu of a clip is made in groups by `ui/tracks/clipMenu.ts`; `sampleMenu.tsx` there chooses a stored sample for a lane (`core/sampleChoice.ts`), and `sampleDialog.tsx` tells about one (`core/soundFile.ts` reads its file, `core/sampleUse.ts` finds its uses).
 
 **Mixer:** `ui/tracks/mixer.tsx` shows the master and the tracks as strips in place of the timeline (`settings.mixer`), switched by the button in the header that is also the meter of the whole output (`ui/mixerButton.tsx`); its controls are those of the heads, shared in `ui/tracks/trackMix.tsx` (decision 45). `ui/fader.tsx` is the fader of a track and of the master, with its dB scale, volume and peak; write a level in dB with `dbText` (`core/levels.ts`).
 Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `AudioHost.wheelMoved`, `NoteRecorder.wheel`, `recordLane` in `core/recording.ts` (decision 44).

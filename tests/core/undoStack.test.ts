@@ -57,6 +57,32 @@ describe('UndoStack', () => {
     expect(u.redoLabel('a')).toBe('One');
   });
 
+  it('lists all steps, and jumps to any of them and back', () => {
+    const u = new UndoStack<string>(), d = deed();
+    u.begin('a', 'One');
+    u.begin('b', 'Two');
+    u.begin('c', 'Nothing'); // it ended where it began, so it is neither listed nor counted
+    u.record(d, 'Deleted “Bass”');
+    u.begin('c', 'Three');
+    expect(u.steps('d')).toEqual({ past: ['Three', 'Deleted “Bass”', 'Two', 'One'], future: [] });
+    expect(u.jump('d', -3)).toBe('b');
+    expect(u.steps('b')).toEqual({ past: ['One'], future: ['Two', 'Deleted “Bass”', 'Three'] });
+    expect(d.log).toEqual(['undo']);
+    expect(u.jump('b', 2)).toBe('c');
+    expect(u.steps('c')).toEqual({ past: ['Deleted “Bass”', 'Two', 'One'], future: ['Three'] });
+    expect(u.jump('c', 99)).toBe('d');
+    expect(u.jump('d', 1)).toBeUndefined();
+  });
+
+  it('stops a jump at a deed that cannot be undone', () => {
+    const u = new UndoStack<string>();
+    u.begin('a', 'One');
+    u.record(deed(false), 'Deleted “Bass”');
+    u.begin('b', 'Two');
+    expect(u.jump('c', -3)).toBe('b');
+    expect(u.steps('b')).toEqual({ past: ['Deleted “Bass”', 'One'], future: ['Two'] });
+  });
+
   it('keeps only the newest steps', () => {
     const u = new UndoStack<number>(2);
     u.begin(1, 'First');

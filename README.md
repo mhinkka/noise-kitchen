@@ -50,7 +50,7 @@ The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, in
 
 Switch on **Mic** on a track, arm it with *R* and press record: what the microphone or line input picks up becomes a recording on the track, placed where you played it. The app takes off the delays of the speakers and the microphone that the browser reports; if takes still land late, *Microphone takes* in Settings puts them earlier. A take can last about four minutes.
 
-**Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop.
+**Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop. A sample the app already has is quicker: right-click the track’s lane where it should start and choose *Add a sample at …*. The list has the recordings of the song, the other samples kept in this browser and the built-in ones, and can load a file too.
 
 **Record several rounds** by looping a part of the song and recording over it until it goes well. The recording lies over the loop, with the number of its round on it, such as *5/5*: click it to choose which round plays, also while the song goes on. For the best parts of several, split the clip and choose a round for each part. If you change the loop or the tempo, or move the playhead, while recording, the rounds cannot be told apart and the clip holds the first one.
 
@@ -172,7 +172,7 @@ The NEW ROW strip starts a **row of your own**: it makes the module after it sta
 
 *Share as a link…* in Instrument properties makes **an address that opens the rack**, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
 
-**Undo and redo** go up to 200 steps, including the deletion of a saved song, instrument or sub-patch. Every step says what it did: point at Undo or Redo to see what it would take back or do again (*Undo: Moved 3 clips*), and after pressing one the app says what it undid or redid. **Modules that are not installed** are never lost. An instrument holding a module this app does not know (one from a newer version, or a module library not installed here) loads with a grey placeholder in its place, named after the module, that keeps its settings and the jacks its cables use, so saving and sharing the instrument loses nothing. It makes no sound. Once the module is known, loading the instrument again brings it back.
+**Undo and redo** go up to 200 steps, including the deletion of a saved song, instrument or sub-patch. Every step says what it did: point at Undo or Redo to see what it would take back or do again (*Undo: Moved 3 clips*), and after pressing one the app says what it undid or redid. **Hold either button** for the list of all steps, the newest at the top and *Now* where you are: click one to go straight to the song as it was after it, back or ahead. **Modules that are not installed** are never lost. An instrument holding a module this app does not know (one from a newer version, or a module library not installed here) loads with a grey placeholder in its place, named after the module, that keeps its settings and the jacks its cables use, so saving and sharing the instrument loses nothing. It makes no sound. Once the module is known, loading the instrument again brings it back.
 
 The **CPU meter** in the toolbar is a rough estimate: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the sound of all tracks uses now, more while more notes sound) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the most the sound can take, with every voice sounding, and the heaviest modules of the instrument on show; Settings can hide it. **Pause**, in the instrument view's toolbar, stops all sound, of every track, and stays paused after a reload until you press Resume, or play or record the song.
 
@@ -457,11 +457,13 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
 | Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar | Hold a finger on the lane, New clip here |
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
+| Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …*; type to find one, Enter takes the first | Hold a finger on the lane, same entry |
+| See the length, format, sample rate, size and use of a recording’s sample | Right-click the recording → *Sample properties…* | Hold the recording, same entry |
 | Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them, crossfade recordings, or move the others later | Tap a clip, then drag it |
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
 | Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
 | Make a clip repeat | Right-click it, choose *Repeat the notes when made longer* (or *the recording*), then drag its right edge out: it plays again to fill the length. Select several clips first to switch them all; *Play … only once* switches it off | Hold the clip, same entry |
-| Copy, cut and paste clips | Ctrl+C, Ctrl+X, Ctrl+V: they go to the playhead on the track shown; or right-click the lane, *Paste clips here* | Clip menu, Copy or Cut; then hold a finger on the lane, *Paste clips here* |
+| Copy, cut and paste clips | Ctrl+C, Ctrl+X, Ctrl+V: they go where the mouse is, if it is over a track's lane, or else to the playhead on the track shown; or right-click the lane, *Paste clips here* | Clip menu, Copy or Cut; then hold a finger on the lane, *Paste clips here* |
 | Copy, cut and paste a whole track | Click its name, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |
 | Delete a track | The bin on the track, or Delete after clicking its name. After the last one, an empty track is left | The bin on the track |
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
@@ -507,6 +509,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |
 | Zoom the rack | Ctrl / ⌘ + mouse wheel, or the − / + buttons | Two-finger pinch |
 | Undo / redo (the button's tooltip says what) | Ctrl+Z / Ctrl+Y | Toolbar buttons |
+| Go straight to any undo step | Hold *Undo* or *Redo*, or right-click it | Hold *Undo* or *Redo* |
 | Open or fold the assistant (only once it is enabled) | Ctrl+I, or the **Assistant** strip at the right edge | The **Assistant** strip at the right edge |
 | Attach a file for the assistant to read | Drop it on the panel, or click **+** | Tap **+** |
 
