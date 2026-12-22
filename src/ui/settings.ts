@@ -89,6 +89,8 @@ export interface Settings {
   assistantOpen: boolean;
   /** The width of the assistant's panel, in pixels. */
   assistantWidth: number;
+  /** The height of the field to ask the assistant in, in pixels. */
+  assistantField: number;
   /** Whether the assistant may search the web (decision 53). Off at first: searches cost extra, and an organization may not allow them. */
   aiWebSearch: boolean;
   /** Whether next steps are suggested after each of the assistant's answers (decision 72). */
@@ -141,6 +143,8 @@ export const VIEWS: { id: View; label: string; tip: string }[] = [
 export const SPLIT = { min: 0.1, max: 0.9 };
 /** How narrow and how wide the assistant's panel can be made, in pixels; a small window limits it further. */
 export const ASSISTANT_WIDTH = { min: 280, max: 900 };
+/** How low and how high the field to ask in can be made, in pixels: at least as the two buttons beside it; half of the window limits it further. */
+export const ASSISTANT_FIELD = { min: 70, max: 2000 };
 
 /** A number read back, kept within a range; the fallback if it is no number. */
 const within = (x: unknown, { min, max }: { min: number; max: number }, fallback: number) => {
@@ -154,7 +158,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -167,6 +171,7 @@ function load(): Settings {
     if (s.singleView !== 'tracks') s.singleView = 'instrument';
     s.splitAt = within(s.splitAt, SPLIT, d.splitAt);
     s.assistantWidth = within(s.assistantWidth, ASSISTANT_WIDTH, d.assistantWidth);
+    s.assistantField = within(s.assistantField, ASSISTANT_FIELD, d.assistantField);
     if (!ZOOMS.some(z => z === s.timelineZoom)) s.timelineZoom = d.timelineZoom;
     if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];

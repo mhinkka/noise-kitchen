@@ -1266,3 +1266,19 @@ Samples are added first, which is what may fail for want of room; none is delete
 - Items without room stay in the page, out of sight, so that their width is known when room comes back. A control must therefore not listen for keys of the whole page.
 - The CPU meter measures once more while it is in an open ⋯ menu.
 - An id in `TOOLBARS` is what pins are kept by, so it must not change.
+
+## 81. A question can be changed and asked again, in place of all after it
+
+*Context.* A question with a slip in it, or one that led the wrong way, could only be followed by another, with the wrong turn still in what the assistant reads.
+
+*Decision.*
+- **The conversation is cut before the question** (`core/ai/editQuestion.ts`) and it is asked anew (`AssistantLoop.resend`), with its files. The messages before it stay as they were sent, so the prompt cache still holds for them. There are no branches to go back to: they would have to fit in `localStorage` too.
+- **The song stays as it is.** The user may have changed it since, so taking back the old answer's changes could take theirs too. Undo does it, and the field says so.
+- **Entries and messages are matched from their ends**, as the oldest messages are left out after a summary. A question whose message is gone cannot be changed, nor can the passes over a MIDI file, whose words the app wrote.
+- **While an answer comes**, only the question it answers can be changed; sending it stops the answer first.
+- **Stop takes the place of Send** while an answer runs and nothing is typed, 0.7 seconds after sending, so that a double click on Send does not stop what it sent.
+
+*Consequences.*
+- The message of a question must go on starting with `STATE_START`, and no other message may.
+- What the replaced answers cost stays in the total. The size of the conversation shows again after the new answer.
+- Guidance that an answer has read is part of that answer, and cannot be changed by itself.

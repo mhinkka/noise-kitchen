@@ -434,3 +434,57 @@ describe('a request to Claude', () => {
     expect(r.betas).toEqual(['compact-2026-01-12']);
   });
 });
+
+describe('asking a question again in other words', () => {
+  const words = (s: ConversationStore) => s.get().shown.map(e => e.parts.map(p => p.text).join());
+  const questions = (s: ConversationStore) => s.get().shown.filter(e => e.role === 'user');
+
+  it('takes the place of the question and all after it, and keeps what came before and the cost', async () => {
+    const { stream, asked } = scripted(['A1', 'A2', 'A3', 'B2'].map(t => () => message([text(t)])));
+    const { loop, store } = loopWith(stream);
+    for (const q of ['One', 'Two', 'Three']) await loop.ask(q);
+    const cost = store.get().cost;
+    await loop.resend(questions(store)[1], '  Two, but louder ');
+    expect(words(store)).toEqual(['One', 'A1', 'Two, but louder', 'B2']);
+    expect(asked[3].messages).toHaveLength(3);
+    expect(asked[3].messages.slice(0, 2)).toEqual(asked[1].messages.slice(0, 2));
+    expect(store.get().cost).toBeGreaterThan(cost);
+    expect(JSON.parse(kept.get(CHAT_KEY)!).shown).toHaveLength(4);
+  });
+
+  it('counts questions, not the results of tools', async () => {
+    const { stream, asked } = scripted([() => message([use('t1', 'read_song', {})], 'tool_use'), () => message([text('A1')]), () => message([text('A2')]), () => message([text('B2')])]);
+    const { loop, store } = loopWith(stream);
+    await loop.ask('One');
+    await loop.ask('Two');
+    await loop.resend(questions(store)[1], 'Zwei');
+    expect(asked[3].messages).toHaveLength(5);
+    expect(words(store).slice(-2)).toEqual(['Zwei', 'B2']);
+  });
+
+  it('stops the answer that runs first', async () => {
+    const { stream } = scripted([
+      (_, signal) => new Promise((_res, rej) => signal.addEventListener('abort', () => rej(new AskFailure({ offline: true }, 'stopped')))),
+      () => message([text('B1')]),
+    ]);
+    const { loop, store } = loopWith(stream), first = loop.ask('One');
+    await vi.waitFor(() => expect(loop.live).not.toBeNull());
+    await loop.resend(questions(store)[0], 'Uno');
+    await first;
+    expect(words(store)).toEqual(['Uno', 'B1']);
+    expect(loop.running).toBe(false);
+  });
+
+  it('leaves alone what the app asked, what is no longer kept, and empty words', async () => {
+    const { stream } = scripted(['A1', 'A2'].map(t => () => message([text(t)])));
+    const { loop, store } = loopWith(stream);
+    await loop.run([{ shown: 'First pass (1 of 1).', sent: () => 'Do this and that' }]);
+    await loop.ask('Two');
+    const before = words(store), [pass, two] = questions(store);
+    await loop.resend(pass, 'Other');
+    await loop.resend(two, '  ');
+    store.set({ ...store.get(), api: [] });
+    await loop.resend(two, 'Other');
+    expect(words(store)).toEqual(before);
+  });
+});

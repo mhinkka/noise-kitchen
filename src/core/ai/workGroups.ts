@@ -40,6 +40,10 @@ export function groupsOf(parts: readonly ShownPart[]): AnswerItem[] {
   return out;
 }
 
+/** What an answer says, as Markdown to copy: its text in sight, without the work that is folded, notes from the app or what the user sent. */
+export const answerText = (parts: readonly ShownPart[]): string =>
+  groupsOf(parts).flatMap(it => (it.kind === 'part' && it.part.kind === 'text' ? [it.part.text.trim()] : [])).filter(Boolean).join('\n\n');
+
 /** A group's parts, with each run of changes gathered into one list. */
 export function runsOf(parts: readonly ShownPart[]): (PlainPart | { kind: 'changes'; list: Change[] })[] {
   const out: (PlainPart | { kind: 'changes'; list: Change[] })[] = [];

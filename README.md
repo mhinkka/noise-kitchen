@@ -282,7 +282,7 @@ The **Scene morph** (Getting started) and **Scene melody** (Sequences & arpeggio
 
 The assistant shows only once you give a Claude API key of your own in Settings → Assistant, or, where Noise Kitchen runs as an artifact on claude.ai, on your own Claude plan with no key: claude.ai asks you once to allow it, its use counts toward your plan's usage limits, and the panel's header says *On your plan* in place of a cost; there it cannot search the web.
 
-It is a panel at the right edge of the app, which folds into a strip as *Add track* and *Add module* do at the left (click the strip, or press Ctrl+I) and whose left edge you can drag to make it wider (its width, and whether it is open, are remembered). There you can ask how to do something, what a module does, or why your patch sounds as it does, or ask for a change.
+It is a panel at the right edge of the app, which folds into a strip as *Add track* and *Add module* do at the left (click the strip, or press Ctrl+I) and whose left edge you can drag to make it wider (its width, and whether it is open, are remembered). Drag the divider over the message field to make that higher, up to half of the window. There you can ask how to do something, what a module does, or why your patch sounds as it does, or ask for a change.
 
 The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide.
 
@@ -292,7 +292,11 @@ Everything it changes in one answer is **one undo step**, labelled with what it 
 
 It cannot hear, but it can **measure**: ask "is the bass too quiet?" or "why does it crackle?", and it plays a few bars silently and reads how loud each track and the whole are, and how much of your computer the sound takes.
 
-While it changes the song, the page is veiled so that your own edits don't mix into its step; **Stop** ends the answer and gives the song back. You can **send more while it works** ("leave the drums as they are"): your message shows as *Waiting…*, the assistant reads it at its next step and goes on with it in mind, or answers it next if it was just finishing, still within the one undo step. *Take back* puts a waiting message back in the field, and so does Stop.
+While it changes the song, the page is veiled so that your own edits don't mix into its step; **Stop** ends the answer and gives the song back. You can **send more while it works** ("leave the drums as they are"): your message shows as *Waiting…*, the assistant reads it at its next step and goes on with it in mind, or answers it next if it was just finishing, still within the one undo step. *Take back* puts a waiting message back in the field, and so does Stop. While an answer runs and the field is empty, Stop is in the place of Send.
+
+**Copy** under an answer puts its text on the clipboard as Markdown, without the folded work.
+
+You can **edit a message you have sent**: point at it and click the pencil beside it (on a touch screen it always shows), change the words and send it again. The new answer takes the place of everything after that message. What the assistant had already changed in your song stays, until you undo it. If the answer is still coming, it is stopped first. Messages from before the older conversation was summarised may no longer have a pencil.
 
 You can **attach files** for it to read: texts, songs, instruments, MIDI files and pictures (a photo of sheet music, a screenshot of another synth), up to five a question, and with a Claude API key also PDF files up to 5 MB, with the **+** button, or by dropping them on the panel or pasting them ("use the bass line of this file", "set these lyrics to a tune").
 

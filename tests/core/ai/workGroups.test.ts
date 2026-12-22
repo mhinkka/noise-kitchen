@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ShownPart } from '../../../src/core/ai/conversation';
-import { groupsOf, LONG_REMARK, runsOf, tookText, withTrackNames, workLine } from '../../../src/core/ai/workGroups';
+import { answerText, groupsOf, LONG_REMARK, runsOf, tookText, withTrackNames, workLine } from '../../../src/core/ai/workGroups';
 
 const text = (t: string): ShownPart => ({ kind: 'text', text: t }), tool = (t: string): ShownPart => ({ kind: 'tool', text: t });
 const change = (t: string, on?: string): ShownPart => ({ kind: 'change', text: t, on });
@@ -29,6 +29,17 @@ describe('an answer in groups', () => {
 
   it('gathers changes in a row into one list', () => {
     expect(runsOf([change('a'), change('b'), text('t'), change('c')]).map(r => (r.kind === 'changes' ? r.list.length : r.kind))).toEqual([2, 'text', 1]);
+  });
+});
+
+describe('the text of an answer to copy', () => {
+  it('has what is in sight, as Markdown, without work, notes and guidance', () => {
+    const long = `# Long\n${'x'.repeat(LONG_REMARK)}`;
+    expect(answerText([
+      { kind: 'text', text: 'Let me look.' }, { kind: 'tool', text: 'Read the song' }, { kind: 'text', text: long }, { kind: 'guidance', text: 'Softer' },
+      { kind: 'tool', text: 'Read the song' }, { kind: 'text', text: '**Done.**\n' }, { kind: 'note', text: 'Stopped.' }, { kind: 'text', text: '- one' },
+    ])).toBe(`${long}\n\n**Done.**\n\n- one`);
+    expect(answerText([{ kind: 'note', text: 'Stopped.' }])).toBe('');
   });
 });
 

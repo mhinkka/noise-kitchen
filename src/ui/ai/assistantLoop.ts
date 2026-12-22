@@ -10,6 +10,7 @@ import { fileBlocks, filesReferred, withBytes, withoutFiles } from '../../core/a
 import { requestCost } from '../../core/ai/cost';
 import { fileParts, type Conversation, type ShownEntry, type ShownPart } from '../../core/ai/conversation';
 import { COMPACT_AT, contextOf } from '../../core/ai/context';
+import { ADDED, beforeQuestion, questionFiles, STATE_START } from '../../core/ai/editQuestion';
 import type { Change } from '../../core/ai/operations';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
 import { splitNext } from '../../core/ai/nextSteps';
@@ -154,6 +155,8 @@ function toolText(name: string, input: unknown): string {
 export class AssistantLoop {
   #live: LiveAnswer = null;
   #abort: AbortController | null = null;
+  /** Resolves when the answers running have ended. */
+  #ended: Promise<void> = Promise.resolve();
   #decide: ((yes: boolean) => void) | null = null;
   readonly #listeners = new Set<() => void>();
   /** What the user sent while an answer runs and Claude has not read. */
@@ -195,11 +198,33 @@ export class AssistantLoop {
   }
 
   /**
+   * Asks a question of the conversation again in other words, with the files it had: it takes the place of itself and of all after it. An
+   * answer that runs is stopped first. Does nothing for one that cannot be asked again (beforeQuestion). See decision 81.
+   */
+  async resend(entry: ShownEntry, text: string): Promise<void> {
+    const words = text.trim(), { store, files: kept } = this.parts;
+    if (!words || !beforeQuestion(store.get(), entry)) return;
+    if (this.running) { this.stop(); await this.#ended; }
+    await kept?.ready();
+    const before = beforeQuestion(store.get(), entry), names = questionFiles(entry);
+    if (!before || this.running) return;
+    const files = names.flatMap(n => kept?.get(n) ?? []);
+    store.set(before);
+    await this.run([{
+      shown: words, sent: () => words, files,
+      ...(files.length < names.length ? { closing: 'A file that was attached to this message is not in this browser any more, so it was asked without it.' } : {}),
+    }]);
+  }
+
+  /**
    * Asks several questions one after another, of which all changes are one undo step. A question that fails, or Stop, ends them. Does
    * nothing while another answer runs. Guidance that no answer took is asked last, within the same undo step.
    */
-  async run(steps: readonly ErrandStep[]): Promise<void> {
-    if (this.running) return;
+  run(steps: readonly ErrandStep[]): Promise<void> {
+    return this.running ? Promise.resolve() : (this.#ended = this.#run(steps));
+  }
+
+  async #run(steps: readonly ErrandStep[]): Promise<void> {
     const abort = new AbortController();
     this.#abort = abort;
     try {
@@ -219,7 +244,7 @@ export class AssistantLoop {
   async #step(step: ErrandStep, abort: AbortController): Promise<boolean> {
     const { store } = this.parts, appState = this.parts.describeUi();
     // Guidance that came after the last tool of the question before goes along with this one
-    const said = this.guidance.take(), text = said ? `${step.sent()}\n\nThe user adds, meanwhile:\n${said.text}` : step.sent();
+    const said = this.guidance.take(), text = said ? `${step.sent()}${ADDED}${said.text}` : step.sent();
     const own = step.files ?? [], all = [...own, ...said?.files ?? []], files = attachmentsText(all);
     this.#keep(all);
     const plan = this.parts.plan?.() ?? null;
@@ -227,7 +252,7 @@ export class AssistantLoop {
     const referred = plan ? [] : filesReferred(store.get().api), lost = referred.length > 0 && await this.#anyGone(referred), before = lost ? { ...store.get(), api: [], context: 0 } : store.get();
     const api: BetaMessageParam[] = [...before.api, {
       role: 'user',
-      content: [{ type: 'text', text: `<app_state>\n${appState}\n</app_state>` }, ...fileBlocks(all), { type: 'text', text }],
+      content: [{ type: 'text', text: `${STATE_START}\n${appState}\n</app_state>` }, ...fileBlocks(all), { type: 'text', text }],
     }];
     const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }, ...fileParts(own), ...(said ? [{ kind: 'guidance' as const, text: said.text }, ...fileParts(said.files)] : [])] };
     store.set({ ...before, api, shown: [...before.shown, asked] });

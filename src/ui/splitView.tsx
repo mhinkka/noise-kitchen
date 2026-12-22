@@ -43,6 +43,8 @@ export function SplitView({ view, at, tracks, instrument }: { view: View; at: nu
   const box = useRef<HTMLDivElement>(null);
   const { now, bar } = useDivider({
     axis: 'y', value: at, ...SPLIT, step: KEY_STEP, place: (from, px) => dividerAt(from, px, box.current?.clientHeight ?? 0), onSet: splitAt => setSettings({ splitAt }),
+    label: 'Divider between the tracks and the instrument', told: 100,
+    tip: 'Drag to share the space between the tracks and the instrument, or use the arrow keys. Double-click to go back to one view.',
   });
   const single = () => showView(getSettings().singleView);
 
@@ -53,9 +55,7 @@ export function SplitView({ view, at, tracks, instrument }: { view: View; at: nu
       <div className={'split-pane' + (view === 'instrument' ? ' split-hid' : '')}>{tracks}</div>
       {view === 'split' ? (
         <div {...bar}
-          aria-label="Divider between the tracks and the instrument" aria-valuemin={SPLIT.min * 100} aria-valuemax={SPLIT.max * 100} aria-valuenow={Math.round(now * 100)}
-          onKeyDown={e => { if (e.key === 'Enter') { single(); e.preventDefault(); } else bar.onKeyDown(e); }} onDoubleClick={single}
-          data-tip="Drag to share the space between the tracks and the instrument, or use the arrow keys. Double-click to go back to one view." data-tip-title="Divider" />
+          onKeyDown={e => { if (e.key === 'Enter') { single(); e.preventDefault(); } else bar.onKeyDown(e); }} onDoubleClick={single} />
       ) : <div />}
       <div className={'split-pane' + (view === 'tracks' ? ' split-hid' : '')}>{instrument}</div>
     </div>
