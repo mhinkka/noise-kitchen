@@ -67,6 +67,7 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   rollLane: { kind: 'choice', values: [...LANE_KINDS, 'off'], about: 'the lane shown under the piano roll' },
   rollOthers: { kind: 'bool', about: 'show other clips’ notes faintly in the piano roll' },
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
+  sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },
   rollScale: { kind: 'bool', about: 'keep new and moved notes in the song’s key in the piano roll (the Scale button)' },
   controllerBar: { kind: 'bool', about: 'the bar of a connected MIDI controller’s knobs' },
 };

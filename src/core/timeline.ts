@@ -4,7 +4,7 @@ import { shiftFollow } from './chordFollow';
 import { LANE_KINDS, LANES, shiftLane, withLane } from './lanes';
 import { clamp } from './params';
 import { uid } from './patch';
-import { MIN_LENGTH, songEnd, type Clip, type Song } from './song';
+import { MIN_LENGTH, sectionsEnd, songEnd, type Clip, type Song } from './song';
 
 /** The zoom levels, in pixels per beat. Whole numbers, so grid lines stay sharp. */
 export const ZOOMS = [2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128] as const;
@@ -43,7 +43,7 @@ const ROOM_AFTER = 8, MIN_BARS = 32;
 
 /** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. */
 export function timelineBeats(s: Song, fill = 0): number {
-  const bars = Math.ceil(Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0) / s.beatsPerBar) + ROOM_AFTER;
+  const bars = Math.ceil(Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s)) / s.beatsPerBar) + ROOM_AFTER;
   return Math.max(Math.max(bars, MIN_BARS) * s.beatsPerBar, Math.ceil(fill));
 }
 

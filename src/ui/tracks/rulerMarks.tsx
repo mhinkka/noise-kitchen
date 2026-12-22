@@ -1,4 +1,4 @@
-// Marks on a strip of the ruler, each at a beat of the song: tempo changes and chords. A mark can be dragged along the song, and a
+// Strips of the ruler, where a press on a beat opens something, and marks on them, each at a beat of the song: tempo changes and chords. A mark can be dragged along the song, and a
 // click, a right-click, a finger held on it or Enter opens it.
 import type { Song } from '../../core/song';
 import { snapTo } from '../../core/timeline';
@@ -11,6 +11,30 @@ export interface RulerMark { beat: number; text: string; name: string; tip: stri
 
 /** What all strips need to place their marks and drag them. */
 export interface StripView { zoom: number; grid: number; view: TimelineView; draft: Draft }
+
+/** A strip that can be pressed anywhere: a click, a right-click or a finger held on it opens what is at that beat, and Enter what is at the playhead. */
+export function Strip({ className, label, title, view, position, onOpen, children }: {
+  className: string; label: string; title: string; view: TimelineView; position(): number; onOpen(x: number, y: number, beat: number): void; children: React.ReactNode;
+}) {
+  const open = (x: number, y: number, clientX: number) => onOpen(x, y, Math.max(0, view.beatAt(clientX)));
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const from = e.clientX;
+    pressDrag(e, { move: () => {}, click: p => open(p.clientX, p.clientY, from), hold: (x, y) => open(x, y, from) });
+  };
+  return (
+    <div className={className} role="group" aria-label={label} tabIndex={0} title={title} onPointerDown={down}
+      onContextMenu={e => { e.preventDefault(); open(e.clientX, e.clientY, e.clientX); }}
+      onKeyDown={e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const b = e.currentTarget.getBoundingClientRect();
+        onOpen(b.left + 20, b.bottom, position());
+      }}>
+      {children}
+    </div>
+  );
+}
 
 /** The narrowest a mark may be and still show its text, in pixels. */
 const ROOM = 26;

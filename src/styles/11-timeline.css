@@ -12,7 +12,7 @@
 .tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
-.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--chords,0px));flex:none;background:#1b1c1f;border-bottom:1px solid #000}
+.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:#1b1c1f;border-bottom:1px solid #000}
 .tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:#1b1c1f;border-right:1px solid #000}
 .narrow .tl-corner{display:none}
 .tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -27,12 +27,25 @@
 /* The strips that only some songs have add to the height of the ruler */
 .with-tempos{--tempos:18px}
 .with-chords{--chords:24px}
+.with-sections{--sections:24px}
+/* The sections (sectionRow.tsx). A name stays in sight while its section is, so what cuts it must not be a scroller of its own: clip, not hidden */
+.tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid #000;cursor:pointer;background:repeating-linear-gradient(90deg,#3a3b41 0 1px,#0000 1px var(--bar)),#17181a}
+.tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
+.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid #000;border-radius:4px;overflow:clip;text-align:left;background:var(--sec);color:#fff;font:600 14px/1 var(--cond);cursor:pointer}
+.tl-section span{position:sticky;left:var(--head);display:inline-block;padding:0 8px;white-space:nowrap}
+.narrow :is(.tl-section span,.tl-sections p){left:0}
+.tl-section:hover{filter:brightness(1.15)}
+.tl-sectionend{position:absolute;top:0;bottom:0;width:10px;margin-left:-6px;padding:0;border:0;background:none;cursor:ew-resize}
+.tl-sectionend:is(:hover,:focus-visible){background:linear-gradient(90deg,#0000 4px,#fff 4px 7px,#0000 7px);outline:none}
+.modmenu .tl-chordpick.tl-sectionpick{grid-template-columns:repeat(3,1fr)}
+.modmenu .tl-chordpick.tl-sectionpick button{min-width:max-content;padding:4px 9px;border-left:4px solid var(--sec);white-space:nowrap}
+.tl-sectionname input{flex:1;min-width:0;width:130px}
 .tl-tempos{position:relative;height:var(--tempos);flex:none;background:#17181a;border-bottom:1px solid #000}
 .tl-tempo{position:absolute;top:0;bottom:0;padding:0 0 0 4px;border:0;border-left:2px solid #57c7ff;border-radius:0;background:none;color:#b9e6ff;font:600 12px/17px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
 .tl-tempo:hover,.tl-tempo:focus-visible{background:#57c7ff33}
 .tl-tempo[data-first]{cursor:pointer}
 .tl-chords{position:relative;box-sizing:border-box;height:var(--chords);flex:none;overflow:hidden;border-bottom:1px solid #000;cursor:pointer;background:repeating-linear-gradient(90deg,#3a3b41 0 1px,#0000 1px var(--bar)),#17181a}
-.tl-chords:focus-visible{outline:2px solid #3d8bfd;outline-offset:-2px}
+.tl-chords:focus-visible,.tl-sections:focus-visible,.tl-section:focus-visible{outline:2px solid #3d8bfd;outline-offset:-2px}
 .tl-chords i{position:absolute;top:2px;bottom:2px;border-radius:3px;background:#3c3222;pointer-events:none}
 .tl-chord{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:4px;padding:0 6px 0 5px;border:0;border-left:3px solid #f2b134;border-radius:0;background:none;color:#ffe0a3;font:600 14px/22px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
 .tl-chord:hover,.tl-chord:focus-visible{background:#f2b13433;outline:none}
@@ -54,7 +67,7 @@
 .tl-numberfield{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;color:#c9cbd1;font-size:13px}
 .tl-numberfield input{width:76px}
 .tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid #0000;border-top-color:#7dff7a;border-bottom-width:0;pointer-events:none}
-.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--chords,0px));bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
 
 .trk-list{list-style:none;margin:0;padding:0}
 .trk-row{border-bottom:1px solid #000}
@@ -157,6 +170,8 @@
   .trk-pane{--ruler:56px}
   .tl-loops{height:24px}
   .with-chords{--chords:32px}
+  .with-sections{--sections:34px}
+  .tl-sectionend{width:26px;margin-left:-13px}
   .tl-chord{line-height:30px}
   .tl-edge{width:min(16px,30%)}
   /* A wide clear rim, for a finger to take hold of */

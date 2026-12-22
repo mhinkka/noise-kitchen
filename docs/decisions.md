@@ -983,3 +983,18 @@ seam, and a song put together as it was keeps the very same clips. The timeline 
 - The loop goes along, and grows or shrinks with bars put in or taken out inside it. It is taken away when what it held is torn apart.
 - The tests compare every stretch of every example song with the same beats of the old one: notes with their lengths, chords, tempo and lines.
 - Swing goes by a beat's place in the song (decision 34), so with bars that are no whole number of beats, as 7/8, a move can swing other notes. Sequencers may stand at another step, and random ones do not repeat.
+
+## 64. Sections are names laid end to end
+
+*Context.* A song needs named parts, such as Verse and Chorus, which can later be moved whole (docs/sections-plan.md). Marks that each hold a beat could leave holes, or cross each other when something moves.
+
+*Decision.* `Song.sections` is a list of names and lengths, and each section starts where the one before it ends. So they cannot overlap, and the order of the list is the order of the song. What comes after the last has no section.
+The colour is worked out from the name without its number, so there is nothing to choose or to store.
+
+*Consequences.*
+- The start of a song cannot go unnamed while a later part has a name. Naming bar 5 first makes the bars before it an *Intro*.
+- A new section goes on to the end of the one it cuts in two, or to the end of the song. One started after the last makes that one go on to it.
+- Taking a name away gives its bars to the section before, or, for the first, to the one after. The music never changes.
+- Edges are on bar lines whatever Snap says. After a change of the length of a bar they may be off them, until they are dragged.
+- `insertTime` and `deleteTime` (`core/sections.ts`) wrap `insertBeats` and `deleteBeats`, so that sections go along. Bars put in where two sections meet belong to the first of the two.
+- The row stays out of sight until the song has sections or the user asks for it, as that of the chords.

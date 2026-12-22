@@ -65,6 +65,7 @@ export const compactSong = (s: Song) => ({
   ...s,
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
   ...(s.chords ? { chords: shortChords(s.chords) } : {}),
+  ...(s.sections ? { sections: s.sections.map(x => ({ ...x, length: short(x.length) })) } : {}),
   tracks: withRenamedSends(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),
     clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) })),

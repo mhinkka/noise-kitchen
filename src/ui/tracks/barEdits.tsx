@@ -1,5 +1,6 @@
-// Putting empty bars into the song and taking bars out of it, for all tracks together, from the timeline's menu. The rules are in core/rearrange.ts.
-import { deleteBeats, insertBeats, loopBars, overLimit } from '../../core/rearrange';
+// Putting empty bars into the song and taking bars out of it, for all tracks together, from the timeline's menu. The rules are in core/rearrange.ts and core/sections.ts.
+import { loopBars, overLimit } from '../../core/rearrange';
+import { deleteTime, insertTime } from '../../core/sections';
 import type { Song } from '../../core/song';
 import { snapDown } from '../../core/timeline';
 import type { ModMenuItem } from '../moduleMenu';
@@ -9,9 +10,9 @@ import type { SongEdits } from './songEdits';
 /** The most bars put in at once. */
 const MOST_BARS = 999;
 /** The number of the bar that starts at a beat, as the ruler shows it. */
-const barNumber = (s: Song, beat: number) => Math.round(beat / s.beatsPerBar) + 1;
+export const barNumber = (s: Song, beat: number) => Math.round(beat / s.beatsPerBar) + 1;
 /** Bars from one beat up to another, in words: "bar 5", "bars 5–8". */
-function barsText(s: Song, from: number, to: number): string {
+export function barsText(s: Song, from: number, to: number): string {
   const a = barNumber(s, from), b = barNumber(s, to) - 1;
   return a === b ? `bar ${a}` : `bars ${a}–${b}`;
 }
@@ -28,7 +29,7 @@ export function barItems(s: Song, beat: number): ModMenuItem[] {
 /** Takes the bars of the loop out of the song. */
 export function deleteLoopBars(s: Song, edits: SongEdits) {
   const looped = loopBars(s);
-  if (looped) edits.change(x => deleteBeats(x, looped.from, looped.to), `Deleted ${barsText(s, looped.from, looped.to)}`);
+  if (looped) edits.change(x => deleteTime(x, looped.from, looped.to), `Deleted ${barsText(s, looped.from, looped.to)}`);
 }
 
 /** Asks how many empty bars to put in before the bar a beat is in. flash: says why it cannot be done. */
@@ -37,7 +38,7 @@ export function InsertBarsMenu({ x, y, beat, song, edits, flash, onClose }: {
 }) {
   const at = snapDown(beat, song.beatsPerBar), number = barNumber(song, at);
   const insert = (n: number) => {
-    const bars = Math.round(n), change = (s: Song) => insertBeats(s, at, bars * s.beatsPerBar), problem = overLimit(change(song));
+    const bars = Math.round(n), change = (s: Song) => insertTime(s, at, bars * s.beatsPerBar), problem = overLimit(change(song));
     if (problem) flash(problem);
     else edits.change(change, `Inserted ${bars === 1 ? 'an empty bar' : `${bars} empty bars`} before bar ${number}`);
   };

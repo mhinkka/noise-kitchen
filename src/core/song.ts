@@ -77,6 +77,9 @@ export interface SongLoop { start: number; end: number; off?: boolean }
 /** Another tempo from a beat on, until the next change. */
 export interface TempoChange { beat: number; bpm: number }
 
+/** A named part of the song, such as Verse. length: in beats. Each starts where the one before it ends, the first at the start of the song. */
+export interface SongSection { name: string; length: number }
+
 /** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
   tracks: Track[];
@@ -92,6 +95,8 @@ export interface Song {
   key?: SongKey;
   /** Its chords, in order, each from a beat of its own until the next; missing means none. core/chordTrack.ts places them. */
   chords?: ChordChange[];
+  /** Its named parts, in order from its first beat; missing means none. core/sections.ts makes them. */
+  sections?: SongSection[];
   loop?: SongLoop;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
@@ -110,6 +115,8 @@ export const MIN_BPM = 30, MAX_BPM = 300;
 export const MAX_BEATS_PER_BAR = 16, BAR_PARTS = 4;
 /** The most tempo changes a song keeps. */
 export const MAX_TEMPOS = 5000;
+/** The most sections a song keeps, and the longest name of one. */
+export const MAX_SECTIONS = 200, MAX_SECTION_NAME = 40;
 /** The loudest a track's volume, and the master volume, goes, as a gain. */
 export const MAX_TRACK_VOL = 2, MAX_MASTER_VOL = 2;
 
@@ -313,6 +320,9 @@ const tidyLength = (beats: number) => clamp(beats, MIN_LENGTH, MAX_BEAT);
 /** The beat where the last clip ends; 0 without clips. */
 export const songEnd = (s: Song) => s.tracks.reduce((end, t) => t.clips.reduce((e, c) => Math.max(e, c.start + c.length), end), 0);
 
+/** The beat where its last section ends; 0 without any. */
+export const sectionsEnd = (s: Pick<Song, 'sections'>) => (s.sections ?? []).reduce((end, x) => end + x.length, 0);
+
 /** How many bars the song has, to the end of the one its last clip ends in; 0 without clips. */
 export const barCount = (s: Song) => Math.max(0, Math.ceil(songEnd(s) / s.beatsPerBar - 1e-9));
 
@@ -462,6 +472,17 @@ function sanitizeTempos(x: unknown, bpm: number): TempoChange[] {
   return all.filter((t, i) => t.bpm !== (all[i - 1]?.bpm ?? bpm)).slice(0, MAX_TEMPOS);
 }
 
+/** Sections with a name and a length, as far as a song can reach. */
+function sanitizeSections(x: unknown): SongSection[] {
+  let end = 0;
+  return raws(x).flatMap((r): SongSection[] => {
+    const name = tidyText(r.name, MAX_SECTION_NAME)?.trim();
+    if (!isNumber(r.length) || r.length < MIN_LENGTH || end + r.length > MAX_BEAT) return [];
+    end += r.length;
+    return [{ name: name || 'Section', length: r.length }];
+  }).slice(0, MAX_SECTIONS);
+}
+
 /** The field of a song or track for its lines: none without any. */
 const withAuto = (lines: Record<string, Line> | undefined) => (lines ? { auto: lines } : {});
 
@@ -513,6 +534,8 @@ export function sanitizeSong(x: unknown): Song | null {
   if (key) out.key = key;
   const chords = sanitizeChords(x.chords);
   if (chords.length) out.chords = chords;
+  const sections = sanitizeSections(x.sections);
+  if (sections.length) out.sections = sections;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

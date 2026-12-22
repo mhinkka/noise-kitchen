@@ -35,7 +35,9 @@ import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
+import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
+import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
@@ -72,8 +74,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, chordRow } = useSettings();
-  const grid = gridOf(snap, song.beatsPerBar), withChords = chordRow === 'on' || (chordRow === 'auto' && !!song.chords);
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, chordRow, sectionRow } = useSettings();
+  const grid = gridOf(snap, song.beatsPerBar), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
   const speed = useMemo(() => ({ bpm: shown.bpm, tempos: shown.tempos }), [shown.bpm, shown.tempos]);
@@ -232,8 +234,12 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
         </label>
         <SwingSelect song={song} edits={edits} />
         <KeyButton song={song} edits={edits} />
-        {!mixer && <button className={'tl-metro' + (withChords ? ' on' : '')} aria-pressed={withChords} onClick={() => setSettings({ chordRow: withChords ? 'off' : 'on' })}
-          title={withChords ? 'Chords: the row over the tracks holds the chords of the song. Click a bar there to put one; click here to hide the row.' : `Chords: show a row for the chords of the song over the tracks${song.chords ? '. This song has some' : ''}`}><i className="swled" />Chords</button>}
+        {!mixer && <>
+          <RowToggle row="sectionRow" name="Sections" shown={withSections} about={{
+            shown: 'the row over the tracks holds the parts of the song. Click a bar there to start one.', hidden: `show a row for the parts of the song, such as verse and chorus${song.sections ? '. This song has some' : ''}` }} />
+          <RowToggle row="chordRow" name="Chords" shown={withChords} about={{
+            shown: 'the row over the tracks holds the chords of the song. Click a bar there to put one.', hidden: `show a row for the chords of the song over the tracks${song.chords ? '. This song has some' : ''}` }} />
+        </>}
         <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
           <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -254,10 +260,11 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
-        <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '') + (withChords ? ' with-chords' : '')} ref={body} style={{
+        <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : '')} ref={body} style={{
           width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
         } as React.CSSProperties}>
           <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+            sections={withSections && <SectionRow song={song} engine={engine} edits={edits} view={view} draft={draft} zoom={zoom} />}
             chords={withChords && <ChordRow song={song} engine={engine} shownId={shownId} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} write={chordWriter(shownId)} />}
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">

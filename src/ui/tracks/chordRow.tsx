@@ -11,8 +11,7 @@ import { likelySongKeys } from '../../core/songKey';
 import { barBeat } from '../../core/songTime';
 import { ModuleMenu } from '../moduleMenu';
 import { NoteSelect } from '../noteSelect';
-import { pressDrag } from './pressDrag';
-import { RulerMarks, type StripView } from './rulerMarks';
+import { RulerMarks, Strip, type StripView } from './rulerMarks';
 import type { SongEdits } from './songEdits';
 
 /** A place on the screen, and the beat it is about. */
@@ -37,32 +36,19 @@ export function ChordRow({ song, engine, shownId, edits, write, ...strip }: Stri
     if (track) player.play(track.id, chordPitches(c), CHORD_VEL);
   };
   const remove = (beat: number) => edits.change(s => removeChord(s, beat), 'Removed a chord');
-  const openAt = (x: number, y: number, beat: number) => setOpen({ x, y, beat: chordPlace(song, Math.max(0, beat)) });
-  /** A press on the row itself, beside the names. */
-  const down = (e: React.PointerEvent) => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    const beat = view.beatAt(e.clientX);
-    pressDrag(e, { move: () => {}, click: p => openAt(p.clientX, p.clientY, beat), hold: (x, y) => openAt(x, y, beat) });
-  };
+  const openAt = (x: number, y: number, beat: number) => setOpen({ x, y, beat: chordPlace(song, beat) });
   const spans = chordSpans(shown);
   // The menus stand beside the row, not in it, as React hands their presses on to what holds them
   return <>
-    <div className="tl-chords" role="group" aria-label="Chords" tabIndex={0} onPointerDown={down}
-      title="Click a bar to put a chord there. Drag a chord by its name to move it."
-      onContextMenu={e => { e.preventDefault(); openAt(e.clientX, e.clientY, view.beatAt(e.clientX)); }}
-      onKeyDown={e => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const b = e.currentTarget.getBoundingClientRect();
-        openAt(b.left + 20, b.bottom, engine.transport.position());
-      }}>
+    <Strip className="tl-chords" label="Chords" view={view} position={() => engine.transport.position()} onOpen={openAt}
+      title="Click a bar to put a chord there. Drag a chord by its name to move it.">
       {spans.map(c => c.kind !== 'none' && <i key={c.beat} style={{ left: c.beat * zoom, width: (c.end - c.beat) * zoom }} />)}
       <RulerMarks {...strip} className="tl-chord" move={shiftChord} moved="Moved a chord" onOpen={(x, y, beat) => setOpen({ x, y, beat })} onRemove={remove}
         marks={spans.map(c => ({
           beat: c.beat, text: c.kind === 'none' ? '–' : chordName(c, key), name: `${c.kind === 'none' ? 'No chord' : chordName(c, key)} from ${barBeat(c.beat, shown.beatsPerBar)}`,
           tip: `${c.kind === 'none' ? 'No chord' : `${chordName(c, key)} (${CHORDS[c.kind].label.toLowerCase()})`} from here on. Click to change it; drag to move it.`,
         }))} />
-    </div>
+    </Strip>
     {open && <ChordBox key={open.beat} {...open} song={song} copied={copied} write={write} onPut={c => put(open.beat, c)} onRemove={() => remove(open.beat)}
       onCopy={setCopied} onStart={() => setStarting(open)} onClose={close} />}
     {starting && <ProgressionMenu {...starting} song={song} edits={edits} onClose={closeStart} />}

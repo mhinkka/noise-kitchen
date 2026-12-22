@@ -22,10 +22,10 @@ export function AtPlayhead({ transport, zoom, left = 0, className }: { transport
   return <i ref={el} className={className} aria-hidden="true" />;
 }
 
-/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo: a click on the mark of a tempo; chords: the row of chords, if it shows. */
-export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, chords, onMenu, onTempo }: {
+/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo: a click on the mark of a tempo; sections, chords: their rows, if they show. */
+export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, sections, chords, onMenu, onTempo }: {
   beats: number; zoom: number; song: Song; grid: number;
-  transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits; chords?: React.ReactNode;
+  transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits; sections?: React.ReactNode; chords?: React.ReactNode;
   onMenu(e: React.MouseEvent, beat: number): void; onTempo(x: number, y: number, beat: number): void;
 }) {
   const { beatsPerBar, loop } = song;
@@ -84,6 +84,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
     <div className="tl-ruler">
       <div className="tl-corner" />
       <div className="tl-rulerlane">
+        {sections}
         <div className="tl-loops" onPointerDown={loopDown} title="Drag here to choose a part of the song to play over and over">
           {loop && (
             <div className={'tl-loop' + (loop.off ? ' off' : '')} data-part="all" style={{ left: loop.start * zoom, width: (loop.end - loop.start) * zoom }}

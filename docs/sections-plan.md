@@ -1,7 +1,7 @@
 # Plan: the sections of a song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 14, 15, 31, 34, 36, 42, 51, 58 and 59.
-Status: **phase 1 is built** (decision 63). The user has agreed to all five decisions below.
+Status: **phases 1 and 2 are built** (decisions 63 and 64). The user has agreed to all five decisions below.
 
 ## What it should do
 
@@ -133,7 +133,7 @@ Changes:
 Each ends with `npm run check`, a look in the browser on a mouse and a phone size, and the README, AGENTS.md and a decision record brought up to date.
 
 1. **Rearranging.** *Built.* `core/rearrange.ts` with its tests, and the two entries of the ruler's menu for inserting and deleting bars. The hardest phase, and **useful by itself**.
-2. **The section row.** `core/sections.ts`, `Song.sections`, the row, names, edges, colours, playing and looping a section, and files and links.
+2. **The section row.** *Built.* `core/sections.ts`, `Song.sections`, the row, names, edges, colours, playing and looping a section, and files and links.
 3. **Moving and copying.** Dragging, the rest of the menu, the keys.
 4. **Around it.** MIDI markers in and out, the assistant's operations, sections for the example songs. A list of where their parts begin exists only for some, so listen to or read the others first.
 

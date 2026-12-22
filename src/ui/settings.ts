@@ -11,8 +11,8 @@ import { DEFAULT_ROLL_ZOOM, DEFAULT_ZOOM, SNAPS, ZOOMS, type Snap } from '../cor
 /** What fills the window: the tracks, the shown track's instrument, or both with a divider between. */
 export type View = 'tracks' | 'split' | 'instrument';
 
-/** Whether the row of chords shows over the tracks: 'auto' while the song has chords. */
-export type ChordRowShown = 'auto' | 'on' | 'off';
+/** Whether a row shows over the tracks, as that of the chords: 'auto' while the song has something in it. */
+export type RowShown = 'auto' | 'on' | 'off';
 
 /** How often scopes, meters, lights and jack readings are redrawn, in frames per second; 0 = never, 'full' = every frame. */
 export type UiRate = 'full' | 30 | 15 | 5 | 0;
@@ -52,7 +52,9 @@ export interface Settings {
   /** What the timeline's clips snap to. */
   timelineSnap: Snap;
   /** Whether the row of chords shows. */
-  chordRow: ChordRowShown;
+  chordRow: RowShown;
+  /** Whether the row of sections shows. */
+  sectionRow: RowShown;
   /** The piano roll's zoom, likewise, and what its notes snap to. */
   rollZoom: number;
   rollSnap: Snap;
@@ -141,7 +143,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, aiWebSearch: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, aiWebSearch: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -159,7 +161,7 @@ function load(): Settings {
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
     if (!LANE_KINDS.some(k => k === s.rollLane)) s.rollLane = 'off';
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
-    if (s.chordRow !== 'on' && s.chordRow !== 'off') s.chordRow = 'auto';
+    for (const row of ['chordRow', 'sectionRow'] as const) if (s[row] !== 'on' && s[row] !== 'off') s[row] = 'auto';
     if (s.faders !== 'shown') s.faders = 'tracks';
     for (const k of ['lineTracks', 'lineFolds'] as const) s[k] = keptIds(s[k]);
     s.takeShift = TAKE_SHIFTS.some(o => o.id === s.takeShift) ? s.takeShift : 0;
