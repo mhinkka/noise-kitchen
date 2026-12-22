@@ -42,9 +42,9 @@ const TABS: readonly TabDef<Tab>[] = [
 
 /**
  * The Settings dialog, opening on General, with About behind a button in its header. delay: the engine's output delay watch,
- * for its restart button; sampleRate: the engine's, for About; onWelcome: opens the Welcome dialog in its place.
+ * for its restart button; sampleRate: the engine's, for About; onWelcome, onSamples: open the Welcome dialog or the samples window in its place.
  */
-export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onClose(): void; onWelcome(): void; delay?: OutputDelay | null; sampleRate?: number }) {
+export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRate }: { onClose(): void; onWelcome(): void; onSamples(): void; delay?: OutputDelay | null; sampleRate?: number }) {
   const s = useSettings();
   const [about, setAbout] = useState(false);
   const [tab, setTab] = useState<Tab>('general');
@@ -70,6 +70,8 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
                 <span className="empty">The first steps again: an example song or instrument to start from, and how to connect a MIDI keyboard.</span></p>
               <p className="set-btn-row"><button className="about-btn" onClick={() => setAbout(true)}>About Noise Kitchen…</button>
                 <span className="empty">When the app was built, its source code, what this browser supports, and the licenses of the libraries it uses.</span></p>
+              <p className="set-btn-row"><button className="about-btn" onClick={onSamples}>Samples…</button>
+                <span className="empty">All samples and recordings in this browser: hear, rename, sort into categories and delete them.</span></p>
             </div>
             <BackupRow />
             <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}

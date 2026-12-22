@@ -19,6 +19,7 @@ export const DIALOGS = {
   settings: 'Settings',
   song: 'Song properties: the song’s name, description, saving and opening songs',
   instrument: 'Instrument properties: the instrument’s name, description, category, saving and opening instruments',
+  samples: 'Samples: every sample and recording in this browser, to hear, rename, sort into categories and delete',
   libraries: 'Module libraries: sub-patches to add as modules',
   welcome: 'Welcome: example songs and instruments to start from, and connecting a MIDI keyboard',
   help: 'The documentation of a module type (give helpModule)',

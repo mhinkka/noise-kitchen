@@ -1,10 +1,10 @@
 // A palette: a panel at the left of a view holding things to add to it, under a search box. It folds into a
-// narrow strip, and where the view is small it lies over it (paletteRoom.ts). Its contents are menu entries (see dropMenu.tsx),
+// narrow strip, and where the view is small it lies over it (paletteRoom.ts). Its contents are menu entries (see menuLists.tsx),
 // with sub-menus as sections that open in place. Used by the Add module and Add track palettes.
 import { useMemo, useRef, useState } from 'react';
 import { DeleteButton } from './deleteButton';
 import { FoldButton, FoldStrip } from './foldStrip';
-import { focusEntry, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './dropMenu';
+import { focusEntry, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
 import { PaletteOver, useLiesOver, usePaletteOpen } from './paletteRoom';
 import { keptTexts, useKeptScroll, useLeft } from './viewMemory';
 

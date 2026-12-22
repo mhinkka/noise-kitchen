@@ -6,20 +6,35 @@ import { savedChanged } from './savedChanges';
 import type { SavedStore } from './savedStore';
 import { savedSongs } from './songLibrary';
 
-/** The categories of one kind of thing: its rules, your own list, and the saved things that are in them. */
-export class CategoryStore<T extends { category?: string }> {
-  /** key: the storage key of your own list; noun: what is in the categories, such as "instrument"; saved: those kept in this browser. */
-  constructor(private readonly key: string, readonly rules: CategoryRules, readonly noun: string, private readonly saved: SavedStore<T>) {}
+/** What choosing a category needs of a store of them (ui/categoryPicker.tsx). Without delete, none can be deleted there. */
+export interface PickableCategories {
+  readonly rules: CategoryRules;
+  /** What is in the categories, such as "instrument". */
+  readonly noun: string;
+  /** Your own categories. */
+  own(): string[];
+  /** Adds a category of your own: its name as stored, or why it could not be added. */
+  create(name: string): { name: string } | { error: string };
+  /** How many of the things in this browser are in a category. */
+  count(name: string): number;
+  delete?(name: string): void;
+}
+
+/** A list of your own categories, by its rules. */
+export class OwnCategories {
+  /** key: the storage key of the list. */
+  constructor(private readonly key: string, readonly rules: CategoryRules) {}
 
   /** Your own categories, in the order you added them. */
-  readonly own = (): string[] => {
+  own(): string[] {
     try { return this.rules.tidyOwn(JSON.parse(localStorage.getItem(this.key) || '[]')); } catch { return []; }
-  };
+  }
 
   /** Every category to choose from: the built-in ones, then your own. */
   all(): string[] { return [...this.rules.builtin, ...this.own()]; }
 
-  private write(list: string[]) {
+  /** Stores the list; false if the browser would not. */
+  protected write(list: string[]) {
     try { localStorage.setItem(this.key, JSON.stringify(list)); } catch { return false; }
     savedChanged();
     return true;
@@ -32,6 +47,12 @@ export class CategoryStore<T extends { category?: string }> {
     if (!this.write(r.list)) return { error: 'This browser would not let the page store data.' };
     return { name: r.list[r.list.length - 1] };
   }
+}
+
+/** The categories of one kind of saved thing: your own list, and the saved things that are in them. */
+export class CategoryStore<T extends { category?: string }> extends OwnCategories implements PickableCategories {
+  /** noun: what is in the categories, such as "instrument"; saved: those kept in this browser. */
+  constructor(key: string, rules: CategoryRules, readonly noun: string, private readonly saved: SavedStore<T>) { super(key, rules); }
 
   /** How many of the things saved in this browser are in a category. */
   count(name: string) { return this.saved.read().filter(s => s.value.category && sameCategory(s.value.category, name)).length; }

@@ -16,6 +16,8 @@ export const paceOf = (t: Tempo, take: Pick<AudioTake, 'bpm'>): Tempo => (take.b
 
 /** A recording stretched to the song's tempo. map: from its time to the time it plays at, in seconds; secs: how long it is then. key: the same for the same sound. */
 export interface Fitted { key: string; sample: string; map: TimeMap; secs: number }
+/** The sample a key is of: ids have no spaces. */
+export const sampleOfKey = (key: string) => key.split(' ', 1)[0];
 
 const tidy = (secs: number) => Math.round(secs * 1e6) / 1e6;
 

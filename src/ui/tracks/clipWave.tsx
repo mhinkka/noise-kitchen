@@ -13,7 +13,7 @@ const MAX_ROUNDS = 64;
 const PER_PIXEL = 1;
 
 /** The outline of a recording's peaks from beat `x0` to `x1`, in `points` steps, between −1 (bottom) and 1 (top). */
-function outline(p: Peaks, x0: number, x1: number, points: number): string {
+export function outline(p: Peaks, x0: number, x1: number, points: number): string {
   const n = Math.max(2, Math.min(points, p.bins)), top: string[] = [], bottom: string[] = [];
   for (let i = 0; i < n; i++) {
     const from = Math.floor((i * p.bins) / n), to = Math.max(from + 1, Math.floor(((i + 1) * p.bins) / n));

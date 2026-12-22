@@ -7,7 +7,7 @@ import { moduleSummary } from '../core/instrumentInfo';
 import { moduleCount } from '../core/subLibraryFile';
 import type { ModType, ModuleState } from '../core/types';
 import { getDef } from '../modules';
-import type { MenuEntry, MenuItem, MenuSearch } from './dropMenu';
+import type { MenuEntry, MenuItem, MenuSearch } from './menuLists';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 import { moduleShortlists } from './moduleFavouriteStore';
 import { moduleTip } from './moduleTip';

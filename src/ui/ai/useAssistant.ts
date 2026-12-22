@@ -46,12 +46,12 @@ export interface AppView {
 /** Which of the app's dialogs and windows is open, for the dialog's title. */
 export interface OpenDialogs {
   settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
-  midiFile: boolean; other: 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
+  midiFile: boolean; other: 'samples' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
 }
 
 /** The titles of the dialogs App keeps in one state. */
 const OTHER: Record<NonNullable<OpenDialogs['other']>, string> = {
-  share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', saveMidi: 'Save MIDI file',
+  samples: 'Samples', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', saveMidi: 'Save MIDI file',
 };
 
 /** The title of the dialog open, the topmost first, or null. help: the name of the module whose documentation is open. */

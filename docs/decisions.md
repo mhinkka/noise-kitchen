@@ -1282,3 +1282,21 @@ Samples are added first, which is what may fail for want of room; none is delete
 - The message of a question must go on starting with `STATE_START`, and no other message may.
 - What the replaced answers cost stays in the total. The size of the conversation shows again after the new answer.
 - Guidance that an answer has read is part of that answer, and cannot be changed by itself.
+
+## 82. Samples are known by an id only, and are managed in a window of their own
+
+*Context.* Samples could be added but never renamed, sorted or deleted, and tracker modules will bring dozens at once (docs/tracker-plan.md).
+
+*Decision.*
+- **All that plays a sample names it by its id**, which never changes: `smp-` and a GUID (`core/sampleId.ts`). Ids from before that are shorter and stay valid, as songs and files name them. Name and category are kept with the sample (`StoredSample`).
+- **A category is a name, not an id**, as for instruments and songs, so renaming one writes its samples again. The categories to choose from are those listed and those samples are in, so one that comes with a file is there by itself.
+- **A sample in a file that is here already stays as it is**, with the name and category it has here.
+- **Every change is a Deed** in the undo history (`ui/samples/sampleEdits.ts`) that keeps the samples as they were, bytes and all. They change at once in memory, and are written to the database one after another. A changed sample is only written if the database still has it, so that a tab does not bring back what another one deleted.
+- **What is used can be deleted**, after a question that names the places (`ui/samples/sampleHolders.ts`). The undo history is not such a place: its steps go back in order, so the sample is back before the song that used it.
+- **`onSampleSounds`** tells of sounds that came or went. The live engine asks for them again (`Engine.samplesChanged`), so clips and SAMPLER fall silent, or play again, without a change of the song.
+
+*Consequences.*
+- A new place that keeps instruments, modules or clips must be added to `sampleHolders`, with a test.
+- Files outside the browser cannot be searched. They hold their own samples.
+- Deleted samples stay in memory while the undo history has them. After a reload they are gone for good.
+- Another tab shows a change only after it is loaded again.

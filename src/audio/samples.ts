@@ -2,12 +2,17 @@
 // original bytes in memory and in IndexedDB, and decoded once per audio context.
 
 import { base64ToBytes, bytesToBase64 } from '../core/base64';
+import { sampleCategories } from '../core/categories';
 import { C4 } from '../core/params';
+import { isLoadedId, newSampleId } from '../core/sampleId';
+import { tidySampleName, type SampleRow } from '../core/sampleList';
 import { KeptValues } from './keptValues';
 
-/** A sample the SAMPLER can play. */
-export interface SampleInfo { id: string; name: string; builtin: boolean }
-interface Stored { name: string; bytes: ArrayBuffer }
+/**
+ * A loaded sample as it is kept: its name, its file's bytes, the category it is in, when it was added (in milliseconds since 1970) and how long
+ * it plays. Those kept by older versions have only the first two.
+ */
+export interface StoredSample { readonly name: string; readonly bytes: ArrayBuffer; readonly category?: string; readonly added?: number; readonly secs?: number }
 
 /** Largest audio file accepted, in bytes. */
 export const MAX_BYTES = 25 * 1024 * 1024;
@@ -107,35 +112,107 @@ export const isBuiltin = (id: string) => id in BUILTINS;
 
 // ---- Uploaded samples --------------------------------------------------------------
 
-const mem = new Map<string, Stored>();
+const mem = new Map<string, StoredSample>();
 let storeOk = true;
 const listeners = new Set<() => void>();
-let snapshot: SampleInfo[] | null = null;
+let snapshot: SampleRow[] | null = null;
 /** Calls f whenever the list of samples changes. Returns a function that stops listening. */
 export const onSamplesChanged = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 const changed = () => { snapshot = null; listeners.forEach(f => f()); };
 
+const soundListeners = new Set<(ids: ReadonlySet<string>) => void>();
+/** Calls f when the sound of samples came or went: loaded, deleted, or brought back. Returns a function that stops listening. */
+export const onSampleSounds = (f: (ids: ReadonlySet<string>) => void) => { soundListeners.add(f); return () => { soundListeners.delete(f); }; };
+const soundsChanged = (ids: ReadonlySet<string>) => { if (ids.size) soundListeners.forEach(f => f(ids)); };
+
+const finite = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+/** A sample's fields without those that are not known. */
+const tidyStored = (name: string, bytes: ArrayBuffer, category: unknown, added?: number, secs?: number): StoredSample => {
+  const c = sampleCategories.tidy(category);
+  return { name, bytes, ...(c ? { category: c } : {}), ...(added === undefined ? {} : { added }), ...(secs === undefined ? {} : { secs }) };
+};
+/** A sample read back from the database, or null for something else. */
+function readStored(v: unknown): StoredSample | null {
+  const x = v as Partial<StoredSample> | null;
+  return x?.bytes ? tidyStored(String(x.name ?? 'Sample'), x.bytes, x.category, finite(x.added), finite(x.secs)) : null;
+}
+
 const kept = new KeptValues('modsynth', 'samples');
 const ready: Promise<void> = (async () => {
   try {
-    for (const [id, v] of await kept.all()) if ((v as Stored | null)?.bytes) mem.set(id, v as Stored);
+    for (const [id, v] of await kept.all()) {
+      const s = readStored(v);
+      if (s) mem.set(id, s);
+    }
     changed();
   } catch { storeOk = false; }
 })();
 
-async function persist(id: string, s: Stored) {
-  try { await kept.put(id, s); return true; } catch { storeOk = false; return false; }
+/** The writes to the database, one after another, so that deleting and bringing back end as they were done. */
+let writes: Promise<unknown> = Promise.resolve();
+function write(fn: () => Promise<unknown>): Promise<boolean> {
+  const done = writes.then(fn).then(() => true, () => false);
+  writes = done;
+  return done;
 }
+
+/** A loaded sample as it is kept, or undefined for a built-in or unknown one. */
+export const storedSample = (id: string): StoredSample | undefined => mem.get(id);
+
+/**
+ * Makes loaded samples what is given, null for deleting one. They change at once here; the answer says whether the browser stored all of it.
+ * One that is changed is only written if the database still has it, so that another tab's deleting it stays.
+ */
+export function setSamples(states: ReadonlyMap<string, StoredSample | null>): Promise<boolean> {
+  const sounds = new Set<string>(), gone: string[] = [], done: Promise<boolean>[] = [];
+  for (const [id, s] of states) {
+    const had = mem.has(id);
+    if (had !== !!s) { sounds.add(id); decoded.delete(id); }
+    if (s) {
+      mem.set(id, s);
+      done.push(write(() => (had ? kept.replace(id, s) : kept.put(id, s))));
+    } else if (mem.delete(id)) gone.push(id);
+  }
+  if (gone.length) done.push(write(() => kept.forget(gone)));
+  changed();
+  soundsChanged(sounds);
+  return Promise.all(done).then(all => all.every(Boolean));
+}
+
+/** How often the lengths found out are put in the list, in milliseconds. */
+const MEASURED_EVERY = 400;
+
+async function measureAll() {
+  await ready;
+  let ctx: OfflineAudioContext | undefined, last = performance.now();
+  const found = new Map<string, number>();
+  const put = async () => {
+    // Meanwhile one may have been renamed, or deleted
+    const now = [...found].flatMap(([id, secs]): [string, StoredSample][] => { const s = mem.get(id); return s ? [[id, { ...s, secs }]] : []; });
+    found.clear();
+    last = performance.now();
+    if (now.length) await setSamples(new Map(now));
+  };
+  for (const [id, s] of [...mem]) {
+    if (s.secs !== undefined) continue;
+    ctx ??= new OfflineAudioContext(1, 1, 44100);
+    const b = await ctx.decodeAudioData(s.bytes.slice(0)).catch(() => null);
+    if (b) found.set(id, b.duration);
+    if (performance.now() - last > MEASURED_EVERY) await put();
+  }
+  await put();
+}
+let measuring: Promise<void> | undefined;
+/** Finds out how long the samples play that were kept before that was noted. Asked again meanwhile, it goes on as it was. */
+export const measureSamples = () => (measuring ??= measureAll().finally(() => { measuring = undefined; }));
 
 /** Display name of a sample, or undefined if it is unknown. */
 export function sampleName(id: string) { return BUILTINS[id]?.name ?? mem.get(id)?.name; }
-/** The bytes of a loaded sample's file, as it was loaded; undefined for a built-in or unknown one. */
-export const sampleBytes = (id: string): ArrayBuffer | undefined => mem.get(id)?.bytes;
 /** Every sample: built-ins first, then loaded files. The same array is returned until the list changes. */
-export function listSamples(): SampleInfo[] {
+export function listSamples(): SampleRow[] {
   return (snapshot ??= [
     ...Object.entries(BUILTINS).map(([id, b]) => ({ id, name: b.name, builtin: true })),
-    ...[...mem].map(([id, s]) => ({ id, name: s.name, builtin: false })),
+    ...[...mem].map(([id, { bytes, ...s }]) => ({ id, ...s, size: bytes.byteLength, builtin: false })),
   ]);
 }
 /** Whether loaded files can be kept in this browser (IndexedDB works). */
@@ -166,40 +243,42 @@ export function getBuffer(ctx: BaseAudioContext, id: string): Promise<AudioBuffe
   return p;
 }
 
-/** Stores an uploaded audio file after checking that the browser can decode it. Returns its id. */
-export async function addSample(ctx: BaseAudioContext, name: string, bytes: ArrayBuffer, id = 'smp-' + Math.random().toString(36).slice(2, 10)) {
+/** Stores an uploaded audio file after checking that the browser can decode it. id: the one it has in a file, else it gets a new one. Returns its id. */
+export async function addSample(ctx: BaseAudioContext, name: string, bytes: ArrayBuffer, { id = newSampleId(), category }: { id?: string; category?: string } = {}) {
   if (bytes.byteLength > MAX_BYTES) throw new Error(`That file is ${(bytes.byteLength / 1048576).toFixed(1)} MB; the limit is 25 MB.`);
   let buf: AudioBuffer;
   try { buf = await ctx.decodeAudioData(bytes.slice(0)); } catch { throw new Error(`“${name}” is not an audio format this browser can play. Try WAV, MP3, OGG or FLAC.`); }
-  const s = { name: name.replace(/\.[^.]+$/, '').slice(0, 60) || 'Sample', bytes };
+  const s = tidyStored(tidySampleName(name.replace(/\.[^.]+$/, '')) || 'Sample', bytes, category, Date.now(), buf.duration);
   mem.set(id, s);
   decoded.set(id, Promise.resolve(buf));
-  const saved = await persist(id, s);
+  const saved = await write(() => kept.put(id, s));
+  if (!saved) storeOk = false;
   changed();
+  soundsChanged(new Set([id]));
   return { id, saved };
 }
 
 // ---- Embedding samples in instrument files -----------------------------------------
 
-/** Loaded samples as they are stored inside an instrument file: name and base64 bytes, by id. */
-export type EmbeddedSamples = Record<string, { name: string; data: string }>;
+/** Loaded samples as they are stored inside an instrument file: name, base64 bytes and category, by id. */
+export type EmbeddedSamples = Record<string, { name: string; data: string; category?: string }>;
 
 /** The loaded samples with the given ids, ready to embed in an instrument file. */
 export async function exportSamples(ids: string[]): Promise<EmbeddedSamples> {
   await ready;
   const out: EmbeddedSamples = {};
-  for (const id of ids) { const s = mem.get(id); if (s) out[id] = { name: s.name, data: bytesToBase64(new Uint8Array(s.bytes)) }; }
+  for (const id of ids) { const s = mem.get(id); if (s) out[id] = { name: s.name, data: bytesToBase64(new Uint8Array(s.bytes)), ...(s.category ? { category: s.category } : {}) }; }
   return out;
 }
 
-/** Adds samples embedded in an instrument file to this browser, skipping malformed entries. */
+/** Adds samples embedded in an instrument file to this browser, skipping malformed entries. Those that are here already stay as they are. */
 export async function importSamples(ctx: BaseAudioContext, rec: unknown) {
   if (!rec || typeof rec !== 'object') return 0;
   await ready;
   let n = 0;
   for (const [id, v] of Object.entries(rec as EmbeddedSamples)) {
-    if (!/^smp-[\w-]+$/.test(id) || mem.has(id) || typeof v?.data !== 'string') continue;
-    try { await addSample(ctx, String(v.name ?? 'Sample'), base64ToBytes(v.data).buffer as ArrayBuffer, id); n++; } catch { /* skip unreadable sample */ }
+    if (!isLoadedId(id) || mem.has(id) || typeof v?.data !== 'string') continue;
+    try { await addSample(ctx, String(v.name ?? 'Sample'), base64ToBytes(v.data).buffer as ArrayBuffer, { id, category: sampleCategories.tidy(v.category) }); n++; } catch { /* skip unreadable sample */ }
   }
   return n;
 }

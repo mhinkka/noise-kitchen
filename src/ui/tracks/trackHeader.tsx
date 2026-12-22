@@ -7,7 +7,7 @@ import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core
 import { colorTrack, followsSong, followTrack, moveTrack, renameTrack, trackName, updateTrack, type Song, type Track } from '../../core/song';
 import { isEffectTrack } from '../../core/sends';
 import { noteRoute } from '../../core/songPlayback';
-import { tipAttrs } from '../dropMenu';
+import { tipAttrs } from '../menuLists';
 import { LevelMeter } from '../levelMeter';
 import { loadLevel } from '../loadMeter';
 import { ModuleMenu } from '../moduleMenu';

@@ -2,7 +2,7 @@
 // and songs: by category, your own alone, and by searching for a name. Each thing has the colour of its
 // category.
 import { sameCategory, type CategoryRules } from '../core/categories';
-import type { MenuEntry, MenuItem, MenuSearch, MenuSub } from './dropMenu';
+import type { MenuEntry, MenuItem, MenuSearch, MenuSub } from './menuLists';
 
 /** One thing to choose. mine: saved by the user, rather than an example. matches: whether a search finds it by something other than its name. entry makes its menu entry, whose key is unique among them. */
 export interface Choice<T> { name: string; category?: string; mine?: boolean; value: T; matches?(text: string): boolean; entry(): MenuItem }

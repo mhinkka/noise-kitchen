@@ -10,7 +10,7 @@ import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
 import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
 import { effectTracks, isEffectTrack } from '../../core/sends';
 import { dbText } from '../../core/levels';
-import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, songTakes, wholeTake, withGain, withGainDb } from '../../core/audioClips';
+import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
 import { splitPlace } from '../../core/clipCut';
 import { withFades } from '../../core/clipFades';
 import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
@@ -50,7 +50,7 @@ import { RoundsMenu } from './roundsMenu';
 import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { SampleDialog } from './sampleDialog';
-import { SampleMenu } from './sampleMenu';
+import { sampleMenu } from '../samples/sampleMenu';
 import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useTellWindow } from './timelineWindow';
@@ -80,10 +80,12 @@ const MASTER_COLOR = '#d8d2c0';
 const noTrack = () => {};
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, lines, flash }: {
+export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   onAdd: LoadInstrument;
+  /** Opens the samples window, at a sample if one is given. */
+  onSamples(id?: string): void;
   /** Which tracks show the lines of their knobs. */
   lines: OpenLines;
   /** Says something for a moment. */
@@ -109,8 +111,6 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
 
   /** The sample whose properties are shown. */
   const [sampleShown, setSampleShown] = useState<string | null>(null);
-  /** Where a sample is to go, while it is chosen which. */
-  const [sampling, setSampling] = useState<{ x: number; y: number; trackId: string; beat: number } | null>(null);
   /** Where the box that fits a recording to the tempo is open, and for which clip. */
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** The clip whose round is being chosen, and where the menu is. */
@@ -156,6 +156,12 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   /** Puts a stored sample on a track, once it is decoded: by then the song may be another than when it was chosen. */
   const placeTake = useLatest((at: DropPlace, take: KeptTake) => {
     if (song.tracks.some(t => t.id === at.trackId)) clips.add(at.trackId, audioClip(song, at.beat, take), `Put the sample ${quoted(sampleName(take.sample) ?? 'Sample')} on a track`);
+  });
+  /** The menu of samples to put at a place. */
+  const samplesFor = (at: DropPlace) => sampleMenu(song, {
+    onPick: id => void sampleTake(engine.ctx, id, flash).then(take => { if (take) placeTake.current(at, take); }),
+    onFile: () => void chooseFiles({ accept: AUDIO_FILES }).then(([f]) => { if (f) void placeAudioFile(engine.ctx, f, at, edits, flash); }),
+    onManage: () => onSamples(),
   });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
   const lane: LaneHandlers = {
@@ -239,7 +245,6 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
-    else if (act === 'sample') setSampling({ x: menu!.x, y: menu!.y, trackId: menu!.trackId!, beat: snapDown(menu!.beat!, grid) });
     else if (act === 'chords') chordWriter(menu!.trackId)?.run();
     else if (act === 'play') transport.seek(menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid));
     else if (act === 'insertbars') setBars({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
@@ -361,17 +366,13 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song.beatsPerBar), follow: followItems(song, clips.selected) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
-            { act: 'sample', label: `Add a sample at ${barBeat(snapDown(menu.beat ?? 0, grid), song.beatsPerBar)}…` },
+            { act: 'sample', label: `Add a sample at ${barBeat(snapDown(menu.beat ?? 0, grid), song.beatsPerBar)}`, child: samplesFor({ trackId: menu.trackId, beat: snapDown(menu.beat ?? 0, grid) }) },
             ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
             { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind(), sep: true }] : []),
             { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…' }, ...barItems(song, menu.beat ?? 0)]} />)}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
-      {sampling && <SampleMenu x={sampling.x} y={sampling.y} inSong={songTakes(song)} onClose={() => setSampling(null)}
-        title={`Add a sample to ${quoted(trackName(song.tracks.find(t => t.id === sampling.trackId) ?? song.tracks[0]))} at ${barBeat(sampling.beat, song.beatsPerBar)}`}
-        onPick={id => void sampleTake(engine.ctx, id, flash).then(take => { if (take) placeTake.current(sampling, take); })}
-        onFile={() => void chooseFiles({ accept: AUDIO_FILES }).then(([f]) => { if (f) void placeAudioFile(engine.ctx, f, sampling, edits, flash); })} />}
-      {sampleShown && <SampleDialog id={sampleShown} song={song} ctx={engine.ctx} onClose={() => setSampleShown(null)} />}
+      {sampleShown && <SampleDialog id={sampleShown} song={song} ctx={engine.ctx} onManage={() => onSamples(sampleShown)} onClose={() => setSampleShown(null)} />}
       {fitting && <FitMenu {...fitting} song={song} selected={clips.selected} edits={edits} onClose={() => setFitting(null)} />}
       {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}

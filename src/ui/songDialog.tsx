@@ -18,7 +18,7 @@ import { deleteSaved } from './deletions';
 import { DescriptionField } from './descriptionField';
 import { ResizeGrip } from './dialogResize';
 import { prepareDownloads } from './download';
-import { tipAttrs } from './dropMenu';
+import { tipAttrs } from './menuLists';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
 import { instrumentTip } from './presetMenu';

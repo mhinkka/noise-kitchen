@@ -1,9 +1,9 @@
 // The recordings stretched to the song's tempo, made ahead of playing: then they play as any other sound. Each is worked out in a worker, or in
 // the page where none can be started. Every engine shares them, so an export need not make again what is already heard; each keeps those it
 // plays (audio/clipPlayer.ts), and here only the latest are kept besides. Observer: clips on the timeline show while theirs is being made.
-import type { Fitted } from '../core/audioTime';
+import { sampleOfKey, type Fitted } from '../core/audioTime';
 import { stretch } from '../core/stretch';
-import { getBuffer } from './samples';
+import { getBuffer, onSampleSounds } from './samples';
 import type { StretchDone, StretchJob } from './stretchWorker';
 import StretchWorker from './stretchWorker?worker&inline';
 
@@ -62,6 +62,9 @@ export class FittedTakes {
   /** Whether a recording is being stretched, in some way. */
   busy(sample: string) { return [...this.making.values()].some(m => m.sample === sample); }
 
+  /** Forgets what was made of some samples. */
+  forget(ids: ReadonlySet<string>) { for (const key of [...this.kept.keys()]) if (ids.has(sampleOfKey(key))) this.kept.delete(key); }
+
   /** One made before, if it is still kept. */
   get(key: string): AudioBuffer | undefined {
     const b = this.kept.get(key);
@@ -110,3 +113,4 @@ export class FittedTakes {
 
 /** The one store of them. */
 export const fittedTakes = new FittedTakes();
+onSampleSounds(ids => fittedTakes.forget(ids));

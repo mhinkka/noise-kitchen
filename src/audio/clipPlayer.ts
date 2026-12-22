@@ -1,7 +1,7 @@
 // Plays the recordings of audio clips into their tracks' channel strips, so that volume, pan, lanes and sends work on them as on an
 // instrument. The transport says what starts when (core/audioClips.ts); this keeps the decoded recordings and the sources playing.
 import type { AudioPiece } from '../core/audioClips';
-import type { Fitted } from '../core/audioTime';
+import { sampleOfKey, type Fitted } from '../core/audioTime';
 import { EDGE, gainPoints } from '../core/clipFades';
 import { fittedTakes } from './fittedTakes';
 import { getBuffer } from './samples';
@@ -58,6 +58,12 @@ export class ClipPlayer {
       });
       this.host.track(work);
     }
+  }
+
+  /** Forgets recordings whose sound came or went in this browser: load and fit ask for them again. What plays now plays to its end. */
+  forget(ids: ReadonlySet<string>) {
+    ids.forEach(id => this.buffers.delete(id));
+    for (const key of [...this.fitted.keys()]) if (ids.has(sampleOfKey(key))) this.fitted.delete(key);
   }
 
   /** Whether a recording is decoded and ready to play. */

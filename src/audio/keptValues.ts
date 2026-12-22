@@ -26,6 +26,14 @@ export class KeptValues {
   /** Keeps a value under a name, in place of any there. */
   put(name: string, value: unknown) { return this.#write(s => s.put(value, name)); }
 
+  /** Puts a value in place of the one under a name; does nothing if there is none any more, as when another tab forgot it. */
+  replace(name: string, value: unknown) {
+    return this.#write(s => {
+      const found = s.getKey(name);
+      found.onsuccess = () => { if (found.result !== undefined) s.put(value, name); };
+    });
+  }
+
   /** Forgets some values. */
   forget(names: readonly string[]) { return this.#write(s => names.forEach(n => s.delete(n))); }
 

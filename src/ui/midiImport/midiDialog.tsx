@@ -10,7 +10,7 @@ import { secondsBetween } from '../../core/songTime';
 import { tempoText } from '../../core/tempo';
 import type { AssistantLoop } from '../ai/assistantLoop';
 import type { Improvement } from '../ai/improver';
-import { tipAttrs } from '../dropMenu';
+import { tipAttrs } from '../menuLists';
 import { MidiPartList, MidiRemarks } from '../midiParts';
 import { instrumentTip } from '../presetMenu';
 import { savedSongs } from '../songLibrary';

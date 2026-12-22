@@ -2,7 +2,7 @@
 // at the top. Shared by the Add module and Add track panels.
 import { useState } from 'react';
 import type { ShortlistKey } from '../core/moduleFavourites';
-import type { MenuEntry, MenuItem, MenuStar } from './dropMenu';
+import type { MenuEntry, MenuItem, MenuStar } from './menuLists';
 import type { ShortlistStore } from './shortlistStore';
 
 /** A star that makes the entry with shortlist key k a favourite, or stops it being one. */

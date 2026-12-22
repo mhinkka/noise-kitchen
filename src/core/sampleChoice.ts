@@ -1,22 +1,20 @@
-// Choosing a stored sample to put on a track: which are offered, in groups, and what typing finds. Pure rules; ui/tracks/sampleMenu.tsx shows them.
+// The samples as SAMPLER's list offers them: in groups by category. The menu of a lane makes the same groups (ui/samples/sampleMenu.ts).
+import { sameCategory, sampleShelves } from './categories';
+import { sortSamples, type SampleRow } from './sampleList';
 
 /** A sample as it is offered. */
-export interface SampleChoice { id: string; name: string; builtin: boolean }
+export type SampleChoice = Pick<SampleRow, 'id' | 'name' | 'builtin' | 'category'>;
 /** Samples under a heading. */
 export interface SampleGroup { title: string; samples: SampleChoice[] }
 
-const byName = (a: SampleChoice, b: SampleChoice) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
-
-/**
- * The samples in groups, each by name: first those the song already plays, then the others kept in this browser, then the app's own.
- * query: every word typed must be somewhere in the name. Groups without a sample are left out.
- */
-export function sampleGroups(all: readonly SampleChoice[], inSong: readonly string[], query = ''): SampleGroup[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean), used = new Set(inSong);
-  const found = all.filter(s => words.every(w => s.name.toLowerCase().includes(w))).sort(byName);
+/** The samples in groups, each by name: the categories, then those in none, and the app's own. Groups without a sample are left out. */
+export function sampleGroups(all: readonly SampleChoice[]): SampleGroup[] {
+  const { rules, builtin } = sampleShelves, sorted = sortSamples(all, 'name', false, () => 0);
+  const own = rules.order(sorted.flatMap(s => (s.builtin ? [] : s.category ?? [])));
+  const group = (title: string, test: (s: SampleChoice) => boolean): SampleGroup => ({ title, samples: sorted.filter(test) });
   return [
-    { title: 'In this song', samples: found.filter(s => used.has(s.id)) },
-    { title: 'Loaded and recorded', samples: found.filter(s => !used.has(s.id) && !s.builtin) },
-    { title: 'Built in', samples: found.filter(s => !used.has(s.id) && s.builtin) },
+    ...own.map(c => group(c, s => !s.builtin && !!s.category && sameCategory(s.category, c))),
+    group('No category', s => !s.builtin && !s.category),
+    group(builtin, s => s.builtin),
   ].filter(g => g.samples.length);
 }

@@ -50,7 +50,7 @@
 .tip .instchip small{font-weight:600}
 .tip .instchips .instchip:hover{background:color-mix(in srgb,var(--mc) 34%,#1a1b1e)}
 /* The tooltip of a chip inside a tooltip: over the first, and with its description cut to a few lines, as it cannot scroll */
-.tip.tipinner{z-index:81;border-color:#4a4b52}
+.tip.tipinner{z-index:211;border-color:#4a4b52}
 .tip.tipinner:has(.tipmods){max-width:min(360px,calc(100vw - 16px))}
 .tip .tipinner-md{max-height:min(160px,30vh);overflow:hidden}
 .tip .tipinner-md.cut{-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}

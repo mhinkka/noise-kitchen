@@ -8,7 +8,8 @@ import { songName } from '../core/songShare';
 import { EXAMPLE_SONGS } from '../songs';
 import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
-import { DropMenu, type MenuEntry, type TipSource } from './dropMenu';
+import { DropMenu } from './dropMenu';
+import { type MenuEntry, type TipSource } from './menuLists';
 import { songSummary } from './songDialog';
 import { savedSongs } from './songLibrary';
 

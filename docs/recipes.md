@@ -175,7 +175,7 @@ it never needs more voices than the instrument has.
 
 ## Add an entry to the Instrument menu or the palettes
 
-Menus are lists of `MenuEntry` (`src/ui/dropMenu.tsx`), built in `src/ui/presetMenu.tsx`. The palettes
+Menus are lists of `MenuEntry` (`src/ui/menuLists.tsx`), built in `src/ui/presetMenu.tsx`. The palettes
 (`modulePalette.tsx`, `instrumentPalette.tsx`) show the same entries, with sub-menus as sections:
 - **An item** is `{ key, label, onSelect, title?, tipTitle?, modules?, star?, badge?, color? }`. Its
   `title` becomes the tooltip.

@@ -3,7 +3,7 @@ import { groupColor, groupTypes, MODULE_GROUPS } from '../core/moduleGroups';
 import { searchModules } from '../core/moduleSearch';
 import type { ModType } from '../core/types';
 import { getDef, moduleOrder } from '../modules';
-import type { MenuEntry, MenuSearch } from './dropMenu';
+import type { MenuEntry, MenuSearch } from './menuLists';
 
 /** Every module type that can be added, family by family; registered modules after the built-in ones of their family. */
 export const allTypes = () => groupTypes([...MODULE_GROUPS.flatMap(g => g.types), ...moduleOrder().filter(t => t.startsWith('lib:'))]).flatMap(x => x.types);

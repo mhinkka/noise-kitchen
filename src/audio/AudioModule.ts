@@ -213,6 +213,9 @@ export abstract class AudioModule {
   /** Stops computing, or goes on, for modules marked rests in their definition (see VoiceRest). What is connected to nothing costs nothing. */
   rest(_on: boolean) { /* a module of browser nodes rests by itself once its outputs are unplugged */ }
 
+  /** Told that the sound of some samples came or went in this browser, for modules that play samples. */
+  samplesChanged(_ids: ReadonlySet<string>) { /* most play none */ }
+
   /** Stops and disconnects every node the module created. */
   destroy() {
     for (const n of this.nodes) {

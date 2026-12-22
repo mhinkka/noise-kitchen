@@ -1,7 +1,7 @@
 // SAMPLER: plays a built-in, uploaded or recorded audio sample, with pitch tracking, trimming, looping and reverse.
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
-import { getBuffer, listSamples, onSamplesChanged } from '../audio/samples';
+import { getBuffer, listSamples, onSamplesChanged, storedSample } from '../audio/samples';
 import { MAX_TAKE, MicRecorder } from '../audio/micRecorder';
 import { clamp, param, port, sec, toggle } from '../core/params';
 import type { ModuleSpec, ModuleState } from '../core/types';
@@ -10,6 +10,7 @@ import { Grow, Ins, J, K, Outs, T, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { rackScale } from '../ui/zoom';
 import { moduleColor } from '../core/moduleGroups';
+import { sampleGroups } from '../core/sampleChoice';
 import { changedKnob } from '../core/undoLabels';
 
 /** Shortest playable window, in seconds. */
@@ -134,6 +135,15 @@ export class SamplerAudio extends AudioModule {
       this.buf = b;
       this.state = b ? 'ready' : 'missing';
     }));
+  }
+
+  /** Loads the sample again when it has come or gone. */
+  samplesChanged(ids: ReadonlySet<string>) {
+    const id = this.sampleId;
+    // One just loaded for this module is ready already
+    if (!ids.has(id) || (this.buf && storedSample(id))) return;
+    this.sampleId = '';
+    this.setSample(id);
   }
 
   /** Start and end of the playback window in seconds, never shorter than MIN_WINDOW. */
@@ -354,6 +364,9 @@ function RecordButton({ onNote }: { onNote(text: string): void }) {
   );
 }
 
+/** The value of the last entry of the list, which opens the samples window. */
+const MANAGE = '\u0000manage';
+
 /** Sample picker, Load file and Record buttons, and a line for Record's messages. */
 function SamplePicker() {
   const { mod, spec, a } = usePanel();
@@ -361,16 +374,15 @@ function SamplePicker() {
   const X = spec.doc.extra!;
   const cur = mod.sample ?? '';
   const known = list.some(x => x.id === cur);
-  const user = list.filter(x => !x.builtin), built = list.filter(x => x.builtin);
   const [note, setNote] = useState('');
   return (<>
     <div className="smprow">
       <select aria-label="Sample" value={cur} data-tip={X.sample.text} data-tip-title={X.sample.label}
-        onChange={e => a.setSample(mod.id, e.target.value)}>
+        onChange={e => (e.target.value === MANAGE ? a.manageSamples(known ? cur : undefined) : a.setSample(mod.id, e.target.value))}>
         <option value="">No sample</option>
         {cur && !known && <option value={cur}>Missing sample</option>}
-        <optgroup label="Built-in">{built.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
-        {user.length > 0 && <optgroup label="Loaded and recorded">{user.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
+        {sampleGroups(list).map(g => <optgroup key={g.title} label={g.title}>{g.samples.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>)}
+        <option value={MANAGE}>Manage samples…</option>
       </select>
       <label className="tg file" data-tip={X.file.text} data-tip-title={X.file.label}>Load file
         <input type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff,.m4a" onChange={e => {

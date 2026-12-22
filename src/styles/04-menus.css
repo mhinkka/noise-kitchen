@@ -20,6 +20,10 @@
 :is(.pm-list,.pm-sub):has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
 /* A menu drawn over the page, from a button in a dialog: over the dialogs, under the tooltip */
 .tools.pm-over{position:fixed;top:0;left:0;z-index:65}
+/* The child menu of an entry of a context menu: beside it, or under it on a narrow screen, where the whole menu then scrolls */
+.modmenu-child button{justify-content:flex-start}
+.modmenu-child .pm-sub>li>button>span:not(.pm-n):not(.pm-arrow){max-width:300px;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.modmenu.childopen{top:8px!important;max-height:calc(100dvh - 16px);max-width:calc(100vw - 16px);box-sizing:border-box;overflow-y:auto}.modmenu-child .pm-sub{width:100%;box-sizing:border-box}}
 /* A module's family colour before its name in menus */
 .pm-bar{flex:none;align-self:stretch;width:4px;min-height:16px;margin:2px 0;border-radius:2px}
 /* The same inside a line of text */

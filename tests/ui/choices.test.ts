@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { songCategories } from '../../src/core/categories';
 import { Choices, type Choice } from '../../src/ui/choices';
-import type { MenuEntry } from '../../src/ui/dropMenu';
+import type { MenuEntry } from '../../src/ui/menuLists';
 
 const choice = (name: string, category?: string, mine = false): Choice<string> =>
   ({ name, category, mine, value: name, entry: () => ({ key: (mine ? 'my:' : '') + name, label: name, onSelect: () => { /* nothing */ } }) });

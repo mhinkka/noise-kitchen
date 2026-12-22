@@ -2,7 +2,7 @@
 // of your own. The built-in categories hold the examples and cannot be deleted.
 import { useRef, useState } from 'react';
 import { MAX_CATEGORY, sameCategory } from '../core/categories';
-import type { CategoryStore } from './categoryStore';
+import type { PickableCategories } from './categoryStore';
 
 /** The value of the select's last option, which opens the field for a new category. */
 const NEW = '\u0000new';
@@ -11,10 +11,10 @@ const NEW = '\u0000new';
  * store: the categories to choose from. value: the one chosen ('' for none); onChange: set it, as one undoable step.
  * disabled: for a built-in instrument or an example song, which cannot be changed until it is renamed.
  */
-export function CategoryPicker<T extends { category?: string }>({ store, id, value, disabled, onChange }: {
-  store: CategoryStore<T>; id: string; value: string; disabled?: boolean; onChange(category: string): void;
+export function CategoryPicker({ store, id, value, disabled, onChange }: {
+  store: PickableCategories; id: string; value: string; disabled?: boolean; onChange(category: string): void;
 }) {
-  const [own, setOwn] = useState(store.own);
+  const [own, setOwn] = useState(() => store.own());
   const [adding, setAdding] = useState(false);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
@@ -34,7 +34,7 @@ export function CategoryPicker<T extends { category?: string }>({ store, id, val
     onChange(r.name);
   };
   const remove = () => {
-    store.delete(current);
+    store.delete?.(current);
     setOwn(store.own());
     setConfirm(false);
     onChange('');
@@ -48,7 +48,7 @@ export function CategoryPicker<T extends { category?: string }>({ store, id, val
         <select id={id} value={current} disabled={disabled}
           onChange={e => { setConfirm(false); if (e.target.value === NEW) startAdding(); else onChange(e.target.value); }}>
           <option value="">None</option>
-          <optgroup label="Built-in">{store.rules.builtin.map(c => <option key={c} value={c}>{c}</option>)}</optgroup>
+          {store.rules.builtin.length > 0 && <optgroup label="Built-in">{store.rules.builtin.map(c => <option key={c} value={c}>{c}</option>)}</optgroup>}
           {(own.length > 0 || stray) && (
             <optgroup label="Your own">
               {own.map(c => <option key={c} value={c}>{c}</option>)}
@@ -57,7 +57,7 @@ export function CategoryPicker<T extends { category?: string }>({ store, id, val
           )}
           <option value={NEW}>New category…</option>
         </select>
-        {mine && !disabled && (confirm
+        {mine && !disabled && store.delete && (confirm
           ? <button type="button" className="danger" onClick={remove}
             title={`Deletes the category; the ${store.noun}s in it are kept, with no category`}>Delete for good</button>
           : <button type="button" onClick={() => setConfirm(true)} aria-label={`Delete the category ${current}`}

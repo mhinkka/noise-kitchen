@@ -1,6 +1,7 @@
 // Record in the toolbar: the button starts and stops a recording, and the arrow beside it opens what a recording
 // takes along. A small knob in the button tells that knobs are recorded too, without opening the menu.
-import { DropMenu, type MenuEntry } from './dropMenu';
+import { DropMenu } from './dropMenu';
+import { type MenuEntry } from './menuLists';
 import { getSettings, setSettings, useSettings } from './settings';
 import type { Recording } from './useRecording';
 

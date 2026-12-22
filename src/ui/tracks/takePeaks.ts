@@ -1,6 +1,6 @@
 // The loudness of recordings over time, for drawing audio clips: each recording is decoded once and reduced to the highest and lowest
 // value of every short bin. Observer: a clip being drawn subscribes, and is drawn again once its recording is ready.
-import { getBuffer } from '../../audio/samples';
+import { getBuffer, onSampleSounds } from '../../audio/samples';
 
 /** How many bins a second of recording has. */
 export const BINS_PER_SECOND = 200;
@@ -34,6 +34,8 @@ class PeakStore {
   private readonly known = new Map<string, PeaksState>();
   private readonly listeners = new Set<() => void>();
   private ctx?: BaseAudioContext;
+  /** How many times something was forgotten: what was decoded meanwhile may be of a sound that is gone. */
+  private forgotten = 0;
 
   /** What is known of a recording now; asking starts decoding it. */
   get(id: string): PeaksState {
@@ -50,18 +52,25 @@ class PeakStore {
     return () => { this.listeners.delete(cb); };
   };
 
-  /** Forgets a recording, to be asked for again: one added since it was found missing, as from a file. */
-  forget(id: string) { if (this.known.get(id) === 'missing') this.known.delete(id); }
+  /** Forgets recordings whose sound came or went, to be asked for again. */
+  forget(ids: ReadonlySet<string>) {
+    ids.forEach(id => this.known.delete(id));
+    this.forgotten++;
+    this.listeners.forEach(cb => cb());
+  }
 
   private async decode(id: string) {
     // Any context decodes: the samples are kept apart from the engine's
     this.ctx ??= new OfflineAudioContext(1, 1, 44100);
+    const { forgotten } = this;
     const buffer = await getBuffer(this.ctx, id).catch(() => null);
     const channels = buffer ? Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i)) : [];
-    this.known.set(id, buffer ? peaksOf(channels, buffer.sampleRate) : 'missing');
+    if (forgotten !== this.forgotten) this.known.delete(id);
+    else this.known.set(id, buffer ? peaksOf(channels, buffer.sampleRate) : 'missing');
     this.listeners.forEach(cb => cb());
   }
 }
 
 /** The one store of recordings' peaks. */
 export const takePeaks = new PeakStore();
+onSampleSounds(ids => takePeaks.forget(ids));

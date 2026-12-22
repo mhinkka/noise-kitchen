@@ -310,6 +310,13 @@ export class Engine implements AudioHost {
     this.automation.setLines([...linesOf(p), ...playedMixLines(s)], playedScenes(s), this.ctx.currentTime);
   }
 
+  /** Told that the sound of some samples came or went in this browser: whatever plays them asks for them again. */
+  samplesChanged(ids: ReadonlySet<string>) {
+    this.mods.forEach(m => m.samplesChanged(ids));
+    this.clips.forget(ids);
+    if (this.playing) { this.clips.load(songTakes(this.playing)); this.clips.fit(songFitted(this.playing)); }
+  }
+
   /** The song last synced, and the track that is heard by itself while a passage of it plays alone. */
   private playing?: Song;
   private alone?: string;

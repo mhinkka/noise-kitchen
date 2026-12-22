@@ -40,6 +40,8 @@ export interface Actions {
   setSample(mid: string, id: string): void;
   /** Loads an audio file into a SAMPLER. */
   loadSample(mid: string, file: File): void;
+  /** Opens the samples window, at a sample if one is given. */
+  manageSamples(id?: string): void;
   /** Waits for the next MIDI control change and maps it to a knob. */
   midiLearn(mid: string, param: string): void;
   /** Gives a knob to knob n (from 1) of a MIDI controller the app knows; 0 leaves it to the app what those move. */

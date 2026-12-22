@@ -3,7 +3,7 @@
 import { memo, useMemo } from 'react';
 import type { ShortlistKey } from '../core/moduleFavourites';
 import { instrumentCategoryStore } from './categoryStore';
-import type { MenuEntry } from './dropMenu';
+import type { MenuEntry } from './menuLists';
 import { instrumentShortlists } from './instrumentFavouriteStore';
 import { Palette } from './palette';
 import { instrumentChoices, instrumentsToChoose, type LoadInstrument } from './presetMenu';

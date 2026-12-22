@@ -2,7 +2,7 @@
 // at the top; those above the marked one were undone, and can be done again.
 import { useEffect, useRef } from 'react';
 import { MAX_UNDO_STEPS, type UndoSteps } from '../core/undoStack';
-import { focusEntry } from './dropMenu';
+import { focusEntry } from './menuLists';
 import { ModuleMenu } from './moduleMenu';
 
 /** The list at a point of the screen. onJump: goes some steps back (below 0) or ahead. */

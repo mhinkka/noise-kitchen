@@ -1,6 +1,6 @@
 // The General MIDI sub-menu of the Instrument menu: the instruments that have a program, in number order under their families.
 import { gmFamily, gmName, gmOrder, type GmProgram } from '../core/generalMidi';
-import type { MenuItem, MenuSearch, MenuSub } from './dropMenu';
+import type { MenuItem, MenuSearch, MenuSub } from './menuLists';
 
 /** An instrument with its program and its menu entry. */
 export interface GmEntry { gm: GmProgram; item: MenuItem }

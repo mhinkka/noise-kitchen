@@ -50,7 +50,7 @@ The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, in
 
 Switch on **Mic** on a track, arm it with *R* and press record: what the microphone or line input picks up becomes a recording on the track, placed where you played it. The app takes off the delays of the speakers and the microphone that the browser reports; if takes still land late, *Microphone takes* in Settings puts them earlier. A take can last about four minutes.
 
-**Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop. A sample the app already has is quicker: right-click the track’s lane where it should start and choose *Add a sample at …*. The list has the recordings of the song, the other samples kept in this browser and the built-in ones, and can load a file too.
+**Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop. A sample the app already has is quicker: right-click the track’s lane where it should start and open *Add a sample at …*. Its sub-menu has the samples of the song, each of your categories, and the built-in ones, each in its category's colour, with a box to find one by name; resting on a sample tells its details. It can load a file too.
 
 **Record several rounds** by looping a part of the song and recording over it until it goes well. The recording lies over the loop, with the number of its round on it, such as *5/5*: click it to choose which round plays, also while the song goes on. For the best parts of several, split the clip and choose a round for each part. If you change the loop or the tempo, or move the playhead, while recording, the rounds cannot be told apart and the clip holds the first one.
 
@@ -235,6 +235,8 @@ Your saved instruments are also listed in Instruments by Module and, once they h
 **MIDI program** says which of the 128 General MIDI instruments this one stands for, the list MIDI files choose from by number; it shows in the instrument's tooltip, and *Instruments by General MIDI* lists the instruments that have one, by family. The search boxes find instruments by name, or by the program's name or number, such as *violin* or *41*. The built-in instruments with a program follow how hard each note is played, and most of them play chords.
 
 The built-in instruments cannot be changed for good: to save one, or change its description, category or MIDI program, give it a name of your own first.
+
+**Manage your samples** in the *Samples* window: *Settings → General → Samples…*, or *Manage samples…* in SAMPLER's list, in a lane's list of samples and in a recording's *Sample properties*. It shows every sample and recording in this browser, to hear, rename, sort into categories of your own, save as WAV files and delete, one or several at a time, and tells where each is used: in the open song, saved songs and instruments, sub-patches, libraries and module presets. *Select unused* finds those nothing uses. Deleting one that is used asks first, and Undo brings it back until the page is closed.
 
 Your own samples can be loaded into SAMPLER, or recorded straight into it from the microphone with its **Rec** button (up to 30 seconds; the silence at each end is cut and the level evened out).
 
@@ -469,7 +471,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
 | Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar | Hold a finger on the lane, New clip here |
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
-| Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …*; type to find one, Enter takes the first | Hold a finger on the lane, same entry |
+| Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …* → a category; or type to find one, Enter takes the first | Hold a finger on the lane, same entry |
+| Hear, rename, sort and delete samples | *Settings → General → Samples…*; Ctrl or Shift chooses several, Delete deletes them, drag them to a category | Same window; the boxes choose several |
 | See the length, format, sample rate, size and use of a recording’s sample | Right-click the recording → *Sample properties…* | Hold the recording, same entry |
 | Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them, crossfade recordings, or move the others later | Tap a clip, then drag it |
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |

@@ -1,6 +1,6 @@
 // The Instrument menu's list by General MIDI, and finding instruments by their program.
 import { describe, expect, it } from 'vitest';
-import type { MenuItem, MenuSub } from '../../src/ui/dropMenu';
+import type { MenuItem, MenuSub } from '../../src/ui/menuLists';
 import { gmMenu } from '../../src/ui/gmMenu';
 import { instrumentChoices, instrumentsToChoose } from '../../src/ui/presetMenu';
 
