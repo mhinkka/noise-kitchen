@@ -954,3 +954,16 @@ works in any song. `SongClock.harmony` gives the chords and the key, and `SongNo
 - Curves are cached by their notes, as a song goes round a few chords and a polyphonic QUANT needs each four times.
 - The keys on the panel show the song's notes and cannot be clicked while Song is on; the ones chosen before come back with *Off*.
 - *Gated bells* and *In time with the song* have it on, which changes nothing in songs without chords and key.
+
+## 62. The built-in instruments and songs use the harmony, and QUANT never stops between two notes
+
+*Context.* Keys, chords, clips that follow, QUANT's *Song* knob, swing and the shared hall came after most of the built-in instruments and songs, which used none of them.
+
+*Decision.* An instrument whose QUANT makes up its notes has *Song* on *Chords*. It plays as before in a song without chords or a key. Those that bring chords or a tune of their own stay on their own
+notes (*Sub-patch song*, *Switchyard* and *Scene melody*), and a test names them. Every example song has its key, and those with plain harmony have their chords in the row; a test compares them with the notes that play.
+
+- QUANT's keys are locked only while the song really chooses (`QuantAudio.bySong`), not whenever *Song* is on: else the scale of these instruments could not be changed in a song without harmony.
+- Checking the acid line of *House arrangement* showed that QUANT gave a pitch out of tune for a note exactly halfway between two allowed ones, such as B♭ between A♭ and C: the step of the curve was right there, and a WaveShaper
+  draws a line across it. `core/quantize.ts` moves each step a twentieth of a semitone up, so such a note goes to the lower of the two.
+- The orchestral songs share one hall instead of a reverb on each track, which takes about 30% less of the processor. Their levels were measured before and after, and set to match.
+- *House arrangement* swings lightly. The other songs are played as they are written.

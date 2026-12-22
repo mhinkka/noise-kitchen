@@ -49,6 +49,12 @@ describe('presets', () => {
     expect(withBuiltinGm(mine)).toBe(mine);
   });
 
+  it('let the song choose their notes where QUANT does, but for those that bring chords or a tune of their own', () => {
+    const quants = (p: Patch) => flatten(p).modules.filter(m => m.type === 'quant');
+    const alone = PRESETS.filter(p => quants(p.patch).some(m => !m.params.song)).map(p => p.name);
+    expect(alone.sort()).toEqual(['Scene melody', 'Sub-patch song', 'Switchyard']);
+  });
+
   it.each(PRESETS.map(p => [p.name, p] as const))('%s loads unchanged', (_, preset) => {
     expect(sanitize(JSON.parse(JSON.stringify(preset.patch)))).toEqual(preset.patch);
   });

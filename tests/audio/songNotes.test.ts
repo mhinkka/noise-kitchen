@@ -89,11 +89,13 @@ describe('QUANT', () => {
   it('lets through its own notes, or those of the song’s chord, changing as the song plays', () => {
     const engine = new Engine(), own = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['n' + i, i === 1 ? 1 : 0]));
     const s = song({ chords: chords('Am F') }, own), ctx = engine.ctx as unknown as FakeContext;
-    const allowed = () => engine.get<QuantAudio>(engineId(s.tracks[0].id, 'q'))!.allowed();
+    const quant = () => engine.get<QuantAudio>(engineId(s.tracks[0].id, 'q'))!, allowed = () => quant().allowed();
     engine.syncSong(s);
     expect(allowed()).toEqual(OWN);
+    expect(quant().bySong()).toBe(false);
     engine.syncSong({ ...s, tracks: s.tracks.map(t => ({ ...t, instrument: patch({ ...own, song: 1 }) })) });
     expect(allowed()).toEqual(AM);
+    expect(quant().bySong()).toBe(true);
     engine.transport.play();
     const run = (t: number) => { for (; ctx.currentTime < t; ctx.currentTime += 0.025) engine.tick(); };
     run(4);
@@ -102,5 +104,10 @@ describe('QUANT', () => {
     expect(allowed()).toEqual(F);
     engine.syncSong(s);
     expect(allowed()).toEqual(OWN);
+    const { chords: _, ...bare } = s;
+    engine.syncSong({ ...bare, tracks: s.tracks.map(t => ({ ...t, instrument: patch({ ...own, song: 1 }) })) });
+    engine.tick();
+    expect(allowed()).toEqual(OWN);
+    expect(quant().bySong(), 'without chords or a key its keys count').toBe(false);
   });
 });

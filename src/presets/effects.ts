@@ -162,12 +162,12 @@ export const EFFECTS: Preset[] = [
   {
     name: 'Voice-played synth', category: 'Effects & textures',
     desc: 'Make sounds and a synth answers.\n\n' +
-      'FOLLOW turns the microphone level into an envelope that opens the synth\'s filter and VCA, and each new sound picks a random note in C minor pentatonic through S&H.\n\n' +
+      'FOLLOW turns the microphone level into an envelope that opens the synth\'s filter and VCA, and each new sound picks a random note through S&H. QUANT moves it to the chord of the song there now, or to C minor pentatonic while the song has none.\n\n' +
       '**Play:** put on headphones, press **On** on INPUT and allow the microphone. Then hum, clap or tap the desk.\n\n' +
       '**Try:** raise FOLLOW **Threshold** if background noise triggers notes.',
     patch: build(
       [['mic', 'input', { on: 0, gain: 1.5 }], ['fol', 'follow', { gain: 2, thresh: 1.5, att: 0.005, rel: 0.25 }],
-        ['sh', 'sh'], ['atten', 'atten', { att1: 0.25 }], ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+        ['sh', 'sh'], ['atten', 'atten', { att1: 0.25 }], ['quant', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
         ['vco', 'vco', { pw: 0.35 }], ['vcf', 'vcf', { cutoff: 400, res: 0.4, cv: 0.5 }], ['vca', 'vca', { level: 0.5 }],
         ['dly', 'delay', { time: 0.35, fb: 0.3, mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6 }], OUT, SCOPE],
       `mic.l>fol.in fol.gate>sh.trig1 sh.out1>atten.in1 atten.out1>quant.in quant.out>vco.voct vco.saw>vcf.in vcf.lpf>vca.in

@@ -5,7 +5,8 @@ import type { Line } from '../core/automation';
 import type { Song } from '../core/song';
 import { bars, example, hold, makeSong, melody } from './songKit';
 
-/** The four chords that go round, a bar each, in C minor: Cm7, A♭maj7, Fm7 and Gm7. */
+/** The four chords that go round, a bar each, in C minor: their names, for the row over the tracks, which the acid line follows, and their notes. */
+const NAMES = 'Cm7 Abmaj7 Fm7 Gm7 ';
 const CHORDS = ['C4+D#4+G4+A#4', 'C4+D#4+G4+G#4', 'C4+D#4+F4+G#4', 'A#3+D4+F4+G4'];
 const BASS = ['C2', 'G#1', 'F2', 'G1'];
 
@@ -33,4 +34,4 @@ export const house = (name: string): Song => makeSong(name, 124, [
   { name: 'Acid', instrument: example('Gated acid'), clips: [hold(16, 24), hold(40, 54)], vol: 0.6, pan: 0.25, lines: { 'vcf.cutoff': ACID_OPENS } },
   { name: 'Pad', instrument: example('Poly PWM strings'), clips: [bars(24, 32, PADS, 4), bars(32, 48, PADS, 4)], vol: 0.3, lines: { 'vcf.cutoff': PAD_OPENS } },
   { name: 'Bell', instrument: example('Electric bell'), clips: [bars(24, 32, TUNE, 4), bars(40, 48, TUNE, 4)], vol: 0.55, pan: 0.2 },
-]);
+], { key: { root: 0, scale: 'minor' }, chords: NAMES.repeat(14), swing: { unit: 1 / 4, share: 0.54 } });

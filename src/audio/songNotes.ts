@@ -17,6 +17,12 @@ export class SongNotes {
   /** clock: the song. */
   constructor(private readonly clock: () => SongClock) {}
 
+  /** Whether the song offers any notes where it is now. */
+  offers(from: NoteSource) {
+    const song = this.clock();
+    return songNotesAt(song.harmony, song.position(), from) !== undefined;
+  }
+
   /** What counts at audio time now, worked out afresh, so that a song changed while it plays is heard at once. own: the notes where the song has none. */
   plan(now: number, from: NoteSource, own: readonly number[]): NotePlan {
     const song = this.clock(), at = (beat: number) => songNotesAt(song.harmony, beat, from) ?? own;

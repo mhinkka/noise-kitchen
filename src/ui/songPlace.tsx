@@ -12,6 +12,11 @@ import { minutes } from './songDialog';
 const timeText = (at: number, length: number) =>
   (length ? `${at.toFixed(1)} of ${length.toFixed(1)} seconds (${minutes(at)} of ${minutes(length)})` : `${at.toFixed(1)} seconds (${minutes(at)})`);
 
+/** The room around the texts, in pixels: the padding at both sides and the gap between them (see .tport-at). */
+const AROUND = 21;
+/** The least width of the box: that of the last place in the song, so that the toolbar stays still while it plays. The slash and its space take a digit's room. */
+const widest = (bars: number, beatsPerBar: number) => `calc(${barBeat(bars * beatsPerBar - 1, beatsPerBar).length + `${bars}`.length + 1}ch + ${AROUND}px)`;
+
 /** The place in the song, its length and the progress. A song without clips has no end, so only the place shows. */
 export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   const { transport } = engine, bars = barCount(song);
@@ -33,12 +38,11 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   }, true);
 
   return (
-    <span ref={box} className={'tport-at' + (bars ? ' long' : '')} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
+    <span ref={box} className={'tport-at' + (bars ? ' long' : '')} style={bars ? { minWidth: widest(bars, song.beatsPerBar) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
       data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on.`
         : 'Bar and beat. The length of the song shows once it has clips.'}>
       <span className="tport-fill" ref={fill} aria-hidden="true" />
-      {/* As wide as the last place in the song, so that the toolbar stays still while it plays */}
-      <span className="tport-now" ref={place} style={{ minWidth: `${barBeat(Math.max(0, bars * song.beatsPerBar - 1), song.beatsPerBar).length}ch` }} />
+      <span className="tport-now" ref={place} />
       {!!bars && <span className="tport-len">/ {bars}</span>}
     </span>
   );

@@ -33,13 +33,13 @@ export const LEADS: Preset[] = [
   },
   {
     name: 'Quantized LFO melody', category: 'Leads',
-    desc: 'Two slow LFOs at different rates are mixed into QUANT, set to C minor pentatonic, so their wandering voltage becomes a melody that always stays in key and takes a long time to repeat.\n\n' +
+    desc: 'Two slow LFOs at different rates are mixed into QUANT, which keeps to the chords of the song, or to C minor pentatonic while the song has none, so their wandering voltage becomes a melody that always stays in key and takes a long time to repeat.\n\n' +
       'A fast LFO square gates the ADSR.\n\n' +
       '**Try:**\n- Change the scale on QUANT.\n- Turn QUANT\'s **Offset**.',
     patch: build(
       [['lfo1', 'lfo', { rate: 0.13, amp: 0.3 }], ['lfo2', 'lfo', { rate: 0.31, amp: 0.15 }], ['clock', 'lfo', { rate: 5, amp: 1 }],
         ['mix', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }],
-        ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+        ['quant', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
         ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 900, res: 0.25, cv: 0.3 }], ['env', 'adsr', { a: 0.003, d: 0.16, s: 0.2, r: 0.15 }], ['vca', 'vca'],
         ['plate', 'plate', { dry: 0.6, wet: 0.4, size: 0.55, decay: 0.55 }], OUT, SCOPE],
       `lfo1.tri>mix.i1 lfo2.sin>mix.i2 mix.out>quant.in quant.out>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>plate.l

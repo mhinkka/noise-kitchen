@@ -24,39 +24,44 @@ export interface ExampleSong { name: string; make(): Song }
 const exampleSong = (name: string, category: SongCategory, make: (name: string) => Song, desc: string): ExampleSong =>
   ({ name, make: () => categorizeSong(describeSong(make(name), desc), category) });
 
+/** The credit of the songs written for the app, whose notes are from no score or MIDI file. */
+const OURS = '\n\nWritten by Noise Kitchen.';
+/** What the songs that share a hall say of it. */
+const HALL = 'Every instrument plays into one shared reverb, the effect track **Hall**, in place of a reverb of its own: turn a track’s **→ Hall** slider for more or less room.';
+
 /** Every example song, in the menu's order. */
 export const EXAMPLE_SONGS: readonly ExampleSong[] = [
   exampleSong('Canon in D', 'Classical', canon,
     'Johann Pachelbel’s famous canon, complete, for three violins and a cello.\n\n' +
-    'The cello repeats the same eight notes from beginning to end: one clip, made longer. The violins all play one melody, each starting two bars after the one before, so their clips are copies of each other. It starts with slow notes, gets livelier, and calms down again.\n\n' +
+    'The cello repeats the same eight notes from beginning to end: one clip, made longer. The violins all play one melody, each starting two bars after the one before, so their clips are copies of each other. It starts with slow notes, gets livelier, and calms down again. The row over the tracks names the eight chords that go round.\n\n' + HALL + '\n\n' +
     '**Try:**\n- press **S** on one violin to follow the melody alone\n- give a violin another instrument from the Instrument menu, such as Flute\n- change the tempo in the toolbar\n\n' + CANON_CREDIT),
   exampleSong('Prelude in C', 'Classical', prelude,
     'The first prelude of J. S. Bach’s *Well-Tempered Clavier*, on one track.\n\n' +
-    'Nearly every bar is a chord of five notes, played one at a time from the lowest up, and then again. Only the chords change, until the last three bars break the pattern.\n\n' +
+    'Nearly every bar is a chord of five notes, played one at a time from the lowest up, and then again. Only the chords change, until the last three bars break the pattern. The row over the track names them.\n\n' +
     '**Try:**\n- double-click a clip to see the pattern in the piano roll\n- give the track another instrument with several voices, such as Poly cable pad\n- add a track with a slow bass under it\n\n' +
     'Notes from the public domain edition by Tobias Erbsland for the Mutopia Project.'),
   exampleSong('Eine kleine Nachtmusik', 'Classical', nachtmusik,
     'The first movement of W. A. Mozart’s serenade, complete but without its repeats, for a string orchestra of five parts.\n\n' +
     'It opens with a call that everybody plays together. Then the first violins sing, and the others keep the music moving with quick repeated notes.\n\n' +
-    '**Try:**\n- press **S** on Violins 2 or Violas to hear how much goes on under the melody\n- double-click a clip to follow the notes in the piano roll\n- give every track an instrument from *Leads* or *Bass*, for Mozart on synthesizers\n\n' +
+    '**Try:**\n- press **S** on Violins 2 or Violas to hear how much goes on under the melody\n- double-click a clip to follow the notes in the piano roll\n- give every track an instrument from *Leads* or *Bass*, for Mozart on synthesizers\n\n' + HALL + '\n\n' +
     'Notes from the public domain edition by Mike Blackstock for the Mutopia Project.'),
   exampleSong('Symphony No. 7: Allegretto', 'Classical', allegretto,
     'The second movement of Ludwig van Beethoven’s seventh symphony, from beginning to end, for an orchestra on twelve tracks.\n\n' +
     'One rhythm, long, short, short, long, long, runs through nearly all of it. The low strings begin alone; the second violins and then the first join in, each time with a new melody above, until the whole orchestra plays from bar 75. A gentle middle part in A major begins at bar 102, and from bar 184 the strings chase each other in a small fugue.\n\n' +
     '**Try:**\n- press **S** on Violas and Cellos and start at bar 27, to hear the melody that hides under the rhythm\n- press **M** on the winds, and see what is left\n- look at the clips from far out: they show how the music grows\n\n' +
-    'Every instrument plays into one shared reverb, the effect track **Hall**, in place of a reverb of its own: turn a track’s **→ Hall** slider for more or less room. It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
+    HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
     'Notes from the public domain edition by Stelios Samelis for the Mutopia Project. Where the winds (but the bassoons) or the cellos split in two, only the upper line is played.'),
   exampleSong('In the Hall of the Mountain King', 'Classical', mountainKing,
     'Edvard Grieg’s music for Peer Gynt’s escape from the trolls, arranged for an orchestra on fourteen tracks.\n\n' +
     'One tune of four bars is played eighteen times. It starts on a bassoon over plucked basses, climbs from instrument to instrument, and gets louder. From bar 50 the brass, the drums and the piccolo join in, and from bar 58 every bar is faster than the one before.\n\n' +
     '**Try:**\n- drag the tempo marks above the bars, or add more, for an even wilder chase\n- drag a clip to another track to change who plays the tune\n- press **M** on Bass drum and cymbals\n\n' +
-    'Every instrument plays into one shared reverb, the effect track **Hall**, in place of a reverb of its own: turn a track’s **→ Hall** slider for more or less room. It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
+    HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
     'Notes after the public domain piano score in the Mutopia Project; the arrangement is Noise Kitchen’s.'),
   exampleSong('New World Symphony: Largo', 'Classical', largo,
     'The famous tune from the second movement of Antonín Dvořák’s ninth symphony, which he wrote in America in 1893, for a small orchestra on nine tracks.\n\n' +
     'Low brass opens with chords that wander far from home and back. Then an English horn plays the tune, calm and a little homesick. A second tune follows on the clarinet, and at the end the whole orchestra plays both. The movement itself is much longer.\n\n' +
-    '**Try:**\n- press **S** on English horn and Strings, and hear how little the tune needs\n- make the tempo slower, as many conductors do\n- give English horn another instrument, such as Synth cello or Harmonica\n\n' +
-    'The arrangement is Noise Kitchen’s.'),
+    '**Try:**\n- press **S** on English horn and Strings, and hear how little the tune needs\n- make the tempo slower, as many conductors do\n- give English horn another instrument, such as Synth cello or Harmonica\n\n' + HALL + '\n\n' +
+    'The music is Dvořák’s; the arrangement was written by Noise Kitchen.'),
   exampleSong('The Entertainer', 'Jazz & blues', entertainer,
     'Scott Joplin’s famous ragtime from 1902, complete with its repeats, on an old bar-room piano.\n\n' +
     'Each hand has its own track. The left walks steadily between low notes and chords, while the right plays *ragged* time: its accents fall between the beats.\n\n' +
@@ -66,39 +71,35 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'An English tune from the 1500s that everybody still knows, for a small band of old instruments.\n\n' +
     'It has four verses, each with its refrain. The recorder plays the tune over a lute, and then the fiddle takes it, with a cello below. In the third verse the dulcimer varies it in running notes, as players did at the time, while a drum and a tambourine join in. At the end the recorder has the tune again, and the fiddle a second part under it.\n\n' +
     'A bar has six short beats in two groups of three. Here that counts as three beats to a bar.\n\n' +
-    '**Try:**\n- press **S** on Dulcimer and Lute in the third verse, and find the tune in the running notes\n- give Recorder another instrument, such as Pan flute or Whistle\n- press **M** on the drum for a quieter piece, and slow the tempo down\n\n' +
-    'The tune is traditional; the arrangement is Noise Kitchen’s.'),
+    '**Try:**\n- press **S** on Dulcimer and Lute in the third verse, and find the tune in the running notes\n- give Recorder another instrument, such as Pan flute or Whistle\n- press **M** on the drum for a quieter piece, and slow the tempo down\n\n' + HALL + '\n\n' +
+    'The tune is traditional; the arrangement was written by Noise Kitchen.'),
   exampleSong('Neon harbour', 'Pop & rock', neonHarbour,
     'Synth-pop as in the early 1980s: a drum machine, a bass that jumps by octaves, and a synth that sings the hook in place of a singer.\n\n' +
     '- **Hook**, from bars 9, 41 and 77\n- **Verse**, from bars 17 and 49, for the voice\n- **Chorus**, from bars 33 and 61, on other chords\n- **Break**, from bar 57, without the drums\n\n' +
-    '**Try:**\n- loop the chorus on the strip above the bar numbers, and record a tune of your own over it\n- turn **Cutoff** on Bass while it plays\n- give Lead another instrument from *Leads*\n\n' +
-    'Written for Noise Kitchen.'),
+    '**Try:**\n- loop the chorus on the strip above the bar numbers, and record a tune of your own over it\n- turn **Cutoff** on Bass while it plays\n- give Lead another instrument from *Leads*' + OURS),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
     '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: pad and bells without the kick, and the filter of Pad opens slowly\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +
-    'The kick, bass, chords, pad and bells are written notes. Tops and Acid are sequencers that follow the song, and are heard only while their track holds a note.\n\n' +
+    'The kick, bass, chords, pad and bells are written notes. Tops and Acid are sequencers that follow the song, and are heard only while their track holds a note. QUANT in Acid moves its notes to the chords in the row over the tracks. The song swings a little: every second sixteenth note comes late.\n\n' +
     'The **Cutoff** of VCF on Acid and Pad follows a line along the song: press **▸ 1** on those tracks to see it.\n\n' +
-    '**Try:**\n- drag the points of the line on Acid\n- make the first clip on Acid start sooner\n- loop the drop on the strip above the bar numbers, and press **M** on tracks to hear what each adds\n- click cells on TRIGS in Tops to change the beat'),
+    '**Try:**\n- drag the points of the line on Acid\n- make the first clip on Acid start sooner\n- loop the drop on the strip above the bar numbers, and press **M** on tracks to hear what each adds\n- click cells on TRIGS in Tops to change the beat\n- set **Swing** in the toolbar to Off, or to more' + OURS),
   exampleSong('Rubber ball', 'Electronic', rubberBall,
     'A cheerful instrumental that hops along on short notes.\n\n' +
     'A plucked synth has the tune, and a xylophone answers in its gaps. The part from bar 21 has long notes for once. From bar 41 everything is a whole tone higher, an old trick to make the end feel brighter.\n\n' +
-    '**Try:**\n- turn **Morph** on MACRO in Pluck for shorter or longer notes\n- press **S** on Pluck and Xylophone from bar 29, to hear them share the tune\n- set the tempo to 170\n\n' +
-    'Written for Noise Kitchen.'),
+    '**Try:**\n- turn **Morph** on MACRO in Pluck for shorter or longer notes\n- press **S** on Pluck and Xylophone from bar 29, to hear them share the tune\n- set the tempo to 170' + OURS),
   exampleSong('One bar, many chords', 'Electronic', oneBar,
     'A relaxed tune in A minor that shows clips which follow the chords.\n\n' +
     'Bass, Plucks and Pad each hold just **one bar** of notes, written over the first chord and repeated through the whole song. The row of chords over the tracks does the rest: every bar, the notes move to the chord there. The bass and the plucks *keep their shape*, and the pad *moves as little as possible*. Such clips carry a ♪. Drums and Tune are ordinary clips.\n\n' +
     '- **Verse**, from bars 5 and 29\n- **Chorus**, from bars 21 and 45\n- **Bridge**, from bar 37, on chords that hold for two bars\n\n' +
-    '**Try:**\n- click a chord in the row over the tracks, choose another, and play from there\n- double-click the clip on Bass, change its bar, and hear it change everywhere\n- right-click the clip on Pad and choose *Follow the chords: keep the shape*, to hear why pads are better off moving little\n\n' +
-    'Written for Noise Kitchen.'),
+    '**Try:**\n- click a chord in the row over the tracks, choose another, and play from there\n- double-click the clip on Bass, change its bar, and hear it change everywhere\n- right-click the clip on Pad and choose *Follow the chords: keep the shape*, to hear why pads are better off moving little' + OURS),
   exampleSong('Chance of rain', 'Ambient', rain,
     'A mellow piece in D major whose melody and bells are made up by chance, and still fit every chord. It is never the same twice.\n\n' +
     'In Melody, TURING rolls the dice for each step, and QUANT moves the result to a note of the chord in the row over the tracks. Bells does the same with two slow LFOs. That is what the **Song** knob on QUANT is for: set to *Chords*, it changes notes the moment the chord does. Bass and Pad hold one bar each and follow the chords too.\n\n' +
-    '**Try:**\n- press Play again from the start, and hear another melody\n- click a chord in the row over the tracks and choose another: everything follows but the drums\n- turn **Song** on QUANT in Melody to *Key* for a freer tune, or to *Off* to hear it lose the chords\n- turn **Change** on TURING to 0 when you like what it plays\n\n' +
-    'Written for Noise Kitchen.'),
+    '**Try:**\n- press Play again from the start, and hear another melody\n- click a chord in the row over the tracks and choose another: everything follows but the drums\n- turn **Song** on QUANT in Melody to *Key* for a freer tune, or to *Off* to hear it lose the chords\n- turn **Change** on TURING to 0 when you like what it plays' + OURS),
   exampleSong('Slow bells', 'Ambient', ambient,
     'A slow, quiet piece in A minor that is never the same twice.\n\n' +
-    'Four chords go round on the pad, and low notes and a choir join it later. Nobody wrote the bells: slow LFOs choose their notes from a scale that fits every chord, and COIN decides by chance which beats ring.\n\n' +
-    '**Try:**\n- turn **Prob 1** on COIN in Bells for more or fewer bells\n- change the tempo in the toolbar: the bells follow\n- press **S** on Bells to hear them alone'),
+    'Four chords go round on the pad, and low notes and a choir join it later. Nobody wrote the bells: slow LFOs and QUANT choose their notes from the chord in the row over the tracks, and COIN decides by chance which beats ring.\n\n' +
+    '**Try:**\n- turn **Prob 1** on COIN in Bells for more or fewer bells\n- change the tempo in the toolbar: the bells follow\n- click a chord in the row and choose another: the bells change with it\n- press **S** on Bells to hear them alone' + OURS),
 ];
 
 const names = new Set(EXAMPLE_SONGS.map(s => s.name.toLowerCase()));

@@ -1,7 +1,7 @@
 // Example song: a cheerful electronic instrumental that hops along on short notes, written for Noise Kitchen. A plucked synth
 // has the tune, and a xylophone fills its gaps. Near the end everything moves up a whole tone.
 import type { Song } from '../core/song';
-import { bars, detached, example, makeSong, melody, moved, swell } from './songKit';
+import { bars, detached, example, makeSong, melody, moved, progression, swell } from './songKit';
 
 /** The tune, eight bars of short notes. */
 const TUNE = detached(melody(`0.5/ G4 B4 D5 - E5 D5 B4 -   G4 B4 E5 - D5 B4 G4 -   E4 G4 C5 - D5 C5 G4 -   F#4 A4 D5 - 1/ A4 -
@@ -17,6 +17,8 @@ const SONG = melody(`1.5/ E5 0.5/ F#5 1/ G5 E5   1.5/ D5 0.5/ B4 2/ F#4   1.5/ E
 const CHORDS = { G: ['G2', 'D2', 'G3+B3+D4'], EM: ['E2', 'B2', 'G3+B3+E4'], C: ['C2', 'G2', 'G3+C4+E4'], D: ['D2', 'A2', 'F#3+A3+D4'], BM: ['B2', 'F#2', 'F#3+B3+D4'], AM: ['A2', 'E2', 'A3+C4+E4'] };
 type Name = keyof typeof CHORDS;
 const TUNE_ROUND: readonly Name[] = ['G', 'EM', 'C', 'D', 'G', 'EM', 'D', 'G'], SONG_ROUND: readonly Name[] = ['EM', 'BM', 'C', 'G', 'AM', 'EM', 'D', 'D'];
+/** The names of the chords, a bar each. */
+const names = (round: readonly Name[]) => round.map(n => (n.length > 1 ? `${n[0]}m` : n)).join(' ');
 const low = (round: readonly Name[]) => detached(melody('1/ ' + round.map(n => `${CHORDS[n][0]} - ${CHORDS[n][1]} -`).join(' ')), 0.7);
 const between = (round: readonly Name[]) => detached(melody('1/ ' + round.map(n => `- ${CHORDS[n][2]} - ${CHORDS[n][2]}`).join(' ')), 0.35);
 
@@ -38,4 +40,6 @@ export const rubberBall = (name: string): Song => makeSong(name, 140, [
     bars(0, 4, low(['G', 'G', 'G', 'G'])), bars(4, 20, low(TUNE_ROUND), 8), bars(20, 28, low(SONG_ROUND)), bars(28, 36, low(TUNE_ROUND)), bars(36, 40, low(['G', 'G', 'D', 'D'])),
     bars(40, 56, moved(low(TUNE_ROUND), UP), 8), bars(56, 58, moved(melody('1/ G2 0.5/ - G2'), UP))], vol: 0.36 },
   { name: 'Drums', instrument: example('GM drum kit'), clips: [bars(0, 20, HOP, 1), bars(20, 28, CLAPS, 1), bars(28, 36, HOP, 1), bars(36, 56, CLAPS, 1)], vol: 0.77 },
-]);
+], { key: { root: 7, scale: 'major' }, chords: [
+  ...progression([names(['G', 'G', 'G', 'G']), names(TUNE_ROUND), names(TUNE_ROUND), names(SONG_ROUND), names(TUNE_ROUND), names(['G', 'G', 'D', 'D'])].join(' ')),
+  ...progression([names(TUNE_ROUND), names(TUNE_ROUND), names(['G', 'G'])].join(' '), UP)] });

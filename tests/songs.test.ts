@@ -6,7 +6,7 @@ import { inKey } from '../src/core/scales';
 import { songNotesAt } from '../src/core/songNotes';
 import { sanitizeSong, songEnd, type Song } from '../src/core/song';
 import { isEffectTrack } from '../src/core/sends';
-import { noteRoute, noteTargets, trackNotes } from '../src/core/songPlayback';
+import { noteRoute, noteTargets, playsDrums, trackNotes } from '../src/core/songPlayback';
 import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
 import { melody, scoreClips, topLine } from '../src/songs/songKit';
 
@@ -93,7 +93,7 @@ describe('The songs from scores', () => {
 
   it('have all their tracks, bars and notes', () => {
     expect(shape('The Entertainer')).toEqual([2, 152, 1394 + 1227]);
-    expect(shape('Eine kleine Nachtmusik')).toEqual([5, 137, 830 + 761 + 766 + 2 * 598]);
+    expect(shape('Eine kleine Nachtmusik')).toEqual([5 + 1, 137, 830 + 761 + 766 + 2 * 598]);
     expect(shape('Symphony No. 7: Allegretto')).toEqual([12 + 1, 278, 5642]); // and the shared hall
     expect(shape('In the Hall of the Mountain King')).toEqual([14 + 1, 88, 2487]);
   });
@@ -127,6 +127,31 @@ describe('Chance of rain', () => {
   });
 });
 
+describe('The keys and chords of the songs', () => {
+  it.each(EXAMPLE_SONGS.map(e => e.name))('%s has its key, and nearly all of its notes are in it', name => {
+    const s = song(name), pitched = s.tracks.filter(t => !playsDrums(t.instrument)).flatMap(t => t.clips.flatMap(c => c.notes));
+    expect(s.key).toBeDefined();
+    // The movements that change key on the way have fewer; a sequencer's track holds a C whatever the key
+    expect(pitched.filter(n => inKey(s.key!, n.pitch)).length / pitched.length).toBeGreaterThan(0.6);
+  });
+
+  // The melodies pass through notes between those of the chords, so not all of them are in one
+  it.each([['Canon in D', 3, 1], ['Prelude in C', 0, 0.93], ['New World Symphony: Largo', 4, 0.95], ['New World Symphony: Largo', 5, 0.95], ['Greensleeves', 3, 1], ['Greensleeves', 4, 1],
+    ['Neon harbour', 1, 1], ['Neon harbour', 4, 1], ['Neon harbour', 5, 1], ['House arrangement', 2, 1], ['House arrangement', 3, 1], ['House arrangement', 5, 1],
+    ['Rubber ball', 3, 1], ['Rubber ball', 4, 1], ['Slow bells', 1, 1], ['Slow bells', 2, 1]] as const)('%s: track %i plays the notes of the chords', (name, track, share) => {
+    const s = song(name), notes = played(s, track);
+    expect(s.chords!.every(c => c.beat < songEnd(s))).toBe(true);
+    expect(notes.filter(n => songNotesAt(s, n.start, 'chords')!.includes(n.pitch % 12)).length / notes.length).toBeGreaterThanOrEqual(share);
+  });
+});
+
+describe('The credits of the songs', () => {
+  it('say of every song that it was written by Noise Kitchen, or whose edition its notes are from', () => {
+    const texts = EXAMPLE_SONGS.map(e => [e.name, e.make().desc ?? ''] as const);
+    for (const [name, desc] of texts) expect(/ritten by Noise Kitchen\./.test(desc) !== /Mutopia Project/.test(desc), name).toBe(true);
+  });
+});
+
 describe('songKit', () => {
   it('parts notes repeated at once, and starts phrases at their bars', () => {
     const clips = scoreClips({ phrases: ['C4 C4 D4'], order: [[0, 0], [5, 0]] }, 2);
@@ -151,7 +176,7 @@ describe('melody', () => {
 });
 
 describe('the shared hall', () => {
-  it.each(['Symphony No. 7: Allegretto', 'In the Hall of the Mountain King'])('of %s is the last track, and every other sends to it', name => {
+  it.each(['Symphony No. 7: Allegretto', 'In the Hall of the Mountain King', 'Canon in D', 'Eine kleine Nachtmusik', 'New World Symphony: Largo', 'Greensleeves'])('of %s is the last track, and every other sends to it', name => {
     const s = song(name), hall = s.tracks[s.tracks.length - 1];
     expect(isEffectTrack(hall)).toBe(true);
     for (const t of s.tracks.slice(0, -1)) expect(t.sends?.[hall.id], t.name).toBeGreaterThan(0);

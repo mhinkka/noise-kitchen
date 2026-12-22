@@ -129,6 +129,8 @@ category (one of `SONG_CATEGORIES` in `core/categories.ts`) and a Markdown descr
   `solo` for each part that has one line. Render the busiest bars, and keep their cost below about 70% of real time.
 - `example(name)` is a built-in instrument. A song that needs a new sound gets a new preset (see above), so that it can be
   used in other songs too.
+- **Give it its harmony:** `makeSong` takes the `key`, and the `chords` as text (`'Am F 2/ G E7'`, one to a bar unless a length says otherwise) or from
+  `progression`. Add it to the test that compares the chords with the notes that play. `hall` gives all tracks one shared reverb, best with `player`.
 - **A sequencer needs a gate.** With its Run on it also plays while the song is stopped, so let the track's note open
   it: TRACK IN's gate into LOGIC or a VCA, and a `hold` clip where it should be heard.
 - **Balance it by measuring.** Render it with `renderSong`, the mix and each track alone, and keep peaks below the limiter.

@@ -2,7 +2,7 @@
 // melody, each starting two bars after the last, so the song is one looped clip and the same clips on three tracks.
 import type { Song } from '../core/song';
 import { CANON_MELODY } from './canonNotes';
-import { bars, example, makeSong, melody } from './songKit';
+import { bars, makeSong, melody, player, progression } from './songKit';
 
 /** Whom the notes are from, as their licence asks. It is in the song's instruments too, so that it goes along when the song is shared. */
 export const CANON_CREDIT = 'Notes from *Canon per 3 Violini e Basso*, edited by Michael Fischer v. Mollard for the Mutopia Project, CC BY 4.0, converted from MIDI with the last note held longer.';
@@ -16,10 +16,13 @@ const voice = (enters: number, last: string) => [
   bars(END, END + 1, melody(`4/ ${last}`)),
 ];
 
+/** The chords over the cello's eight notes, one to a beat. */
+const ROUND = progression('1/ D A Bm F#m G D G A');
+
 /** The song. */
 export const canon = (name: string): Song => makeSong(name, 60, [
-  { name: 'Violin 1', instrument: example('Synth violin', CANON_CREDIT), clips: voice(2, 'A4'), vol: 0.5, pan: -0.5 },
-  { name: 'Violin 2', instrument: example('Synth violin', CANON_CREDIT), clips: voice(4, 'F#5'), vol: 0.5 },
-  { name: 'Violin 3', instrument: example('Synth violin', CANON_CREDIT), clips: voice(6, 'D5'), vol: 0.5, pan: 0.5 },
-  { name: 'Cello', instrument: example('Synth cello', CANON_CREDIT), clips: [bars(0, END, melody('D3 A2 B2 F#2 G2 D2 G2 A2'), 2), bars(END, END + 1, melody('4/ D3'))], vol: 0.85 },
-]);
+  { name: 'Violin 1', instrument: player('Synth violin', { credit: CANON_CREDIT }), clips: voice(2, 'A4'), vol: 0.5, pan: -0.5 },
+  { name: 'Violin 2', instrument: player('Synth violin', { credit: CANON_CREDIT }), clips: voice(4, 'F#5'), vol: 0.53 },
+  { name: 'Violin 3', instrument: player('Synth violin', { credit: CANON_CREDIT }), clips: voice(6, 'D5'), vol: 0.54, pan: 0.5 },
+  { name: 'Cello', instrument: player('Synth cello', { credit: CANON_CREDIT }), clips: [bars(0, END, melody('D3 A2 B2 F#2 G2 D2 G2 A2'), 2), bars(END, END + 1, melody('4/ D3'))], vol: 0.9 },
+], { hall: 0.3, key: { root: 2, scale: 'major' }, chords: [...Array<typeof ROUND>(END / 2).fill(ROUND).flat(), ...progression('D')] });

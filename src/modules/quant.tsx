@@ -1,8 +1,9 @@
 // QUANT: rounds a 1 V/oct pitch voltage to the nearest of the notes switched on, so any voltage plays in tune.
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongNotes, type NotePlan } from '../audio/songNotes';
 import { NOTE_NAMES, param, port, toggle } from '../core/params';
+import { quantizeCurve } from '../core/quantize';
 import { SCALES } from '../core/scales';
 import type { NoteSource } from '../core/songNotes';
 import type { ModuleSpec } from '../core/types';
@@ -77,6 +78,12 @@ export class QuantAudio extends AudioModule {
   /** The notes let through now: those of the panel's keys, or of the song. */
   allowed() { return this.notes; }
 
+  /** Whether the song chooses the notes now: Song is on, and the song has a chord or a key here. */
+  bySong() {
+    const from = SOURCES[Math.round(this.params.song)];
+    return !!from && this.song.offers(from);
+  }
+
   tick(now: number) {
     const from = SOURCES[Math.round(this.params.song)], own = this.ownNotes();
     if (this.coming && this.coming.t <= now) this.swap();
@@ -130,29 +137,11 @@ const KEPT = 24;
 
 /** The curve that takes every input voltage to the nearest of some notes; without any it passes through. */
 function staircase(on: readonly number[]): Float32Array {
-  const key = on.join(), curve = made.get(key) ?? new Float32Array(CURVE_SIZE);
-  if (!made.delete(key)) {
-    for (let i = 0; i < CURVE_SIZE; i++) {
-      const v = (i / (CURVE_SIZE - 1)) * 2 * RANGE - RANGE; // input volts
-      curve[i] = (on.length ? nearest(v, on) : v) / RANGE;
-    }
-  }
+  const key = on.join(), curve = made.get(key) ?? quantizeCurve(on, RANGE, CURVE_SIZE);
+  made.delete(key);
   made.set(key, curve); // the latest used is last
   if (made.size > KEPT) made.delete(made.keys().next().value!);
   return curve;
-}
-
-/** The enabled note (in volts, 1/12 V per semitone) nearest to v. */
-function nearest(v: number, on: readonly number[]) {
-  const semis = v * 12, oct = Math.floor(semis / 12);
-  let best = 0, dist = Infinity;
-  for (let o = oct - 1; o <= oct + 1; o++) {
-    for (const n of on) {
-      const s = o * 12 + n, d = Math.abs(s - semis);
-      if (d < dist) { dist = d; best = s; }
-    }
-  }
-  return best / 12;
 }
 
 /** The tooltip of what the Song knob puts out of use. */
@@ -162,12 +151,13 @@ function QuantPanel() {
   const { mod, spec, a } = usePanel();
   const audio = useAudio<QuantAudio>();
   const keys = useRef<(HTMLButtonElement | null)[]>([]);
+  /** Whether the song chooses the notes: the keys then only show them. */
+  const [song, setSong] = useState(false);
   useRaf(() => {
+    setSong(audio()?.bySong() ?? false);
     const n = audio()?.note() ?? -1, allowed = audio()?.allowed();
     keys.current.forEach((k, i) => { k?.classList.toggle('play', i === n); k?.classList.toggle('now', !!allowed?.includes(i)); });
   });
-  /** Whether the song chooses the notes: the keys then only show them. */
-  const song = mod.params.song >= 0.5;
   const toggleNote = (n: number, on: boolean) => { if (song) return; a.begin(changedKnob(mod, 'n' + n)); a.setParam(mod.id, 'n' + n, on ? 0 : 1); };
   const pickScale = (notes: readonly number[]) => { if (song) return; a.begin(changedModule(mod)); NOTE_IDS.forEach(n => a.setParam(mod.id, 'n' + n, notes.includes(n) ? 1 : 0)); };
   const whites = NOTE_IDS.filter(n => !BLACK.has(n));

@@ -9,6 +9,7 @@ import { laneAt, type Lanes } from '../../src/core/lanes';
 import { addTrack, makeClip, mixTrack, putClip, songFromPatch, trackName, type Note, type Song } from '../../src/core/song';
 import { notesStarting, trackNotes } from '../../src/core/songPlayback';
 import { PRESETS } from '../../src/presets';
+import { swung } from '../../src/core/swing';
 import { EXAMPLE_SONGS } from '../../src/songs';
 import { voicePatch } from '../fixtures';
 
@@ -95,7 +96,8 @@ describe('a song saved and opened again', () => {
     const back = songOfParts(m, 'x', m.parts.map(part => ({ part, instrument: voicePatch() })));
     chosen.forEach(({ track }, i) => {
       const key = (n: { pitch: number; start: number }) => `${n.pitch} ${Math.round(n.start * 960)}`;
-      const was = new Map(trackNotes(s, track).map(n => [key(n), n])), now = notesStarting(back.tracks[i].clips, 0, Infinity);
+      // A file says how a song swings by where its notes are
+      const was = new Map(trackNotes(s, track).map(n => ({ ...n, start: swung(n.start, s.swing), end: swung(n.end, s.swing) })).map(n => [key(n), n])), now = notesStarting(back.tracks[i].clips, 0, Infinity);
       expect(new Set(now.map(key))).toEqual(new Set(was.keys()));
       const strays = now.filter(n => Math.abs(n.end - was.get(key(n))!.end) > 0.002).length;
       expect(strays / now.length).toBeLessThan(0.02); // only where a pitch starts again while it sounds

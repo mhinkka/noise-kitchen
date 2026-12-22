@@ -34,8 +34,8 @@ function subPatchBand(): Patch {
   const dr = drums('clock.x4', { len3: 16, hits3: 11 }, { kick: 1, clap: 0.6, hat: 0.35 });
   let p = build(
     [['clock', 'clock', { bpm: 112 }], ...dr.mods,
-      ['bt', 'turing', { len: 8, change: 0, range: 1 }], ['bq', 'quant', C_MINOR_PENTA], ...bv.mods,
-      ['lt', 'turing', { len: 16, change: 0.08, range: 1.5 }], ['lq', 'quant', { ...C_MINOR_PENTA, offset: 0 }], ...lv.mods,
+      ['bt', 'turing', { len: 8, change: 0, range: 1 }], ['bq', 'quant', { ...C_MINOR_PENTA, song: 1 }], ...bv.mods,
+      ['lt', 'turing', { len: 16, change: 0.08, range: 1.5 }], ['lq', 'quant', { ...C_MINOR_PENTA, song: 1 }], ...lv.mods,
       ['bus', 'mix', { l1: 0.9, l2: 0.8, l3: 0.6, l4: 0.5, master: 0.8 }], ['echo', 'ddl', { mode: 1, fb: 0.4, mix: 1 }],
       ['plate', 'plate', { dry: 0.9, wet: 0.3, size: 0.55 }], OUT, SCOPE],
     `${dr.wires}
@@ -195,7 +195,7 @@ export const SUB_PRESETS: Preset[] = [
   {
     name: 'Sub-patch band', category: 'Bands & grooves',
     desc: 'A whole band in seven modules, made of sub-patches.\n\n' +
-      '- **DRUMS**: holds a EUCLID with KICK, clap and HAT.\n- **BASS** and **LEAD**: each hold a TURING looper, a QUANT in C minor pentatonic and a VOICE sub-patch of their own (VCO, VCF, ADSR, VCA).\n- **FX**: holds the mixer, a synced ping-pong echo on the lead and a PLATE.\n\n' +
+      '- **DRUMS**: holds a EUCLID with KICK, clap and HAT.\n- **BASS** and **LEAD**: each hold a TURING looper, a QUANT that keeps to the chords of the song (C minor pentatonic while it has none) and a VOICE sub-patch of their own (VCO, VCF, ADSR, VCA).\n- **FX**: holds the mixer, a synced ping-pong echo on the lead and a PLATE.\n\n' +
       'Each shows only its main knobs. Double-click a sub-patch\'s name to open it and change what is inside; Esc comes back out.\n\n' +
       '**Play:** press **Run** on CLOCK.\n\n' +
       '**Try:**\n- Try **Kicks** and **Hats** on DRUMS.\n- Try **Change** on LEAD to let the melody wander.\n- Try the levels on FX.',

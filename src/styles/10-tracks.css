@@ -32,7 +32,6 @@
 .tport-at.long{background:#111214;box-shadow:inset 0 0 0 1px #3a3b40}
 .tport-fill{position:absolute;inset:0;background:#2f5a34;transform:scaleX(0);transform-origin:left}
 .tport-now,.tport-len{position:relative;white-space:nowrap}
-.tport-now{text-align:right}
 .tport-len{color:#a9abb3}
 .tport-bpm{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
 .tport-bpm input{width:58px;padding:3px 5px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit}

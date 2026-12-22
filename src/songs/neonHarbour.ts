@@ -11,12 +11,15 @@ const VERSE = melody(`1/ - 0.5/ E4 F#4 1.5/ G4 0.5/ F#4   2/ D4 1/ - 0.5/ B3 D4 
 const CHORUS = melody(`1.5/ E5 0.5/ D5 1/ E5 G5   1.5/ F#5 0.5/ E5 2/ D5   1.5/ B4 0.5/ D5 1/ E5 F#5   3/ F#5 0.5/ E5 D5
   1.5/ E5 0.5/ D5 1/ E5 G5   1.5/ A5 0.5/ G5 2/ F#5   4/ G5   2/ E5 2/ -`);
 
-/** A chord: its bass note in two octaves, its notes for the pad, and those the arpeggio climbs. */
-interface Chord { low: string; high: string; pad: string; up: string }
-const chord = (low: string, high: string, pad: string, up: string): Chord => ({ low, high, pad, up });
-const EM = chord('E2', 'E3', 'E3+G3+B3+E4', 'E4 G4 B4 E5'), G = chord('G2', 'G3', 'D3+G3+B3+D4', 'D4 G4 B4 D5'), D = chord('D2', 'D3', 'D3+F#3+A3+D4', 'D4 F#4 A4 D5');
-const A = chord('A2', 'A3', 'E3+A3+C#4+E4', 'E4 A4 C#5 E5'), C = chord('C2', 'C3', 'E3+G3+C4+E4', 'E4 G4 C5 E5'), BM = chord('B2', 'B3', 'D3+F#3+B3+D4', 'D4 F#4 B4 D5');
+/** A chord: its name, its bass note in two octaves, its notes for the pad, and those the arpeggio climbs. */
+interface Chord { name: string; low: string; high: string; pad: string; up: string }
+const chord = (name: string, low: string, high: string, pad: string, up: string): Chord => ({ name, low, high, pad, up });
+const EM = chord('Em', 'E2', 'E3', 'E3+G3+B3+E4', 'E4 G4 B4 E5'), G = chord('G', 'G2', 'G3', 'D3+G3+B3+D4', 'D4 G4 B4 D5'), D = chord('D', 'D2', 'D3', 'D3+F#3+A3+D4', 'D4 F#4 A4 D5');
+const A = chord('A', 'A2', 'A3', 'E3+A3+C#4+E4', 'E4 A4 C#5 E5'), C = chord('C', 'C2', 'C3', 'E3+G3+C4+E4', 'E4 G4 C5 E5'), BM = chord('Bm', 'B2', 'B3', 'D3+F#3+B3+D4', 'D4 F#4 B4 D5');
 const ROUND = [EM, G, D, A], LIFT = [C, D, EM, BM, C, D, EM, EM];
+
+/** The chords from start to end, a bar each (see the song's parts below). */
+const NAMES = [...Array<typeof ROUND>(8).fill(ROUND), LIFT, ...Array<typeof ROUND>(5).fill(ROUND), LIFT, LIFT, ROUND, ROUND].flat().map(c => c.name).join(' ');
 
 const bass = (cs: readonly Chord[]) => detached(melody('0.5/ ' + cs.map(c => `${c.low} ${c.low} ${c.high} ${c.low} ${c.low} ${c.high} ${c.low} ${c.high}`).join(' ')), 0.8);
 const pad = (cs: readonly Chord[]) => melody('4/ ' + cs.map(c => c.pad).join(' '));
@@ -43,4 +46,4 @@ export const neonHarbour = (name: string): Song => makeSong(name, 132, [
     bars(56, 60, swell(arp(ROUND), 0.7)), bars(76, 84, swell(arp(ROUND), 0.7), 4)], vol: 0.24, pan: 0.35 },
   { name: 'Strings', instrument: example('Poly PWM strings'), clips: [
     bars(8, 32, pad(ROUND), 4), bars(32, 40, pad(LIFT)), bars(40, 60, pad(ROUND), 4), bars(60, 76, pad(LIFT), 8), bars(76, 84, pad(ROUND), 4)], vol: 0.23, pan: -0.25 },
-]);
+], { key: { root: 4, scale: 'minor' }, chords: NAMES });

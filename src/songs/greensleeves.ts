@@ -1,7 +1,7 @@
 // Example song: the English tune Greensleeves, from the 1500s, as four verses for a small band of old instruments. The tune
 // belongs to nobody; the accompaniment, the second part and the variation were written for Noise Kitchen, not taken from an edition.
 import type { Note, Song } from '../core/song';
-import { bars, example, makeSong, melody, swell } from './songKit';
+import { bars, makeSong, melody, player, progression, swell } from './songKit';
 
 /** Beats to a bar: the piece is in 6/8, which is three quarter notes. */
 const BAR = 3;
@@ -48,6 +48,8 @@ const BROKEN = {
 type Chord = keyof typeof BROKEN;
 /** The chords of a verse and refrain, a bar each. */
 const CHORDS: readonly Chord[] = ['A', 'G', 'A', 'E', 'A', 'G', 'AE', 'A', 'C', 'G', 'F', 'E', 'C', 'G', 'AE', 'A'];
+/** The names of the chords for the row over the tracks, a bar each but for AE. */
+const names = (chords: readonly Chord[]) => chords.map(c => (c === 'AE' ? '1.5/ Am E 3/' : c === 'A' ? 'Am' : c)).join(' ');
 /** The bass's bars. */
 const LOW: Record<Chord, string> = { A: '3/ A2', G: '3/ G2', C: '3/ C3', F: '3/ F2', E: '3/ E2', AE: '1.5/ A2 E2' };
 
@@ -67,12 +69,12 @@ const last = (chord: string) => bars(END, END + 2, melody(`5/ ${chord}`), undefi
 
 /** The song, in bars: the lute alone 0–4, four verses of 16, slowing down in the last, and a chord held to 70. */
 export const greensleeves = (name: string): Song => makeSong(name, 96, [
-  { name: 'Recorder', instrument: example('Recorder'), clips: [bars(3, 4, UPBEAT, undefined, BAR), verse(0, TUNE), verse(3, closing(TUNE)), last('A4')], vol: 0.6, pan: 0.1 },
-  { name: 'Fiddle', instrument: example('Fiddle'), clips: [verse(1, swell(TUNE, 0.7)), verse(3, swell(closing(SECOND), 0.6)), last('E4')], vol: 0.5, pan: -0.3 },
-  { name: 'Dulcimer', instrument: example('Dulcimer'), clips: [verse(2, VARIATION), last('C5')], vol: 0.5, pan: 0.3 },
-  { name: 'Lute', instrument: example('Lute keys'), clips: [
+  { name: 'Recorder', instrument: player('Recorder'), clips: [bars(3, 4, UPBEAT, undefined, BAR), verse(0, TUNE), verse(3, closing(TUNE)), last('A4')], vol: 0.6, pan: 0.1 },
+  { name: 'Fiddle', instrument: player('Fiddle'), clips: [verse(1, swell(TUNE, 0.7)), verse(3, swell(closing(SECOND), 0.6)), last('E4')], vol: 0.5, pan: -0.3 },
+  { name: 'Dulcimer', instrument: player('Dulcimer'), clips: [verse(2, VARIATION), last('C5')], vol: 0.5, pan: 0.3 },
+  { name: 'Lute', instrument: player('Lute keys'), clips: [
     bars(0, 4, swell(melody(`0.5/ ${BROKEN.A} ${BROKEN.G} ${BROKEN.AE} ${BROKEN.A}`), 0.6), undefined, BAR),
     ...STARTS.map((_, n) => verse(n, swell(LUTE, 0.65))), last('A2+E3+A3+C4')], vol: 0.4, pan: -0.1 },
-  { name: 'Cello', instrument: example('Synth cello'), clips: [...[1, 2, 3].map(n => verse(n, swell(BASS, 0.7))), last('A2')], vol: 0.5 },
-  { name: 'Drum and tambourine', instrument: example('GM drum kit'), clips: [bars(STARTS[2], STARTS[2] + VERSE, DRUMS, 2, BAR), bars(STARTS[3], END - 1, DRUMS, 2, BAR)], vol: 0.5 },
-], { beatsPerBar: BAR, tempos: [{ beat: (END - 2) * BAR, bpm: 84 }, { beat: (END - 1) * BAR, bpm: 70 }] });
+  { name: 'Cello', instrument: player('Synth cello'), clips: [...[1, 2, 3].map(n => verse(n, swell(BASS, 0.7))), last('A2')], vol: 0.5 },
+  { name: 'Drum and tambourine', instrument: player('GM drum kit'), clips: [bars(STARTS[2], STARTS[2] + VERSE, DRUMS, 2, BAR), bars(STARTS[3], END - 1, DRUMS, 2, BAR)], vol: 0.5 },
+], { hall: 0.25, key: { root: 9, scale: 'dorian' }, chords: progression([names(['A', 'G', 'AE', 'A']), ...STARTS.map(() => names(CHORDS)), 'Am Am'].join(' '), 0, BAR), beatsPerBar: BAR, tempos: [{ beat: (END - 2) * BAR, bpm: 84 }, { beat: (END - 1) * BAR, bpm: 70 }] });

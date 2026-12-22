@@ -24,4 +24,4 @@ export const allegretto = (name: string): Song => makeSong(name, 72, [
   { name: 'Violas', instrument: player('Viola'), clips: clips(S.VIOLA), vol: 0.38, pan: 0.2 },
   { name: 'Cellos', instrument: player('Synth cello'), clips: line(S.CELLO), vol: 0.36, pan: 0.4 },
   { name: 'Double basses', instrument: player('Contrabass', { solo: true }), clips: clips(S.BASS), vol: 0.36, pan: 0.5 },
-], { beatsPerBar: BAR, hall: 0.3 });
+], { beatsPerBar: BAR, hall: 0.3, key: { root: 9, scale: 'minor' } });

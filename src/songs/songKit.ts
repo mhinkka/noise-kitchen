@@ -2,12 +2,13 @@
 // instruments.
 import { withLine, type Line } from '../core/automation';
 import { sanitizeFollow, type FollowWay } from '../core/chordFollow';
-import { parseChord, type Chord } from '../core/chords';
-import { putChords } from '../core/chordTrack';
+import { parseChord, transposeChord, type Chord } from '../core/chords';
+import { putTimedChords, type TimedChord } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
 import { withInfo } from '../core/instrumentInfo';
 import { uid } from '../core/patch';
 import { makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
+import type { Swing } from '../core/swing';
 import type { ModType, Patch } from '../core/types';
 import type { SongKey } from '../core/scales';
 import { PRESETS } from '../presets';
@@ -56,6 +57,19 @@ function chordOf(name: string): Chord {
   const chord = parseChord(name);
   if (!chord) throw new Error(`Not a chord: ${name}`);
   return chord;
+}
+
+/**
+ * Chords one after another, such as "Am7 F 2/ G E7". A number and a slash set how many beats those after it last, as in melody;
+ * length: until then. up: moves them by some semitones.
+ */
+export function progression(text: string, up = 0, length = 4): TimedChord[] {
+  const out: TimedChord[] = [];
+  for (const word of text.trim().split(/\s+/)) {
+    if (word.endsWith('/')) length = beats(word.slice(0, -1));
+    else out.push({ chord: transposeChord(chordOf(word), up), length });
+  }
+  return out;
 }
 
 /** A clip that follows the chords of the song in a way, its notes written over one chord, such as "Am7". */
@@ -115,12 +129,12 @@ const LONG_RING = 0.6;
 const ONE_VOICE: Record<string, string> = { pv: 'voct', pg: 'gate', pvel: 'vel' };
 
 /**
- * An example instrument for a big orchestra, where so many play at once that each must be light on the processor. Its oscilloscope is
+ * An example instrument for an orchestra, where so many play at once that each must be light on the processor. Its oscilloscope is
  * bypassed, and so is its reverb, as the song's shared hall serves them all (makeSong's hall), and a sound that rings long is cut shorter.
- * solo: it plays one voice, for a part with a single line, which takes a third of the work.
+ * solo: it plays one voice, for a part with a single line, which takes a third of the work. credit: as in example.
  */
-export function player(name: string, { solo = false } = {}): Patch {
-  const p = example(name), idle = new Set<ModType>(['scope', 'plate']), keys = p.modules.find(m => m.type === 'keys')?.id;
+export function player(name: string, { solo = false, credit }: { solo?: boolean; credit?: string } = {}): Patch {
+  const p = example(name, credit), idle = new Set<ModType>(['scope', 'plate']), keys = p.modules.find(m => m.type === 'keys')?.id;
   return {
     ...p,
     modules: p.modules.map(m => {
@@ -150,15 +164,16 @@ const HALL = 'Shared hall';
 
 /**
  * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
- * key, chords: the song's, the chords by name, one to a bar.
+ * key, swing: the song's.
+ * chords: the song's from its start, as text or made by progression, one to a bar unless told otherwise.
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, tempos, hall, key, chords }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string } = {}): Song {
+  { beatsPerBar = 4, tempos, hall, key, chords, swing }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
   const song: Song = {
-    name, bpm, beatsPerBar, ...(key ? { key } : {}), ...(tempos ? { tempos } : {}),
+    name, bpm, beatsPerBar, ...(key ? { key } : {}), ...(swing ? { swing } : {}), ...(tempos ? { tempos } : {}),
     tracks: [
       ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, ...t }, i): Track => ({
         id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatsPerBar), vol, pan,
@@ -167,5 +182,5 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
       ...(room ? [room] : []),
     ],
   };
-  return chords ? putChords(song, 0, chords.trim().split(/\s+/).map(chordOf)) : song;
+  return chords ? putTimedChords(song, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : song;
 }

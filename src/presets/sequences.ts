@@ -75,11 +75,11 @@ export const SEQUENCES: Preset[] = [
   },
   {
     name: 'Staircase arpeggio', category: 'Sequences & arpeggios',
-    desc: 'S&H samples a slow LFO triangle instead of noise: a fast clock takes snapshots of the smooth sweep, turning it into a staircase that QUANT plays as rising and falling arpeggios in C major. A MACRO wavetable voice is struck on every step. SCOPE shows the smooth wave and its steps.\n\n' +
+    desc: 'S&H samples a slow LFO triangle instead of noise: a fast clock takes snapshots of the smooth sweep, turning it into a staircase that QUANT plays as rising and falling arpeggios on the chords of the song, or in C major while the song has none. A MACRO wavetable voice is struck on every step. SCOPE shows the smooth wave and its steps.\n\n' +
       '**Try:** turn the slow LFO\'s **Rate** and **Amount** to reshape the arpeggio.',
     patch: build(
       [['sweep', 'lfo', { rate: 0.18, amp: 0.4 }], ['clock', 'lfo', { rate: 7, amp: 1 }], ['sh', 'sh'],
-        ['quant', 'quant', { n1: 0, n3: 0, n6: 0, n8: 0, n10: 0 }],
+        ['quant', 'quant', { song: 1, n1: 0, n3: 0, n6: 0, n8: 0, n10: 0 }],
         ['osc', 'macro', { model: 5, harm: 0.45, timbre: 0.35, morph: 0.3, decay: 0.35, color: 0.6 }],
         ['plate', 'plate', { dry: 0.5, wet: 0.3, size: 0.55, decay: 0.55 }], OUT, SCOPE],
       `sweep.tri>sh.in1 clock.sqr>sh.trig1 sh.out1>quant.in quant.out>osc.voct clock.sqr>osc.trig

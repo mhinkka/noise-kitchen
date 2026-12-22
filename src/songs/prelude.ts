@@ -18,6 +18,10 @@ const CHORDS = [
   'G2 E3 G3 C4 G4', 'G2 D3 G3 C4 F4', 'G2 D3 G3 B3 F4', 'C2 C3 G3 A#3 E4',
 ];
 
+/** The names of the chords, a bar each. In bar 23 the C is on its way from one chord to the next, and in the last three the bass stays on C. */
+const NAMES = `C Dm7/C G7/B C Am/C D7/C G/B Cmaj7/B Am7 D7 G C#dim7/G Dm/F Bdim7/F C/E Fmaj7/E
+  Dm7 G7 C C7 Fmaj7 F#dim7 G#dim7 G7 C/G Gsus4 G7 F#dim7/G C/G Gsus4 G7 C7 F/C G7/C C`;
+
 /** Half a bar: the two lowest notes are held, and the other three go round twice in sixteenths. */
 function half(chord: string, at: number): Note[] {
   const [bass, tenor, ...upper] = melody(chord).map(n => n.pitch);
@@ -42,4 +46,4 @@ export const prelude = (name: string): Song => makeSong(name, 66, [{
       ...melody('4/ C2+E4+G4+C5').map(n => ({ ...n, start: n.start + 8 })),
     ]),
   ],
-}]);
+}], { key: { root: 0, scale: 'major' }, chords: NAMES });

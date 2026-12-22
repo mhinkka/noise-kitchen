@@ -10,4 +10,4 @@ const BAR = 2;
 export const entertainer = (name: string): Song => makeSong(name, 76, [
   { name: 'Right hand', instrument: example('Honky-tonk piano'), clips: scoreClips(RIGHT, BAR), vol: 0.4, pan: 0.15 },
   { name: 'Left hand', instrument: example('Honky-tonk piano'), clips: scoreClips(LEFT, BAR), vol: 0.32, pan: -0.15 },
-], { beatsPerBar: BAR });
+], { beatsPerBar: BAR, key: { root: 0, scale: 'major' } });

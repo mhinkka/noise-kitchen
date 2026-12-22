@@ -24,12 +24,12 @@ export const GENERATIVE: Preset[] = [
   {
     name: 'Generative bells', category: 'Generative',
     desc: 'A piece that plays itself.\n\n' +
-      'Two slow LFOs at unrelated rates are added in a MIX and QUANT turns their sum into A minor pentatonic notes for a MACRO Modal bell. COIN decides on each tick of a clock LFO whether the bell is struck. A second, slower clock on COIN\'s channel 2, in latch mode, now and then holds PLATE\'s Freeze open, so a chord of bells hangs in the air while new ones ring over it.\n\n' +
+      'Two slow LFOs at unrelated rates are added in a MIX and QUANT turns their sum into notes of the song’s chords, or of A minor pentatonic while the song has none, for a MACRO Modal bell. COIN decides on each tick of a clock LFO whether the bell is struck. A second, slower clock on COIN\'s channel 2, in latch mode, now and then holds PLATE\'s Freeze open, so a chord of bells hangs in the air while new ones ring over it.\n\n' +
       '**Try:** turn the **Prob** knobs for more or fewer notes.',
     patch: build(
       [['lfo1', 'lfo', { rate: 0.07, amp: 0.35 }], ['lfo2', 'lfo', { rate: 0.19, amp: 0.2 }], ['tick', 'lfo', { rate: 3, amp: 1 }], ['slow', 'lfo', { rate: 0.15, amp: 1 }],
         ['add', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }],
-        ['quant', 'quant', { n1: 0, n3: 0, n5: 0, n6: 0, n8: 0, n10: 0, n11: 0 }],
+        ['quant', 'quant', { song: 1, n1: 0, n3: 0, n5: 0, n6: 0, n8: 0, n10: 0, n11: 0 }],
         ['coin', 'coin', { prob1: 0.6, prob2: 0.35, lat2: 1 }],
         ['osc', 'macro', { model: 12, harm: 0.35, timbre: 0.55, morph: 0.6 }],
         ['plate', 'plate', { dry: 0.55, wet: 0.4, size: 0.75, decay: 0.62, predelay: 0.04, mspeed: 0.3, mdepth: 0.6 }], OUT, SCOPE],
@@ -39,13 +39,13 @@ export const GENERATIVE: Preset[] = [
   {
     name: 'Changes every bar', category: 'Generative',
     desc: 'A slower division of the clock changes the music once a bar.\n\n' +
-      'CLOCK ×4 steps a SEQ-3x8 bass riff, while ÷4 (once every four beats) makes S&H pick a new random voltage. ATTEN shrinks it, a MIX adds it to the riff, and QUANT keeps the result in C minor, so the riff moves to a new place in the scale every bar.\n\n' +
+      'CLOCK ×4 steps a SEQ-3x8 bass riff, while ÷4 (once every four beats) makes S&H pick a new random voltage. ATTEN shrinks it, a MIX adds it to the riff, and QUANT keeps the result in the chords of the song, or in C minor while the song has none, so the riff moves to a new place every bar.\n\n' +
       '**Play:** press **Run** on CLOCK.',
     patch: build(
       [['clock', 'clock', { bpm: 118 }],
         ['seq', 'seq3', { thru: 1, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.125, a5: 0, a6: 0.2917, a7: 0.4167 }],
         ['sh', 'sh'], ['atten', 'atten', { att1: 0.07 }], ['add', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }],
-        ['quant', 'quant', { n1: 0, n4: 0, n6: 0, n9: 0, n11: 0 }],
+        ['quant', 'quant', { song: 1, n1: 0, n4: 0, n6: 0, n9: 0, n11: 0 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 260, res: 0.45, cv: 0.4, drive: 0.2 }], ['env', 'adsr', { a: 0.002, d: 0.16, s: 0.3, r: 0.06 }], ['vca', 'vca', { level: 0.55 }],
         ['dly', 'delay', { time: 0.38, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
       `clock.x4>seq.clk clock.reset>seq.reset clock.run>seq.run clock.d4>sh.trig1 sh.out1>atten.in1
@@ -56,11 +56,11 @@ export const GENERATIVE: Preset[] = [
   {
     name: 'Random melody', category: 'Generative',
     desc: 'The classic generative patch.\n\n' +
-      'On every beat of an LFO clock, S&H samples its built-in noise. ATTEN narrows that random voltage to about two octaves, and QUANT snaps it to C minor pentatonic, so every note is new but always in key. The same clock gates the envelope.\n\n' +
+      'On every beat of an LFO clock, S&H samples its built-in noise. ATTEN narrows that random voltage to about two octaves, and QUANT snaps it to the chords of the song, or to C minor pentatonic while the song has none, so every note is new but always fits. The same clock gates the envelope.\n\n' +
       '**Try:**\n- Turn **Atten 1** for a wider or narrower range.\n- Change the scale on QUANT.',
     patch: build(
       [['clock', 'lfo', { rate: 4, amp: 1 }], ['sh', 'sh'], ['atten', 'atten', { att1: 0.22 }],
-        ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+        ['quant', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
         ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 1200, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.002, d: 0.2, s: 0.45, r: 0.12 }], ['vca', 'vca'],
         ['dly', 'delay', { time: 0.375, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
       `clock.sqr>sh.trig1 sh.out1>atten.in1 atten.out1>quant.in quant.out>vco.voct
@@ -69,22 +69,22 @@ export const GENERATIVE: Preset[] = [
   },
   {
     name: 'Self-cycling bounce', category: 'Generative',
-    desc: 'FUNC channel 1 cycles on its own as a clock, its speed drifting with a slow LFO on Time 1. At the end of each cycle, EOC 1 triggers channel 2, a short envelope, and S&H picks a new random note from a minor pentatonic scale.\n\n' +
+    desc: 'FUNC channel 1 cycles on its own as a clock, its speed drifting with a slow LFO on Time 1. At the end of each cycle, EOC 1 triggers channel 2, a short envelope, and S&H picks a new random note, which QUANT moves to the chord of the song there now, or to C minor pentatonic while the song has none.\n\n' +
       '**Try:** turn **Rise 1** and **Fall 1** to change the speed and swing.',
     patch: build(
       [['func', 'func', { rise1: 0.04, fall1: 0.22, curve1: -0.5, cycle1: 1, rise2: 0.003, fall2: 0.5, curve2: 0.3 }], ['lfo', 'lfo', { rate: 0.08, amp: 0.15 }],
-        ['sh', 'sh'], ['atten', 'atten', { att1: 0.25 }], ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+        ['sh', 'sh'], ['atten', 'atten', { att1: 0.25 }], ['quant', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
         ['vco', 'vco', { freq: 12 }], ['vca', 'vca', { level: 0.6 }], ['plate', 'plate', { dry: 0.9, wet: 0.45, size: 0.6, decay: 0.6 }], OUT, SCOPE],
       `lfo.sin>func.time1 func.eoc1>func.trig2 func.eoc1>sh.trig1 sh.out1>atten.in1 atten.out1>quant.in quant.out>vco.voct
        vco.saw>vca.in func.out2>vca.cv vca.out>plate.l plate.l>out.l plate.r>out.r func.out1>scope.ch1 func.out2>scope.ch2`),
   },
   {
     name: 'Comparator melody', category: 'Generative',
-    desc: 'Two LFOs at unrelated speeds are added in a MIX, and LOGIC\'s comparator plays a note whenever their sum rises above Threshold. Each note lasts as long as the sum stays above it, and S&H picks its pitch, so the melody never quite repeats.\n\n' +
+    desc: 'Two LFOs at unrelated speeds are added in a MIX, and LOGIC\'s comparator plays a note whenever their sum rises above Threshold. Each note lasts as long as the sum stays above it, and S&H picks its pitch, so the melody never quite repeats. QUANT keeps it in the chords of the song, or in C minor pentatonic while the song has none.\n\n' +
       '**Try:** raise **Threshold** for fewer, shorter notes.',
     patch: build(
       [['lfo1', 'lfo', { rate: 1.3, amp: 1 }], ['lfo2', 'lfo', { rate: 0.71, amp: 1 }], ['mix', 'mix', { ...MIX0, l1: 0.5, l2: 0.5, master: 1 }],
-        ['logic', 'logic', { th: 1.2 }], ['sh', 'sh'], ['atten', 'atten', { att1: 0.3 }], ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+        ['logic', 'logic', { th: 1.2 }], ['sh', 'sh'], ['atten', 'atten', { att1: 0.3 }], ['quant', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
         ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.005, d: 0.3, s: 0.4, r: 0.4 }], ['vca', 'vca', { level: 1 }],
         ['plate', 'plate', { dry: 0.9, wet: 0.45, size: 0.6, decay: 0.6 }], OUT, SCOPE],
       `lfo1.sin>mix.i1 lfo2.tri>mix.i2 mix.out>logic.in logic.gt>env.gate logic.gt>sh.trig1 sh.out1>atten.in1 atten.out1>quant.in
@@ -105,11 +105,11 @@ export const GENERATIVE: Preset[] = [
   },
   {
     name: 'Turing melody', category: 'Generative',
-    desc: 'TURING invents an eight-step melody and repeats it, flipping a step now and then (Change 8%), so the tune slowly drifts. QUANT keeps it in C minor pentatonic, and its Gate output decides which steps play.\n\n' +
+    desc: 'TURING invents an eight-step melody and repeats it, flipping a step now and then (Change 8%), so the tune slowly drifts. QUANT keeps it in the chords of the song, or in C minor pentatonic while the song has none, and TURING’s Gate output decides which steps play.\n\n' +
       '**Play:** press **Run** on CLOCK.\n\n' +
       '**Try:**\n- Turn **Change** to 0 to lock a phrase you like, or up to 50% for constant surprise.\n- Turn **Length** for longer or shorter loops.',
     patch: build(
-      [['clock', 'clock', { bpm: 104 }], ['tur', 'turing', { len: 8, change: 0.08, range: 2 }], ['quant', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
+      [['clock', 'clock', { bpm: 104 }], ['tur', 'turing', { len: 8, change: 0.08, range: 2 }], ['quant', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }],
         ['vco', 'vco', { pw: 0.3 }], ['vcf', 'vcf', { cutoff: 1100, res: 0.35, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.35, s: 0.2, r: 0.3 }],
         ['vca', 'vca', { level: 0.6 }], ['dly', 'delay', { time: 0.43, fb: 0.35, mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6 }], OUT, SCOPE],
       `clock.x2>tur.clk tur.cv>quant.in quant.out>vco.voct tur.gate>env.gate vco.sqr>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
@@ -129,15 +129,15 @@ export const GENERATIVE: Preset[] = [
   },
   {
     name: 'Turing bass and lead', category: 'Generative',
-    desc: 'Two TURING random loopers on one CLOCK: a four-step bass on quarter notes and a sixteen-step lead on sixteenths, both in C minor pentatonic.\n\n' +
+    desc: 'Two TURING random loopers on one CLOCK: a four-step bass on quarter notes and a sixteen-step lead on sixteenths, both in C minor pentatonic, or in the chords of the song when it has some.\n\n' +
       'The lead plays its Gate steps and a soft hi-hat plays its Inv steps, so the two always interlock.\n\n' +
       '**Play:** press **Run** on CLOCK.\n\n' +
       '**Try:** turn each **Change** knob to let one part wander while the other stays locked.',
     patch: build(
       [['clock', 'clock', { bpm: 100 }],
-        ['bass', 'turing', { len: 4, change: 0.03, range: 1 }], ['qb', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }], ['vcob', 'vco', { freq: -24 }],
+        ['bass', 'turing', { len: 4, change: 0.03, range: 1 }], ['qb', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }], ['vcob', 'vco', { freq: -24 }],
         ['vcfb', 'vcf', { cutoff: 500, res: 0.3, cv: 0.35 }], ['envb', 'adsr', { a: 0.003, d: 0.3, s: 0.5, r: 0.15 }], ['vcab', 'vca', { level: 0.6 }],
-        ['lead', 'turing', { len: 16, change: 0.06, range: 1.5 }], ['ql', 'quant', { n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }], ['vcol', 'vco'],
+        ['lead', 'turing', { len: 16, change: 0.06, range: 1.5 }], ['ql', 'quant', { song: 1, n1: 0, n2: 0, n4: 0, n6: 0, n8: 0, n9: 0, n11: 0 }], ['vcol', 'vco'],
         ['vcfl', 'vcf', { cutoff: 1500, res: 0.25, cv: 0.35 }], ['envl', 'adsr', { a: 0.002, d: 0.15, s: 0, r: 0.12 }], ['vcal', 'vca', { level: 0.45 }],
         ['noise', 'noise'], ['envh', 'adsr', { a: 0.001, d: 0.04, s: 0, r: 0.03 }], ['vcah', 'vca', { level: 0.12 }],
         ['mix', 'mix', { l1: 0.9, l2: 0.8, l3: 0.6, l4: 0, master: 0.8 }], ['plate', 'plate', { dry: 0.9, wet: 0.3, size: 0.5 }], OUT, SCOPE],
