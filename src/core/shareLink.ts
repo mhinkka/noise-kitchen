@@ -2,6 +2,7 @@
 // A patch is written without knob values that equal their defaults, compressed, and base64url-encoded:
 // a typical instrument makes a link of one or two thousand characters. Nothing is sent to a server,
 // as browsers keep the part after "#" to themselves.
+import { base64ToBytes, bytesToBase64 } from './base64';
 import { withoutLines } from './automation';
 import { compactPatch } from './compactPatch';
 import { sanitize } from './patch';
@@ -20,12 +21,9 @@ export const LONG_LINK = 8000;
 /** A shared patch: the patch and its name. */
 export interface Shared { name: string; patch: Patch }
 
-const toB64 = (b: Uint8Array) => {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-const fromB64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+// Base64 with the signs that a link may hold
+const toB64 = (b: Uint8Array) => bytesToBase64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64 = (s: string) => base64ToBytes(s.replace(/-/g, '+').replace(/_/g, '/'));
 
 /** Runs bytes through a compression or decompression stream. */
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream) {

@@ -21,7 +21,7 @@ const isDeed = (p: ShownPart) => p.kind === 'tool' || p.kind === 'change' || (p.
 
 /** Whether a part before the last deed must stay in sight: a problem, a question that waits, what the user sent, or a long remark. */
 const mustShow = (p: ShownPart): p is PlainPart =>
-  p.kind === 'guidance' || (p.kind === 'note' && !!p.problem) || (p.kind === 'approval' && !p.answer) || (p.kind === 'text' && p.text.length > LONG_REMARK);
+  p.kind === 'guidance' || p.kind === 'file' || (p.kind === 'note' && !!p.problem) || (p.kind === 'approval' && !p.answer) || (p.kind === 'text' && p.text.length > LONG_REMARK);
 
 /** An answer's parts as groups of work and what stands between and after them. All that comes after the last deed is the answer itself. */
 export function groupsOf(parts: readonly ShownPart[]): AnswerItem[] {
@@ -89,6 +89,7 @@ export function tookText(ms: number): string {
 export function doingText(tool: string): string {
   if (tool === 'read_song') return 'Reading the song…';
   if (tool === 'read_instrument') return 'Reading an instrument…';
+  if (tool === 'read_file') return 'Reading a file…';
   if (tool.startsWith('read_') || tool === 'list_saved') return 'Looking things up…';
   switch (tool) {
     case 'edit_song': return 'Changing the song…';

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { measureLoad, renderSong } from '../../audio/offline';
+import { filesNamed } from '../../core/ai/conversation';
 import { offeredModels, usableModel } from '../../core/ai/models';
 import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
 import { describeUi, type UiState } from '../../core/ai/uiState';
@@ -32,6 +33,7 @@ import { SongEditor } from './songEditor';
 import { SongMeasurer } from './songMeasurer';
 import { webSearchAccess } from './webSearchAccess';
 import { AssistantLoop, type Approve, type Streamer } from './assistantLoop';
+import { attachments } from './attachmentStore';
 import { conversation } from './conversationStore';
 import { draft } from './draft';
 
@@ -144,6 +146,7 @@ class AppBridge {
     ui: this.ui,
     rack: () => ({ patch: this.view.here.in(this.view.root) ?? this.view.root, selected: this.view.selected }),
     docs: readDocs,
+    attached: attachments,
     saved: readSaved,
   };
 
@@ -181,6 +184,10 @@ class AppBridge {
    * it and change it: nobody asked for anything else.
    */
   runTool = (name: string, input: unknown, approve: Approve, signal: AbortSignal) =>
+    // After a reload the files are read back only now
+    (name === 'read_file' ? attachments.ready().then(() => runReadTool(this.reader, name, input)) : this.#run(name, input, approve, signal));
+
+  #run = (name: string, input: unknown, approve: Approve, signal: AbortSignal) =>
     (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name) ? { text: `${name} cannot be used while a song from a MIDI file is improved.`, error: true }
       : AppControl.owns(name) ? this.control.run(name, input, approve)
       : isEditTool(name) ? this.editor.run(name, input)
@@ -221,8 +228,10 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
   const [loop] = useState(() => new AssistantLoop({
     stream, store: conversation,
     runTool: bridge.runTool,
-    ended: () => bridge.editor.ended(),
-    unread: text => draft.add(text),
+    ended: () => { bridge.editor.ended(); void attachments.keepOnly(filesNamed(conversation.get())); },
+    unread: (text, files) => draft.add(text, files),
+    attached: files => attachments.add(files),
+    files: attachments,
     webSearchRefused: () => webSearchAccess.refuse(),
     describeUi: () => describeUi(bridge.ui()),
     settings: () => {
@@ -232,7 +241,7 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
     plan: () => {
       const sample = claudePlan.sampler, state = claudePlan.state;
       if (assistantWay() !== 'plan' || !sample || state.status !== 'ready') return null;
-      return new PlanAsker(sample, () => ({ model: modelNow(), effort: getSettings().aiEffort, system: assistantPrompt(), tools: TOOLS, maxTools: state.maxTools }),
+      return new PlanAsker(sample, () => ({ model: modelNow(), effort: getSettings().aiEffort, system: assistantPrompt(), tools: TOOLS, maxTools: state.maxTools, maxPictures: state.maxPictures }),
         () => claudePlan.lost());
     },
   }));

@@ -5,8 +5,10 @@
 // docs/ai-plan.md.
 import type { BetaContentBlock, BetaMessage, BetaMessageParam, BetaMessageStreamParams, BetaToolResultBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { AskFailure, problemText } from '../../core/ai/apiProblems';
+import { attachmentsText, type Attached, type Said } from '../../core/ai/attachments';
+import { fileBlocks, filesReferred, withBytes, withoutFiles } from '../../core/ai/fileBlocks';
 import { requestCost } from '../../core/ai/cost';
-import type { Conversation, ShownEntry, ShownPart } from '../../core/ai/conversation';
+import { fileParts, type Conversation, type ShownEntry, type ShownPart } from '../../core/ai/conversation';
 import { COMPACT_AT, contextOf } from '../../core/ai/context';
 import type { Change } from '../../core/ai/operations';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
@@ -52,8 +54,10 @@ export interface Turn {
   readonly api: BetaMessageParam[];
   /** The conversation as shown, before this question. */
   readonly shown: readonly ShownEntry[];
-  /** The question as sent, and the state of the app sent with it. */
+  /** The question as sent, after what is attached to it, and the state of the app sent with it. */
   readonly question: string; readonly appState: string;
+  /** The files attached to the question, for a way of asking that sends pictures beside its words. */
+  readonly files: readonly Attached[];
   readonly signal: AbortSignal;
   /** The text being written now, shown after the parts so far; '' when there is none. */
   streaming(text: string): void;
@@ -68,10 +72,11 @@ export interface Turn {
   /** Runs a tool Claude asked for, as the panel shows it: with a chip, its changes and, if it needs one, the user's yes. */
   tool(name: string, input: unknown): Promise<ToolOutcome>;
   /**
-   * Takes what the user has sent while this answer runs, to be handed to Claude now, and shows it in the answer; '' when there is nothing,
-   * after Stop, or when it is longer than max characters.
+   * Takes what the user has sent while this answer runs, to be handed to Claude now, and shows it in the answer: the words, and the text of
+   * what is attached to them, or ''. max: only a text of so many characters can be handed over. Null when there is nothing, after Stop, or
+   * when it cannot be handed over so: it then goes on waiting.
    */
-  guidance(max?: number): string;
+  guidance(max?: number): { text: string; files: string; attached: readonly Attached[] } | null;
   /** Adds what a request cost, in dollars, and the size of the conversation after it, in tokens, when known. */
   spent(cost: number, context?: number): void;
 }
@@ -79,8 +84,8 @@ export interface Turn {
 /** A way of asking Claude (Strategy): runs one answer to its end, and never throws. */
 export interface Asker { answer(turn: Turn): Promise<void> }
 
-/** One question of an errand: the text shown for it, what is sent, made when its turn comes, and a note from the app after its answer, if any. */
-export interface ErrandStep { shown: string; sent(): string; closing?: string }
+/** One question of an errand: the text shown for it, what is sent, made when its turn comes, a note from the app after its answer, if any, and the files attached. */
+export interface ErrandStep { shown: string; sent(): string; closing?: string; files?: readonly Attached[] }
 
 /** What the loop is given. stream and settings ask with the API key; plan, if it gives an Asker, is used instead. */
 export interface LoopParts {
@@ -92,7 +97,11 @@ export interface LoopParts {
   /** Called when an answer ends, however it ends, before it is kept: where the answer's changes become one undo step (decision 51). */
   ended?(): void;
   /** Called with guidance that was never read, as the answer was stopped or failed, so that nothing typed is lost. */
-  unread?(text: string): void;
+  unread?(text: string, files: readonly Attached[]): void;
+  /** Called with files that become part of the conversation, to be kept for reading again. */
+  attached?(files: readonly Attached[]): void;
+  /** A file of the conversation by its name, once those kept before are read back (ready): the bytes of pictures and PDF files are put in as a request is made. */
+  files?: { get(name: string): Attached | undefined; ready(): Promise<void> };
   /** Called when a request was refused with web search and answered without it: the organization does not allow it (decision 53). */
   webSearchRefused?(): void;
 }
@@ -136,6 +145,7 @@ function toolText(name: string, input: unknown): string {
     case 'read_instrument': return `Read the instrument${i.track ? ` of${of('track')}` : ''}`;
     case 'read_docs': return i.module ? `Read the documentation of${of('module')}` : i.topic ? `Read${of('topic')} in the guide` : 'Looked through the documentation';
     case 'list_saved': return 'Looked at what is saved';
+    case 'read_file': return `Read the file${of('file')}`;
     default: return `Used ${name}`;
   }
 }
@@ -173,15 +183,15 @@ export class AssistantLoop {
   }
 
   /** Takes what the user sends: a question, or guidance for the answer that runs. */
-  async send(text: string): Promise<void> {
-    if (this.running) this.guidance.add(text);
-    else await this.ask(text);
+  async send(text: string, files: readonly Attached[] = []): Promise<void> {
+    if (this.running) this.guidance.add(text, files);
+    else await this.ask(text, files);
   }
 
   /** Asks a question and runs the answer to its end. Does nothing while another answer runs. */
-  async ask(question: string): Promise<void> {
+  async ask(question: string, files: readonly Attached[] = []): Promise<void> {
     const text = question.trim();
-    if (text) await this.run([{ shown: text, sent: () => text }]);
+    if (text) await this.run([{ shown: text, sent: () => text, files }]);
   }
 
   /**
@@ -195,12 +205,12 @@ export class AssistantLoop {
     try {
       let well = true;
       for (const s of steps) if (!(well = await this.#step(s, abort))) break;
-      for (let more = ''; well && (more = this.guidance.take());) well = await this.#step({ shown: more, sent: () => more }, abort);
+      for (let more: Said | null; well && (more = this.guidance.take());) { const { text, files } = more; well = await this.#step({ shown: text, sent: () => text, files }, abort); }
     } finally {
       this.parts.ended?.();
       this.#abort = null;
       const unread = this.guidance.take();
-      if (unread) this.parts.unread?.(unread);
+      if (unread) this.parts.unread?.(unread.text, unread.files);
       this.#show(null);
     }
   }
@@ -209,20 +219,24 @@ export class AssistantLoop {
   async #step(step: ErrandStep, abort: AbortController): Promise<boolean> {
     const { store } = this.parts, appState = this.parts.describeUi();
     // Guidance that came after the last tool of the question before goes along with this one
-    const said = this.guidance.take(), text = said ? `${step.sent()}\n\nThe user adds, meanwhile:\n${said}` : step.sent();
-    const before = store.get();
+    const said = this.guidance.take(), text = said ? `${step.sent()}\n\nThe user adds, meanwhile:\n${said.text}` : step.sent();
+    const own = step.files ?? [], all = [...own, ...said?.files ?? []], files = attachmentsText(all);
+    this.#keep(all);
+    const plan = this.parts.plan?.() ?? null;
+    // Pictures go with each request again: without them, the messages cannot be sent as they were
+    const referred = plan ? [] : filesReferred(store.get().api), lost = referred.length > 0 && await this.#anyGone(referred), before = lost ? { ...store.get(), api: [], context: 0 } : store.get();
     const api: BetaMessageParam[] = [...before.api, {
       role: 'user',
-      content: [{ type: 'text', text: `<app_state>\n${appState}\n</app_state>` }, { type: 'text', text }],
+      content: [{ type: 'text', text: `<app_state>\n${appState}\n</app_state>` }, ...fileBlocks(all), { type: 'text', text }],
     }];
-    const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }, ...(said ? [{ kind: 'guidance' as const, text: said }] : [])] };
+    const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }, ...fileParts(own), ...(said ? [{ kind: 'guidance' as const, text: said.text }, ...fileParts(said.files)] : [])] };
     store.set({ ...before, api, shown: [...before.shown, asked] });
     const answer: ShownPart[] = [];
     const began = Date.now();
     let cost = 0, streamed = '', failed = false, next: string[] = [], doing: string | undefined;
     const show = () => this.#show({ role: 'assistant', parts: streamed ? [...answer, { kind: 'text', text: streamed }] : [...answer], cost, doing });
     const turn: Turn = {
-      api, shown: before.shown, question: text, appState, signal: abort.signal,
+      api, shown: before.shown, question: files ? `${files}\n\n${text}` : text, files: all, appState, signal: abort.signal,
       streaming: t => { streamed = splitNext(t, true).text; show(); },
       // Takes the place of the text streamed, with no redraw of its own: what is drawn stays the same
       text: t => {
@@ -242,15 +256,19 @@ export class AssistantLoop {
         try { return await this.#tool(name, input, abort.signal, answer, show); } finally { doing = undefined; show(); }
       },
       guidance: max => {
-        const t = abort.signal.aborted ? '' : this.guidance.take(max);
-        if (t) { answer.push({ kind: 'guidance', text: t }); show(); }
-        return t;
+        const g = abort.signal.aborted ? null : this.guidance.take(max);
+        if (!g) return null;
+        this.#keep(g.files);
+        answer.push({ kind: 'guidance', text: g.text }, ...fileParts(g.files));
+        show();
+        return { text: g.text, files: attachmentsText(g.files, max === undefined ? undefined : max - g.text.length), attached: g.files };
       },
       spent: (c, context) => { cost += c; if (context !== undefined) store.set({ ...store.get(), context }); },
     };
+    if (lost) turn.note('A picture or PDF file of this conversation is not in this browser any more, so the assistant starts afresh from here.');
     show();
     try {
-      await (this.parts.plan?.() ?? this.#api).answer(turn);
+      await (plan ?? this.#api).answer(turn);
       if (step.closing && !failed && !abort.signal.aborted) turn.note(step.closing);
     } finally {
       const now = store.get(), well = !failed && !abort.signal.aborted;
@@ -258,6 +276,15 @@ export class AssistantLoop {
       if (store.save()) store.set(withNote(store.get(), 'The conversation grew too large to keep whole; the assistant starts afresh from here.'));
     }
     return !failed && !abort.signal.aborted;
+  }
+
+  /** Hands files that are now part of the conversation to whoever keeps them. */
+  #keep(files: readonly Attached[]) { if (files.length) this.parts.attached?.(files); }
+
+  /** Whether any of these files is not kept any more. */
+  async #anyGone(names: readonly string[]): Promise<boolean> {
+    await this.parts.files?.ready();
+    return names.some(n => !this.parts.files?.get(n));
   }
 
   /** Runs a tool with an approval card when it asks the user's yes, and adds its chip and changes to the answer. */
@@ -292,7 +319,7 @@ export class AssistantLoop {
       const settings = this.parts.settings(), searching = !!settings.webSearch && !without;
       let msg: BetaMessage;
       try {
-        msg = await this.parts.stream(requestFor(api, { ...settings, webSearch: searching }), turn.signal, t => { streamed += t; turn.streaming(streamed); });
+        msg = await this.parts.stream(requestFor(withBytes(api, n => this.parts.files?.get(n)), { ...settings, webSearch: searching }), turn.signal, t => { streamed += t; turn.streaming(streamed); });
         retries = 0;
         if (without) {
           without = false;
@@ -306,6 +333,13 @@ export class AssistantLoop {
         if (f.how === 'garbled' && retries++ < MAX_RETRIES) continue;
         // A request refused as not allowed, or not valid, with web search may be refused for it alone: asked once more without it
         if (searching && f.how === 'failed' && (f.failure.status === 400 || f.failure.status === 403)) { without = true; continue; }
+        const last = api.length - 1;
+        if (f.how === 'failed' && (f.failure.status === 400 || f.failure.status === 413) && filesReferred([api[last]]).length) {
+          // Never answered, so it can still change; left as it is, it would have every later question refused too
+          api[last] = withoutFiles(api[last]);
+          turn.note('The question was not accepted with the picture or PDF file attached. A PDF file may have too many pages: attach only those it is about, and ask again.', true);
+          return;
+        }
         turn.note(f.how === 'stopped' ? 'Stopped.' : f.how === 'garbled' ? 'The answer could not be read. Ask again.' : problemText(f.failure), f.how !== 'stopped');
         return;
       }
@@ -330,8 +364,8 @@ export class AssistantLoop {
         results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
       }
       // After the results, as the API wants them first. In the last round nobody would read it: it is asked next
-      const said = ++round < MAX_ROUNDS ? turn.guidance() : '';
-      api.push({ role: 'user', content: said ? [...results, { type: 'text', text: said }] : results });
+      const said = ++round < MAX_ROUNDS ? turn.guidance() : null;
+      api.push({ role: 'user', content: [...results, ...(said ? [...fileBlocks(said.attached), { type: 'text' as const, text: said.text }] : [])] });
       if (round >= MAX_ROUNDS) { turn.note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); return; }
     }
   }

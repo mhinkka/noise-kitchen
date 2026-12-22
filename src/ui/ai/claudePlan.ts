@@ -16,20 +16,22 @@ export interface SampleTool {
 export interface SampleOptions {
   onText?(update: { text: string; delta: string }): void;
   signal?: AbortSignal; tools?: SampleTool[];
+  /** Pictures shown to Claude with the last turn: only where the plan's maxPictures says so. */
+  images?: Blob[];
   modelTier?: 'default' | 'complex' | 'quick'; model?: string; effort?: 'low' | 'medium' | 'high';
 }
 
 /** Asks Claude on the user's plan: the runtime's `sample`, or a fake in tests. Rejects with { code, message, text?, reason? }. */
 export type Sampler = (input: SampleTurn[], options: SampleOptions) => Promise<{ text: string; truncated: boolean }>;
 
-/** Where the plan stands: still being looked for, usable with this sampler, or not usable in this view. */
-export type PlanState = { status: 'looking' } | { status: 'ready'; sample: Sampler; maxTools: number } | { status: 'none' };
+/** Where the plan stands: still being looked for, usable with this sampler (maxPictures: how many a question may have, 0 for none), or not usable in this view. */
+export type PlanState = { status: 'looking' } | { status: 'ready'; sample: Sampler; maxTools: number; maxPictures: number } | { status: 'none' };
 
 /** What the page sees of the runtime. Read once, never assigned to. */
 interface Runtime { use(name: string): Promise<unknown> }
 
 /** The runtime's sample function, as it comes: callable, with its limits. */
-type RuntimeSample = Sampler & { limits(): Promise<{ tools?: { maxCount: number } }> };
+type RuntimeSample = Sampler & { limits(): Promise<{ tools?: { maxCount: number }; images?: { maxCount: number } }> };
 
 /** The plan in this view, with subscribers (Observer). */
 export class ClaudePlan {
@@ -54,8 +56,8 @@ export class ClaudePlan {
     this.#set({ status: 'looking' });
     try {
       const sample = await runtime.use('sample') as RuntimeSample | null;
-      const tools = sample && (await sample.limits().catch(() => null))?.tools;
-      this.#set(sample && tools ? { status: 'ready', sample, maxTools: tools.maxCount } : { status: 'none' });
+      const limits = sample && await sample.limits().catch(() => null);
+      this.#set(sample && limits?.tools ? { status: 'ready', sample, maxTools: limits.tools.maxCount, maxPictures: limits.images?.maxCount ?? 0 } : { status: 'none' });
     } catch {
       this.#set({ status: 'none' });
     }

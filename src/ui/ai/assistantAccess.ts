@@ -10,6 +10,15 @@ export type AssistantWay = 'key' | 'plan' | null;
 /** The way the assistant asks now. */
 export const assistantWay = (): AssistantWay => (aiKey.on ? 'key' : claudePlan.sampler ? 'plan' : null);
 
+/** Which of the files that Claude looks at itself can be sent the way it is asked now. */
+export interface Takes { pictures: boolean; pdf: boolean }
+
+/** What can be attached now: on the plan no PDF files, and pictures only where claude.ai lets the page send them. */
+export function takesNow(): Takes {
+  const plan = claudePlan.state;
+  return assistantWay() === 'plan' ? { pictures: plan.status === 'ready' && plan.maxPictures > 0, pdf: false } : { pictures: true, pdf: true };
+}
+
 /** Calls fn when the key or the plan changes; returns the call that stops it. */
 const subscribe = (fn: () => void) => {
   const a = aiKey.subscribe(fn), b = claudePlan.subscribe(fn);

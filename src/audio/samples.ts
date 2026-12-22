@@ -1,7 +1,9 @@
 // Sample storage: built-in samples are synthesized on demand; uploaded files are kept as their
 // original bytes in memory and in IndexedDB, and decoded once per audio context.
 
+import { base64ToBytes, bytesToBase64 } from '../core/base64';
 import { C4 } from '../core/params';
+import { KeptValues } from './keptValues';
 
 /** A sample the SAMPLER can play. */
 export interface SampleInfo { id: string; name: string; builtin: boolean }
@@ -113,44 +115,16 @@ let snapshot: SampleInfo[] | null = null;
 export const onSamplesChanged = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 const changed = () => { snapshot = null; listeners.forEach(f => f()); };
 
-function idb(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('modsynth', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('samples');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
+const kept = new KeptValues('modsynth', 'samples');
 const ready: Promise<void> = (async () => {
   try {
-    const db = await idb();
-    await new Promise<void>((res, rej) => {
-      const tx = db.transaction('samples', 'readonly'), st = tx.objectStore('samples');
-      const cur = st.openCursor();
-      cur.onsuccess = () => {
-        const c = cur.result;
-        if (!c) return res();
-        const v = c.value as Stored;
-        if (v?.bytes) mem.set(String(c.key), v);
-        c.continue();
-      };
-      cur.onerror = () => rej(cur.error);
-    });
+    for (const [id, v] of await kept.all()) if ((v as Stored | null)?.bytes) mem.set(id, v as Stored);
     changed();
   } catch { storeOk = false; }
 })();
 
 async function persist(id: string, s: Stored) {
-  try {
-    const db = await idb();
-    await new Promise<void>((res, rej) => {
-      const tx = db.transaction('samples', 'readwrite');
-      tx.objectStore('samples').put(s, id);
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-    });
-    return true;
-  } catch { storeOk = false; return false; }
+  try { await kept.put(id, s); return true; } catch { storeOk = false; return false; }
 }
 
 /** Display name of a sample, or undefined if it is unknown. */
@@ -205,18 +179,6 @@ export async function addSample(ctx: BaseAudioContext, name: string, bytes: Arra
 
 // ---- Embedding samples in instrument files -----------------------------------------
 
-function toB64(bytes: ArrayBuffer) {
-  const u = new Uint8Array(bytes);
-  let s = '';
-  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-function fromB64(b64: string) {
-  const s = atob(b64), u = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  return u.buffer;
-}
-
 /** Loaded samples as they are stored inside an instrument file: name and base64 bytes, by id. */
 export type EmbeddedSamples = Record<string, { name: string; data: string }>;
 
@@ -224,7 +186,7 @@ export type EmbeddedSamples = Record<string, { name: string; data: string }>;
 export async function exportSamples(ids: string[]): Promise<EmbeddedSamples> {
   await ready;
   const out: EmbeddedSamples = {};
-  for (const id of ids) { const s = mem.get(id); if (s) out[id] = { name: s.name, data: toB64(s.bytes) }; }
+  for (const id of ids) { const s = mem.get(id); if (s) out[id] = { name: s.name, data: bytesToBase64(new Uint8Array(s.bytes)) }; }
   return out;
 }
 
@@ -235,7 +197,7 @@ export async function importSamples(ctx: BaseAudioContext, rec: unknown) {
   let n = 0;
   for (const [id, v] of Object.entries(rec as EmbeddedSamples)) {
     if (!/^smp-[\w-]+$/.test(id) || mem.has(id) || typeof v?.data !== 'string') continue;
-    try { await addSample(ctx, String(v.name ?? 'Sample'), fromB64(v.data), id); n++; } catch { /* skip unreadable sample */ }
+    try { await addSample(ctx, String(v.name ?? 'Sample'), base64ToBytes(v.data).buffer as ArrayBuffer, id); n++; } catch { /* skip unreadable sample */ }
   }
   return n;
 }

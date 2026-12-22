@@ -4,11 +4,15 @@ import { costText } from '../../core/ai/cost';
 import { groupsOf, tookText } from '../../core/ai/workGroups';
 import { Part, type Decide, type ShowChange } from './answerParts';
 import type { LiveAnswer } from './assistantLoop';
+import { AttachmentChips } from './attachmentChips';
 import { WorkGroup } from './workGroup';
 
 /** A question or an answer. live: the answer still coming. */
 export function Entry({ e, live, onShow, decide = null }: { e: NonNullable<LiveAnswer>; live?: boolean; onShow: ShowChange; decide?: Decide }) {
-  if (e.role === 'user') return <div className="ai-q">{e.parts.map(p => p.text).join('\n')}</div>;
+  if (e.role === 'user') {
+    const files = e.parts.flatMap(p => (p.kind === 'file' ? [{ name: p.text, kind: p.file }] : []));
+    return <div className="ai-q">{e.parts.flatMap(p => (p.kind === 'file' ? [] : [p.text])).join('\n')}<AttachmentChips files={files} /></div>;
+  }
   const items = groupsOf(e.parts), last = items[items.length - 1], now = live ? e.doing ?? 'Thinking…' : undefined;
   const foot = live ? '' : [e.cost ? costText(e.cost) : '', tookText(e.ms ?? 0)].filter(Boolean).join(' · ');
   return (

@@ -1,7 +1,7 @@
 // What the assistant may not change while it improves a song just opened from a MIDI file, by how far the user lets it go: at the first two
 // levels the notes, the tempo and the length of it stay, and every part is still heard; at every level the instruments the user chose by
 // hand stay, and what the file says about itself. Whatever operation was used, the song it makes is compared with the
-// one opened, so new operations need no rule of their own. It also adds to the description that the song was improved. See decision 69.
+// one opened, so new operations need no rule of their own. It also adds to the description that the song was modified. See decision 69.
 import { lineAt } from '../automation';
 import { masterLine, mixLinesOf } from '../mixLines';
 import { MAX_DESC } from '../instrumentInfo';
@@ -56,9 +56,9 @@ function silenced(s: Song, t: Track): boolean {
 /** What sets the time of a song, as text to compare. */
 const timeOf = (s: Song) => JSON.stringify([s.bpm, s.tempos ?? [], s.beatsPerBar, s.swing ?? 0]);
 
-/** The line for the description of a song that was improved. wish: the user's words on it, shown as they are, not as Markdown. */
-export const improvedLine = (wish: string) =>
-  `*Improved with the assistant${wish ? `, after “${wish.replace(/[\\`*_[\]<>#|~]/g, '\\$&')}”` : ''}.*`;
+/** The line for the description of a song the assistant worked on. It says modified, as whether that is better is for the listener. wish: the user's words on it, shown as they are, not as Markdown. */
+export const modifiedLine = (wish: string) =>
+  `*Modified with the assistant${wish ? `, after “${wish.replace(/[\\`*_[\]<>#|~]/g, '\\$&')}”` : ''}.*`;
 
 /** The song as it was opened, and what of it an improvement must keep. */
 export class KeepRule {
@@ -73,14 +73,14 @@ export class KeepRule {
     this.original = sanitizeSong(opened) ?? opened;
     this.time = timeOf(this.original);
     this.played = new Map(this.original.tracks.map(t => [t.id, playedBy(this.original, t)]));
-    const was = this.original.desc?.trim() ?? '', line = improvedLine(wish), desc = was ? `${was}\n\n${line}` : line;
+    const was = this.original.desc?.trim() ?? '', line = modifiedLine(wish), desc = was ? `${was}\n\n${line}` : line;
     this.desc = desc.length <= MAX_DESC ? desc : was; // what the file says of itself matters more
   }
 
   /** What should have stayed and did not, in words for the assistant; undefined if all did. */
   whatWasLost(after: Song): string | undefined {
     if ((after.name ?? '') !== (this.original.name ?? '')) return 'The song’s name is the user’s: leave it as it is.';
-    if (![this.original.desc ?? '', this.desc].includes(after.desc ?? '')) return 'The song’s description holds what the file says about itself: leave it as it is. The app adds that the song was improved.';
+    if (![this.original.desc ?? '', this.desc].includes(after.desc ?? '')) return 'The song’s description holds what the file says about itself: leave it as it is. The app adds that the song was modified.';
     if ((after.vol ?? 1) < 0.05) return 'The master volume must stay above 5%.';
     const free = this.level === 'free';
     if (!free && timeOf(after) !== this.time) return 'The tempo, its changes, the bar length and the swing of the song must stay as they are.';
@@ -98,7 +98,7 @@ export class KeepRule {
     return added && `“${trackName(added)}” is a new track that is no effect track. Only effect tracks may be added now, whose instrument holds RETURN, and with no clips. Add one of the examples, such as “Shared hall”.`;
   }
 
-  /** The rule for the editor: refuses a song that lost something, and notes in the others that they were improved. */
+  /** The rule for the editor: refuses a song that lost something, and notes in the others that they were modified. */
   readonly rule: EditRule = after => {
     const lost = this.whatWasLost(after);
     if (lost) throw new ToolInputError(`${lost} Nothing was changed by this call.`);

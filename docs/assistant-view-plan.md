@@ -1,7 +1,7 @@
 # Plan: a better conversation with the Assistant
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 49, 51, 52, 54, 55, 69 and 71.
-Status: **phases 1 and 2 are built** (decisions 72 and 73); phases 3 and 4 are not. The time an answer took shows at its foot beside the cost, rather than in the line over the work, as an answer can have several groups.
+Status: **all its phases are built** (decisions 72 to 75). Phase 3 differs from decisions 9 and 12 below in this: a tool, `read_file`, gives what an overview leaves out; texts stand whole in the messages, not as references, which only pictures and PDF files need; and dropping, chips and reading are in `ui/ai/attach.ts`. The time an answer took shows at its foot beside the cost, rather than in the line over the work, as an answer can have several groups.
 
 ## What it should do
 
@@ -127,6 +127,7 @@ Phases 1 to 4 change the system prompt, so cases for them go into [ai-eval.md](a
 
 ## Later
 
+- Putting a track, or an instrument, of an attached file into the song as it is, without Claude writing its notes or modules out.
 - An attached recording measured (length, loudness, tone, with `core/loudness.ts`), or put on a track by the assistant.
 - *Send now*, which breaks off the request under way for guidance that cannot wait.
 - A picture of the rack or the tracks taken by the app itself.

@@ -2,7 +2,8 @@
 // before it runs: with eager input streaming the API does not check inputs itself, and a cut-off input can still parse. The app is read
 // through AppReader (a Facade that ui/ai/appReader.ts gives), so the tools are tested without React. See "The tools" in docs/ai-plan.md.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { describeInstrument, describePatch, describeSong, describeClip, describeTrack, moduleLabel } from './songReader';
+import { readAttached, type Attached } from './attachments';
+import { describeInstrument, describePatch, moduleLabel, readSongPart } from './songReader';
 import { describeUi, type UiState } from './uiState';
 import { trackName, type Song } from '../song';
 import { ToolInputError, trackIn } from './toolInput';
@@ -18,6 +19,8 @@ export interface AppReader {
   rack(): { patch: Patch; selected: readonly string[] };
   /** A module's documentation by its type or name, a section of the user guide by its heading, or the lists of both. */
   docs(module: string | null, topic: string | null): unknown;
+  /** The files attached to the conversation: one by its name, and the names of all. */
+  attached: { get(name: string): Attached | undefined; readonly names: readonly string[] };
   /** The songs and instruments saved in this browser, the examples, and the module libraries. */
   saved(): unknown;
 }
@@ -26,7 +29,7 @@ export interface AppReader {
 export const MAX_RESULT = 24_000;
 
 /** An input property that may be left out. */
-const optional = (type: 'string' | 'boolean', description: string) => ({ type, description });
+const optional = (type: 'string' | 'boolean' | 'number', description: string) => ({ type, description });
 
 /** The tools, in a fixed order so that the request's start stays the same and is cached. */
 export const READ_TOOLS: BetaTool[] = [
@@ -64,10 +67,26 @@ export const READ_TOOLS: BetaTool[] = [
     description: 'The songs and instruments saved in this browser, the example songs and instruments, and the module libraries installed.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'read_file', eager_input_streaming: true,
+    description: 'A file the user attached to this conversation, by its name. Of a song or MIDI file: an overview, or give a track (its id or name in the file) to see all its clips, or a clip id to see its notes. Of a text: a piece of it, from the character given. It is not part of the open song: copy notes with edit_song.',
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['file'],
+      properties: {
+        file: { type: 'string', description: 'The name of the attached file.' },
+        track: optional('string', 'A track id or name in the file, for all its clips.'), clip: optional('string', 'A clip id in the file, for its notes.'),
+        instrument: optional('boolean', 'With a track of a song file: its instrument instead of its clips.'),
+        from: optional('number', 'Of a text: the character to read from.'),
+      },
+    },
+  },
 ];
 
 /** A tool's input once checked: each name of its schema with a value of its type, or null when left out. */
-type Checked = Record<string, string | boolean | null>;
+type Checked = Record<string, string | boolean | number | null>;
+
+/** A text of a checked input, or undefined when left out. */
+const said = (v: Checked[string]) => (v === null ? undefined : String(v));
 
 /** Checks an input against its tool's schema: an object with only the properties listed, each of its type. */
 export function checkInput(name: string, input: unknown): { ok: true; value: Checked } | { ok: false; error: string } {
@@ -79,35 +98,31 @@ export function checkInput(name: string, input: unknown): { ok: true; value: Che
     if (!(k in props)) return { ok: false, error: `${name} takes no “${k}”.` };
     if (v !== null && typeof v !== props[k].type) return { ok: false, error: `“${k}” must be a ${props[k].type}.` };
   }
-  for (const k of Object.keys(props)) value[k] = (input as Record<string, string | boolean | null>)[k] ?? null;
+  for (const k of Object.keys(props)) value[k] = (input as Checked)[k] ?? null;
   return { ok: true, value };
 }
 
 /** What a tool returns for a checked input. */
 function run(app: AppReader, name: string, i: Checked): unknown {
   const s = app.song();
-  const trackOf = (key: string | boolean | null) => (key === null ? s.tracks.find(t => t.id === app.shownTrack()) ?? s.tracks[0] : trackIn(s, String(key)));
+  const trackOf = (key: Checked[string]) => (key === null ? s.tracks.find(t => t.id === app.shownTrack()) ?? s.tracks[0] : trackIn(s, String(key)));
   switch (name) {
     case 'read_app': {
       const { patch, selected } = app.rack();
       return { description: describeUi(app.ui()), rack: describePatch(patch), selected: patch.modules.filter(m => selected.includes(m.id)).map(moduleLabel) };
     }
-    case 'read_song': {
-      if (i.clip !== null) {
-        for (const t of s.tracks) {
-          const c = t.clips.find(x => x.id === i.clip);
-          if (c) return { track: trackName(t), clip: describeClip(c, s, true) };
-        }
-        throw new ToolInputError(`There is no clip “${i.clip}”. read_song with a track lists its clips.`);
-      }
-      return i.track !== null ? describeTrack(trackOf(i.track), s, true) : describeSong(s);
-    }
+    case 'read_song': return readSongPart(s, { track: said(i.track), clip: said(i.clip) });
     case 'read_instrument': {
       const t = trackOf(i.track);
       return { track: trackName(t), trackId: t.id, ...describeInstrument(t.instrument, i.openSubPatches === true) };
     }
     case 'read_docs': return app.docs(i.module as string | null, i.topic as string | null);
     case 'list_saved': return app.saved();
+    case 'read_file': {
+      const name = said(i.file) ?? '', f = app.attached.get(name), { names } = app.attached;
+      if (!f) throw new ToolInputError(`No file “${name}” is attached. ${names.length ? `These are: ${names.map(n => `“${n}”`).join(', ')}.` : 'None are kept: ask the user to attach it again.'}`);
+      return readAttached(f, { track: said(i.track), clip: said(i.clip), instrument: i.instrument === true, from: Number(i.from ?? 0) });
+    }
     default: throw new ToolInputError(`There is no tool called ${name}.`);
   }
 }

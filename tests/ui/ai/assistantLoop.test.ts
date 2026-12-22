@@ -1,6 +1,8 @@
 import type { BetaContentBlock, BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AskFailure } from '../../../src/core/ai/apiProblems';
+import type { Attached } from '../../../src/core/ai/attachments';
+import { filesNamed } from '../../../src/core/ai/conversation';
 import { CLAUDE_MODELS } from '../../../src/core/ai/models';
 import { AssistantLoop, MAX_ROUNDS, requestFor, type AskSettings, type Streamer, type ToolRunner } from '../../../src/ui/ai/assistantLoop';
 import { CHAT_KEY, ConversationStore } from '../../../src/ui/ai/conversationStore';
@@ -333,6 +335,70 @@ describe('guidance while an answer runs', () => {
     await loop.send('Again');
     expect(back).toEqual(['Softer', 'Louder']);
     expect(store.get().shown.flatMap(e => e.parts).some(p => p.kind === 'guidance')).toBe(false);
+  });
+});
+
+describe('files attached', () => {
+  const lyrics = { kind: 'text' as const, name: 'lyrics.txt', tag: 'ab12', text: 'La la' };
+  const tagged = '<attachment_ab12 name="lyrics.txt" kind="Text">\nLa la\n</attachment_ab12>';
+
+  it('go before the question, are handed over to be kept, and show with it', async () => {
+    const { stream, asked } = scripted([() => message([text('Nice words.')])]), attached = vi.fn(), store = new ConversationStore();
+    const loop = new AssistantLoop({ stream, store, runTool: () => ({ text: '', error: false }), settings: () => SETTINGS, describeUi: () => 'S', attached });
+    await loop.send('Sing this', [lyrics]);
+    expect((asked[0].messages[0].content as { text: string }[]).map(b => b.text)).toEqual(['<app_state>\nS\n</app_state>', tagged, 'Sing this']);
+    expect(attached.mock.calls).toEqual([[[lyrics]]]);
+    expect(store.get().shown[0].parts).toEqual([{ kind: 'text', text: 'Sing this' }, { kind: 'file', text: 'lyrics.txt', file: 'text' }]);
+  });
+
+  it('go along with guidance, and come back with it after Stop', async () => {
+    const { stream, asked } = scripted([() => message([use('t1', 'read_song', {})], 'tool_use'), () => { void loop.send('And this', [lyrics]); loop.stop(); throw new AskFailure({}, 'stopped'); }]);
+    const back = vi.fn(), store = new ConversationStore();
+    const loop: AssistantLoop = new AssistantLoop({ stream, store, settings: () => SETTINGS, describeUi: () => '', unread: back,
+      runTool: () => { void loop.send('Use these words', [lyrics]); return { text: 'ok', error: false }; } });
+    await loop.send('Change it');
+    expect((asked[1].messages.at(-1)!.content as { text?: string }[]).slice(1).map(b => b.text)).toEqual([tagged, 'Use these words']);
+    expect(store.get().shown[1].parts.slice(0, 3).map(p => p.kind)).toEqual(['tool', 'guidance', 'file']);
+    expect(back.mock.calls).toEqual([['And this', [lyrics]]]);
+  });
+});
+
+describe('pictures and PDF files', () => {
+  const picture: Attached = { kind: 'picture', name: 'notes.png', tag: 'ab12', type: 'image/webp', data: 'PICTURE' };
+  const pdf: Attached = { kind: 'pdf', name: 'score.pdf', tag: 'cd34', data: 'PDF' };
+  const settled = (kept: Attached[], ...answers: Parameters<typeof scripted>[0]) => {
+    const { stream, asked } = scripted(answers), store = new ConversationStore();
+    const loop = new AssistantLoop({ stream, store, runTool: () => ({ text: '', error: false }), settings: () => SETTINGS, describeUi: () => 'S',
+      attached: fs => { kept.push(...fs); }, files: { get: n => kept.find(f => f.name === n), ready: async () => undefined } });
+    return { loop, asked, store };
+  };
+  const blocks = (m: { content?: unknown }) => m.content as { type: string; source?: { data: string } }[];
+
+  it('go with every later request too, the same each time, while the conversation kept has only their names', async () => {
+    const { loop, asked, store } = settled([], () => message([text('One.')]), () => message([text('Two.')]));
+    await loop.send('Play this', [picture, pdf]);
+    await loop.send('And now?');
+    expect(blocks(asked[0].messages[0]).map(b => b.source?.data ?? b.type)).toEqual(['text', 'text', 'PICTURE', 'PDF', 'text']);
+    expect(asked[1].messages[0]).toEqual(asked[0].messages[0]);
+    expect(JSON.stringify(store.get().api)).not.toMatch(/PICTURE|"PDF"/);
+    expect([...filesNamed({ ...store.get(), shown: [] })]).toEqual(['notes.png', 'score.pdf']);
+  });
+
+  it('are left out after the API refused them, so that the conversation goes on', async () => {
+    const { loop, asked, store } = settled([], () => { throw new AskFailure({ status: 400 }); }, () => message([text('Fine.')]));
+    await loop.send('Read this', [pdf]);
+    expect(store.get().shown[1].parts).toMatchObject([{ kind: 'note', problem: true, text: expect.stringMatching(/PDF file/) }]);
+    await loop.send('Go on');
+    expect(blocks(asked[1].messages[0]).map(b => b.type)).toEqual(['text', 'text', 'text', 'text']);
+  });
+
+  it('that are gone make the messages start afresh, and say so', async () => {
+    const kept: Attached[] = [], { loop, asked, store } = settled(kept, () => message([text('One.')]), () => message([text('Two.')]));
+    await loop.send('Play this', [picture]);
+    kept.length = 0;
+    await loop.send('And now?');
+    expect(asked[1].messages).toHaveLength(1);
+    expect(store.get().shown[3].parts[0]).toMatchObject({ kind: 'note', text: expect.stringMatching(/afresh/) });
   });
 });
 

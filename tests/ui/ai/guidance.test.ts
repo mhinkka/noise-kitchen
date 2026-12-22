@@ -8,16 +8,16 @@ describe('guidance that waits', () => {
     q.subscribe(told);
     q.add('  Softer '); q.add('   '); q.add('No drums');
     expect(q.waiting.map(w => w.text)).toEqual(['Softer', 'No drums']);
-    expect(q.take(5)).toBe('');
-    expect(q.take()).toBe('Softer\n\nNo drums');
-    expect([q.take(), q.waiting.length, told.mock.calls.length]).toEqual(['', 0, 3]);
+    expect(q.take(5)).toBeNull();
+    expect(q.take()).toEqual({ text: 'Softer\n\nNo drums', files: [] });
+    expect([q.take(), q.waiting.length, told.mock.calls.length]).toEqual([null, 0, 3]);
   });
 
   it('can be taken back one by one while it waits', () => {
     const q = new GuidanceQueue();
     q.add('A'); q.add('B');
     const [a] = q.waiting;
-    expect([q.takeBack(a.id), q.takeBack(a.id), q.take()]).toEqual(['A', '', 'B']);
+    expect([q.takeBack(a.id)?.text, q.takeBack(a.id), q.take()?.text]).toEqual(['A', null, 'B']);
   });
 });
 

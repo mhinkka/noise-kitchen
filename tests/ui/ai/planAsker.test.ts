@@ -22,7 +22,7 @@ const TOOLS = [
 /** The loop asking on the plan with the sampler given; no streamer, as the API must never be called. */
 function planLoop(sample: Sampler, runTool: ToolRunner = name => ({ text: `${name} result`, error: false }), lost = vi.fn()) {
   const store = new ConversationStore();
-  const asker = new PlanAsker(sample, () => ({ model: CLAUDE_MODELS[1], effort: 'low', system: 'You help.', tools: TOOLS, maxTools: 20 }), lost);
+  const asker = new PlanAsker(sample, () => ({ model: CLAUDE_MODELS[1], effort: 'low', system: 'You help.', tools: TOOLS, maxTools: 20, maxPictures: 2 }), lost);
   const loop = new AssistantLoop({
     stream: () => { throw new Error('The API was called'); }, store, runTool, plan: () => asker,
     settings: () => { throw new Error('The API was asked'); }, describeUi: () => 'Song: “Tune”.',
@@ -64,6 +64,41 @@ describe('the assistant on the user’s Claude plan', () => {
     expect(got).toEqual([`read_song result\n\n<${tag}>\nMake it softer\n</${tag}>`, 'read_song result']);
     expect(store.get().shown[1].parts.map(p => p.kind)).toEqual(['tool', 'guidance', 'tool', 'text']);
     expect(store.get().api.slice(1)).toEqual([{ role: 'user', content: 'Make it softer' }, { role: 'assistant', content: 'Softer it is.' }]);
+  });
+
+  it('sends a file with the question or in a tool result, outside the user’s own tag, and later only its name', async () => {
+    const got: string[] = [], file = { kind: 'text' as const, name: 'words.txt', tag: 'ab12', text: 'La la' };
+    const { loop } = planLoop(async (input, o) => {
+      got.push(input.map(t => t.content).slice(1).join('\n'));
+      if (got.length === 1) { void loop.send('This too', [{ ...file, name: 'b.txt' }]); got.push(await o.tools![0].execute({}, { signal: o.signal! }) as string); }
+      return { text: 'Yes.', truncated: false };
+    });
+    await loop.send('Sing this', [file]);
+    await loop.send('Again');
+    expect(got[0]).toMatch(/<attachment_ab12 name="words\.txt" kind="Text">\nLa la\n<\/attachment_ab12>\n\nSing this$/);
+    expect(got[1]).toMatch(/<\/attachment_ab12>\n\n<user_says_\w+>\nThis too\n<\/user_says/);
+    expect(got[2]).toContain('“words.txt”');
+    expect(got[2]).not.toContain('La la');
+  });
+
+  it('sends pictures beside the question they came with only, and those of guidance with a question of their own', async () => {
+    const asked: { text: string; images: Blob[]; result?: string }[] = [];
+    const picture = (name: string) => ({ kind: 'picture' as const, name, tag: 'ab12', type: 'image/webp' as const, data: btoa(name) });
+    const { loop, store } = planLoop(async (input, o) => {
+      const now: (typeof asked)[number] = { text: input.map(t => t.content).slice(1).join('\n'), images: o.images ?? [] };
+      asked.push(now);
+      if (asked.length === 1) { void loop.send('And this', [picture('b.png')]); now.result = await o.tools![0].execute({}, { signal: o.signal! }) as string; }
+      return { text: 'Yes.', truncated: false };
+    });
+    await loop.send('Look', [picture('a.png'), { kind: 'pdf', name: 'c.pdf', tag: 'cd', data: 'AAAA' }]);
+    await loop.send('Again', ['1', '2', '3'].map(picture));
+    await loop.send('Last');
+    expect(await Promise.all(asked.map(a => Promise.all(a.images.map(b => b.text()))))).toEqual([['a.png'], ['b.png'], ['1', '2'], []]);
+    expect(asked[0].images[0].type).toBe('image/webp');
+    expect(asked[0].result).not.toContain('And this');
+    expect(asked[1].text).toContain('picture “a.png”, which is not seen any more');
+    const notes = store.get().shown.flatMap(e => e.parts.flatMap(p => (p.kind === 'note' ? [p.text] : [])));
+    expect(notes).toEqual([expect.stringMatching(/PDF files can be read only/), expect.stringMatching(/first 2 pictures/)]);
   });
 
   it('runs the tools one after another, between the texts of the rounds, and reports a failed one as an error', async () => {
@@ -118,7 +153,7 @@ describe('whether the plan can be used', () => {
     const sample = Object.assign(async () => ({ text: '', truncated: false }), { limits: async () => ({ tools: { maxCount: 16 } }) });
     const plan = new ClaudePlan();
     await plan.start({ use: async name => (name === 'sample' ? sample : null) });
-    expect(plan.state).toMatchObject({ status: 'ready', maxTools: 16 });
+    expect(plan.state).toMatchObject({ status: 'ready', maxTools: 16, maxPictures: 0 });
     plan.lost();
     expect(plan.sampler).toBeNull();
     const noTools = new ClaudePlan();

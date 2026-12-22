@@ -3,6 +3,7 @@
 import type { PlainPart } from '../../core/ai/workGroups';
 import type { Change } from '../../core/ai/operations';
 import { Markdown } from '../markdown';
+import { AttachmentChips } from './attachmentChips';
 
 /** Shows in the app what a change names (a track, a module or a clip). */
 export type ShowChange = (c: Change) => void;
@@ -31,6 +32,7 @@ export function Part({ p, decide }: { p: PlainPart; decide: Decide }) {
   if (p.kind === 'text') return <Markdown text={p.text} className="ai-text" />;
   if (p.kind === 'tool') return <span className="ai-tool">{p.text}</span>;
   if (p.kind === 'guidance') return <div className="ai-q">{p.text}</div>;
+  if (p.kind === 'file') return <AttachmentChips files={[{ name: p.text, kind: p.file }]} />;
   if (p.kind === 'approval') return <Approval text={p.text} answer={p.answer} decide={decide} />;
   return <p className={'ai-note' + (p.problem ? ' problem' : '')}>{p.text}</p>;
 }

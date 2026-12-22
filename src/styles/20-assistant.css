@@ -25,13 +25,26 @@
 .ai-busy{color:var(--mute);font-size:13px;animation:ai-pulse 1.2s ease-in-out infinite}
 @keyframes ai-pulse{50%{opacity:.4}}
 .ai-cost{color:#6f7078;font-size:11px}
-.ai-ask{display:flex;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid #2c2d31}
-.ai-ask textarea{flex:1;min-height:44px;max-height:30vh;padding:8px 10px;border-radius:6px;border:1px solid #3a3b40;background:#141416;resize:vertical;font-family:inherit;font-size:14px;line-height:1.4;color:inherit}
+.ai-ask{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid #2c2d31}
+.ai-ask textarea{flex:1;min-width:0;min-height:44px;max-height:30vh;padding:8px 10px;border-radius:6px;border:1px solid #3a3b40;background:#141416;resize:vertical;font-family:inherit;font-size:14px;line-height:1.4;color:inherit}
 .ai-ask button{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid #3a3b40;background:#2a2b30;cursor:pointer}
 .ai-ask button.primary{border-color:#d97757;background:#3a2219;color:#ffd2bf}
 .ai-ask button:disabled{opacity:.45;cursor:default}
 .ai-ask-buttons{display:flex;flex-direction:column;gap:6px}
 .ai-ask .ai-stop{border-color:#ff6b5e;color:#ff9a90}
+
+/* Files attached: over the field, and in the question they went with */
+.ai-files{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.ai-files li{display:flex;align-items:center;gap:4px;max-width:100%;box-sizing:border-box;padding:2px 8px;border-radius:6px;border:1px solid #4a4b52;background:#1f2329;font-size:12px;line-height:20px}
+.ai-files li>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-files img{width:28px;height:28px;margin-left:-4px;border-radius:4px;object-fit:cover;background:#fff}
+.ai-ask .ai-files button{min-height:0;padding:0 4px;border:0;background:none;color:var(--mute);font-size:15px;line-height:20px}
+.ai-ask .ai-files button:hover{color:#ff9a90}
+.ai-ask>.ai-files,.ai-ask>.ai-note{flex:0 0 100%;white-space:pre-line}
+.ai-q .ai-files{margin-top:6px}
+.ai-ask .ai-attach{padding:8px 12px;font-size:18px;line-height:1}
+.ai-panel.dropping{box-shadow:inset 0 0 0 2px #d97757}
+@media (pointer:coarse){.ai-ask .ai-files button{min-width:32px;min-height:32px}}
 
 /* Sent while the assistant works, and not read yet */
 .ai-q.waiting{border:1px dashed #55565e;background:#232428}

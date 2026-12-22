@@ -1,16 +1,22 @@
 // The conversation with the assistant: the messages as sent to the API, kept unchanged as the API needs them back, and what the panel shows
 // beside them. Kept under a size limit for localStorage, by leaving out what comes before a compaction block, which the API leaves out anyway.
 // See decision 9 of docs/ai-plan.md.
+import type { Attached, FileKind } from './attachments';
+import { filesReferred } from './fileBlocks';
 import { tidyNext } from './nextSteps';
 import type { Change } from './operations';
 import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 
 /**
  * A piece of what the panel shows: Claude's text (Markdown), a tool it used, a note from the app (such as an error), a change it made to the
- * song, a question for the user's yes, with their answer once given, or what the user sent while Claude worked, where Claude read it.
+ * song, a question for the user's yes, with their answer once given, or what the user sent while Claude worked, where Claude read it, or a file
+ * attached to what stands before it, by its name (text).
  */
 export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: string } | { kind: 'note'; text: string; problem?: boolean } | ({ kind: 'change' } & Change)
-  | { kind: 'approval'; text: string; answer?: 'yes' | 'no' } | { kind: 'guidance'; text: string };
+  | { kind: 'approval'; text: string; answer?: 'yes' | 'no' } | { kind: 'guidance'; text: string } | { kind: 'file'; text: string; file: FileKind };
+
+/** Files as the panel shows them. */
+export const fileParts = (files: readonly Attached[]): ShownPart[] => files.map(f => ({ kind: 'file', text: f.name, file: f.kind }));
 
 /**
  * One entry of the panel: what the user asked, or Claude's answer with what it cost and how long it took, in ms. next: the next steps it
@@ -54,6 +60,9 @@ export function forKeeping(c: Conversation, max = MAX_KEPT): { kept: Conversatio
   // Messages started afresh are no longer read: the context is empty again
   return { kept: { api, shown, cost: c.cost, context: restarted ? 0 : c.context ?? 0 }, restarted };
 }
+
+/** The names of the files a conversation speaks of, in the panel or in its messages. */
+export const filesNamed = (c: Conversation) => new Set([...c.shown.flatMap(e => e.parts.flatMap(p => (p.kind === 'file' ? [p.text] : []))), ...filesReferred(c.api)]);
 
 /** A conversation read back from storage, or an empty one for anything broken or old. */
 export function readConversation(raw: unknown): Conversation {

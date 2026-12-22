@@ -1,7 +1,7 @@
 // The rules for asking Claude on the user's own Claude plan, where the app runs as an artifact on claude.ai (the `sample` capability of the
 // page's runtime): what is sent, as it keeps no conversation and takes no system prompt, how the tools are offered within its limits, and
 // what each of its failures means for the user. ui/ai/planAsker.ts does the asking. See decision 55.
-import type { ShownEntry } from './conversation';
+import type { ShownEntry, ShownPart } from './conversation';
 
 /** One turn of what is sent: the runtime's own shape, a role and plain text. */
 export interface PlanTurn { role: 'user' | 'assistant'; content: string }
@@ -64,8 +64,12 @@ export function planInstructions(system: string, tools: readonly FittedTool[]): 
   return `<instructions>\n${system}\n</instructions>` + (full ? `\n\n<tools_in_full>\n## Tools in full\n${full}\n</tools_in_full>` : '');
 }
 
-/** What an answer shown says, as text: its texts and what the user sent meanwhile, without notes, chips or changes. */
-const textOf = (e: ShownEntry) => e.parts.flatMap(p => (p.kind === 'text' ? [p.text] : p.kind === 'guidance' ? [meanwhile(e, p.text)] : [])).join('\n\n').trim();
+/** What an answer shown says, as text: its texts, the names of files attached and what the user sent meanwhile, without notes, chips or changes. */
+const textOf = (e: ShownEntry) => e.parts.flatMap(p => (p.kind === 'text' ? [p.text] : p.kind === 'guidance' ? [meanwhile(e, p.text)] : p.kind === 'file' ? [attachedLine(p)] : [])).join('\n\n').trim();
+
+/** How a file of an earlier question is told of: a picture went with that question only. */
+const attachedLine = (p: ShownPart & { kind: 'file' }) => (p.file === 'picture' || p.file === 'pdf'
+  ? `[Attached the ${p.file === 'picture' ? 'picture' : 'PDF file'} “${p.text}”, which is not seen any more]` : `[Attached the file “${p.text}”: read_file reads it]`);
 
 /** What the user sent while an answer was made, as its text tells it; in a question it is simply part of it. */
 const meanwhile = (e: ShownEntry, text: string) => (e.role === 'user' ? text : `(Meanwhile the user said: “${text}”)`);
@@ -119,6 +123,8 @@ export function planOutcome(f: PlanFailure): PlanOutcome {
       case 'session_expired': return 'Your claude.ai session has ended. Sign in again, then ask again.';
       case 'refused': return 'The assistant declined to answer this. Try asking in another way.';
       case 'prompt_too_large': return 'The conversation is too long to go on. Clear it to start afresh.';
+      case 'image_rejected': return 'claude.ai did not accept a picture. Attach another in its place, and ask again.';
+      case 'images_unavailable': return 'Pictures cannot be sent to the assistant here. Ask again without them.';
       case 'empty_completion': return 'The assistant gave no answer. Ask in another way, or for less at a time.';
       case 'invalid_request': case 'transform_error':
         return 'claude.ai did not accept the question, and asking again is not likely to help. The browser’s console says why.';

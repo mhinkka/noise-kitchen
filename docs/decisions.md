@@ -1071,7 +1071,7 @@ The colour is worked out from the name without its number, so there is nothing t
 
 *Consequences.*
 - The assistant cannot hear. It could not draw lines on knobs either, until decision 70.
-- The description keeps what the file says and says that the song was improved, after the user's words. It never says that an artist made it.
+- The description keeps what the file says and says that the song was *modified* with the assistant, after the user's words: whether it is better is for the listener. It never says that an artist made it.
 - A pass that fails ends the improvement; what the passes before it did stays, and Undo takes it all back.
 - The page saves the song after each change, so a page closed in the middle comes back with what was done so far, and without its Undo. The saved original is the way back.
 - The real model has not been tried: tests answer from a script. The eval has cases 33 to 37 for it.
@@ -1141,3 +1141,40 @@ The colour is worked out from the name without its number, so there is nothing t
 *Consequences.*
 - It is not instant: a long thought or a measuring under way ends first. *Stop* is for what cannot wait.
 - On the plan, the conversation kept for the API holds guidance as a user message before the answer, as its place among the tools is not kept there.
+
+## 74. Files attached are told in short, and read further with a tool
+
+*Context.* A MIDI file or a song has far more notes than fit in a question, and on the plan a question sends the earlier conversation as short text, without what was attached to it.
+
+*Decision.*
+- **The app reads its own kinds** (`ui/ai/attach.ts`) by what is in them, not by their names, and tells of them as `read_song` tells of the open song. A MIDI file is made a song whose
+  instruments have only the names of the sounds it asks for.
+- **An overview goes with the question** (`core/ai/attachments.ts`), 40,000 characters for all its files together, **and `read_file` gives the rest**: a track, a clip, or the next piece of a text. The
+  same tool reads a file again later, on the plan and after a reload.
+- **Each file stands in a tag with a word made up for it**, so that its text cannot end the tag and pass for the user. On the plan it stands outside the tag of guidance.
+- **Files are kept in IndexedDB** (`ui/ai/attachmentStore.ts`), in a database of its own: a new store in the samples' database would need a new version of it, which an older tab still open would hold up.
+  They are kept as read, without the recordings in a song file, and checked again when read back. Those no longer named in the conversation are forgotten, and Clear forgets all.
+- **Recordings are refused** with the reason.
+
+*Consequences.*
+- Names are how Claude asks for a file, so no two in a conversation are the same: the second gets a number.
+- To use a part of a file, Claude writes its notes out, which costs tokens for long parts.
+- A question needs words as well: files alone cannot be sent.
+
+## 75. Pictures and PDF files go as they are, and are kept once
+
+*Context.* Claude can look at a picture or a PDF file itself. With a key, each request holds the whole conversation, pictures and all, and its messages must not change. The conversation is kept in
+localStorage, with room for about 1 MB. On the plan, the page's runtime takes pictures beside the newest question only, no PDF files, and nothing but text in the result of a tool.
+
+*Decision.*
+- **The messages kept refer to a file by its name**, and its bytes, kept once in IndexedDB, are put in as a request is made (`core/ai/fileBlocks.ts`). Every request then sends the same bytes, so the
+  prompt cache holds and Claude still sees the picture later.
+- **A picture is drawn again, smaller** (`ui/ai/pictures.ts`): at most 1.2 megapixels and 1568 pixels a side. It costs less, and what the file told beside the picture, such as where it was taken, is gone.
+- **If a file is gone** from the browser, the messages start afresh, and a note says so.
+- **If the API refuses a question with files**, they are taken out of that one message, which has no answer yet. Left in, they would have every later question refused too.
+- **On the plan**, a line over the field says that a picture is seen only with its own question. Guidance with a picture waits, and is asked as the next question of the same run.
+- **The artifact declares pictures**, so claude.ai asks everyone who had allowed it once more. Where the runtime does not offer them, attaching one is refused with the reason.
+
+*Consequences.*
+- The pictures and PDF files of a conversation are limited to about 18 MB together, as each request sends them all.
+- With a key, a long PDF file is read again by each request, though mostly from the cache, until the conversation is summarised.

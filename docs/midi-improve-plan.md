@@ -64,7 +64,7 @@ Each pass gets the song described as it is by then. This fits the few rounds of 
 - The file's own texts (title, copyright, track names) are only information, as the system prompt says of all texts by others. They still help: with nothing typed, the assistant guesses the music from them and
   says in its summary what it took it for.
 - *Jarre composition* means **in his style**, from what the model knows: string machines through a phaser, sequenced basses, long echoes, slow sweeps. The song's description keeps the credits of
-  the file and gets a line such as *Improved by the assistant, after "Jarre composition"*. It never says that the artist made this version.
+  the file and gets a line such as *Modified with the assistant, after "Jarre composition"*. It never says that the artist made this version.
 - With web search on (only with a key), it may look up how such sounds are made. Never with a plan, as claude.ai cannot search while tools are used.
 
 ### 5. Only for a new song

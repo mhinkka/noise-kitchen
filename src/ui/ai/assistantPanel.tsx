@@ -9,12 +9,15 @@ import { useDivider } from '../divider';
 import { FoldButton } from '../foldStrip';
 import { ASSISTANT_WIDTH, setSettings, useSettings } from '../settings';
 import type { ShowChange } from './answerParts';
+import { useFileDrop } from '../midiImport/useMidiImport';
+import { attach } from './attach';
+import { attachments } from './attachmentStore';
 import { AskForm } from './askForm';
-import { useAssistantWay } from './assistantAccess';
+import { takesNow, useAssistantWay } from './assistantAccess';
 import type { AssistantLoop } from './assistantLoop';
 import { Entry } from './conversationEntry';
 import { conversation } from './conversationStore';
-import { draft, useDraftText } from './draft';
+import { draft, useDraftFiles, useDraftText } from './draft';
 import { SuggestionButtons } from './suggestionButtons';
 import { WaitingGuidance } from './waitingGuidance';
 
@@ -37,8 +40,8 @@ export function ClearConversation({ disabled }: { disabled?: boolean }) {
   useEffect(() => { if (!sure) return; const t = window.setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   return (
     <button className={'ai-clear' + (sure ? ' sure' : '')} disabled={disabled}
-      data-tip="Deletes the conversation from this browser. It cannot be undone."
-      onClick={() => { if (sure) { conversation.clear(); setSure(false); } else setSure(true); }}>
+      data-tip="Deletes the conversation and the files attached to it from this browser. It cannot be undone."
+      onClick={() => { if (sure) { conversation.clear(); attachments.clear(); setSure(false); } else setSure(true); }}>
       {sure ? 'Really clear?' : 'Clear'}
     </button>
   );
@@ -61,7 +64,7 @@ export function AssistantPanel({ loop, onShow, suggest, suggestAfter, focus, onF
   const chat = useSyncExternalStore(conversation.subscribe, () => conversation.get());
   const live = useSyncExternalStore(loop.subscribe, () => loop.live);
   const waiting = useSyncExternalStore(loop.guidance.subscribe, () => loop.guidance.waiting);
-  const running = live !== null, way = useAssistantWay(), typed = !!useDraftText().trim();
+  const running = live !== null, way = useAssistantWay(), text = useDraftText(), attached = useDraftFiles(), typed = !!text.trim() || attached.length > 0;
   const { assistantWidth, aiNextSteps } = useSettings();
   const { now: width, bar } = useDivider({
     axis: 'x', value: assistantWidth, ...ASSISTANT_WIDTH, step: -24, place: (from, px) => panelWidth(from, px, widest()),
@@ -75,13 +78,15 @@ export function AssistantPanel({ loop, onShow, suggest, suggestAfter, focus, onF
   }, [chat, live, waiting]);
   /** Puts a suggestion in the field, after what is typed there. */
   const fill = (q: string) => { draft.add(q); field.current?.focus(); };
+  const onFiles = (files: readonly File[]) => void attach(files, draft, attachments, { waiting: () => loop.guidance.waiting.flatMap(w => w.files), takes: takesNow() });
+  const drop = useFileDrop((_f, _at, all) => onFiles(all));
   // Only the newest answer offers next steps, and only if it ended well
   const newest = running ? undefined : chat.shown[chat.shown.length - 1], offered = aiNextSteps ? newest?.next : undefined;
   const next = offered && newest ? (offered.length ? offered : suggestAfter(newest.parts.some(p => p.kind === 'change'))) : [];
   const goOn = (q: string) => { if (typed) fill(q); else void loop.ask(q); };
 
   return (
-    <aside className="ai-panel" aria-label="Assistant" style={{ width }}>
+    <aside className={'ai-panel' + (drop.over ? ' dropping' : '')} aria-label="Assistant" style={{ width }} {...drop.on}>
       <div {...bar} aria-label="Width of the assistant" aria-valuemin={ASSISTANT_WIDTH.min} aria-valuemax={ASSISTANT_WIDTH.max} aria-valuenow={Math.round(width)}
         data-tip="Drag to make the panel wider or narrower, or use the arrow keys." data-tip-title="Divider" />
       <header className="ai-head">
@@ -112,7 +117,7 @@ export function AssistantPanel({ loop, onShow, suggest, suggestAfter, focus, onF
         <WaitingGuidance queue={loop.guidance} />
         <SuggestionButtons list={next} label="Next steps" tip={typed ? 'Adds this to what you have typed' : 'Asks this'} onPick={goOn} />
       </div>
-      <AskForm loop={loop} running={running} focus={focus} field={field} />
+      <AskForm loop={loop} running={running} focus={focus} field={field} onFiles={onFiles} />
     </aside>
   );
 }

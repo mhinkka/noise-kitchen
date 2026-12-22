@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { improvedLine, IMPROVE_LEVELS, KeepRule, levelOf, playsChords, type ImproveLevel } from '../../../src/core/ai/keepRule';
+import { modifiedLine, IMPROVE_LEVELS, KeepRule, levelOf, playsChords, type ImproveLevel } from '../../../src/core/ai/keepRule';
 import { editInstrument, editSong, type EditWorld } from '../../../src/core/ai/operations';
 import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { MAX_DESC } from '../../../src/core/instrumentInfo';
@@ -113,14 +113,14 @@ describe('what an improvement keeps', () => {
     expect(() => rule.rule(editInstrument(s, t.id, [], [{ op: 'bypass', module: m.id }], world).song)).not.toThrow();
   });
 
-  it('notes once in the description that it was improved, and lets nobody else change it or the name', () => {
+  it('notes once in the description that it was modified, and lets nobody else change it or the name', () => {
     const s = imported(), rule = new KeepRule(s, 'free', [], 'Jarre *composition*').rule;
     const once = rule(editSong(s, [{ op: 'mix', track: 'Lead', volume: 50 }], world).song);
-    expect(once.desc).toBe('Copyright someone\n\n*Improved with the assistant, after “Jarre \\*composition\\*”.*');
+    expect(once.desc).toBe('Copyright someone\n\n*Modified with the assistant, after “Jarre \\*composition\\*”.*');
     expect(rule(editSong(once, [{ op: 'mix', track: 'Lead', volume: 60 }], world).song).desc).toBe(once.desc);
     refused(() => rule(editSong(once, [{ op: 'songInfo', description: 'By Jarre' }], world).song), /description/);
     refused(() => rule(editSong(once, [{ op: 'songInfo', name: 'Oxygene' }], world).song), /name/);
-    expect(improvedLine('')).toBe('*Improved with the assistant.*');
+    expect(modifiedLine('')).toBe('*Modified with the assistant.*');
     const full = { ...s, desc: 'x'.repeat(MAX_DESC) };
     expect(edited(full, [{ op: 'mix', track: 'Lead', volume: 50 }]).desc).toBe(full.desc);
   });

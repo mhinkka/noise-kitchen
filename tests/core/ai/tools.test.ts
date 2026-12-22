@@ -26,7 +26,7 @@ const UI: UiState = {
 const app: AppReader = {
   song: () => song, shownTrack: () => song.tracks[0].id, ui: () => UI,
   rack: () => ({ patch, selected: ['vcf1'] }),
-  docs: (m, t) => ({ m, t }), saved: () => ({ mySongs: [] }),
+  docs: (m, t) => ({ m, t }), saved: () => ({ mySongs: [] }), attached: { names: [], get: () => undefined },
 };
 const read = (name: string, input: unknown) => {
   const r = runReadTool(app, name, input);
@@ -35,7 +35,7 @@ const read = (name: string, input: unknown) => {
 
 describe('the assistant’s read tools', () => {
   it('are listed in a fixed order, each with an object schema and eager input streaming', () => {
-    expect(READ_TOOLS.map(t => t.name)).toEqual(['read_app', 'read_song', 'read_instrument', 'read_docs', 'list_saved']);
+    expect(READ_TOOLS.map(t => t.name)).toEqual(['read_app', 'read_song', 'read_instrument', 'read_docs', 'list_saved', 'read_file']);
     for (const t of READ_TOOLS) expect(t).toMatchObject({ eager_input_streaming: true, input_schema: { type: 'object', additionalProperties: false } });
   });
   it('check each input against its schema before running', () => {
@@ -70,6 +70,11 @@ describe('the assistant’s read tools', () => {
     expect(a.selected).toEqual(['VCF']);
   });
   it('cut a result that is too long', () => {
+    const none = runReadTool(app, 'read_file', { file: 'a.mid' });
+    expect(none).toMatchObject({ error: true });
+    expect(none.text).toContain('attach it again');
+    const note = { kind: 'text' as const, name: 'n.txt', tag: 'aa', text: 'Hi there' };
+    expect(runReadTool({ ...app, attached: { names: ['n.txt'], get: () => note } }, 'read_file', { file: 'n.txt', from: 3 })).toEqual({ error: false, text: JSON.stringify({ file: 'n.txt', from: 3, text: 'there', length: 8 }) });
     const long: AppReader = { ...app, saved: () => 'x'.repeat(MAX_RESULT * 2) };
     expect(runReadTool(long, 'list_saved', {}).text.length).toBeLessThan(MAX_RESULT + 100);
   });
