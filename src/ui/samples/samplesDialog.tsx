@@ -10,17 +10,16 @@ import type { Song } from '../../core/song';
 import { chooseFiles } from '../chooseFiles';
 import { copyText } from '../copyText';
 import { ResizeGrip } from '../dialogResize';
-import { useSavedVersion } from '../savedChanges';
 import { AUDIO_FILES, isAudioFile, keepAudioFile, roomLeft, saveTakeFile } from '../tracks/audioTakes';
 import type { Deed } from '../useHistory';
 import { sampleCategories } from './sampleCategories';
 import { SampleDetails, SeveralSamples, type SampleActions } from './sampleDetails';
 import { SampleEdits } from './sampleEdits';
 import { sizeText } from './sampleFacts';
-import { sampleHolders } from './sampleHolders';
-import { SamplePreview } from './samplePreview';
+import { useSampleListening } from './samplePreview';
 import { SampleShelves } from './sampleShelves';
 import { SampleTable } from './sampleTable';
+import { useSampleHolders } from './usedIn';
 
 /** Most places named when it is asked whether to delete; the rest are counted. */
 const MAX_NAMED = 8;
@@ -38,7 +37,7 @@ type Ask = { ids: string[] } | { unused: string[] } | { category: string };
 export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose }: {
   ctx: BaseAudioContext; song: Song; at?: string; record(deed: Deed, label: string): void; onUndo(): void; onTrack(id: string): void; onClose(): void;
 }) {
-  const rows = useSyncExternalStore(onSamplesChanged, listSamples), saved = useSavedVersion();
+  const rows = useSyncExternalStore(onSamplesChanged, listSamples);
   const [shelf, setShelf] = useState<SampleShelf>('all');
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<{ by: SampleOrder; down: boolean }>({ by: 'name', down: false });
@@ -49,13 +48,12 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
   const [ask, setAsk] = useState<Ask | null>(null);
   /** The new name of the category shown, while it is typed. */
   const [naming, setNaming] = useState<string | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
   const [free, setFree] = useState<number>();
-  const [preview] = useState(() => new SamplePreview());
+  const listening = useSampleListening();
   const dialog = useRef<HTMLDivElement>(null);
   const [edits] = useState(() => new SampleEdits(record, () => setSaid({ t: NOT_STORED, bad: true })));
 
-  const holders = useMemo(() => { void saved; return sampleHolders(song); }, [song, saved]);
+  const holders = useSampleHolders(song);
   const counts = useMemo(() => placeCounts(holders), [holders]);
   const uses = (id: string) => counts.get(id) ?? 0;
   const shown = useMemo(() => sortSamples(rows.filter(r => onShelf(r, shelf) && nameHas(r.name, query)), order.by, order.down, id => counts.get(id) ?? 0), [rows, shelf, query, order, counts]);
@@ -64,7 +62,6 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
   const own = rows.filter(r => !r.builtin), total = own.reduce((n, r) => n + (r.size ?? 0), 0);
   const one = chosen.size === 1 ? rows.find(r => chosen.has(r.id)) : undefined, category = typeof shelf === 'string' ? undefined : shelf.category;
 
-  useEffect(() => () => preview.close(), [preview]);
   useEffect(() => { void measureSamples(); dialog.current?.focus(); }, []);
   useEffect(() => { void roomLeft().then(setFree); }, [total]);
 
@@ -78,13 +75,8 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
     if (way === 'only') setPart('one');
   };
   const show = (s: SampleShelf) => { setShelf(s); setNaming(null); setAsk(null); setPart('list'); };
-  const drop = (ids: string[]) => { if (playing && ids.includes(playing)) { preview.stop(); setPlaying(null); } tell(edits.delete(ids)); setAsk(null); setPart('list'); };
+  const drop = (ids: string[]) => { if (listening.playing && ids.includes(listening.playing)) listening.stop(); tell(edits.delete(ids)); setAsk(null); setPart('list'); };
   const actions: SampleActions = {
-    onPlay: id => {
-      if (playing === id) { preview.stop(); setPlaying(null); return; }
-      setPlaying(id);
-      void preview.play(id, () => setPlaying(null));
-    },
     onRename: (id, name) => tell(edits.rename(id, name)),
     onMove: (ids, c) => tell(edits.move(ids, c)),
     onSave: id => void saveTakeFile(ctx, id, t => setSaid({ t, bad: true })),
@@ -198,7 +190,7 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
           <section className="smw-one" aria-label="Chosen">
             <button className="smw-back" onClick={() => setPart('list')}>‹ Samples</button>
             {ask && 'ids' in ask && question()}
-            {one ? <SampleDetails key={`${one.id} ${one.name}`} sample={one} places={samplePlaces(holders, one.id)} ctx={ctx} playing={playing === one.id} actions={actions} />
+            {one ? <SampleDetails key={`${one.id} ${one.name}`} sample={one} places={samplePlaces(holders, one.id)} ctx={ctx} listening={listening} actions={actions} />
               : chosen.size ? <SeveralSamples ids={[...chosen]} used={[...chosen].filter(uses).length} actions={actions} />
               : <p className="empty">Choose a sample to hear and change it, or several with Ctrl, Shift or their boxes.</p>}
           </section>

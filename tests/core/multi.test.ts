@@ -1,6 +1,6 @@
 // MULTI's zones: which plays a note, adding them, the notes in names, and keeping them through files, links, presets and the lists of samples used.
 import { describe, expect, it } from 'vitest';
-import { addZone, changeZone, EMPTY_MULTI, MAX_ZONES, noteInName, sanitizeMulti, zoneAt, zoneShift, type Multi } from '../../src/core/multi';
+import { addZone, changeZone, EMPTY_MULTI, MAX_ZONES, noteInName, sanitizeMulti, zoneAt, zoneIndexOf, zoneShift, type Multi } from '../../src/core/multi';
 import { applyPreset, checkPresetState, presetOf } from '../../src/core/modulePresets';
 import { freshIds, makeModule, sanitize } from '../../src/core/patch';
 import { samplesOfSong } from '../../src/core/sampleUse';
@@ -14,6 +14,13 @@ const all = (...zones: Parameters<typeof addZone>[1][]) => zones.reduce((m, z) =
 const ranges = (m: Multi) => m.zones.map(z => [z.sample, z.low, z.high, z.root]);
 
 describe('zones', () => {
+  it('are found again by a note after a change, also among others of the same sample', () => {
+    const m = all({ sample: 'a', root: 48 }, { sample: 'a', root: 72 }, { sample: 'b', root: 60 }), top = m.zones.findIndex(z => z.root === 72), was = m.zones[top];
+    expect(zoneIndexOf(m.zones, was)).toBe(top);
+    for (const change of [{ gain: 0.5 }, { root: 70 }, { low: was.low + 1 }, { loop: { from: 0, to: 9, kind: 'forward' as const } }]) expect(zoneIndexOf(changeZone(m, top, change).zones, was)).toBe(top);
+    expect(zoneIndexOf(m.zones.filter(z => z !== was), was)).toBe(-1);
+  });
+
   it('share the keys halfway between their root notes', () => {
     expect(ranges(all({ sample: 'c4', root: 60 }, { sample: 'c2', root: 36 }, { sample: 'c3', root: 48 }))).toEqual([['c2', 0, 42, 36], ['c3', 43, 54, 48], ['c4', 55, 127, 60]]);
   });

@@ -52,6 +52,17 @@ export function sanitizeMulti(x: unknown): Multi | undefined {
 /** The zone that plays a note: the first with it in its range. */
 export const zoneAt = (m: Multi, n: number): Zone | undefined => m.zones.find(z => n >= z.low && n <= z.high);
 
+/**
+ * Which zone a sounding note belongs to now, by its place in the list, or −1 if that zone is gone. A note keeps the zone it started with, which
+ * may have been changed since. Zones of the same sample are told apart by their keys and root note, one of which may be the thing that changed.
+ */
+export function zoneIndexOf(zones: readonly Zone[], z: Zone): number {
+  const same = zones.indexOf(z);
+  if (same >= 0) return same;
+  const alike = zones.map(o => (o.sample === z.sample ? Number(o.low === z.low) + Number(o.high === z.high) + Number(o.root === z.root) : 0)), most = Math.max(0, ...alike);
+  return most >= 2 ? alike.indexOf(most) : -1;
+}
+
 /** The samples a module uses, a SAMPLER's one or all of a MULTI. */
 export const samplesOf = (m: Pick<ModuleState, 'sample' | 'multi'>): string[] => [...(m.sample ? [m.sample] : []), ...(m.multi?.zones.map(z => z.sample) ?? [])];
 

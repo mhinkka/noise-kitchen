@@ -23,7 +23,7 @@ export function TransposeDialog({ song, edits, onClose }: { song: Song; edits: S
   const own = midiExportTracks(song).filter(t => t.sequenced).map(t => quoted(t.name));
   const move = () => { edits.change(s => transposeSong(s, by), `Transposed the song ${semitones(by)}`); onClose(); };
   return (
-    <SmallDialog id="transpose-title" title="Transpose the song" onCancel={onClose}>
+    <SmallDialog id="transpose-title" title="Transpose the song" onCancel={onClose} buttons={<><button onClick={onClose}>Cancel</button><button className="primary" disabled={!by} onClick={move}>Transpose</button></>}>
       <p className="empty">Moves the notes of every track, the chords and the key. Drums stay as they are.</p>
       <label className="tl-transpose">Move
         <select autoFocus value={by} onChange={e => setBy(Number(e.target.value))}>
@@ -32,7 +32,6 @@ export function TransposeDialog({ song, edits, onClose }: { song: Song; edits: S
       </label>
       {!!own.length && <p className="empty">Sequencers play their own notes, which do not move: {own.join(', ')}.</p>}
       {hasRecordings(song) && <p className="empty">Recordings keep their pitch.</p>}
-      <div className="about-bar"><button onClick={onClose}>Cancel</button><button className="primary" disabled={!by} onClick={move}>Transpose</button></div>
     </SmallDialog>
   );
 }

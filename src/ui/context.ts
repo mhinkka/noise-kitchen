@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { Engine } from '../audio/Engine';
 import type { AudioModule } from '../audio/AudioModule';
 import type { Multi } from '../core/multi';
+import type { Song } from '../core/song';
 import type { ModType, ModuleSpec, ModuleState } from '../core/types';
 
 /** Actions the app offers to module panels. */
@@ -45,8 +46,12 @@ export interface Actions {
   changeMulti(mid: string, fn: (m: Multi) => Multi, label?: string): void;
   /** Loads audio files into a MULTI: as samples of their own, or the first of them in place of zone `at`'s. */
   loadZones(mid: string, files: readonly File[], at?: number): void;
+  /** The open song, as it is now. */
+  song(): Song;
   /** Opens the samples window, at a sample if one is given. */
   manageSamples(id?: string): void;
+  /** Opens the properties of a sample. */
+  showSample(id: string): void;
   /** Waits for the next MIDI control change and maps it to a knob. */
   midiLearn(mid: string, param: string): void;
   /** Gives a knob to knob n (from 1) of a MIDI controller the app knows; 0 leaves it to the app what those move. */
@@ -95,7 +100,13 @@ export function usePanel(): PanelCtx {
   return c;
 }
 
-/** A getter for the running audio module of the panel being rendered, cast to its class. */
+/** A getter for all voices of the running audio module of the panel being rendered, for showing what each of them does. */
+export function useVoices<T extends AudioModule>(): () => T[] {
+  const { mod, a } = usePanel();
+  return () => a.engine.voices<T>(a.engineId(mod.id)).filter(v => v !== undefined);
+}
+
+/** A getter for the running audio module of the panel being rendered, cast to its class: the first voice of a polyphonic one. */
 export function useAudio<T extends AudioModule>(): () => T | undefined {
   const { mod, a } = usePanel();
   return () => a.engine.get<T>(a.engineId(mod.id));

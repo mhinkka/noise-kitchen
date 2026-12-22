@@ -263,8 +263,13 @@ export class Engine implements AudioHost {
 
   /** The running audio module with the given id, cast to its class: for a polyphonic module, its first voice. */
   get<T extends AudioModule>(id: string) {
+    return this.voices<T>(id)[0];
+  }
+
+  /** All voices of a module, in the order of their channels; one for a module that is not polyphonic, none if it is not running. */
+  voices<T extends AudioModule>(id: string): readonly (T | undefined)[] {
     const m = this.mods.get(id);
-    return (m instanceof PolyModule ? m.voices[0] : m) as T | undefined;
+    return (m instanceof PolyModule ? m.voices : [m]) as (T | undefined)[];
   }
 
   /** Sets the master volume, as a gain. It comes before the limiter, which keeps a loud song from clipping. */

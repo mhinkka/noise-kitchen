@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Engine } from '../audio/Engine';
 import { clamp } from '../core/params';
 import { barCount, lastBarEnd, type Song } from '../core/song';
-import { barBeat, secondsBetween } from '../core/songTime';
+import { placeInSong, secondsBetween } from '../core/songTime';
 import { shareOf } from '../core/timeline';
 import { useRaf } from './hooks';
 import { minutes } from './songDialog';
@@ -19,7 +19,7 @@ const timeText = (at: number, length: number) =>
 /** The room around the texts, in pixels: the padding at both sides and the gap between them (see .tport-at). */
 const AROUND = 21;
 /** The least width of the box: that of the last place in the song, so that the toolbar stays still while it plays. The slash and its space take a digit's room. */
-const widest = (bars: number, beatsPerBar: number) => `calc(${barBeat(bars * beatsPerBar - 1, beatsPerBar).length + `${bars}`.length + 1}ch + ${AROUND}px)`;
+const widest = (bars: number, beatsPerBar: number) => `calc(${placeInSong(bars * beatsPerBar, beatsPerBar, bars * beatsPerBar).length + `${bars}`.length + 1}ch + ${AROUND}px)`;
 
 /** The marks at the ends of the part of the song that the tracks view shows. Nothing while it shows no timeline. */
 function ShownPart({ length }: { length: number }) {
@@ -49,7 +49,7 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   useEffect(() => { shown.current.beat = -1; }, [song]); // the same beat may be at another time now
   useRaf(() => {
     const left = transport.countdown(), at = transport.position(); // left: of the count-in before a recording
-    const text = left ? `−${left}` : barBeat(at, transport.beatsPerBar);
+    const text = left ? `−${left}` : placeInSong(at, transport.beatsPerBar, bars * song.beatsPerBar);
     if (text !== shown.current.text && place.current) place.current.textContent = shown.current.text = text;
     const scale = `scaleX(${bars ? clamp(at / (bars * song.beatsPerBar), 0, 1).toFixed(3) : 0})`;
     if (scale !== shown.current.scale && fill.current) fill.current.style.transform = shown.current.scale = scale;

@@ -246,7 +246,7 @@ interface Stored { name: string; bytes: ArrayBuffer; category?: string; added?: 
 
 | File | Job |
 |---|---|
-| `core/sampleList.ts` | Phase 0: finding, sorting and grouping samples; `sampleChoice.ts` uses it |
+| `core/sampleList.ts` | Phase 0: finding and sorting samples |
 | `core/sampleUse.ts` | Phase 0: grows from the open song to all places |
 | `ui/samples/samplesDialog.tsx`, `sampleTable.tsx`, `sampleDetails.tsx` | Phase 0: the window; the facts are shared with `sampleDialog.tsx` |
 | `ui/samples/sampleEdits.ts` | Phase 0: deleting, renaming and moving samples, as steps of the undo history |

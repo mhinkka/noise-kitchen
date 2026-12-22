@@ -2,7 +2,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLatest } from './hooks';
-import { EDGE, MenuLists, ROW, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type TipSource } from './menuLists';
+import { EDGE, MenuLists, ROW, tipAttrs, type MenuContent, type MenuEntry, type MenuItem, type MenuSearch, type TipSource } from './menuLists';
 import { subscribeSaved } from './savedChanges';
 import { ToolsMenuClose } from './toolsMenu';
 
@@ -16,25 +16,28 @@ function overPageStyle(r: DOMRect, n: number): React.CSSProperties {
 }
 
 /**
- * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments).
+ * The dropdown. entries is called each time the menu opens, so it can read fresh data (saved instruments), and may give the main list's search too.
  * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
  * between entries. A menu or sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, label, entries, search, overPage: over_ }: {
+export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, label, entries, search: given, overPage: over_, onChange = subscribeSaved }: {
   button: React.ReactNode; buttonClass?: string; title?: string;
   /** The button's accessible name, for one that shows only its arrow. */
   buttonLabel?: string;
   /** The page tooltip of the button, in place of title, such as the instrument's own. Hidden while the menu is open. */
   buttonTip?: TipSource;
-  label: string; entries(): MenuEntry[];
+  label: string; entries(): MenuEntry[] | MenuContent;
   /** A search box at the top of the main list. */
   search?: MenuSearch;
   /** Draws the lists over the whole page rather than beside the button: for a button in a dialog, whose edges would cut them. */
   overPage?: boolean;
+  /** Calls cb when what the entries show has changed while the menu is open; returns what stops it. Without it, that is anything saved. */
+  onChange?(cb: () => void): () => void;
 }) {
   // In a toolbar's ⋯ menu, whose edges would cut the lists too, choosing something closes that menu as well
   const closeTools = useContext(ToolsMenuClose), overPage = over_ || !!closeTools;
-  const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
+  const [list, setList] = useState<MenuEntry[] | MenuContent | null>(null); // null while closed
+  const { entries: shown, search = given } = !list || Array.isArray(list) ? { entries: list } : list;
   /** Where the button was when the menu opened. */
   const [from, setFrom] = useState<DOMRect | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -70,13 +73,13 @@ export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, l
   }, [open, overPage, from]);
 
   // What is saved changed under the open menu: an entry's bin, or an undo of it
-  const entriesRef = useLatest(entries);
-  useEffect(() => (open ? subscribeSaved(() => setList(entriesRef.current())) : undefined), [open, entriesRef]);
+  const entriesRef = useLatest(entries), onChangeRef = useLatest(onChange);
+  useEffect(() => (open ? onChangeRef.current(() => setList(entriesRef.current())) : undefined), [open, entriesRef, onChangeRef]);
 
   const choose = (it: MenuItem) => { close(); closeTools?.(); it.onSelect(); };
-  const main = list && (
-    <MenuLists label={label} entries={list} search={search} className="pm-list" onChoose={choose}
-      style={overPage && from ? overPageStyle(from, list.length + (search ? 1 : 0)) : undefined} />
+  const main = shown && (
+    <MenuLists label={label} entries={shown} search={search} className="pm-list" onChoose={choose}
+      style={overPage && from ? overPageStyle(from, shown.length + (search ? 1 : 0)) : undefined} />
   );
 
   return (

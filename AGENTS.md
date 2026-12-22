@@ -150,7 +150,7 @@ volume and pan. `TrackBus.setSends` wires the sends, which the engine does in `s
 **Audio clips:** a `Clip` of kind `audio` plays a recording kept as a sample (`AudioTake`, `core/audioClips.ts`); `audioStarting` says what starts in a span, the transport hands it to
 `ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip. `audio/takeRecorder.ts` records the microphone for a track with `mic`, and `ui/tracks/audioTakes.ts` keeps takes
 and dropped files; `clipWave.tsx` draws them from `takePeaks.ts`. Song files embed them (`embedSongSamples`), but not the built-in samples, which clips may play too. See decision 42.
-The menu of a clip is made in groups by `ui/tracks/clipMenu.ts`; `ui/samples/sampleMenu.ts` is the sub-menu of stored samples for a lane, and `sampleDialog.tsx` tells about one (`core/soundFile.ts` reads its file, `core/sampleUse.ts` finds its uses).
+The menu of a clip is made in groups by `ui/tracks/clipMenu.ts`; `ui/samples/sampleMenu.ts` is the sub-menu of stored samples for a lane, and `ui/samples/sampleDialog.tsx` tells about one (`core/soundFile.ts` reads its file, `core/sampleUse.ts` finds its uses).
 
 **Samples:** all that plays a sample names it by its id (`core/sampleId.ts`); its name and category are kept with it in `audio/samples.ts`. The samples window is `ui/samples/` (`samplesDialog.tsx` lays it out, rules in `core/sampleList.ts`). Change stored samples only through
 `SampleEdits` there, so that Undo covers it, ask `samplesOf` (`core/multi.ts`) which samples a module plays, and add any new place that can hold a sample to `sampleHolders.ts`. A module that plays samples overrides `samplesChanged`. See decision 82.

@@ -52,6 +52,7 @@ import { isExampleSong } from './songs';
 import { Logo } from './ui/logo';
 import { APP_NAME, SLOGAN } from './ui/slogan';
 import { ShareDialog, ShareSongDialog } from './ui/share';
+import { SampleDialog } from './ui/samples/sampleDialog';
 import { SamplesDialog } from './ui/samples/samplesDialog';
 import { PresetDialog } from './ui/presetDialog';
 import { CableMenu } from './ui/cableMenu';
@@ -156,11 +157,12 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const audioOff = !audioOn && engine.isOff();
   const [libOpen, setLibOpen] = useState(false);
   /** The Share link or Export audio dialog of the instrument or the song, or Song properties, when open. */
-  const [dialog, setDialog] = useState<'samples' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null>(null);
+  const [dialog, setDialog] = useState<'samples' | 'sample' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   /** The sample the samples window begins with, if it was opened from one. */
   const [sampleAt, setSampleAt] = useState<string | undefined>();
   const openSamples = useCallback((id?: string) => { setSampleAt(id); setDialog('samples'); }, []);
+  const showSample = useCallback((id: string) => { setSampleAt(id); setDialog('sample'); }, []);
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
   const closePresets = useCallback(() => setPresetFor(null), []);
@@ -502,6 +504,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** Opens a song from the Welcome dialog and plays it. */
   const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(engine); playWhenReady(); };
   /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
+  /** Shows a track in place of the dialog that named it. */
+  const showTrackOf = (id: string) => { closeDialog(); if (settings.view === 'instrument') showView('split'); showTrack(id); };
   const midiImported = () => { if (midi.opened?.toTracks) showView('tracks'); midi.close(); };
   /** Opens a song made of a MIDI or tracker file, and has the assistant modify it if asked. warning: what to tell of its samples. */
   const openImported = (s: Song, warning = '', how?: Improvement) => {
@@ -829,7 +833,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       flash(files.length === 1 ? `Loading “${files[0].name}”…` : `Loading ${files.length} files…`);
       void loadZones(engine.ctx, files, at).then(({ fn, label, says }) => { if (fn) changeMulti(mid, fn, label); flash(says); });
     },
+    song: () => songRef.current,
     manageSamples: openSamples,
+    showSample,
     loadSample: (mid, file) => {
       engine.resume();
       flash(`Loading “${file.name}”…`);
@@ -874,7 +880,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, openSamples, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
+  }), [engine, begin, change, changeRoot, discard, openSamples, showSample, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -1204,7 +1210,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} lines={lines.open} flash={flash} />}
+          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
@@ -1260,8 +1266,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state), `Loaded the preset “${pr.name}” into ${defOf(m).name}`)} />)(patch.modules.find(m => m.id === presetFor))}
-      {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog}
-        onTrack={id => { closeDialog(); if (settings.view === 'instrument') showView('split'); showTrack(id); }} />}
+      {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} />}
+      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => openSamples(sampleAt)} onTrack={showTrackOf} onClose={closeDialog} />}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}

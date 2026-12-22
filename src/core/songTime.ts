@@ -114,6 +114,12 @@ export function barBeat(beat: number, beatsPerBar: number) {
   return `${bar + 1}.${Math.floor(at - bar * beatsPerBar) + 1}`;
 }
 
+/**
+ * Where a song is, for showing beside its length: as barBeat, but at its very end the last beat, which is where it stopped. The end is also the start
+ * of a bar that the song does not have. end: the end of its last bar, if it has one.
+ */
+export const placeInSong = (beat: number, beatsPerBar: number, end?: number) => barBeat(end && Math.abs(beat - end) < 1e-6 ? end - 1e-3 : beat, beatsPerBar);
+
 /** A step of an even grid: its number counted from the start of the song, when it plays, and how long it lasts. */
 export interface GridStep { n: number; t: number; dur: number }
 

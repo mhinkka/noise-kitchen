@@ -49,7 +49,6 @@ import { FitMenu } from './fitMenu';
 import { RoundsMenu } from './roundsMenu';
 import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
-import { SampleDialog } from './sampleDialog';
 import { sampleMenu } from '../samples/sampleMenu';
 import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
@@ -80,12 +79,13 @@ const MASTER_COLOR = '#d8d2c0';
 const noTrack = () => {};
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, lines, flash }: {
+export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   onAdd: LoadInstrument;
   /** Opens the samples window, at a sample if one is given. */
   onSamples(id?: string): void;
+  onSampleInfo(id: string): void;
   /** Which tracks show the lines of their knobs. */
   lines: OpenLines;
   /** Says something for a moment. */
@@ -110,7 +110,6 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const [bars, setBars] = useState<{ x: number; y: number; beat: number } | null>(null);
 
   /** The sample whose properties are shown. */
-  const [sampleShown, setSampleShown] = useState<string | null>(null);
   /** Where the box that fits a recording to the tempo is open, and for which clip. */
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** The clip whose round is being chosen, and where the menu is. */
@@ -264,7 +263,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, clips.selected), 'Crossfaded recordings');
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
     else if (pickFollow(act, clips.selected, edits)) return;
-    else if (act === 'sampleinfo') setSampleShown(menuTake!.sample);
+    else if (act === 'sampleinfo') onSampleInfo(menuTake!.sample);
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };
   /** Where the clip the menu is for would be split: near where the menu was opened. */
@@ -372,7 +371,6 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
             { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…' }, ...barItems(song, menu.beat ?? 0)]} />)}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
-      {sampleShown && <SampleDialog id={sampleShown} song={song} ctx={engine.ctx} onManage={() => onSamples(sampleShown)} onClose={() => setSampleShown(null)} />}
       {fitting && <FitMenu {...fitting} song={song} selected={clips.selected} edits={edits} onClose={() => setFitting(null)} />}
       {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}

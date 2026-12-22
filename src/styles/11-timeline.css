@@ -164,6 +164,9 @@
 .ln-says[hidden]{display:none}
 /* The question about clips that overlap (overlapDialog.tsx) */
 .lib.ovl{width:min(460px,100%)}
+.lib.ovl .lib-one{min-height:0;padding-bottom:12px}
+.ovl-bar{flex:none;margin:0;padding:10px 20px 14px;border-top:1px solid #2c2d31}
+@media (pointer:coarse){.ovl-bar:has(+.resize-grip){padding-right:34px}} /* clear of the larger grip */
 .lib.ovl button.ovl-choice:not(.card):not(.close){display:block;width:100%;margin-top:8px;padding:10px 14px;text-align:left}
 .ovl-choice b,.ovl-choice small{display:block}
 .ovl-choice small{margin-top:3px;color:#b7b7be;font-size:13.5px;line-height:1.4}
@@ -177,7 +180,6 @@
 .tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:4px;background:#000b;color:#cfd3dc;font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
 .tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:#a3a3aa;font-size:13px;line-height:1.35}
 .tl-fitabout.wrong{color:#ffb4a8}
-.tl-sampleuse{display:block}
 .tl-roundlist{max-height:min(50vh,420px);overflow-y:auto}
 /* The fades of a recording (ui/tracks/clipFades.tsx): what they take away is shaded, and a handle at each top corner sets them */
 .tl-shade{position:absolute;inset:0;width:100%;height:100%;fill:#000a;pointer-events:none}

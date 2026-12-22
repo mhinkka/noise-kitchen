@@ -96,7 +96,7 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClos
             <li><b>Change the sound:</b> drag a knob up or down. Drag from one jack to another to connect them with a cable. Undo takes back anything you try.</li>
             <li><b>Ask what something is:</b> point at any knob or jack to read about it, or press <b>?</b> on a module for its full help.</li>
             <li><b>Play and stop the song</b> with Space. The three buttons at the top left show the tracks, the instrument, or both.</li>
-            <li><b>Find more</b> in the Song and Instrument menus. Everything you make stays in this browser; save it under a name to keep it.</li>
+            <li><b>Find more</b> in the Song and Instrument menus. What you make is kept in this browser; save it under a name to find it again.</li>
           </ul>
           <p className="welcome-links">
             <OutLink href={REPO_URL}>Project and user guide on GitHub</OutLink>

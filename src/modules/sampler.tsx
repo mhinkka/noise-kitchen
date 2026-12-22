@@ -1,16 +1,18 @@
 // SAMPLER: plays a built-in, uploaded or recorded audio sample, with pitch tracking, trimming, looping and reverse.
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
-import { getBuffer, listSamples, onSamplesChanged, storedSample } from '../audio/samples';
+import { getBuffer, listSamples, storedSample } from '../audio/samples';
 import { MAX_TAKE, MicRecorder } from '../audio/micRecorder';
 import { clamp, param, port, sec, toggle } from '../core/params';
+import { PlayPlace, type PlayingNote } from '../core/playPlace';
 import type { ModuleSpec, ModuleState } from '../core/types';
-import { usePanel, useAudio } from '../ui/context';
+import { usePanel, useAudio, useVoices } from '../ui/context';
 import { Grow, Ins, J, K, Outs, T, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
+import { drawPlaying } from '../ui/playLines';
+import { SamplePicker } from '../ui/samples/samplePicker';
 import { rackScale } from '../ui/zoom';
 import { moduleColor } from '../core/moduleGroups';
-import { sampleGroups } from '../core/sampleChoice';
 import { changedKnob } from '../core/undoLabels';
 
 /** Shortest playable window, in seconds. */
@@ -21,8 +23,8 @@ const FADE_IN = 0.003;
 const OUT_V = 5;
 
 type Status = 'empty' | 'loading' | 'ready' | 'missing';
-/** A sounding note. The play position is tracked in JS (by integrating the playback rate) for the playhead line. */
-interface Voice { src: AudioBufferSourceNode; amp: GainNode; at: number; pos: number; s: number; e: number; loop: boolean }
+/** A note. place: where in buf it is, for showing it; e: where it ends there, in seconds. */
+interface Voice { src: AudioBufferSourceNode; amp: GainNode; buf: AudioBuffer; place: PlayPlace; e: number }
 
 /** Sampler audio. Public so its panel can draw the waveform and play it. */
 export class SamplerAudio extends AudioModule {
@@ -34,6 +36,8 @@ export class SamplerAudio extends AudioModule {
   private buf: AudioBuffer | null = null;
   private reversed: AudioBuffer | null = null;
   private voice: Voice | null = null;
+  /** All notes that have not ended: the one played last, and those that fade. */
+  private readonly live = new Set<Voice>();
   private state: Status = 'empty';
   /** A take being recorded from the microphone, or null. */
   private mic: MicRecorder | null = null;
@@ -66,24 +70,16 @@ export class SamplerAudio extends AudioModule {
     return (this.reversed ??= reverse(this.buf));
   }
 
-  /** Whether a note is sounding. */
-  playing() { return this.voice !== null; }
+  /** The notes heard now: none, one, or more while one fades as the next plays. */
+  playing(): PlayingNote[] { return [...this.live].filter(v => v.place.heard(this.ctx.currentTime)).map(v => ({ at: () => this.position(v) })); }
 
-  /**
-   * Where the sounding note is in the buffer, as a share (0–1) of its length, or null when none plays.
-   * Advances by the playback rate (Pitch and V/Oct) since the last call, wrapping inside the loop.
-   */
-  position(): number | null {
-    const v = this.voice, b = this.buffer();
-    if (!v || !b) return null;
-    const now = this.ctx.currentTime;
-    if (now <= v.at) return v.pos / b.duration;
+  /** Where in the sample, as it is now, a note is. */
+  private position(v: Voice): number | null {
     this.voctIn.getFloatTimeDomainData(this.probe);
-    const rate = 2 ** (this.params.pitch / 12 + (this.probe[0] || 0));
-    v.pos += (now - v.at) * rate;
-    v.at = now;
-    if (v.loop && v.pos >= v.e) v.pos = v.s + ((v.pos - v.s) % (v.e - v.s));
-    return Math.min(v.pos, v.e) / b.duration;
+    const at = v.place.at(this.ctx.currentTime, 2 ** (this.probe[0] || 0) * v.src.playbackRate.value);
+    if (at === null) return null;
+    const share = Math.min(at, v.e) / v.buf.duration;
+    return v.buf === this.buffer() ? share : 1 - share; // Reverse was switched while it sounds
   }
 
   /** Stops any note, and drops a take being recorded, before the module is removed. */
@@ -167,11 +163,13 @@ export class SamplerAudio extends AudioModule {
     amp.gain.linearRampToValueAtTime(1, t + FADE_IN);
     if (P.loop >= 0.5) { src.loop = true; src.loopStart = s; src.loopEnd = e; src.start(t, s); }
     else src.start(t, s, e - s);
-    const v: Voice = { src, amp, at: t, pos: s, s, e, loop: P.loop >= 0.5 };
+    const v: Voice = { src, amp, buf: b, place: new PlayPlace(t, s, P.loop >= 0.5 ? { from: s, to: e } : undefined), e };
     this.voice = v;
+    this.live.add(v);
     src.onended = () => {
       try { this.voct.disconnect(src.detune); } catch { /* gone */ }
       amp.disconnect();
+      this.live.delete(v);
       if (this.voice === v) this.voice = null;
     };
   }
@@ -188,7 +186,8 @@ export class SamplerAudio extends AudioModule {
     this.voice = null;
     v.amp.gain.cancelScheduledValues(t);
     v.amp.gain.setTargetAtTime(0, t, rel / 3);
-    try { v.src.stop(t + rel * 2 + 0.01); } catch { /* already stopped */ }
+    v.place.stops = t + rel * 2 + 0.01;
+    try { v.src.stop(v.place.stops); } catch { /* already stopped */ }
   }
 }
 
@@ -230,7 +229,7 @@ function nearestMark(f: number, start: number, end: number): Mark {
 /** Waveform display with draggable Start and End markers. */
 function Waveform() {
   const { mod, spec, a } = usePanel();
-  const audio = useAudio<SamplerAudio>();
+  const audio = useAudio<SamplerAudio>(), voices = useVoices<SamplerAudio>();
   const cv = useRef<HTMLCanvasElement>(null);
   const cache = useRef<Peaks | null>(null);
   const grab = useRef<Mark | null>(null); // marker being dragged
@@ -268,12 +267,7 @@ function Waveform() {
       g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, 7);
       g.fill();
     }
-    const at = m.position();
-    if (at !== null) {
-      const x = Math.round(at * W);
-      g.fillStyle = '#7dff7a';
-      g.fillRect(x - 0.75, 0, 1.5, H);
-    }
+    drawPlaying(g, voices().flatMap(v => v.playing()), W, H, [s, e]);
     g.font = '600 11px "Barlow Condensed", sans-serif';
     g.textAlign = 'left';
     g.fillStyle = '#c9d2dc';
@@ -364,26 +358,14 @@ function RecordButton({ onNote }: { onNote(text: string): void }) {
   );
 }
 
-/** The value of the last entry of the list, which opens the samples window. */
-const MANAGE = '\u0000manage';
-
 /** Sample picker, Load file and Record buttons, and a line for Record's messages. */
-function SamplePicker() {
+function SampleRow() {
   const { mod, spec, a } = usePanel();
-  const list = useSyncExternalStore(onSamplesChanged, listSamples);
   const X = spec.doc.extra!;
-  const cur = mod.sample ?? '';
-  const known = list.some(x => x.id === cur);
   const [note, setNote] = useState('');
   return (<>
     <div className="smprow">
-      <select aria-label="Sample" value={cur} data-tip={X.sample.text} data-tip-title={X.sample.label}
-        onChange={e => (e.target.value === MANAGE ? a.manageSamples(known ? cur : undefined) : a.setSample(mod.id, e.target.value))}>
-        <option value="">No sample</option>
-        {cur && !known && <option value={cur}>Missing sample</option>}
-        {sampleGroups(list).map(g => <optgroup key={g.title} label={g.title}>{g.samples.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>)}
-        <option value={MANAGE}>Manage samples…</option>
-      </select>
+      <SamplePicker value={mod.sample ?? ''} empty="No sample" onChoose={id => a.setSample(mod.id, id)} onNone={() => a.setSample(mod.id, '')} />
       <label className="tg file" data-tip={X.file.text} data-tip-title={X.file.label}>Load file
         <input type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff,.m4a" onChange={e => {
           const f = e.target.files?.[0];
@@ -400,11 +382,11 @@ function SamplePicker() {
 /** Hold-to-play button with a light that shows when a note sounds. */
 function PlayButton() {
   const { spec, a } = usePanel();
-  const audio = useAudio<SamplerAudio>();
+  const audio = useAudio<SamplerAudio>(), voices = useVoices<SamplerAudio>();
   const led = useRef<HTMLSpanElement>(null);
   const holding = useRef(false);
   const X = spec.doc.extra!.play;
-  useRaf(() => led.current?.classList.toggle('lit', !!audio()?.playing()));
+  useRaf(() => led.current?.classList.toggle('lit', voices().some(v => v.playing().length > 0)));
   const play = (on: boolean) => {
     const m = audio();
     if (!m || holding.current === on) return;
@@ -433,7 +415,7 @@ function SamplerPanel() {
       onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) a.loadSample(mod.id, f); }}>
       <Waveform />
-      <SamplePicker />
+      <SampleRow />
       <div className="knobs" style={{ '--c': 5 } as React.CSSProperties}>
         <K p="pitch" size="sm" /><K p="start" size="sm" /><K p="end" size="sm" /><K p="rel" size="sm" /><K p="level" size="sm" />
       </div>
@@ -503,7 +485,7 @@ const sampler: ModuleSpec = {
       file: { label: 'Load file', text: 'Loads an audio file from your computer (WAV, MP3, OGG or FLAC, up to 25 MB). You can also drop a file onto the module.' },
       play: { label: 'Play', text: 'Plays the sample for as long as you hold the button, as if a gate were patched in.' },
       rec: { label: 'Record', text: `Records from the microphone into a new sample (Recording 1, 2…), at most ${MAX_TAKE} seconds. Press again to stop. The silence at each end is cut and the level evened out. The first time, the browser asks to use the microphone.` },
-      wave: { label: 'Waveform', text: 'The loaded sample. The bright part between the Start and End markers is what plays. Drag in the waveform to move the nearer marker; it lights up yellow before you click. A green line shows the position being played.' },
+      wave: { label: 'Waveform', text: 'The loaded sample. The bright part between the Start and End markers is what plays. Drag in the waveform to move the nearer marker; it lights up yellow before you click. A green line shows where each note plays; a loop too short to follow lights up green instead.' },
     },
   },
   audio: SamplerAudio,

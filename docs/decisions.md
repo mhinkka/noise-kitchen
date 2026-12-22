@@ -1316,6 +1316,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 - **A note in a file's name counts before the one written in it**, as many programs write C4 into every file.
 
 *Consequences.*
+- The panels of MULTI and SAMPLER show the notes of all voices (`useVoices`), only while they are heard (`core/playPlace.ts`, drawn by `ui/playLines.ts`), in MULTI by the zone they started with (`zoneIndexOf`). A loop that goes round in less than 0.15 s has no place to show, as a line would land anywhere in it at each frame: the whole loop is lit.
 - A new module that passes pitches on should answer `plannedVolts`, or the first note after a jump may play the zone of the one before.
 - Measured: loops of 32 samples and to-and-fro loops of 17 are in tune to a thousandth of a cent, and eight voices of the example *Choir and kalimba* take about a twentieth of the time there is.
 

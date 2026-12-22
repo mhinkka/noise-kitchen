@@ -18,14 +18,13 @@ export function OverlapDialog({ under, ways, onChoose }: { under: number; ways: 
   const cancel = useCallback(() => onChoose(null), [onChoose]);
   useEffect(() => { first.current?.focus(); }, []);
   return (
-    <SmallDialog id="ovl-title" title="Clips overlap" onCancel={cancel}>
+    <SmallDialog id="ovl-title" title="Clips overlap" onCancel={cancel} buttons={<><button onClick={cancel}>Cancel</button></>}>
       <p className="empty">There {under === 1 ? 'is another clip' : `are ${under} other clips`} here already. What should happen?</p>
       {CHOICES.filter(c => (c.id !== 'merge' && c.id !== 'crossfade') || ways[c.id]).map((c, i) => (
         <button key={c.id} ref={i ? undefined : first} className="ovl-choice" onClick={() => onChoose(c.id)}>
           <b>{c.label}</b><small>{c.about}</small>
         </button>
       ))}
-      <div className="about-bar"><button onClick={cancel}>Cancel</button></div>
     </SmallDialog>
   );
 }

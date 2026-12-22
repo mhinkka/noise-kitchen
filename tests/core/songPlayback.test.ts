@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { enginePatch } from '../../src/core/bypass';
 import { noteRoute, notesStarting, noteTargets, songNoteTargets } from '../../src/core/songPlayback';
-import { barBeat, barBeatsIn, beatAt, beatsIn, nextSpans, secondsBetween, stepsIn, tempoAt, type Cursor } from '../../src/core/songTime';
+import { barBeat, barBeatsIn, beatAt, beatsIn, nextSpans, placeInSong, secondsBetween, stepsIn, tempoAt, type Cursor } from '../../src/core/songTime';
 import { makeModule } from '../../src/core/patch';
 import { addTrack, songEnginePatch, songFromPatch, type Clip } from '../../src/core/song';
 import { makeSub } from '../../src/core/subpatch';
@@ -83,6 +83,11 @@ describe('barBeat', () => {
     expect([0, 3.99, 4, 9.5].map(b => barBeat(b, 4))).toEqual(['1.1', '1.4', '2.1', '3.2']);
     expect(barBeat(4, 3)).toBe('2.2');
     expect([3, 3.5, 7].map(b => barBeat(b, 3.5))).toEqual(['1.4', '2.1', '3.1']); // bars of 7/8
+  });
+
+  it('is the last beat of a song that has ended, not a bar after it', () => {
+    expect([7.9, 8, 9].map(b => placeInSong(b, 4, 8))).toEqual(['2.4', '2.4', '3.2']);
+    expect([placeInSong(7, 3.5, 7), placeInSong(8, 4), placeInSong(0, 4, 0)]).toEqual(['2.4', '3.1', '1.1']);
   });
 });
 

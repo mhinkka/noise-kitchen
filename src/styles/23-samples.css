@@ -40,7 +40,7 @@
 .smw-one>input,.smw-one>select{width:100%;box-sizing:border-box}
 .smw-one select{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid #3a3b40;background:#141416;color:inherit;font:inherit;font-size:15px}
 .smw-uses{margin:0;padding:0 0 0 16px;overflow-wrap:anywhere}
-.lib.smw .smw-link:not(.card):not(.close){min-height:0;padding:0;border:0;background:none;color:#ffd27a;text-align:left;text-decoration:underline}
+.lib:is(.smw,.small) .smw-link:not(.card):not(.close){min-height:0;padding:0;border:0;background:none;color:#ffd27a;text-align:left;text-decoration:underline}
 .smw-one .about-facts div{grid-template-columns:96px minmax(0,1fr);font-size:13px}
 .smw-id{overflow-wrap:anywhere}
 .smw-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}

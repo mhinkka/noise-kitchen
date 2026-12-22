@@ -1,5 +1,6 @@
 // MULTI's sound: the note of each gate, played with the sample of its zone.
-import { sameLoop, zoneAt, EMPTY_MULTI, type Multi, type Zone } from '../core/multi';
+import { sameLoop, zoneAt, zoneIndexOf, EMPTY_MULTI, type Multi, type Zone } from '../core/multi';
+import type { PlayingNote } from '../core/playPlace';
 import type { ModuleState } from '../core/types';
 import { AudioModule, type AudioHost } from './AudioModule';
 import { MultiNote } from './multiNote';
@@ -11,6 +12,9 @@ const OUT_V = 5;
 export const NO_FADE = 20;
 /** C4, at 0 V. */
 const MIDDLE = 60;
+
+/** A note that is heard now, and the zone it started with. */
+export interface ZoneNote extends PlayingNote { zone: Zone }
 
 /** MULTI audio: one note at a time; it plays chords as several voices (PolyModule). */
 export class MultiAudio extends AudioModule {
@@ -25,6 +29,8 @@ export class MultiAudio extends AudioModule {
   private missing = new Set<string>();
   private loads = 0;
   private note: MultiNote | null = null;
+  /** All notes that have not ended: the last one, and those that gave way to it but may still be heard. */
+  private readonly live = new Set<MultiNote>();
 
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
@@ -61,7 +67,7 @@ export class MultiAudio extends AudioModule {
       if (n !== this.loads) return; // changed again meanwhile
       this.sounds = new Map(zones.flatMap((z, i) => (found[i] ? [[z, found[i]!] as const] : [])));
       this.missing = new Set(zones.flatMap((z, i) => (found[i] ? [] : z.sample)));
-      const now = this.note && zones.find(z => z.sample === this.note!.zone.sample && z.root === this.note!.zone.root);
+      const now = this.note && zones[zoneIndexOf(zones, this.note.zone)];
       const sound = now && this.sounds.get(now);
       if (sound) this.note!.moveLoop(sound);
     }));
@@ -99,9 +105,10 @@ export class MultiAudio extends AudioModule {
     const { vol, pan } = this.multi;
     const note: MultiNote = new MultiNote({
       ctx: this.ctx, out: this.bus, voct: this.voct, zone, sound, vol, pan, skip, transpose: this.params.pitch + shift,
-      onEnd: () => { if (this.note === note) this.note = null; },
+      onEnd: () => { this.live.delete(note); if (this.note === note) this.note = null; },
     }, t);
     this.note = note;
+    this.live.add(note);
   }
 
   private letGo(t: number) {
@@ -119,10 +126,8 @@ export class MultiAudio extends AudioModule {
 
   tick(now: number) { this.note?.tick(now); }
 
-  /** The zone of the sounding note and where in its sample it is, as a share; null when nothing sounds. */
-  playing(): { zone: Zone; at: number } | null {
-    return this.note && { zone: this.note.zone, at: this.note.position(this.read('voct')) };
-  }
+  /** The notes heard now: none, one, or two while one gives way to the next. */
+  playing(): ZoneNote[] { return [...this.live].filter(n => n.sounding).map(n => ({ zone: n.zone, at: () => n.position(this.read('voct')) })); }
 
   destroy() { this.note?.cut(this.ctx.currentTime); super.destroy(); }
 }

@@ -32,6 +32,15 @@ it('has the song’s samples, the categories and those in none, each sample in i
   expect(actions.onPick).toHaveBeenCalledWith(kick);
 });
 
+it('marks the sample chosen, and offers none and files only where they can be chosen', () => {
+  const onNone = vi.fn(), { onPick, onManage } = actions, read = (chosen?: string) => sampleMenu(empty, { onPick, onManage, onNone }, chosen).read().entries;
+  expect(labels(read())).toEqual(['No sample', 'Built in', 'Manage samples…']);
+  const marks = (chosen?: string) => { const [none, builtin] = read(chosen); return [(none as MenuItem).cur, (builtin as MenuSub).items.filter(e => (e as MenuItem).cur).map(e => e.key)]; };
+  expect([marks(), marks('builtin:piano')]).toEqual([[true, []], [false, ['builtin:piano']]]);
+  (read()[0] as MenuItem).onSelect();
+  expect(onNone).toHaveBeenCalled();
+});
+
 it('finds samples by name, under their categories', async () => {
   await add('Drum take.wav');
   await add('Low drum.wav', 'Hits');

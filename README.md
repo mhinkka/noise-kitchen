@@ -246,11 +246,11 @@ Your saved instruments are also listed in Instruments by Module and, once they h
 
 The built-in instruments cannot be changed for good: to save one, or change its description, category or MIDI program, give it a name of your own first.
 
-**Manage your samples** in the *Samples* window: *Settings → General → Samples…*, or *Manage samples…* in SAMPLER's list, in a lane's list of samples and in a recording's *Sample properties*. It shows every sample and recording in this browser, to hear, rename, sort into categories of your own, save as WAV files and delete, one or several at a time, and tells where each is used: in the open song, saved songs and instruments, sub-patches, libraries and module presets. *Select unused* finds those nothing uses, and *Delete unused…* deletes all of them in the category shown, after asking. Deleting one that is used asks first, and Undo brings it back until the page is closed.
+**Manage your samples** in the *Samples* window: *Settings → General → Samples…*, or *Manage samples…* in the sample menus of SAMPLER, MULTI and the lanes, and in *Sample properties*. It shows every sample and recording in this browser, to hear, rename, sort into categories of your own, save as WAV files and delete, one or several at a time, and tells where each is used: in the open song, saved songs and instruments, sub-patches, libraries and module presets. *Select unused* finds those nothing uses, and *Delete unused…* deletes all of them in the category shown, after asking. Deleting one that is used asks first, and Undo brings it back until the page is closed.
 
 Your own samples can be loaded into SAMPLER, or recorded straight into it from the microphone with its **Rec** button (up to 30 seconds; the silence at each end is cut and the level evened out).
 
-**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop. *Choir and kalimba* in the Instrument menu shows how it works.
+**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop. *Choir and kalimba* in the Instrument menu shows how it works.
 
 #### Sub-patches
 
@@ -486,7 +486,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
 | Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …* → a category; or type to find one, Enter takes the first | Hold a finger on the lane, same entry |
 | Hear, rename, sort and delete samples | *Settings → General → Samples…*; Ctrl or Shift chooses several, Delete deletes them, drag them to a category | Same window; the boxes choose several |
-| See the length, format, sample rate, size and use of a recording’s sample | Right-click the recording → *Sample properties…* | Hold the recording, same entry |
+| Hear a recording’s sample, and see its length, format, sample rate, size and use | Right-click the recording → *Sample properties…* | Hold the recording, same entry |
 | Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them, crossfade recordings, or move the others later | Tap a clip, then drag it |
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
 | Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
@@ -523,7 +523,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
 | Open a track's instrument | Click the track's name: the rack opens below the tracks if it is not on show | Tap the track's name |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
-| Resize Settings or Instrument properties | Drag the grip in the bottom-right corner | Drag the grip with a finger |
+| Resize Settings, Samples, or the properties of an instrument, a song or a sample | Drag the grip in the bottom-right corner | Drag the grip with a finger |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |

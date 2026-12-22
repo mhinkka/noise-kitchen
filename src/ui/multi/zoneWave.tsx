@@ -1,11 +1,12 @@
-// The wave of one of MULTI's samples, with the marks of its loop, which can be dragged, and a line where it plays.
+// The wave of one of MULTI's samples, with the marks of its loop, which can be dragged, and where its notes are.
 import { useEffect, useRef } from 'react';
-import type { MultiAudio } from '../../audio/multiAudio';
 import { clamp } from '../../core/params';
 import type { Zone } from '../../core/multi';
-import { useAudio, usePanel } from '../context';
+import type { PlayingNote } from '../../core/playPlace';
+import { usePanel } from '../context';
 import { prepareCanvas } from '../controls';
 import { useRaf } from '../hooks';
+import { drawPlaying } from '../playLines';
 import type { Loop } from '../../core/wavFile';
 
 type Mark = 'from' | 'to';
@@ -26,9 +27,9 @@ function peaksOf(data: Float32Array, of: unknown, w: number): Peaks {
 /** A sample as it is, without a loop: its first channel, and how many samples its file has. */
 export interface PlainWave { data: Float32Array; frames: number; secs: number }
 
-/** The picture. wave: null while it loads or when it is missing. onLoop: the loop is being dragged; onBegin comes first. */
-export function ZoneWave({ zone, wave, note, tip, onBegin, onLoop }: { zone: Zone; wave: PlainWave | null; note: string; tip: string; onBegin(): void; onLoop(l: Loop): void }) {
-  const { spec } = usePanel(), audio = useAudio<MultiAudio>();
+/** The picture. playing: the notes of this zone heard now. wave: null while it loads or when it is missing. onLoop: the loop is being dragged; onBegin comes first. */
+export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { zone: Zone; playing(): PlayingNote[]; wave: PlainWave | null; note: string; tip: string; onBegin(): void; onLoop(l: Loop): void }) {
+  const { spec } = usePanel();
   const cv = useRef<HTMLCanvasElement>(null), cache = useRef<Peaks | null>(null), grab = useRef<Mark | null>(null), hot = useRef<Mark | null>(null);
   useEffect(() => { cache.current = null; }, [wave]);
 
@@ -49,9 +50,9 @@ export function ZoneWave({ zone, wave, note, tip, onBegin, onLoop }: { zone: Zon
     const { lo, hi } = cache.current, half = H / 2 - 3;
     g.fillStyle = spec.def.color;
     for (let x = 0; x < W; x++) g.fillRect(x, H / 2 - hi[x] * half, 1, Math.max(1, (hi[x] - lo[x]) * half));
-    const { loop } = zone;
-    if (loop) {
-      const from = (loop.from / wave.frames) * W, to = (Math.min(loop.to, wave.frames) / wave.frames) * W, lit = grab.current ?? hot.current;
+    const { loop } = zone, span = loop && ([loop.from, Math.min(loop.to, wave.frames)].map(f => (f / wave.frames) * W) as [number, number]);
+    if (span) {
+      const [from, to] = span, lit = grab.current ?? hot.current;
       g.fillStyle = 'rgba(125,200,255,.16)';
       g.fillRect(from, 0, to - from, H);
       // What comes after the loop is never heard
@@ -66,8 +67,7 @@ export function ZoneWave({ zone, wave, note, tip, onBegin, onLoop }: { zone: Zon
         g.fill();
       }
     }
-    const now = audio()?.playing();
-    if (now && now.zone.sample === zone.sample && now.zone.root === zone.root) { g.fillStyle = '#7dff7a'; g.fillRect(Math.round(now.at * W) - 0.75, 0, 1.5, H); }
+    drawPlaying(g, playing(), W, H, span);
     g.textAlign = 'left';
     g.fillStyle = '#c9d2dc';
     g.fillText(`${wave.secs.toFixed(2)} s`, 4, H - 5);

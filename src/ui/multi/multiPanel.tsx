@@ -3,17 +3,17 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { MultiAudio } from '../../audio/multiAudio';
 import { listSamples, onSamplesChanged } from '../../audio/samples';
 import { zoneSounds } from '../../audio/zoneSounds';
-import { sampleShelves } from '../../core/categories';
 import { addZone, changeZone, EMPTY_MULTI, MAX_GAIN, MAX_ZONES, removeZone, type Zone } from '../../core/multi';
 import { bip, param, pct } from '../../core/params';
-import { sampleGroups } from '../../core/sampleChoice';
 import { pitchName } from '../../core/scales';
 import type { Loop } from '../../core/wavFile';
 import { useAudio, usePanel } from '../context';
 import { Grow, Ins, J, K, Outs } from '../controls';
 import { useRaf } from '../hooks';
+import { SamplePicker } from '../samples/samplePicker';
 import { EnvelopeEditor, type EnvelopeKind } from './envelopeEditor';
 import { zoneFacts } from './loadZones';
+import { usePlaying } from './usePlaying';
 import { ZoneKnob } from './zoneKnob';
 import { ZoneWave, type PlainWave } from './zoneWave';
 
@@ -33,7 +33,6 @@ const ENVELOPES: Record<'vol' | 'pan', EnvelopeKind> = {
 };
 type Tab = 'zones' | 'vol' | 'pan';
 const TABS: [Tab, string][] = [['zones', 'Samples'], ['vol', 'Volume'], ['pan', 'Pan']];
-const MANAGE = 'manage';
 const rangeText = (z: Zone) => (z.low === z.high ? pitchName(z.low) : `${pitchName(z.low)} – ${pitchName(z.high)}`);
 
 /** A sample as it is, for its picture; null until it is there. */
@@ -50,19 +49,6 @@ function usePlainWave(ctx: BaseAudioContext, sample: string | undefined, list: u
   return wave && wave.of === sample ? wave.wave : null;
 }
 
-/** The choice of a sample. value: the one chosen; empty offers one to add. */
-function SampleSelect({ value, label, onChoose }: { value: string; label: string; onChoose(id: string): void }) {
-  const { a, spec } = usePanel(), list = useSyncExternalStore(onSamplesChanged, listSamples), known = list.some(x => x.id === value), X = spec.doc.extra!.sample;
-  return (
-    <select aria-label={label} value={value} data-tip={X.text} data-tip-title={X.label} onChange={e => (e.target.value === MANAGE ? a.manageSamples(known ? value : undefined) : onChoose(e.target.value))}>
-      {!value && <option value="">{label}</option>}
-      {value && !known && <option value={value}>Missing sample</option>}
-      {sampleGroups(list).map(g => <optgroup key={g.title} label={g.title}>{g.samples.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>)}
-      <option value={MANAGE}>Manage samples…</option>
-    </select>
-  );
-}
-
 /** Opens files; several at once where they are added. */
 function FileButton({ text, many, onFiles }: { text: string; many?: boolean; onFiles(f: File[]): void }) {
   const X = usePanel().spec.doc.extra!.file;
@@ -73,10 +59,10 @@ function FileButton({ text, many, onFiles }: { text: string; many?: boolean; onF
   );
 }
 
-/** Plays a zone at its root note while it is held. */
-function PlayZone({ zone }: { zone: Zone }) {
+/** Plays a zone at its root note while it is held. lit: whether the zone is heard now. */
+function PlayZone({ zone, lit }: { zone: Zone; lit(): boolean }) {
   const { a, spec } = usePanel(), audio = useAudio<MultiAudio>(), held = useRef(false), led = useRef<HTMLSpanElement>(null), X = spec.doc.extra!.play;
-  useRaf(() => led.current?.classList.toggle('lit', !!audio()?.playing()));
+  useRaf(() => led.current?.classList.toggle('lit', lit()));
   const play = (on: boolean) => {
     if (held.current === on) return;
     held.current = on;
@@ -98,7 +84,7 @@ const LOOPS: [string, string][] = [['', 'No loop'], ['forward', 'Forwards'], ['b
 
 /** The sample chosen: its wave, its loop and its settings. */
 function ZoneEditor({ zone, index, list }: { zone: Zone; index: number; list: unknown }) {
-  const { mod, a, spec } = usePanel(), X = spec.doc.extra!, wave = usePlainWave(a.engine.ctx, zone.sample, list);
+  const { mod, a, spec } = usePanel(), X = spec.doc.extra!, notes = usePlaying(), playing = () => notes(index), wave = usePlainWave(a.engine.ctx, zone.sample, list);
   const known = listSamples().some(s => s.id === zone.sample);
   const set = (change: Partial<Zone>, label?: string) => a.changeMulti(mod.id, m => changeZone(m, index, change), label);
   const setKind = (kind: string) => set({ loop: kind ? { from: 0, to: wave?.frames ?? 1, ...zone.loop, kind: kind as Loop['kind'] } : undefined }, 'Changed the loop of a sample');
@@ -107,10 +93,10 @@ function ZoneEditor({ zone, index, list }: { zone: Zone; index: number; list: un
     if (Number.isFinite(n) && n >= 0 && text.trim()) set({ loop: mark === 'from' ? { ...l, from: Math.min(n, l.to - 1) } : { ...l, to: Math.min(wave?.frames ?? n, Math.max(n, l.from + 1)) } }, 'Moved the loop of a sample');
   };
   return <>
-    <ZoneWave zone={zone} wave={wave} note={known ? 'Loading…' : 'Sample missing: load the file again'} tip={X.wave.text} onBegin={() => a.begin('Moved the loop of a sample')} onLoop={loop => set({ loop })} />
+    <ZoneWave zone={zone} playing={playing} wave={wave} note={known ? 'Loading…' : 'Sample missing: load the file again'} tip={X.wave.text} onBegin={() => a.begin('Moved the loop of a sample')} onLoop={loop => set({ loop })} />
     <div className="smprow">
-      <SampleSelect value={zone.sample} label="Sample" onChoose={id => set({ sample: id, loop: zoneFacts(id).loop }, 'Chose a sample for MULTI')} />
-      <PlayZone zone={zone} />
+      <SamplePicker value={zone.sample} empty="Sample" onChoose={id => set({ sample: id, loop: zoneFacts(id).loop }, 'Chose a sample for MULTI')} />
+      <PlayZone zone={zone} lit={() => playing().length > 0} />
     </div>
     <div className="smprow mlt-loop">
       <select aria-label="Loop" value={zone.loop?.kind ?? ''} disabled={!wave} data-tip={X.loop.text} data-tip-title={X.loop.label} onChange={e => setKind(e.target.value)}>
@@ -129,14 +115,11 @@ function ZoneEditor({ zone, index, list }: { zone: Zone; index: number; list: un
 
 /** The panel. */
 export function MultiPanel() {
-  const { mod, a } = usePanel(), multi = mod.multi ?? EMPTY_MULTI, list = useSyncExternalStore(onSamplesChanged, listSamples), audio = useAudio<MultiAudio>();
+  const { mod, a, spec } = usePanel(), X = spec.doc.extra!, multi = mod.multi ?? EMPTY_MULTI, list = useSyncExternalStore(onSamplesChanged, listSamples), playing = usePlaying();
   const [tab, setTab] = useState<Tab>('zones'), [chosen, setChosen] = useState(0), [over, setOver] = useState<number | null>(null);
   const at = Math.min(chosen, multi.zones.length - 1), zone = multi.zones[at], full = multi.zones.length >= MAX_ZONES;
   const rows = useRef<HTMLDivElement>(null);
-  useRaf(() => {
-    const now = audio()?.playing()?.zone;
-    rows.current?.querySelectorAll('.mlt-lit').forEach((l, i) => l.classList.toggle('lit', !!now && multi.zones[i]?.sample === now.sample && multi.zones[i].root === now.root));
-  });
+  useRaf(() => rows.current?.querySelectorAll('.mlt-lit').forEach((l, i) => l.classList.toggle('lit', playing(i).length > 0)));
   const add = (id: string) => {
     a.changeMulti(mod.id, m => addZone(m, zoneFacts(id)).multi, 'Added a sample to MULTI');
     setChosen(addZone(multi, zoneFacts(id)).index);
@@ -150,7 +133,7 @@ export function MultiPanel() {
   return (
     <div className={'smp mlt' + (over === -1 ? ' drop' : '')} {...dropOn(-1)} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }}>
       <div className="mlt-tabs" role="tablist">
-        {TABS.map(([id, text]) => <button key={id} role="tab" aria-selected={tab === id} className={'tg' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{text}{id !== 'zones' && <span className={'swled' + (multi[id] ? ' lit' : '')} />}</button>)}
+        {TABS.map(([id, text]) => <button key={id} role="tab" aria-selected={tab === id} data-tip={X[id].text} data-tip-title={X[id].label} className={'tg' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{text}{id !== 'zones' && <span className={'swled' + (multi[id] ? ' lit' : '')} />}</button>)}
       </div>
       {tab === 'zones' ? <div className="mlt-cols">
         <div className="mlt-left">
@@ -158,9 +141,11 @@ export function MultiPanel() {
           {multi.zones.map((z, i) => {
             const s = list.find(x => x.id === z.sample);
             return (
-              <div key={i} role="option" aria-selected={i === at} tabIndex={0} className={'mlt-row' + (i === at ? ' on' : '') + (over === i ? ' drop' : '')} onClick={() => setChosen(i)}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setChosen(i); } }} {...dropOn(i)}>
-                <i className="mlt-lit" /><i className="mlt-bar" style={{ background: s && sampleShelves.color(s) }} />
+              <div key={i} role="option" aria-selected={i === at} tabIndex={0} className={'mlt-row' + (i === at ? ' on' : '') + (over === i ? ' drop' : '')} data-tip={X.row.text} data-tip-title={s?.name ?? 'Missing sample'}
+                onClick={() => setChosen(i)}
+                onDoubleClick={e => { if (!(e.target as Element).closest('button')) a.showSample(z.sample); }}
+                onKeyDown={e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (e.key === 'Enter' && i === at) a.showSample(z.sample); else setChosen(i); }} {...dropOn(i)}>
+                <i className="mlt-lit" />
                 <span className="mlt-name">{s?.name ?? 'Missing sample'}</span><span className="mlt-range">{rangeText(z)}</span>
                 <button aria-label={`Take out ${s?.name ?? 'the missing sample'}`} data-tip="Takes this sample out of MULTI. It stays in this browser."
                   onClick={e => { e.stopPropagation(); a.changeMulti(mod.id, m => removeZone(m, i), 'Took a sample out of MULTI'); if (i < at) setChosen(at - 1); }}>×</button>
@@ -169,7 +154,7 @@ export function MultiPanel() {
           })}
           {!multi.zones.length && <p className="mlt-none">Add a sample below, or drop audio files here.</p>}
         </div>
-        {!full && <div className="smprow"><SampleSelect value="" label="Add a sample…" onChoose={add} /><FileButton text="Load files" many onFiles={f => a.loadZones(mod.id, f)} /></div>}
+        {!full && <div className="smprow"><SamplePicker value="" empty="Add a sample…" onChoose={add} /><FileButton text="Load files" many onFiles={f => a.loadZones(mod.id, f)} /></div>}
         </div>
         <div className="mlt-right">{zone && <ZoneEditor key={at} zone={zone} index={at} list={list} />}</div>
       </div> : <EnvelopeEditor key={tab} env={multi[tab]} kind={ENVELOPES[tab]} onBegin={a.begin} onChange={(e, label) => a.changeMulti(mod.id, m => ({ ...m, [tab]: e }), label)} />}

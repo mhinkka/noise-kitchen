@@ -64,7 +64,8 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
           <dl className="about-facts">
             {browserSupport(mic, sampleRate).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
-          <p className="empty">Built with React, TypeScript and Vite, the Web Audio API, Web MIDI, CodeMirror and other libraries. MP3 files are made by lamejs, a version of LAME used under the GNU LGPL 3. Everything runs in this page: instruments, samples and settings stay in this browser.</p>
+          <p className="empty">Built with React, TypeScript and Vite, the Web Audio API, Web MIDI, CodeMirror and other libraries. MP3 files are made by lamejs, a version of LAME used under the GNU LGPL 3.</p>
+          <p className="empty">Noise Kitchen has no server of its own. If you do not use the Assistant, everything stays in this browser: songs, instruments, samples and settings. If you do, your questions, the files you attach, and what it reads of your songs and instruments to answer are sent to Anthropic.</p>
           <div className="about-bar"><button onClick={() => setLicenses(true)}>Licenses…</button><button className="primary" onClick={onClose}>Close</button></div>
         </section>
       </div>

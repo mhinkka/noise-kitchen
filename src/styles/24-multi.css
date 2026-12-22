@@ -14,14 +14,13 @@
 .mlt-row.drop{outline:2px dashed var(--acc);outline-offset:-2px}
 .mlt-lit{flex:none;width:7px;height:7px;border-radius:50%;background:#2c3a30}
 .mlt-lit.lit{background:#7dff7a;box-shadow:0 0 6px #7dff7a}
-.mlt-bar{flex:none;width:3px;height:13px;border-radius:2px;background:#555}
 .mlt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mlt-range{color:#9aa6b2;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mlt-row button{flex:none;width:22px;height:22px;padding:0;border:0;background:none;color:#9aa6b2;font-size:15px;cursor:pointer}
 .mlt-row button:hover{color:#fff}
 .mlt-none{margin:26px 10px;text-align:center;color:#8b96a3}
 .mlt-wave.still{cursor:default}
-.mlt .smprow select{min-width:0;height:26px}
+.mlt .smprow :is(select,.smp-pick){min-width:0;height:26px}
 .mlt .smprow .tg{height:26px}
 .mlt-loop label{display:flex;align-items:center;gap:3px;color:#3a3b40;font:600 12px var(--cond)}
 .mlt-loop input{width:62px;height:26px;box-sizing:border-box;border:1px solid #1b1b1d;border-radius:4px;background:#2a2b30;color:#fff;font:600 13px var(--cond);padding:0 4px;font-variant-numeric:tabular-nums}
