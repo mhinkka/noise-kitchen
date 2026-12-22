@@ -3,11 +3,9 @@
 // Starts are in beats from the start of the clip, where a note may also lie outside it (see Clip).
 import { withLane, type LaneKind, type LanePoint } from './lanes';
 import { clamp } from './params';
+import { MAX_PITCH, moveInKey, nearestInKey, type SongKey } from './scales';
 import { MIN_LENGTH, putClip, type Clip, type Note, type Song } from './song';
 import { placedClips } from './timeline';
-
-/** The highest MIDI note number. */
-export const MAX_PITCH = 127;
 
 /** Rounds away the crumbs that moving note starts back and forth leaves. */
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
@@ -51,6 +49,22 @@ export function shiftNotes(notes: readonly Note[], beats: number, semis: number)
   const up = clamp(semis, -Math.min(...pitches), MAX_PITCH - Math.max(...pitches));
   return notes.map(n => ({ ...n, start: tidy(n.start + by), pitch: n.pitch + up }));
 }
+
+/**
+ * Notes moved together, in beats and in steps of a key, so that those in the key stay in it. As with shiftNotes the move stops at the
+ * start of the clip, and at the lowest and highest pitch.
+ */
+export function shiftNotesInKey(notes: readonly Note[], beats: number, steps: number, key: SongKey): Note[] {
+  const at = (by: number) => notes.map(n => moveInKey(key, n.pitch, by));
+  let by = steps;
+  while (by && at(by).some(p => p < 0 || p > MAX_PITCH)) by -= Math.sign(by);
+  const pitches = at(by);
+  return shiftNotes(notes, beats, 0).map((n, i) => ({ ...n, pitch: pitches[i] }));
+}
+
+/** Notes on the nearest pitches of a key. */
+export const fitNotes = (notes: readonly Note[], key: SongKey): Note[] =>
+  notes.map(n => { const pitch = nearestInKey(key, n.pitch); return pitch === n.pitch ? n : { ...n, pitch }; });
 
 /** Notes with their starts or ends moved by some beats, each at least `min` long unless it was shorter. */
 export function resizeNotes(notes: readonly Note[], edge: 'start' | 'end', beats: number, min = MIN_LENGTH): Note[] {

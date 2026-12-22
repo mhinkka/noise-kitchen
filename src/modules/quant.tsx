@@ -1,7 +1,8 @@
 // QUANT: rounds a 1 V/oct pitch voltage to the nearest of the notes switched on, so any voltage plays in tune.
 import { useRef } from 'react';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
-import { param, port, toggle } from '../core/params';
+import { NOTE_NAMES, param, port, toggle } from '../core/params';
+import { SCALES } from '../core/scales';
 import type { ModuleSpec } from '../core/types';
 import { usePanel, useAudio } from '../ui/context';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../ui/controls';
@@ -9,14 +10,13 @@ import { useRaf } from '../ui/hooks';
 import { moduleColor } from '../core/moduleGroups';
 import { changedKnob, changedModule } from '../core/undoLabels';
 
-const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-const NOTE_IDS = NOTES.map((_, i) => i);
+const NOTE_IDS = NOTE_NAMES.map((_, i) => i);
 const BLACK = new Set([1, 3, 6, 8, 10]);
 /** Left edge of each black key, as a share of the keyboard width. */
 const BLACK_LEFT: Record<number, number> = { 1: 0.095, 3: 0.24, 6: 0.523, 8: 0.666, 10: 0.81 };
 /** Scales for the quick-pick buttons: name and the notes in it. */
-const SCALES: [string, number[]][] = [
-  ['Chrom', NOTE_IDS], ['Major', [0, 2, 4, 5, 7, 9, 11]], ['Minor', [0, 2, 3, 5, 7, 8, 10]], ['Penta', [0, 3, 5, 7, 10]],
+const QUICK: [string, readonly number[]][] = [
+  ['Chrom', NOTE_IDS], ['Major', SCALES.major.notes], ['Minor', SCALES.minor.notes], ['Penta', SCALES.minorpenta.notes],
 ];
 /** Input and output range, in volts: the shaper works on ±RANGE. */
 const RANGE = 10;
@@ -94,23 +94,23 @@ function QuantPanel() {
     keys.current.forEach((k, i) => k?.classList.toggle('play', i === n));
   });
   const toggleNote = (n: number, on: boolean) => { a.begin(changedKnob(mod, 'n' + n)); a.setParam(mod.id, 'n' + n, on ? 0 : 1); };
-  const pickScale = (notes: number[]) => { a.begin(changedModule(mod)); NOTE_IDS.forEach(n => a.setParam(mod.id, 'n' + n, notes.includes(n) ? 1 : 0)); };
+  const pickScale = (notes: readonly number[]) => { a.begin(changedModule(mod)); NOTE_IDS.forEach(n => a.setParam(mod.id, 'n' + n, notes.includes(n) ? 1 : 0)); };
   const whites = NOTE_IDS.filter(n => !BLACK.has(n));
   return <>
     <div className="qkb" role="group" aria-label="Notes to quantize to">
       {[...whites, ...[...BLACK]].map(n => {
         const on = mod.params['n' + n] >= 0.5, black = BLACK.has(n);
         return (
-          <button key={n} ref={el => { keys.current[n] = el; }} aria-pressed={on} aria-label={`Note ${NOTES[n]}`}
+          <button key={n} ref={el => { keys.current[n] = el; }} aria-pressed={on} aria-label={`Note ${NOTE_NAMES[n]}`}
             className={(black ? 'qb' : 'qw') + (on ? ' on' : '')}
             style={black ? { left: BLACK_LEFT[n] * 100 + '%' } : undefined}
-            data-tip-title={`QUANT ${NOTES[n]}: ${on ? 'on' : 'off'}`} data-tip={spec.doc.params['n' + n]}
-            onClick={() => toggleNote(n, on)}><i>{NOTES[n]}</i></button>
+            data-tip-title={`QUANT ${NOTE_NAMES[n]}: ${on ? 'on' : 'off'}`} data-tip={spec.doc.params['n' + n]}
+            onClick={() => toggleNote(n, on)}><i>{NOTE_NAMES[n]}</i></button>
         );
       })}
     </div>
     <div className="tgs qscales">
-      {SCALES.map(([name, notes]) => (
+      {QUICK.map(([name, notes]) => (
         <button key={name} className="tg" data-tip-title={`QUANT ${name}`} data-tip={spec.doc.extra?.[name]?.text}
           onClick={() => pickScale(notes)}>{name}</button>
       ))}
@@ -126,7 +126,7 @@ const quant: ModuleSpec = {
     type: 'quant', name: 'QUANT', full: 'Quantizer', hp: 10, color: moduleColor('quant'), poly: true,
     params: [
       param('offset', 'Offset', -1, 1, 0, { fmt: v => (v > 0.0005 ? '+' : '') + (v * 12).toFixed(1) + ' st' }),
-      ...NOTE_IDS.map(n => toggle('n' + n, NOTES[n], 1)),
+      ...NOTE_IDS.map(n => toggle('n' + n, NOTE_NAMES[n], 1)),
     ],
     inputs: [port('in', 'In', 'cv')],
     outputs: [port('out', 'Out', 'cv')],
@@ -136,7 +136,7 @@ const quant: ModuleSpec = {
     about: 'A pitch quantizer: it rounds a 1 V/oct voltage to the nearest of the notes you switch on, so an LFO, a random voltage or a freely set sequencer row plays in tune and in key. The note now coming out lights up on the keyboard.',
     params: {
       offset: 'Shifts the input up or down by up to an octave (±1 V) before it is quantized. Turning it moves a melody through the scale rather than transposing it.',
-      ...Object.fromEntries(NOTE_IDS.map(n => ['n' + n, `Click to let ${NOTES[n]} through (lit) or skip it. With no notes on, the input passes unchanged.`])),
+      ...Object.fromEntries(NOTE_IDS.map(n => ['n' + n, `Click to let ${NOTE_NAMES[n]} through (lit) or skip it. With no notes on, the input passes unchanged.`])),
     },
     inputs: {
       in: 'The pitch voltage to quantize, 1 V per octave, ±10 V.',

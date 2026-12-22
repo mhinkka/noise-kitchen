@@ -1,7 +1,8 @@
 // Working on a clip's notes in the piano roll: which are selected, and what pressing, dragging and the keyboard
 // do to them. As on the timeline, a drag is shown as a draft and counts when it is dropped.
 import { useRef, useState } from 'react';
-import { duplicateNotes, MAX_PITCH, notesIn, playedBeats, quantizeNotes, replaceNotes, resizeNotes, shiftNotes } from '../../core/notes';
+import { duplicateNotes, fitNotes, notesIn, playedBeats, quantizeNotes, replaceNotes, resizeNotes, shiftNotes, shiftNotesInKey } from '../../core/notes';
+import { MAX_PITCH, nearestInKey, stepsBetween, type SongKey } from '../../core/scales';
 import { MIN_LENGTH, type Clip, type Note } from '../../core/song';
 import { snapDown, snapTo } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
@@ -34,10 +35,10 @@ export const pitchOfRow = (y: number, rowHeight: number) => Math.min(MAX_PITCH, 
 
 /**
  * The notes' state and handlers. clip: the clip as it is in the song; shown: with a drag's change. hear plays a note
- * for as long as the press lasts, and null ends it. onMenu opens the menu of the selected notes.
+ * for as long as the press lasts, and null ends it. scale: the key that new and moved notes are kept in, if any; Alt goes past it. onMenu opens the menu of the selected notes.
  */
-export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, onClose }: {
-  clip: Clip; shown: Clip; edits: SongEdits; draft: Draft; view: RollView; grid: number;
+export function useNotes({ clip, shown, edits, draft, view, grid, scale, hear, onMenu, onClose }: {
+  clip: Clip; shown: Clip; edits: SongEdits; draft: Draft; view: RollView; grid: number; scale?: SongKey;
   hear(note: Pick<Note, 'pitch' | 'vel'> | null): void; onMenu(x: number, y: number): void; onClose(): void;
 }) {
   const [picked, select] = useState<readonly Note[]>([]);
@@ -53,6 +54,12 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
   // Places snap to the grid of the song, which the clip's own start may be off
   const near = (beat: number, g: number) => snapTo(clip.start + beat, g) - clip.start;
   const below = (beat: number, g: number) => snapDown(clip.start + beat, g) - clip.start;
+
+  /** The pitch a new note gets where a pitch is pointed at. */
+  const fit = (pitch: number, free: boolean) => (scale && !free ? nearestInKey(scale, pitch) : pitch);
+  /** Notes moved by some beats, and up as far as takes one of them, `note`, up so many semitones: along the key, unless free. */
+  const moved = (notes: readonly Note[], beats: number, note: Note, up: number, free: boolean) =>
+    (scale && up && !free ? shiftNotesInKey(notes, beats, stepsBetween(scale, note.pitch, nearestInKey(scale, note.pitch + up)), scale) : shiftNotes(notes, beats, up));
 
   /** Puts changed notes in place of others, as one undo step, and selects them. */
   const put = (out: readonly Note[], into: readonly Note[], label: string, step: SongEdits['change'] = edits.change) => {
@@ -74,7 +81,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
     if (mouse) hear(note);
     const beat0 = beatAt(e.clientX), pitch0 = pitchAt(e.clientY), prev = selected;
     const side = mouse || was ? edge : undefined;
-    let moving: readonly Note[] = [], copying = false, semis = 0;
+    let moving: readonly Note[] = [], copying = false, sounding = note.pitch;
     pressDrag(e, {
       scroller, inset,
       // A finger moves only a selected note, so that the roll can be scrolled from anywhere else
@@ -94,9 +101,9 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
         const from = side === 'end' ? note.start + note.length : note.start, beats = (g ? near(from + by, g) : from + by) - from;
         const up = side ? 0 : pitchAt(p.clientY) - pitch0;
         if (!beats && !up) { draft.preview(null); select(moving); return; }
-        const changed = side ? resizeNotes(moving, side, beats, g || MIN_LENGTH) : shiftNotes(moving, beats, up);
+        const changed = side ? resizeNotes(moving, side, beats, g || MIN_LENGTH) : moved(moving, beats, note, up, p.altKey);
         const here = changed[moving.indexOf(note)];
-        if (up !== semis) { semis = up; hear(here); }
+        if (here.pitch !== sounding) { sounding = here.pitch; hear(here); }
         if (side) next.current.length = here.length;
         preview(copying ? [] : moving, changed);
       },
@@ -108,13 +115,13 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
   /** A press on an empty place: a click adds a note, and a drag draws one, or with Shift or Ctrl selects the notes in a box. */
   const gridDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    const mouse = e.pointerType === 'mouse', beat0 = beatAt(e.clientX), pitch = pitchAt(e.clientY), prev = selected;
+    const mouse = e.pointerType === 'mouse', beat0 = beatAt(e.clientX), at = pitchAt(e.clientY), pitch = fit(at, e.altKey), prev = selected;
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
       pressDrag(e, {
         scroller, inset,
         move: p => {
           const b = beatAt(p.clientX), to = pitchAt(p.clientY);
-          const area = { a: Math.min(beat0, b), b: Math.max(beat0, b), low: Math.min(pitch, to), high: Math.max(pitch, to) };
+          const area = { a: Math.min(beat0, b), b: Math.max(beat0, b), low: Math.min(at, to), high: Math.max(at, to) };
           setBox(area);
           const inside = notesIn(clip.notes, area.a, area.b, area.low, area.high);
           select([...prev, ...inside.filter(n => !prev.includes(n))]);
@@ -159,6 +166,11 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
     const from = selected.length ? selected : clip.notes, to = quantizeNotes(from, grid, clip.start);
     if (to.some((n, i) => n !== from[i])) put(from, to, notesLabel('Quantized', from.length));
   };
+  /** Moves the selected notes, or all, to the nearest pitches of the key. */
+  const toKey = (key: SongKey) => {
+    const from = selected.length ? selected : clip.notes, to = fitNotes(from, key);
+    if (to.some((n, i) => n !== from[i])) put(from, to, notesLabel('Moved into the key', from.length));
+  };
   const selectAll = () => select(clip.notes);
 
   /** Selects the note after (1) or before (−1) the selected ones in time. */
@@ -188,7 +200,8 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
     if (beats && (e.altKey || !selected.length)) { step(beats as 1 | -1); return true; }
     if (!selected.length) return false; // scrolls
     const by = beats * (grid || FREE_STEP);
-    const changed = beats && e.shiftKey ? resizeNotes(selected, 'end', by, grid || FREE_STEP) : shiftNotes(selected, by, up * (e.shiftKey ? 12 : 1));
+    const changed = beats && e.shiftKey ? resizeNotes(selected, 'end', by, grid || FREE_STEP) : e.shiftKey ? shiftNotes(selected, by, up * 12)
+        : scale && up && !e.altKey ? shiftNotesInKey(selected, by, up, scale) : shiftNotes(selected, by, up);
     // Holding the key down is one undo step
     put(selected, changed, notesLabel(beats && e.shiftKey ? 'Resized' : 'Moved', selected.length), e.repeat ? (fn => edits.set(fn)) : edits.change);
     return true;
@@ -196,5 +209,5 @@ export function useNotes({ clip, shown, edits, draft, view, grid, hear, onMenu, 
 
   /** Keeps a velocity for the next note drawn. */
   const rememberVel = (vel: number) => { next.current.vel = vel; };
-  return { selected, select, box, noteDown, gridDown, noteDouble, remove, duplicate, quantize, selectAll, key, rememberVel };
+  return { selected, select, box, noteDown, gridDown, noteDouble, remove, duplicate, quantize, toKey, selectAll, key, rememberVel };
 }

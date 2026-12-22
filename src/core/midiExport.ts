@@ -13,7 +13,8 @@ import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
 import { clamp } from './params';
 import { lastBarEnd, trackLevels, trackName, type Song, type Track } from './song';
 import { songName } from './songShare';
-import { noteTargets, notesStarting } from './songPlayback';
+import { signatureOf } from './scales';
+import { noteTargets, notesStarting, playsDrums } from './songPlayback';
 import { swung, type Swing } from './swing';
 import type { ModType, Patch } from './types';
 
@@ -53,8 +54,7 @@ function takesPitch(p: Patch): boolean {
 export function midiExportTracks(s: Song): MidiExportTrack[] {
   const heard = new Set(trackLevels(s).filter(l => l.gain > 0).map(l => l.id));
   return s.tracks.map(t => {
-    const p = enginePatch(t.instrument), targets = new Set(noteTargets(p)), players = p.modules.filter(m => targets.has(m.id));
-    const drums = players.length > 0 && players.every(m => m.type === 'kit');
+    const p = enginePatch(t.instrument), drums = playsDrums(t.instrument);
     return {
       id: t.id, name: trackName(t), gm: t.instrument.gm ?? (drums ? 'drums' : STAND_IN), known: !!t.instrument.gm || drums,
       notes: notesStarting(t.clips, 0, Infinity).length, sequenced: p.modules.some(m => SEQUENCERS.includes(m.type)), onlyStarts: !takesPitch(p),
@@ -193,7 +193,7 @@ export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: Mid
     events: [{ tick: 0, kind: 'meter', ...meterOf(s.beatsPerBar) }, ...tempos.map((t): MidiEvent => ({ tick: tickOf(t.beat), kind: 'tempo', bpm: t.bpm }))],
   };
   return {
-    file: { ticksPerBeat: TICKS, tracks: [head, ...chosen.map(c => written.get(c.track)!)], damaged: false },
+    file: { ticksPerBeat: TICKS, tracks: [head, ...chosen.map(c => written.get(c.track)!)], damaged: false, ...(s.key ? { key: signatureOf(s.key) } : {}) },
     remarks: [...channels.values()].flatMap(g => lossOf(g, chosen)),
   };
 }

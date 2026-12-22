@@ -3,7 +3,7 @@
 import type { MidiEvent, MidiFile } from './midiFile';
 
 /** The meta events written here. */
-const NAME = 0x03, END = 0x2f, TEMPO = 0x51, METER = 0x58;
+const NAME = 0x03, END = 0x2f, TEMPO = 0x51, METER = 0x58, KEY = 0x59;
 /** What the other two bytes of a meter say: a metronome click every quarter note, and 32nd notes to a quarter. */
 const CLICK = 24, THIRTY_SECONDS = 8;
 /** The pitch wheel's middle, and the furthest it goes. */
@@ -47,11 +47,12 @@ export function writeMidiFile(file: MidiFile): Uint8Array {
   const out: number[] = [];
   const put = (parts: readonly (readonly number[])[]) => { for (const p of parts) append(out, p); };
   put(chunk('MThd', [...big(1, 2), ...big(file.tracks.length, 2), ...big(file.ticksPerBeat, 2)]));
-  for (const { name, events, end } of file.tracks) {
+  for (const [i, { name, events, end }] of file.tracks.entries()) {
     const data: number[] = [];
     let last = 0;
     const add = (tick: number, bytes: readonly number[]) => { append(data, varying(tick - last)); append(data, bytes); last = tick; };
     if (name) add(0, meta(NAME, new TextEncoder().encode(name)));
+    if (!i && file.key) add(0, meta(KEY, [file.key.sharps & 255, file.key.minor ? 1 : 0]));
     for (const e of events) add(e.tick, bytesOf(e));
     add(Math.max(last, end), meta(END, []));
     put(chunk('MTrk', data));

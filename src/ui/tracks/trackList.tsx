@@ -24,6 +24,7 @@ import { Mixer } from './mixer';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
 import { Lane, type LaneHandlers } from './lane';
+import { KeyButton } from './keyMenu';
 import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
@@ -208,6 +209,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           </select>
         </label>
         <SwingSelect song={song} edits={edits} />
+        <KeyButton song={song} edits={edits} />
         <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
           <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}

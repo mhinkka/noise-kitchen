@@ -869,3 +869,20 @@ column and listens for no key. The strip pulses while an answer comes, and what 
 1000 px the open panel lies over the views, as the palettes do. It takes the keyboard only when opened by hand, not when the page opens with it.
 Its left edge is dragged to size it, by the same `useDivider` (`ui/divider.ts`) as the divider between the views. The width and whether it is open are settings, so a reload
 restores them: on claude.ai as soon as the plan is found, with a key once it is given again, as a key is never kept (decision 48).
+
+## 57. The key of a song marks and suggests, and never changes what plays
+
+*Context.* The first phase of [harmony-plan.md](harmony-plan.md): a key for the song, which chords and following clips will build on.
+
+*Decision.* `Song.key` is a root and one of eight scales (`core/scales.ts`), for the whole song. Setting it changes the look of the piano roll and what *Scale* snaps to,
+nothing else; `transposeSong` (`core/songKey.ts`) is what moves music. With Scale on, a drag moves notes by *steps of the key*, not semitones, so a chord moved up stays
+a chord of the key; a note outside it keeps its distance from the note below. Octaves (Shift with the arrows) are always whole octaves.
+
+*Consequences.*
+- Names have flats only where a key is at hand (`pitchName`). Modules keep `noteName` with sharps, as a rack belongs to no key.
+- Tracks that play only a KIT, or stand for the drums of General MIDI, have no key: the roll does not mark them, and transposing leaves them. An instrument that plays
+  both a KIT and a pitched voice from one track counts as pitched, so its drums move too.
+- Transposing cannot move sequencers inside racks or recordings; its dialog names them.
+- Many programs write C major into every MIDI file, so that is only believed when it is among the likeliest keys of the notes.
+- A MIDI file knows only major and minor. The other scales are written with the right sharps or flats, and come back as one of those two.
+- The likeliest keys are found by comparing how long each note sounds with the profiles of Krumhansl and Kessler, for major and minor only.

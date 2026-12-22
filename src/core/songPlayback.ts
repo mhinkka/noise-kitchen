@@ -51,6 +51,13 @@ export function noteTargets({ modules, cables }: Patch): string[] {
   return inputs.length ? inputs : ids(t => KEYBOARDS.includes(t));
 }
 
+/** Whether an instrument plays its track's notes on a drum kit alone, or stands for one: its notes then name drums, not pitches. */
+export function playsDrums(instrument: Patch): boolean {
+  if (instrument.gm) return instrument.gm === 'drums';
+  const p = enginePatch(instrument), ids = new Set(noteTargets(p));
+  return ids.size > 0 && p.modules.every(m => !ids.has(m.id) || m.type === 'kit');
+}
+
 /**
  * Where an instrument's track notes go, for showing: the names of the modules that play them, each once.
  * unpatched: none plays them, but there is a TRACK IN that only needs its note jacks patched.

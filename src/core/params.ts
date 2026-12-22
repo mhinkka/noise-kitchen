@@ -4,7 +4,8 @@ import type { ParamDef, PortDef, PortKind } from './types';
 /** Frequency of C4 in hertz: the pitch at 0 V on a V/Oct input. */
 export const C4 = 261.6256;
 
-const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+/** The names of the twelve notes from C up, with sharps. core/scales.ts names them as a key writes them. */
+export const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
 /** Limits v to the range a–b. */
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -14,7 +15,7 @@ export const wrap = (i: number, n: number) => ((i % n) + n) % n;
 /** Note name for a number of semitones from C4, e.g. 7 → "G4". */
 export function noteName(semi: number) {
   const n = Math.round(semi) + 60;
-  return NOTES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+  return NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 }
 
 /** Formats hertz, switching to kHz above 1000. */

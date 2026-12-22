@@ -2,6 +2,13 @@
 .trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:#161618}
 .tl-snap{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
 .tools .tl-snap select{padding:3px 4px;color:var(--ink)}
+.tools .tl-key{white-space:nowrap}
+.tl-key span{color:var(--mute)}
+.tl-keypick{display:flex;gap:6px;padding:2px 10px 8px}
+.tl-keypick select{min-height:32px;padding:3px 6px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit}
+.tl-keypick select:last-child{flex:1}
+.tl-transpose{display:flex;align-items:center;gap:10px;margin-top:10px}
+.tl-transpose select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit}
 .tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 

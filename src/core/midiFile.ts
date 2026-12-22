@@ -2,6 +2,8 @@
 // core/midiImport.ts makes one of what is read. Files found on the web are often slightly broken, so reading goes on past
 // what it can, and says that something was missing.
 
+import type { KeySignature } from './scales';
+
 /** Something a MIDI file says, at a tick from the start. channel: 0–15, or 16 and up for a further port's. */
 export type MidiEvent = { tick: number } & (
   | { kind: 'on'; channel: number; pitch: number; vel: number }
@@ -24,7 +26,7 @@ const MOST_TEXTS = 1000;
 export interface MidiTrack { name?: string; texts?: MidiText[]; events: MidiEvent[]; end: number }
 
 /** What a file holds. damaged: part of it could not be read; key: the key it says it is in, by its sharps, or flats below 0. */
-export interface MidiFile { ticksPerBeat: number; tracks: MidiTrack[]; damaged: boolean; key?: { sharps: number; minor: boolean } }
+export interface MidiFile { ticksPerBeat: number; tracks: MidiTrack[]; damaged: boolean; key?: KeySignature }
 
 /** The largest file that is read, in bytes. */
 export const MAX_MIDI_BYTES = 5 * 1024 * 1024;

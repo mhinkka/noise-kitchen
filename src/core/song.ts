@@ -13,6 +13,7 @@ import { bip, clamp, param } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
 import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo } from './sends';
+import { sanitizeKey, type SongKey } from './scales';
 import { sanitizeSwing, type Swing } from './swing';
 import type { Patch } from './types';
 
@@ -83,6 +84,8 @@ export interface Song {
   beatsPerBar: number;
   /** How it swings when it plays; missing means straight. The notes stay where they are written. */
   swing?: Swing;
+  /** The key it is in, which marks and suggests notes and never changes what plays; missing means none is chosen (see core/songKey.ts). */
+  key?: SongKey;
   loop?: SongLoop;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
@@ -498,6 +501,8 @@ export function sanitizeSong(x: unknown): Song | null {
   if (tempos.length) out.tempos = tempos;
   const swing = sanitizeSwing(x.swing);
   if (swing) out.swing = swing;
+  const key = sanitizeKey(x.key);
+  if (key) out.key = key;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

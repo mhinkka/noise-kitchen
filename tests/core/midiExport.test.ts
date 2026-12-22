@@ -58,6 +58,14 @@ describe('the tracks to save', () => {
 });
 
 describe('a song saved and opened again', () => {
+  it('keeps its key, but C major only where the notes fit it', () => {
+    const inC = [60, 62, 64, 65, 67, 69, 71, 72].map((pitch, i) => ({ pitch, start: i, length: 1, vel: 0.8 }));
+    const key = { root: 3, scale: 'minor' as const }, plain = { root: 0, scale: 'major' as const };
+    expect(again({ ...songOf({}), key }).key).toEqual(key);
+    expect(again(songOf({})).key).toBeUndefined();
+    expect(again({ ...songOf({ notes: inC }), key: plain }).key).toEqual(plain);
+    expect(again({ ...songOf({ notes: inC.map(n => ({ ...n, pitch: n.pitch + 6 })) }), key: plain }).key).toBeUndefined();
+  });
   it.each(EXAMPLE_SONGS.map(e => [e.name, e] as const))('has the same notes, tempo and sounds: %s', (_name, example) => {
     const s = example.make(), chosen = all(s).filter(c => notesStarting(c.track.clips, 0, Infinity).length), { file, remarks } = midiOfSong(s, chosen), m = midiSong(reread(file));
     if ('error' in m) throw new Error(m.error);
