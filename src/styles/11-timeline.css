@@ -167,6 +167,24 @@
 .tl-edge-start{left:0}
 .tl-edge-end{right:0}
 .tl-clip:is(:hover,.sel) .tl-edge{background:#fff3}
+/* The round of a recording made over a loop (ui/tracks/roundsMenu.tsx) */
+.trk-pane .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 5px;border:1px solid #0006;border-radius:4px;background:#000b;color:#ffd27a;font:600 12px/15px var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.trk-pane .tl-round:hover{background:#000}
+.tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:4px;background:#000b;color:#cfd3dc;font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:#a3a3aa;font-size:13px;line-height:1.35}
+.tl-fitabout.wrong{color:#ffb4a8}
+.tl-roundlist{max-height:min(50vh,420px);overflow-y:auto}
+/* The fades of a recording (ui/tracks/clipFades.tsx): what they take away is shaded, and a handle at each top corner sets them */
+.tl-shade{position:absolute;inset:0;width:100%;height:100%;fill:#000a;pointer-events:none}
+.tl-fade{position:absolute;top:1px;width:10px;height:10px;box-sizing:border-box;border:1px solid #111;border-radius:50%;background:#fff;cursor:ew-resize;opacity:0;touch-action:none}
+.tl-fade-in{left:clamp(1px,calc(var(--at) - 5px),calc(100% - 11px))}
+.tl-fade-out{right:clamp(1px,calc(var(--at) - 5px),calc(100% - 11px))}
+.tl-clip:is(:hover,.sel) .tl-fade,.tl-fade:focus-visible{opacity:1}
+.tl-fade:focus-visible{outline:2px solid #3d8bfd}
+.tl-fade b{display:none;position:absolute;top:-2px;padding:1px 4px;border-radius:4px;background:#000c;color:#fff;font:600 12px/13px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-fade-in b{left:13px}
+.tl-fade-out b{right:13px}
+.tl-fade:is(:active,:focus-visible) b{display:block}
 @media (pointer:coarse){
   .trk-pane{--ruler:56px}
   .tl-loops{height:24px}
@@ -175,6 +193,9 @@
   .tl-sectionend{width:26px;margin-left:-13px}
   .tl-chord{line-height:30px}
   .tl-edge{width:min(16px,30%)}
+  .trk-pane .tl-round{padding:0 9px;font-size:14px;line-height:24px}
+  .tl-fade{opacity:1;width:14px;height:14px}
+  .tl-fade::after{content:'';position:absolute;inset:-9px}
   /* A wide clear rim, for a finger to take hold of */
   .ln-pt{width:13px;height:13px;margin:-7.5px 0 0 -7.5px}
   .ln-pt::after{content:'';position:absolute;inset:-13px}

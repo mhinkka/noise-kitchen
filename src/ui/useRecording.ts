@@ -5,7 +5,7 @@ import { uid } from '../core/patch';
 import type { Passage } from '../core/passage';
 import { recordLine } from '../core/recordedLine';
 import { recordLane, recordNote } from '../core/recording';
-import { audioClip } from '../core/audioClips';
+import { recordedClips } from '../core/recordedTake';
 import { micErrorText } from '../audio/microphone';
 import { keepTake } from './tracks/audioTakes';
 import { localId, putClip, trackName, type Song, type Track } from '../core/song';
@@ -86,10 +86,9 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     const { song: s, flash: say, edits: e } = latest.current, tr = s.tracks.find(x => x.id === t.trackId);
     try {
       const kept = await keepTake(engine.ctx, `${tr ? trackName(tr) : 'Take'} take`, t.wav);
-      const clip = audioClip(s, t.beat, kept);
-      const length = t.until !== undefined ? Math.min(clip.length, t.until - t.beat) : clip.length;
-      e.change(x => putClip(x, t.trackId, { ...clip, length }), `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
-      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? 'The take is on the track. Drag it to move it, and its edges to trim it.');
+      const clips = recordedClips(s, { ...t, secs: kept.secs }, kept.sample), rounds = clips[clips.length - 1].audio?.rounds;
+      e.change(x => clips.reduce((y, c) => putClip(y, t.trackId, c), x), `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
+      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? (rounds ? `Recorded ${rounds.count} rounds of the loop; round ${rounds.now + 1} plays. Click its number on the clip to choose another.` : 'The take is on the track. Drag it to move it, and its edges to trim it.'));
     } catch (err) {
       say(err instanceof Error ? err.message : 'The take could not be kept.');
     }

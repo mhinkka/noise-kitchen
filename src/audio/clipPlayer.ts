@@ -1,10 +1,10 @@
 // Plays the recordings of audio clips into their tracks' channel strips, so that volume, pan, lanes and sends work on them as on an
 // instrument. The transport says what starts when (core/audioClips.ts); this keeps the decoded recordings and the sources playing.
 import type { AudioPiece } from '../core/audioClips';
+import type { Fitted } from '../core/audioTime';
+import { EDGE, gainPoints } from '../core/clipFades';
+import { fittedTakes } from './fittedTakes';
 import { getBuffer } from './samples';
-
-/** How long a recording fades in and out where it is cut, in seconds, so that the cut does not click. */
-const EDGE = 0.004;
 
 /** What the clip player needs from the engine. */
 export interface ClipPlayerHost {
@@ -14,7 +14,12 @@ export interface ClipPlayerHost {
   into(trackId: string): AudioNode | undefined;
   /** Makes an offline render wait for work under way, such as decoding. */
   track(work: Promise<unknown>): void;
+  /** Told when recordings are stretched to the tempo that were not ready before. */
+  fittedReady(): void;
 }
+
+/** How long the tempo must stay as it is before recordings are stretched to it, in milliseconds: a dragged one passes many by. */
+const SETTLE = 200;
 
 /** One recording playing. */
 interface Playing { source: AudioBufferSourceNode; gain: GainNode; end: number }
@@ -22,6 +27,8 @@ interface Playing { source: AudioBufferSourceNode; gain: GainNode; end: number }
 /** The recordings of a song's audio clips, and those that play. */
 export class ClipPlayer {
   private readonly buffers = new Map<string, AudioBuffer | null>();
+  /** The stretched recordings the song needs, by key: null while one is being made. */
+  private fitted = new Map<string, AudioBuffer | null>();
   private playing: Playing[] = [];
 
   constructor(private readonly host: ClipPlayerHost) {}
@@ -36,6 +43,23 @@ export class ClipPlayer {
     }
   }
 
+  /** Has the song's recordings stretched as it needs them now, and forgets the others. */
+  fit(all: readonly Fitted[]) {
+    const { fitted: had } = this, ctx = this.host.ctxOf();
+    this.fitted = new Map(all.map(f => [f.key, had.get(f.key) ?? fittedTakes.get(f.key) ?? null]));
+    for (const f of all) {
+      if (this.fitted.get(f.key) || had.has(f.key)) continue;
+      // An offline render waits for them, so there is nothing to settle
+      const work = fittedTakes.make(ctx, f, () => this.fitted.has(f.key), ctx instanceof OfflineAudioContext ? 0 : SETTLE).then(b => {
+        if (!this.fitted.has(f.key)) return;
+        // One that could not be made is asked for again when the song changes, as its recording may come with a file
+        if (b) this.fitted.set(f.key, b); else this.fitted.delete(f.key);
+        if (b && ![...this.fitted.values()].includes(null)) this.host.fittedReady();
+      });
+      this.host.track(work);
+    }
+  }
+
   /** Whether a recording is decoded and ready to play. */
   ready(id: string) { return !!this.buffers.get(id); }
 
@@ -44,18 +68,16 @@ export class ClipPlayer {
    * the past starts now, further into the recording, so that it keeps in time.
    */
   play(trackId: string, piece: AudioPiece, when: number, until: number) {
-    const buffer = this.buffers.get(piece.sample), into = this.host.into(trackId);
+    const buffer = piece.fitted ? this.fitted.get(piece.fitted.key) : this.buffers.get(piece.sample), into = this.host.into(trackId);
     if (!buffer || !into || until <= when) return;
     const ctx = this.host.ctxOf(), now = ctx.currentTime, late = Math.max(0, now - when), start = when + late, offset = piece.offset + late;
     if (offset >= buffer.duration || start >= until) return;
+    const points = gainPoints(piece, { late, length: until - when, offset, rest: buffer.duration - offset });
+    if (!points.length) return;
     const source = new AudioBufferSourceNode(ctx, { buffer });
     const gain = new GainNode(ctx, { gain: 0 });
-    // Fades only where the recording is cut, so that one played from its start keeps its attack
-    const g = piece.gain;
-    if (offset > 0) { gain.gain.setValueAtTime(0, start); gain.gain.linearRampToValueAtTime(g, start + EDGE); } else gain.gain.setValueAtTime(g, start);
-    const end = Math.min(until, start + buffer.duration - offset);
-    gain.gain.setValueAtTime(g, Math.max(start, end - EDGE));
-    gain.gain.linearRampToValueAtTime(0, end);
+    points.forEach(([secs, g], i) => (i ? gain.gain.linearRampToValueAtTime(g, start + secs) : gain.gain.setValueAtTime(g, start)));
+    const end = start + points[points.length - 1][0];
     source.connect(gain).connect(into);
     source.start(start, offset);
     source.stop(end + 0.01);

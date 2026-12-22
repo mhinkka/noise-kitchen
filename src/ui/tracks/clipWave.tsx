@@ -1,8 +1,10 @@
 // An audio clip's recording drawn as a waveform, where it plays in the clip: once, or in every round of a repeating clip.
 import { memo, useMemo, useSyncExternalStore } from 'react';
 import { takeBeats, type AudioTake } from '../../core/audioClips';
+import { paceOf } from '../../core/audioTime';
 import type { Clip } from '../../core/song';
 import type { Tempo } from '../../core/songTime';
+import { firstSound } from '../../core/takeRounds';
 import { takePeaks, type Peaks } from './takePeaks';
 
 /** Most rounds of a repeating clip that are drawn. */
@@ -24,14 +26,14 @@ function outline(p: Peaks, x0: number, x1: number, points: number): string {
   return `M${top.join('L')}L${bottom.reverse().join('L')}Z`;
 }
 
-/** The waveform of an audio clip. zoom: pixels to the beat; tempo: the song's, as the recording keeps its own speed. */
+/** The waveform of an audio clip. zoom: pixels to the beat; tempo: the song's, as a recording may keep its own speed. */
 export const ClipWave = memo(function ClipWave({ clip, take, zoom, tempo }: { clip: Clip; take: AudioTake; zoom: number; tempo: Tempo }) {
   const peaks = useSyncExternalStore(takePeaks.subscribe, () => takePeaks.get(take.sample));
   const d = useMemo(() => {
     if (typeof peaks === 'string') return '';
     const size = clip.loop ?? clip.length, rounds = clip.loop ? Math.min(MAX_ROUNDS, Math.ceil(clip.length / size)) : 1, paths: string[] = [];
     for (let k = 0; k < rounds; k++) {
-      const anchor = k * size + take.at, beats = takeBeats(tempo, clip.start + anchor, peaks.secs);
+      const anchor = firstSound(tempo, clip.start + k * size, take) - clip.start, beats = takeBeats(paceOf(tempo, take), clip.start + anchor, peaks.secs);
       paths.push(outline(peaks, anchor, anchor + beats, Math.round(beats * zoom * PER_PIXEL)));
     }
     return paths.join('');

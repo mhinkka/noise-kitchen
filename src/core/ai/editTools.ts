@@ -20,6 +20,9 @@ Operations, each an object with "op":
 - tempo {bpm}, masterVolume {volume: percent 0 to 200}, songInfo {name?, description?: Markdown, category?}
 - addClip {track, bar, bars?: length in bars (1 if left out), repeatEvery?: bars after which its notes start over, notes?}
 - removeClip {clip}, moveClip {clip, bar?, bars?: new length, track?: another track}
+- splitClip {clip, bar}: splits it in two there, a repeating one perhaps in three; the first part keeps the id
+- setFades {clip: a recording, in?: seconds, out?: seconds}: fades it in at its start and out at its end; 0 for none
+- fitTempo {clip: a recording, beats?: how many beats the clip holds as it was played, guessed as whole bars if left out; own?: true to give it its own speed back}: from then on it follows the song's tempo and keeps its pitch, from half to double its speed. For drum loops and other music in time; the clip gets as many beats long
 - setNotes {clip, notes}: replaces all its notes; addNotes {clip, notes}
 - setKey {key: a note and a scale, as "A minor" or "Bb major", or "none"}: marks the key and moves no notes (the user can move them with Transpose the song… in the Key menu)
 - setChords {chords, bar?: where they start (1 if left out), toEnd?: true to go round them to the end of the song}: puts chords in the row over the tracks, in place of those there; an empty list removes the chords from the bar on. Each chord is a name for one bar ("Am7", "F", "C/E", "N.C." for none) or {chord, bars}. They make no sound themselves

@@ -1180,3 +1180,62 @@ localStorage, with room for about 1 MB. On the plan, the page's runtime takes pi
 *Consequences.*
 - The pictures and PDF files of a conversation are limited to about 18 MB together, as each request sends them all.
 - With a key, a long PDF file is read again by each request, though mostly from the cache, until the conversation is summarised.
+
+## 76. A recording is edited in its clip, and its parts play as one where they still meet
+
+*Context.* Recordings could be trimmed but not split, and every cut edge faded to silence over 4 ms. Two parts of one recording that follow each other, as after moving a section, so left a short dip at the joint.
+
+*Decision.*
+- **Every edit is in the clip** (`fadeIn`, `fadeOut` and `gain` of `AudioTake`), never in the stored sound. No edit stores a sample, and all can be undone.
+- **Where a clip ends and another goes on with the same sound, the two play as one** (`goesOn` in `core/audioClips.ts`): the first plays 4 ms longer and goes while the second comes. Both are the same sound, so the sum is what it was.
+  The rule looks at the clips as they are, not at how they came about, so it holds after a split, after sections are moved, and when a part is put back. Their gains may differ, and then go over smoothly.
+- **After a jump to the joint** the first part does not play, so the second comes in as at any cut.
+- **Fades are in seconds**, at the ends of the clip, not of each round of a repeating one, and follow a quarter of a sine, so that a crossfade stays as loud. A clip too short for both fades plays them shortened, and keeps what was set.
+- **How loud a piece is** is worked out as points by a pure function (`gainPoints` in `core/clipFades.ts`), which the player only schedules.
+- **One way of cutting** (`core/clipCut.ts`) serves splitting and rearranging, for notes too: a note that sounds across the cut starts again if a beat of it is left, except on drums. A cut end has no fade; the ends the clip had keep theirs.
+- **A crossfade is offered where clips are dropped on others**, and in the menu of a recording that overlaps another already. It only sets the two fades. A recording wholly inside another has no end to fade over, and is not offered it.
+
+*Consequences.*
+- A split inside a fade changes the fade: the first part is too short for it, and so plays it faster.
+- A repeating clip split within a round becomes three clips, as the rest of that round cannot be a part of the repeats after it.
+- A crossfade between two copies of the very same sound in step gets up to 3 dB louder in the middle, as equal power is meant for sounds that differ.
+
+## 77. A take over a loop keeps its rounds, told by time, and a clip plays one of them
+
+*Context.* A take from the microphone goes on through every round of a loop, but its clip showed only the first; the others were in the stored sound, out of reach.
+
+*Decision.*
+- **One sound, one clip, and which round of it plays** (`AudioTake.rounds`, `core/takeRounds.ts`): how long the first round is, how long each later one, how many there are, and the one chosen. Nothing is stored twice, and choosing changes a number.
+- **Where a round begins is kept in seconds**, as the recording runs by the clock, and `at` says where in the clip the round chosen starts. So a round starts at its own first sound after the tempo is changed or the clip is split. `firstSound` works out the beat of the
+  recording's own first sound, from which everything else goes on as for any recording.
+- **The clip lies over the loop.** What was played before the loop is a clip of its own, without rounds. A first round begun in the middle is silent up to there.
+- **The last whole round plays at first**, or the longest if none is whole. Less than a second of a further round is left out of the count, being only the way to the button.
+- **Rounds are told only if the song went round one loop all the while.** `MicTake` compares, chunk by chunk, where the song is with where the loop would have it. If the song was moved, or the loop or the tempo changed, the take is as it was before: up to the end of the loop.
+- **Parts with different rounds go on into each other** as parts of one round do (decision 76), at the same place of the loop: the change takes 4 ms, without silence between.
+- **The menu stays open** while rounds are tried, and all that is tried is one undo step.
+
+*Consequences.*
+- *Show the whole recording* shows the whole round in such a clip. All of the sound can still be saved as a file.
+- After a change of tempo, a round is longer or shorter than the loop, as any recording is.
+- Rounds of notes are not kept: notes recorded over a loop go into one clip, as before.
+
+## 78. A recording fitted to the tempo is stretched ahead of playing, by our own code, and measured by the tempo it was played at
+
+*Context.* Recordings kept their own speed (decision 42), so a drum loop fell out of time as soon as the tempo was another than its own.
+
+*Decision.*
+- **`AudioTake.bpm` is the tempo it was played at**, and means that it follows the song's. Without it a recording is as before. All that asks how far into a recording a beat lies uses `paceOf` (`core/audioTime.ts`): the song's tempo, or a steady one of `bpm`. So
+  splitting, trimming, rounds, joints and rearranging work on fitted recordings by the rules they had.
+- **The sound is stretched whole and ahead** (`core/stretch.ts`), along a map that bends where the tempo changes, and then plays as any buffer: the same in exports, at no cost while playing. It is done in a worker, 0.2 seconds after the tempo was last changed. Until then the
+  clip is silent and says *Fitting…*, as the old speed would be out of time.
+- **Our own stretcher, no library.** It copies the sound as it is for as long as it can, and then goes on from a place nearby where the waves are alike. Attacks are found first (`core/onsets.ts`), in three bands, and lie exactly where the map puts them, each once.
+  The user compared it with the same music played anew at 80 to 125 % and found it good enough. Signalsmith Stretch would need WebAssembly allowed in the page's policy (decision 46).
+- **The user says how many beats the clip holds**, and the app guesses: a tempo in the name wins, or else the whole bars that need the least stretching. *It is in time now* takes the song's tempo there, for what was recorded along with the song.
+- **From half to double speed** is what the box and the assistant offer. A later change of the song's tempo may go beyond: it then plays, but sounds worse.
+- Nothing is fitted unasked: a dropped file only gets a hint.
+
+*Consequences.*
+- A stretched sound takes about 23 MB a minute in stereo. Each engine keeps those its song needs; `FittedTakes` keeps about a minute and a half more for whoever asks next, such as an export.
+- In a song whose tempo changes at every bar, each round of a repeating loop is a sound of its own.
+- Fitting changes how long a clip is, so it may reach over the next one, as showing the whole recording may.
+- The built page starts the worker from a `blob:`, which `worker-src` allows. Where no worker can run, the page does the work itself.

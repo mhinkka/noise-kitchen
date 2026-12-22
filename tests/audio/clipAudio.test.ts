@@ -38,6 +38,23 @@ describe('audio clips on the transport', () => {
     expect(log.filter(l => !l.startsWith('stop 0.0'))).toEqual(['play 1.00 0.05-3.05', 'stop 1.10']); // after what was scheduled, as notes
   });
 
+  it('plays one fitted to the tempo again when the tempo changes or its sound is ready, and leaves others playing', () => {
+    const fitted = (s: Song): Song => putClip(s, s.tracks[0].id, { ...take(0, 8), audio: { sample: 'smp-voice', at: 0, secs: 10, bpm: 60 } });
+    const plays = () => log.filter(l => l.startsWith('play')).length;
+    for (const [s, more] of [[fitted(song()), 1], [song(take(0, 8)), 0]] as const) {
+      transport.stop();
+      transport.seek(0);
+      load(s);
+      transport.play();
+      run(now + 1);
+      const before = plays();
+      load(setTempo(s, 90));
+      expect(plays()).toBe(before + more);
+      transport.recordingsChanged();
+      expect(plays()).toBe(before + more + 1);
+    }
+  });
+
   it('plays nothing for a track that is switched off', () => {
     const s = song();
     load(updateTrack(s, s.tracks[0].id, t => ({ ...t, off: true })));

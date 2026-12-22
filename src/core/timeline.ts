@@ -138,3 +138,7 @@ export const shareOf = ({ from, to }: { from: number; to: number }, length: numb
   const share = (beat: number) => (length > 0 ? Math.min(1, Math.max(0, beat / length)) : 0);
   return [share(from), share(to)];
 };
+
+/** The clips that a choice for the recording of one of them is for: those selected with it that play the same one, or only it. */
+export const sameRecording = (s: Song, c: Clip, selected: readonly string[]) =>
+  (selected.includes(c.id) ? placedClips(s, selected).filter(p => p.clip.audio && p.clip.audio.sample === c.audio?.sample) : placedClips(s, [c.id]));

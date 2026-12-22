@@ -2,7 +2,8 @@
 // A drag is shown as a draft (see useDraft) and counts when it is dropped. Clips put on top of others stay a draft until the
 // user has said what becomes of those (see overlapDialog.tsx).
 import { useCallback, useState } from 'react';
-import { clipsUnder, mergeOverlaps, pushOverlaps } from '../../core/clipOverlap';
+import { splitClips } from '../../core/clipCut';
+import { clipsUnder, crossfadeOverlaps, mergeOverlaps, overlapWays, pushOverlaps } from '../../core/clipOverlap';
 import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type Clip, type Song } from '../../core/song';
 import { copyOfClips, placeCopies } from '../../core/trackCopy';
 import { clipsBetween, copyClips, duplicateClips, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, type PlacedClip } from '../../core/timeline';
@@ -31,11 +32,11 @@ const FREE_STEP = 0.25;
 
 const putAll = (s: Song, placed: readonly PlacedClip[]) => placed.reduce((x, p) => putClip(x, p.trackId, p.clip), s);
 
-/** The clips' state and handlers. grid: what they snap to, in beats, or 0. onClick: a clip was
+/** The clips' state and handlers. grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
  * chosen by a click; onOpen: its notes are to be edited. onMenu opens the menu of a clip or an empty place. */
-export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOpen, onMenu }: {
-  song: Song; edits: SongEdits; draft: Draft; view: TimelineView; grid: number;
-  onShow(trackId: string): void; onClick(clipId: string): void; onOpen(clipId: string): void; onMenu(x: number, y: number, at: { clipId: string } | { trackId: string; beat: number }): void;
+export function useClips({ song, edits, draft, view, grid, playhead, flash, onShow, onClick, onOpen, onMenu }: {
+  song: Song; edits: SongEdits; draft: Draft; view: TimelineView; grid: number; playhead(): number; flash(text: string): void;
+  onShow(trackId: string): void; onClick(clipId: string): void; onOpen(clipId: string): void; onMenu(x: number, y: number, at: { clipId: string; beat: number } | { trackId: string; beat: number }): void;
 }) {
   const [picked, select] = useState<readonly string[]>([]);
   /** The clip clicked last without Shift, where a Shift-click selects from. */
@@ -53,19 +54,19 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
     focus(placed[0].clip.id);
   };
 
-  /** Clips that wait on top of others, how many those are, what was selected before, and the label of the step they make. */
-  const [asking, setAsking] = useState<{ placed: readonly PlacedClip[]; under: number; before: readonly string[]; label: string } | null>(null);
+  /** Clips that wait on top of others, how many those are, what can be done about it, what was selected before, and the label of the step they make. */
+  const [asking, setAsking] = useState<{ placed: readonly PlacedClip[]; under: number; ways: ReturnType<typeof overlapWays>; before: readonly string[]; label: string } | null>(null);
 
   /**
    * Whether clips would land on others, which the user is then asked about. steady: clips that are over others already may stay so,
    * as when they pass over them step by step.
    */
   const asks = (placed: readonly PlacedClip[], label: string, steady = false) => {
-    const ids = placed.map(p => p.clip.id), under = clipsUnder(putAll(song, placed), ids);
+    const ids = placed.map(p => p.clip.id), then = putAll(song, placed), under = clipsUnder(then, ids);
     const known = new Set(steady ? clipsUnder(song, ids).map(p => p.clip.id) : []);
     if (!under.some(p => !known.has(p.clip.id))) return false;
     draft.preview(s => putAll(s, placed));
-    setAsking({ placed, under: under.length, before: selected, label });
+    setAsking({ placed, under: under.length, ways: overlapWays(then, ids), before: selected, label });
     return true;
   };
   /** Puts clips in place like put, asking first if they land on others. Returns whether they are in place. */
@@ -80,7 +81,7 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
     const { placed, before, label } = asking, ids = placed.map(p => p.clip.id);
     setAsking(null);
     if (!choice) { draft.preview(null); select(before); focus(before[0] ?? null); return; }
-    const settle = { merge: mergeOverlaps, later: pushOverlaps, keep: (s: Song) => s }[choice];
+    const settle = { merge: mergeOverlaps, crossfade: crossfadeOverlaps, later: pushOverlaps, keep: (s: Song) => s }[choice];
     draft.preview(s => settle(putAll(s, placed), ids));
     draft.commit(label);
     select(ids);
@@ -100,7 +101,7 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
       scroller, inset,
       // A finger moves only a selected clip, so that the timeline can be scrolled from anywhere else
       pan: !mouse && !was,
-      hold: (x, y) => { if (!was) select([clip.id]); onMenu(x, y, { clipId: clip.id }); },
+      hold: (x, y) => { if (!was) select([clip.id]); onMenu(x, y, { clipId: clip.id, beat: beat0 }); },
       click: () => {
         if (e.shiftKey) {
           const range = clipsBetween(song, selected.includes(anchor) ? anchor : selected[0], clip.id);
@@ -187,6 +188,15 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
     focus(null);
   };
   const duplicate = () => { land(duplicateClips(placedClips(song, selected)), clipsLabel('Duplicated', selected.length)); };
+  /** Splits the selected clips at a beat, and selects the parts after it. */
+  const split = (beat: number) => {
+    const { song: next, after } = splitClips(song, selected, beat);
+    if (!after.length) { flash(selected.length ? 'The playhead is not inside a selected clip: put it where to split.' : 'Select the clips to split first.'); return; }
+    // The very song whose new ids are known here, as splitting again would make others
+    edits.change(s => (s === song ? next : splitClips(s, selected, beat).song), clipsLabel('Split', selected.length));
+    select(after);
+    focus(after[0]);
+  };
   /** Copies the selected clips to the clipboard. Returns how many. */
   const copy = () => {
     const copied = copyOfClips(song, selected);
@@ -206,8 +216,11 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
   /** The keys the timeline takes while it has the focus. Returns whether it took this one. */
   const key = (e: React.KeyboardEvent): boolean => {
     const target = e.target as HTMLElement;
-    if (target.closest('input,select,textarea,[role=menu],[role=dialog],[role=slider],.pal')) return false;
+    if (target.closest('input,select,textarea,[role=menu],[role=dialog],.pal')) return false;
     const k = e.key.toLowerCase();
+    // Also from the ruler, which has the keyboard after a click that put the playhead where to split
+    if (k === 'e' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) { split(playhead()); return true; }
+    if (target.closest('[role=slider]')) return false;
     if (e.ctrlKey || e.metaKey) {
       if (k === 'd' && !e.shiftKey) duplicate();
       else if (k === 'a') select(song.tracks.flatMap(t => t.clips.map(c => c.id)));
@@ -233,5 +246,5 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
     return true;
   };
 
-  return { selected, select, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, copy, paste, asking, settle, repeats, toggleRepeat, key, isEmpty: songEnd(song) === 0 };
+  return { selected, select, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, split, copy, paste, asking, settle, repeats, toggleRepeat, key, isEmpty: songEnd(song) === 0 };
 }

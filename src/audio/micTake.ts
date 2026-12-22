@@ -3,6 +3,7 @@
 // can come in to its end while the next has begun (see TakeRecorder).
 import { secondsBetween } from '../core/songTime';
 import type { BeatRange } from '../core/passage';
+import { beatInTake } from '../core/recordedTake';
 import { encodeBuffer } from './Recorder';
 import { MAX_BYTES } from './samples';
 import type { Transport } from './transport';
@@ -40,6 +41,8 @@ export function registerTakes(ctx: AudioContext): Promise<void> {
 const maxFrames = (rate: number) => Math.floor((MAX_BYTES - 44) / 2 / rate) * rate;
 /** How long the processor may take to hand over the last of the sound, in ms. One whose context is closed or held never answers. */
 const LAST_WAIT = 300;
+/** How far the song may be from where a take expects it, in beats, for the take to have gone round one loop all the while. */
+const ASTRAY = 0.1;
 
 /** A chunk of sound from the processor, or its word that there is no more. */
 type Message = { t: number; data: Float32Array } | 'ended';
@@ -54,6 +57,8 @@ export interface FinishedTake {
   beat: number;
   /** The beat it may last up to: the end of a passage or of the loop, if one holds it. */
   until?: number;
+  /** The loop the song went round all the while, if it did: not if it was moved, or the loop or the tempo changed. */
+  loop?: BeatRange;
   /** Whether it was cut short, being as long as a recording may be. */
   full: boolean;
 }
@@ -79,6 +84,8 @@ export class MicTake {
   private beat?: number;
   private until?: number;
   private full = false;
+  /** The loop on when it began, until the song is found somewhere else than that loop leads. */
+  private loop?: BeatRange;
   /** Whether it is coming to its end, whether the song it belongs to has stopped, and whether all of it is in. */
   private ending = false;
   private songOver = false;
@@ -129,14 +136,23 @@ export class MicTake {
     this.node.port.onmessage = null;
     for (const n of [this.source, this.node, this.sink]) n.disconnect();
     this.parts.released();
-    const { beat, frames, rate, until, full, parts: { trackId, finished } } = this;
+    const { beat, frames, rate, until, loop, full, parts: { trackId, finished } } = this;
     if (beat === undefined || !frames) return;
     const buf = new AudioBuffer({ length: frames, sampleRate: rate, numberOfChannels: 1 });
     let at = 0;
     for (const c of this.chunks) { buf.copyToChannel(c, 0, at); at += c.length; }
     this.chunks = [];
     void encodeBuffer(buf, { format: 'wav16', mono: true, kbps: 0, waitForSound: false, prefix: '' }).arrayBuffer().then(wav =>
-      finished({ trackId, wav, secs: frames / rate, beat, ...(until !== undefined && until > beat ? { until } : {}), full }));
+      finished({ trackId, wav, secs: frames / rate, beat, ...(until !== undefined && until > beat ? { until } : {}), ...(loop ? { loop } : {}), full }));
+  }
+
+  /** Whether the song was elsewhere at an audio time than this take has it, going round its loop. */
+  private strays(heard: number): boolean {
+    const { beat, loop } = this, { transport } = this.parts, now = transport.beatOf(heard);
+    if (now > loop!.to + ASTRAY) return true; // past the end of the loop, as when it was made longer
+    const off = Math.abs(now - beatInTake(transport.tempo, beat!, loop, this.frames / this.rate));
+    // At the seam, one may be at the end of the loop and the other at its start already
+    return Math.min(off, Math.abs(off - (loop!.to - loop!.from))) > ASTRAY;
   }
 
   /** Takes a chunk: what came before the song started, in the count-in, is left out; the first frame after it fixes where the take is. */
@@ -157,7 +173,9 @@ export class MicTake {
         beat = bounds.from;
       }
       this.beat = beat;
-    }
+      const { loop } = transport;
+      if (loop && beat < loop.end) this.loop = { from: loop.start, to: loop.end };
+    } else if (this.loop && !this.ending && transport.playing && this.strays(t - delay)) this.loop = undefined;
     const room = maxFrames(rate) - this.frames;
     if (data.length > room) { data = data.subarray(0, room); this.full = true; }
     if (data.length) { this.chunks.push(data.slice()); this.frames += data.length; }

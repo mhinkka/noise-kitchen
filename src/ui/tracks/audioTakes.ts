@@ -70,7 +70,7 @@ export async function placeAudioFile(ctx: BaseAudioContext, f: File, at: DropPla
   try {
     const kept = await keepAudioFile(ctx, f);
     edits.change(s => putClip(s, at.trackId, audioClip(s, at.beat, kept)), `Put the recording “${f.name}” on a track`);
-    say(kept.warning ?? `Put ${f.name} on the track as a recording. Drag it to move it, and its edges to trim it.`);
+    say(kept.warning ?? `Put ${f.name} on the track as a recording. If it is a loop, right-click it and choose Fit to the song’s tempo.`);
   } catch (e) {
     say(e instanceof Error ? e.message : `${f.name} could not be loaded.`);
   }

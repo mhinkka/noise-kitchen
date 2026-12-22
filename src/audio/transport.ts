@@ -145,7 +145,9 @@ export class Transport implements SongClock {
     this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
     this.bar = s.beatsPerBar;
     this.tones = { chords: s.chords, key: s.key };
-    const takes = JSON.stringify(this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : [])));
+    const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
+    // Another tempo is another sound for those fitted to it
+    const takes = JSON.stringify([audio, ...(audio.some(x => x.some(c => c.audio?.bpm)) ? [s.bpm, s.tempos] : [])]);
     const moved = takes !== this.takes;
     this.takes = takes;
     if (this.on && this.cursor.time >= 0) { this.refreshLanes(); if (moved) this.restartAudio(); }
@@ -314,6 +316,9 @@ export class Transport implements SongClock {
     this.playAudio(s);
   }
 
+  /** Plays the recordings anew from where the song is, if it plays: those that were not ready before are now. */
+  recordingsChanged() { if (this.on && this.cursor.time >= 0) this.restartAudio(); }
+
   /** Plays again what is scheduled of the recordings, from now on, after their clips were changed while the song plays. */
   private restartAudio() {
     const now = this.host.now(), from = spanAt(this.recent, now), first = this.recent[from];
@@ -324,7 +329,7 @@ export class Transport implements SongClock {
     for (const s of this.recent.slice(from + 1)) this.playAudio(s);
   }
 
-  /** Starts the recordings due in a span. They keep their own speed and do not swing, so their times come from the tempo alone. */
+  /** Starts the recordings due in a span. They do not swing, so their times come from the tempo alone. */
   private playAudio(s: Span) {
     const { audio } = this.host;
     if (!audio) return;

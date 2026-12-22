@@ -82,6 +82,37 @@ describe('TakeRecorder', () => {
     expect({ ...done[0], wav: undefined }).toMatchObject({ beat: 4, until: 8 });
   });
 
+  /** Plays from beat 1 round a loop of beats 0 to 2 for some seconds, handing over sound all the while; at: called at a second. */
+  const goRound = async (secs: number, at?: { t: number; does(): void }) => {
+    const s = { ...setTempo(songFromPatch(voicePatch()), 60), loop: { start: 0, end: 2 } };
+    transport.setSong(s, songEnginePatch(s));
+    await takes.open();
+    transport.seek(1);
+    takes.begin('track');
+    transport.play(0); // from 0.05
+    for (let t = 0.15; t < secs; t += 0.05) {
+      if (at && Math.abs(t - at.t) < 0.02) at.does();
+      run(t + 0.05);
+      chunk(t);
+    }
+    takes.stop();
+    await wait();
+    return done[0];
+  };
+
+  it('tells the loop that the song went round all the while', async () => {
+    expect(await goRound(6)).toMatchObject({ beat: 1, until: 2, loop: { from: 0, to: 2 } });
+  });
+
+  it('tells no loop when the song was moved on the way', async () => {
+    expect((await goRound(6, { t: 3.4, does: () => transport.seek(0.2) })).loop).toBeUndefined();
+  });
+
+  it('tells no loop when the loop changed on the way', async () => {
+    const other = { ...setTempo(songFromPatch(voicePatch()), 60), loop: { start: 0, end: 3 } };
+    expect((await goRound(6, { t: 3.4, does: () => transport.setSong(other, songEnginePatch(other)) })).loop).toBeUndefined();
+  });
+
   it('records a take begun right after the song stopped, and keeps the one before', async () => {
     await takes.open();
     takes.begin('first');

@@ -1,22 +1,34 @@
 // Audio clips: a recording, of a voice or a guitar, or a loop dropped in, placed on a track's timeline. The sound itself is a sample kept in
 // the browser (audio/samples.ts); the clip only names it and says where it lies. A recording keeps its own speed whatever the tempo, so its
-// place is the beat where its first sound plays, and how far into it a beat lies is worked out in seconds (secondsBetween).
+// place is the beat where its first sound plays, and how far into it a beat lies is worked out in seconds. One fitted to the tempo is measured by
+// the tempo it was played at instead (paceOf in core/audioTime.ts).
 // Pure rules only: audio/clipPlayer.ts plays them, ui/tracks draws them.
+import { fittedAt, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, type Fitted } from './audioTime';
+import { fadesOf, type PieceShape } from './clipFades';
 import { dbOf } from './levels';
 import { uid } from './patch';
 import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
+import { firstSound, sanitizeRounds, type Rounds } from './takeRounds';
 
 /** The recording an audio clip plays. */
 export interface AudioTake {
   /** The sample's id in the browser's store (smp-…). */
   sample: string;
-  /** Where the recording starts, in beats from the start of the clip (or of each round of a repeating clip): below 0 once its start is cut off. */
+  /** Where the recording starts, in beats from the start of the clip (or of each round of a repeating clip): below 0 once its start is cut off.
+   * With rounds, it is where the round that plays starts. Ask firstSound for the beat of the first sound. */
   at: number;
   /** How long the recording is, in seconds, for drawing it before it is loaded. */
   secs: number;
   /** How loud it plays, as a gain; 1 when missing. */
   gain?: number;
+  /** How long it fades in at the start of the clip, and out at its end, in seconds; missing for not at all. See core/clipFades.ts. */
+  fadeIn?: number;
+  fadeOut?: number;
+  /** The rounds of a recording made over a loop, one of which plays. See core/takeRounds.ts. */
+  rounds?: Rounds;
+  /** The tempo it was played at, for one that follows the song's; without it, it keeps its own speed. See core/audioTime.ts. */
+  bpm?: number;
 }
 
 /** The ids samples are stored under, and so those an audio clip can name. */
@@ -26,27 +38,54 @@ export const MAX_CLIP_GAIN = 4;
 /** The longest a recording can be, in seconds: what 25 MB of 16-bit mono at 48 kHz holds, and more than enough for a loop. */
 export const MAX_TAKE_SECS = 30 * 60;
 
+/** A clip that plays a recording. */
+export type AudioClip = Clip & { kind: 'audio'; audio: AudioTake };
 /** Whether a clip plays a recording rather than notes. */
-export const isAudioClip = (c: Clip): c is Clip & { kind: 'audio'; audio: AudioTake } => c.kind === 'audio' && !!c.audio;
+export const isAudioClip = (c: Clip): c is AudioClip => c.kind === 'audio' && !!c.audio;
 
 /** An audio clip's recording read back from storage, or null if it is not one. */
 export function sanitizeTake(x: unknown): AudioTake | null {
   const r = x as Partial<Record<keyof AudioTake, unknown>> | null;
   if (!r || typeof r !== 'object' || typeof r.sample !== 'string' || !SAMPLE_ID.test(r.sample)) return null;
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-  const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain);
+  const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain), fadeIn = num(r.fadeIn) ?? 0, fadeOut = num(r.fadeOut) ?? 0;
   if (secs <= 0) return null;
+  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm);
   return {
     sample: r.sample, at: Math.max(-1e5, Math.min(1e5, at)), secs: Math.min(MAX_TAKE_SECS, secs),
     ...(gain !== undefined && gain !== 1 ? { gain: Math.max(0, Math.min(MAX_CLIP_GAIN, gain)) } : {}),
+    ...(fadeIn > 0 ? { fadeIn: Math.min(MAX_TAKE_SECS, fadeIn) } : {}), ...(fadeOut > 0 ? { fadeOut: Math.min(MAX_TAKE_SECS, fadeOut) } : {}), ...(rounds ? { rounds } : {}),
+    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm } : {}),
   };
 }
 
 /**
  * A piece of a recording to play: from beat `start` up to beat `end` of the song, its first sound being at beat `anchor`, so that it plays
- * from `offset` seconds into the recording.
+ * from `offset` seconds into the recording. fitted: how it is stretched to the tempo, if it is; the offset is then into the stretched sound.
  */
-export interface AudioPiece { clip: string; sample: string; start: number; end: number; anchor: number; offset: number; gain: number }
+export interface AudioPiece extends PieceShape { clip: string; sample: string; start: number; end: number; anchor: number; offset: number; fitted?: Fitted }
+
+/** How exactly two clips must meet to play as one: in beats of the song, and in seconds of the recording. */
+const MEET_BEATS = 1e-5, MEET_SECS = 1e-4;
+
+/** How far into its recording a clip is at its start or its end, in seconds; undefined where the recording has not begun. */
+function placeAt(c: AudioClip, edge: 'start' | 'end', t: Tempo): number | undefined {
+  const round = edge === 'end' && c.loop ? c.start + (Math.ceil(c.length / c.loop - 1e-9) - 1) * c.loop : c.start;
+  const anchor = firstSound(t, round, c.audio), beat = edge === 'end' ? c.start + c.length : c.start;
+  return anchor > beat ? undefined : secondsBetween(paceOf(t, c.audio), anchor, beat);
+}
+
+/**
+ * Whether a clip goes on with the sound of another right where that ends, as the parts of a split recording do, and neither fades there.
+ * Parts that play different rounds go on too, at the same place of the loop: the player went on there, though in another round.
+ */
+function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
+  if (a === b || a.audio.sample !== b.audio.sample || a.audio.bpm !== b.audio.bpm || Math.abs(a.start + a.length - b.start) > MEET_BEATS || a.audio.fadeOut || b.audio.fadeIn) return false;
+  const was = placeAt(a, 'end', t), now = placeAt(b, 'start', t);
+  if (was === undefined || now === undefined || now >= b.audio.secs) return false;
+  const each = (a.audio.rounds ?? b.audio.rounds)?.each, off = was - now;
+  return Math.abs(each ? off - Math.round(off / each) * each : off) < MEET_SECS;
+}
 
 /**
  * The pieces of recordings that start from beat `from` up to but not including `to`: where a round of a clip, or the recording in it, begins.
@@ -61,13 +100,20 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
     const first = c.loop ? Math.max(0, Math.floor((from - c.start) / size)) : 0;
     const last = c.loop ? Math.floor((Math.min(to, clipEnd) - c.start - 1e-9) / size) : 0;
     for (let k = first; k <= last; k++) {
-      const round = c.start + k * size, roundEnd = Math.min(round + size, clipEnd), anchor = round + c.audio.at;
+      const round = c.start + k * size, roundEnd = Math.min(round + size, clipEnd), anchor = firstSound(tempo, round, c.audio);
       const begin = Math.max(round, anchor);
       const start = begin >= from && begin < to ? begin : jump && from > begin && from < roundEnd ? from : undefined;
       if (start === undefined || start >= roundEnd) continue;
-      const offset = secondsBetween(tempo, anchor, start);
-      if (offset >= c.audio.secs) continue;
-      out.push({ clip: c.id, sample: c.audio.sample, start, end: roundEnd, anchor, offset, gain: c.audio.gain ?? 1 });
+      if (secondsBetween(paceOf(tempo, c.audio), anchor, start) >= c.audio.secs) continue;
+      const offset = secondsBetween(tempo, anchor, start), fitted = fittedAt(tempo, anchor, c.audio);
+      const others = clips.filter(isAudioClip);
+      out.push({
+        clip: c.id, sample: c.audio.sample, start, end: roundEnd, anchor, offset, ...(fitted ? { fitted } : {}), gain: c.audio.gain ?? 1, fades: fadesOf(c, tempo),
+        into: secondsBetween(tempo, c.start, start), left: secondsBetween(tempo, roundEnd, clipEnd),
+        // After a jump the clip before it does not play, so there is nothing to go on from
+        joinIn: start === c.start && !(jump && start === from) && others.some(a => goesOn(a, c, tempo)),
+        joinOut: roundEnd === clipEnd && others.some(b => goesOn(c, b, tempo)),
+      });
     }
   }
   return out.sort((a, b) => a.start - b.start);
@@ -76,7 +122,22 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
 /** The ids of every sample the song's audio clips play, each once. */
 export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => t.clips.filter(isAudioClip).map(c => c.audio.sample)))];
 
-/** How many beats a recording lasts when its first sound plays at beat `from`, at the song's tempo. */
+/** How the song's recordings are stretched to its tempo, each way once: what must be ready before they play. */
+export function songFitted(s: Song): Fitted[] {
+  const all = new Map<string, Fitted>();
+  for (const c of s.tracks.flatMap(t => t.clips)) {
+    if (!isAudioClip(c) || !c.audio.bpm) continue;
+    // Where the tempo never changes, all rounds are stretched alike
+    const rounds = c.loop && s.tempos?.length ? Math.ceil(c.length / c.loop - 1e-9) : 1;
+    for (let k = 0; k < rounds; k++) {
+      const f = fittedAt(s, firstSound(s, c.start + k * (c.loop ?? 0), c.audio), c.audio);
+      if (f) all.set(f.key, f);
+    }
+  }
+  return [...all.values()];
+}
+
+/** How many beats a recording lasts when its first sound plays at beat `from`, at the song's tempo, or the recording's pace. */
 export const takeBeats = (t: Tempo, from: number, secs: number) => beatsIn(t, from, secs);
 
 /** A new audio clip that plays a whole recording from beat `start`, its first sound on that beat. */
@@ -93,8 +154,16 @@ export const GAIN_STEP_DB = 3;
 
 /** An audio clip played louder or quieter by some decibels, within 0 to MAX_CLIP_GAIN; any other clip as it is. */
 export function withGain(c: Clip, db: number): Clip {
+  return isAudioClip(c) ? withGainDb(c, dbOf(c.audio.gain ?? 1) + db) : c;
+}
+
+/** The quietest and the loudest a recording can be set to, in decibels. */
+export const MIN_GAIN_DB = -60, MAX_GAIN_DB = Math.round(dbOf(MAX_CLIP_GAIN));
+
+/** An audio clip that plays this loud, in decibels: 0 as it was recorded. Any other clip as it is. */
+export function withGainDb(c: Clip, db: number): Clip {
   if (!isAudioClip(c)) return c;
-  const gain = Math.min(MAX_CLIP_GAIN, (c.audio.gain ?? 1) * 10 ** (db / 20));
+  const gain = Math.min(MAX_CLIP_GAIN, 10 ** (db / 20));
   const { gain: _old, ...audio } = c.audio;
   return { ...c, audio: Math.abs(gain - 1) < 1e-3 ? audio : { ...audio, gain: Math.round(gain * 1e4) / 1e4 } };
 }
@@ -104,11 +173,12 @@ export const gainDb = (t: AudioTake) => dbOf(Math.max(1e-4, t.gain ?? 1));
 
 /**
  * An audio clip made as long as its recording again, after its edges were trimmed: from the recording's first sound, or the song's start, to its end.
- * A repeating clip keeps its place and length, and each round becomes the whole recording.
+ * A repeating clip keeps its place and length, and each round becomes the whole recording. One with rounds shows the whole round that plays.
  */
 export function wholeTake(c: Clip, t: Tempo): Clip {
   if (!isAudioClip(c)) return c;
-  if (c.loop) return { ...c, loop: Math.max(1 / 16, takeBeats(t, c.start, c.audio.secs)), audio: { ...c.audio, at: 0 } };
-  const anchor = c.start + c.audio.at, start = Math.max(0, anchor), end = anchor + takeBeats(t, anchor, c.audio.secs);
+  const secs = c.audio.rounds?.each ?? c.audio.secs, pace = paceOf(t, c.audio);
+  if (c.loop) return { ...c, loop: Math.max(1 / 16, takeBeats(pace, c.start, secs)), audio: { ...c.audio, at: 0 } };
+  const anchor = c.start + c.audio.at, start = Math.max(0, anchor), end = anchor + takeBeats(pace, anchor, secs);
   return { ...c, start, length: Math.max(1 / 16, end - start), audio: { ...c.audio, at: anchor - start } };
 }

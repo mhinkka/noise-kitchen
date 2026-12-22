@@ -22,7 +22,7 @@ import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
 import { ClipPlayer } from './clipPlayer';
 import { TakeRecorder } from './takeRecorder';
-import { songTakes } from '../core/audioClips';
+import { songFitted, songTakes } from '../core/audioClips';
 import { VoiceRest } from './voiceRest';
 
 /** Silence between closing the old audio context and opening a new one on a restart, in ms (see renew). */
@@ -93,7 +93,7 @@ export class Engine implements AudioHost {
   private readonly meterBuf = new Float32Array(METER_SIZE);
   /** Plays the song last synced. It keeps its place when the audio restarts. */
   /** Plays the recordings of audio clips into their tracks' strips. */
-  private readonly clips = new ClipPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers, track: work => this.track(work) });
+  private readonly clips = new ClipPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers, track: work => this.track(work), fittedReady: () => this.transport.recordingsChanged() });
   readonly transport: Transport = new Transport({
     now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording,
     strip: id => this.buses.get(id), audio: this.clips,
@@ -305,6 +305,7 @@ export class Engine implements AudioHost {
     this.playing = s;
     this.sync(p, trackLevels(s, this.alone));
     this.clips.load(songTakes(s));
+    this.clips.fit(songFitted(s));
     this.transport.setSong(s, p);
     this.automation.setLines([...linesOf(p), ...playedMixLines(s)], playedScenes(s), this.ctx.currentTime);
   }

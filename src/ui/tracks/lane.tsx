@@ -7,7 +7,10 @@ import { followText } from '../../core/followClips';
 import { harmonyOf, notesStarting } from '../../core/songPlayback';
 import { isAudioClip } from '../../core/audioClips';
 import { barBeat, type Tempo } from '../../core/songTime';
+import { ClipFades, type FadeHandlers } from './clipFades';
 import { ClipWave } from './clipWave';
+import { FitMark } from './fitMenu';
+import { RoundBadge } from './roundsMenu';
 
 /** Most rounds of a repeating clip whose notes are drawn. */
 const MAX_ROUNDS = 64;
@@ -27,7 +30,7 @@ const ClipNotes = memo(function ClipNotes({ clip, harmony }: { clip: Clip; harmo
 });
 
 /** What a lane's clips do when pressed (see useClips). */
-export interface LaneHandlers {
+export interface LaneHandlers extends FadeHandlers {
   laneDown(e: React.PointerEvent, trackId: string): void;
   clipDown(e: React.PointerEvent, trackId: string, clip: Clip): void;
   edgeDown(e: React.PointerEvent, trackId: string, clip: Clip, edge: 'start' | 'end'): void;
@@ -35,6 +38,8 @@ export interface LaneHandlers {
   onAdd(trackId: string, x: number): void;
   /** A double click on a clip. */
   onOpen(clipId: string): void;
+  /** A click on the round of a clip, to choose another: the menu goes to a point of the screen. */
+  onRounds(x: number, y: number, clipId: string): void;
   /** A right click, on a clip or an empty place. */
   onMenu(e: React.MouseEvent, trackId: string, clip?: Clip): void;
 }
@@ -52,7 +57,7 @@ export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, s
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
           <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
+            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
             {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} harmony={c.follow && harmony} />}
@@ -60,6 +65,9 @@ export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, s
             {c.loop && <span className="tl-rounds" />}
             <i className="tl-edge tl-edge-start" onPointerDown={e => on.edgeDown(e, track.id, c, 'start')} />
             <i className="tl-edge tl-edge-end" onPointerDown={e => on.edgeDown(e, track.id, c, 'end')} />
+            {c.audio?.rounds && <RoundBadge rounds={c.audio.rounds} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
+            {audio && c.audio.bpm && <FitMark take={c.audio} />}
+            {audio && <ClipFades clip={c} trackId={track.id} tempo={tempo} selected={sel} on={on} />}
           </div>
         );
       })}

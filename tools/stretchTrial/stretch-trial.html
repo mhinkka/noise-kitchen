@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stretching trial – Noise Kitchen</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:860px;padding:24px 16px 80px;background:#121214;color:#ecebe6;font:16px/1.5 Barlow,system-ui,sans-serif}
+h1{margin:0 0 6px;font-size:26px}
+h2{margin:0;font-size:18px}
+p{margin:4px 0 12px;color:#b4b4bb}
+section{margin:16px 0;padding:14px 16px;background:#1b1c1f;border:1px solid #2c2d31;border-radius:10px}
+.line{display:grid;grid-template-columns:150px repeat(5,1fr);gap:6px;align-items:center;margin-top:8px}
+button,label.file{min-height:44px;padding:6px 10px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;color:inherit;font:inherit;cursor:pointer}
+button:hover,label.file:hover{background:#34363c}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:#f2b134;border-color:#f2b134;color:#121214;font-weight:600}
+:focus-visible,label.file:focus-within{outline:2px solid #ffd54a;outline-offset:2px}
+label.file{display:inline-flex;align-items:center}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+.note{font-size:14px;margin:8px 0 0}
+#stop{position:sticky;top:8px;z-index:1;float:right}
+@media (max-width:640px){.line{grid-template-columns:repeat(5,1fr)}.line>span{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<button id="stop">Stop</button>
+<h1>Stretching trial</h1>
+<p>Each sound goes round and round. Press another speed while it plays and it goes on from the same place. The upper buttons play the stretched recording. The lower ones play the same music made anew at that tempo: the best that stretching could do.</p>
+<p>Listen for doubled or soft drum hits, a wobble or roughness in long notes, and anything that sounds metallic.</p>
+<div id="sounds"></div>
+<section>
+<h2>Your own recording</h2>
+<p>A voice or a loop of yours tells most: the voice above is a synthesizer’s. The file stays in this browser.</p>
+<label class="file"><input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a">Choose a sound file…</label>
+<p class="note" id="problem" role="status"></p>
+<div id="own"></div>
+</section>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

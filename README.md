@@ -52,7 +52,13 @@ Switch on **Mic** on a track, arm it with *R* and press record: what the microph
 
 **Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop.
 
-Recordings are drawn as waveforms; drag them, trim them at their edges, or make them repeat as other clips. They keep their own speed whatever the tempo, play through the track's volume, pan and sends, and are kept in this browser, whose room is limited: the app says when it runs short. Song files carry the recordings; share links cannot.
+**Record several rounds** by looping a part of the song and recording over it until it goes well. The recording lies over the loop, with the number of its round on it, such as *5/5*: click it to choose which round plays, also while the song goes on. For the best parts of several, split the clip and choose a round for each part. If you change the loop or the tempo, or move the playhead, while recording, the rounds cannot be told apart and the clip holds the first one.
+
+**Clean up a take** by splitting it where the playhead is (Ctrl+E) and removing or moving the parts; parts that still follow each other play on without a gap. The round handles at the top corners of a recording fade it in and out, and where two recordings overlap they can crossfade. The recording itself is never changed, so *Show the whole recording* brings everything back.
+
+**Fit a loop to the song’s tempo:** right-click a recording and choose *Fit to the song’s tempo…*. The app guesses how many beats it holds, from its length or from a tempo in its name such as *98 bpm*; correct the number if it is wrong. From then on the recording follows the tempo, also where it changes, and keeps its pitch. It can go from half to double its speed. Drums, bass and single voices take it best; whole mixes get rougher the further they are stretched. For what you recorded along with the song, choose *It is in time now* instead: it stays as it is, and follows the tempo from then on. After a change of tempo the clip says *Fitting…* and is silent for a moment, until its new sound is ready.
+
+Recordings are drawn as waveforms; drag them, trim them at their edges, or make them repeat as other clips. Unless fitted, they keep their own speed whatever the tempo. They play through the track's volume, pan and sends, and are kept in this browser, whose room is limited: the app says when it runs short. Song files carry the recordings; share links cannot.
 
 #### Position and length
 
@@ -416,7 +422,12 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Type the value of a point; copy, paste, clear or remove a line | Right-click the line, or **⋯** beside its name | Hold an empty place, or **⋯** |
 | Send a track to an effect track | Drag its **→** slider under Vol and Pan; double-click for none | Drag the slider |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |
-| Make a recording louder or quieter, get back what was trimmed, or save it as a WAV file | Right-click the recording | Hold the recording |
+| Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
+| Choose which round of a recording plays | Click the number on the clip, such as *3/5*, or right-click it → *Choose the round…*; with several parts selected, for all of them | Tap the number |
+| Fit a loop to the song’s tempo, or give it its own speed back | Right-click the recording → *Fit to the song’s tempo…* | Hold the recording, same entry |
+| Fade a recording in or out | Drag the round handle at its top corner; with the handle in focus, arrow keys, with Shift for more | Tap the recording, then drag the handle |
+| Crossfade two recordings | Drop one over the end of the other → *Crossfade the recordings*; or right-click one where they overlap already | Hold one that overlaps → *Crossfade where it overlaps* |
+| Make a recording louder or quieter, set its volume in dB, get back what was trimmed, or save it as a WAV file | Right-click the recording | Hold the recording |
 | Record the microphone onto a track | Switch on **Mic** on the track, arm it with **R**, and press record | Tap the same |
 | Put a knob you turned while the song played back on its line | *Back to the line* in the toolbar, or stop the song | The same |
 | Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
@@ -446,7 +457,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
 | Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar | Hold a finger on the lane, New clip here |
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
-| Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them or move the others later | Tap a clip, then drag it |
+| Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them, crossfade recordings, or move the others later | Tap a clip, then drag it |
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
 | Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
 | Make a clip repeat | Right-click it, choose *Repeat the notes when made longer* (or *the recording*), then drag its right edge out: it plays again to fill the length. Select several clips first to switch them all; *Play … only once* switches it off | Hold the clip, same entry |

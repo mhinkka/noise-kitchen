@@ -3,16 +3,15 @@
 // go along with the beats they are on. Pure rules, which know nothing of sections. See decision 63.
 import { mapLines, lineAt, stepped, type Line } from './automation';
 import { chordAt, MAX_CHORDS, type ChordChange } from './chords';
-import { chordsUnder, settled } from './chordFollow';
 import { isAudioClip } from './audioClips';
+import { clipWithin } from './clipCut';
 import { MAX_LANE_POINTS, type LanePoint } from './lanes';
 import { uid } from './patch';
 import { linesOfTrack } from './trackLines';
 import { masterLine } from './mixLines';
-import { MASTER_PARAM, MAX_BEAT, MAX_SECTIONS, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, sectionsEnd, songEnd, type Clip, type MixLines, type Note, type Song, type SongLoop, type TempoChange, type Track } from './song';
-import { harmonyOf, playsDrums } from './songPlayback';
+import { MASTER_PARAM, MAX_BEAT, MAX_SECTIONS, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, sectionsEnd, songEnd, type Clip, type MixLines, type Song, type SongLoop, type TempoChange, type Track } from './song';
+import { playsDrums } from './songPlayback';
 import { beatsBack, secondsBetween, tempoAt } from './songTime';
-import { resizeClip } from './timeline';
 import type { ParamDef } from './types';
 
 /** A stretch of the song, from a beat up to another (Infinity for all the rest), or that many empty beats. */
@@ -28,8 +27,6 @@ const isKept = (p: Piece): p is Kept => p.from !== undefined;
 const HAIR = 1e-6;
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 const near = (a: number, b: number) => Math.abs(a - b) < HAIR;
-/** How much of a note must be left after a cut for it to start again there, in beats. */
-const GOES_ON = 1;
 
 /** The stretches in their new places. Those that follow each other already are joined, so that nothing is cut between them. */
 function placed(stretches: readonly Stretch[]): Piece[] {
@@ -49,55 +46,11 @@ function placed(stretches: readonly Stretch[]): Piece[] {
 // ---------------------------------------------------------------------------------------------------
 // Clips
 
-/** One round of a repeating clip as a clip of its own, that plays the same. */
-function roundOf({ loop, ...c }: Clip, k: number): Clip {
-  const start = c.start + k * loop!;
-  return { ...c, start: tidy(start), length: tidy(Math.min(loop!, c.start + c.length - start)) };
-}
-
-/** The clip from a beat inside it on: one clip, or two where a repeating clip is cut within a round that cannot simply be turned. */
-function fromBeat(c: Clip, beat: number): Clip[] {
-  const by = beat - c.start, { loop } = c;
-  if (!loop) return [resizeClip(c, 'start', beat, 0)];
-  const k = Math.floor(by / loop + HAIR), within = by - k * loop;
-  const later = (n: number): Clip[] => {
-    const start = tidy(c.start + n * loop), length = tidy(c.start + c.length - start);
-    return length >= MIN_LENGTH ? [{ ...c, start, length }] : [];
-  };
-  if (within < HAIR) return later(k);
-  // Turning the round moves its end, which would cut notes that sound there, in every round to come. A recording cannot be turned at all
-  const over = c.notes.some(n => n.start >= 0 && n.start < within - HAIR && n.start + n.length > within + HAIR);
-  if (!over && !isAudioClip(c)) return [resizeClip(c, 'start', beat, 0)];
-  return [resizeClip(roundOf(c, k), 'start', beat, 0), ...later(k + 1)];
-}
-
-/**
- * A clip whose start was cut off, with the notes that sounded across the cut starting again there if enough of them is left. What is
- * left of them before the cut ends at it, so that making the clip longer again brings back the whole note.
- */
-function heldOver(c: Clip, s: Song, t: Track): Clip {
-  const goesOn = (n: Note) => n.start < -HAIR && n.start + n.length >= GOES_ON && !c.notes.some(x => x.pitch === n.pitch && near(x.start, 0));
-  if (!c.notes.some(goesOn)) return c;
-  // A following note goes by the chord where it starts, which is now another: so first write the notes down as they are heard
-  const harmony = harmonyOf(s, t), heard = settled(c, harmony);
-  const notes = heard.notes.flatMap(n => (goesOn(n) ? [{ ...n, length: tidy(-n.start) }, { ...n, start: 0, length: tidy(n.start + n.length) }] : [n]));
-  const next = { ...heard, notes };
-  return heard.follow && harmony ? { ...next, follow: { ...heard.follow, over: chordsUnder(next, harmony.chords) } } : next;
-}
-
-/** What a stretch holds of a clip, still in the clip's old place: nothing, the clip itself, or what is left of it after cutting. */
-function within(c: Clip, { from, to }: Kept, s: Song, t: Track, drums: boolean): Clip[] {
-  const end = c.start + c.length;
-  if (Math.min(end, to) - Math.max(c.start, from) < MIN_LENGTH) return [];
-  const short = end > to + HAIR ? resizeClip(c, 'end', to, 0) : c;
-  if (c.start >= from - HAIR) return [short];
-  return fromBeat(short, from).map(x => (near(x.start, from) && !x.loop && !drums ? heldOver(x, s, t) : x));
-}
-
 /** A clip in its new place, the same one if that is where it was. A recording goes on from the same sound, also where the tempo before it is another. */
 function moved(c: Clip, by: number, old: Song, now: Song): Clip {
   const start = tidy(c.start + by), next = start === c.start ? c : { ...c, start };
   if (!isAudioClip(next) || next.audio.at >= 0) return next;
+  if (next.audio.bpm) return next; // as many beats in are the same sound anywhere
   const secs = secondsBetween(old, c.start + next.audio.at, c.start);
   if (Math.abs(secondsBetween(now, start + next.audio.at, start) - secs) < HAIR) return next;
   return { ...next, audio: { ...next.audio, at: tidy(-beatsBack(now, start, secs)) } };
@@ -110,7 +63,7 @@ function rearrangedClips(t: Track, pieces: readonly Kept[], old: Song, now: Song
   // By piece first, so that the first of several keeps the clip's id; then in the order the clips had
   for (const p of pieces) {
     for (const c of t.clips) {
-      for (const x of within(c, p, old, t, drums)) {
+      for (const x of clipWithin(c, p, old, t, drums)) {
         const next = moved(x, p.at - p.from, old, now);
         parts.set(c, [...(parts.get(c) ?? []), used.has(c.id) ? { ...next, id: uid('clip') } : next]);
         used.add(c.id);

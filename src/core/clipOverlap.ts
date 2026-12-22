@@ -1,8 +1,10 @@
-// What to do with clips that were put on top of others on their track: merge them, or make the others start later.
+// What to do with clips that were put on top of others on their track: merge them, make the others start later, or fade recordings into each other.
 // Pure rules; ui/tracks/overlapDialog.tsx asks which. "On top" are the clips the user just put down, given by their ids.
 import { isAudioClip } from './audioClips';
 import { laneEvents, LANE_KINDS, withLane, type LanePoint } from './lanes';
-import type { Clip, Note, Song } from './song';
+import { withFades } from './clipFades';
+import { putClip, type Clip, type Note, type Song } from './song';
+import { secondsBetween } from './songTime';
 import { chordsUnder, type Harmony } from './chordFollow';
 import { harmonyOf, notesStarting } from './songPlayback';
 import type { PlacedClip } from './timeline';
@@ -19,6 +21,32 @@ export const clipsUnder = (s: Song, top: readonly string[]): PlacedClip[] =>
     const over = t.clips.filter(c => top.includes(c.id));
     return t.clips.filter(c => !over.includes(c) && over.some(o => overlap(o, c))).map(clip => ({ trackId: t.id, clip }));
   });
+
+/** Recordings that overlap on their track, at least one of each two on top, the earlier first. One that lies wholly within another has no end to fade over. */
+const recordingsMeeting = (s: Song, top: readonly string[]) =>
+  s.tracks.flatMap(t => {
+    const clips = t.clips.filter(isAudioClip);
+    return clips.flatMap(a => clips.filter(b => (top.includes(a.id) || top.includes(b.id)) && overlap(a, b) && a.start < b.start - HAIR && endOf(a) < endOf(b) - HAIR)
+      .map(b => ({ trackId: t.id, a, b })));
+  });
+
+/** What can be done about clips on top of others, besides moving those later: merging works on notes, a crossfade on recordings. */
+export function overlapWays(s: Song, top: readonly string[]): { merge: boolean; crossfade: boolean } {
+  const merge = s.tracks.some(t => {
+    const over = t.clips.filter(c => top.includes(c.id) && !isAudioClip(c));
+    return t.clips.some(c => !top.includes(c.id) && !isAudioClip(c) && over.some(o => overlap(o, c)));
+  });
+  return { merge, crossfade: recordingsMeeting(s, top).length > 0 };
+}
+
+/** The song with recordings that overlap fading into each other: the earlier out and the later in, for as long as they overlap. */
+export function crossfadeOverlaps(s: Song, top: readonly string[]): Song {
+  return recordingsMeeting(s, top).reduce((x, { trackId, a, b }) => {
+    const secs = secondsBetween(s, b.start, endOf(a)), now = (id: string) => x.tracks.find(t => t.id === trackId)!.clips.find(c => c.id === id)!;
+    const faded = [withFades(now(a.id), { out: secs }), withFades(now(b.id), { in: secs })];
+    return faded.reduce((y, c) => putClip(y, trackId, c), x);
+  }, s);
+}
 
 /**
  * One clip that sounds as these do together, under the id of the first. Repeats are written out, and what a clip did not

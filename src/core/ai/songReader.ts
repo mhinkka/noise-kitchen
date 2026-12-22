@@ -1,5 +1,6 @@
 // What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
+import { shownOf } from '../audioTime';
 import { noteName } from '../params';
 import { chordName } from '../chords';
 import { placedSections } from '../sections';
@@ -92,7 +93,14 @@ export function describeClip(c: Clip, s: Song, withNotes = false): Record<string
   const out: Record<string, unknown> = {
     id: c.id, kind: c.kind, from: barBeat(c.start, s.beatsPerBar), to: barBeat(c.start + c.length, s.beatsPerBar), beats: beats(c.length),
   };
-  if (c.kind === 'audio') out.recording = 'an audio recording';
+  if (c.kind === 'audio') {
+    out.recording = 'an audio recording';
+    const shown = shownOf(c, s);
+    if (shown) out.seconds = beats(shown.secs);
+    if (c.audio?.bpm) out.fittedToTempo = `played at ${beats(c.audio.bpm)} bpm`;
+    if (c.audio?.fadeIn) out.fadesIn = `${beats(c.audio.fadeIn)} seconds`;
+    if (c.audio?.fadeOut) out.fadesOut = `${beats(c.audio.fadeOut)} seconds`;
+  }
   else out.notes = c.notes.length;
   if (c.follow) out.follows = `${followText(c.follow.way)}; the notes are listed as heard${c.loop ? ' in the first round' : ''}`;
   if (c.loop) out.repeatsEvery = `${beats(c.loop)} beats`;

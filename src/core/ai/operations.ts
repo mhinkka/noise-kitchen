@@ -23,6 +23,7 @@ import { defOf, makeSub } from '../subpatch';
 import { SubPath } from '../subPath';
 import type { ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
+import { applyClipOp, CLIP_OPS, isClipOp } from './clipOps';
 import { Fields, operationsOf } from './opFields';
 import { applyLineOp } from './lineOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
@@ -132,6 +133,14 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       const { song: after, text } = applySectionOp(s, op, f);
       s = after;
       changes.push({ text });
+      f.done();
+      continue;
+    }
+    if (isClipOp(op)) {
+      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f);
+      s = done.song;
+      done.made.forEach((id, i) => { made[`part ${i + 2} of ${at.clip.id}`] = id; });
+      changes.push({ text: done.text, track: at.track.id, clip: at.clip.id });
       f.done();
       continue;
     }
@@ -314,7 +323,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...SECTION_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;
