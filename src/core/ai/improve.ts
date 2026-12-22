@@ -29,7 +29,7 @@ const KEPT: Record<ImproveLevel, string> = {
 const rules = (level: ImproveLevel, n: number, of: number) => `The user has just opened a MIDI file as a new song and asked the app to have you improve it. This is pass ${n} of ${of}. It runs by itself: do not ask the user anything, and finish the work of this pass now.
 
 What must stay, or the app refuses the whole call: ${KEPT[level]}. Also the song's name and description, drums played by KIT, and the instruments the user chose by hand (their knobs may be turned).
-What you cannot do now: change the view, play the song or use the library. You cannot hear the song: judge by what you know of music and by the numbers, and do not claim how it sounds as if you had heard it.
+What you cannot do now: change the view, play the song or use the library. You cannot hear the song: judge by what you know of music and by the numbers, and do not claim how it sounds as if you had heard it. measure_song is for the last pass only.
 
 You have only a few rounds of tools. So call several tools in one round, put many operations into each call, and do not read again what is told below. If a call is refused, correct it and go on.`;
 
@@ -62,10 +62,12 @@ const PARTS = `This pass is about new parts only.
 - Do not double what a track plays already.
 End with two or three short sentences for the user on what you added.`;
 
-const MIX = `This pass is about the mix and movement, and it is the last. Its operations are all in edit_song: setInstrument is done, and what you need is below.
+const MIX = `This pass is about the mix and movement, and it is the last. The instruments are chosen: do not use setInstrument, which would take lines away. What you need to know is below.
 - Set each track's volume and pan: the melody and the bass clear, pads behind, low parts in the middle, others spread out. Lower tracks rather than raise them, so that the sum does not get too loud.
 - Add one or two shared effects where they suit the style: addTrack with the example “Shared hall”, whose modules you can then change with edit_instrument (keep its RETURN). Then send tracks to it, more for pads and leads, little or none for bass and kick.
 - Let the sound move with setLine, where the style asks for it: a filter that opens slowly over a section or through a build-up, a phaser or an echo that swells, a pad that fades in, a fade at the end. Two to five lines of a few points each, over whole sections, are plenty; keep them on filters, effects and volumes, and start from the values below. A line may not silence a part for long, and effects should not grow louder than the parts.
+- When the levels, effects and lines are set, all in one or two calls, use measure_song once, and correct in one more edit_song call what the numbers show: a melody quieter than its backing, a bass that is lost or has no lows, a part that is silent or far louder than the rest, a limiter pressed hard. The whole should land around −18 to −12 LUFS. Measure again only after a large correction.
+- If it says the song is too heavy for this computer, make the heaviest tracks lighter with edit_instrument: fewer voices, or an effect bypassed that a shared one can replace.
 - If no sections are named and you can tell the parts from the stretches, name them with setSections. If no key is marked and you are sure of it, set it.
 - Give tracks clear names if theirs say nothing, such as “Track 3” or a person's name.
 End with a short summary for the user of what was done in all passes and why, and one or two things they could ask for next.`;

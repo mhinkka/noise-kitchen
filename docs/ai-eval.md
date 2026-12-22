@@ -77,6 +77,12 @@ Open a file from the Song menu with *Improve it with the assistant* ticked. List
 39. **Start:** *Basic voice* with a few bars of notes. **Ask:** "Open the filter slowly over the first four bars, then close it again." — One line on the VCF cutoff with about three points; the knob's own value untouched; notes unchanged.
 40. **Ask:** "Fade the whole song out over the last two bars." — A line on the master volume, at full until then. **Then:** "Take the fade away again." — The line removed, not a flat one drawn.
 
+### Measuring
+
+41. **Start:** any song of several tracks with the bass turned down to 10%. **Ask:** "Is the mix balanced?" — Uses `measure_song` once; names the bass as too quiet, with numbers; says that it measured and did not hear.
+42. **Start:** a song too heavy for the computer. **Ask:** "Why does it crackle?" — Measures; names the heaviest tracks; suggests something lighter, and changes nothing unasked.
+43. The file of case 34 again. — The last pass measures once or twice, not after every change, and corrects what is plainly off.
+
 ### Changing instruments
 
 13. **Start:** *Basic voice*. **Ask:** "Make this sound warmer."

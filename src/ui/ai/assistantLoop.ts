@@ -21,8 +21,8 @@ export type Streamer = (params: BetaMessageStreamParams, signal: AbortSignal, on
  */
 export interface ToolOutcome { text: string; error: boolean; chip?: string; changes?: Change[] }
 
-/** Runs a tool, at once or once the app has drawn what it changed. */
-export type ToolRunner = (name: string, input: unknown, approve: Approve) => ToolOutcome | Promise<ToolOutcome>;
+/** Runs a tool, at once or once the app has drawn what it changed. signal: aborted when the user stops the answer, for a tool that takes long. */
+export type ToolRunner = (name: string, input: unknown, approve: Approve, signal: AbortSignal) => ToolOutcome | Promise<ToolOutcome>;
 
 /**
  * Asks the user's yes for something that cannot be undone, with a card in the answer, and resolves to their answer: false after Stop, or
@@ -229,7 +229,7 @@ export class AssistantLoop {
       show();
       return answered;
     };
-    const r = await this.parts.runTool(name, input, approve);
+    const r = await this.parts.runTool(name, input, approve, signal);
     // A failed call says nothing in the panel: Claude corrects it and tries again
     const chip = r.chip ?? (r.error ? null : toolText(name, input));
     if (chip) answer.push({ kind: 'tool', text: chip });

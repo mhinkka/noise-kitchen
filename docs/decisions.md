@@ -1088,6 +1088,23 @@ The colour is worked out from the name without its number, so there is nothing t
 - **`KeepRule` looks at volume lines:** at the levels that keep every part, a line of a track or of the master may silence at most a quarter of a part's notes. Fades pass, and turning a part off by a line does not.
 
 *Consequences.*
-- A filter closed by a line can still make a part very quiet: the rule sees volumes only. Measuring (phase 3 of the plan) would show it.
+- A filter closed by a line can still make a part very quiet: the rule sees volumes only. Measuring (decision 71) shows it.
 - `setInstrument` takes the lines of the old instrument away, so the sounds come before the movement.
 - Lines are in no way marked as the assistant's: the user draws on them as on any other.
+
+## 71. The assistant measures what it cannot hear
+
+*Context.* The assistant mixed from volume numbers alone, which say nothing of how loud an instrument is, whether the limiter is pressed, or whether the computer can play the song.
+
+*Decision.*
+- **A tool of its own, `measure_song`,** which changes nothing. It renders a few bars, the whole and each track as its stem, and gives numbers: loudness in LUFS (`core/loudness.ts`, ITU-R BS.1770, as those are figures the model knows how to judge), peak, and the shares of lows, middle and highs. Audio itself cannot be sent.
+- **A few bars, not the song:** about eight seconds where most tracks play. A track that rests there is measured where it plays, and the answer says so. The render starts a bar earlier, so that what rings on counts.
+- **Below the limiter:** songs are rendered at a tenth of their volume and the levels worked back. Otherwise a mix far too loud would look like one at full scale.
+- **Limits of time:** claude.ai ends a tool after 150 seconds. After one minute no further track is begun, and a render is given up after 110 seconds. What was left out is named. *Stop* ends it too, by the `signal` that every tool is now given.
+- **Load:** the figure of the CPU meter with every voice sounding (decision 66). Only when that is high are the tracks timed one by one.
+- **In an improvement** only the last pass measures, once after its changes, and then corrects.
+
+*Consequences.*
+- Numbers are not hearing: harshness, clashes and taste do not show. The assistant is told to speak of measured, not heard.
+- A bar or two can mislead for a song that changes much; bars can be named to measure others.
+- The load is an estimate, and higher while the song plays or the computer does something else.

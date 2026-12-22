@@ -2,6 +2,7 @@
 // makes the one AssistantLoop the panel uses. App.tsx passes what it has; nothing here changes the app. See decision 11 of docs/ai-plan.md.
 import { useLayoutEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
+import { measureLoad, renderSong } from '../../audio/offline';
 import { offeredModels, usableModel } from '../../core/ai/models';
 import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
 import { describeUi, type UiState } from '../../core/ai/uiState';
@@ -20,6 +21,7 @@ import { claudePlan } from './claudePlan';
 import { PlanAsker } from './planAsker';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
+import { MEASURE_TOOL } from '../../core/ai/measureTool';
 import { suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
@@ -27,6 +29,7 @@ import { assistantPrompt, instrumentList, instrumentNamed, moduleTypeOf, readDoc
 import { SongImprover, type Improvement } from './improver';
 import { libraryWork } from './libraryControl';
 import { SongEditor } from './songEditor';
+import { SongMeasurer } from './songMeasurer';
 import { webSearchAccess } from './webSearchAccess';
 import { AssistantLoop, type Approve, type Streamer } from './assistantLoop';
 import { conversation } from './conversationStore';
@@ -161,11 +164,21 @@ class AppBridge {
     rendered: this.rendered,
   });
 
+  /** What measures the song, at the sample rate it plays with. */
+  readonly measurer = new SongMeasurer({
+    render: async (s, { from, to }, cancelled) => {
+      const sampleRate = this.view.engine.ctx.sampleRate, buf = await renderSong(s, { from, to, tail: 0 }, { sampleRate, cancelled });
+      return { channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), rate: sampleRate };
+    },
+    load: (p, steady) => measureLoad(p, this.view.engine.ctx.sampleRate, steady),
+    now: () => performance.now(),
+  });
+
   /**
    * Runs any of the assistant's tools; approve asks the user's yes for what cannot be undone. While a song is improved, only those that read
    * it and change it: nobody asked for anything else.
    */
-  runTool = (name: string, input: unknown, approve: Approve) =>
+  runTool = (name: string, input: unknown, approve: Approve, signal: AbortSignal) =>
     (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name) ? { text: `${name} cannot be used while a song from a MIDI file is improved.`, error: true }
       : AppControl.owns(name) ? this.control.run(name, input, approve)
       : isEditTool(name) ? this.editor.run(name, input)
@@ -173,7 +186,8 @@ class AppBridge {
           song: () => this.view.song, shownTrack: () => this.view.trackId,
           record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),
         }))
-          : runReadTool(this.reader, name, input));
+          : name === MEASURE_TOOL.name ? this.measurer.run(this.view.song, input, signal)
+            : runReadTool(this.reader, name, input));
 
   /** Shows in the app what a change names: its clip in the piano roll, or its module on the rack, or its track. A change undone since shows nothing. */
   show = (c: Change) => {
@@ -184,7 +198,7 @@ class AppBridge {
 }
 
 /** Every tool, in a fixed order so that the start of each request stays cached. */
-const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL];
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL];
 
 /** The model chosen in Settings, or the best one offered if the account does not list it. Without a key every model is offered. */
 function modelNow() {

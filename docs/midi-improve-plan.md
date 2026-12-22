@@ -1,7 +1,7 @@
 # Plan: the assistant improves a MIDI file as it is opened
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 23, 25, 49, 51, 52, 55 and 60.
-Status: **phases 1 and 2 are built** (decisions 69 and 70), phase 1 with all three choices of decision 2, as the user asked for them at once. The user has agreed to the decisions below. What was not done: counting the rounds a real plan gives, and any run with the real model.
+Status: **all three phases are built** (decisions 69 to 71), phase 1 with all three choices of decision 2, as the user asked for them at once. The user has agreed to the decisions below. What was not done: counting the rounds a real plan gives, and any run with the real model.
 
 ## What it should do
 
@@ -124,6 +124,7 @@ Import MIDI file
 | `core/ai/songDigest.ts` | The harmony of each bar for the pass for parts, and the song for a pass, made to fit: for each track its program, instrument, range, how many notes sound at once, notes and loudness by section or by 8 bars, and whether it plays drums. No lists of notes |
 | `core/ai/keepRule.ts` | The three choices, and `KeepRule`: in words, what should have stayed and did not, and the line in the description |
 | `core/ai/lineOps.ts` | The operation `setLine`, which draws a line on a knob, over `core/trackLines.ts` and `core/mixLines.ts` |
+| `core/loudness.ts`, `core/ai/measureTool.ts`, `ui/ai/songMeasurer.ts` | Loudness as the broadcast standard has it; the tool `measure_song`, its bars and its words; and the measuring itself |
 | `ui/ai/improver.ts` | Runs the passes one after another (Template method over the loop), stops at the first failure |
 | `ui/midiImport/keepOriginal.ts` | Saves the plain import in `savedSongs` under a free name (`freeName` in `ui/savedStore.ts`), and gives that name, or null if there was no room |
 | `ui/midiImport/improveChoice.tsx` | The box in the dialog, with the box for the original. It renders nothing without `useAssistantWay()` |
@@ -141,7 +142,7 @@ Each ends with `npm run check`, both builds, a look in the browser on a mouse an
 1. **The improvement.** *Built.* The errand, the digest, the rule for what stays, the box in the dialog with its text field, saving the original, the three choices and all passes. Still to do by hand: **count the rounds a plan really gives**
    (eval case 33). If there are fewer than about five, make the passes smaller.
 2. **Movement.** *Built.* The operation for lines (also useful in the panel), and the last pass uses it. For music like Jarre's this matters more than new notes.
-3. **Measuring.** A tool `measure_song`: the loudness and peak of each track and of the whole over the busiest bars, and how heavy the song is for this computer (`renderSong`, `stemsOf`, `core/soundLoad.ts`).
+3. **Measuring.** *Built.* A tool `measure_song`: the loudness and peak of each track and of the whole over the busiest bars, and how heavy the song is for this computer (`renderSong`, `stemsOf`, `core/soundLoad.ts`).
    The last pass uses it to correct levels and to lighten a song too heavy to play. A tool may take 150 seconds at most on a plan, so it renders a few bars, never the whole song.
 
 ## Later

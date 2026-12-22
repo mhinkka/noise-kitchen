@@ -126,9 +126,10 @@ const steadyCost = async (...of: Parameters<typeof costOf>) => Math.min(await co
 /**
  * Roughly how much of the computer's real-time audio budget the patch uses: 0.25 means a quarter. It
  * times a short offline render of the whole patch, so it measures the same audio code the live sound runs.
+ * steady: times it twice, for a surer figure.
  */
-export async function measureLoad(patch: Patch, sampleRate: number) {
-  return costOf(patch, sampleRate);
+export async function measureLoad(patch: Patch, sampleRate: number, steady = false) {
+  return (steady ? steadyCost : costOf)(patch, sampleRate);
 }
 
 /** The same with every voice sounding, and with all that can rest resting, as while no note plays. */
