@@ -2,7 +2,7 @@
 
 **Music from scratch**
 
-Noise Kitchen is a modular synthesizer in your browser. Connect oscillators, filters, envelopes, sequencers and effects with patch cables to build your own instruments. Then make songs with them: **tracks, a timeline, a piano roll, recording and a mixer** turn it into a small music studio. Play with your keyboard, MIDI or microphone, start from over 200 presets, and learn by experimenting: change one thing, listen, repeat. Nothing can break.
+A modular synthesizer and small music studio in your browser. Patch oscillators, filters, sequencers and effects into your own instruments, then make songs with tracks, a timeline, a piano roll, recording and a mixer. Play by keyboard, MIDI or microphone, and start from over 200 presets. Optional AI assistant. Nothing to install.
 
 > Plug things in. Listen. Change something. Repeat.
 
