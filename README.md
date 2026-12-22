@@ -602,6 +602,7 @@ src/
     NoteModule.ts     Base class of the modules that play notes: KEYS, MIDI-CV and TRACK IN
     offline.ts        Renders a patch faster than real time: audio export and the CPU meter
     renderClock.ts    Keeps such a render in step with the modules, also in Firefox
+    limiter.ts        The master limiter, and running it over a finished render
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text, audio class and panel; index.ts is the module
                     registry, which also takes modules added while the app runs (registerModule)

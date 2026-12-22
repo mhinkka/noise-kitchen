@@ -1347,3 +1347,18 @@ Samples are added first, which is what may fail for want of room; none is delete
 
 *Consequences.*
 - Tools' descriptions changed, so docs/ai-eval.md has a new case (54).
+
+## 86. An export is limited after it is mixed, and knobs are in place when the sound starts
+
+*Context.* The first note of every export was wrong for about 100 ms. The browser's compressor, which is the master limiter, opens slowly in a new audio context: a steady note began at 79% of its level. That hid a second fault: knobs glided to their values from those their nodes are made with, so without the first fault the same note began at 107%, and in an instrument's export, which starts sooner, at 187%.
+
+*Decision.*
+- **The limiter runs over the finished mix.** An export renders past it (`Engine.bypassLimiter`), and `limited` (`audio/limiter.ts`) plays the mix through a limiter that has had half a second of silence, which is cut off again.
+- **Nothing glides at time 0.** `glide` (`audio/glide.ts`), which knobs, track strips and the master volume all use, sets the value at once while the audio clock has not started.
+
+*Why not start later.* CLOCK and sequencers with their own tempo start with the context, so a lead-in there would move them against the song. The second pass has no modules, no pauses and no worklets, so it also works in Firefox, which cannot pause a render. Offline sound is not clipped between the two.
+
+*Consequences.*
+- An export holds the mix and the limited sound in memory at once.
+- Change the limiter only in `masterLimiter`, so that exports sound as the app does. The mix must start at a whole block of 128 frames, and `LIMITER_DELAY` is still cut off songs.
+- Use `glide` for a new parameter that follows a control, and never `setTargetAtTime` by itself.
