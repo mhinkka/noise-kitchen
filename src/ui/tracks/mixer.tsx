@@ -1,5 +1,5 @@
-// The mixer: every track as a strip side by side, with its name, its buttons, what it sends to effect tracks, its pan, a fader for its
-// volume with its meter and levels in dB, and the master volume at the end. It shows in the tracks pane in place of the timeline (the Mixer button).
+// The mixer: the master volume and then every track as a strip side by side, with its name, its buttons, what it sends to effect tracks, its pan,
+// and a fader for its volume with its meter and levels in dB. It shows in the tracks pane in place of the timeline (the Mixer button).
 // The controls are those of the heads of the rows (trackMix.tsx), so both change the song the same way, lines along the song included.
 import { useCallback, useRef } from 'react';
 import type { Engine } from '../../audio/Engine';
@@ -7,7 +7,7 @@ import { instrumentName } from '../../core/instrumentInfo';
 import { isEffectTrack } from '../../core/sends';
 import { MAX_TRACK_VOL, trackName, type Song, type Track } from '../../core/song';
 import { Fader, volumeText } from '../fader';
-import { MasterVolume } from '../masterVolume';
+import { MasterFader } from '../masterVolume';
 import type { SongEdits } from './songEdits';
 import { EffectChip, type TrackActions } from './trackHeader';
 import { MixToggles, TrackPan, TrackSends, TrackVolume, type MixLineActions } from './trackMix';
@@ -23,14 +23,14 @@ export function Mixer({ engine, song, shownId, effects, lines, edits, actions, l
   return (
     <div className="mix" role="region" aria-label="Mixer">
       <div className="mix-row">
+        <section className="mix-strip mix-master" aria-label="Master">
+          <span className="mix-name">Master</span>
+          <MasterFader engine={engine} song={song} edits={edits} lines={lines} live={live} />
+        </section>
         {song.tracks.map(t => (
           <Strip key={t.id} track={t} engine={engine} shown={t.id === shownId} effects={effects} lines={lines} edits={edits}
             onName={() => actions.onInstrument(t.id)} loudness={live ? loudness : null} />
         ))}
-        <section className="mix-strip mix-master" aria-label="Master">
-          <span className="mix-name">Master</span>
-          <MasterVolume engine={engine} song={song} edits={edits} lines={lines} upright live={live} />
-        </section>
       </div>
     </div>
   );

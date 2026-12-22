@@ -1,6 +1,7 @@
 // The sections of a song, such as Verse and Chorus: named parts that lie end to end from its first beat, so each is only a name and a length.
-// Naming them and moving their edges changes no music. Their edges are on bar lines. See decision 64.
-import { deleteBeats, insertBeats } from './rearrange';
+// Naming them and moving their edges changes no music; moving, copying and deleting them takes along all that is in them, on all tracks.
+// Their edges are on bar lines. See decisions 64 and 65.
+import { deleteBeats, insertBeats, rearranged } from './rearrange';
 import { lastBarEnd, sectionsEnd, type Song, type SongSection } from './song';
 import { snapDown } from './timeline';
 
@@ -87,6 +88,43 @@ export function moveSectionEnd(s: Song, index: number, beat: number): Song {
   const end = Math.max(low, Math.min(high, Math.round(beat / bar) * bar));
   if (Math.abs(end - it.end) < 1e-6) return s;
   return withSections(s, s.sections!.map((x, i) => (i === index ? { ...x, length: end - it.start } : i === index + 1 ? { ...x, length: next.end - end } : x)));
+}
+
+/** The song with its sections, and all that is in them, in another order; one can come twice. What comes after the last stays last. */
+function reordered(s: Song, order: readonly PlacedSection[]): Song {
+  return withSections(rearranged(s, [...order.map(x => ({ from: x.start, to: x.end })), { from: sectionsEnd(s), to: Infinity }]), order.map(({ name, length }) => ({ name, length })));
+}
+
+/** Where a section dropped on a beat goes: before the section with this index, or after the last one, whichever edge is nearer. */
+export function dropPlace(s: Song, beat: number): number {
+  const all = placedSections(s), i = all.findIndex(x => beat < (x.start + x.end) / 2);
+  return i < 0 ? all.length : i;
+}
+
+/** Where a section comes to stand when it is moved before the one with the index `to`. */
+export const placeAfterMove = (index: number, to: number) => (to > index ? to - 1 : to);
+
+/** The song with a section, and all that is in it, moved before the one with the index `to`, or after the last. */
+export function moveSection(s: Song, index: number, to: number): Song {
+  const all = placedSections(s), it = all[index];
+  if (!it || to < 0 || to > all.length || placeAfterMove(index, to) === index) return s;
+  const order = all.filter(x => x !== it);
+  order.splice(placeAfterMove(index, to), 0, it);
+  return reordered(s, order);
+}
+
+/** The song with a copy of a section, and of all that is in it, before the one with the index `to`, or after the last. The copy gets the next number. */
+export function copySection(s: Song, index: number, to: number): Song {
+  const order = placedSections(s), it = order[index];
+  if (!it || to < 0 || to > order.length) return s;
+  order.splice(to, 0, { ...it, name: freeName(s, it.name) });
+  return reordered(s, order);
+}
+
+/** The song without a section and its bars, for all tracks. What comes after moves up. */
+export function deleteSection(s: Song, index: number): Song {
+  const it = placedSections(s)[index];
+  return it ? deleteTime(s, it.start, it.end) : s;
 }
 
 /** The song with empty beats put in at a beat, for all tracks. The section they come into grows, or the one before where another starts. */

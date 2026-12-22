@@ -661,11 +661,15 @@ stays there until the clip ends, as a painted lane does.
 
 *Context.* With effect tracks and sends, the heads of the rows grew crowded, and balancing a song meant scrolling through them.
 
-*Decision.* **Mixer** in the Tracks toolbar (`settings.mixer`) shows `ui/tracks/mixer.tsx` in place of the timeline, in the same pane. It is not
+*Decision.* **Mixer** in the toolbar (`settings.mixer`) shows `ui/tracks/mixer.tsx` in place of the timeline, in the same pane. It is not
 a fourth view: the code that shows the split view when an instrument is asked for, and the divider, keep working, and the mixer can sit above the
 instrument. The strips use the same controls as the heads (`ui/tracks/trackMix.tsx`): the buttons, volume, pan with their lines, and sends. The
-fader is `MixSlider` with `upright`, a range input written vertically, and the master strip is `MasterVolume` with `upright`. The timeline stays
+fader is `MixSlider` with `upright`, a range input written vertically, and the master strip, the first one, is `MasterFader`. The timeline stays
 mounted while hidden, so its scroll and zoom are where they were.
+
+The button is in the header, for all views, and is the meter of the whole output too (`ui/mixerButton.tsx`). There is no master slider beside it, as
+the mixer has one. Where only the instrument is on show, it changes to the split view. The bare meter was too dark to be found while nothing played,
+so it has a name and a frame.
 
 ## 46. The built page has a Content Security Policy
 
@@ -998,3 +1002,31 @@ The colour is worked out from the name without its number, so there is nothing t
 - Edges are on bar lines whatever Snap says. After a change of the length of a bar they may be off them, until they are dragged.
 - `insertTime` and `deleteTime` (`core/sections.ts`) wrap `insertBeats` and `deleteBeats`, so that sections go along. Bars put in where two sections meet belong to the first of the two.
 - The row stays out of sight until the song has sections or the user asks for it, as that of the chords.
+
+## 65. A section dragged shows the new song, and lands by the old one
+
+*Context.* Dragging a section moves many bars of all tracks. The user should see what the song becomes before letting go, but as the sections change places under the pointer, a landing place worked out from what is shown could flicker between two answers.
+
+*Decision.* The draft (decision 15) shows the whole song in its new order. Where the section lands is worked out from the song as it was: before or after the section under the pointer there, whichever edge is nearer (`dropPlace`). The new song is made only when that place changes, or Ctrl does.
+
+*Consequences.*
+- There is no line for the landing place. The section dragged has a white frame, and stands where it will land.
+- `moveSection` and `copySection` (`core/sections.ts`) are only an order of sections, handed to `rearranged` as stretches. What comes after the last section stays last.
+- A copy gets the next free number, *Chorus 2*. Its clips are its own: changing one chorus does not change the other.
+- A song that would be too long, or have too many sections, chords or points, is not made. The app says why (`rearrangeSong`).
+- Del on a section takes only its name away. Deleting its music is in the menu alone, as one key would surprise.
+- After Ctrl+D or Alt with an arrow the keyboard stays with the section, or its copy. Sections have no ids, so the row looks for it by its new place.
+
+## 66. The Sound figure is worked out from the voices that are awake
+
+*Context.* The CPU meter timed the rack once, when its modules changed, with every voice sounding. So it stayed high while nothing played, which looked stuck. Browsers do not tell how busy the audio thread is (`renderCapacity` is not in Chrome 156, and `playbackStats` tells of dropouts and delays, not of load).
+
+*Decision.* The song is timed twice, with every voice sounding and with all that can rest resting (`measureLoadRange`). The figure lies between the two by the share of voices awake (`Engine.awake`, `core/soundLoad.ts`), averaged over a second. The most it can be is in the list that opens with a click.
+
+*Consequences.*
+- It falls when the notes have died away, but not to 0%: effects, LFOs and instruments without voices that rest go on. Paused, it is 0%.
+- All voices count alike, though one of a heavy instrument takes more. It is a guide, not a reading.
+- Only what comes after a second of warm-up is timed (`WARM_UP` in `audio/offline.ts`). The code of the modules is slow until the browser has made it fast, and counting that in showed 42% for a silent song that takes about 17%.
+- Each timing of the song is made twice and the lower one kept, as other work can only make it longer.
+- A page hidden when it should measure does so once it is seen (`whenVisible`). It used to leave that out for good.
+- The figures of the tracks and the modules are still for all voices sounding, as they compare how heavy things are.

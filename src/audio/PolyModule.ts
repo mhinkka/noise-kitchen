@@ -114,6 +114,9 @@ export class PolyModule extends AudioModule {
     v.rest(on);
   }
 
+  /** Whether a voice rests now. */
+  isResting(voice: number) { return this.resting[voice]; }
+
   /** Busy while any voice is, such as a SAMPLER recording a take. */
   busy() { return this.voices.some(v => v.busy()); }
 

@@ -1,9 +1,12 @@
 // The sections of a song: they lie end to end, on bar lines, and naming them changes no music.
 import { describe, expect, it } from 'vitest';
-import { deleteTime, freeName, insertTime, moveSectionEnd, placedSections, removeSection, SECTION_NAMES, sectionAt, sectionColor, startSection } from '../../src/core/sections';
+import { overLimit } from '../../src/core/rearrange';
+import { copySection, deleteSection, deleteTime, dropPlace, freeName, insertTime, moveSection, moveSectionEnd, placedSections, removeSection, SECTION_NAMES, sectionAt, sectionColor, startSection } from '../../src/core/sections';
 import { MAX_SECTIONS, makeClip, putClip, sanitizeSong, songFromPatch, type Song } from '../../src/core/song';
 import { compactSong, expandSong } from '../../src/core/songShare';
+import { trackNotes } from '../../src/core/songPlayback';
 import { timelineBeats } from '../../src/core/timeline';
+import { EXAMPLE_SONGS } from '../../src/songs';
 
 /** A song of so many bars, with sections given as "Intro 4, Verse 8", in bars. */
 function song(bars: number, sections = ''): Song {
@@ -66,6 +69,58 @@ describe('changing sections', () => {
     expect(text(deleteTime(s, 8, 56))).toBe('Intro 2, Chorus 2');
     expect(text(deleteTime(s, 16, 48))).toBe('Intro 4, Chorus 4');
     expect(deleteTime(s, 0, 64)).not.toHaveProperty('sections');
+  });
+});
+
+/** A song with a note at the start of each bar, whose pitch is the number of the bar in the song as it was, from 1. */
+function numbered(sections: string, bars: number): Song {
+  const s = song(bars, sections), [t] = s.tracks;
+  return { ...s, tracks: [{ ...t, clips: [{ ...t.clips[0], notes: Array.from({ length: bars }, (_, i) => ({ pitch: i + 1, start: i * 4, length: 1, vel: 0.8 })) }] }] };
+}
+/** The bars of the old song that a song plays, in order. */
+const bars = (s: Song) => trackNotes(s, s.tracks[0]).sort((a, b) => a.start - b.start).map(n => n.pitch).join(' ');
+
+describe('moving, copying and deleting sections', () => {
+  const s = numbered('A 2, B 1, C 3', 8);
+  it('takes along what is in them, and leaves the rest of the song last', () => {
+    const now = moveSection(s, 2, 1);
+    expect([text(now), bars(now)]).toEqual(['A 2, C 3, B 1', '1 2 4 5 6 3 7 8']);
+    const first = moveSection(s, 0, 3);
+    expect([text(first), bars(first)]).toEqual(['B 1, C 3, A 2', '3 4 5 6 1 2 7 8']);
+  });
+  it('moving to where it is changes nothing', () => {
+    for (const to of [1, 2, -1, 4]) expect(moveSection(s, 1, to)).toBe(s);
+    expect(moveSection(s, 7, 0)).toBe(s);
+  });
+  it('copies get the next number, and clips of their own', () => {
+    const now = copySection(s, 0, 2);
+    expect([text(now), bars(now)]).toEqual(['A 2, B 1, A 2 2, C 3', '1 2 3 1 2 4 5 6 7 8']);
+    const ids = now.tracks[0].clips.map(c => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('deletes one with its bars', () => {
+    const now = deleteSection(s, 0);
+    expect([text(now), bars(now)]).toEqual(['B 1, C 3', '3 4 5 6 7 8']);
+    expect(deleteSection(s, 3)).toBe(s);
+  });
+  it('lands at the nearest edge', () => {
+    expect([0, 3.9, 4, 9.9, 10, 17, 18, 99].map(beat => dropPlace(s, beat))).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+  it('says when there would be too many', () => {
+    const full: Song = { ...song(4), sections: Array.from({ length: MAX_SECTIONS }, (_, i) => ({ name: `S${i}`, length: 4 })) };
+    expect(overLimit(full)).toBeUndefined();
+    expect(overLimit(copySection(full, 0, 0))).toMatch(/too many sections/);
+  });
+  it.each(EXAMPLE_SONGS.map(x => [x.name, x.make()] as const))('%s plays a copied part as the part itself, and keeps through storage', (_, plain) => {
+    const b = plain.beatsPerBar, from = 4 * b, to = 9 * b, end = 14 * b, by = end - from;
+    const now = copySection({ ...plain, sections: [{ name: 'Intro', length: from }, { name: 'Verse', length: to - from }, { name: 'Chorus', length: end - to }] }, 1, 3);
+    expect(overLimit(now)).toBeUndefined();
+    expect(sanitizeSong(JSON.parse(JSON.stringify(now)))).toEqual(now);
+    const starts = (x: Song, i: number, a: number, z: number, less = 0) => trackNotes(x, x.tracks[i]).filter(n => n.start > a + 1e-6 && n.start < z - 1e-6).map(n => `${n.pitch}@${(n.start - less).toFixed(3)}`).sort();
+    plain.tracks.forEach((_t, i) => {
+      expect(starts(now, i, end, end + to - from, by)).toEqual(starts(plain, i, from, to));
+      expect(starts(now, i, 0, end)).toEqual(starts(plain, i, 0, end));
+    });
   });
 });
 

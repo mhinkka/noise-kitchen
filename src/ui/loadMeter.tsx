@@ -1,14 +1,14 @@
 // The load meter in the top bar: roughly how much of the computer's real-time audio budget the rack
 // uses, so you can tell when it is close to crackling. Clicking it lists each module's share.
 import { useEffect, useRef, useState } from 'react';
-import { measureLoad, measureModules } from '../audio/offline';
-import { songEnginePatch, type Song } from '../core/song';
+import type { Engine } from '../audio/Engine';
+import { measureModules } from '../audio/offline';
+import type { Song } from '../core/song';
 import type { Patch } from '../core/types';
 import { defOf } from '../core/subpatch';
 import { RACK, uiLoad, uiLoadByOwner, useLatest } from './hooks';
+import { useSoundLoad } from './useSoundLoad';
 
-/** How long the rack must stay unchanged before it is measured again, in ms. */
-const SETTLE_MS = 1500;
 /** Loads from these shares up are shown as getting high, and as too high. */
 const WARN = 0.5, HIGH = 0.8;
 
@@ -24,12 +24,13 @@ export const loadLevel = (x: number) => (x >= HIGH ? 'high' : x >= WARN ? 'warn'
 const songShape = (s: Song) => s.tracks.filter(t => !t.off).map(t => `${t.id}=${patchShape(t.instrument)}`).join(';');
 
 /**
- * The load meter for a whole song. It measures by rendering half a second of it offline and timing
- * that, whenever modules or cables change and the page is visible. Its list of modules by load is for
+ * The load meter for a whole song. What the sound takes is timed offline whenever modules or cables change,
+ * and then follows the voices that sound (useSoundLoad.ts). Its list of modules by load is for
  * `patch`, the instrument on show; onReveal scrolls one of them into view.
  */
-export function LoadMeter({ song, patch, sampleRate, onReveal }: { song: Song; patch: Patch; sampleRate: number; onReveal(id: string): void }) {
-  const [load, setLoad] = useState<number | null>(null);
+export function LoadMeter({ engine, song, patch, onReveal }: { engine: Engine; song: Song; patch: Patch; onReveal(id: string): void }) {
+  const { sampleRate } = engine.ctx;
+  const sound = useSoundLoad(engine, song, songShape(song)), load = sound && sound.now;
   const [open, setOpen] = useState(false);
   /** Share of the page's time spent redrawing live displays, read once a second (see uiLoad). */
   const [ui, setUi] = useState(0);
@@ -44,19 +45,7 @@ export function LoadMeter({ song, patch, sampleRate, onReveal }: { song: Song; p
   }, [open]);
   const [perModule, setPerModule] = useState<{ id: string; load: number }[] | null>(null);
   const patchRef = useLatest(patch);
-  const songRef = useLatest(song);
   const box = useRef<HTMLDivElement>(null);
-  const shape = songShape(song);
-
-  // Measure again a moment after the rack changes shape
-  useEffect(() => {
-    let live = true;
-    const t = window.setTimeout(async () => {
-      if (document.visibilityState !== 'visible') return;
-      try { const x = await measureLoad(songEnginePatch(songRef.current), sampleRate); if (live) setLoad(x); } catch { /* the browser cannot render offline */ }
-    }, SETTLE_MS);
-    return () => { live = false; clearTimeout(t); };
-  }, [shape, sampleRate, songRef]);
 
   // The per-module list is measured when opened, and closed by a press outside or Escape
   useEffect(() => {
@@ -91,7 +80,7 @@ export function LoadMeter({ song, patch, sampleRate, onReveal }: { song: Song; p
   return (
     <div className="loadm" ref={box}>
       <button className="loadm-btn" aria-expanded={open} onClick={() => { setPerModule(null); setOpen(o => !o); }}
-        data-tip="Sound: how much of this computer's real-time audio budget the sound of all tracks uses, measured each time you add, remove or patch modules; near 100% the sound starts to crackle. UI: how much of the page's time goes to redrawing scopes, meters and lights, updated every second; lower it with Live displays in Settings. Click for each module's share."
+        data-tip="Sound: how much of this computer's real-time audio budget the sound of all tracks uses now. It goes up with the notes that sound, and near 100% the sound starts to crackle. UI: how much of the page's time goes to redrawing scopes, meters and lights, updated every second; lower it with Live displays in Settings. Click for each module's share."
         data-tip-title="CPU: sound and display load">
         <span className="loadm-cpu">CPU</span>
         {/* One bar for both: the sound's share in its own colour, then the display redraws' share after it */}
@@ -128,8 +117,9 @@ export function LoadMeter({ song, patch, sampleRate, onReveal }: { song: Song; p
               </li>
             )}
           </ol>
-          <p className="loadm-note">Sound is measured by rendering each module on its own; UI is the time each module's live display takes to redraw, over the last second. UI runs beside the sound, not in it, but when it is high sequencer timing can slip: set Live displays slower in Settings.</p>
-          <p className="loadm-note">Rough figures, as when every voice sounds: voices of polyphonic modules rest while they are silent. A module also costs more with more voices, and the browser shares the work with other tabs. Bypassed modules cost nothing and are left out.</p>
+          {sound && <p className="loadm-note">All tracks together: {pct(sound.now)} now, and up to {pct(sound.most)} with every voice sounding.</p>}
+          <p className="loadm-note">In the list, sound is measured by rendering each module on its own; UI is the time each module's live display takes to redraw, over the last second. UI runs beside the sound, not in it, but when it is high sequencer timing can slip: set Live displays slower in Settings.</p>
+          <p className="loadm-note">The list shows rough figures, as when every voice sounds: voices of polyphonic modules rest while they are silent. A module also costs more with more voices, and the browser shares the work with other tabs. Bypassed modules cost nothing and are left out.</p>
         </div>
       )}
     </div>

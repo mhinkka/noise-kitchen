@@ -1,7 +1,7 @@
 # Plan: the sections of a song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 14, 15, 31, 34, 36, 42, 51, 58 and 59.
-Status: **phases 1 and 2 are built** (decisions 63 and 64). The user has agreed to all five decisions below.
+Status: **phases 1 to 3 are built** (decisions 63 to 65). The user has agreed to all five decisions below.
 
 ## What it should do
 
@@ -122,7 +122,7 @@ Changes:
 
 - **Sections**, a button beside *Chords*, shows the row. It shows by itself in a song that has sections.
 - **An empty row** says *Click a bar to start a section there*. A click opens a box with *Intro, Verse, Pre-chorus, Chorus, Bridge, Break, Solo, Outro* and a field for another name. Names that repeat are numbered.
-- **Drag a section** to move it. A line shows where it will land, and the tracks show the new order before the drop. Ctrl while dragging copies it.
+- **Drag a section** to move it. The section dragged has a white frame, and the tracks show the new order before the drop. Ctrl while dragging copies it.
 - **Drag an edge** to make a section longer or shorter. Only the names move, not the music. The tooltip says so.
 - **Right-click, or hold a finger:** *Rename*, *Play from here*, *Loop this section*, *Duplicate*, *Move earlier*, *Move later*, *Insert empty bars before…*, then *Remove the name only* and *Delete the section and its bars*.
 - **Without sections**, the ruler's menu gets *Insert empty bars here…*, and *Delete the bars of the loop* when there is one.
@@ -134,7 +134,7 @@ Each ends with `npm run check`, a look in the browser on a mouse and a phone siz
 
 1. **Rearranging.** *Built.* `core/rearrange.ts` with its tests, and the two entries of the ruler's menu for inserting and deleting bars. The hardest phase, and **useful by itself**.
 2. **The section row.** *Built.* `core/sections.ts`, `Song.sections`, the row, names, edges, colours, playing and looping a section, and files and links.
-3. **Moving and copying.** Dragging, the rest of the menu, the keys.
+3. **Moving and copying.** *Built.* Dragging, the rest of the menu, the keys.
 4. **Around it.** MIDI markers in and out, the assistant's operations, sections for the example songs. A list of where their parts begin exists only for some, so listen to or read the others first.
 
 ## Later

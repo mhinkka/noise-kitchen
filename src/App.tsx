@@ -87,7 +87,7 @@ import { usePlayedDevice } from './ui/midi';
 import { KnobBar } from './ui/controller/knobBar';
 import { useMidiClock } from './ui/useMidiClock';
 import { chooseKnob } from './core/controllerKnobs';
-import { MasterVolume } from './ui/masterVolume';
+import { MixerButton } from './ui/mixerButton';
 import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
 import { useKnobTurns } from './ui/useKnobTurns';
@@ -1147,10 +1147,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           </span>
           <ViewSwitch view={settings.view} />
           <TransportBar engine={engine} song={song} edits={history} recording={recording} />
-          <MasterVolume engine={engine} song={song} edits={history} lines={lines.open} />
+          <MixerButton engine={engine} />
           <BackToLine engine={engine} />
           <span className="tspacer" />
-          {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
+          {settings.showCpu && <LoadMeter engine={engine} song={song} patch={root} onReveal={revealOne} />}
           <button className="icon cog" aria-label="Settings" title="Settings: live displays, CPU meter, tooltips, cables, Welcome and About" onClick={() => setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
           </button>

@@ -223,8 +223,6 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
         <span className="tspacer" />
         <button className={'tl-metro' + (metronome ? ' on' : '')} aria-pressed={metronome} onClick={() => setSettings({ metronome: !metronome })}
           title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
-        <button className={'tl-metro' + (mixer ? ' on' : '')} aria-pressed={mixer} onClick={() => setSettings({ mixer: !mixer })}
-          title={mixer ? 'Mixer: every track as a strip with its fader, pan, sends and meter. Click to go back to the timeline.' : 'Mixer: show every track as a strip with its fader, pan, sends and meter, in place of the timeline'}><i className="swled" />Mixer</button>
         {!mixer && <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
           title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to keep the playhead in view while the song plays.'}><i className="swled" />Auto-scroll</button>}
         <label className="tl-snap" title="The length of a bar of the song. The notes stay where they are; the bar lines move.">Bar
@@ -264,7 +262,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
         } as React.CSSProperties}>
           <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
-            sections={withSections && <SectionRow song={song} engine={engine} edits={edits} view={view} draft={draft} zoom={zoom} />}
+            sections={withSections && <SectionRow song={song} engine={engine} edits={edits} view={view} draft={draft} zoom={zoom} flash={flash} />}
             chords={withChords && <ChordRow song={song} engine={engine} shownId={shownId} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} write={chordWriter(shownId)} />}
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">

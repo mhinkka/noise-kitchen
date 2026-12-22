@@ -32,15 +32,21 @@ export function deleteLoopBars(s: Song, edits: SongEdits) {
   if (looped) edits.change(x => deleteTime(x, looped.from, looped.to), `Deleted ${barsText(s, looped.from, looped.to)}`);
 }
 
+/** Changes the song by moving bars about, as one undo step. If the song cannot be kept that way, it stays as it is and flash says why. */
+export function rearrangeSong(song: Song, edits: SongEdits, flash: (text: string) => void, change: (s: Song) => Song, label: string) {
+  const problem = overLimit(change(song));
+  if (problem) flash(problem);
+  else edits.change(change, label);
+}
+
 /** Asks how many empty bars to put in before the bar a beat is in. flash: says why it cannot be done. */
 export function InsertBarsMenu({ x, y, beat, song, edits, flash, onClose }: {
   x: number; y: number; beat: number; song: Song; edits: SongEdits; flash(text: string): void; onClose(): void;
 }) {
   const at = snapDown(beat, song.beatsPerBar), number = barNumber(song, at);
   const insert = (n: number) => {
-    const bars = Math.round(n), change = (s: Song) => insertTime(s, at, bars * s.beatsPerBar), problem = overLimit(change(song));
-    if (problem) flash(problem);
-    else edits.change(change, `Inserted ${bars === 1 ? 'an empty bar' : `${bars} empty bars`} before bar ${number}`);
+    const bars = Math.round(n);
+    rearrangeSong(song, edits, flash, s => insertTime(s, at, bars * s.beatsPerBar), `Inserted ${bars === 1 ? 'an empty bar' : `${bars} empty bars`} before bar ${number}`);
   };
   return <NumberMenu x={x} y={y} title={`Before bar ${number}`} unit="empty bars" act="Insert them on all tracks" value={4} min={1} max={MOST_BARS} onNumber={insert} onClose={onClose} />;
 }

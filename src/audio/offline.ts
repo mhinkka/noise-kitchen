@@ -4,6 +4,7 @@ import { enginePatch } from '../core/bypass';
 import type { Song } from '../core/song';
 import { cutSong } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
+import type { LoadRange } from '../core/soundLoad';
 import type { Patch } from '../core/types';
 import { Engine } from './Engine';
 import { renderWithClock } from './renderClock';
@@ -94,23 +95,45 @@ function inTurn<T>(measure: () => Promise<T>): Promise<T> {
   return mine;
 }
 
-/** How long a patch takes to compute with every voice sounding, as a share of real time, for a render of `seconds` without the module clock. */
-const costOf = (patch: Patch, seconds: number, sampleRate: number) => inTurn(async () => {
-  const { ctx } = await offlineEngine(e => { e.neverRest(); rack(patch)(e); }, seconds, sampleRate);
-  const t0 = performance.now();
-  await ctx.startRendering();
-  return (performance.now() - t0) / 1000 / seconds;
+/**
+ * What is timed, in seconds of audio, and what is computed before it without being timed: the code of the modules is slow at first, until the
+ * browser has made it fast, which the live sound left behind long ago. Counted in, that alone made a silent song look heavy.
+ */
+const PROBE = 0.5, WARM_UP = 1;
+
+/**
+ * How long a patch takes to compute once it is under way, as a share of real time, without the module clock: with every voice sounding, or,
+ * as no note is played, with all that can rest resting.
+ */
+const costOf = (patch: Patch, sampleRate: number, resting = false) => inTurn(async () => {
+  const pauses = 'suspend' in OfflineAudioContext.prototype;
+  /** Renders some seconds, and returns how many ms went after the warm-up, or in all where the browser cannot pause a render (Firefox). */
+  const time = async (seconds: number) => {
+    const { ctx } = await offlineEngine(e => { if (!resting) e.neverRest(); rack(patch)(e); }, seconds, sampleRate);
+    let from = performance.now();
+    if (pauses && seconds > WARM_UP) void ctx.suspend(WARM_UP).then(() => { from = performance.now(); void ctx.resume(); });
+    await ctx.startRendering();
+    return performance.now() - from;
+  };
+  const whole = await time(WARM_UP + PROBE);
+  const spent = pauses ? whole : Math.max(0, whole - await time(WARM_UP));
+  return spent / 1000 / PROBE;
 });
 
-/** Length of audio rendered for one load reading, in seconds: long enough to time, short enough not to be felt. */
-const PROBE = 0.5;
+/** The lower of two timings. Whatever else the computer does can only make one longer, so that one is nearer the truth. */
+const steadyCost = async (...of: Parameters<typeof costOf>) => Math.min(await costOf(...of), await costOf(...of));
 
 /**
  * Roughly how much of the computer's real-time audio budget the patch uses: 0.25 means a quarter. It
  * times a short offline render of the whole patch, so it measures the same audio code the live sound runs.
  */
 export async function measureLoad(patch: Patch, sampleRate: number) {
-  return costOf(patch, PROBE, sampleRate);
+  return costOf(patch, sampleRate);
+}
+
+/** The same with every voice sounding, and with all that can rest resting, as while no note plays. */
+export async function measureLoadRange(patch: Patch, sampleRate: number): Promise<LoadRange> {
+  return { most: await steadyCost(patch, sampleRate), least: await steadyCost(patch, sampleRate, true) };
 }
 
 /**
@@ -118,12 +141,12 @@ export async function measureLoad(patch: Patch, sampleRate: number) {
  * the cost of an empty rack. Modules that only work on what is patched into them show their idle cost.
  */
 export async function measureModules(patch: Patch, sampleRate: number, cancelled?: () => boolean) {
-  const empty = await costOf({ modules: [], cables: [] }, PROBE, sampleRate);
+  const empty = await costOf({ modules: [], cables: [] }, sampleRate);
   const out: { id: string; load: number }[] = [];
   for (const m of patch.modules) {
     if (cancelled?.()) break;
     if (m.bypass) continue;
-    out.push({ id: m.id, load: Math.max(0, (await costOf({ modules: [m], cables: [] }, PROBE, sampleRate)) - empty) });
+    out.push({ id: m.id, load: Math.max(0, (await costOf({ modules: [m], cables: [] }, sampleRate)) - empty) });
   }
   return out.sort((a, b) => b.load - a.load);
 }

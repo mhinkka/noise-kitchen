@@ -410,6 +410,9 @@ export class Engine implements AudioHost {
   /** An envelope has been given a note (see AudioHost.stirred). */
   stirred(moduleId: string) { this.voiceRest.stirred(moduleId); }
 
+  /** The share of the voices that can rest which are computed now (see VoiceRest). */
+  awake() { return this.voiceRest.awake(); }
+
   /** Computes every voice from the next sync on, heard or not: for measuring how heavy a patch can get. */
   neverRest() { this.voiceRest.enabled = false; }
 

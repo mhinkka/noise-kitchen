@@ -9,7 +9,7 @@ import { MAX_LANE_POINTS, type LanePoint } from './lanes';
 import { uid } from './patch';
 import { linesOfTrack } from './trackLines';
 import { masterLine } from './mixLines';
-import { MASTER_PARAM, MAX_BEAT, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, songEnd, type Clip, type MixLines, type Note, type Song, type SongLoop, type TempoChange, type Track } from './song';
+import { MASTER_PARAM, MAX_BEAT, MAX_SECTIONS, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, sectionsEnd, songEnd, type Clip, type MixLines, type Note, type Song, type SongLoop, type TempoChange, type Track } from './song';
 import { harmonyOf, playsDrums } from './songPlayback';
 import { beatsBack, secondsBetween, tempoAt } from './songTime';
 import { resizeClip } from './timeline';
@@ -208,7 +208,8 @@ export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
 
 /** Why a song made by rearranging cannot be kept, in words for the user; undefined if it can. */
 export function overLimit(s: Song): string | undefined {
-  if (songEnd(s) > MAX_BEAT) return 'The song would be too long.';
+  if (Math.max(songEnd(s), sectionsEnd(s)) > MAX_BEAT) return 'The song would be too long.';
+  if ((s.sections?.length ?? 0) > MAX_SECTIONS) return 'The song would have too many sections.';
   if ((s.chords?.length ?? 0) > MAX_CHORDS) return 'The song would have too many chords.';
   if ((s.tempos?.length ?? 0) > MAX_TEMPOS) return 'The song would have too many tempo changes.';
   const master = masterLine(s), lines = [...(master ? [master] : []), ...s.tracks.flatMap(linesOfTrack)];

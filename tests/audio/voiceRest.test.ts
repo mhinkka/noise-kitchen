@@ -39,6 +39,25 @@ describe('VoiceRest', () => {
     expect(resting()).toBe(4);
   });
 
+  it('says which share of the voices is awake, as the CPU meter shows', () => {
+    const { engine, at, keys } = playing();
+    expect(engine.awake()).toBe(0);
+    at(1);
+    keys.noteOn(60);
+    const one = engine.awake();
+    expect(one).toBeCloseTo(0.25);
+    keys.noteOn(64);
+    expect(engine.awake()).toBeCloseTo(0.5);
+    keys.noteOff(60);
+    keys.noteOff(64);
+    at(3);
+    expect(engine.awake()).toBe(0);
+    const heavy = new Engine();
+    heavy.neverRest();
+    heavy.sync(patch());
+    expect(heavy.awake()).toBe(1);
+  });
+
   it('stays awake for a note that is due a little later', () => {
     const { at, keys, resting } = playing();
     at(1);

@@ -32,9 +32,10 @@
 .tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid #000;cursor:pointer;background:repeating-linear-gradient(90deg,#3a3b41 0 1px,#0000 1px var(--bar)),#17181a}
 .tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
 .tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid #000;border-radius:4px;overflow:clip;text-align:left;background:var(--sec);color:#fff;font:600 14px/1 var(--cond);cursor:pointer}
-.tl-section span{position:sticky;left:var(--head);display:inline-block;padding:0 8px;white-space:nowrap}
+.tl-section span{position:sticky;left:var(--head);display:block;box-sizing:border-box;width:max-content;max-width:100%;padding:0 8px;overflow:hidden;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
 .narrow :is(.tl-section span,.tl-sections p){left:0}
 .tl-section:hover{filter:brightness(1.15)}
+.tl-section.lifted{z-index:1;outline:2px solid #fff;outline-offset:-2px;cursor:grabbing}
 .tl-sectionend{position:absolute;top:0;bottom:0;width:10px;margin-left:-6px;padding:0;border:0;background:none;cursor:ew-resize}
 .tl-sectionend:is(:hover,:focus-visible){background:linear-gradient(90deg,#0000 4px,#fff 4px 7px,#0000 7px);outline:none}
 .modmenu .tl-chordpick.tl-sectionpick{grid-template-columns:repeat(3,1fr)}
