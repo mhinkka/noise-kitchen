@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentsText, checkAttached, pictureSize, readAttached, songToRead, tidyFileName, type Attached } from '../../../src/core/ai/attachments';
+import { attachmentsText, checkAttached, pictureSize, readAttached, songToRead, tidyFileName, trackerToRead, type Attached } from '../../../src/core/ai/attachments';
 import { readMidiFile } from '../../../src/core/midiFile';
 import { midiSong, type MidiSong } from '../../../src/core/midiImport';
+import type { TrackerModule } from '../../../src/core/tracker/module';
+import { readTracker } from '../../../src/core/tracker/readTracker';
+import { trackerSong, type TrackerSong } from '../../../src/core/tracker/trackerSong';
+import { modBytes, WAVE, xmBytes, XM_WAVE } from '../../trackerBytes';
 import { midi, off, on, program, title, track } from '../../midiBytes';
 
 const bytes = midi(track([0, title('Bass')], [0, program(0, 33)], [0, on(0, 40)], [48, off(0, 40)], [96, on(0, 43)], [192, off(0, 43)]), track([0, on(9, 36)], [24, off(9, 36)]));
@@ -20,6 +24,21 @@ describe('files attached for the assistant', () => {
     expect(text).toMatch(/General MIDI 34/);
     expect(text).toContain('read_file');
     expect(song().tracks.map(t => [t.id, ...t.clips.map(c => c.id)])).toEqual([['track1', 'clip1-1'], ['track2', 'clip2-1']]);
+  });
+
+  it('tells of a tracker file as of a song, with the names of its samples', () => {
+    const attached = (b: Uint8Array): Attached => ({ kind: 'tracker', name: 'tune', tag: 'abc123', song: trackerToRead(trackerSong(readTracker(b, 'tune.xm') as TrackerModule, 0.5) as TrackerSong, 'Tune') });
+    const xm = attached(xmBytes({ instruments: [{ name: 'Piano', samples: [XM_WAVE, { ...XM_WAVE, name: 'High' }] }], patterns: [{ 0: { 0: [60, 1] }, 4: { 0: [64, 1] } }] }));
+    const text = attachmentsText([xm]);
+    expect(text).toMatch(/kind="Tracker file">\n\{.*Piano.*Samples: Wave/s);
+    expect(text).toContain('Import MIDI or tracker file');
+    expect(JSON.stringify(readAttached(xm, { clip: 'clip1-1' }))).toMatch(/C4 at 0 for 1.*E4 at 1/);
+    expect(() => readAttached(xm, { track: 'Piano', instrument: true })).toThrow(/names of their samples/);
+    expect(attachmentsText([checkAttached(JSON.parse(JSON.stringify(xm)))!])).toBe(text);
+    // An instrument's name has a limit, which many samples go past
+    const many = attached(xmBytes({ instruments: [{ samples: Array.from({ length: 8 }, () => ({ ...XM_WAVE, name: 'A long sample name' })) , keys: Object.fromEntries(Array.from({ length: 96 }, (_, i) => [12 + i, i >> 4])) }], patterns: [{ 0: { 0: [60, 1] } }] }));
+    expect(attachmentsText([checkAttached(JSON.parse(JSON.stringify(many)))!])).toBe(attachmentsText([many]));
+    expect(attachmentsText([attached(modBytes({ samples: [{ ...WAVE, name: '' }], patterns: [{ 0: { 0: [60, 1] } }] }))])).toContain('without names');
   });
 
   it('gives a track’s clips and a clip’s notes, and says what is not there', () => {

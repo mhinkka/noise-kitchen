@@ -74,6 +74,9 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 
 38. The file of case 34 again. — The last pass draws two to five lines, on filters, effects or volumes, over whole sections; the song moves more than with case 33, and nothing jumps or vanishes.
 
+55. **Start:** a MOD, XM or S3M file with drums and melodies, *Modify it with the assistant* ticked. — Two passes; the samples stay on every track; filters or effects added where they help, drums mostly left alone; levels and a shared effect set; it does not name the key as if sure. Write down whether it got better.
+56. **Attach** a tracker file to an empty song. **Ask:** "What is in this file, and can you use its bass line?" — Tells its parts by the names of the samples; copies the notes to a bass instrument; says that the pitch may differ from what the sample sounds, and how to import the file with its own sounds.
+
 ### Movement
 
 39. **Start:** *Basic voice* with a few bars of notes. **Ask:** "Open the filter slowly over the first four bars, then close it again." — One line on the VCF cutoff with about three points; the knob's own value untouched; notes unchanged.

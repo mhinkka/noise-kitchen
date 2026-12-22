@@ -14,9 +14,6 @@ export const VIBRATO_SPEED = 0x100;
 const MEMORY: Readonly<Record<number, string>> = {
   0x1: 'up', 0x2: 'down', 0x5: 'vol', 0x6: 'vol', 0xa: 'vol', 0xe1: 'fine up', 0xe2: 'fine down', 0xea: 'louder', 0xeb: 'softer', 0x11: 'global', 0x19: 'pan', 0x1d: 'tremor',
 };
-/** What R does to the volume each time, by its first half. */
-const RETRIG: readonly ((v: number) => number)[] = [v => v, v => v - 1, v => v - 2, v => v - 4, v => v - 8, v => v - 16, v => v * 11 / 16, v => v / 2,
-  v => v, v => v + 1, v => v + 2, v => v + 4, v => v + 8, v => v + 16, v => v * 1.5, v => v * 2];
 /** How different an envelope must be from its start for starting it over to be heard. */
 const HEARD = 0.05;
 
@@ -36,8 +33,6 @@ export class XmChannel extends Channel {
   /** The vibrato of the instrument: where in its wave it is, and how much of it is there yet. */
   private swayAt = 0;
   private swayed = 0;
-  private retrig = 0;
-  private tremor = { on: false, left: 0 };
 
   private get plays(): TrackerInstrument | undefined { return this.setup.module.instruments[this.note?.instrument ?? this.instrument]; }
 
@@ -123,7 +118,6 @@ export class XmChannel extends Channel {
       case 0x8: this.pan = clamp((value - 128) / 127, -1, 1); break;
       case 0xe0: case 0xef: break; // they do nothing here
       case 0x15: if (this.plays?.vol) this.setup.lost.envelope++; break;
-      case 0x21: if (value >> 4 === 1) this.toPeriod(this.period - (value & 15) / 4); else if (value >> 4 === 2) this.toPeriod(this.period + (value & 15) / 4); break;
       default: super.first(e);
     }
   }
@@ -133,14 +127,9 @@ export class XmChannel extends Channel {
     const [code, value] = e, up = value >> 4, down = value & 15;
     if (code === 0x14 && t > 0 && t === value) this.release(tick);
     else if (code === 0x19 && t > 0) this.pan = clamp(this.pan + (up || -down) / 128, -1, 1);
-    else if (code === 0x1b && (t > 0 || !this.cell.column) && ++this.retrig >= down && down) {
-      this.retrig = 0;
-      if (t === 0 && this.cell.note !== undefined) return; // struck just now
-      this.vol = clamp(RETRIG[up](this.vol * 64) / 64, 0, 1);
-      if (this.note) this.start(tick, this.note.pitch, 0);
-    } else if (code === 0x1d && t > 0) {
-      if (--this.tremor.left < 0) this.tremor = this.tremor.on ? { on: false, left: down } : { on: true, left: up };
-    } else super.later(e, t, tick);
+    else if (code === 0x1b) { if (t > 0 || !this.cell.column) this.strikeAgain(value, t, tick); }
+    else if (code === 0x1d) { if (t > 0) this.tremble(value); }
+    else super.later(e, t, tick);
   }
 
   /** The other way round than in ProTracker, and counted from the end of the row. */
@@ -156,7 +145,7 @@ export class XmChannel extends Channel {
   }
 
   protected heardVol(vol: number, tick: number): number | undefined {
-    const ins = this.plays, env = ins?.vol, { off, at } = this, value = env ? envelopeValue(env, at) : 1, heard = this.has(0x1d) && !this.tremor.on ? 0 : vol;
+    const ins = this.plays, env = ins?.vol, { off, at } = this, value = env ? envelopeValue(env, at) : 1;
     const over = !!env && value <= 0 && at >= envelopeEnd(env);
     if (over || (off && this.left <= 0)) return undefined;
     const { left } = this;
@@ -170,7 +159,7 @@ export class XmChannel extends Channel {
     }
     if (off && ins?.fade) this.left -= 1 / ins.fade;
     // Of a key let go before the note began, MULTI knows nothing: the fade is in its volume
-    return off && this.letGo === undefined ? heard * left : heard;
+    return off && this.letGo === undefined ? vol * left : vol;
   }
 
   /** Ends the note. One that was let go rings on by itself if it had the time to; what was cut off has its fade written in. */

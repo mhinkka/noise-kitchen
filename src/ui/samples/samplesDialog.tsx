@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { listSamples, measureSamples, onSamplesChanged } from '../../audio/samples';
 import { MAX_CATEGORY } from '../../core/categories';
-import { nameHas, onShelf, pickSamples, sortSamples, type PickWay, type SampleOrder, type SampleShelf } from '../../core/sampleList';
+import { nameHas, onShelf, pickSamples, sortSamples, unusedOf, type PickWay, type SampleOrder, type SampleShelf } from '../../core/sampleList';
 import { placeCounts, samplePlaces } from '../../core/sampleUse';
 import type { Song } from '../../core/song';
 import { chooseFiles } from '../chooseFiles';
@@ -28,8 +28,8 @@ const NOT_STORED = 'This browser would not store the change, so it lasts only un
 
 /** What the window last said. undo: whether it was a change, which Undo takes back. */
 interface Said { t: string; bad?: boolean; undo?: boolean }
-/** What is asked before deleting: samples that are used, or a category with samples in it. */
-type Ask = { ids: string[] } | { category: string };
+/** What is asked before deleting: samples that are used, all in the list that are not, or a category with samples in it. */
+type Ask = { ids: string[] } | { unused: string[] } | { category: string };
 
 /**
  * The window. at: a sample to begin with. record: puts a step in the undo history, and onUndo takes back the last one. onTrack: closes the window
@@ -59,6 +59,7 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
   const counts = useMemo(() => placeCounts(holders), [holders]);
   const uses = (id: string) => counts.get(id) ?? 0;
   const shown = useMemo(() => sortSamples(rows.filter(r => onShelf(r, shelf) && nameHas(r.name, query)), order.by, order.down, id => counts.get(id) ?? 0), [rows, shelf, query, order, counts]);
+  const unused = useMemo(() => unusedOf(shown, id => counts.get(id) ?? 0), [shown, counts]);
   const chosen = useMemo(() => new Set(rows.filter(r => picked.ids.has(r.id)).map(r => r.id)), [rows, picked]);
   const own = rows.filter(r => !r.builtin), total = own.reduce((n, r) => n + (r.size ?? 0), 0);
   const one = chosen.size === 1 ? rows.find(r => chosen.has(r.id)) : undefined, category = typeof shelf === 'string' ? undefined : shelf.category;
@@ -123,11 +124,12 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
 
   const question = () => {
     if (!ask) return null;
-    const inCat = 'category' in ask ? sampleCategories.idsIn(ask.category) : [], ids = 'ids' in ask ? ask.ids : inCat;
+    const inCat = 'category' in ask ? sampleCategories.idsIn(ask.category) : [], ids = 'ids' in ask ? ask.ids : 'unused' in ask ? ask.unused : inCat;
     const places = ids.flatMap(id => samplePlaces(holders, id).map(p => (ids.length > 1 ? `“${rows.find(r => r.id === id)?.name}”: ${p.text}` : p.text)));
     return (
       <div className="set-ask smw-ask" role="group" aria-label="Delete?">
         <p><b>{'category' in ask ? `Delete the category “${ask.category}”? It has ${inCat.length === 1 ? 'one sample' : `${inCat.length} samples`}.`
+          : 'unused' in ask ? `Delete ${ids.length === 1 ? 'the one sample' : `the ${ids.length} samples`} ${category ? `in “${category}”` : 'in this list'}${query.trim() ? ' with that name' : ''} that nothing in this browser uses?`
           : ids.length === 1 ? 'This sample is used. Delete it anyway?' : 'Some of these samples are used. Delete them anyway?'}</b></p>
         {places.length > 0 && <>
           <p className="empty">Used here, where nothing would be heard in {ids.length === 1 ? 'its' : 'their'} place:</p>
@@ -165,9 +167,11 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
           <section className="smw-list" aria-label="Samples shown">
             <div className="smw-bar">
               <button className="smw-back" onClick={() => setPart('shelves')}>‹ Categories</button>
-              <input type="search" placeholder="Find a sample" aria-label="Find a sample" value={query} onChange={e => setQuery(e.target.value)} />
-              <button onClick={() => { const none = shown.filter(r => !r.builtin && !uses(r.id)).map(r => r.id); setPicked({ ids: new Set(none) }); setSaid({ t: none.length ? `Chose ${none.length === 1 ? 'the one sample' : `${none.length} samples`} here that nothing in this browser uses.` : 'All samples here are used.' }); }}
+              <input type="search" placeholder="Find a sample" aria-label="Find a sample" value={query} onChange={e => { setQuery(e.target.value); setAsk(null); }} />
+              <button onClick={() => { setPicked({ ids: new Set(unused) }); setSaid({ t: unused.length ? `Chose ${unused.length === 1 ? 'the one sample' : `${unused.length} samples`} here that nothing in this browser uses.` : 'All samples here are used.' }); }}
                 data-tip="Chooses the samples in this list that nothing in this browser uses, to look through and delete.">Select unused</button>
+              <button disabled={!unused.length} onClick={() => setAsk({ unused })}
+                data-tip="Deletes all samples in this list, of the category shown, that nothing in this browser uses. It asks first.">Delete unused…</button>
               <button onClick={() => void chooseFiles({ accept: AUDIO_FILES, multiple: true }).then(f => { if (f.length) void load(f); })}>Load files…</button>
             </div>
             {category && (naming === null
@@ -185,7 +189,7 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onClose 
                   <button type="button" onClick={() => setNaming(null)}>Cancel</button>
                 </form>
               ))}
-            {ask && 'category' in ask && question()}
+            {ask && !('ids' in ask) && question()}
             <SampleTable rows={shown} chosen={chosen} by={order.by} down={order.down} uses={uses} shownFirst={at}
               empty={query ? 'No sample here has that name.' : category ? 'No samples in this category yet. Drag some here, or load files.' : 'No samples here yet. Load sound files, or drop them on this window.'}
               onSort={by => setOrder(o => ({ by, down: o.by === by ? !o.down : by !== 'name' }))} onPick={pick} />

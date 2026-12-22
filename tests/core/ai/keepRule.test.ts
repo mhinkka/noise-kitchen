@@ -6,9 +6,13 @@ import { MAX_DESC } from '../../../src/core/instrumentInfo';
 import { songOfParts, type MidiPart } from '../../../src/core/midiImport';
 import { barCount, sanitizeSong, type Note, type Song } from '../../../src/core/song';
 import { playsDrums, playsSeveral } from '../../../src/core/songPlayback';
+import type { TrackerModule } from '../../../src/core/tracker/module';
+import { readTracker } from '../../../src/core/tracker/readTracker';
+import { songOfTracker, trackerSong, type TrackerSong } from '../../../src/core/tracker/trackerSong';
 import { PRESETS } from '../../../src/presets';
 import { EXAMPLE_SONGS } from '../../../src/songs';
 import { instrumentNamed } from '../../../src/ui/ai/appReader';
+import { modBytes, WAVE } from '../../trackerBytes';
 
 const named = (n: string) => instrumentNamed(n)!;
 const world: EditWorld = { instrument: instrumentNamed, moduleType: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] };
@@ -118,6 +122,15 @@ describe('what an improvement keeps', () => {
     expect(() => edited(s, [{ op: 'setInstrument', track: 'Strings', instrument: other }], 'free', [t.id])).not.toThrow();
     const m = t.instrument.modules.find(x => 'cutoff' in x.params) ?? t.instrument.modules[0];
     expect(() => rule.rule(editInstrument(s, t.id, [], [{ op: 'bypass', module: m.id }], world).song)).not.toThrow();
+  });
+
+  it('keeps the samples of a tracker file, to which modules may be added', () => {
+    const t = trackerSong(readTracker(modBytes({ samples: [WAVE], patterns: [{ 0: { 0: [60, 1] } }] }), 'x.mod') as TrackerModule, 0.5) as TrackerSong;
+    const s = songOfTracker(t, 'Tune', t.parts, new Map([[0, 'smp-1']])), { id } = s.tracks[0], rule = new KeepRule(s, 'sounds', [id], '');
+    expect(rule.whatWasLost(sanitizeSong(s)!)).toBeUndefined();
+    refused(() => rule.rule(editSong(s, [{ op: 'setInstrument', track: id, instrument: other }], world).song), /own samples/);
+    expect(() => rule.rule(editSong(s, [{ op: 'mix', track: id, volume: 50 }], world).song)).not.toThrow();
+    expect(() => rule.rule(editInstrument(s, id, [], [{ op: 'bypass', module: 'multi' }], world).song)).not.toThrow();
   });
 
   it('notes once in the description that it was modified, and lets nobody else change it or the name', () => {

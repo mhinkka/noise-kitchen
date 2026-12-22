@@ -1,12 +1,13 @@
 // Reads XM files, of FastTracker 2 and those that followed it: up to 32 channels, patterns packed row by row, and instruments of up to 16 samples
-// with envelopes. Numbers are stored with their low byte first. Damaged files are read as far as they go. Pure rules.
+// with envelopes. Damaged files are read as far as they go. Pure rules.
 // See https://milkytracker.org/docs/XM_file_format.pdf and https://wiki.openmpt.org/Development:_Formats/XM
 import type { Envelope } from '../envelope';
 import { MAX_ZONES } from '../multi';
 import { clamp } from '../params';
 import type { Loop } from '../wavFile';
-import { MAX_CHANNELS, ROOT, type Cell, type Effect, type TrackerInstrument, type TrackerModule, type TrackerSample, type TrackerZone } from './module';
+import { MAX_CHANNELS, type Cell, type Effect, type TrackerInstrument, type TrackerModule, type TrackerSample, type TrackerZone } from './module';
 import { textAt } from './readMod';
+import { playableRate, Reader } from './reader';
 import { VIBRATO_SPEED } from './xmChannel';
 
 /** What every XM file begins with. */
@@ -18,19 +19,8 @@ const VERSION = 0x104;
 const NAME = 22, KEYS = 96, SAMPLE_HEADER = 40, MOST_INSTRUMENTS = 128, MOST_ROWS = 256, KEY_OFF = 97;
 /** The MIDI note of the first key, and the rate of a sample at C4. */
 const FIRST_KEY = 12, RATE = 8363;
-/** The rates a browser can play a sample at. */
-const SLOWEST = 8000, FASTEST = 96000;
 /** What a fade counts down from, by its number in every tick. */
 const FADE = 32768;
-
-/** Reads numbers from the bytes of a file; those past its end are 0. */
-class Reader {
-  constructor(readonly b: Uint8Array) {}
-  byte(at: number) { return this.b[at] ?? 0; }
-  signed(at: number) { return (this.byte(at) << 24) >> 24; }
-  word(at: number) { return this.byte(at) | (this.byte(at + 1) << 8); }
-  long(at: number) { return this.word(at) + this.word(at + 2) * 65536; }
-}
 
 const EMPTY: Cell = {};
 
@@ -91,14 +81,10 @@ interface Head { at: number; bytes: number; wide: boolean; packed: boolean; samp
 function headAt(r: Reader, at: number, sound: number): Head {
   const bytes = r.long(at), type = r.byte(at + 14), wide = !!(type & 16), size = wide ? 2 : 1, shift = r.signed(at + 16);
   const from = Math.floor(r.long(at + 4) / size), round = Math.floor(r.long(at + 8) / size);
-  // The rate it is meant to sound at. One a browser cannot play is moved by octaves, and the root note with it
-  let rate = RATE * 2 ** (shift / 12), root = ROOT;
-  while (rate > FASTEST) { rate /= 2; root -= 12; }
-  while (rate < SLOWEST) { rate *= 2; root += 12; }
   return {
     at: sound, bytes, wide, packed: r.byte(at + 17) === 0xad,
     sample: {
-      name: textAt(r.b, at + 18, NAME), rate: Math.round(rate), ...(root === ROOT ? {} : { root: clamp(root, 0, 127) }), cents: Math.round(r.signed(at + 13) / 1.28 * 100) / 100,
+      name: textAt(r.b, at + 18, NAME), ...playableRate(RATE * 2 ** (shift / 12)), cents: Math.round(r.signed(at + 13) / 1.28 * 100) / 100,
       volume: Math.min(64, r.byte(at + 12)) / 64, pan: clamp((r.byte(at + 15) - 128) / 127, -1, 1), ...(shift ? { shift } : {}),
     },
     ...(type & 3 && round > 0 ? { loop: { from, to: from + round, kind: type & 2 ? 'both' : 'forward' } } : {}),
@@ -173,6 +159,6 @@ export function readXm(b: Uint8Array): TrackerModule | { error: string } {
   }
   return {
     kind: `XM, ${channels} channel${channels === 1 ? '' : 's'}`, title: textAt(b, 17, 20).trim(), channels, orders: orders.map(p => Math.min(p, none)), patterns, instruments, samples,
-    speed: clamp(r.word(76), 1, 31), tempo: clamp(r.word(78), 32, 255), amiga: false, xm: { linear: !!(r.word(74) & 1), restart: r.word(66) }, ...(damaged ? { damaged } : {}),
+    speed: clamp(r.word(76), 1, 31), tempo: clamp(r.word(78), 32, 255), amiga: false, pans: Array.from({ length: channels }, () => 0), xm: { linear: !!(r.word(74) & 1), restart: r.word(66) }, ...(damaged ? { damaged } : {}),
   };
 }

@@ -1,6 +1,6 @@
-// What the assistant may not change while it improves a song just opened from a MIDI file, by how far the user lets it go: at the first two
+// What the assistant may not change while it improves a song just opened from a MIDI or tracker file, by how far the user lets it go: at the first two
 // levels the notes, the tempo and the length of it stay, and every part is still heard; at every level the instruments the user chose by
-// hand stay, and what the file says about itself. Whatever operation was used, the song it makes is compared with the
+// hand and those that play samples of the file stay, and what the file says about itself. Whatever operation was used, the song it makes is compared with the
 // one opened, so new operations need no rule of their own. It also adds to the description that the song was modified. See decision 69.
 import { lineAt } from '../automation';
 import { masterLine, mixLinesOf } from '../mixLines';
@@ -67,8 +67,8 @@ export class KeepRule {
   private readonly played: ReadonlyMap<string, string>;
   private readonly desc: string;
 
-  /** level: how far it may go; handPicked: the ids of the tracks whose instruments the user chose; wish: the user's words on the music. */
-  constructor(opened: Song, private readonly level: ImproveLevel, private readonly handPicked: readonly string[], wish: string) {
+  /** level: how far it may go; kept: the ids of the tracks whose instruments the user chose, or that play samples of the file; wish: the user's words on the music. */
+  constructor(opened: Song, private readonly level: ImproveLevel, private readonly kept: readonly string[], wish: string) {
     // Every song an edit makes has been through the gate, so the one it is compared with goes through it too
     this.original = sanitizeSong(opened) ?? opened;
     this.time = timeOf(this.original);
@@ -123,8 +123,8 @@ export class KeepRule {
     }
     if (noteRoute(was.instrument).names.length && !noteRoute(now.instrument).names.length) return 'nothing in its instrument plays the notes of the track any more. Keep KEYS or a patched TRACK IN, and make a change of several steps in one call.';
     if (playsSeveral(was.instrument) && !playsSeveral(now.instrument) && playsChords(now.clips.flatMap(c => c.notes))) return 'it plays chords, and this instrument plays one note at a time. Choose one that plays several.';
-    if (this.handPicked.includes(was.id) && !was.instrument.modules.every(m => now.instrument.modules.some(x => x.id === m.id && x.type === m.type))) {
-      return 'the user chose its instrument by hand: keep it, with all its modules. You may turn its knobs and add to it.';
+    if (this.kept.includes(was.id) && !was.instrument.modules.every(m => now.instrument.modules.some(x => x.id === m.id && x.type === m.type))) {
+      return 'the user chose its instrument by hand, or it plays the file’s own samples: keep it, with all its modules. You may turn its knobs and add to it.';
     }
     return undefined;
   }

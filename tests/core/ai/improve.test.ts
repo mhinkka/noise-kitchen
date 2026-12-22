@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { improvePasses, MAX_WISH, tidyWish } from '../../../src/core/ai/improve';
+import { improvePasses, MAX_WISH, tidyWish, type ImprovedFile } from '../../../src/core/ai/improve';
 import type { ImproveLevel } from '../../../src/core/ai/keepRule';
 import { MAX_SENT, planInstructions, planTurns } from '../../../src/core/ai/planRules';
 import { harmonyOutline, songDigest, stretchesOf } from '../../../src/core/ai/songDigest';
@@ -9,7 +9,7 @@ import { EXAMPLE_SONGS } from '../../../src/songs';
 import { assistantPrompt, instrumentList } from '../../../src/ui/ai/appReader';
 
 const example = (name: string) => EXAMPLE_SONGS.find(e => e.name === name)!.make();
-const passes = (level: ImproveLevel, wish = '') => improvePasses({ level, wish, origins: new Map(), instruments: 'Bass: Fat bass' });
+const passes = (level: ImproveLevel, wish = '', file: ImprovedFile = 'midi') => improvePasses({ file, level, wish, origins: new Map(), instruments: 'Bass: Fat bass' });
 
 /** A song of one track of keys, with these notes. */
 function song(notes: { pitch: number; start: number; length: number }[], bars = 2): Song {
@@ -38,6 +38,17 @@ describe('the passes of an improvement', () => {
     expect(passes('sounds')[0].sent(s)).toContain('said nothing of the style');
   });
 
+  it('shape the samples of a tracker file, whatever level is asked for, and replace none', () => {
+    const [first, last, ...more] = passes('free', 'Demo scene', 'tracker'), s = example('Neon harbour'), sent = first.sent(s);
+    expect(more).toEqual([]);
+    expect(first.shown).toBe('Modify this song from a tracker file: Demo scene. First the sounds (1 of 2).');
+    expect(sent).toContain('do not replace them');
+    expect(sent).toContain('every clip and note');
+    expect(sent).not.toContain('Bass: Fat bass');
+    expect(last.shown).toContain('the mix');
+    expect(songDigest(s, new Map([[s.tracks[0].id, { ownSamples: true }]]))).toMatch(/the file’s own samples: keep it\)(?!.*asked for)/);
+  });
+
   it('take the user’s words as one line, not too long', () => {
     expect(tidyWish('  slow\n strings ')).toBe('slow strings');
     expect(tidyWish('x'.repeat(900))).toHaveLength(MAX_WISH);
@@ -47,7 +58,7 @@ describe('the passes of an improvement', () => {
     for (const e of EXAMPLE_SONGS) {
       const s = e.make();
       expect(songDigest(s).length, e.name).toBeLessThan(16_000);
-      for (const p of improvePasses({ level: 'free', wish: 'x'.repeat(MAX_WISH), origins: new Map(), instruments: instrumentList() })) {
+      for (const p of improvePasses({ file: 'midi', level: 'free', wish: 'x'.repeat(MAX_WISH), origins: new Map(), instruments: instrumentList() })) {
         const turns = planTurns(planInstructions(assistantPrompt(), []), [{ role: 'user', parts: [{ kind: 'text', text: 'Before' }] }], p.sent(s), '');
         expect(turns, e.name).toHaveLength(3);
         expect(turns.reduce((n, t) => n + new TextEncoder().encode(t.content).length, 0)).toBeLessThan(MAX_SENT);

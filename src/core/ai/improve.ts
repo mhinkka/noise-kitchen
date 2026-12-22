@@ -1,4 +1,4 @@
-// What the assistant is asked when the user wants a MIDI file improved as it is opened: a pass for the sounds, those for the order of the
+// What the assistant is asked when the user wants a MIDI or tracker file improved as it is opened: a pass for the sounds, those for the order of the
 // song and for new parts if the user allows them, and one for the mix. Each is a question of its own, as on a Claude plan one question gets
 // only a few rounds of tools. The user sees a short line for each; what is sent
 // holds the instructions and the song in few words. What must stay is also held by core/ai/keepRule.ts. See decision 69.
@@ -12,8 +12,14 @@ export const MAX_WISH = 500;
 /** The user's words on the music as one line, within the limit. */
 export const tidyWish = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, MAX_WISH);
 
-/** What an improvement is asked with. level: how far it may go; wish: the user's words on the music, may be empty; origins: of its tracks, by id; instruments: those to choose from. */
-export interface ImproveBrief { level: ImproveLevel; wish: string; origins: ReadonlyMap<string, TrackOrigin>; instruments: string }
+/** The kind of file a song was opened from. */
+export type ImprovedFile = 'midi' | 'tracker';
+
+/** What each kind is called. */
+const FILES: Record<ImprovedFile, string> = { midi: 'MIDI file', tracker: 'tracker file (MOD, XM or S3M)' };
+
+/** What an improvement is asked with. file: what the song was opened from. Of a tracker file only the sounds may change; level: how far it may go; wish: the user's words on the music, may be empty; origins: of its tracks, by id; instruments: those to choose from. */
+export interface ImproveBrief { file: ImprovedFile; level: ImproveLevel; wish: string; origins: ReadonlyMap<string, TrackOrigin>; instruments: string }
 
 /** One pass: the line the user sees, and what is sent, made when its turn comes, from the song as it is by then. */
 export interface ImprovePass { shown: string; sent(song: Song): string }
@@ -26,9 +32,9 @@ const KEPT: Record<ImproveLevel, string> = {
 };
 
 /** What holds for every pass. */
-const rules = (level: ImproveLevel, n: number, of: number) => `The user has just opened a MIDI file as a new song and asked the app to have you improve it. This is pass ${n} of ${of}. It runs by itself: do not ask the user anything, and finish the work of this pass now.
+const rules = (file: ImprovedFile, level: ImproveLevel, n: number, of: number) => `The user has just opened a ${FILES[file]} as a new song and asked the app to have you improve it. This is pass ${n} of ${of}. It runs by itself: do not ask the user anything, and finish the work of this pass now.
 
-What must stay, or the app refuses the whole call: ${KEPT[level]}. Also the song's name and description, drums played by KIT, and the instruments the user chose by hand (their knobs may be turned).
+What must stay, or the app refuses the whole call: ${KEPT[level]}. Also the song's name and description, drums played by KIT, and ${file === 'midi' ? 'the instruments the user chose by hand (their knobs may be turned)' : 'the instruments, which play the file’s own samples with KEYS and MULTI (their knobs may be turned, and modules added)'}.
 What you cannot do now: change the view, play the song or use the library. You cannot hear the song: judge by what you know of music and by the numbers, and do not claim how it sounds as if you had heard it. measure_song is for the last pass only.
 
 You have only a few rounds of tools. So call several tools in one round, put many operations into each call, and do not read again what is told below. If a call is refused, correct it and go on.${n < of ? ' Write no <next>: the next pass follows by itself.' : ''}`;
@@ -47,6 +53,14 @@ const SOUNDS = `This pass is about the sounds only.
 - Do not put a reverb or an echo into every instrument: the pass for the mix shares them between tracks. Keep the number of voices low enough for the computer.
 - Leave levels, pan and sends for the pass for the mix.
 End with two or three short sentences for the user on what you took the music for and which sounds you chose.`;
+
+const SAMPLES = `This pass is about the sounds only. The samples are the character of this music: shape them, do not replace them.
+- Names of tracks and samples often say nothing, or are words to the listener. Judge each part by its range, its rhythm and where it plays: many are drums, whose samples play on a few pitches.
+- With edit_instrument, put a few modules between MULTI and AUDIO where they help the style: a filter on a pad or a lead, EQ or drive on a bass, a chorus on strings. Patch both sides, left and right, and keep MULTI and its cables from KEYS as they are. A few good changes are better than many; most drums need none.
+- Notes that are cut off are meant to be, so leave MULTI's RELEASE as it is. Where the lanes of a track move mod, it says where in the sample notes start: use it for nothing else.
+- Do not put a reverb or an echo into every instrument: the pass for the mix shares them between tracks. Leave levels, pan and sends for that pass.
+- Do not tell the user what chords or key it is in as if you were sure: samples may sound at another pitch than their notes say.
+End with two or three short sentences for the user on what you took the music for and which sounds you shaped.`;
 
 const ARRANGE = `This pass is about the notes and the order of the song; new parts come after it.
 - Decide what the song needs in the style: a longer or shorter intro, a chorus that comes again, a break, a build-up, another tempo. Name the parts with setSections first, so that you can move, copy and delete them whole.
@@ -73,17 +87,18 @@ const MIX = `This pass is about the mix and movement, and it is the last. The in
 End with a short summary for the user of what was done in all passes and why, and in <next> what they could ask for next.`;
 
 /** The passes, in order. */
-export function improvePasses({ level, wish, origins, instruments }: ImproveBrief): ImprovePass[] {
+export function improvePasses({ file, level: asked, wish, origins, instruments }: ImproveBrief): ImprovePass[] {
+  const level = file === 'tracker' ? 'sounds' : asked;
   const choice = () => `The instruments to choose from, by category. Names under “mine” are the user's own.\n<instruments>\n${instruments}\n</instruments>`;
   const harmony = (song: Song) => `What sounds in each bar: its lowest note, and the pitches that sound longest.\n<harmony>\n${harmonyOutline(song)}\n</harmony>`;
   const passes: { name: string; task: string; more?(song: Song): string }[] = [
-    { name: 'the sounds', task: SOUNDS, more: choice },
+    file === 'tracker' ? { name: 'the sounds', task: SAMPLES } : { name: 'the sounds', task: SOUNDS, more: choice },
     ...(level === 'free' ? [{ name: 'the arrangement', task: ARRANGE, more: harmony }] : []),
     ...(level !== 'sounds' ? [{ name: 'new parts', task: PARTS, more: (song: Song) => `${choice()}\n\n${harmony(song)}` }] : []),
     { name: 'the mix and movement', task: MIX, more: song => `Knobs that can follow a line, by track: the module's id, its knobs, their values now and their ranges.\n<knobs>\n${knobsToMove(song)}\n</knobs>` },
   ];
   return passes.map(({ name, task, more }, i) => ({
-    shown: `${i ? 'Now' : `Modify this song from a MIDI file${wish ? `: ${wish}` : ''}. First`} ${name} (${i + 1} of ${passes.length}).`,
-    sent: song => [rules(level, i + 1, passes.length), task, wishText(wish), more?.(song), songText(songDigest(song, origins))].filter(Boolean).join('\n\n'),
+    shown: `${i ? 'Now' : `Modify this song from a ${file === 'midi' ? 'MIDI' : 'tracker'} file${wish ? `: ${wish}` : ''}. First`} ${name} (${i + 1} of ${passes.length}).`,
+    sent: song => [rules(file, level, i + 1, passes.length), task, wishText(wish), more?.(song), songText(songDigest(song, origins))].filter(Boolean).join('\n\n'),
   }));
 }

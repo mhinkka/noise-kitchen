@@ -21,6 +21,9 @@ export function onShelf(s: SampleRow, shelf: SampleShelf): boolean {
   return !!s.category && sameCategory(s.category, shelf.category);
 }
 
+/** The ids of the samples nothing uses. The app's own are never among them, as they cannot be deleted. uses: how many places use a sample. */
+export const unusedOf = (rows: readonly SampleRow[], uses: (id: string) => number) => rows.filter(r => !r.builtin && !uses(r.id)).map(r => r.id);
+
 /** Whether every word typed is somewhere in the name. */
 export const nameHas = (name: string, query: string) => query.toLowerCase().split(/\s+/).every(w => name.toLowerCase().includes(w));
 

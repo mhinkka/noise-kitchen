@@ -188,7 +188,7 @@ class AppBridge {
     (name === 'read_file' ? attachments.ready().then(() => runReadTool(this.reader, name, input)) : this.#run(name, input, approve, signal));
 
   #run = (name: string, input: unknown, approve: Approve, signal: AbortSignal) =>
-    (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name) ? { text: `${name} cannot be used while a song from a MIDI file is improved.`, error: true }
+    (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name) ? { text: `${name} cannot be used while a song just opened is modified.`, error: true }
       : AppControl.owns(name) ? this.control.run(name, input, approve)
       : isEditTool(name) ? this.editor.run(name, input)
         : name === LIBRARY_TOOL.name ? this.editor.apply(() => libraryWork(input, {
@@ -218,7 +218,7 @@ function modelNow() {
 /** The assistant: its loop, and what shows a change it made. */
 export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[];
   /** What to suggest after an answer that offered no next steps itself. */ suggestAfter(changed: boolean): string[];
-  /** Opens the panel and improves a song just opened from a MIDI file, given as it was opened. */ improve(opened: Song, how: Improvement): void }
+  /** Opens the panel and improves a song just opened from a MIDI or tracker file, given as it was opened. */ improve(opened: Song, how: Improvement): void }
 
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
 export function useAssistant(app: AppView, actions: AppActions): Assistant {

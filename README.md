@@ -140,11 +140,13 @@ The assistant cannot hear the song, so it goes by the notes, what it knows of th
 
 #### Import tracker files
 
-The same menu entry, or a file dropped on the tracks, opens **MOD files** of ProTracker and the trackers that followed it, and **XM files** of FastTracker 2, with 1 to 32 channels, as songs to edit: a track for each instrument, played by KEYS and MULTI with its own samples, a clip and a section for each pattern, and the effects as pitch bends, volume and pan. Uneven speeds become tempo changes, or swing where they go by turns.
+The same menu entry, or a file dropped on the tracks, opens **MOD files** of ProTracker and the trackers that followed it, **XM files** of FastTracker 2 and **S3M files** of Scream Tracker 3, with 1 to 32 channels, as songs to edit: a track for each instrument, played by KEYS and MULTI with its own samples, a clip and a section for each pattern, and the effects as pitch bends, volume and pan. Uneven speeds become tempo changes, or swing where they go by turns.
 
 The instruments of an XM file keep the samples of their keys, their volume and pan envelopes and their fade, all of which you can change in MULTI. Notes that ring on after they are let go and notes that are cut off are on tracks of their own. A volume for the whole song that changes becomes a line for the master volume.
 
-A dialog first shows the instruments; hear them, leave some out, and for a MOD file choose *Original stereo* for channels wholly left and right. The samples go into a category of the song's name, and opening the same file again adds none. What a song cannot hold, such as the Amiga's filter, is named in the dialog. A song that goes round has its loop marked: switch *Loop* on. S3M and IT files do not open.
+A dialog first shows the instruments; hear them, leave some out, and for a MOD file choose *Original stereo* for channels wholly left and right. The samples go into a category of the song's name, and opening the same file again adds none. What a song cannot hold, such as the Amiga's filter, is named in the dialog. Some S3M files also play the AdLib sound chip of old sound cards, which has no samples: those parts are left out, and the dialog says how many notes that is. A song that goes round has its loop marked: switch *Loop* on. IT files do not open.
+
+Once the assistant is enabled, this dialog too offers **Modify it with the assistant**, for a file opened as a new song. It may add filters, effects and movement and set the levels; the file's samples, every note, the tempo and the length stay.
 
 #### Save a song as a MIDI file
 
@@ -244,7 +246,7 @@ Your saved instruments are also listed in Instruments by Module and, once they h
 
 The built-in instruments cannot be changed for good: to save one, or change its description, category or MIDI program, give it a name of your own first.
 
-**Manage your samples** in the *Samples* window: *Settings → General → Samples…*, or *Manage samples…* in SAMPLER's list, in a lane's list of samples and in a recording's *Sample properties*. It shows every sample and recording in this browser, to hear, rename, sort into categories of your own, save as WAV files and delete, one or several at a time, and tells where each is used: in the open song, saved songs and instruments, sub-patches, libraries and module presets. *Select unused* finds those nothing uses. Deleting one that is used asks first, and Undo brings it back until the page is closed.
+**Manage your samples** in the *Samples* window: *Settings → General → Samples…*, or *Manage samples…* in SAMPLER's list, in a lane's list of samples and in a recording's *Sample properties*. It shows every sample and recording in this browser, to hear, rename, sort into categories of your own, save as WAV files and delete, one or several at a time, and tells where each is used: in the open song, saved songs and instruments, sub-patches, libraries and module presets. *Select unused* finds those nothing uses, and *Delete unused…* deletes all of them in the category shown, after asking. Deleting one that is used asks first, and Undo brings it back until the page is closed.
 
 Your own samples can be loaded into SAMPLER, or recorded straight into it from the microphone with its **Rec** button (up to 30 seconds; the silence at each end is cut and the level evened out).
 
@@ -310,7 +312,7 @@ While it changes the song, the page is veiled so that your own edits don't mix i
 
 You can **edit a message you have sent**: point at it and click the pencil beside it (on a touch screen it always shows), change the words and send it again. The new answer takes the place of everything after that message. What the assistant had already changed in your song stays, until you undo it. If the answer is still coming, it is stopped first. Messages from before the older conversation was summarised may no longer have a pencil.
 
-You can **attach files** for it to read: texts, songs, instruments, MIDI files and pictures (a photo of sheet music, a screenshot of another synth), up to five a question, and with a Claude API key also PDF files up to 5 MB, with the **+** button, or by dropping them on the panel or pasting them ("use the bass line of this file", "set these lyrics to a tune").
+You can **attach files** for it to read: texts, songs, instruments, MIDI and tracker files and pictures (a photo of sheet music, a screenshot of another synth), up to five a question, and with a Claude API key also PDF files up to 5 MB, with the **+** button, or by dropping them on the panel or pasting them ("use the bass line of this file", "set these lyrics to a tune").
 
 Attaching opens nothing in the app; what you attach is sent to Anthropic with your question, and stays in this browser until you clear the conversation. Pictures are made smaller first, which also removes where they were taken. With a key, the assistant goes on seeing them through the conversation, and each request reads them again; on your Claude plan it sees a picture only with the question it came with. Recordings cannot be attached.
 
@@ -526,7 +528,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
 | Read about the instrument on the rack | Hover over its name over the rack, or over the track's name | Hold a finger on its name; lifting the finger does not open the menu |
-| Import a MIDI or tracker (MOD, XM) file | Song menu → *Import MIDI or tracker file…*, or drop the file on the tracks | Song menu → *Import MIDI or tracker file…* |
+| Import a MIDI or tracker (MOD, XM, S3M) file | Song menu → *Import MIDI or tracker file…*, or drop the file on the tracks | Song menu → *Import MIDI or tracker file…* |
 | Save as a MIDI file | Song menu → *Song properties…* → Export / Import → *Save as MIDI file…* | The same |
 | Read about a song and its instruments | Hover over a song in the Song menu, or over the Song button; then over an instrument in the tooltip | Hold a finger on the song; then tap an instrument in the tooltip |
 | Read about an instrument in Instruments by Module or by Category | Hover over it: its tooltip shows its description and the modules it uses. Move onto the tooltip to scroll a long description or open it in a separate dialog | Hold a finger on it; lifting the finger does not load it. Tap the tooltip's icon to open the description in a separate dialog |

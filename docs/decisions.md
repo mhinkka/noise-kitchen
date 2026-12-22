@@ -1379,3 +1379,34 @@ Samples are added first, which is what may fail for want of room; none is delete
 - Envelopes are counted in ticks but kept in seconds, at the pace most of the song has. The dialog says so when the tempo changes.
 - Left out and said: jumping within an envelope (L). An instrument named without a note starts its envelope over with a new note from the same place in the sample.
 - The effects follow the published behaviour of FastTracker 2, such as its arpeggio, which goes the other way round. Tests cover them by numbers; no real file has been compared by ear.
+
+## 88. The assistant shapes a tracker file's samples, and replaces none
+
+*Context.* The assistant reads MIDI files and modifies them as they are opened (decisions 69 and 74). A tracker file brings its own sounds, and its notes say only how fast a sample plays: one recorded at E sounds an E where the note says C.
+
+*Decision.*
+- **Attached, a tracker file is a song to read,** as a MIDI file is, with the names of the samples for instruments. The assistant is told that samples may sound at another pitch, and how the user gets the song with its own sounds.
+- **Modified as it is opened, only the sounds and the mix may change.** With other instruments, or with new parts, it would be out of tune, and the assistant cannot hear that. So the user is not asked how far it may go, and `KeepRule` holds the instruments as it holds those chosen by hand: knobs may be turned and modules added.
+- **A pass of its own for the sounds,** without the list of instruments; the pass for the mix is the same.
+- **Both dialogs share the choice** (`useImprovement`), and the setting that remembers it.
+
+*Consequences.*
+- The system prompt and the tools' descriptions still name only MIDI files, as they are not to change without the eval. What the assistant must know goes with the file itself.
+- Not tried with the real model: cases 55 and 56 of docs/ai-eval.md.
+
+## 89. S3M effects are made into those of MOD and XM files
+
+*Context.* S3M files write effects as letters. Most do what an effect of MOD or XM files does, but their values are written another way, and most letters share one memory of the last value.
+
+*Decision.*
+- **The reader keeps the letters, and `S3mChannel` makes them into the known effects** as it takes each row, since the memory depends on what was played before. Only what differs is written anew: cuts that keep the volume, a slide to a note of another sample, which keeps the one that sounds, and the finer vibrato.
+- **The player reads the effects a channel gives, not the cell,** so jumps, speed and tempo go the same way for all formats. Speed and tempo have effects of their own (`SPEED`, `TEMPO`), as A and T cannot be told apart by their value as F's are.
+- **Strikes again (Q, R) and tremor (I, T) are in `Channel`**, shared by XM and S3M.
+- **AdLib instruments are left out and counted**, rather than given another sound: no instrument of ours is what the file meant.
+- **The order keeps its marks**, as jumps count them.
+
+*Consequences.*
+- `TrackerModule.pans` says where channels are. Files without it are as wide as the user chooses (*Original stereo*).
+- The loops of a pattern (SBx) are common to all channels, and the first SEx of a row counts.
+- Left out without a word: S0x, S9x, SAx and SFx, which Scream Tracker 3 does not do itself or only on old cards. Samples in stereo are played as one.
+- The effects follow published descriptions and OpenMPT's notes. Tests cover them by numbers; no real file has been compared by ear.

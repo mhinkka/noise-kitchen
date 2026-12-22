@@ -1,5 +1,5 @@
 // One channel of a tracker module as it plays, tick by tick: the note in it, and what the effects make of its pitch, volume and place. This is how
-// ProTracker does it; xmChannel.ts has what FastTracker 2 does otherwise. Pure rules. See decision 84.
+// ProTracker does it; xmChannel.ts has what FastTracker 2 does otherwise, and s3mChannel.ts what Scream Tracker 3 does. Pure rules. See decision 84.
 import { clamp } from '../params';
 import { ROOT, type Cell, type Effect, type TrackerModule, type TrackerSample, type TrackerZone } from './module';
 import type { Periods } from './periods';
@@ -12,12 +12,16 @@ export interface Move { tick: number; bend: number; vol: number; pan: number }
  */
 export interface HeardNote { channel: number; instrument: number; sample: number; pitch: number; start: number; end: number; tail: number; rings: boolean; skip: number; moves: Move[] }
 /** What a song cannot hold, by how often it came. */
-export interface Lost { filter: number; pan: number; invert: number; far: number; envelope: number }
+export interface Lost { filter: number; pan: number; invert: number; far: number; envelope: number; adlib: number }
 
 /** How far a note bends in a song, in semitones. */
 const FAR = 24;
 /** Places in a wave of vibrato or tremolo. */
 const WAVE = 64;
+
+/** What R of XM files and Q of S3M files do to the volume each time, by their first half. */
+const RETRIG: readonly ((v: number) => number)[] = [v => v, v => v - 1, v => v - 2, v => v - 4, v => v - 8, v => v - 16, v => v * 11 / 16, v => v / 2,
+  v => v, v => v + 1, v => v + 2, v => v + 4, v => v + 8, v => v + 16, v => v * 1.5, v => v * 2];
 
 const tidy = (x: number) => Math.round(x * 1e4) / 1e4 + 0;
 
@@ -63,6 +67,11 @@ export class Channel {
   protected readonly vibrato = new Wobble();
   protected readonly tremolo = new Wobble();
   protected offset = 0;
+  /** How deep a vibrato is against that of ProTracker. */
+  protected vibratoDepth = 1;
+  /** Ticks since a note was struck again by itself, and whether a tremor lets it sound now, for how many more ticks. */
+  protected retrig = 0;
+  protected tremor = { on: false, left: 0 };
   private slide = 0;
   private stepwise = false;
 
@@ -78,15 +87,18 @@ export class Channel {
   /** The effects of a cell. */
   protected effectsOf(cell: Cell): readonly Effect[] { return cell.effect ? [cell.effect] : []; }
 
-  /** Starts a row. Returns its effects. */
-  row(cell: Cell, tick: number): readonly Effect[] {
+  /** Takes the cell of the next row. Returns its effects. */
+  take(cell: Cell): readonly Effect[] {
     this.cell = cell;
-    this.effects = this.effectsOf(cell);
+    return this.effects = this.effectsOf(cell);
+  }
+
+  /** Starts the row taken. */
+  row(tick: number) {
     if (!this.effects.some(([code, value]) => code === 0xed && value)) {
       this.begin(tick);
       for (const e of this.effects) this.first(e);
     }
-    return this.effects;
   }
 
   /** Does what an effect does in the first tick. */
@@ -106,6 +118,7 @@ export class Channel {
       case 0xea: this.vol = Math.min(1, this.vol + value / 64); break;
       case 0xeb: this.vol = Math.max(0, this.vol - value / 64); break;
       case 0xef: lost.invert++; break;
+      case 0x21: if (value >> 4 === 1) this.toPeriod(this.period - (value & 15) / 4); else if (value >> 4 === 2) this.toPeriod(this.period + (value & 15) / 4); break;
     }
   }
 
@@ -134,14 +147,16 @@ export class Channel {
     }
     this.remember();
     if (typeof note !== 'number') {
-      // Another sample without a note goes on at the same pitch
-      if (other && this.note) this.start(tick, this.note.pitch, 0);
+      if (other && this.note) this.swap(tick, this.note.pitch);
       return;
     }
     const to = this.periodOf(note);
     if (this.has(3, 5) && this.note && !other) { this.target = to; return; }
     this.strike(tick, note, to);
   }
+
+  /** Another sample without a note goes on at the same pitch. */
+  protected swap(tick: number, pitch: number) { this.start(tick, pitch, 0); }
 
   /** Strikes a note, from its beginning or where the effect 9 says. */
   protected strike(tick: number, note: number, period: number) {
@@ -197,6 +212,20 @@ export class Channel {
     if (code === 0xe9 && value && t % value === 0 && (t > 0 || this.cell.note === undefined) && this.note) this.start(tick, this.note.pitch, 0);
   }
 
+  /** Strikes the note again every so many ticks, louder or softer. To be called in each tick that counts. */
+  protected strikeAgain(value: number, t: number, tick: number) {
+    if (!(value & 15) || ++this.retrig < (value & 15)) return;
+    this.retrig = 0;
+    if (t === 0 && this.cell.note !== undefined) return; // struck just now
+    this.vol = clamp(RETRIG[value >> 4](this.vol * 64) / 64, 0, 1);
+    if (this.note) this.start(tick, this.note.pitch, 0);
+  }
+
+  /** Lets the note sound for some ticks and not for others. To be called in each tick that counts. */
+  protected tremble(value: number) {
+    if (--this.tremor.left < 0) this.tremor = this.tremor.on ? { on: false, left: value & 15 } : { on: true, left: value >> 4 };
+  }
+
   protected toPeriod(p: number) {
     const { low, high } = this.setup.periods;
     if (this.period) this.period = clamp(p, Math.min(low, this.period), Math.max(high, this.period));
@@ -223,9 +252,10 @@ export class Channel {
     if (!note || !sound) return;
     if (!sound.loop && this.place >= sound.data.length) { this.stop(tick); return; }
     let { period, vol } = this;
-    if (this.stepwise && this.has(3, 5)) period = periods.of(ROOT + Math.round(periods.semis(period) - this.cents / 100), this.cents);
-    if (t > 0 && this.has(4, 6)) period += this.vibrato.now() / 128;
+    if (this.stepwise && this.has(3, 5)) { const shift = sound.shift ?? 0; period = periods.of(ROOT + shift + Math.round(periods.semis(period) - shift - this.cents / 100), this.cents); }
+    if (t > 0 && this.has(4, 6)) period += this.vibratoDepth * this.vibrato.now() / 128;
     if (t > 0 && this.has(7)) vol = clamp(vol + this.tremolo.now() / 64 / 64, 0, 1);
+    if (this.has(0x1d) && !this.tremor.on) vol = 0;
     const heard = this.heardVol(vol, tick);
     if (heard === undefined) { this.stop(tick); return; }
     let semis = periods.semis(period + this.sway()) - (sound.shift ?? 0);

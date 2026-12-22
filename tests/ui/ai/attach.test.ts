@@ -5,6 +5,7 @@ import { songFromPatch } from '../../../src/core/song';
 import { attach, readContent } from '../../../src/ui/ai/attach';
 import { AttachmentStore, type FileKeeper } from '../../../src/ui/ai/attachmentStore';
 import { DraftStore } from '../../../src/ui/ai/draft';
+import { modBytes, WAVE, xmBytes } from '../../trackerBytes';
 import { midi, off, on, track } from '../../midiBytes';
 
 /** A place to keep files, in memory. */
@@ -26,6 +27,12 @@ describe('attaching files', () => {
     expect(await kind(file('c.json', '{"other": 1}'))).toBe('text');
     // Windows calls MIDI files audio
     expect(await kind(file('d.mid', midi(track([0, on(0, 60)], [96, off(0, 60)])), 'audio/mid'))).toBe('midi');
+    // Tracker files too, by some; and not all are named as such
+    const tune = { samples: [WAVE], patterns: [{ 0: { 0: [60, 1] as const } }] };
+    expect(await kind(file('d.mod', modBytes(tune), 'audio/x-mod'))).toBe('tracker');
+    expect(await kind(file('d.dat', xmBytes({ patterns: [{ 0: { 0: [60, 1] } }] })))).toBe('tracker');
+    expect(await kind(file('go.mod', 'module example.com/x'))).toBe('text');
+    expect(await kind(file('d.xm', xmBytes({})))).toMatch(/plays no notes/);
     expect(await readContent(file('e.txt', new Uint8Array([0x70, 0xe4, 0xe4])))).toEqual({ kind: 'text', text: 'pää' });
   });
 

@@ -1,10 +1,12 @@
 // Attaching files to what is typed for the assistant: reads each, tells its kind by what is in it, and puts it in the draft, or says why it
 // cannot be taken. Nothing is sent, opened or changed by it. See decisions 74 and 75.
-import { binarySize, MAX_BINARY, MAX_FILES, MAX_FILE_NAME, MAX_PDF_BYTES, MAX_TEXT, songToRead, tidyFileName, type Attached, type Content } from '../../core/ai/attachments';
+import { binarySize, MAX_BINARY, MAX_FILES, MAX_FILE_NAME, MAX_PDF_BYTES, MAX_TEXT, songToRead, tidyFileName, trackerToRead, type Attached, type Content } from '../../core/ai/attachments';
 import { madeUpWord } from '../../core/ai/madeUpWord';
 import { bytesToBase64 } from '../../core/base64';
 import { MAX_MIDI_BYTES } from '../../core/midiFile';
 import { midiSongOfBytes, nameOfFile } from '../../core/midiImport';
+import { isTrackerName, nameOfTracker, readTracker } from '../../core/tracker/readTracker';
+import { trackerSong, USUAL_WIDTH } from '../../core/tracker/trackerSong';
 import { fromFile } from '../library';
 import { isMidiFile } from '../midiImport/midiFiles';
 import { freeName } from '../savedStore';
@@ -40,13 +42,20 @@ async function readPdf(f: File, takes: Takes): Promise<Content | { error: string
   return holds(bytes, '/Encrypt') ? { error: 'That PDF file is protected, so the assistant cannot read it.' } : { kind: 'pdf', data: bytesToBase64(bytes) };
 }
 
+/** A tracker file as a song to read, why it cannot be, or null if the bytes are none. */
+function trackerContent(bytes: Uint8Array, name: string): Content | { error: string } | null {
+  const m = readTracker(bytes, name), t = m && ('error' in m ? m : trackerSong(m, USUAL_WIDTH));
+  return t && ('error' in t ? t : { kind: 'tracker', song: trackerToRead(t, t.module.title || nameOfTracker(name)) });
+}
+
 /** What a file holds, or why it cannot be attached. picture: what makes a picture small enough (Strategy). */
 export async function readContent(f: File, takes: Takes = { pictures: true, pdf: true }, picture: PictureMaker = smallerPicture): Promise<Content | { error: string }> {
   if (isMidiFile(f)) {
     const m = midiSongOfBytes(new Uint8Array(await f.slice(0, MAX_MIDI_BYTES + 1).arrayBuffer()));
     return 'error' in m ? m : { kind: 'midi', song: songToRead(m, nameOfFile(f.name)) };
   }
-  if (/^(audio|video)\//.test(f.type)) return { error: 'The assistant cannot hear recordings. To use it in the song, drop it on the tracks.' };
+  // Some systems call tracker files audio too
+  if (/^(audio|video)\//.test(f.type) && !isTrackerName(f.name)) return { error: 'The assistant cannot hear recordings. To use it in the song, drop it on the tracks.' };
   if (f.size > MAX_FILE_BYTES) return { error: 'That file is too large.' };
   if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) return readPdf(f, takes);
   // An SVG picture is text, and is read as that
@@ -54,8 +63,8 @@ export async function readContent(f: File, takes: Takes = { pictures: true, pdf:
     if (!takes.pictures) return { error: 'Pictures cannot be sent to the assistant here.' };
     return picture(f).catch(() => ({ error: 'This browser cannot read that picture. Try a PNG or JPEG file.' }));
   }
-  const text = textOf(new Uint8Array(await f.arrayBuffer()));
-  if (text === null) return { error: 'That is not a kind of file the assistant can read. It takes text, songs, instruments, MIDI files, pictures and PDF files.' };
+  const bytes = new Uint8Array(await f.arrayBuffer()), text = textOf(bytes);
+  if (text === null) return trackerContent(bytes, f.name) ?? { error: 'That is not a kind of file the assistant can read. It takes text, songs, instruments, MIDI and tracker files, pictures and PDF files.' };
   if (/^\s*\{/.test(text)) {
     const s = songFromFile(text);
     if ('song' in s) return { kind: 'song', song: s.song };

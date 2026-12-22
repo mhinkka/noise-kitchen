@@ -66,7 +66,7 @@ export function AskForm({ loop, running, focus, field, onFiles }: {
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
       <div className="ai-ask-buttons">
         <button type="button" className="ai-attach" aria-label="Attach files" onClick={() => void choose()} data-tip-title="Attach files"
-          data-tip={`${takes.pdf ? 'Texts, songs, instruments, MIDI files, pictures and PDF files' : takes.pictures ? 'Texts, songs, instruments, MIDI files and pictures' : 'Texts, songs, instruments and MIDI files'} for the assistant to read. Nothing is opened in the app. What you attach is sent to Anthropic with your question. You can also drop files on this panel, or paste them.`}>+</button>
+          data-tip={`${takes.pdf ? 'Texts, songs, instruments, MIDI and tracker files, pictures and PDF files' : takes.pictures ? 'Texts, songs, instruments, MIDI and tracker files and pictures' : 'Texts, songs, instruments, MIDI and tracker files'} for the assistant to read. Nothing is opened in the app. What you attach is sent to Anthropic with your question. You can also drop files on this panel, or paste them.`}>+</button>
         {running && !text.trim() && !justSent ? <button key="stop" type="button" className="ai-stop" onClick={() => loop.stop()}>Stop</button>
           : <button key="send" type="submit" className="primary" disabled={!text.trim()} data-tip={tip}>Send</button>}
       </div>

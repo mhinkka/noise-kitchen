@@ -1,7 +1,7 @@
-# Plan: managing samples, and opening tracker modules (MOD and XM)
+# Plan: managing samples, and opening tracker modules (MOD, XM and S3M)
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be "simplified".
-Status: **phases 0 to 3 are built** (decisions 82 to 84 and 87 in decisions.md): samples can be managed, MULTI plays them, and MOD and XM files open as songs. Not done of phases 2 and 3: the user has yet to listen to files they know, and OpenMPT's test modules have not been tried.
+Status: **all phases are built** (decisions 82 to 84 and 87 to 89 in decisions.md): samples can be managed, MULTI plays them, MOD, XM and S3M files open as songs, and the assistant can read and modify them. Not done: the user has yet to listen to files they know, OpenMPT's test modules have not been tried, and the assistant's part has not been tried with the real model (docs/ai-eval.md).
 
 ## What the user asked for
 
@@ -193,7 +193,7 @@ The id is shown in the sample's properties, with a button that copies it.
   "Song *Night drive*: Bass, its instrument".
 - One that is used **can still be deleted**, after a question that lists the places. SAMPLER then says *Sample missing*, and clips are silent.
 - **Undo brings it back**, with the same id, so all that used it plays again. After the page is closed it cannot be undone, and the question says so.
-- *Select unused* in the window picks all that nothing uses, to look through and delete. The undo history does not count: its steps go back in order, so a deleted sample is back before what used it.
+- *Select unused* in the window picks all that nothing uses, to look through and delete. *Delete unused…* deletes them at once, after asking. The undo history does not count: its steps go back in order, so a deleted sample is back before what used it.
 
 *Price:* files saved outside the browser cannot be searched. They carry their samples themselves, so nothing is lost.
 
@@ -219,7 +219,7 @@ On a narrow screen the three stand after one another, one at a time. *Sample pro
 - The dialog lists the instruments with their number of notes, each with a box and a button that plays its sample. *As a new song* or *Add to this song*, as now.
 - Below them, what will be different, in a line each: "3 notes use the Amiga's filter, which is left out."
 - The names of samples often hold a message from the author. They go into the song's description, with the title and the kind of file.
-- *Modify it with the assistant* is not offered at first: its passes are written for General MIDI.
+- *Modify it with the assistant* is offered since phase 4, for the sounds and the mix only (decision 88).
 
 ## The model
 
@@ -303,9 +303,16 @@ Zones, envelopes, the volume column, both ways of counting pitch, up to 32 chann
 
 Tests: both pitch tables; packed patterns; envelopes with a hold and a loop; key off with and without an envelope; several samples in one instrument.
 
-### Phase 4: finish
+### Phase 4: finish (built, but for listening)
 
 What listening showed; the assistant reading attached tracker files, and *Modify it with the assistant* if it proves useful for them.
+
+### Phase 5: S3M files (built, but for listening)
+
+Asked by the user after phase 3: "Could s3m format be made supported too?" Up to 32 channels, instruments of one sample in 8 or 16 bits, Scream Tracker 3's lettered effects
+with the memory most of them share, and its global volume and panning. Instruments for the AdLib chip have no sample: they are left out, and the dialog says so.
+
+Tests: packed patterns; signed and unsigned samples; every way of sliding the volume; the three widths of a slide of pitch; the shared memory; cuts; loops common to all channels.
 
 ## Risks
 
@@ -319,8 +326,8 @@ What listening showed; the assistant reading attached tracker files, and *Modify
 
 ## Later
 
-- **S3M and IT**, the formats of Scream Tracker and Impulse Tracker. The player and MULTI are made so that they can follow. IT adds filters and notes that ring on
-  under new ones, which is much more work than S3M.
+- **IT**, the format of Impulse Tracker. It adds filters and notes that ring on under new ones, which is much more work than S3M.
+- **AdLib instruments of S3M files**, played by FM synthesis: a module with the chip's two operators would be needed.
 - **SoundFont files** (`.sf2`): MULTI has most of what they need.
 - **SID files.** They hold a program for the Commodore 64, not notes. Playing them takes an emulator of its processor and its sound chip, as a module that plays the
   file; notes to edit could only be guessed from what the program does. A plan of its own, starting with the licences of the emulators there are.

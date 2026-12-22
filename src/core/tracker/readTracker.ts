@@ -1,6 +1,7 @@
 // Tells which tracker file some bytes are, and reads it. Pure rules.
 import type { TrackerModule } from './module';
 import { readMod, textAt } from './readMod';
+import { isS3m, readS3m } from './readS3m';
 import { isXm, readXm } from './readXm';
 
 /** The largest file read, in bytes. */
@@ -8,8 +9,7 @@ export const MAX_TRACKER_BYTES = 32 * 1024 * 1024;
 
 /** Formats known by their first bytes, or by some further on, that cannot be opened. */
 const OTHERS: readonly [at: number, mark: string, error: string][] = [
-  [0, 'IMPM', 'That is an Impulse Tracker file, which cannot be opened. MOD and XM files can.'],
-  [44, 'SCRM', 'That is a Scream Tracker file, which cannot be opened. MOD and XM files can.'],
+  [0, 'IMPM', 'That is an Impulse Tracker file, which cannot be opened. MOD, XM and S3M files can.'],
   [0, 'PP20', 'That file is packed with PowerPacker. Unpack it first, and open what comes out.'],
 ];
 
@@ -24,6 +24,7 @@ export function readTracker(b: Uint8Array, name: string): TrackerModule | { erro
   if (other) return { error: other[2] };
   if (b.length > MAX_TRACKER_BYTES) return isTrackerName(name) ? { error: 'That file is too large.' } : null;
   if (isXm(b)) return readXm(b);
+  if (isS3m(b)) return readS3m(b);
   const m = readMod(b, isTrackerName(name));
   return m ?? (isTrackerName(name) ? { error: 'That tracker file could not be read. It may be damaged, or packed.' } : null);
 }

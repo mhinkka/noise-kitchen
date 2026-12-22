@@ -6,7 +6,7 @@ import type { ErrandStep } from '../../../src/ui/ai/assistantLoop';
 import { SongImprover, type Improvement } from '../../../src/ui/ai/improver';
 
 const tune = () => songFromPatch({ name: 'Keys', modules: [makeModule('keys', 'k')], cables: [] });
-const how: Improvement = { level: 'sounds', wish: ' Jarre  composition ', tracks: [{ gm: 1, byHand: false }], savedAs: 'Tune (original)' };
+const how: Improvement = { file: 'midi', level: 'sounds', wish: ' Jarre  composition ', tracks: [{ gm: 1, byHand: false }], savedAs: 'Tune (original)' };
 
 /** An improver of an app that shows the song opened after some draws. */
 function improver(draws: number, running = false) {

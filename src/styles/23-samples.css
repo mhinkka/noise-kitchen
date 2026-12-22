@@ -17,9 +17,9 @@
 .smw-new{margin-top:8px;flex:none}
 .smw-newform{display:flex;gap:6px;margin-top:8px}
 .smw-newform input{min-width:0}
-.smw-bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.smw-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .smw-bar button{flex:none}
-.smw-bar input{min-width:0}
+.smw-bar input{flex:1 1 150px!important;min-width:0}
 .smw-cat{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .smw-table{flex:1;min-height:0;overflow:auto;margin:0 -12px;font-size:14px}
 .smw-row{display:grid;grid-template-columns:24px minmax(0,1fr) 62px 66px 84px 44px;gap:8px;align-items:center;min-height:32px;padding:0 12px;cursor:default;content-visibility:auto;contain-intrinsic-height:auto 32px}
@@ -55,8 +55,6 @@
   .smw-shelves,.smw-one{border:0}
   .smw-body[data-part=shelves]>:not(.smw-shelves),.smw-body[data-part=list]>:not(.smw-list),.smw-body[data-part=one]>:not(.smw-one){display:none}
   .lib.smw .smw-back:not(.card):not(.close){display:inline-block}
-  .smw-bar{flex-wrap:wrap}
-  .smw-bar input{flex:1 1 150px!important}
 }
 @container (max-width:520px){
   .smw-row{grid-template-columns:24px minmax(0,1fr) 56px 40px;min-height:42px}

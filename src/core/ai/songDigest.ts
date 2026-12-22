@@ -18,8 +18,8 @@ import { levels } from '../subPath';
 import { linesOfTrack } from '../trackLines';
 import { moduleLabel, panText, pct, pitchText } from './songReader';
 
-/** What is known of a track beyond the song: the program its file asked for, and whether the user chose its instrument by hand. */
-export interface TrackOrigin { gm: GmProgram; byHand: boolean }
+/** What is known of a track beyond the song: the program its MIDI file asked for, whether the user chose its instrument by hand, and whether it plays samples of the file itself. */
+export interface TrackOrigin { gm?: GmProgram; byHand?: boolean; ownSamples?: boolean }
 
 /** The most stretches a song is told in, and the bars of the shortest where it has no sections. */
 const MAX_STRETCHES = 24, STRETCH_BARS = 8;
@@ -54,8 +54,8 @@ function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: Tr
   const lines = linesOfTrack(t).map(l => l.name);
   const sends = Object.entries(t.sends ?? {}).map(([id, v]) => `${pct(v)} to ${id}`);
   return [
-    `- ${t.id} “${trackName(t)}”: played by “${instrumentName(t.instrument)}”${origin?.byHand ? ' (chosen by the user: keep it)' : ''}`,
-    origin && `the file asked for ${gmLabel(origin.gm)}`,
+    `- ${t.id} “${trackName(t)}”: played by “${instrumentName(t.instrument)}”${origin?.byHand ? ' (chosen by the user: keep it)' : origin?.ownSamples ? ' (the file’s own samples: keep it)' : ''}`,
+    origin?.gm !== undefined && `the file asked for ${gmLabel(origin.gm)}`,
     `volume ${pct(t.vol)}`, `pan ${panText(t.pan)}`,
     sends.length > 0 && `sends ${sends.join(', ')}`,
     lanes.length > 0 && `lanes that move ${lanes.join(', ')}`,

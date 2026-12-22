@@ -17,6 +17,7 @@ import { UndoButtons, useToldUndo } from './ui/undoButtons';
 import { useAssistantWay } from './ui/ai/assistantAccess';
 import { AssistantDock } from './ui/ai/assistantDock';
 import { AssistantVeil } from './ui/ai/assistantVeil';
+import type { Improvement } from './ui/ai/improver';
 import { openDialogTitle, useAssistant } from './ui/ai/useAssistant';
 import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
@@ -502,6 +503,13 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(engine); playWhenReady(); };
   /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
   const midiImported = () => { if (midi.opened?.toTracks) showView('tracks'); midi.close(); };
+  /** Opens a song made of a MIDI or tracker file, and has the assistant modify it if asked. warning: what to tell of its samples. */
+  const openImported = (s: Song, warning = '', how?: Improvement) => {
+    const opened = loadSong(s);
+    midiImported();
+    if (how) assistant.improve(opened, how);
+    flash(`Opened “${songName(s)}”.${how?.savedAs ? ` The original is saved as “${how.savedAs}”.` : ''}${warning && ` ${warning}`} Undo brings back the song you had.`);
+  };
   /** Adds the tracks of such a file to the song. warning: what else to say. */
   const addImported = (add: (s: Song) => Song, n: number, warning = '') => {
     const what = `Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”`;
@@ -1265,15 +1273,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
       {midi.opened?.kind === 'midi' && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
-        onOpen={(s, how) => {
-          const opened = loadSong(s);
-          midiImported();
-          if (how) assistant.improve(opened, how);
-          flash(`Opened “${songName(s)}”.${how?.savedAs ? ` The original is saved as “${how.savedAs}”.` : ''} Undo brings back the song you had.`);
-        }}
-        onAdd={addImported} />}
-      {midi.opened?.kind === 'tracker' && <TrackerDialog ctx={engine.ctx} file={midi.opened.file} name={midi.opened.name} song={song} onClose={midi.close} onAdd={addImported}
-        onOpen={(s, warning = '') => { loadSong(s); midiImported(); flash(`Opened “${songName(s)}”.${warning && ` ${warning}`} Undo brings back the song you had.`); }} />}
+        onOpen={(s, how) => openImported(s, '', how)} onAdd={addImported} />}
+      {midi.opened?.kind === 'tracker' && <TrackerDialog ctx={engine.ctx} file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close} onOpen={openImported} onAdd={addImported} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <AssistantVeil on={history.transacting} onStop={() => assistant.loop.stop()} />

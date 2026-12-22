@@ -1,15 +1,15 @@
-// Has the assistant improve a song just opened from a MIDI file: the passes of core/ai/improve.ts, one after another in the panel, as one
+// Has the assistant improve a song just opened from a MIDI or tracker file: the passes of core/ai/improve.ts, one after another in the panel, as one
 // undo step apart from the opening, under the rule that keeps what must stay (core/ai/keepRule.ts). The song is locked from the first pass
 // to the last, also between edits, as the rule compares it with the song that was opened. See decision 69.
-import { improvePasses, tidyWish } from '../../core/ai/improve';
+import { improvePasses, tidyWish, type ImprovedFile } from '../../core/ai/improve';
 import { KeepRule, type ImproveLevel } from '../../core/ai/keepRule';
 import type { TrackOrigin } from '../../core/ai/songDigest';
 import type { Song } from '../../core/song';
 import type { AssistantLoop } from './assistantLoop';
 import type { SongEditor } from './songEditor';
 
-/** What the user asked for. tracks: what is known of each track of the song, in order; savedAs: the name its original was saved under, if it was. */
-export interface Improvement { level: ImproveLevel; wish: string; tracks: readonly TrackOrigin[]; savedAs?: string }
+/** What the user asked for. file: what the song was opened from; tracks: what is known of each track of the song, in order; savedAs: the name its original was saved under, if it was. */
+export interface Improvement { file: ImprovedFile; level: ImproveLevel; wish: string; tracks: readonly TrackOrigin[]; savedAs?: string }
 
 /** What the improver needs of the app. */
 export interface ImproverParts {
@@ -38,9 +38,9 @@ export class SongImprover {
     for (let i = 0; i < DRAWS && !there(); i++) await this.app.rendered();
     if (!there() || this.app.loop.running) return;
     const wish = tidyWish(how.wish), origins = new Map(opened.tracks.map((t, i) => [t.id, how.tracks[i]]));
-    const handPicked = opened.tracks.filter((_, i) => how.tracks[i]?.byHand).map(t => t.id);
-    const passes = improvePasses({ level: how.level, wish, origins, instruments: this.app.instruments() });
-    this.app.editor.begin(new KeepRule(this.app.song(), how.level, handPicked, wish).rule);
+    const kept = opened.tracks.filter((_, i) => how.tracks[i]?.byHand || how.tracks[i]?.ownSamples).map(t => t.id);
+    const passes = improvePasses({ file: how.file, level: how.level, wish, origins, instruments: this.app.instruments() });
+    this.app.editor.begin(new KeepRule(this.app.song(), how.level, kept, wish).rule);
     await this.app.loop.run(passes.map((p, i) => ({
       shown: p.shown, sent: () => p.sent(this.app.song()), ...(i === passes.length - 1 ? { closing: closing(how.savedAs) } : {}),
     })));

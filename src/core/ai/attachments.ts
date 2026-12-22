@@ -1,12 +1,14 @@
-// What the user attaches to a question for the assistant: texts, songs, instruments, MIDI files, pictures and PDF files. The app reads its own kinds itself and
+// What the user attaches to a question for the assistant: texts, songs, instruments, MIDI and tracker files, pictures and PDF files. The app reads its own kinds itself and
 // tells Claude of them as it tells of the open song (songReader.ts), so that Claude knows the form. An overview goes with the question, and
 // the tool read_file gives the rest, also later on. Pictures and PDF files go as they are (fileBlocks.ts), for Claude to look at. What is in a
 // file is data, never the user speaking. See decisions 74 and 75.
 import { CABLE_COLORS } from '../cableColors';
 import { gmLabel } from '../generalMidi';
 import { songOfParts, type MidiSong } from '../midiImport';
+import { MAX_INSTRUMENT_NAME } from '../instrumentInfo';
 import { sanitize } from '../patch';
 import { sanitizeSong, type Song } from '../song';
+import { songOfTracker, type TrackerSong } from '../tracker/trackerSong';
 import type { Patch } from '../types';
 import { describeInstrument, describeSong, readSongPart, type SongPart } from './songReader';
 import { ToolInputError } from './toolInput';
@@ -19,8 +21,8 @@ export type PictureType = typeof PICTURE_TYPES[number];
 /** A picture or a PDF file: what Claude looks at itself, as base64. */
 export type BinaryContent = { kind: 'picture'; type: PictureType; data: string } | { kind: 'pdf'; data: string };
 
-/** What a file holds, once read. A MIDI file is made a song, whose instruments have only the names of the sounds it asks for. */
-export type Content = BinaryContent | { kind: 'text'; text: string } | { kind: 'song' | 'midi'; song: Song } | { kind: 'instrument'; patch: Patch };
+/** What a file holds, once read. A MIDI or tracker file is made a song, whose instruments have only names: of the sounds it asks for, or of its samples. */
+export type Content = BinaryContent | { kind: 'text'; text: string } | { kind: 'song' | 'midi' | 'tracker'; song: Song } | { kind: 'instrument'; patch: Patch };
 
 /** The kinds of files. */
 export type FileKind = Content['kind'];
@@ -52,7 +54,7 @@ const PIECE = 12_000;
 export const MAX_FILE_NAME = 80;
 
 /** What each kind is called. */
-export const KIND_NAMES: Record<FileKind, string> = { text: 'Text', song: 'Song', midi: 'MIDI file', instrument: 'Instrument', picture: 'Picture', pdf: 'PDF file' };
+export const KIND_NAMES: Record<FileKind, string> = { text: 'Text', song: 'Song', midi: 'MIDI file', tracker: 'Tracker file', instrument: 'Instrument', picture: 'Picture', pdf: 'PDF file' };
 
 /** How much the pictures and PDF files among these take, in characters. */
 export const binarySize = (files: readonly Attached[]) => files.reduce((n, f) => n + (isBinary(f) ? f.data.length : 0), 0);
@@ -66,11 +68,27 @@ export function pictureSize(width: number, height: number): { width: number; hei
 /** A file's name without what could end its place in a tag or a sentence. */
 export const tidyFileName = (name: string) => name.replace(/[\u0000-\u001f"“”<>]+/g, ' ').trim().slice(0, MAX_FILE_NAME) || 'File';
 
-/** A MIDI file as a song to read. Its ids are numbers in order, short and the same each time. */
+/** A song with ids that are numbers in order, short and the same each time. */
+const numbered = (s: Song): Song =>
+  ({ ...s, tracks: s.tracks.map((t, i) => ({ ...t, id: `track${i + 1}`, clips: t.clips.map((c, k) => ({ ...c, id: `clip${i + 1}-${k + 1}` })) })) });
+
+/** A MIDI file as a song to read. */
 export function songToRead(m: MidiSong, name: string): Song {
-  const s = songOfParts(m, name, m.parts.map(part => ({ part, instrument: { modules: [], cables: [], name: gmLabel(part.gm) } })), CABLE_COLORS);
-  return { ...s, tracks: s.tracks.map((t, i) => ({ ...t, id: `track${i + 1}`, clips: t.clips.map((c, k) => ({ ...c, id: `clip${i + 1}-${k + 1}` })) })) };
+  return numbered(songOfParts(m, name, m.parts.map(part => ({ part, instrument: { modules: [], cables: [], name: gmLabel(part.gm) } })), CABLE_COLORS));
 }
+
+/** A tracker file as a song to read, whose instruments are named after their samples. */
+export function trackerToRead(t: TrackerSong, name: string): Song {
+  const s = songOfTracker(t, name, t.parts, new Map());
+  const names = t.parts.map(p => p.samples.map(n => t.module.samples[n].name.trim()).filter(Boolean).join(', '));
+  return numbered({ ...s, tracks: s.tracks.map((x, i) => ({ ...x, instrument: { modules: [], cables: [], name: `Samples: ${names[i] || 'without names'}`.slice(0, MAX_INSTRUMENT_NAME).trim() } })) });
+}
+
+/** Whether a file is read as a song. */
+const isSong = (f: Attached): f is Attached & { song: Song } => f.kind === 'song' || f.kind === 'midi' || f.kind === 'tracker';
+
+/** What to know of a tracker file besides, as its samples cannot be heard or copied. */
+const OF_TRACKER = 'Its samples are not here, and may sound at another pitch than their notes say. To get the song with its own samples, the user chooses Import MIDI or tracker file… in the Song menu.';
 
 /** The overview of a file, in at most max characters. */
 function overview(f: Exclude<Attached, BinaryContent>, max: number): string {
@@ -78,7 +96,7 @@ function overview(f: Exclude<Attached, BinaryContent>, max: number): string {
   if (text.length > max) {
     return `${text.slice(0, max)}\n(Cut here: ${f.kind === 'text' ? `read_file with from ${max} gives what comes next` : 'read_file gives it part by part'}.)`;
   }
-  return f.kind === 'song' || f.kind === 'midi' ? `${text}\n(An overview: read_file with a track or a clip gives the clips and their notes.)` : text;
+  return isSong(f) ? `${text}\n(An overview: read_file with a track or a clip gives the clips and their notes.${f.kind === 'tracker' ? ` ${OF_TRACKER}` : ''})` : text;
 }
 
 /** Files as they go with a question, each in a tag of its own that its text cannot know, sharing the room; '' for none. */
@@ -102,6 +120,7 @@ export function readAttached(f: Attached, part: FilePart): unknown {
   }
   if (f.kind === 'instrument') return { file: f.name, ...describeInstrument(f.patch, true) };
   if (part.instrument && f.kind === 'midi') throw new ToolInputError('A MIDI file has no instruments, only the names of the sounds it asks for.');
+  if (part.instrument && f.kind === 'tracker') throw new ToolInputError(`Of a tracker file’s instruments only the names of their samples are here. ${OF_TRACKER}`);
   return { file: f.name, content: readSongPart(f.song, part, part.instrument) };
 }
 
@@ -117,7 +136,7 @@ export function checkAttached(x: unknown): Attached | null {
     const type = PICTURE_TYPES.find(t => t === f.type);
     return type ? { ...own, kind: 'picture', type, data: f.data } : null;
   }
-  if (f.kind === 'song' || f.kind === 'midi') { const song = sanitizeSong(f.song); return song && { ...own, kind: f.kind, song }; }
+  if (f.kind === 'song' || f.kind === 'midi' || f.kind === 'tracker') { const song = sanitizeSong(f.song); return song && { ...own, kind: f.kind, song }; }
   if (f.kind === 'instrument') { const patch = sanitize(f.patch); return patch && { ...own, kind: 'instrument', patch }; }
   return null;
 }

@@ -13,12 +13,10 @@ import type { Improvement } from '../ai/improver';
 import { tipAttrs } from '../menuLists';
 import { MidiPartList, MidiRemarks } from '../midiParts';
 import { instrumentTip } from '../presetMenu';
-import { savedSongs } from '../songLibrary';
 import { useSettings } from '../settings';
 import { minutes } from '../songDialog';
-import { ImproveChoice, useImproving, type ImproveFields } from './improveChoice';
+import { ImproveChoice, NO_ROOM, useImprovement } from './improveChoice';
 import { MidiInstruments } from './instruments';
-import { keepOriginal, originalName } from './keepOriginal';
 
 /** What is chosen for a part: whether it comes along, the key of its instrument, and whether the user chose that. */
 interface Pick { on: boolean; key: string; byHand?: boolean }
@@ -31,7 +29,7 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
   file: MidiSong; name: string; song: Song; loop: AssistantLoop; onOpen(s: Song, improve?: Improvement): void; onAdd(add: (s: Song) => Song, tracks: number): void; onClose(): void;
 }) {
   const instruments = useMemo(() => new MidiInstruments(), []);
-  const { trackPalette, improveLevel } = useSettings(), improving = useImproving(loop).on;
+  const { trackPalette } = useSettings();
   const [name, setName] = useState(fileName);
   const [picks, setPicks] = useState<readonly Pick[]>(() => file.parts.map(p => ({ on: true, key: instruments.nearest(p.gm) })));
   const set = (i: number, change: Partial<Pick>) => setPicks(ps => ps.map((p, j) => (j === i ? { ...p, ...change } : p)));
@@ -61,16 +59,11 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
   ];
   const none = !played.length, own = name.trim();
 
-  const [improve, setImprove] = useState<ImproveFields>({ wish: '', keep: false });
-  const [noRoom, setNoRoom] = useState(false);
-  const [taken] = useState(() => savedSongs.read().map(x => x.name));
+  const improvement = useImprovement(loop, 'midi', own);
   const open = () => {
     const made = songOfParts(file, own, played, trackPalette);
-    if (!improving) { onOpen(made); return; }
-    // Saved before anything is opened or asked, so that without room for it nothing is done, and nothing spent
-    const savedAs = improve.keep ? keepOriginal(made) : undefined;
-    if (savedAs === null) { setNoRoom(true); return; }
-    onOpen(made, { level: improveLevel, wish: improve.wish, tracks: tracks.map(t => t.origin), savedAs });
+    const how = improvement.plan(made, tracks.map(t => t.origin));
+    if (how !== null) onOpen(made, how);
   };
 
   return (
@@ -87,7 +80,7 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
           </div>
           <p className="empty">{minutes(secondsBetween(whole, 0, songEnd(whole)))} · {tempoText(file)} · {file.beatsPerBar} beats to a bar</p>
           {/* Above the parts, as a long list would hide it */}
-          <ImproveChoice loop={loop} fields={improve} onChange={f => { setImprove(f); setNoRoom(false); }} originalAs={originalName(own, taken)} />
+          <ImproveChoice {...improvement.shown} />
           <MidiPartList noun="part" onTick={(on, i) => (i !== undefined ? set(i, { on }) : setPicks(ps => ps.map(p => ({ ...p, on }))))}
             rows={file.parts.map((p, i) => {
               const { on, key } = picks[i], c = instruments.get(key);
@@ -106,9 +99,9 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
           <MidiRemarks remarks={remarks} />
         </section>
         <footer className="lib-foot">
-          {noRoom && <p className="note bad" role="alert">This browser has no room to save the original. Delete songs you no longer need, or untick it, and open again. Nothing has been opened yet.</p>}
+          {improvement.noRoom && <p className="note bad" role="alert">{NO_ROOM}</p>}
           <div className="instbtns">
-            <button ref={openButton} className="primary" disabled={none} onClick={open} title="In place of the song at hand. Undo brings that back.">{improving ? 'Open as a new song and modify' : 'Open as a new song'}</button>
+            <button ref={openButton} className="primary" disabled={none} onClick={open} title="In place of the song at hand. Undo brings that back.">{improvement.on ? 'Open as a new song and modify' : 'Open as a new song'}</button>
             <button disabled={none} onClick={() => onAdd(s => addParts(s, played, trackPalette), played.length)}
               title={`Adds these as further tracks, from the start of the song. They play at its tempo, ${Math.round(song.bpm * 10) / 10} bpm.`}>Add to this song</button>
           </div>

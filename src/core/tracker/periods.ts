@@ -17,6 +17,9 @@ export const WIDE_PERIODS = amiga(14, 6848);
 /** Those of XM files that count as the Amiga does. */
 export const XM_PERIODS = amiga(0.25, 8000);
 
+/** Those of S3M files. */
+export const S3M_PERIODS = amiga(16, 8192);
+
 /** The note at period 0 of linear ones, and how many of them make a semitone. */
 const TOP = 132, IN_SEMITONE = 16;
 /** Those of XM files where every semitone is as wide. */

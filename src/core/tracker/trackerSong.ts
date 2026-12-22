@@ -21,6 +21,8 @@ export interface TrackerSong extends Omit<Timing, 'beats' | 'rowsPerBeat'> {
   module: TrackerModule; global: { vol: number; line?: Line }; tick: number; parts: TrackerPart[]; sections: SongSection[]; loop?: { start: number; end: number }; remarks: string[]; about?: string; beats: number; secs: number;
 }
 
+/** How far apart the channels of a MOD file are unless asked otherwise: half as far as on the Amiga, whose left and right were wholly apart, which suits headphones. */
+export const USUAL_WIDTH = 0.5;
 /** Four beats to a bar, as nearly all of these files count. */
 const BEATS_PER_BAR = 4;
 /** The most notes of one track at once: as many as KEYS plays. */
@@ -158,7 +160,7 @@ function aboutTracker(m: TrackerModule): string | undefined {
 /** Works out the song of a module, or why there is none. width: how far apart its channels are, where 1 is as on the Amiga. */
 export function trackerSong(m: TrackerModule, width: number): TrackerSong | { error: string } {
   const heard = playThrough(m, width);
-  if (!heard.notes.length) return { error: 'That tracker file plays no notes.' };
+  if (!heard.notes.length) return { error: heard.lost.adlib ? 'That tracker file plays only the AdLib sound chip, which has no samples to open.' : 'That tracker file plays no notes.' };
   const { beats, rowsPerBeat, ...time } = timingOf(heard.rows, heard.ticks), played = stretches(heard.rows, beats), shared = drafts(heard.notes);
   const { secs: tick, steady: even } = usualTick(heard.rows);
   const partsAt = (finest: number) => shared.map((d): TrackerPart => {
@@ -175,6 +177,7 @@ export function trackerSong(m: TrackerModule, width: number): TrackerSong | { er
     ...(m.damaged ? ['The file is damaged or cut short. What could be read is here.'] : []),
     ...(heard.cut ? ['The file is very long, or never ends. Its first part is here.'] : []),
     ...(rowsPerBeat !== 4 ? [`It is written with ${rowsPerBeat} rows to a beat here, as its tempo would not fit a song otherwise.`] : []),
+    ...(lost.adlib ? [`${lost.adlib === 1 ? 'One note is' : `${lost.adlib.toLocaleString('en')} notes are`} for the AdLib sound chip, which has no samples. ${lost.adlib === 1 ? 'It is' : 'They are'} left out.`] : []),
     ...(lost.filter ? [`${times(lost.filter)} it switches the filter of the Amiga, which is left out.`] : []),
     ...(lost.invert ? [`${times(lost.invert)} it changes a sample while that plays, which is left out.`] : []),
     ...(lost.pan ? [`${times(lost.pan)} it has an effect for panning, which the Amiga does not know. It is left out.`] : []),
