@@ -62,7 +62,7 @@ cost has not grown much (the panel's total at the top).
 
 ### Improving a MIDI file as it is opened
 
-Open a file from the Song menu with *Improve it with the assistant* ticked. Listen before and after with Undo and Redo, and write down whether it got better. On a plan, also write down how many rounds of tools each pass got.
+Open a file from the Song menu with *Modify it with the assistant* ticked. Listen before and after with Undo and Redo, and write down whether it got better. On a plan, also write down how many rounds of tools each pass got.
 
 33. **Start:** a file with drums and several parts, *Sounds and mix*, no words. — Says what it took the music for; instruments, effects, pan and levels fit; no part lost; at most a refused call or two per pass, each corrected.
 34. The same file with *Jarre composition*. — Clearly another sound than case 33: strings with a phaser or slow movement, sequenced bass, echo or hall. The description names the wish and claims no artist.

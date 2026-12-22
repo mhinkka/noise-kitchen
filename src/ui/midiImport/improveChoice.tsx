@@ -25,8 +25,8 @@ export function ImproveChoice({ loop, fields, onChange, originalAs }: {
   if (!way) return null;
   return (
     <div className="midi-improve">
-      <Toggle label="Improve it with the assistant" value={on} disabled={running} onChange={improveMidi => setSettings({ improveMidi })}
-        help={running ? 'The assistant is answering now. Wait for it to end, or stop it, to have it improve this song.'
+      <Toggle label="Modify it with the assistant" value={on} disabled={running} onChange={improveMidi => setSettings({ improveMidi })}
+        help={running ? 'The assistant is answering now. Wait for it to end, or stop it, to have it modify this song.'
           : `For Open as a new song only. ${way === 'plan' ? 'It counts toward your Claude plan’s usage limits.' : 'It is paid with your API key, and the panel shows what it costs.'} Undo brings back the plain song.`} />
       {on && (
         <div className="midi-improve-how">

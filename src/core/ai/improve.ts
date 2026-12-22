@@ -83,7 +83,7 @@ export function improvePasses({ level, wish, origins, instruments }: ImproveBrie
     { name: 'the mix and movement', task: MIX, more: song => `Knobs that can follow a line, by track: the module's id, its knobs, their values now and their ranges.\n<knobs>\n${knobsToMove(song)}\n</knobs>` },
   ];
   return passes.map(({ name, task, more }, i) => ({
-    shown: `${i ? 'Now' : `Improve this song from a MIDI file${wish ? `: ${wish}` : ''}. First`} ${name} (${i + 1} of ${passes.length}).`,
+    shown: `${i ? 'Now' : `Modify this song from a MIDI file${wish ? `: ${wish}` : ''}. First`} ${name} (${i + 1} of ${passes.length}).`,
     sent: song => [rules(level, i + 1, passes.length), task, wishText(wish), more?.(song), songText(songDigest(song, origins))].filter(Boolean).join('\n\n'),
   }));
 }
