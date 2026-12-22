@@ -186,6 +186,12 @@ At the left of the rack, *Add module* lists every module, and at the left of the
 
 The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. Where there is little room, as on a phone or beside the open assistant, the panels start folded; a panel then opens over the view and closes when you have chosen.
 
+#### Toolbars
+
+Each toolbar stays on one line. Where there is not room for everything, the tools used least leave it first. The **⋯** button at its right opens a list of all its tools, in the same order, and they work there as in the toolbar. Only the cog of Settings is not on it, as it always shows.
+
+A pin beside each tool keeps it in the toolbar at every width. If you pin more than one line holds, the toolbar takes more lines. *Show all, on several lines* at the bottom of the list shows everything all the time. Every toolbar has its own choices, and this browser remembers them.
+
 #### Mixer
 
 **Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), *Enabled*, *M* and *S*, what it sends to effect tracks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.

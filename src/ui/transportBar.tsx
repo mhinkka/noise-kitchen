@@ -1,16 +1,14 @@
-// The song's controls in the toolbar: back to the start, play and stop, record, loop, the playhead's place, and the tempo.
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+// The song's controls in the toolbar, each an item of its own there: back to the start with play and stop, loop, and the tempo. Record is in
+// recordButton.tsx and the playhead's place in songPlace.tsx. Space plays and stops too.
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
 import { setTempoAt } from '../core/tempo';
 import { LoopIcon } from './loopIcon';
 import { playOrStop } from './playSong';
-import { RecordButton } from './recordButton';
-import { SongPlace } from './songPlace';
-import type { Recording } from './useRecording';
 import { loopToggled } from '../core/undoLabels';
 
-/** What the bar needs to change the song (see History). */
+/** What the controls need to change the song (see History). */
 interface SongEdits {
   /** Records an undo step and changes the song; the label says what the change does. */
   change(fn: (s: Song) => Song, label: string): void;
@@ -22,44 +20,54 @@ const SPACE_TAKEN = 'input,textarea,select,button,a,[contenteditable=true],[role
 /** Whether the song is playing, as a hook. */
 const usePlaying = (engine: Engine) => useSyncExternalStore(engine.transport.subscribe, () => engine.transport.playing);
 
-/** The transport's buttons, position and tempo. Space plays and stops too. */
-export function TransportBar({ engine, song, edits, recording }: { engine: Engine; song: Song; edits: SongEdits; recording: Recording }) {
-  const { transport } = engine;
-  // With tempo changes in the song, the tempo where the playhead is
-  const now = useSyncExternalStore(transport.subscribe, () => transport.bpm), bpm = song.tempos ? now : song.bpm;
-  const looping = !!song.loop && !song.loop.off;
-  const playing = usePlaying(engine);
-
-  const toggle = useCallback(() => playOrStop(engine), [engine]);
-
+/** Makes Space play and stop the song, wherever the buttons are. */
+export function useSpacePlays(engine: Engine) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.(SPACE_TAKEN)) return;
       e.preventDefault();
-      toggle();
+      playOrStop(engine);
     };
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);
-  }, [toggle]);
+  }, [engine]);
+}
+
+/** Back to the start, and play or stop. */
+export function PlayButtons({ engine }: { engine: Engine }) {
+  const { transport } = engine, playing = usePlaying(engine);
 
   return (
-    <span className="tgroup tport" role="group" aria-label="Song">
+    <span className="tgroup tport" role="group" aria-label="Play">
       <button onClick={() => transport.seek(0)} aria-label="Back to the start" title="Back to the start of the song">
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M1.5 1.5H3v7H1.5zM8.5 1.5v7L3.5 5z" /></svg>
       </button>
-      <button className={playing ? 'on' : ''} aria-pressed={playing} aria-label={playing ? 'Stop the song' : 'Play the song'} onClick={toggle}
+      <button className={playing ? 'on' : ''} aria-pressed={playing} aria-label={playing ? 'Stop the song' : 'Play the song'} onClick={() => playOrStop(engine)}
         title={playing ? 'Stop the song (Space). Sequencers that follow it stop too.' : 'Play the song (Space). It stops by itself after its last bar, and Play then starts it over. Sequencers with Run on play in time with it.'}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d={playing ? 'M2 2h6v6H2z' : 'M2.5 1.2 8.8 5 2.5 8.8z'} /></svg>
       </button>
-      <RecordButton recording={recording} />
+    </span>
+  );
+}
+
+/** Loop on or off. */
+export function LoopButton({ song, edits }: { song: Song; edits: SongEdits }) {
+  const looping = !!song.loop && !song.loop.off;
+  return (
+    <span className="tgroup tport">
       <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop, loopToggled(song))}
         title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
         <LoopIcon />
       </button>
-      <SongPlace engine={engine} song={song} />
-      <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v), `Set the tempo to ${v}`)} />
     </span>
   );
+}
+
+/** The tempo where the playhead is, to read and to change. */
+export function SongTempo({ engine: { transport }, song, edits }: { engine: Engine; song: Song; edits: SongEdits }) {
+  // With tempo changes in the song, the tempo where the playhead is
+  const now = useSyncExternalStore(transport.subscribe, () => transport.bpm), bpm = song.tempos ? now : song.bpm;
+  return <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v), `Set the tempo to ${v}`)} />;
 }
 
 /** The tempo field. It takes effect on Enter and on leaving the field. */

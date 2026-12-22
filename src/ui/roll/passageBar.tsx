@@ -1,10 +1,10 @@
-// The piano roll's own play and record buttons, for the chosen bars and beats, and whether the other tracks play along.
+// The piano roll's own play and record buttons, for the chosen bars and beats, and the button for whether the other tracks play along.
 import { LoopIcon } from '../loopIcon';
 import type { PassageControls } from './usePassage';
 
 /** The buttons. place: the chosen beats in words, or undefined for the whole clip. */
 export function PassageBar({ passage, place }: { passage: PassageControls; place?: string }) {
-  const { playing, recording, others, loop } = passage, what = place ?? 'the whole clip';
+  const { playing, recording, loop } = passage, what = place ?? 'the whole clip';
   return (
     <span className="tgroup tport roll-play" role="group" aria-label="Play and record the notes">
       <button className={playing ? 'on' : ''} aria-pressed={playing} aria-label={playing ? 'Stop the notes' : 'Play the notes'} onClick={passage.play}
@@ -19,10 +19,16 @@ export function PassageBar({ passage, place }: { passage: PassageControls; place
         title={loop ? `Loop: ${what} plays over and over. Click to play it once, or to the end of this round.` : `Loop: play ${what} over and over, until you stop it.`}>
         <LoopIcon />
       </button>
-      <button className={'roll-others' + (others ? ' on' : '')} aria-pressed={others} onClick={() => passage.setOthers(!others)}
+    </span>
+  );
+}
+
+/** Whether the other tracks play along. */
+export function OthersButton({ passage: { others, setOthers } }: { passage: PassageControls }) {
+  return (
+      <button className={'roll-others' + (others ? ' on' : '')} aria-pressed={others} onClick={() => setOthers(!others)}
         title={others ? 'The other tracks play along with these buttons. Click to hear only this track.' : 'These buttons play only this track. Click to hear the other tracks too.'}>
         <i className="swled" />Other tracks
       </button>
-    </span>
   );
 }

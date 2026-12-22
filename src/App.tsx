@@ -74,7 +74,11 @@ import { useRectSelect } from './ui/rectSelect';
 import { showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
 import { WelcomeDialog } from './ui/welcomeDialog';
-import { TransportBar } from './ui/transportBar';
+import { LoopButton, PlayButtons, SongTempo, useSpacePlays } from './ui/transportBar';
+import { RecordButton } from './ui/recordButton';
+import { SettingsButton } from './ui/settingsButton';
+import { SongPlace } from './ui/songPlace';
+import { Toolbar } from './ui/toolbar';
 import { TrackList } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { ArmedInput } from './ui/armedInput';
@@ -175,7 +179,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const closeWelcome = useCallback(() => { setWelcomeOpen(false); onGreetedRef.current(); }, [onGreetedRef]);
   const [subLibsOpen, setSubLibsOpen] = useState(false);
   const closeSubLibs = useCallback(() => setSubLibsOpen(false), []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  useSpacePlays(engine);
   const [helpType, setHelpType] = useState<ModType | null>(null);
   const closeHelp = useCallback(() => setHelpType(null), []);
   const { scroller, box, rack, zoom, zoomTo } = useRackZoom();
@@ -1146,20 +1152,18 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       <Defs />
       <header className="top">
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
-        <div className="tools">
-          <span className="tgroup">
-            <UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} />
-          </span>
-          <ViewSwitch view={settings.view} />
-          <TransportBar engine={engine} song={song} edits={history} recording={recording} />
-          <MixerButton engine={engine} />
-          <BackToLine engine={engine} />
-          <span className="tspacer" />
-          {settings.showCpu && <LoadMeter engine={engine} song={song} patch={root} onReveal={revealOne} />}
-          <button className="icon cog" aria-label="Settings" title="Settings: live displays, CPU meter, tooltips, cables, Welcome and About" onClick={() => setSettingsOpen(true)}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
-          </button>
-        </div>
+        <Toolbar id="main" label="Song and views" items={[
+          { id: 'undo', name: 'Undo and redo', rank: 80, group: 'undo', node: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span> },
+          { id: 'view', name: 'View', rank: 90, group: 'view', node: <ViewSwitch view={settings.view} /> },
+          { id: 'play', name: 'Play', rank: 100, group: 'song', node: <PlayButtons engine={engine} /> },
+          { id: 'record', name: 'Record', rank: 70, group: 'song', node: <span className="tgroup tport"><RecordButton recording={recording} /></span> },
+          { id: 'loop', name: 'Loop', rank: 50, group: 'song', node: <LoopButton song={song} edits={history} /> },
+          { id: 'place', name: 'Where the song is', rank: 60, group: 'place', node: <SongPlace engine={engine} song={song} /> },
+          { id: 'tempo', name: 'Tempo', rank: 40, group: 'place', node: <SongTempo engine={engine} song={song} edits={history} /> },
+          { id: 'mixer', name: 'Mixer', named: true, rank: 45, group: 'mixer', node: <MixerButton engine={engine} /> },
+          { id: 'line', name: 'Back to the line', named: true, rank: 65, group: 'mixer', node: <BackToLine engine={engine} /> },
+          ...(settings.showCpu ? [{ id: 'cpu', name: 'CPU meter', named: true, rank: 10, group: 'cpu', end: true, node: <LoadMeter engine={engine} song={song} patch={root} onReveal={revealOne} /> }] : []),
+        ]} last={<SettingsButton onOpen={openSettings} />} />
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
@@ -1168,9 +1172,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
-            <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}>
-              <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
-            </RackBar>
+            <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
+              menu={<InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />} />
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>

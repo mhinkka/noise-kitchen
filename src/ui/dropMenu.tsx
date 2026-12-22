@@ -4,7 +4,7 @@
 //
 // Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ModuleUse } from '../core/instrumentInfo';
 import type { InstrumentUse } from '../core/songInstruments';
@@ -15,6 +15,7 @@ import { TIP_HOLD } from './holdTip';
 import { useLatest } from './hooks';
 import { subscribeSaved } from './savedChanges';
 import { TIP_MARKDOWN } from './tooltip';
+import { ToolsMenuClose } from './toolsMenu';
 
 /** An entry that does something when chosen. */
 export interface MenuItem {
@@ -174,7 +175,7 @@ const ROOT = '';
  * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
  * between entries. A menu or sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, label, entries, search, overPage }: {
+export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, label, entries, search, overPage: over_ }: {
   button: React.ReactNode; buttonClass?: string; title?: string;
   /** The button's accessible name, for one that shows only its arrow. */
   buttonLabel?: string;
@@ -186,6 +187,8 @@ export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, l
   /** Draws the lists over the whole page rather than beside the button: for a button in a dialog, whose edges would cut them. */
   overPage?: boolean;
 }) {
+  // In a toolbar's ⋯ menu, whose edges would cut the lists too, choosing something closes that menu as well
+  const closeTools = useContext(ToolsMenuClose), overPage = over_ || !!closeTools;
   const [list, setList] = useState<MenuEntry[] | null>(null); // null while closed
   const [searches, setSearches] = useState<Searches>({});
   // Keys of the open sub-menus, one per level, and where each one's entry is on screen
@@ -245,7 +248,7 @@ export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, l
   };
   const itemsOf = (e: MenuSub) => shownOf(e.key, e.items, e.search);
 
-  const choose = (it: MenuItem) => { close(); it.onSelect(); };
+  const choose = (it: MenuItem) => { close(); closeTools?.(); it.onSelect(); };
   // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
   const narrow = open && window.matchMedia(NARROW).matches;
   const item = (it: MenuItem) => (
