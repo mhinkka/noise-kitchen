@@ -1255,12 +1255,14 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Context.* In a small window the toolbars wrapped, on a small phone to six lines, which left little room for the music.
 
 *Decision.*
-- **A toolbar is a list of items** (`ToolItem`, `ui/toolbar.tsx`), each with a rank. `fitItems` (`core/toolbarFit.ts`) shows the pinned ones, then the others by rank until one does not fit. It stops there even if a smaller one would fit, so that items leave in the same order at every width.
-- **Things of use only together are one item**, such as Undo and Redo. Items of one group stand close, and an empty space parts the groups.
-- **The ⋯ menu holds every item**, also those in the toolbar, in the same order, which cannot be changed. It draws the same controls a second time rather than menu entries for them, so nothing has to be written twice.
+- **All toolbars and their items are listed in one place** (`core/toolbars.ts`), each item with a rank. `fitItems` (`core/toolbarFit.ts`) shows the pinned ones, then the others by rank until one does not fit. It stops there even if a smaller one would fit, so that items leave in the same order at every width.
+- **Things of use only together are one item**, such as Undo and Redo. Items of one group stand close, and an empty space parts the groups. The order cannot be changed.
+- **The ⋯ menu holds only what does not fit**, and is there only then. A first version listed everything there, with all the pins; those moved to a tab of Settings, which shows all toolbars at once, also the one of the piano roll while it is closed. A pin in the menu brings an item to the toolbar at once.
+- **The menu draws the controls themselves** rather than menu entries for them, so nothing has to be written twice.
 - **More than one line only when asked for**: by pinning more than fits, or by *Show all, on several lines*, for each toolbar.
-- **Settings stays at the right of ⋯** in the main toolbar, always, and so is not in the menu.
+- **Settings stays at the right of ⋯** in the main toolbar, always.
 
 *Consequences.*
 - Items without room stay in the page, out of sight, so that their width is known when room comes back. A control must therefore not listen for keys of the whole page.
-- The CPU meter measures once more while the menu of the main toolbar is open.
+- The CPU meter measures once more while it is in an open ⋯ menu.
+- An id in `TOOLBARS` is what pins are kept by, so it must not change.

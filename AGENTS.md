@@ -270,8 +270,9 @@ The user has asked for these; follow them in every change.
   - Dragging the header moves any such dialog (`ui/dialogDrag.ts`).
   - `<ResizeGrip />` as the dialog's last child makes it resizable (`ui/dialogResize.tsx`).
   - `ui/tabs.tsx` gives a dialog tabs.
-- **Toolbars.** Each is a `Toolbar` (`ui/toolbar.tsx`) given its tools as items, which keeps to one line by the rule in `core/toolbarFit.ts` and lists them all in its ⋯ menu (`ui/toolsMenu.tsx`).
-  So a tool may be in the page twice, or out of sight: keep keys and other work that must happen once out of it (as `useSpacePlays`), and draw its menus over the page. See decision 80.
+- **Toolbars.** Each is a `Toolbar` (`ui/toolbar.tsx`), which keeps to one line by the rule in `core/toolbarFit.ts` and moves the rest into its ⋯ menu (`ui/toolsMenu.tsx`).
+  What is in them, in order, is listed in `core/toolbars.ts`, from which Settings makes its Toolbars tab (`ui/toolbarSettings.tsx`): a new tool goes there and in the `nodes` of its toolbar.
+  A tool may be in the page twice, or out of sight: keep keys and other work that must happen once out of it (as `useSpacePlays`), and draw its menus over the page. See decision 80.
   What serves both views goes in the header in `App.tsx`, what only concerns the tracks in
   `ui/tracks/trackList.tsx`, and what only concerns the instrument in `ui/rackBar.tsx`. Menus need a `.tools` around them.
   A `DropMenu` in a dialog needs `overPage`, or the dialog's edges cut it.

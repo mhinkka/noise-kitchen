@@ -188,9 +188,9 @@ The arrow at the top folds a panel into a narrow strip, and a click on the strip
 
 #### Toolbars
 
-Each toolbar stays on one line. Where there is not room for everything, the tools used least leave it first. The **⋯** button at its right opens a list of all its tools, in the same order, and they work there as in the toolbar. Only the cog of Settings is not on it, as it always shows.
+Each toolbar stays on one line. Where there is not room for everything, the tools used least move into a **⋯** menu at its right, where they work as in the toolbar. When everything fits, there is no such menu.
 
-A pin beside each tool keeps it in the toolbar at every width. If you pin more than one line holds, the toolbar takes more lines. *Show all, on several lines* at the bottom of the list shows everything all the time. Every toolbar has its own choices, and this browser remembers them.
+Click the pin beside a tool in the menu to keep it in the toolbar at every width. *Toolbars* in Settings lists everything in every toolbar, to pin and unpin. If you pin more than one line holds, the toolbar takes more lines. *Show all, on several lines* never hides anything. This browser remembers your choices.
 
 #### Mixer
 
@@ -308,7 +308,7 @@ Answers appear as they are written, and each shows what it cost and how long it 
 
 #### Settings
 
-The cog at the right end of the toolbar opens the settings, in four tabs. *General* opens first, with **Welcome…** and **About Noise Kitchen…** at the top, then how the page looks and behaves; *Devices* holds the audio, microphone and MIDI settings; *Colors* the colours of cables, tracks and sections; and *Assistant* the assistant.
+The cog at the right end of the toolbar opens the settings, in five tabs. *General* opens first, with **Welcome…** and **About Noise Kitchen…** at the top, then how the page looks and behaves; *Devices* holds the audio, microphone and MIDI settings; *Toolbars* what always shows in each toolbar; *Colors* the colours of cables, tracks and sections; and *Assistant* the assistant.
 
 Among them: how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the CPU meter; tooltip speed; how far cables droop; the colours new cables, and new tracks, take in turn, and those of a song's sections (add, remove or change them with a colour picker).
 

@@ -1,4 +1,4 @@
-// The Settings dialog, opened by the cog in the toolbar, in tabs: General (with how the page behaves), Devices (audio, microphone, MIDI), Colors and Assistant.
+// The Settings dialog, opened by the cog in the toolbar, in tabs: General (with how the page behaves), Devices (audio, microphone, MIDI), Toolbars, Colors and Assistant.
 // Every change applies at once and is kept in this browser.
 import { useEffect, useState } from 'react';
 import type { OutputDelay } from '../audio/outputDelay';
@@ -10,6 +10,7 @@ import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
 import { ResizeGrip } from './dialogResize';
+import { ToolbarSettings } from './toolbarSettings';
 import { Tabs, tabPanelProps, type TabDef } from './tabs';
 import { CABLE_SAGS, setSettings, TAKE_SHIFTS, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
@@ -33,10 +34,10 @@ function RestartAudio({ delay }: { delay: OutputDelay }) {
 }
 
 /** The tabs of Settings. */
-type Tab = 'general' | 'devices' | 'colors' | 'assistant';
+type Tab = 'general' | 'devices' | 'toolbars' | 'colors' | 'assistant';
 const TABS: readonly TabDef<Tab>[] = [
   { id: 'general', label: 'General' }, { id: 'devices', label: 'Devices' },
-  { id: 'colors', label: 'Colors' }, { id: 'assistant', label: 'Assistant' },
+  { id: 'toolbars', label: 'Toolbars' }, { id: 'colors', label: 'Colors' }, { id: 'assistant', label: 'Assistant' },
 ];
 
 /**
@@ -90,6 +91,7 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
             <Choice label="Microphone takes" value={s.takeShift} options={TAKE_SHIFTS} onChange={v => setSettings({ takeShift: v })}
               help="Where a recording from the microphone is put. The app takes off the delays the browser reports; if your takes still land late, put them earlier here. Record a few claps on the beat with the metronome to find the right amount." />
           </>}
+          {tab === 'toolbars' && <ToolbarSettings />}
           {tab === 'colors' && <>
             <CablePaletteEditor />
             <TrackPaletteEditor />

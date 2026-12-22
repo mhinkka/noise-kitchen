@@ -22,11 +22,11 @@ function CablesControl() {
 /** The instrument view's toolbar. menu: the Instrument menu, at the left. */
 export function RackBar({ engine, zoom, zoomTo, menu }: { engine: Engine; zoom: number; zoomTo(z: number): void; menu: React.ReactNode }) {
   return (
-    <Toolbar id="rack" label="Instrument" className="viewbar" items={[
-      { id: 'menu', name: 'Instrument', named: true, rank: 100, group: 'menu', node: menu },
-      { id: 'pause', name: 'Pause', named: true, rank: 90, group: 'pause', end: true, node: <PauseButton engine={engine} /> },
-      { id: 'zoom', name: 'Zoom', rank: 70, group: 'zoom', end: true, node: <ZoomControl zoom={zoom} zoomTo={zoomTo} /> },
-      { id: 'cables', name: 'Cables', named: true, rank: 80, group: 'cables', end: true, node: <CablesControl /> },
-    ]} />
+    <Toolbar id="rack" className="viewbar" nodes={{
+      menu: menu,
+      pause: <PauseButton engine={engine} />,
+      zoom: <ZoomControl zoom={zoom} zoomTo={zoomTo} />,
+      cables: <CablesControl />,
+    }} />
   );
 }

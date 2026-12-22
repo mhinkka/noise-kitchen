@@ -167,48 +167,46 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   return (
     <section className="roll" aria-label="Piano roll" style={{ '--trk': track.color, '--row': `${row}px`, '--keys': `${KEYS}px` } as React.CSSProperties}
       onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
-      <Toolbar id="roll" label="Piano roll" className="viewbar" items={[
-        { id: 'close', name: 'Close the piano roll', named: true, rank: 100, group: 'clip', node: <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button> },
-        { id: 'clip', name: 'The clip', named: true, rank: 40, group: 'clip', node: <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span> },
-        { id: 'play', name: 'Play and record', rank: 95, group: 'play', node: <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, beatsPerBar)}`} /> },
-        { id: 'others', name: 'Other tracks', named: true, rank: 50, group: 'play', node: <OthersButton passage={passage} /> },
-        { id: 'says', name: 'What is selected', named: true, rank: 30, group: 'says', node: <span className="roll-says" role="status">{says}</span> },
-        ...(written.follow ? [{ id: 'follow', name: 'Follows the chords', named: true, rank: 45, group: 'says', node: <FollowNote clip={written} harmony={harmony} edits={edits} /> }] : []),
-        { id: 'velocity', name: 'Velocity', named: true, rank: 70, group: 'velocity', end: true, node: (
+      <Toolbar id="roll" className="viewbar" nodes={{
+        close: <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button>,
+        clip: <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span>,
+        play: <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, beatsPerBar)}`} />,
+        others: <OthersButton passage={passage} />,
+        says: <span className="roll-says" role="status">{says}</span>,
+        follow: written.follow && <FollowNote clip={written} harmony={harmony} edits={edits} />,
+        velocity: (
           <label className="roll-vel" title="Velocity: how hard the selected notes are played">Velocity
             <input type="range" min={0.01} max={1} step={0.01} value={velocityOf(selected)} disabled={!selected.length} aria-label="Velocity of the selected notes"
               onPointerDown={again} onFocus={again} onChange={e => setVel(+e.target.value)} />
           </label>
-        ) },
-        { id: 'lane', name: 'Lane', named: true, rank: 60, group: 'grid', end: true, node: (
+        ),
+        lane: (
           <label className="tl-snap" title="What to paint under the notes: pitch bend, modulation, volume or pan. A dot marks those this clip has.">Lane
             <select value={lane} onChange={e => setSettings({ rollLane: e.target.value as typeof lane })}>
               <option value="off">None{clip.lanes ? ' •' : ''}</option>
               {LANE_KINDS.map(k => <option key={k} value={k}>{LANES[k].label}{clip.lanes?.[k] ? ' •' : ''}</option>)}
             </select>
           </label>
-        ) },
-        { id: 'snap', name: 'Snap', named: true, rank: 80, group: 'grid', end: true, node: (
+        ),
+        snap: (
           <label className="tl-snap" title="What notes snap to. Hold Alt while dragging to place them freely.">Snap
             <select value={snap} onChange={e => setSettings({ rollSnap: e.target.value as Snap })}>
               {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
-        ) },
-        ...(key ? [
-        { id: 'scale', name: 'Scale', named: true, rank: 55, group: 'grid', end: true, node: (
+        ),
+        scale: key && (
           <button className={'tl-metro' + (rollScale ? ' on' : '')} aria-pressed={rollScale} onClick={() => setSettings({ rollScale: !rollScale })}
             title={rollScale ? `Scale: new and moved notes keep to ${keyName(key)}. Hold Alt while clicking or dragging to place them freely, or click here to switch it off.` : `Scale: click to keep new and moved notes in ${keyName(key)}`}><i className="swled" />Scale</button>
-        ) },
-        ] : []),
-        { id: 'quantize', name: 'Quantize', named: true, rank: 65, group: 'grid', end: true, node: <button disabled={!grid || !clip.notes.length} onClick={notes.quantize} title="Move the starts of the selected notes, or of all, to the grid chosen in Snap (Q)">Quantize</button> },
-        { id: 'zoom', name: 'Zoom', rank: 75, group: 'zoom', end: true, node: (
+        ),
+        quantize: <button disabled={!grid || !clip.notes.length} onClick={notes.quantize} title="Move the starts of the selected notes, or of all, to the grid chosen in Snap (Q)">Quantize</button>,
+        zoom: (
           <span className="tgroup">
             <button className="icon" aria-label="Zoom the notes out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
             <button className="icon" aria-label="Zoom the notes in" title="Zoom in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
           </span>
-        ) },
-      ]} />
+        ),
+      }} />
       <div className="roll-scroll" ref={scroller} tabIndex={0} role="group"
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
         <div className="roll-body" style={{ width: KEYS + beats * zoom }}>

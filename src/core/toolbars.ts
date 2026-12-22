@@ -1,0 +1,78 @@
+// Every toolbar of the app and what is in it, in the order it stands there. The toolbars draw from this (ui/toolbar.tsx), and Settings lists it
+// (ui/toolbarSettings.tsx), so that both have the same names and order.
+
+/** One thing in a toolbar, which may be a few controls that are of use only together, such as Undo and Redo. */
+export interface ToolDef {
+  id: string;
+  name: string;
+  /** How often it is used: when room runs out, the lowest leaves first. */
+  rank: number;
+  /** Items beside each other with the same group stand close together; there is an empty space between groups. */
+  group: string;
+  /** Whether the control says its name itself, so that the ⋯ menu need not. */
+  named?: boolean;
+  /** Whether it stands at the right. All that follow do too. */
+  end?: boolean;
+}
+
+/** One toolbar. */
+interface ToolbarDef { label: string; items: readonly ToolDef[] }
+
+/** The toolbars, by the ids that pins are kept under: an id must stay as it is once it is out. */
+export const TOOLBARS = {
+  main: { label: 'Main', items: [
+    { id: 'undo', name: 'Undo and redo', rank: 80, group: 'undo' },
+    { id: 'view', name: 'View', rank: 90, group: 'view' },
+    { id: 'play', name: 'Play', rank: 100, group: 'song' },
+    { id: 'record', name: 'Record', rank: 70, group: 'song' },
+    { id: 'loop', name: 'Loop', rank: 50, group: 'song' },
+    { id: 'place', name: 'Where the song is', rank: 60, group: 'place' },
+    { id: 'tempo', name: 'Tempo', rank: 40, group: 'place' },
+    { id: 'mixer', name: 'Mixer', rank: 45, group: 'mixer', named: true },
+    { id: 'line', name: 'Back to the line', rank: 65, group: 'mixer', named: true },
+    { id: 'cpu', name: 'CPU meter', rank: 10, group: 'cpu', named: true, end: true },
+  ] },
+  tracks: { label: 'Tracks', items: [
+    { id: 'menu', name: 'Song menu', rank: 100, group: 'menu', named: true },
+    { id: 'metronome', name: 'Metronome', rank: 80, group: 'listen', named: true, end: true },
+    { id: 'autoscroll', name: 'Auto-scroll', rank: 75, group: 'listen', named: true, end: true },
+    { id: 'bar', name: 'Bar', rank: 40, group: 'time', named: true, end: true },
+    { id: 'swing', name: 'Swing', rank: 20, group: 'time', named: true, end: true },
+    { id: 'key', name: 'Key', rank: 50, group: 'time', named: true, end: true },
+    { id: 'sections', name: 'Sections', rank: 35, group: 'rows', named: true, end: true },
+    { id: 'chords', name: 'Chords', rank: 30, group: 'rows', named: true, end: true },
+    { id: 'quantize', name: 'Quantize', rank: 25, group: 'grid', named: true, end: true },
+    { id: 'snap', name: 'Snap', rank: 60, group: 'grid', named: true, end: true },
+    { id: 'zoom', name: 'Zoom', rank: 70, group: 'zoom', end: true },
+  ] },
+  rack: { label: 'Instrument', items: [
+    { id: 'menu', name: 'Instrument menu', rank: 100, group: 'menu', named: true },
+    { id: 'pause', name: 'Pause', rank: 90, group: 'pause', named: true, end: true },
+    { id: 'zoom', name: 'Zoom', rank: 70, group: 'zoom', end: true },
+    { id: 'cables', name: 'Cables', rank: 80, group: 'cables', named: true, end: true },
+  ] },
+  roll: { label: 'Piano roll', items: [
+    { id: 'close', name: 'Back to the instrument', rank: 100, group: 'clip', named: true },
+    { id: 'clip', name: 'Name of the clip', rank: 40, group: 'clip', named: true },
+    { id: 'play', name: 'Play and record', rank: 95, group: 'play' },
+    { id: 'others', name: 'Other tracks', rank: 50, group: 'play', named: true },
+    { id: 'says', name: 'Selected notes', rank: 30, group: 'says', named: true },
+    { id: 'follow', name: 'Follows the chords', rank: 45, group: 'says', named: true },
+    { id: 'velocity', name: 'Velocity', rank: 70, group: 'velocity', named: true, end: true },
+    { id: 'lane', name: 'Lane', rank: 60, group: 'grid', named: true, end: true },
+    { id: 'snap', name: 'Snap', rank: 80, group: 'grid', named: true, end: true },
+    { id: 'scale', name: 'Scale', rank: 55, group: 'grid', named: true, end: true },
+    { id: 'quantize', name: 'Quantize', rank: 65, group: 'grid', named: true, end: true },
+    { id: 'zoom', name: 'Zoom', rank: 75, group: 'zoom', end: true },
+  ] },
+} as const satisfies Record<string, ToolbarDef>;
+
+/** The id of a toolbar, and of an item in one. */
+export type ToolbarId = keyof typeof TOOLBARS;
+export type ToolId<B extends ToolbarId> = typeof TOOLBARS[B]['items'][number]['id'];
+
+/** The ids of all toolbars, in the order Settings lists them. */
+export const TOOLBAR_IDS = Object.keys(TOOLBARS) as ToolbarId[];
+
+/** What an item goes by in the list of pins, as "tracks.snap". */
+export const pinKey = (bar: ToolbarId, item: string) => `${bar}.${item}`;

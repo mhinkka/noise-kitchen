@@ -1152,18 +1152,18 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       <Defs />
       <header className="top">
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
-        <Toolbar id="main" label="Song and views" items={[
-          { id: 'undo', name: 'Undo and redo', rank: 80, group: 'undo', node: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span> },
-          { id: 'view', name: 'View', rank: 90, group: 'view', node: <ViewSwitch view={settings.view} /> },
-          { id: 'play', name: 'Play', rank: 100, group: 'song', node: <PlayButtons engine={engine} /> },
-          { id: 'record', name: 'Record', rank: 70, group: 'song', node: <span className="tgroup tport"><RecordButton recording={recording} /></span> },
-          { id: 'loop', name: 'Loop', rank: 50, group: 'song', node: <LoopButton song={song} edits={history} /> },
-          { id: 'place', name: 'Where the song is', rank: 60, group: 'place', node: <SongPlace engine={engine} song={song} /> },
-          { id: 'tempo', name: 'Tempo', rank: 40, group: 'place', node: <SongTempo engine={engine} song={song} edits={history} /> },
-          { id: 'mixer', name: 'Mixer', named: true, rank: 45, group: 'mixer', node: <MixerButton engine={engine} /> },
-          { id: 'line', name: 'Back to the line', named: true, rank: 65, group: 'mixer', node: <BackToLine engine={engine} /> },
-          ...(settings.showCpu ? [{ id: 'cpu', name: 'CPU meter', named: true, rank: 10, group: 'cpu', end: true, node: <LoadMeter engine={engine} song={song} patch={root} onReveal={revealOne} /> }] : []),
-        ]} last={<SettingsButton onOpen={openSettings} />} />
+        <Toolbar id="main" nodes={{
+          undo: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span>,
+          view: <ViewSwitch view={settings.view} />,
+          play: <PlayButtons engine={engine} />,
+          record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
+          loop: <LoopButton song={song} edits={history} />,
+          place: <SongPlace engine={engine} song={song} />,
+          tempo: <SongTempo engine={engine} song={song} edits={history} />,
+          mixer: <MixerButton engine={engine} />,
+          line: <BackToLine engine={engine} />,
+          cpu: settings.showCpu && <LoadMeter engine={engine} song={song} patch={root} onReveal={revealOne} />,
+        }} last={<SettingsButton onOpen={openSettings} />} />
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
