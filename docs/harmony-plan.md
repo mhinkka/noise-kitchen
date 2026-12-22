@@ -1,7 +1,7 @@
 # Plan: a song key and a chord track
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 14, 15, 17, 23, 32, 34 and 51.
-Status: **phases 1 to 4 are built** (decisions 57 to 60). The user has agreed to all five decisions below.
+Status: **all phases are built** (decisions 57 to 61). The user has agreed to all five decisions below.
 
 ## What it should do
 
@@ -54,7 +54,7 @@ Off to begin with, for every clip, old and new. Clips on a track with a drum kit
 
 ### 5. Racks do not follow, at first
 
-Sequencers, ARP and QUANT make their own notes and ignore the chords until phase 5. ARP already follows if the notes it is played do.
+Sequencers and ARP make their own notes and ignore the chords; put QUANT after them, with its *Song* knob on, to have them follow (phase 5). ARP already follows if the notes it is played do.
 
 ## The model
 
@@ -119,7 +119,7 @@ Each ends with `npm run check`, a look in the browser on a mouse and a phone siz
 2. **The chord row.** *Built* (decision 58). `core/chords.ts`, `core/chordTrack.ts`, `Song.chords`, the row and its box, hearing chords, progressions, *Make a part from the chords* (plain notes at first), chord names in MIDI files.
 3. **Clips that follow.** *Built* (decision 59). `core/chordFollow.ts`, `Clip.follow`, playing, export, settling, the menu, the signs. The largest phase, and the one the others are for.
 4. **The assistant and the examples.** *Built* (decision 60; the operations are named `setKey`, `setChords` and `followChords`, as the others are). The operations above, and an example song with a repeated bass and a pad that follow its chords.
-5. **Racks that listen.** A *Song* switch on QUANT, which then uses the notes of the chord there now, so TURING and sequencers play along. TURING through QUANT is why it is worth it.
+5. **Racks that listen.** *Built* (decision 61; the switch became a knob with *Off*, *Chords* and *Key*, and an example song uses it). A *Song* switch on QUANT, which then uses the notes of the chord there now, so TURING and sequencers play along. TURING through QUANT is why it is worth it.
 
 ## Later
 

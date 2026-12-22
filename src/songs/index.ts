@@ -13,6 +13,7 @@ import { mountainKing } from './mountainKing';
 import { nachtmusik } from './nachtmusik';
 import { neonHarbour } from './neonHarbour';
 import { oneBar } from './oneBar';
+import { rain } from './rain';
 import { prelude } from './prelude';
 import { rubberBall } from './rubberBall';
 
@@ -88,6 +89,11 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'Bass, Plucks and Pad each hold just **one bar** of notes, written over the first chord and repeated through the whole song. The row of chords over the tracks does the rest: every bar, the notes move to the chord there. The bass and the plucks *keep their shape*, and the pad *moves as little as possible*. Such clips carry a ♪. Drums and Tune are ordinary clips.\n\n' +
     '- **Verse**, from bars 5 and 29\n- **Chorus**, from bars 21 and 45\n- **Bridge**, from bar 37, on chords that hold for two bars\n\n' +
     '**Try:**\n- click a chord in the row over the tracks, choose another, and play from there\n- double-click the clip on Bass, change its bar, and hear it change everywhere\n- right-click the clip on Pad and choose *Follow the chords: keep the shape*, to hear why pads are better off moving little\n\n' +
+    'Written for Noise Kitchen.'),
+  exampleSong('Chance of rain', 'Ambient', rain,
+    'A mellow piece in D major whose melody and bells are made up by chance, and still fit every chord. It is never the same twice.\n\n' +
+    'In Melody, TURING rolls the dice for each step, and QUANT moves the result to a note of the chord in the row over the tracks. Bells does the same with two slow LFOs. That is what the **Song** knob on QUANT is for: set to *Chords*, it changes notes the moment the chord does. Bass and Pad hold one bar each and follow the chords too.\n\n' +
+    '**Try:**\n- press Play again from the start, and hear another melody\n- click a chord in the row over the tracks and choose another: everything follows but the drums\n- turn **Song** on QUANT in Melody to *Key* for a freer tune, or to *Off* to hear it lose the chords\n- turn **Change** on TURING to 0 when you like what it plays\n\n' +
     'Written for Noise Kitchen.'),
   exampleSong('Slow bells', 'Ambient', ambient,
     'A slow, quiet piece in A minor that is never the same twice.\n\n' +

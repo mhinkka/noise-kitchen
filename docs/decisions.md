@@ -938,3 +938,19 @@ and `chordName` write, so that what `read_song` shows can be given again. `addCl
 - Setting the key moves no notes; the tool's text points to *Transpose the song…*.
 - `set_ui` may show the chord row and switch Scale, as the user can.
 - *One bar, many chords* is the example: its tests check that every bar of the bass starts on the root of its chord, and that the pad holds only notes of the chord.
+
+## 61. QUANT takes its notes from the song, and has the next chord ready before it comes
+
+*Context.* The last phase of [harmony-plan.md](harmony-plan.md): TURING, LFOs and sequencers should play along with the chords.
+
+*Decision.* QUANT has a *Song* knob: *Off*, *Chords* or *Key*. *Chords* lets through the notes of the chord there now, and the key's where there is none; without either, the keys on the panel count, so an instrument
+works in any song. `SongClock.harmony` gives the chords and the key, and `SongNotes` works out at every tick which notes count now and when they next change.
+
+*Consequences.*
+- QUANT rounds with the curve of a WaveShaper, which cannot be scheduled. Changed from the module clock, the first note of a bar would start on the old chord for up to 25 ms. So the next chord's curve is loaded into
+  a second shaper, and two gains change places at the exact time, swing included. The second shaper is made only once it is needed.
+- The plan is worked out afresh at every tick, so that a chord edited while the song plays, a loop or a moved playhead needs no case of its own.
+- A note that sounds while the chord changes moves with it. While the song is stopped, the chord at the playhead counts.
+- Curves are cached by their notes, as a song goes round a few chords and a polyphonic QUANT needs each four times.
+- The keys on the panel show the song's notes and cannot be clicked while Song is on; the ones chosen before come back with *Off*.
+- *Gated bells* and *In time with the song* have it on, which changes nothing in songs without chords and key.

@@ -88,6 +88,7 @@ export class Transport implements SongClock {
   /** The tempo subscribers were last told of. */
   private told = 120;
   private bar = 4;
+  private tones: Harmony = {};
   private following: ReadonlySet<string> = new Set();
   private moduleIds: readonly string[] = [];
   private sounding: Sounding[] = [];
@@ -108,6 +109,7 @@ export class Transport implements SongClock {
   get spans() { return this.due; }
   get serial() { return this.count; }
   get beatsPerBar() { return this.bar; }
+  get harmony() { return this.tones; }
   /** The stretch that loops now, if any: the song's, or the passage playing in its place. */
   get loop(): Song['loop'] {
     const { part } = this;
@@ -142,6 +144,7 @@ export class Transport implements SongClock {
     this.end = lastBarEnd(s);
     this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
     this.bar = s.beatsPerBar;
+    this.tones = { chords: s.chords, key: s.key };
     const takes = JSON.stringify(this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : [])));
     const moved = takes !== this.takes;
     this.takes = takes;

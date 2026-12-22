@@ -161,7 +161,14 @@
 .qw.on{background:linear-gradient(180deg,#f7f7f2,#e3e1d8)}
 .qb{position:absolute;top:0;width:10%;height:60%;z-index:2;background:linear-gradient(180deg,#1a1a1c,#0b0b0c);border-radius:0 0 3px 3px;box-shadow:0 2px 2px #0008}
 .qb.on{background:linear-gradient(180deg,#4a4b52,#2a2b30)}
-.qw.play,.qb.play{background:linear-gradient(180deg,#9fd1ff,#4a9cff);box-shadow:0 0 10px #4a9cff}
+/* The song chooses the notes: the keys show those let through now */
+.qkb.song button{cursor:default}
+.qkb.song .qw:not(.now){background:linear-gradient(180deg,#8f918c,#6d6f6a)}
+.qkb.song .qw.now{background:linear-gradient(180deg,#f7f7f2,#e3e1d8)}
+.qkb.song .qb:not(.now){background:linear-gradient(180deg,#1a1a1c,#0b0b0c)}
+.qkb.song .qb.now{background:linear-gradient(180deg,#5d5f69,#3a3c44)}
+.qscales .tg[aria-disabled=true]{opacity:.45;cursor:default}
+.qkb button.play,.qw.play,.qb.play{background:linear-gradient(180deg,#9fd1ff,#4a9cff);box-shadow:0 0 10px #4a9cff}
 .qkb i{position:absolute;bottom:3px;left:0;right:0;text-align:center;font:600 9px var(--cond);font-style:normal;color:#555;pointer-events:none}
 .qb i{color:#9a9aa0;bottom:2px}
 .qscales{grid-template-columns:1fr 1fr;margin:4px}

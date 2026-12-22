@@ -144,6 +144,7 @@ const turing: ModuleSpec = {
       'Patch Gate and Inv into two drum voices for two interlocking rhythms.',
     ],
     tips: [
+      'Put QUANT after CV and turn its Song knob to Chords, and the melody follows the chords of the song.',
       'Keep Range at 1–2 V for tunes in a narrow range; turn it up for leaps.',
       'Patch CV into a filter cutoff as well as the pitch, or use a second TURING on a slower clock for the bass.',
       'A gate from CLOCK ÷8 into Change unlocks the loop briefly every two bars.',

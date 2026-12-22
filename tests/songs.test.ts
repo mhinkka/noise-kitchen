@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { enginePatch } from '../src/core/bypass';
 import { chordAt, CHORDS } from '../src/core/chords';
 import { inKey } from '../src/core/scales';
+import { songNotesAt } from '../src/core/songNotes';
 import { sanitizeSong, songEnd, type Song } from '../src/core/song';
 import { isEffectTrack } from '../src/core/sends';
 import { noteRoute, noteTargets, trackNotes } from '../src/core/songPlayback';
@@ -113,6 +114,16 @@ describe('One bar, many chords', () => {
   });
   it('plays nothing outside its key but the raised seventh of the chord on E', () => {
     for (const i of [1, 2, 3, 4]) for (const n of played(s, i)) if (!inKey(s.key!, n.pitch)) expect(n.pitch % 12).toBe(8);
+  });
+});
+
+describe('Chance of rain', () => {
+  it('has chords all along, which its QUANTs, its pad and its bass follow', () => {
+    const s = song('Chance of rain'), quants = s.tracks.flatMap(t => t.instrument.modules.filter(m => m.type === 'quant'));
+    expect(quants.map(m => m.params.song)).toEqual([1, 1]);
+    expect(s.chords).toHaveLength(songEnd(s) / 4);
+    for (const n of played(s, 2)) expect(songNotesAt(s, n.start, 'chords'), `pad at beat ${n.start}`).toContain(n.pitch % 12);
+    for (const n of played(s, 1).filter(x => x.start % 4 === 0)) expect(n.pitch % 12).toBe(chordAt(s.chords, n.start)!.root);
   });
 });
 
