@@ -49,7 +49,7 @@ export interface Turn {
   readonly api: BetaMessageParam[];
   /** The conversation as shown, before this question. */
   readonly shown: readonly ShownEntry[];
-  /** The question, and the state of the app sent with it. */
+  /** The question as sent, and the state of the app sent with it. */
   readonly question: string; readonly appState: string;
   readonly signal: AbortSignal;
   /** The text being written now, shown after the parts so far; '' when there is none. */
@@ -70,6 +70,9 @@ export interface Turn {
 
 /** A way of asking Claude (Strategy): runs one answer to its end, and never throws. */
 export interface Asker { answer(turn: Turn): Promise<void> }
+
+/** One question of an errand: the text shown for it, what is sent, made when its turn comes, and a note from the app after its answer, if any. */
+export interface ErrandStep { shown: string; sent(): string; closing?: string }
 
 /** What the loop is given. stream and settings ask with the API key; plan, if it gives an Asker, is used instead. */
 export interface LoopParts {
@@ -158,25 +161,45 @@ export class AssistantLoop {
   /** Asks a question and runs the answer to its end. Does nothing while another answer runs. */
   async ask(question: string): Promise<void> {
     const text = question.trim();
-    if (!text || this.running) return;
-    const { store } = this.parts, abort = new AbortController(), appState = this.parts.describeUi();
+    if (text) await this.run([{ shown: text, sent: () => text }]);
+  }
+
+  /**
+   * Asks several questions one after another, of which all changes are one undo step. A question that fails, or Stop, ends them. Does
+   * nothing while another answer runs.
+   */
+  async run(steps: readonly ErrandStep[]): Promise<void> {
+    if (this.running) return;
+    const abort = new AbortController();
     this.#abort = abort;
+    try {
+      for (const s of steps) if (!await this.#step(s, abort)) break;
+    } finally {
+      this.parts.ended?.();
+      this.#abort = null;
+      this.#show(null);
+    }
+  }
+
+  /** Asks one question and keeps its answer. Returns whether it ended well. */
+  async #step(step: ErrandStep, abort: AbortController): Promise<boolean> {
+    const { store } = this.parts, appState = this.parts.describeUi(), text = step.sent();
     const before = store.get();
     const api: BetaMessageParam[] = [...before.api, {
       role: 'user',
       content: [{ type: 'text', text: `<app_state>\n${appState}\n</app_state>` }, { type: 'text', text }],
     }];
-    const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text }] };
+    const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }] };
     store.set({ ...before, api, shown: [...before.shown, asked] });
     const answer: ShownPart[] = [];
-    let cost = 0, streamed = '';
+    let cost = 0, streamed = '', failed = false;
     const show = () => this.#show({ role: 'assistant', parts: streamed ? [...answer, { kind: 'text', text: streamed }] : [...answer], cost });
     const turn: Turn = {
       api, shown: before.shown, question: text, appState, signal: abort.signal,
       streaming: t => { streamed = t; show(); },
       // Takes the place of the text streamed, with no redraw of its own: what is drawn stays the same
       text: t => { streamed = ''; if (t.trim()) answer.push({ kind: 'text', text: t }); },
-      note: (t, problem = false) => { answer.push({ kind: 'note', text: t, problem }); show(); },
+      note: (t, problem = false) => { failed ||= problem; answer.push({ kind: 'note', text: t, problem }); show(); },
       chip: t => { answer.push({ kind: 'tool', text: t }); show(); },
       withdraw: () => { streamed = ''; answer.splice(0, answer.length, ...answer.filter(p => p.kind !== 'text')); show(); },
       tool: (name, input) => this.#tool(name, input, abort.signal, answer, show),
@@ -185,14 +208,13 @@ export class AssistantLoop {
     show();
     try {
       await (this.parts.plan?.() ?? this.#api).answer(turn);
+      if (step.closing && !failed && !abort.signal.aborted) turn.note(step.closing);
     } finally {
-      this.parts.ended?.();
       const now = store.get();
       store.set({ api, shown: [...now.shown, { role: 'assistant', parts: answer, cost }], cost: now.cost + cost, context: now.context ?? 0 });
       if (store.save()) store.set(withNote(store.get(), 'The conversation grew too large to keep whole; the assistant starts afresh from here.'));
-      this.#abort = null;
-      this.#show(null);
     }
+    return !failed && !abort.signal.aborted;
   }
 
   /** Runs a tool with an approval card when it asks the user's yes, and adds its chip and changes to the answer. */

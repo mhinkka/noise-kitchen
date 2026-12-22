@@ -1,7 +1,9 @@
 // Runs the assistant's edit_song and edit_instrument within one transaction per answer: the first edit of an answer opens it, so that a
 // question that only reads never holds the song, and the answer's end commits it as one undo step labelled with what was done. While it
-// is open the song is locked against the user's hand (assistantVeil.tsx). See decision 51.
+// is open the song is locked against the user's hand (assistantVeil.tsx). See decision 51. For an improvement of the song (improver.ts) it is
+// open from the start, under a rule that every edit must keep (decision 69).
 import { answerLabel, runEdit } from '../../core/ai/editTools';
+import type { EditRule } from '../../core/ai/keepRule';
 import type { Change, EditWorld } from '../../core/ai/operations';
 import { ToolInputError } from '../../core/ai/toolInput';
 import type { Song } from '../../core/song';
@@ -31,14 +33,25 @@ export interface EditSource {
 export class SongEditor {
   #changes: Change[] = [];
   #open = false;
+  #rule: EditRule | null = null;
 
   constructor(private readonly app: EditSource) {}
+
+  /** Whether the answer's edits must keep a rule. */
+  get ruled() { return this.#rule !== null; }
+
+  /** Opens the transaction at once, for an answer whose edits must all keep a rule: the song stays as it is but for them, until ended(). */
+  begin(rule: EditRule) {
+    this.#rule = rule;
+    this.#hold();
+  }
 
   /** Runs one edit tool. A wrong input changes nothing and is said back to Claude. */
   run(name: string, input: unknown): Promise<ToolOutcome> {
     return this.apply(() => {
       const r = runEdit(name, input, this.app.song(), this.app.shownTrack(), this.app.world());
-      return { changes: r.changes, made: r.made, carryOut: set => set(r.song) };
+      const song = this.#rule ? this.#rule(r.song) : r.song;
+      return { changes: r.changes, made: r.made, carryOut: set => set(song) };
     });
   }
 
@@ -46,7 +59,7 @@ export class SongEditor {
   async apply(plan: () => Ready): Promise<ToolOutcome> {
     try {
       const r = plan();
-      if (!this.#open) { this.app.openTransaction(); this.#open = true; }
+      this.#hold();
       this.#changes.push(...r.changes);
       r.carryOut(s => this.app.setSong(s, answerLabel(r.changes)));
       await this.app.rendered();
@@ -64,6 +77,14 @@ export class SongEditor {
   ended() {
     if (this.#open) this.app.commit(answerLabel(this.#changes));
     this.#open = false;
+    this.#rule = null;
     this.#changes = [];
+  }
+
+  /** Opens the transaction, unless it is open. */
+  #hold() {
+    if (this.#open) return;
+    this.app.openTransaction();
+    this.#open = true;
   }
 }

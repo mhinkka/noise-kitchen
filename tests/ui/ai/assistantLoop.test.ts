@@ -109,6 +109,34 @@ describe('the assistant’s loop', () => {
     expect(ends).toBe(2);
   });
 
+  it('runs the questions of an errand one after another as one answer, showing short texts for long ones', async () => {
+    const { stream, asked } = scripted([() => message([text('Sounds done.')]), () => message([text('Mix done.')])]);
+    let ends = 0;
+    const store = new ConversationStore(), order: string[] = [];
+    const loop = new AssistantLoop({ stream, store, settings: () => SETTINGS, describeUi: () => '', ended: () => { ends++; }, runTool: () => ({ text: '', error: false }) });
+    await loop.run([
+      { shown: 'First', sent: () => { order.push(`first after ${asked.length}`); return 'Long one'; } },
+      { shown: 'Second', sent: () => { order.push(`second after ${asked.length}`); return 'Long two'; }, closing: 'Undo brings it back.' },
+    ]);
+    // Each is made when its turn comes, from the song as it is by then
+    expect(order).toEqual(['first after 0', 'second after 1']);
+    expect(asked[1].messages.map(m => (m.content as { text?: string }[]).at(-1)?.text)).toEqual(['Long one', 'Sounds done.', 'Long two']);
+    expect(store.get().shown.map(e => e.parts.map(p => p.text))).toEqual([['First'], ['Sounds done.'], ['Second'], ['Mix done.', 'Undo brings it back.']]);
+    expect(ends).toBe(1);
+    expect(loop.running).toBe(false);
+  });
+
+  it('ends an errand at a question that fails, and at Stop', async () => {
+    const steps = [{ shown: '1', sent: () => 'a' }, { shown: '2', sent: () => 'b', closing: 'All done' }];
+    const failing = scripted([() => { throw new AskFailure({ offline: true }); }]), one = loopWith(failing.stream);
+    await one.loop.run(steps);
+    expect(failing.asked).toHaveLength(1);
+    const { loop, store } = loopWith(async () => { loop.stop(); throw new AskFailure({ offline: true }, 'stopped'); });
+    await loop.run(steps);
+    expect(store.get().shown.filter(e => e.role === 'user').map(e => e.parts[0].text)).not.toContain('2');
+    expect(loop.running).toBe(false);
+  });
+
   it('asks the user’s yes on a card, waits for it, and takes Stop as a no', async () => {
     const { stream } = scripted([
       () => message([use('t1', 'transport', {})], 'tool_use'), () => message([text('Recording.')]),

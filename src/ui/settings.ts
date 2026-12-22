@@ -1,5 +1,6 @@
 // App settings: how the page looks and behaves in this browser, not part of any instrument.
 // A small store outside React, so animation loops and the tooltip can read it without re-rendering.
+import { levelOf, type ImproveLevel } from '../core/ai/keepRule';
 import { clamp } from '../core/params';
 import { DEFAULT_EFFORT, DEFAULT_MODEL, effortOf, modelOf, type Effort } from '../core/ai/models';
 import { useSyncExternalStore } from 'react';
@@ -90,6 +91,9 @@ export interface Settings {
   assistantWidth: number;
   /** Whether the assistant may search the web (decision 53). Off at first: searches cost extra, and an organization may not allow them. */
   aiWebSearch: boolean;
+  /** Whether the assistant improves a song as it is opened from a MIDI file, and how far it may go (decision 69). Off at first, as it costs. */
+  improveMidi: boolean;
+  improveLevel: ImproveLevel;
   /** The tracks whose rows of lines are shown in the tracks view, by id (see ui/useLines.ts). */
   lineTracks: string[];
   /** The rows of lines folded to a thin strip, by track and knob (see ui/useLines.ts). */
@@ -145,7 +149,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, aiWebSearch: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, aiWebSearch: false, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -168,6 +172,7 @@ function load(): Settings {
     for (const k of ['lineTracks', 'lineFolds'] as const) s[k] = keptIds(s[k]);
     s.takeShift = TAKE_SHIFTS.some(o => o.id === s.takeShift) ? s.takeShift : 0;
     s.aiModel = modelOf(s.aiModel).id; s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch;
+    s.improveMidi = !!s.improveMidi; s.improveLevel = levelOf(s.improveLevel);
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide;
     for (const k of ['cablePalette', 'trackPalette', 'sectionPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
     s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.recordKnobs = !!s.recordKnobs; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollScale = !!s.rollScale; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;

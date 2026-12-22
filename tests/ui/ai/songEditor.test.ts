@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EditWorld } from '../../../src/core/ai/operations';
+import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { makeModule } from '../../../src/core/patch';
 import { songFromPatch, type Song } from '../../../src/core/song';
 import { UndoStack } from '../../../src/core/undoStack';
@@ -51,5 +52,18 @@ describe('the assistant’s song editor', () => {
     await e.run('edit_song', { operations: [{ op: 'tempo', bpm: 100 }] });
     e.ended();
     expect(log).toEqual(['open', 'commit Assistant: Set the tempo to 90 BPM', 'open', 'commit Assistant: Set the tempo to 100 BPM']);
+  });
+
+  it('holds the song from the start for an answer under a rule, which may refuse or add to every edit, until it ends', async () => {
+    const { e, stack, song } = editor();
+    e.begin(s => { if (s.bpm > 150) throw new ToolInputError('Too fast.'); return { ...s, desc: 'Improved' }; });
+    expect([stack.transacting, e.ruled]).toEqual([true, true]);
+    expect(await e.run('edit_song', { operations: [{ op: 'tempo', bpm: 160 }] })).toMatchObject({ error: true, text: 'Too fast.' });
+    await e.run('edit_song', { operations: [{ op: 'tempo', bpm: 100 }] });
+    expect(song()).toMatchObject({ bpm: 100, desc: 'Improved' });
+    e.ended();
+    expect([stack.transacting, e.ruled, stack.counts.past]).toEqual([false, false, 1]);
+    await e.run('edit_song', { operations: [{ op: 'tempo', bpm: 160 }] });
+    expect(song().bpm).toBe(160);
   });
 });

@@ -23,3 +23,8 @@
 }
 /* A file held over the tracks, about to be dropped */
 .trk-pane.midi-drop{outline:2px dashed #f2b134;outline-offset:-4px}
+/* Having the assistant improve the song (ui/midiImport/improveChoice.tsx) */
+.midi-improve{margin:4px 0 10px;padding:12px 14px 0;border:1px solid #3a3b40;border-radius:8px}
+.midi-improve .set-row{border-bottom:0;margin-bottom:0}
+.midi-wish{display:grid;gap:6px;margin-bottom:14px}
+.midi-wish textarea{box-sizing:border-box;width:100%;padding:8px 10px;border-radius:6px;border:1px solid #3a3b40;background:#141416;color:inherit;font:inherit;font-size:15px;resize:vertical}

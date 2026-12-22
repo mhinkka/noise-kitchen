@@ -1057,3 +1057,21 @@ The colour is worked out from the name without its number, so there is nothing t
 - A song opened by someone else shows their palette, except for the colours given by hand.
 - Any colour can be chosen, so the text on it is white or dark, whichever can be read (`textOn`).
 - MIDI files do not carry the colours.
+
+## 69. The assistant improves a MIDI file in passes, under a rule that compares the song
+
+*Context.* A MIDI file opens with plain sounds and a rough mix. The user wants the assistant to improve it by itself, in a style they name, without losing the music.
+
+*Decision.*
+- **The user chooses how far it goes:** sounds and mix, new parts too, or anything (`ImproveLevel`). It is offered only for a file opened as a new song, and is off at first, as it costs.
+- **Passes:** each is a question of its own (`improvePasses`), as on a Claude plan one question gets only a few rounds of tools. Each sends the song in few words (`songDigest`), so that nothing need be read first. All are one errand of the loop and one undo step, apart from the opening.
+- **What must stay is checked in code:** `KeepRule` compares the song every edit makes with the one that was opened: notes, lanes, tempo and length, and that each part can still be heard. An edit that breaks it changes nothing, and the assistant is told why. It holds whichever operation was used, also ones to come.
+- **The song is locked from the first pass to the last,** also while the assistant only reads, as an edit by hand would break the rule for all edits after it.
+- **The original** can be saved as a song of its own, before anything is opened or asked, under a name that is free. It is a save like the user's own: Undo does not take it out.
+
+*Consequences.*
+- The assistant cannot hear, nor draw lines on knobs yet.
+- The description keeps what the file says and says that the song was improved, after the user's words. It never says that an artist made it.
+- A pass that fails ends the improvement; what the passes before it did stays, and Undo takes it all back.
+- The page saves the song after each change, so a page closed in the middle comes back with what was done so far, and without its Undo. The saved original is the way back.
+- The real model has not been tried: tests answer from a script. The eval has cases 33 to 37 for it.

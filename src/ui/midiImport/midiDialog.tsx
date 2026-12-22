@@ -1,5 +1,6 @@
 // The dialog that opens a MIDI file: what the file holds, the instrument that plays each of its parts, and what a song
-// cannot keep of it. From there it becomes a new song, or further tracks of the one at hand.
+// cannot keep of it. From there it becomes a new song, which the assistant may then improve (improveChoice.tsx), or further tracks of the
+// one at hand.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GM_DRUMS, gmLabel } from '../../core/generalMidi';
 import { addParts, MAX_LIVE_VOICES, songOfParts, voicesAtOnce, type MidiPart, type MidiSong } from '../../core/midiImport';
@@ -7,25 +8,30 @@ import { songEnd, type Song } from '../../core/song';
 import { MAX_SONG_NAME } from '../../core/songShare';
 import { secondsBetween } from '../../core/songTime';
 import { tempoText } from '../../core/tempo';
+import type { AssistantLoop } from '../ai/assistantLoop';
+import type { Improvement } from '../ai/improver';
 import { tipAttrs } from '../dropMenu';
 import { MidiPartList, MidiRemarks } from '../midiParts';
 import { instrumentTip } from '../presetMenu';
+import { savedSongs } from '../songLibrary';
 import { useSettings } from '../settings';
 import { minutes } from '../songDialog';
+import { ImproveChoice, useImproving, type ImproveFields } from './improveChoice';
 import { MidiInstruments } from './instruments';
+import { keepOriginal, originalName } from './keepOriginal';
 
-/** What is chosen for a part: whether it comes along, and the key of its instrument. */
-interface Pick { on: boolean; key: string }
+/** What is chosen for a part: whether it comes along, the key of its instrument, and whether the user chose that. */
+interface Pick { on: boolean; key: string; byHand?: boolean }
 
 /** A part's program and how much it plays, such as "41 · Violin, 240 notes". */
 const aboutPart = (p: MidiPart) => `${p.gm === 'drums' ? GM_DRUMS : gmLabel(p.gm)}, ${p.notes.length.toLocaleString('en')} note${p.notes.length === 1 ? '' : 's'}`;
 
-/** file: the MIDI file, worked out; name: the song's name to begin with. song: the one at hand. onOpen takes the new song, onAdd what is added to the one at hand. */
-export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose }: {
-  file: MidiSong; name: string; song: Song; onOpen(s: Song): void; onAdd(add: (s: Song) => Song, tracks: number): void; onClose(): void;
+/** file: the MIDI file, worked out; name: the song's name to begin with. song: the one at hand. loop: the assistant's. onOpen takes the new song, and how to improve it if the user wants that; onAdd what is added to the one at hand. */
+export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, onClose }: {
+  file: MidiSong; name: string; song: Song; loop: AssistantLoop; onOpen(s: Song, improve?: Improvement): void; onAdd(add: (s: Song) => Song, tracks: number): void; onClose(): void;
 }) {
   const instruments = useMemo(() => new MidiInstruments(), []);
-  const { trackPalette } = useSettings();
+  const { trackPalette, improveLevel } = useSettings(), improving = useImproving(loop).on;
   const [name, setName] = useState(fileName);
   const [picks, setPicks] = useState<readonly Pick[]>(() => file.parts.map(p => ({ on: true, key: instruments.nearest(p.gm) })));
   const set = (i: number, change: Partial<Pick>) => setPicks(ps => ps.map((p, j) => (j === i ? { ...p, ...change } : p)));
@@ -38,7 +44,11 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const played = useMemo(() => file.parts.flatMap((part, i) => (picks[i].on ? instruments.playing(part, picks[i].key) ?? [] : [])), [file, picks, instruments]);
+  const tracks = useMemo(() => file.parts.flatMap((part, i) => {
+    const played = picks[i].on && instruments.playing(part, picks[i].key);
+    return played ? [{ played, origin: { gm: part.gm, byHand: !!picks[i].byHand } }] : [];
+  }), [file, picks, instruments]);
+  const played = useMemo(() => tracks.map(t => t.played), [tracks]);
   const whole = useMemo(() => songOfParts(file, fileName, file.parts.map(part => ({ part, instrument: { modules: [], cables: [] } }))), [file, fileName]);
   const heavy = useMemo(() => voicesAtOnce(played.map(p => p.part)) > MAX_LIVE_VOICES, [played]);
 
@@ -50,6 +60,18 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
     ...file.remarks,
   ];
   const none = !played.length, own = name.trim();
+
+  const [improve, setImprove] = useState<ImproveFields>({ wish: '', keep: false });
+  const [noRoom, setNoRoom] = useState(false);
+  const [taken] = useState(() => savedSongs.read().map(x => x.name));
+  const open = () => {
+    const made = songOfParts(file, own, played, trackPalette);
+    if (!improving) { onOpen(made); return; }
+    // Saved before anything is opened or asked, so that without room for it nothing is done, and nothing spent
+    const savedAs = improve.keep ? keepOriginal(made) : undefined;
+    if (savedAs === null) { setNoRoom(true); return; }
+    onOpen(made, { level: improveLevel, wish: improve.wish, tracks: tracks.map(t => t.origin), savedAs });
+  };
 
   return (
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -64,13 +86,15 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
             <input id="midi-name" value={name} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" onChange={e => setName(e.target.value)} />
           </div>
           <p className="empty">{minutes(secondsBetween(whole, 0, songEnd(whole)))} · {tempoText(file)} · {file.beatsPerBar} beats to a bar</p>
+          {/* Above the parts, as a long list would hide it */}
+          <ImproveChoice loop={loop} fields={improve} onChange={f => { setImprove(f); setNoRoom(false); }} originalAs={originalName(own, taken)} />
           <MidiPartList noun="part" onTick={(on, i) => (i !== undefined ? set(i, { on }) : setPicks(ps => ps.map(p => ({ ...p, on }))))}
             rows={file.parts.map((p, i) => {
               const { on, key } = picks[i], c = instruments.get(key);
               return {
                 key: String(i), name: p.name, about: aboutPart(p), on, mark: c && c.gm !== p.gm ? '≈' : '',
                 choice: (
-                  <select value={key} disabled={!on} aria-label={`Instrument for ${p.name}`} onChange={e => set(i, { key: e.target.value })}
+                  <select value={key} disabled={!on} aria-label={`Instrument for ${p.name}`} onChange={e => set(i, { key: e.target.value, byHand: true })}
                     {...(c ? tipAttrs(instrumentTip(c.name, c.value, c.info)) : {})}>
                     {instruments.groups.map(g => (
                       <optgroup key={g.label} label={g.label}>{g.choices.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
@@ -82,8 +106,9 @@ export function MidiDialog({ file, name: fileName, song, onOpen, onAdd, onClose 
           <MidiRemarks remarks={remarks} />
         </section>
         <footer className="lib-foot">
+          {noRoom && <p className="note bad" role="alert">This browser has no room to save the original. Delete songs you no longer need, or untick it, and open again. Nothing has been opened yet.</p>}
           <div className="instbtns">
-            <button ref={openButton} className="primary" disabled={none} onClick={() => onOpen(songOfParts(file, own, played, trackPalette))} title="In place of the song at hand. Undo brings that back.">Open as a new song</button>
+            <button ref={openButton} className="primary" disabled={none} onClick={open} title="In place of the song at hand. Undo brings that back.">{improving ? 'Open as a new song and improve' : 'Open as a new song'}</button>
             <button disabled={none} onClick={() => onAdd(s => addParts(s, played, trackPalette), played.length)}
               title={`Adds these as further tracks, from the start of the song. They play at its tempo, ${Math.round(song.bpm * 10) / 10} bpm.`}>Add to this song</button>
           </div>

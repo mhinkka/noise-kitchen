@@ -12,7 +12,7 @@ import { moduleLabel } from '../../core/ai/songReader';
 import type { SubPath } from '../../core/subPath';
 import type { Patch } from '../../core/types';
 import { midiPorts } from '../midi';
-import { getSettings } from '../settings';
+import { getSettings, setSettings } from '../settings';
 import type { History } from '../useHistory';
 import { aiKey } from './aiKey';
 import { assistantWay } from './assistantAccess';
@@ -23,7 +23,8 @@ import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
 import { suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
-import { assistantPrompt, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
+import { assistantPrompt, instrumentList, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
+import { SongImprover, type Improvement } from './improver';
 import { libraryWork } from './libraryControl';
 import { SongEditor } from './songEditor';
 import { webSearchAccess } from './webSearchAccess';
@@ -149,7 +150,6 @@ class AppBridge {
     rendered: this.rendered,
   });
 
-  /** Runs any of the assistant's tools. */
   /** What changes the song. */
   readonly editor = new SongEditor({
     song: () => this.view.song,
@@ -161,9 +161,13 @@ class AppBridge {
     rendered: this.rendered,
   });
 
-  /** Runs any of the assistant's tools; approve asks the user's yes for what cannot be undone. */
+  /**
+   * Runs any of the assistant's tools; approve asks the user's yes for what cannot be undone. While a song is improved, only those that read
+   * it and change it: nobody asked for anything else.
+   */
   runTool = (name: string, input: unknown, approve: Approve) =>
-    (AppControl.owns(name) ? this.control.run(name, input, approve)
+    (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name) ? { text: `${name} cannot be used while a song from a MIDI file is improved.`, error: true }
+      : AppControl.owns(name) ? this.control.run(name, input, approve)
       : isEditTool(name) ? this.editor.run(name, input)
         : name === LIBRARY_TOOL.name ? this.editor.apply(() => libraryWork(input, {
           song: () => this.view.song, shownTrack: () => this.view.trackId,
@@ -189,7 +193,8 @@ function modelNow() {
 }
 
 /** The assistant: its loop, and what shows a change it made. */
-export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[] }
+export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[];
+  /** Opens the panel and improves a song just opened from a MIDI file, given as it was opened. */ improve(opened: Song, how: Improvement): void }
 
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
 export function useAssistant(app: AppView, actions: AppActions): Assistant {
@@ -212,5 +217,11 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
         () => claudePlan.lost());
     },
   }));
-  return useMemo(() => ({ loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()) }), [loop, bridge]);
+  return useMemo(() => {
+    const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: instrumentList });
+    return {
+      loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()),
+      improve: (opened, how) => { setSettings({ assistantOpen: true }); void improver.improve(opened, how); },
+    };
+  }, [loop, bridge]);
 }

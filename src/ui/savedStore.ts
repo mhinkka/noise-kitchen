@@ -7,7 +7,7 @@ import { savedChanged } from './savedChanges';
 export interface SavedItem<T> { name: string; saved: string; value: T }
 
 /** The longest name of a saved thing. */
-const MAX_SAVED_NAME = 60;
+export const MAX_SAVED_NAME = 60;
 
 /** Keeps named things of one kind in localStorage, newest first. Names differ by more than upper and lower case. */
 export class SavedStore<T> implements Removable {
@@ -72,9 +72,10 @@ export class SavedStore<T> implements Removable {
 /** Whether two names count as the same. */
 export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** The name, or if one of those taken is the same, the name with the first free number after it: "Pad (2)". max: the most characters. */
-export function freeName(name: string, taken: readonly string[], max: number): string {
-  let free = name;
-  for (let n = 2; taken.some(t => sameName(t, free)); n++) free = `${name.slice(0, max - ` (${n})`.length)} (${n})`;
+/** The name, or if one of those taken is the same, the name with the first free number after it: "Pad (2)". max: the most characters; ending: what always stands after the name. */
+export function freeName(name: string, taken: readonly string[], max: number, ending = ''): string {
+  const ended = (tail: string) => name.slice(0, max - tail.length) + tail;
+  let free = ended(ending);
+  for (let n = 2; taken.some(t => sameName(t, free)); n++) free = ended(`${ending} (${n})`);
   return free;
 }

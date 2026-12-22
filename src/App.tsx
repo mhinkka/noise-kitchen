@@ -1225,8 +1225,13 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
-      {midi.opened && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} onClose={midi.close}
-        onOpen={s => { songActions.onLoad(s); midi.close(); }}
+      {midi.opened && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
+        onOpen={(s, how) => {
+          const opened = loadSong(s);
+          midi.close();
+          if (how) assistant.improve(opened, how);
+          flash(`Opened “${songName(s)}”.${how?.savedAs ? ` The original is saved as “${how.savedAs}”.` : ''} Undo brings back the song you had.`);
+        }}
         onAdd={(add, n) => { changeSong(add, `Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”`); midi.close(); flash(`Added ${n === 1 ? 'a track' : `${n} tracks`} from “${midi.opened!.name}”. Undo takes ${n === 1 ? 'it' : 'them'} away.`); }} />}
       {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}

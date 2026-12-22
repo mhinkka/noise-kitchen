@@ -18,9 +18,9 @@ const CLIPS_LISTED = 24;
 const NOTES_LISTED = 400;
 
 /** A volume or a level, as a percentage. */
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+export const pct = (v: number) => `${Math.round(v * 100)}%`;
 /** A pan position in words. */
-const panText = (p: number) => (Math.abs(p) < 0.005 ? 'centre' : `${Math.round(Math.abs(p) * 100)}% ${p < 0 ? 'left' : 'right'}`);
+export const panText = (p: number) => (Math.abs(p) < 0.005 ? 'centre' : `${Math.round(Math.abs(p) * 100)}% ${p < 0 ? 'left' : 'right'}`);
 /** A length in beats, rounded for reading. */
 const beats = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -73,8 +73,11 @@ export function describeInstrument(p: Patch, openSubPatches = false): Record<str
   return { name: instrumentName(p), category: p.category, description: p.desc, ...describePatch(p, openSubPatches) };
 }
 
+/** A MIDI pitch as the assistant writes it, such as C4 or F#3. */
+export const pitchText = (pitch: number) => noteName(pitch - 60).replace('♯', '#');
+
 /** A note as "E4 at 0.5 for 0.5, velocity 80%": its place and length in beats from the clip's start, as edit_song takes them. */
-const noteText = (n: Note) => `${noteName(n.pitch - 60).replace('♯', '#')} at ${beats(n.start)} for ${beats(n.length)}, velocity ${pct(n.vel)}`;
+const noteText = (n: Note) => `${pitchText(n.pitch)} at ${beats(n.start)} for ${beats(n.length)}, velocity ${pct(n.vel)}`;
 
 /** A clip in one line, or with all its notes. */
 export function describeClip(c: Clip, s: Song, withNotes = false): Record<string, unknown> {

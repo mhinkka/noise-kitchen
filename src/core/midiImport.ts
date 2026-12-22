@@ -251,7 +251,7 @@ const MAX_VOICES = 8;
 export const MAX_LIVE_VOICES = 32;
 
 /** The most notes that sound at once, where a part counts no more than an instrument can play, and the drums, which take little, not at all. */
-export function voicesAtOnce(parts: readonly MidiPart[]): number {
+export function voicesAtOnce(parts: readonly Pick<MidiPart, 'gm' | 'notes'>[]): number {
   const steps = parts.flatMap((p, part) => (p.gm === 'drums' ? [] : p.notes).flatMap(n => [{ at: n.start, part, by: 1 }, { at: n.start + n.length, part, by: -1 }]))
     .sort((a, b) => a.at - b.at || a.by - b.by);
   const held = parts.map(() => 0);

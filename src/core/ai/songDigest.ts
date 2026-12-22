@@ -1,0 +1,97 @@
+// A song in few words, for the assistant to improve without having to ask for it track by track: what each track is, how it is played and
+// mixed, and where in the song it plays how much. No notes are listed, so that also a large song stays small. See decision 69.
+import { gmLabel, type GmProgram } from '../generalMidi';
+import { chordName } from '../chords';
+import { instrumentName } from '../instrumentInfo';
+import { MAX_LIVE_VOICES, voicesAtOnce } from '../midiImport';
+import { keyName } from '../scales';
+import { placedSections } from '../sections';
+import { effectTracks } from '../sends';
+import { barCount, trackName, type Song, type Track } from '../song';
+import { playsDrums, playsSeveral, trackNotes } from '../songPlayback';
+import { barBeat } from '../songTime';
+import { playsChords } from './keepRule';
+import { panText, pct, pitchText } from './songReader';
+
+/** What is known of a track beyond the song: the program its file asked for, and whether the user chose its instrument by hand. */
+export interface TrackOrigin { gm: GmProgram; byHand: boolean }
+
+/** The most stretches a song is told in, and the bars of the shortest where it has no sections. */
+const MAX_STRETCHES = 24, STRETCH_BARS = 8;
+/** The most chords and tempo changes listed. */
+const MAX_LISTED = 48;
+
+/** A stretch of the song, in beats, and its name. */
+interface Stretch { name: string; from: number; to: number }
+
+/** The song's sections, or if it has none, or too many, stretches of as many bars as keep them few. */
+export function stretchesOf(s: Song): Stretch[] {
+  const sections = s.sections ? placedSections(s) : [];
+  if (sections.length > 1 && sections.length <= MAX_STRETCHES) return sections.map(x => ({ name: x.name, from: x.start, to: x.end }));
+  const bars = barCount(s);
+  let each = STRETCH_BARS;
+  while (bars / each > MAX_STRETCHES) each *= 2;
+  return Array.from({ length: Math.ceil(bars / each) }, (_, i) => ({
+    name: `bars ${i * each + 1}–${Math.min(bars, (i + 1) * each)}`, from: i * each * s.beatsPerBar, to: (i + 1) * each * s.beatsPerBar,
+  }));
+}
+
+/** A list cut to what is worth telling. */
+const some = (list: readonly string[]) => list.slice(0, MAX_LISTED).join(', ') + (list.length > MAX_LISTED ? ` and ${list.length - MAX_LISTED} more` : '');
+
+/** One track in one line. */
+function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: TrackOrigin): string {
+  const notes = trackNotes(s, t), drums = playsDrums(t.instrument), pitches = notes.map(n => n.pitch);
+  const lanes = [...new Set(t.clips.flatMap(c => Object.keys(c.lanes ?? {})))];
+  const sends = Object.entries(t.sends ?? {}).map(([id, v]) => `${pct(v)} to ${id}`);
+  return [
+    `- ${t.id} “${trackName(t)}”: played by “${instrumentName(t.instrument)}”${origin?.byHand ? ' (chosen by the user: keep it)' : ''}`,
+    origin && `the file asked for ${gmLabel(origin.gm)}`,
+    `volume ${pct(t.vol)}`, `pan ${panText(t.pan)}`,
+    sends.length > 0 && `sends ${sends.join(', ')}`,
+    lanes.length > 0 && `lanes that move ${lanes.join(', ')}`,
+    ...(notes.length ? [
+      drums ? 'drums' : `${playsChords(notes) ? 'chords' : 'a single line'}, ${pitchText(pitches.reduce((a, b) => Math.min(a, b)))} to ${pitchText(pitches.reduce((a, b) => Math.max(a, b)))}`,
+      !drums && !playsSeveral(t.instrument) && 'its instrument plays one note at a time',
+      `${notes.length} notes, average velocity ${pct(notes.reduce((sum, n) => sum + n.vel, 0) / notes.length)}`,
+      `notes by stretch: ${stretches.map(x => notes.filter(n => n.start >= x.from && n.start < x.to).length).join(' ')}`,
+    ] : ['no notes']),
+  ].filter(Boolean).join('; ');
+}
+
+/** The most bars whose harmony is told, and the most pitch classes of each. */
+const MAX_HARMONY_BARS = 300, MAX_PITCHES = 4;
+
+/** What sounds in each bar, for writing parts that fit: its lowest note, and the pitch classes that sound longest. Drums do not count. */
+export function harmonyOutline(s: Song): string {
+  const notes = s.tracks.filter(t => !playsDrums(t.instrument)).flatMap(t => trackNotes(s, t));
+  const bars = Math.min(barCount(s), MAX_HARMONY_BARS), weights = Array.from({ length: bars }, () => new Map<number, number>()), lowest = Array.from({ length: bars }, () => Infinity);
+  for (const n of notes) {
+    for (let bar = Math.floor(n.start / s.beatsPerBar + 1e-6); bar < bars && bar * s.beatsPerBar < n.end - 1e-6; bar++) {
+      const share = Math.min(n.end, (bar + 1) * s.beatsPerBar) - Math.max(n.start, bar * s.beatsPerBar);
+      weights[bar].set(n.pitch % 12, (weights[bar].get(n.pitch % 12) ?? 0) + share);
+      lowest[bar] = Math.min(lowest[bar], n.pitch);
+    }
+  }
+  return weights.map((w, bar) => {
+    const longest = [...w].sort((a, b) => b[1] - a[1]).slice(0, MAX_PITCHES).map(([p]) => pitchText(60 + p).replace(/\d+$/, ''));
+    return `${bar + 1}: ${longest.length ? `${pitchText(lowest[bar])} | ${longest.join(' ')}` : '–'}`;
+  }).join('\n');
+}
+
+/** The song in few words. origins: what is known of its tracks from the file, by track id. */
+export function songDigest(s: Song, origins: ReadonlyMap<string, TrackOrigin> = new Map()): string {
+  const stretches = stretchesOf(s), effects = effectTracks(s);
+  const voices = voicesAtOnce(s.tracks.map(t => ({ gm: playsDrums(t.instrument) ? 'drums' : 1, notes: trackNotes(s, t).map(n => ({ ...n, length: n.end - n.start })) })));
+  return [
+    `Name: ${s.name?.trim() || 'Untitled song'}`,
+    s.desc?.trim() && `Description: ${s.desc.trim()}`,
+    `Tempo: ${s.bpm} BPM${s.tempos?.length ? `, changing ${s.tempos.length} times` : ''}; ${s.beatsPerBar} beats to a bar; ${barCount(s)} bars; master volume ${pct(s.vol ?? 1)}`,
+    `Key: ${s.key ? keyName(s.key) : 'not marked'}`,
+    s.chords?.length && `Chords: ${some(s.chords.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s.beatsPerBar)}`))}`,
+    `Sections: ${s.sections?.length ? 'named' : 'none named'}. The stretches counted below: ${stretches.map(x => x.name).join(', ')}`,
+    `Most notes at once: ${voices}. An ordinary computer plays about ${MAX_LIVE_VOICES} without crackling.`,
+    `Effect tracks: ${effects.length ? effects.map(t => `${t.id} “${trackName(t)}”`).join(', ') : 'none'}`,
+    'Tracks:', ...s.tracks.map(t => trackLine(s, t, stretches, origins.get(t.id))),
+  ].filter(Boolean).join('\n');
+}
