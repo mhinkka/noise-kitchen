@@ -2,7 +2,13 @@
 // mixTrack, putClip, setSend, makeSub, setBypass…), each checking its own input and saying what it did in a line that names the track,
 // clip or module. A call applies its operations in order to a copy, and passes the result through sanitizeSong, the gate of every song,
 // before anything is used: one wrong operation and nothing changes. See decisions 4, 5 and 12 of docs/ai-plan.md, and decision 51.
-import { heardClip } from '../songPlayback';
+import { FOLLOW_WAYS } from '../chordFollow';
+import { CHORD_KINDS, chordRowText, CHORDS, parseChord } from '../chords';
+import { clearChords, putTimedChords, type TimedChord } from '../chordTrack';
+import { canFollow, followClips } from '../followClips';
+import { keyName, parseKey, SCALE_IDS, SCALES } from '../scales';
+import { setSongKey } from '../songKey';
+import { heardClip, playsDrums } from '../songPlayback';
 import { setBypass } from '../bypass';
 import { tidyCategory } from '../categories';
 import { CABLE_COLORS } from '../cableColors';
@@ -78,6 +84,20 @@ function notesOf(list: unknown[], where: string): Note[] {
   });
 }
 
+/** Chords as Claude gives them: a name, for one bar, or {chord, bars}. */
+function chordsOf(list: unknown[], beatsPerBar: number): TimedChord[] {
+  return list.map((c, i) => {
+    const where = `setChords, chord ${i + 1}`;
+    const f = new Fields((c && typeof c === 'object' && !Array.isArray(c) ? c : { chord: c }) as Record<string, unknown>, where);
+    const name = f.str('chord').trim(), chord = parseChord(name), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
+    if (!chord) {
+      throw new ToolInputError(`${where}: “${name}” is not a chord. Write a note (C, F#, Bb) and one of: nothing for major, ${CHORD_KINDS.map(k => CHORDS[k].suffix.replace('♭', 'b')).filter(Boolean).join(', ')}; a lowest note after a slash, as C/E; N.C. for no chord.`);
+    }
+    f.done();
+    return { chord, length: bars * beatsPerBar };
+  });
+}
+
 /** The clip with this id, and its track. */
 function clipIn(s: Song, id: string): { track: Track; clip: Clip } {
   for (const track of s.tracks) {
@@ -85,6 +105,13 @@ function clipIn(s: Song, id: string): { track: Track; clip: Clip } {
     if (clip) return { track, clip };
   }
   throw new ToolInputError(`There is no clip “${id}”. read_song with a track lists its clips.`);
+}
+
+/** Why a clip cannot follow the chords, for Claude to put right. */
+function whyNot(s: Song, t: Track, c: Clip): string {
+  if (c.kind === 'audio') return `The clip ${c.id} is an audio recording, which cannot follow the chords.`;
+  if (playsDrums(t.instrument)) return `${quote(t)} plays drums, which do not follow chords.`;
+  return `The song has no chords where the clip ${c.id} is: set them with setChords first. The notes are taken as written over the chords there at that moment.`;
 }
 
 /** “Bass”, as tracks are named in a change. */
@@ -193,7 +220,8 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       case 'addClip': {
         const t = track(), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
         const notes = f.has('notes') ? notesOf(f.list('notes'), 'addClip') : [];
-        const clip = makeClip(beatAt(s, at), bars * s.beatsPerBar, notes);
+        const every = f.optNum('repeatEvery', 1 / 16, 1000);
+        const clip: Clip = { ...makeClip(beatAt(s, at), bars * s.beatsPerBar, notes), ...(every ? { loop: every * s.beatsPerBar } : {}) };
         s = putClip(s, t.id, clip);
         made[`clip at ${at} on ${trackName(t)}`] = clip.id;
         changes.push({ text: `Added a clip${notes.length ? ` of ${notes.length} notes` : ''} to ${quote(t)} at bar ${at}`, track: t.id, clip: clip.id });
@@ -223,6 +251,42 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         changes.push({ text: op === 'setNotes' ? `Wrote ${notes.length} notes in a clip on ${quote(t)}` : `Added ${notes.length} notes to a clip on ${quote(t)}`, track: t.id, clip: clip.id });
         break;
       }
+      case 'setKey': {
+        const name = f.str('key'), key = parseKey(name);
+        if (!key && name.trim().toLowerCase() !== 'none') {
+          throw new ToolInputError(`“${name}” is not a key. Write a note and a scale, as “Bb major”, or “none”. The scales: ${SCALE_IDS.map(id => SCALES[id].label.toLowerCase()).join(', ')}.`);
+        }
+        s = setSongKey(s, key);
+        changes.push({ text: key ? `Set the key to ${keyName(key)}` : 'Took the key away' });
+        break;
+      }
+      case 'setChords': {
+        const from = beatAt(s, f.optNum('bar', 1, MAX_BAR) ?? 1), chords = chordsOf(f.list('chords'), s.beatsPerBar), toEnd = f.optBool('toEnd') ?? false;
+        s = chords.length ? putTimedChords(s, from, chords, toEnd) : clearChords(s, from);
+        const at = from ? ` from bar ${Math.round((from / s.beatsPerBar + 1) * 1000) / 1000}` : '';
+        changes.push({ text: chords.length ? `Set the chords${at}: ${chordRowText(chords.map(c => c.chord), s.key)}${toEnd ? ', to the end of the song' : ''}` : `Removed the chords${at}` });
+        break;
+      }
+      case 'followChords': {
+        const way = f.str('way');
+        if (way !== 'shape' && way !== 'near' && way !== 'off') throw new ToolInputError('“way” must be shape, near or off.');
+        if (f.has('track') === f.has('clips')) throw new ToolInputError('followChords needs either a track, for all its clips, or clips.');
+        const named = f.has('clips') ? f.strings('clips').map(id => clipIn(s, id)) : undefined, t = named ? undefined : track();
+        const picked = (named ?? t!.clips.map(clip => ({ track: t!, clip }))).filter(({ track: on, clip }) => {
+          const able = way === 'off' ? !!clip.follow : !!clip.follow || canFollow(s, on, clip);
+          if (able || !named || way === 'off') return able;
+          throw new ToolInputError(whyNot(s, on, clip));
+        });
+        if (!picked.length && way !== 'off') throw new ToolInputError(t?.clips.length ? whyNot(s, t, t.clips[0]) : 'There are no clips to follow the chords.');
+        s = followClips(s, picked.map(p => p.clip.id), way === 'off' ? null : way);
+        const count = picked.length === 1 ? 'a clip' : `${picked.length} clips`, on = new Set(picked.map(p => p.track));
+        const where = on.size === 1 ? ` on ${quote(picked[0].track)}` : '';
+        changes.push({
+          text: way === 'off' ? `Stopped ${count}${where} following the chords` : `Made ${count}${where} follow the chords (${FOLLOW_WAYS[way]})`,
+          ...(on.size === 1 ? { track: picked[0].track.id } : {}), ...(picked.length === 1 ? { clip: picked[0].clip.id } : {}),
+        });
+        break;
+      }
       default: throw new ToolInputError(`There is no song operation “${op}”. They are: ${SONG_OPS.join(', ')}.`);
     }
     f.done();
@@ -232,7 +296,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes'] as const;
+  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'setKey', 'setChords', 'followChords'] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;

@@ -1,7 +1,7 @@
 # Plan: a song key and a chord track
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 14, 15, 17, 23, 32, 34 and 51.
-Status: **phases 1 to 3 are built** (decisions 57 to 59). The user has agreed to all five decisions below.
+Status: **phases 1 to 4 are built** (decisions 57 to 60). The user has agreed to all five decisions below.
 
 ## What it should do
 
@@ -117,8 +117,8 @@ Each ends with `npm run check`, a look in the browser on a mouse and a phone siz
 
 1. **The key.** *Built* (decision 57). `core/scales.ts`, `Song.key`, the menu, the roll's rows and the Scale switch, *Suggest from the notes*, the key of MIDI files in and out, *Transpose the song…*. **Useful by itself.**
 2. **The chord row.** *Built* (decision 58). `core/chords.ts`, `core/chordTrack.ts`, `Song.chords`, the row and its box, hearing chords, progressions, *Make a part from the chords* (plain notes at first), chord names in MIDI files.
-3. **Clips that follow.** `core/chordFollow.ts`, `Clip.follow`, playing, export, settling, the menu, the signs. The largest phase, and the one the others are for.
-4. **The assistant and the examples.** The operations above, and an example song with a repeated bass and a pad that follow its chords.
+3. **Clips that follow.** *Built* (decision 59). `core/chordFollow.ts`, `Clip.follow`, playing, export, settling, the menu, the signs. The largest phase, and the one the others are for.
+4. **The assistant and the examples.** *Built* (decision 60; the operations are named `setKey`, `setChords` and `followChords`, as the others are). The operations above, and an example song with a repeated bass and a pad that follow its chords.
 5. **Racks that listen.** A *Song* switch on QUANT, which then uses the notes of the chord there now, so TURING and sequencers play along. TURING through QUANT is why it is worth it.
 
 ## Later

@@ -12,6 +12,7 @@ import { largo } from './largo';
 import { mountainKing } from './mountainKing';
 import { nachtmusik } from './nachtmusik';
 import { neonHarbour } from './neonHarbour';
+import { oneBar } from './oneBar';
 import { prelude } from './prelude';
 import { rubberBall } from './rubberBall';
 
@@ -81,6 +82,12 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'A cheerful instrumental that hops along on short notes.\n\n' +
     'A plucked synth has the tune, and a xylophone answers in its gaps. The part from bar 21 has long notes for once. From bar 41 everything is a whole tone higher, an old trick to make the end feel brighter.\n\n' +
     '**Try:**\n- turn **Morph** on MACRO in Pluck for shorter or longer notes\n- press **S** on Pluck and Xylophone from bar 29, to hear them share the tune\n- set the tempo to 170\n\n' +
+    'Written for Noise Kitchen.'),
+  exampleSong('One bar, many chords', 'Electronic', oneBar,
+    'A relaxed tune in A minor that shows clips which follow the chords.\n\n' +
+    'Bass, Plucks and Pad each hold just **one bar** of notes, written over the first chord and repeated through the whole song. The row of chords over the tracks does the rest: every bar, the notes move to the chord there. The bass and the plucks *keep their shape*, and the pad *moves as little as possible*. Such clips carry a ♪. Drums and Tune are ordinary clips.\n\n' +
+    '- **Verse**, from bars 5 and 29\n- **Chorus**, from bars 21 and 45\n- **Bridge**, from bar 37, on chords that hold for two bars\n\n' +
+    '**Try:**\n- click a chord in the row over the tracks, choose another, and play from there\n- double-click the clip on Bass, change its bar, and hear it change everywhere\n- right-click the clip on Pad and choose *Follow the chords: keep the shape*, to hear why pads are better off moving little\n\n' +
     'Written for Noise Kitchen.'),
   exampleSong('Slow bells', 'Ambient', ambient,
     'A slow, quiet piece in A minor that is never the same twice.\n\n' +

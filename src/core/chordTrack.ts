@@ -38,13 +38,26 @@ export function chordPlace(s: Song, beat: number): number {
   return there && there.beat >= bar ? there.beat : bar;
 }
 
-/** The song with chords from a beat on, one to a bar, in place of those there. toEnd: over and over to the end of the song. */
-export function putChords(s: Song, from: number, chords: readonly Chord[], toEnd = false): Song {
-  const once = from + chords.length * s.beatsPerBar, end = toEnd ? Math.max(once, lastBarEnd(s) ?? 0) : once;
-  const count = Math.min(MAX_CHORDS, Math.ceil((end - from) / s.beatsPerBar - 1e-9));
-  const added = Array.from({ length: count }, (_, i): ChordChange => ({ ...chords[i % chords.length], beat: from + i * s.beatsPerBar }));
+/** A chord and how long it lasts, in beats. */
+export interface TimedChord { chord: Chord; length: number }
+
+/** The song with chords from a beat on, each for its length, in place of those there. toEnd: over and over to the end of the song. */
+export function putTimedChords(s: Song, from: number, chords: readonly TimedChord[], toEnd = false): Song {
+  const once = from + chords.reduce((sum, c) => sum + c.length, 0), end = toEnd ? Math.max(once, lastBarEnd(s) ?? 0) : once, added: ChordChange[] = [];
+  for (let beat = from, i = 0; chords.length && beat < end - 1e-9 && added.length < MAX_CHORDS; i++) {
+    const { chord, length } = chords[i % chords.length];
+    added.push({ ...chord, beat });
+    beat += length;
+  }
   return withChords(s, [...(s.chords ?? []).filter(c => c.beat < from || c.beat >= end), ...added]);
 }
+
+/** The song with chords from a beat on, one to a bar (see putTimedChords). */
+export const putChords = (s: Song, from: number, chords: readonly Chord[], toEnd = false): Song =>
+  putTimedChords(s, from, chords.map(chord => ({ chord, length: s.beatsPerBar })), toEnd);
+
+/** The song without chords from a beat on. */
+export const clearChords = (s: Song, from: number): Song => withChords(s, (s.chords ?? []).filter(c => c.beat < from));
 
 /** Whether a track can play chords: not one of drums, nor of effects. */
 export const canPlayChords = (t: Track) => !isEffectTrack(t) && !playsDrums(t.instrument);

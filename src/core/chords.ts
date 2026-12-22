@@ -1,7 +1,7 @@
 // Chords: their kinds and names, the notes they are played with, those that fit a key, and progressions to start from. Pure rules;
 // core/chordTrack.ts places chords along a song.
 import { wrap } from './params';
-import { noteInKey, SCALES, type SongKey } from './scales';
+import { noteInKey, noteOf, SCALES, type SongKey } from './scales';
 import { MAX_BEAT } from './songTime';
 
 /** What a chord is, whatever note it stands on. 'none': no chord. */
@@ -73,16 +73,13 @@ export const chordName = (c: Chord, key?: SongKey) =>
 /** The name with # and b, which any program can show. */
 export const plainChordName = (c: Chord, key?: SongKey) => chordName(c, key).replace(/♯/g, '#').replace(/♭/g, 'b');
 
-const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
 /** The chord a name stands for, as chordName or plainChordName writes it; undefined for any other text. */
 export function parseChord(text: string): Chord | undefined {
   if (text === NO_CHORD) return makeChord(0, 'none');
   const m = /^([A-G])([#b♯♭]?)([^/]*)(?:\/([A-G])([#b♯♭]?))?$/.exec(text);
   if (!m) return undefined;
-  const note = (letter: string, sign: string) => wrap(LETTERS[letter] + (!sign ? 0 : '#♯'.includes(sign) ? 1 : -1), 12);
   const suffix = m[3].replace(/b/g, '♭'), kind = CHORD_KINDS.find(k => CHORDS[k].suffix === suffix);
-  return kind && makeChord(note(m[1], m[2]), kind, m[4] ? note(m[4], m[5]) : undefined);
+  return kind && makeChord(noteOf(m[1], m[2]), kind, m[4] ? noteOf(m[4], m[5]) : undefined);
 }
 
 // ---------------------------------------------------------------------------------------------------

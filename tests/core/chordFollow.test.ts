@@ -194,8 +194,8 @@ describe('keeping and saving', () => {
     expect(heard({ ...t, chords: at([0, 'C'], [4, 'Am']) })).not.toEqual(before);
     expect(heard(t)).toEqual(made.notes.map(n => n.pitch));
   });
-  it('changes nothing in the example songs', () => {
-    for (const song of EXAMPLE_SONGS.map(e => e.make())) for (const t of song.tracks) expect(trackNotes(song, t)).toEqual(notesStarting(t.clips, 0, Infinity));
+  it('changes nothing in the example songs whose clips do not follow', () => {
+    for (const song of EXAMPLE_SONGS.map(e => e.make())) for (const t of song.tracks.filter(x => !x.clips.some(c => c.follow))) expect(trackNotes(song, t)).toEqual(notesStarting(t.clips, 0, Infinity));
   });
   it('works each round out once', () => {
     const c = clipOf(s);

@@ -17,8 +17,8 @@ import { OutLink } from './outLink';
 import { instrumentChoices, instrumentsToChoose, instrumentTip } from './presetMenu';
 import { songsToChoose, songTip } from './songMenu';
 
-/** The song and the instrument offered first: a tune most know, and a layered sound that plays chords from KEYS. */
-export const FIRST_SONG = 'Canon in D', FIRST_INSTRUMENT = 'Atmosphere';
+/** The song and the instrument offered first: a lively song that shows what the tracks can do, and a layered sound that plays chords from KEYS. */
+export const FIRST_SONG = 'Neon harbour', FIRST_INSTRUMENT = 'Atmosphere';
 
 /** The first paragraph of a description. */
 const opening = (desc = '') => desc.split('\n\n')[0];

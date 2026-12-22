@@ -1,11 +1,15 @@
 // Building blocks for writing the example songs: a short notation for notes, clips, and tracks that play the example
 // instruments.
 import { withLine, type Line } from '../core/automation';
+import { sanitizeFollow, type FollowWay } from '../core/chordFollow';
+import { parseChord, type Chord } from '../core/chords';
+import { putChords } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
 import { withInfo } from '../core/instrumentInfo';
 import { uid } from '../core/patch';
 import { makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
 import type { ModType, Patch } from '../core/types';
+import type { SongKey } from '../core/scales';
 import { PRESETS } from '../presets';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -46,6 +50,16 @@ export function bars(from: number, to: number, notes: readonly Note[], every?: n
   const clip = makeClip(from * beatsPerBar, (to - from) * beatsPerBar, notes.map(n => ({ ...n })));
   return every ? { ...clip, loop: every * beatsPerBar } : clip;
 }
+
+/** The chord of a name such as "Am7". */
+function chordOf(name: string): Chord {
+  const chord = parseChord(name);
+  if (!chord) throw new Error(`Not a chord: ${name}`);
+  return chord;
+}
+
+/** A clip that follows the chords of the song in a way, its notes written over one chord, such as "Am7". */
+export const following = (clip: Clip, way: FollowWay, over: string): Clip => ({ ...clip, follow: sanitizeFollow({ way, over: [{ ...chordOf(over), beat: 0 }] }) });
 
 /** Notes moved up or down by some semitones. */
 export const moved = (notes: readonly Note[], semitones: number): Note[] => notes.map(n => ({ ...n, pitch: n.pitch + semitones }));
@@ -136,14 +150,15 @@ const HALL = 'Shared hall';
 
 /**
  * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
+ * key, chords: the song's, the chords by name, one to a bar.
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, tempos, hall }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number } = {}): Song {
+  { beatsPerBar = 4, tempos, hall, key, chords }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
-  return {
-    name, bpm, beatsPerBar, ...(tempos ? { tempos } : {}),
+  const song: Song = {
+    name, bpm, beatsPerBar, ...(key ? { key } : {}), ...(tempos ? { tempos } : {}),
     tracks: [
       ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, ...t }, i): Track => ({
         id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatsPerBar), vol, pan,
@@ -152,4 +167,5 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
       ...(room ? [room] : []),
     ],
   };
+  return chords ? putChords(song, 0, chords.trim().split(/\s+/).map(chordOf)) : song;
 }

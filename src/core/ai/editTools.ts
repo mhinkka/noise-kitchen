@@ -10,7 +10,7 @@ import { ToolInputError } from './toolInput';
 export const EDIT_TOOLS: BetaTool[] = [
   {
     name: 'edit_song', eager_input_streaming: true,
-    description: `Changes the song: its tracks, mix, tempo and clips with their notes. The operations are done in order, and all of them or, if any is wrong, none. Everything you change while answering one message is one step that the user's Undo takes back. Returns what was done and the ids of what was made. Places are bars counted from 1 (decimals for a part of a bar); notes are placed in beats from their clip's start.
+    description: `Changes the song: its tracks, mix, tempo, key, chords and clips with their notes. The operations are done in order, and all of them or, if any is wrong, none. Everything you change while answering one message is one step that the user's Undo takes back. Returns what was done and the ids of what was made. Places are bars counted from 1 (decimals for a part of a bar); notes are placed in beats from their clip's start.
 Operations, each an object with "op":
 - addTrack {instrument?: an example or saved instrument's name, or "empty"; name?}
 - removeTrack {track}, renameTrack {track, name}, moveTrack {track, position: from 1}, duplicateTrack {track}, colorTrack {track, color: "#rrggbb"}
@@ -18,9 +18,12 @@ Operations, each an object with "op":
 - mix {track, volume?: percent 0 to 200, pan?: -100 (left) to 100, mute?, solo?, off?: switched off, not computed}
 - send {track, to: an effect track (one whose instrument holds RETURN), amount: percent 0 to 100}
 - tempo {bpm}, masterVolume {volume: percent 0 to 200}, songInfo {name?, description?: Markdown, category?}
-- addClip {track, bar, bars?: length in bars (1 if left out), notes?}
+- addClip {track, bar, bars?: length in bars (1 if left out), repeatEvery?: bars after which its notes start over, notes?}
 - removeClip {clip}, moveClip {clip, bar?, bars?: new length, track?: another track}
 - setNotes {clip, notes}: replaces all its notes; addNotes {clip, notes}
+- setKey {key: a note and a scale, as "A minor" or "Bb major", or "none"}: marks the key and moves no notes (the user can move them with Transpose the song… in the Key menu)
+- setChords {chords, bar?: where they start (1 if left out), toEnd?: true to go round them to the end of the song}: puts chords in the row over the tracks, in place of those there; an empty list removes the chords from the bar on. Each chord is a name for one bar ("Am7", "F", "C/E", "N.C." for none) or {chord, bars}. They make no sound themselves
+- followChords {clips: ids, or track for all its clips; way: "shape" (the notes move with the root and keep their shape: basses, riffs, melodies), "near" (each goes to the nearest note of the new chord: pads, held chords) or "off"}: from then on their notes move whenever the chords change; not for drums. The notes must fit the chords there when it is switched on, as they are taken as written over them. So one bar that fits the first chord, in a clip repeating every bar, plays the whole progression: add it with addClip and repeatEvery, then followChords. To give clips new chords, make them follow first and then use setChords
 A note is {pitch: "C4", "F#3", "Bb2" or 0 to 127 (C4 is 60), beat: from the clip's start, length: in beats, velocity?: percent 1 to 100, 80 if left out}. Tracks are named by id or name, clips by id (read_song gives them).`,
     input_schema: {
       type: 'object', additionalProperties: false, required: ['operations'],

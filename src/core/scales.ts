@@ -37,6 +37,10 @@ export function sanitizeKey(x: unknown): SongKey | undefined {
 // ---------------------------------------------------------------------------------------------------
 // Names
 
+const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** The note (0 for C to 11) of a letter with a sharp or a flat, if any, written either way. */
+export const noteOf = (letter: string, sign = '') => wrap(LETTERS[letter.toUpperCase()] + (!sign ? 0 : '#♯'.includes(sign) ? 1 : -1), 12);
+
 const FLAT_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 /** The sharps of the major key on each note, or its flats below 0. */
 const SHARPS = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];
@@ -56,6 +60,12 @@ export const pitchName = (pitch: number, key?: SongKey) => noteInKey(wrap(pitch,
 
 /** The name of a key: "B♭ major". */
 export const keyName = (key: SongKey) => `${noteInKey(key.root, key)} ${SCALES[key.scale].label.toLowerCase()}`;
+
+/** The key a name stands for, as keyName writes it, with # and b too, whatever the case: "Bb major", "f# harmonic minor"; undefined for any other text. */
+export function parseKey(text: string): SongKey | undefined {
+  const m = /^\s*([A-G])([#♯b♭]?)\s+(.+?)\s*$/i.exec(text), scale = m && SCALE_IDS.find(id => SCALES[id].label.toLowerCase() === m[3].toLowerCase());
+  return scale ? { root: noteOf(m[1], m[2]), scale } : undefined;
+}
 
 /** How a MIDI file says a key: by its sharps, or flats below 0, and whether it is a minor one. */
 export interface KeySignature { sharps: number; minor: boolean }

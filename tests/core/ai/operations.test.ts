@@ -4,6 +4,7 @@ import { editInstrument, editSong, pitchOf, type EditWorld } from '../../../src/
 import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { makeModule } from '../../../src/core/patch';
 import { songFromPatch, type Song } from '../../../src/core/song';
+import { trackNotes } from '../../../src/core/songPlayback';
 import { makeSub } from '../../../src/core/subpatch';
 import type { ModType, Patch } from '../../../src/core/types';
 
@@ -51,6 +52,54 @@ describe('edit_song', () => {
   it('changes the tempo, the master volume and the song’s name', () => {
     const r = editSong(song, [{ op: 'tempo', bpm: 96 }, { op: 'masterVolume', volume: 80 }, { op: 'songInfo', name: 'Night' }], world);
     expect(r.song).toMatchObject({ bpm: 96, vol: 0.8, name: 'Night' });
+  });
+
+  it('sets the key by its name, or takes it away', () => {
+    const r = editSong(song, [{ op: 'setKey', key: 'Bb major' }], world);
+    expect(r.song.key).toEqual({ root: 10, scale: 'major' });
+    expect(r.changes[0].text).toBe('Set the key to B♭ major');
+    expect(editSong(r.song, [{ op: 'setKey', key: 'none' }], world).song.key).toBeUndefined();
+    fails(() => editSong(song, [{ op: 'setKey', key: 'H minor' }], world), /not a key.*harmonic minor/);
+  });
+
+  it('sets chords by name, a bar each or longer, and removes them', () => {
+    const r = editSong(song, [{ op: 'setChords', bar: 2, chords: ['Am7', { chord: 'C/E', bars: 0.5 }, { chord: 'N.C.', bars: 0.5 }, 'F#m7b5'] }], world);
+    expect(r.song.chords).toEqual([
+      { beat: 4, root: 9, kind: 'm7' }, { beat: 8, root: 0, kind: 'maj', bass: 4 }, { beat: 10, root: 0, kind: 'none' }, { beat: 12, root: 6, kind: 'm7b5' }]);
+    expect(r.changes[0].text).toBe('Set the chords from bar 2: Am7 – C/E – N.C. – F♯m7♭5');
+    expect(editSong(r.song, [{ op: 'setChords', bar: 3, chords: [] }], world).song.chords).toHaveLength(1);
+    expect(editSong(r.song, [{ op: 'setChords', chords: [] }], world).song.chords).toBeUndefined();
+    const long = editSong(song, [{ op: 'addClip', track: first, bar: 1, bars: 8 }, { op: 'setChords', chords: ['Am', 'F'], toEnd: true }], world).song;
+    expect(long.chords!.map(c => c.beat)).toEqual([0, 4, 8, 12, 16, 20, 24, 28]);
+    fails(() => editSong(song, [{ op: 'setChords', chords: ['Am', 'Cblah'] }], world), /chord 2.*not a chord.*maj7/);
+    fails(() => editSong(song, [{ op: 'setChords', chords: [{ chord: 'C', beats: 2 }] }], world), /takes no “beats”/);
+  });
+
+  it('makes a repeating clip follow the chords, and stop, sounding the same', () => {
+    const playable = songFromPatch({ name: 'Keys', modules: [makeModule('keys', 'k')], cables: [] }), id = playable.tracks[0].id;
+    const notes = [{ pitch: 'A2', beat: 0, length: 1 }, { pitch: 'E3', beat: 2, length: 1 }];
+    const r = editSong(playable, [
+      { op: 'setKey', key: 'A minor' }, { op: 'addClip', track: 'Keys', bar: 1, bars: 2, repeatEvery: 1, notes }, { op: 'setChords', chords: ['Am', 'F'] }, { op: 'followChords', track: 'Keys', way: 'shape' },
+    ], world);
+    const heard = (s: Song) => trackNotes(s, s.tracks[0]).map(n => n.pitch), clip = r.song.tracks[0].clips[0].id;
+    expect(heard(r.song)).toEqual([45, 52, 41, 48]);
+    expect(r.changes[3]).toMatchObject({ text: 'Made a clip on “Keys” follow the chords (keep the shape)', track: id, clip });
+    const off = editSong(r.song, [{ op: 'followChords', clips: [clip], way: 'off' }], world);
+    expect(off.song.tracks[0].clips[0].follow).toBeUndefined();
+    expect(heard(off.song)).toEqual(heard(r.song));
+    // Notes written into a clip that follows are for the chords there now
+    const other = editSong(r.song, [{ op: 'setChords', chords: ['C'] }, { op: 'setNotes', clip, notes: [{ pitch: 'C3', beat: 0, length: 1 }] }], world).song;
+    expect(heard(other)).toEqual([48, 53]);
+  });
+
+  it('says why clips cannot follow the chords', () => {
+    const s = editSong(song, [{ op: 'addClip', track: first, bar: 1, notes: [{ pitch: 60, beat: 0, length: 1 }] }], world).song, id = s.tracks[0].clips[0].id;
+    fails(() => editSong(s, [{ op: 'followChords', clips: [id], way: 'near' }], world), /no chords.*setChords first/);
+    fails(() => editSong(s, [{ op: 'followChords', clips: [id], way: 'up' }], world), /shape, near or off/);
+    fails(() => editSong(s, [{ op: 'followChords', way: 'near' }], world), /either a track/);
+    fails(() => editSong(song, [{ op: 'followChords', track: first, way: 'near' }], world), /no clips/);
+    const kit = songFromPatch({ name: 'Drums', modules: [makeModule('kit', 'k')], cables: [] });
+    fails(() => editSong(kit, [{ op: 'addClip', track: 'Drums', bar: 1 }, { op: 'setChords', chords: ['C'] }, { op: 'followChords', track: 'Drums', way: 'shape' }], world), /plays drums/);
   });
 
   it('does all of a call or none of it, and says what is wrong', () => {

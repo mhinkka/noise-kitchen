@@ -924,3 +924,17 @@ in the first round, and `over` the chords there now, in the same undo step.
 - The key matters to clips that follow: notes outside the chord keep their distance in its steps. This is the one way in which `Song.key` changes what is heard.
 - Drums never follow, also when the instrument of a track is changed to a kit later.
 - The chords written as notes follow with `shape`, so that the lowest note stays the root.
+
+## 60. The assistant works with chords by name, and lets clips follow them rather than writing them again
+
+*Context.* The fourth phase of [harmony-plan.md](harmony-plan.md): the assistant should use the key, the chords and following as the user does.
+
+*Decision.* `edit_song` has `setKey`, `setChords` and `followChords`, in the names musicians use ("Bb major", "Am7", "C/E"), read by `parseKey` and `parseChord`, which also read back what `keyName`
+and `chordName` write, so that what `read_song` shows can be given again. `addClip` takes `repeatEvery`, as one bar repeated over changing chords is what following is for.
+
+*Consequences.*
+- A chord is one bar long unless given as `{chord, bars}`. `putTimedChords` serves both this and the progressions of the chord row.
+- Chords must be there before a clip can follow, as its notes are taken as written over them. The operation refuses with that reason, and the tool's text says the order for giving clips new chords.
+- Setting the key moves no notes; the tool's text points to *Transpose the song…*.
+- `set_ui` may show the chord row and switch Scale, as the user can.
+- *One bar, many chords* is the example: its tests check that every bar of the bass starts on the root of its chord, and that the pad holds only notes of the chord.

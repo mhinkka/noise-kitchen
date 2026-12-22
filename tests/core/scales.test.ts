@@ -1,7 +1,7 @@
 // The key of a song: which notes belong to it, their names, moving along it, finding it, and moving the whole song to another.
 import { describe, expect, it } from 'vitest';
 import { fitNotes, shiftNotesInKey } from '../../src/core/notes';
-import { inKey, keyName, keyOfSignature, likelyKeys, moveInKey, nearestInKey, pitchName, sanitizeKey, SCALE_IDS, signatureOf, stepsBetween, type SongKey } from '../../src/core/scales';
+import { parseKey, inKey, keyName, keyOfSignature, likelyKeys, moveInKey, nearestInKey, pitchName, sanitizeKey, SCALE_IDS, signatureOf, stepsBetween, type SongKey } from '../../src/core/scales';
 import { addTrack, makeClip, putClip, sanitizeSong, songFromPatch, type Note, type Song } from '../../src/core/song';
 import { likelySongKeys, setSongKey, transposeRange, transposeSong } from '../../src/core/songKey';
 import { compactSong, expandSong } from '../../src/core/songShare';
@@ -98,5 +98,14 @@ describe('a song with a key', () => {
   it('knows a drum kit by its program or its KIT', () => {
     const { gm: _gm, ...bare } = kit();
     expect([kit(), bare, voicePatch()].map(playsDrums)).toEqual([true, true, false]);
+  });
+});
+
+describe('names of keys', () => {
+  it('are read back as they are written, with # and b too', () => {
+    for (const scale of SCALE_IDS) for (let root = 0; root < 12; root++) expect(parseKey(keyName({ root, scale }))).toEqual({ root, scale });
+    expect(parseKey('eb Minor')).toEqual({ root: 3, scale: 'minor' });
+    expect(parseKey('A')).toBeUndefined();
+    expect(parseKey('A phrygian')).toBeUndefined();
   });
 });

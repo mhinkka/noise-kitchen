@@ -7,7 +7,7 @@ import { midiSong, songOfParts } from '../../src/core/midiImport';
 import { writeMidiFile } from '../../src/core/midiWrite';
 import { laneAt, type Lanes } from '../../src/core/lanes';
 import { addTrack, makeClip, mixTrack, putClip, songFromPatch, trackName, type Note, type Song } from '../../src/core/song';
-import { notesStarting } from '../../src/core/songPlayback';
+import { notesStarting, trackNotes } from '../../src/core/songPlayback';
 import { PRESETS } from '../../src/presets';
 import { EXAMPLE_SONGS } from '../../src/songs';
 import { voicePatch } from '../fixtures';
@@ -84,7 +84,7 @@ describe('a song saved and opened again', () => {
     expect(again({ ...songOf({ notes: inC.map(n => ({ ...n, pitch: n.pitch + 6 })) }), key: plain }).key).toBeUndefined();
   });
   it.each(EXAMPLE_SONGS.map(e => [e.name, e] as const))('has the same notes, tempo and sounds: %s', (_name, example) => {
-    const s = example.make(), chosen = all(s).filter(c => notesStarting(c.track.clips, 0, Infinity).length), { file, remarks } = midiOfSong(s, chosen), m = midiSong(reread(file));
+    const s = example.make(), chosen = all(s).filter(c => trackNotes(s, c.track).length), { file, remarks } = midiOfSong(s, chosen), m = midiSong(reread(file));
     if ('error' in m) throw new Error(m.error);
     expect(m.beatsPerBar).toBe(s.beatsPerBar);
     const speeds = (x: { bpm: number; tempos?: { bpm: number }[] }) => [x.bpm, ...(x.tempos ?? []).map(t => t.bpm)];
@@ -95,7 +95,7 @@ describe('a song saved and opened again', () => {
     const back = songOfParts(m, 'x', m.parts.map(part => ({ part, instrument: voicePatch() })));
     chosen.forEach(({ track }, i) => {
       const key = (n: { pitch: number; start: number }) => `${n.pitch} ${Math.round(n.start * 960)}`;
-      const was = new Map(notesStarting(track.clips, 0, Infinity).map(n => [key(n), n])), now = notesStarting(back.tracks[i].clips, 0, Infinity);
+      const was = new Map(trackNotes(s, track).map(n => [key(n), n])), now = notesStarting(back.tracks[i].clips, 0, Infinity);
       expect(new Set(now.map(key))).toEqual(new Set(was.keys()));
       const strays = now.filter(n => Math.abs(n.end - was.get(key(n))!.end) > 0.002).length;
       expect(strays / now.length).toBeLessThan(0.02); // only where a pitch starts again while it sounds

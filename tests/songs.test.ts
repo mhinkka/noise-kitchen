@@ -1,16 +1,18 @@
 // Every example song must load cleanly, be heard, and fit the instruments that play it.
 import { describe, expect, it, vi } from 'vitest';
 import { enginePatch } from '../src/core/bypass';
+import { chordAt, CHORDS } from '../src/core/chords';
+import { inKey } from '../src/core/scales';
 import { sanitizeSong, songEnd, type Song } from '../src/core/song';
 import { isEffectTrack } from '../src/core/sends';
-import { noteRoute, noteTargets, notesStarting } from '../src/core/songPlayback';
+import { noteRoute, noteTargets, trackNotes } from '../src/core/songPlayback';
 import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
 import { melody, scoreClips, topLine } from '../src/songs/songKit';
 
 const SONGS = EXAMPLE_SONGS.map(s => [s.name, s] as const);
 const song = (name: string): Song => EXAMPLE_SONGS.find(s => s.name === name)!.make();
 /** Every note of a track as it plays. */
-const played = (s: Song, track: number) => notesStarting(s.tracks[track].clips, 0, songEnd(s));
+const played = (s: Song, track: number) => trackNotes(s, s.tracks[track], 0, songEnd(s));
 
 describe('example songs', () => {
   it('have names of their own, which are recognised', () => {
@@ -93,6 +95,24 @@ describe('The songs from scores', () => {
     expect(shape('Eine kleine Nachtmusik')).toEqual([5, 137, 830 + 761 + 766 + 2 * 598]);
     expect(shape('Symphony No. 7: Allegretto')).toEqual([12 + 1, 278, 5642]); // and the shared hall
     expect(shape('In the Hall of the Mountain King')).toEqual([14 + 1, 88, 2487]);
+  });
+});
+
+describe('One bar, many chords', () => {
+  const s = song('One bar, many chords'), at = (track: number, bar: number) => played(s, track).filter(n => n.start >= (bar - 1) * 4 && n.start < bar * 4);
+  const chordNotes = (bar: number) => { const c = chordAt(s.chords, (bar - 1) * 4)!; return CHORDS[c.kind].notes.map(n => (c.root + n) % 12); };
+  const bars = Array.from({ length: songEnd(s) / 4 }, (_, i) => i + 1);
+
+  it('plays the root of every chord from one bar of bass, and only notes of the chord on the pad', () => {
+    expect(s.tracks[1].clips.every(c => c.loop === 4)).toBe(true);
+    for (const bar of bars) {
+      const [low] = at(1, bar);
+      if (low) expect(low.pitch % 12, `bass in bar ${bar}`).toBe(chordNotes(bar)[0]);
+      for (const n of at(3, bar)) expect(chordNotes(bar), `pad in bar ${bar}`).toContain(n.pitch % 12);
+    }
+  });
+  it('plays nothing outside its key but the raised seventh of the chord on E', () => {
+    for (const i of [1, 2, 3, 4]) for (const n of played(s, i)) if (!inKey(s.key!, n.pitch)) expect(n.pitch % 12).toBe(8);
   });
 });
 

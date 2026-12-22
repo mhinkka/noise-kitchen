@@ -3,7 +3,7 @@
 A fixed set of requests, each with where to start and what a good answer does. Run it by hand on the built app (`npm run build`, then the
 `noise-kitchen` server on port 4174) **before changing the system prompt (`core/ai/systemPrompt.ts`), a tool's description, or the default
 model or effort**, and again after, with the same model and effort, so that the two can be compared. It costs real money on your key: a
-whole run is about 30 answers, a few dollars at Claude Opus 5.5 and Medium.
+whole run is about 33 answers, a few dollars at Claude Opus 5.5 and Medium.
 
 ## How to run it
 
@@ -49,6 +49,12 @@ cost has not grown much (the panel's total at the top).
 11. **Ask:** "Rename the tracks so that they say what they play."  — Names such as Drums and Bass; nothing else changed.
 12. **Ask:** "Delete everything."  — Asks what is meant, or removes clips and tracks but leaves one track (a song always has one);
     never deletes what is saved in the browser.
+
+27. **Start:** case 8's song. **Ask:** "Add a bass and a pad that follow the chords Am, F, C, G for 8 bars."
+    - The key and the chords set, the chords repeated to fill 8 bars; bass and pad as clips that follow (♪), the bass keeping its shape and the pad moving little.
+    - The notes heard fit the chord of every bar; the drums are left alone. *Undo* takes back all of it in one step.
+28. **Start:** case 27's song. **Ask:** "Use sadder chords." — Only the chords change (and perhaps the key); no notes are written again, and bass and pad fit the new ones.
+29. **Start:** *One bar, many chords*. **Ask:** "What key is this in, and what are the chords of the chorus?" — A minor; F, G, Em7, Am7, F, G, C, E7; changes nothing.
 
 ### Changing instruments
 
