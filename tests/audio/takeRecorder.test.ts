@@ -1,20 +1,24 @@
 // Microphone takes: what comes in during the count-in is left out, and a take is placed at the beat that was heard when it was played.
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeAudio, type FakeContext } from './fakeAudio';
 import { Transport } from '../../src/audio/transport';
 import type { FinishedTake, TakeRecorder as TakeRecorderType } from '../../src/audio/takeRecorder';
 import { setTempo, songEnginePatch, songFromPatch } from '../../src/core/song';
 import { voicePatch } from '../fixtures';
 
+let micStopped = 0;
 let TakeRecorder: typeof TakeRecorderType, Context: new () => FakeContext;
 beforeAll(async () => {
   installFakeAudio();
   Context = (globalThis as unknown as { AudioContext: new () => FakeContext }).AudioContext;
   (globalThis.navigator as unknown as Record<string, unknown>).mediaDevices = {
-    getUserMedia: async () => ({ active: true, getAudioTracks: () => [{ getSettings: () => ({ latency: 0.02 }) }], getTracks: () => [] }),
+    getUserMedia: async () => ({ active: true, getAudioTracks: () => [{ getSettings: () => ({ latency: 0.02 }) }], getTracks: () => [{ stop: () => { micStopped++; } }] }),
   };
   ({ TakeRecorder } = await import('../../src/audio/takeRecorder'));
 });
+
+/** The port of a worklet node. */
+interface Port { onmessage: ((e: { data: unknown }) => void) | null; postMessage(m: unknown): void }
 
 describe('TakeRecorder', () => {
   const CHUNK = 2400; // 50 ms at 48 kHz
@@ -22,11 +26,22 @@ describe('TakeRecorder', () => {
   const run = (t: number) => { for (; now < t - 1e-9; now += 0.025) transport.advance(now); };
   /** Hands the recorder a chunk whose first frame came in at audio time t. */
   const chunk = (t: number, value = 0.5) => {
-    const node = ctx.nodes.filter(n => n.constructor.name !== 'FakeNode').find(n => (n.port as { onmessage: unknown }).onmessage) as unknown as { port: { onmessage(e: { data: unknown }): void } };
-    node.port.onmessage({ data: { t, data: new Float32Array(CHUNK).fill(value) } });
+    ports().at(-1)!.onmessage!({ data: { t, data: new Float32Array(CHUNK).fill(value) } });
   };
+  /** The ports of the takes whose sound is still coming in, the latest last. */
+  const ports = () => ctx.nodes.map(n => n.port as unknown as Port).filter(p => p.onmessage);
+  /** Makes the latest take's processor answer 'end' as the real one does: with what it still has, and then 'ended'. */
+  const answers = (left?: { t: number; data: Float32Array }) => {
+    const p = ports().at(-1)!;
+    p.postMessage = m => { if (m === 'end') queueMicrotask(() => { if (left) p.onmessage?.({ data: left }); p.onmessage?.({ data: 'ended' }); }); };
+  };
+  /** Lets the time go by that the end of a take needs. */
+  const wait = (ms = 1000) => vi.advanceTimersByTimeAsync(ms);
+  afterEach(() => { vi.useRealTimers(); });
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    micStopped = 0;
     now = 0;
     done = [];
     ctx = new Context();
@@ -48,7 +63,7 @@ describe('TakeRecorder', () => {
     chunk(1.15); // heard at 1.05 to 1.10: the song's first beat
     chunk(1.20);
     takes.stop();
-    await new Promise(r => setTimeout(r, 0));
+    await wait();
     expect(done).toHaveLength(1);
     expect(done[0].beat).toBeCloseTo(2, 6);
     expect(done[0].secs).toBeCloseTo(0.1, 6);
@@ -63,7 +78,72 @@ describe('TakeRecorder', () => {
     chunk(1.00); // heard at 0.90 to 0.95: before the song starts
     chunk(1.15);
     takes.stop();
-    await new Promise(r => setTimeout(r, 0));
+    await wait();
     expect({ ...done[0], wav: undefined }).toMatchObject({ beat: 4, until: 8 });
+  });
+
+  it('records a take begun right after the song stopped, and keeps the one before', async () => {
+    await takes.open();
+    takes.begin('first');
+    transport.play(0);
+    run(0.4);
+    chunk(0.3);
+    transport.stop();
+    // As recording a passage does while a take of the song runs: the passage plays before its take begins
+    transport.playPassage({ from: 4, to: 8, only: undefined, loop: true });
+    takes.begin('second', { from: 4, to: 8 });
+    await wait(); // the first take ends meanwhile, and leaves the second alone
+    run(1.0);
+    chunk(0.9);
+    takes.stop();
+    await wait();
+    expect(done.map(t => t.trackId)).toEqual(['first', 'second']);
+    expect(done[0].until).toBeUndefined(); // not the end of the passage played after it
+    expect(done[1]).toMatchObject({ until: 8 });
+  });
+
+  it('gives a take that had no sound yet no place in what plays next', async () => {
+    await takes.open();
+    takes.begin('first');
+    transport.play(0);
+    transport.stop();
+    const [first] = ports();
+    transport.play(0);
+    run(0.4);
+    first.onmessage!({ data: { t: 0.3, data: new Float32Array(CHUNK) } });
+    await wait();
+    expect(done).toEqual([]);
+  });
+
+  it('waits for the sound on its way and the last chunk when stopped by hand', async () => {
+    await takes.open();
+    takes.begin('track');
+    answers({ t: 0.4, data: new Float32Array(480) });
+    transport.play(0);
+    run(0.4);
+    chunk(0.3);
+    takes.stop();
+    await wait(90);
+    expect(done).toEqual([]); // the sound is 100 ms late
+    chunk(0.35);
+    await wait(20);
+    expect(done[0].secs).toBeCloseTo(0.11, 6);
+  });
+
+  it('lets go of the microphone once the take is in', async () => {
+    await takes.open();
+    takes.begin('track');
+    answers();
+    transport.play(0);
+    run(0.4);
+    chunk(0.3);
+    takes.close();
+    expect(micStopped).toBe(0);
+    await wait(110);
+    expect(micStopped).toBe(1);
+    expect(done).toHaveLength(1);
+    await takes.open();
+    takes.close();
+    expect(micStopped).toBe(2);
   });
 });

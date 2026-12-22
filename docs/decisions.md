@@ -610,6 +610,8 @@ for `localStorage`. Through the strip a recording has volume, pan, lanes and sen
 - A take from the microphone (`audio/takeRecorder.ts`) comes from an AudioWorklet in chunks stamped with the audio clock. It is placed from its first chunk, as
   the transport remembers only the last second, after taking off the speakers' delay, the input's reported latency and the person's correction
   (*Microphone takes* in Settings). What comes in during the count-in is left out; the loop's end or a passage's end trims the clip.
+- A take (`MicTake` in `audio/micTake.ts`) goes on after it is ended for as long as the sound comes in late, and then waits for the worklet's last chunk. It keeps
+  all its state to itself, so the next take can begin meanwhile, and the microphone is let go of only when no take needs it.
 - Trimming the start moves `at` back, so the recording stays where it is in the song. Recordings are never merged with other clips.
 - A clip moved while the song plays is played again from where the song is (`restartAudio`).
 - Recordings are stored as 16-bit mono WAV, at most 25 MB (about four minutes at 48 kHz). The browser is asked to keep its storage, and the person is told

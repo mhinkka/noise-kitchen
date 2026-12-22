@@ -58,6 +58,13 @@ describe('what an improvement keeps', () => {
     expect(edited(imported(), line(lead, [[1, 0]]), 'free').tracks[1].auto?.vol).toHaveLength(1);
   });
 
+  it('refuses a solo on a track it added, which would silence the parts, but not on an effect track', () => {
+    const soloed = (instrument: string) => [{ op: 'addTrack', instrument, name: 'New' }, { op: 'mix', track: 'New', solo: true }];
+    refused(() => edited(imported(), soloed(other), 'parts'), /soloed, which silences/);
+    expect(edited(imported(), soloed('Shared hall'), 'parts').tracks).toHaveLength(4);
+    expect(edited(imported(), soloed(other), 'free').tracks).toHaveLength(4);
+  });
+
   it('takes no example song for changed when nothing was done to it', () => {
     for (const e of EXAMPLE_SONGS) {
       const s = e.make();

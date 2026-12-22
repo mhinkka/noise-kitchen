@@ -299,13 +299,24 @@ export class AssistantLoop {
       show();
       return answered;
     };
-    const r = await this.parts.runTool(name, input, approve, signal);
+    const r = await this.#outcome(name, input, approve, signal);
     // A failed call says nothing in the panel: Claude corrects it and tries again
     const chip = r.chip ?? (r.error ? null : toolText(name, input));
     if (chip) answer.push({ kind: 'tool', text: chip });
     for (const c of r.changes ?? []) answer.push({ kind: 'change', ...c });
     show();
     return r;
+  }
+
+  /**
+   * Runs a tool. One that fails in a way it did not foresee tells Claude so, as every call must get a result: a conversation with a call
+   * left unanswered would have every later question refused.
+   */
+  async #outcome(name: string, input: unknown, approve: Approve, signal: AbortSignal): Promise<ToolOutcome> {
+    try { return await this.parts.runTool(name, input, approve, signal); } catch (e) {
+      console.error(`The assistant's tool ${name} failed`, e);
+      return { text: `${name} failed because of a fault in the app, not in what you gave it. Some of it may have been done: look before you go on, and tell the user if it cannot be done.`, error: true };
+    }
   }
 
   /** Asks with the API key: request after request, until Claude is done with tools (decisions 7 and 49). */

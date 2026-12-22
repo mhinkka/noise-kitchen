@@ -93,6 +93,9 @@ export class KeepRule {
     }
     if (free) return undefined;
     if (barCount(after) > barCount(this.original)) return `The song must stay ${barCount(this.original)} bars long: no clip may go on after that.`;
+    // Effect tracks do not count: a solo on one silences nobody (trackLevels in core/song.ts)
+    const solo = after.tracks.find(t => t.solo && !this.played.has(t.id) && !isEffectTrack(t));
+    if (solo) return `“${trackName(solo)}” is soloed, which silences the parts of the file: every part must still be heard. Turn its volume up instead.`;
     if (this.level === 'parts') return undefined;
     const added = after.tracks.find(t => !this.played.has(t.id) && (t.clips.length || !isEffectTrack(t)));
     return added && `“${trackName(added)}” is a new track that is no effect track. Only effect tracks may be added now, whose instrument holds RETURN, and with no clips. Add one of the examples, such as “Shared hall”.`;

@@ -724,9 +724,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     grabKnob: (mid, k, held) => knobs.grab(hereRef.current, mid, k, held),
     automate,
     removeLine,
-    storeScene: (mid, slot) => change(p => storeScene(p, mid, slot), `Stored scene ${slot + 1}`),
-    recallScene: (mid, slot) => change(p => recallScene(p, mid, slot), `Recalled scene ${slot + 1}`),
-    clearScene: (mid, slot) => change(p => clearScene(p, mid, slot), `Cleared scene ${slot + 1}`),
+    storeScene: (mid, slot) => change(p => storeScene(p, mid, slot), `Stored scene ${slot}`),
+    recallScene: (mid, slot) => change(p => recallScene(p, mid, slot), `Recalled scene ${slot}`),
+    clearScene: (mid, slot) => change(p => clearScene(p, mid, slot), `Cleared scene ${slot}`),
     setCode: (mid, code) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, code } : m)) }), `Changed the code of ${what([mid])}`),
     setName: (mid, raw) => {
       const name = moduleName(raw);

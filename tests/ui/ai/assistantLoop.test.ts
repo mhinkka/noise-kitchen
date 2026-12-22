@@ -65,6 +65,20 @@ describe('the assistant’s loop', () => {
     expect(loop.live).toBeNull();
   });
 
+  it('answers a call whose tool failed unforeseen, so that the conversation goes on', async () => {
+    const { stream, asked } = scripted([
+      () => message([use('t1', 'edit_song', {}), use('t2', 'read_song', {})], 'tool_use'),
+      () => message([text('That did not work.')]),
+    ]);
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { loop, store } = loopWith(stream, name => { if (name === 'edit_song') throw new TypeError('boom'); return { text: 'song', error: false }; });
+    await loop.ask('Change it');
+    expect(asked[1].messages.at(-1)!.content).toMatchObject([{ type: 'tool_result', tool_use_id: 't1', is_error: true }, { type: 'tool_result', tool_use_id: 't2', content: 'song' }]);
+    expect(store.get().shown.at(-1)!.parts.at(-1)).toEqual({ kind: 'text', text: 'That did not work.' });
+    expect(said).toHaveBeenCalledOnce();
+    said.mockRestore();
+  });
+
   it('runs the tools asked for and sends back their results, then goes on', async () => {
     const { stream, asked } = scripted([
       () => message([text('Let me look.'), use('t1', 'read_song', {}), use('t2', 'read_docs', { module: 'VCF' })], 'tool_use'),
