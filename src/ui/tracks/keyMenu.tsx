@@ -19,7 +19,7 @@ export function KeyButton({ song, edits }: { song: Song; edits: SongEdits }) {
   const close = useCallback(() => setAt(null), []), stopMoving = useCallback(() => setMoving(false), []);
   return <>
     <button className="tl-key" aria-haspopup="menu" aria-expanded={!!at}
-      title="The key of the song: the piano roll marks its notes and keeps new ones in it. Choosing a key does not change how the song sounds."
+      title="The key of the song: the piano roll marks its notes and keeps new ones in it. Choosing a key does not change how the song sounds, unless clips follow the chords: their other notes keep to the key."
       onClick={e => { const b = e.currentTarget.getBoundingClientRect(); setAt({ x: b.left, y: b.bottom + 4 }); }}>
       <span>Key</span> {song.key ? keyName(song.key) : 'none'}
     </button>

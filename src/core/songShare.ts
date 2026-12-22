@@ -1,5 +1,6 @@
 // Getting a song ready to leave this browser or come into it: its name, the short form a share link
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
+import type { ChordChange } from './chords';
 import { tidySongCategory } from './categories';
 import { mapPoints } from './automation';
 import { compactPatch } from './compactPatch';
@@ -57,14 +58,16 @@ const short = (x: number) => Math.round(x * 1e4) / 1e4;
 
 const shortLanes = (lanes: Lanes) => Object.fromEntries(Object.entries(lanes).map(([kind, points]) => [kind, points.map(([beat, value]) => [short(beat), short(value)])]));
 
+const shortChords = (chords: readonly ChordChange[]) => chords.map(c => ({ ...c, beat: short(c.beat) }));
+
 /** The song as a share link holds it: without ids and default knob values, and each note as a short list. */
 export const compactSong = (s: Song) => ({
   ...s,
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
-  ...(s.chords ? { chords: s.chords.map(c => ({ ...c, beat: short(c.beat) })) } : {}),
+  ...(s.chords ? { chords: shortChords(s.chords) } : {}),
   tracks: withRenamedSends(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),
-    clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}) })),
+    clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) })),
   })),
 });
 

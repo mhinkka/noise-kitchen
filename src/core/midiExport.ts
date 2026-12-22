@@ -15,7 +15,7 @@ import { clamp } from './params';
 import { lastBarEnd, trackLevels, trackName, type Song, type Track } from './song';
 import { songName } from './songShare';
 import { signatureOf } from './scales';
-import { noteTargets, notesStarting, playsDrums } from './songPlayback';
+import { noteTargets, playsDrums, trackNotes } from './songPlayback';
 import { swung, type Swing } from './swing';
 import type { ModType, Patch } from './types';
 
@@ -58,7 +58,7 @@ export function midiExportTracks(s: Song): MidiExportTrack[] {
     const p = enginePatch(t.instrument), drums = playsDrums(t.instrument);
     return {
       id: t.id, name: trackName(t), gm: t.instrument.gm ?? (drums ? 'drums' : STAND_IN), known: !!t.instrument.gm || drums,
-      notes: notesStarting(t.clips, 0, Infinity).length, sequenced: p.modules.some(m => SEQUENCERS.includes(m.type)), onlyStarts: !takesPitch(p),
+      notes: trackNotes(s, t).length, sequenced: p.modules.some(m => SEQUENCERS.includes(m.type)), onlyStarts: !takesPitch(p),
       heard: !t.off && heard.has(t.id),
     };
   });
@@ -112,8 +112,9 @@ interface Sounding { track: Track; pitch: number; vel: number; from: number; to:
  * The notes of a channel, where a key can only be down once: a note that starts while another of its pitch sounds ends that one and
  * takes over the rest of it, and of two that start together one is kept. loud: the volume of the channel, if tracks share it.
  */
-function notesOf(tracks: readonly Track[], swing?: Swing, loud?: number): Sounding[] {
-  const all = tracks.flatMap(track => notesStarting(track.clips, 0, Infinity).map((n): Sounding => {
+function notesOf(s: Song, tracks: readonly Track[], loud?: number): Sounding[] {
+  const { swing } = s;
+  const all = tracks.flatMap(track => trackNotes(s, track).map((n): Sounding => {
     const from = tickOf(swung(n.start, swing)), share = loud ? track.vol * laneAt(track.clips, 'vol', n.start) / loud : 1;
     return { track, pitch: n.pitch, vel: Math.max(1, byte(n.vel * share)), from, to: Math.max(from + 1, tickOf(swung(n.end, swing))) };
   })).sort((a, b) => a.from - b.from);
@@ -143,9 +144,9 @@ function laneAs(t: Track, kind: LaneKind, swing: Swing | undefined, event: (valu
 const RANK: Partial<Record<MidiEvent['kind'], number>> = { off: 0, on: 2 };
 const inOrder = (events: MidiEvent[]) => events.sort((a, b) => a.tick - b.tick || (RANK[a.kind] ?? 1) - (RANK[b.kind] ?? 1));
 
-/** The tracks of a channel as tracks of the file. down: what all volumes are turned down by; swing: how the song swings, which a file says by where its notes are. */
-function channelTracks(channel: number, { gm, tracks }: Group, down: number, swing?: Swing): Map<Track, MidiTrack> {
-  const shared = tracks.length > 1, [first] = tracks, loud = tracks.reduce((v, t) => Math.max(v, t.vol), 0);
+/** The tracks of a channel as tracks of the file. down: what all volumes are turned down by. How the song swings, a file says by where its notes are. */
+function channelTracks(s: Song, channel: number, { gm, tracks }: Group, down: number): Map<Track, MidiTrack> {
+  const { swing } = s, shared = tracks.length > 1, [first] = tracks, loud = tracks.reduce((v, t) => Math.max(v, t.vol), 0);
   const control = (number: number, value: number) => ({ tick: 0 as const, kind: 'control' as const, channel, control: number, value });
   const setup: MidiEvent[] = [
     { tick: 0, kind: 'program', channel, program: gm === 'drums' ? 0 : gm - 1 },
@@ -162,7 +163,7 @@ function channelTracks(channel: number, { gm, tracks }: Group, down: number, swi
       ...laneAs(first, 'pan', swing, v => control(MIDI.pan, panByte(first.pan + v))),
     );
   }
-  const notes = notesOf(tracks, swing, shared ? loud : undefined);
+  const notes = notesOf(s, tracks, shared ? loud : undefined);
   // Every track says what its channel is set to, as some programs keep only what is on the track itself
   return new Map(tracks.map(t => {
     const events = notes.filter(n => n.track === t).flatMap((n): MidiEvent[] => [
@@ -187,7 +188,7 @@ function lossOf({ gm, tracks }: Group, chosen: readonly ChosenTrack[]): string[]
 export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: MidiFile; remarks: string[] } {
   const channels = byChannel(chosen), loudest = chosen.reduce((v, c) => Math.max(v, c.track.vol), 0);
   const down = Math.min(1, MOST_GAIN / (loudest || 1)); // together, so that they stay in balance
-  const written = new Map([...channels].flatMap(([channel, g]) => [...channelTracks(channel, g, down, s.swing)]));
+  const written = new Map([...channels].flatMap(([channel, g]) => [...channelTracks(s, channel, g, down)]));
   const tempos = [{ beat: 0, bpm: s.bpm }, ...(s.tempos ?? [])];
   const head: MidiTrack = {
     name: songName(s), end: tickOf(lastBarEnd(s) ?? 0), ...(s.chords ? { texts: chordTexts(s, beat => tickOf(swung(beat, s.swing))) } : {}),

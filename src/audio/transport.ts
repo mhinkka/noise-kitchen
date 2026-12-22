@@ -3,7 +3,8 @@
 import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
 import { audioStarting, hasAudio, type AudioPiece } from '../core/audioClips';
 import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
-import { notesStarting, songNoteTargets } from '../core/songPlayback';
+import type { Harmony } from '../core/chordFollow';
+import { harmonyOf, notesStarting, songNoteTargets } from '../core/songPlayback';
 import type { Passage } from '../core/passage';
 import { beatAt, nextSpans, playTimeOf, secondsBetween, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
 import type { Patch } from '../core/types';
@@ -55,6 +56,8 @@ interface Part {
   id: string; clips: readonly Clip[]; targets: readonly string[]; controls: readonly string[]; lanes: readonly LaneKind[];
   /** Whether it has audio clips to play: only a track that is on. */
   audio: boolean;
+  /** What its clips that follow the chords follow, if any do. */
+  harmony?: Harmony;
 }
 /** A note that has been started and not yet ended. end: in beats. */
 interface Sounding { track: string; targets: readonly string[]; pitch: number; end: number }
@@ -130,7 +133,7 @@ export class Transport implements SongClock {
   setSong(s: Song, patch: Patch) {
     const targets = songNoteTargets(patch);
     this.parts = s.tracks.map(t => ({
-      id: t.id, clips: t.clips, targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [],
+      id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [],
       lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])), audio: !t.off && hasAudio(t.clips),
     }));
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
@@ -297,7 +300,7 @@ export class Transport implements SongClock {
     }
     for (const p of this.parts) {
       if (!p.targets.length || !this.hears(p.id)) continue;
-      for (const n of notesStarting(p.clips, s.from, s.to)) {
+      for (const n of notesStarting(p.clips, s.from, s.to, p.harmony)) {
         // Notes end before others start, also when the same pitch is played again before its end
         this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => playTimeOf(s, Math.min(x.end, n.start)));
         for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, playTimeOf(s, n.start), 'track');

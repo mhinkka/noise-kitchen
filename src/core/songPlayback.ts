@@ -2,7 +2,8 @@
 // which modules play a track's notes. audio/transport.ts runs them, with the time from core/songTime.ts.
 // See docs/daw-plan.md.
 import { enginePatch } from './bypass';
-import { trackOf, type Clip } from './song';
+import { heardPitches, settled, type Harmony } from './chordFollow';
+import { trackOf, type Clip, type Song, type Track } from './song';
 import { defOf } from './subpatch';
 import type { ModType, Patch } from './types';
 
@@ -12,8 +13,9 @@ export interface PlacedNote { pitch: number; vel: number; start: number; end: nu
 /**
  * The notes that start from beat `from` up to but not including `to`, in order. A note ends with its clip
  * at the latest, and in a repeating clip with its round; notes outside their clip are left out.
+ * harmony: what clips that follow the chords follow (see harmonyOf); without it they play what is written.
  */
-export function notesStarting(clips: readonly Clip[], from: number, to: number): PlacedNote[] {
+export function notesStarting(clips: readonly Clip[], from: number, to: number, harmony?: Harmony): PlacedNote[] {
   const out: PlacedNote[] = [];
   for (const c of clips) {
     const clipEnd = c.start + c.length;
@@ -23,11 +25,12 @@ export function notesStarting(clips: readonly Clip[], from: number, to: number):
     const first = Math.max(0, Math.floor((from - c.start) / size));
     const last = c.loop ? Math.floor((Math.min(to, clipEnd) - c.start) / size) : 0;
     for (let k = c.loop ? first : 0; k <= last; k++) {
-      const round = c.start + k * size, roundEnd = Math.min(round + size, clipEnd);
-      for (const n of c.notes) {
+      const round = c.start + k * size, roundEnd = Math.min(round + size, clipEnd), heard = heardPitches(c, round, harmony);
+      for (const [i, n] of c.notes.entries()) {
         const start = round + n.start;
         if (n.start < 0 || n.start >= size || start < from || start >= to || start >= clipEnd) continue;
-        out.push({ pitch: n.pitch, vel: n.vel, start, end: Math.min(start + n.length, roundEnd) });
+        const pitch = heard ? heard[i] : n.pitch;
+        if (pitch >= 0) out.push({ pitch, vel: n.vel, start, end: Math.min(start + n.length, roundEnd) });
       }
     }
   }
@@ -56,6 +59,19 @@ export function playsDrums(instrument: Patch): boolean {
   if (instrument.gm) return instrument.gm === 'drums';
   const p = enginePatch(instrument), ids = new Set(noteTargets(p));
   return ids.size > 0 && p.modules.every(m => !ids.has(m.id) || m.type === 'kit');
+}
+
+/** What the clips of a track follow: the song's chords and key, or undefined where none does. Drums never follow, as their notes are not pitches. */
+export const harmonyOf = ({ chords, key }: Harmony, t: Track): Harmony | undefined =>
+  (chords && t.clips.some(c => c.follow) && !playsDrums(t.instrument) ? { chords, key } : undefined);
+
+/** The notes of a track that start from one beat up to another, as they are heard. */
+export const trackNotes = (s: Song, t: Track, from = 0, to = Infinity) => notesStarting(t.clips, from, to, harmonyOf(s, t));
+
+/** A clip with its notes as they are heard, which is what is shown and edited (see settled). */
+export function heardClip(s: Song, c: Clip): Clip {
+  const t = c.follow && s.tracks.find(x => x.clips.includes(c));
+  return t ? settled(c, harmonyOf(s, t)) : c;
 }
 
 /** The jacks that carry several notes on one cable. */

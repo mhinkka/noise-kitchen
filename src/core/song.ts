@@ -13,6 +13,7 @@ import { bip, clamp, param } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
 import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo } from './sends';
+import { sanitizeFollow, type Follow } from './chordFollow';
 import { sanitizeChords, type ChordChange } from './chords';
 import { sanitizeKey, type SongKey } from './scales';
 import { sanitizeSwing, type Swing } from './swing';
@@ -36,6 +37,8 @@ export interface Clip {
   start: number; length: number; notes: Note[]; loop?: number; lanes?: Lanes;
   /** The recording of an audio clip. */
   audio?: AudioTake;
+  /** Follows the chords of the song: its notes are then heard, and shown, moved to them (see core/chordFollow.ts); missing means it does not. */
+  follow?: Follow;
 }
 
 /** One track: an instrument of its own, and when it plays. */
@@ -442,11 +445,13 @@ function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
   const audio = x.kind === 'audio' ? sanitizeTake(x.audio) : undefined;
   if (audio === null) return null;
   const lanes = sanitizeLanes(x.lanes, MAX_BEAT);
+  const follow = audio ? undefined : sanitizeFollow(x.follow);
   const notes = audio ? [] : raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
   return {
     id: clipId(x.id), kind: audio ? 'audio' : 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes, ...(audio ? { audio } : {}),
     ...(isNumber(x.loop) && x.loop > 0 ? { loop: clamp(x.loop, MIN_CLIP_LOOP, MAX_BEAT) } : {}),
     ...(lanes ? { lanes } : {}),
+    ...(follow ? { follow } : {}),
   };
 }
 

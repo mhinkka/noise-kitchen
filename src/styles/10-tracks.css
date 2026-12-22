@@ -20,19 +20,22 @@
 .tools .viewsw button.on{background:#3a3320;border-color:#8a6a22;color:#ffd27a}
 
 /* The song's controls in the toolbar */
-.tools .tport{align-items:center}
+/* On a phone they go on a second line rather than being squeezed until their texts are cut */
+.tools .tport{align-items:center;flex-wrap:wrap}
+.tport>*{flex:none}
 .tools .tport button{display:flex;align-items:center;justify-content:center;min-width:34px;padding:4px 6px}
 .tools .tport button.on{background:#1f3a22;border-color:#4b8a4f;color:#7dff7a}
-/* 2px below: the font has more room above its digits than under them, so centred they would sit a pixel low */
-.tport-at{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;min-height:34px;padding:0 8px 2px;box-sizing:border-box;border-radius:6px;font:700 16px var(--cond);font-variant-numeric:tabular-nums}
+.tport-at{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;padding:0 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+/* The place in the song and the tempo stand side by side, so they share their height and lettering */
+:is(.tport-at,.tport-bpm input){height:31px;font:400 15px/1.5 Barlow,system-ui,sans-serif}
 /* With a length to go: the bar behind the numbers fills from the left */
 .tport-at.long{background:#111214;box-shadow:inset 0 0 0 1px #3a3b40}
 .tport-fill{position:absolute;inset:0;background:#2f5a34;transform:scaleX(0);transform-origin:left}
 .tport-now,.tport-len{position:relative;white-space:nowrap}
 .tport-now{text-align:right}
-.tport-len{color:#a9abb3;font-weight:400}
+.tport-len{color:#a9abb3}
 .tport-bpm{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
-.tport-bpm input{width:58px;min-height:30px;padding:3px 5px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit;font-size:15px}
+.tport-bpm input{width:58px;padding:3px 5px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit}
 
 /* While a knob is off its line */
 .tools button.backline{background:#3a3320;border-color:#8a6a22;color:#ffd27a}

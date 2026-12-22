@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { ChordPlayer } from '../../audio/chordPlayer';
-import { CHORDS, CHORD_KINDS, chordName, chordPitches, chordRowText, chordsOfKey, makeChord, progressionIn, progressionsOf, type Chord, type ChordKind } from '../../core/chords';
-import { CHORD_VEL, chordAt, chordPlace, chordSpans, chordTrackOf, putChord, putChords, removeChord, shiftChord } from '../../core/chordTrack';
+import { chordAt, CHORDS, CHORD_KINDS, chordName, chordPitches, chordRowText, chordsOfKey, makeChord, progressionIn, progressionsOf, type Chord, type ChordKind } from '../../core/chords';
+import { CHORD_VEL, chordPlace, chordSpans, chordTrackOf, putChord, putChords, removeChord, shiftChord } from '../../core/chordTrack';
 import { keyName, noteInKey, type SongKey } from '../../core/scales';
 import { lastBarEnd, type Song } from '../../core/song';
 import { likelySongKeys } from '../../core/songKey';

@@ -26,6 +26,7 @@ import { isAudioFile, placeAudioFile, saveTakeFile } from './audioTakes';
 import { Mixer } from './mixer';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
+import { followItems, pickFollow } from './followMenu';
 import { Lane, type LaneHandlers } from './lane';
 import { KeyButton } from './keyMenu';
 import { ChordRow } from './chordRow';
@@ -200,6 +201,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'remove') clips.remove();
     else if (act === 'louder' || act === 'quieter') changeTakes(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${clips.selected.length === 1 ? 'a recording' : 'recordings'} ${act}`);
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
+    else if (pickFollow(act, clips.selected, edits)) return;
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };
   const bar = song.beatsPerBar * zoom;
@@ -262,7 +264,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
                 <TrackHeader track={t} engine={engine} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
-                <Lane track={t} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} tempo={speed} selected={clips.selected} open={open} on={lane}
+                <Lane track={t} chords={song.chords} songKey={song.key} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} tempo={speed} selected={clips.selected} open={open} on={lane}
                   hint={isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
               </TrackRow>
               );
@@ -290,6 +292,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
             ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click' }]),
             { act: 'repeat', label: menuTake ? (clips.repeats ? 'Play the recording only once' : 'Repeat the recording when made longer') : clips.repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
             ...(menuTake ? [{ act: 'save', label: 'Save the recording as a file…' }] : []),
+            ...followItems(song, clips.selected),
             { act: 'loop', label: 'Loop the song here', sep: true },
             { act: 'copy', label: 'Copy', keys: 'Ctrl+C', sep: true },
             { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },

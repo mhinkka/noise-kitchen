@@ -2,6 +2,7 @@
 // mixTrack, putClip, setSend, makeSub, setBypass…), each checking its own input and saying what it did in a line that names the track,
 // clip or module. A call applies its operations in order to a copy, and passes the result through sanitizeSong, the gate of every song,
 // before anything is used: one wrong operation and nothing changes. See decisions 4, 5 and 12 of docs/ai-plan.md, and decision 51.
+import { heardClip } from '../songPlayback';
 import { setBypass } from '../bypass';
 import { tidyCategory } from '../categories';
 import { CABLE_COLORS } from '../cableColors';
@@ -217,7 +218,8 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         const { track: t, clip } = clipIn(s, f.str('clip'));
         if (clip.kind === 'audio') throw new ToolInputError('That clip is an audio recording, which has no notes.');
         const notes = notesOf(f.list('notes'), op);
-        s = putClip(s, t.id, { ...clip, notes: op === 'setNotes' ? notes : [...clip.notes, ...notes] });
+        const heard = heardClip(s, clip);
+        s = putClip(s, t.id, { ...heard, notes: op === 'setNotes' ? notes : [...heard.notes, ...notes] });
         changes.push({ text: op === 'setNotes' ? `Wrote ${notes.length} notes in a clip on ${quote(t)}` : `Added ${notes.length} notes to a clip on ${quote(t)}`, track: t.id, clip: clip.id });
         break;
       }

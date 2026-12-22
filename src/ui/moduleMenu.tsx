@@ -12,6 +12,10 @@ export interface ModMenuItem {
   disabled?: boolean;
   /** Draws a separator above the entry. */
   sep?: boolean;
+  /** Whether it is the one chosen, for entries of which one is. */
+  checked?: boolean;
+  /** More about it, as a tooltip. */
+  tip?: string;
   /** What the entry does, passed to onPick. */
   act: string;
 }
@@ -60,9 +64,10 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
       <div className="modmenu-title" data-tip={purpose} data-tip-title={purpose && title} data-tip-side="right">{color && <i className="pm-bar" style={{ background: color }} />}{title}</div>
       {children}
       {items.map(it => (
-        <button key={it.label} role="menuitem" className={it.sep ? 'sep' : undefined} disabled={it.disabled}
+        <button key={it.label} role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.checked} className={it.sep ? 'sep' : undefined} disabled={it.disabled}
+          data-tip={it.tip} data-tip-title={it.tip && it.label} data-tip-side="right"
           onClick={() => { onClose(); onPick(it.act); }}>
-          <span>{it.label}</span>{it.keys && <kbd>{it.keys}</kbd>}
+          <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{it.keys && <kbd>{it.keys}</kbd>}
         </button>
       ))}
     </div>,

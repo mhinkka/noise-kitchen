@@ -5,6 +5,7 @@ import { withLane, type LaneKind, type LanePoint } from './lanes';
 import { clamp } from './params';
 import { MAX_PITCH, moveInKey, nearestInKey, type SongKey } from './scales';
 import { MIN_LENGTH, putClip, type Clip, type Note, type Song } from './song';
+import { heardClip } from './songPlayback';
 import { placedClips } from './timeline';
 
 /** Rounds away the crumbs that moving note starts back and forth leaves. */
@@ -22,15 +23,17 @@ export const isBlackKey = (pitch: number) => [1, 3, 6, 8, 10].includes(pitch % 1
 /**
  * The song with some notes of a clip replaced, each by the one in the same place of `into`. Without one there,
  * the note is removed; those left over in `into` are added. The song itself if there is nothing to do.
+ * In a clip that follows the chords, `out` are its notes as heard, and as such they are kept from then on (see heardClip).
  */
 export function replaceNotes(s: Song, clipId: string, out: readonly Note[], into: readonly Note[]): Song {
   const at = placedClips(s, [clipId])[0];
   if (!at || (!out.length && !into.length)) return s;
-  const notes = at.clip.notes.flatMap(n => {
+  const clip = heardClip(s, at.clip);
+  const notes = clip.notes.flatMap(n => {
     const i = out.indexOf(n);
     return i < 0 ? [n] : into.slice(i, i + 1);
   });
-  return putClip(s, at.trackId, { ...at.clip, notes: [...notes, ...into.slice(out.length)] });
+  return putClip(s, at.trackId, { ...clip, notes: [...notes, ...into.slice(out.length)] });
 }
 
 /** The song with a lane of a clip replaced. */

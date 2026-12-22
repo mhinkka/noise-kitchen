@@ -3,7 +3,8 @@
 import { isAudioClip } from './audioClips';
 import { laneEvents, LANE_KINDS, withLane, type LanePoint } from './lanes';
 import type { Clip, Note, Song } from './song';
-import { notesStarting } from './songPlayback';
+import { chordsUnder, type Harmony } from './chordFollow';
+import { harmonyOf, notesStarting } from './songPlayback';
 import type { PlacedClip } from './timeline';
 
 /** Slack for clips that only touch. */
@@ -22,15 +23,18 @@ export const clipsUnder = (s: Song, top: readonly string[]): PlacedClip[] =>
 /**
  * One clip that sounds as these do together, under the id of the first. Repeats are written out, and what a clip did not
  * play is left out, as the new clip might reach there. A note that several have at the same place is kept once.
+ * harmony: what those that follow the chords follow. If one does, so does the clip made, in the same way.
  */
-export function mergedClip(clips: readonly Clip[]): Clip {
+export function mergedClip(clips: readonly Clip[], harmony?: Harmony): Clip {
   const start = Math.min(...clips.map(c => c.start)), end = Math.max(...clips.map(endOf));
   const notes = new Map<string, Note>();
-  for (const n of notesStarting(clips, start, end)) {
+  for (const n of notesStarting(clips, start, end, harmony)) {
     const at = tidy(n.start - start), key = `${n.pitch}:${at}`, length = tidy(n.end - n.start), same = notes.get(key);
     notes.set(key, { pitch: n.pitch, start: at, length: Math.max(length, same?.length ?? 0), vel: Math.max(n.vel, same?.vel ?? 0) });
   }
-  const one: Clip = { id: clips[0].id, kind: 'notes', start, length: end - start, notes: [...notes.values()] };
+  const follow = clips.find(c => c.follow)?.follow;
+  const plain: Clip = { id: clips[0].id, kind: 'notes', start, length: end - start, notes: [...notes.values()] };
+  const one: Clip = follow ? { ...plain, follow: { ...follow, over: chordsUnder(plain, harmony?.chords) } } : plain;
   return LANE_KINDS.reduce((c, k) => {
     // Of several values on one beat, the last is the one that lasts
     const points = new Map(laneEvents(clips, k, start, end).map(e => [tidy(e.beat - start), e.value]));
@@ -55,7 +59,7 @@ export function mergeOverlaps(s: Song, top: readonly string[]): Song {
         for (const c of group) {
           for (const x of top.includes(c.id) ? below : over) if (!group.includes(x) && overlap(c, x)) { group.push(x); left.delete(x); }
         }
-        if (group.length > 1) clips = [...clips.filter(c => !group.includes(c)), mergedClip(group)];
+        if (group.length > 1) clips = [...clips.filter(c => !group.includes(c)), mergedClip(group, harmonyOf(s, t))];
       }
       return { ...t, clips };
     }),

@@ -1,6 +1,7 @@
 // The chords along a song: putting, moving, removing and finding them, and notes made of them. The song's sound does not follow
 // them by itself. core/chords.ts holds what chords are; core/tempo.ts does the same for tempos.
-import { chordPitches, MAX_CHORDS, type Chord, type ChordChange } from './chords';
+import { chordAt, chordPitches, MAX_CHORDS, type Chord, type ChordChange } from './chords';
+import { chordsUnder } from './chordFollow';
 import { isEffectTrack } from './sends';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type Track } from './song';
 import { playsDrums, playsSeveral } from './songPlayback';
@@ -23,13 +24,6 @@ export const removeChord = (s: Song, beat: number): Song =>
 export function shiftChord(s: Song, from: number, to: number): Song {
   const c = s.chords?.find(x => x.beat === from);
   return !c || to < 0 || to === from ? s : putChord(removeChord(s, from), to, c);
-}
-
-/** The chord at a beat, if one has started. */
-export function chordAt(chords: readonly ChordChange[] | undefined, beat: number): ChordChange | undefined {
-  let at: ChordChange | undefined;
-  for (const c of chords ?? []) { if (c.beat > beat) break; at = c; }
-  return at;
 }
 
 /** The chords with the beats where they end. The last goes on to the end of the song, and of its own bar at least. */
@@ -64,11 +58,12 @@ export function chordTrackOf(s: Song, id: string): Track | undefined {
 /** How hard the notes made of chords are played. */
 export const CHORD_VEL = 0.7;
 
-/** A clip that plays the song's chords as held notes; undefined if there are none. */
+/** A clip that plays the song's chords as held notes, and follows them from then on; undefined if there are none. */
 export function clipOfChords(s: Song): Clip | undefined {
   const spans = chordSpans(s).filter(c => c.kind !== 'none');
   if (!spans.length) return undefined;
   const start = spans[0].beat;
   const notes = spans.flatMap(c => chordPitches(c).map((pitch): Note => ({ pitch, start: c.beat - start, length: c.end - c.beat, vel: CHORD_VEL })));
-  return makeClip(start, spans[spans.length - 1].end - start, notes);
+  const clip = makeClip(start, spans[spans.length - 1].end - start, notes);
+  return { ...clip, follow: { way: 'shape', over: chordsUnder(clip, s.chords) } };
 }

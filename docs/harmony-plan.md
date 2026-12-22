@@ -1,7 +1,7 @@
 # Plan: a song key and a chord track
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 14, 15, 17, 23, 32, 34 and 51.
-Status: **phases 1 and 2 are built** (decisions 57 and 58). The user has agreed to all five decisions below.
+Status: **phases 1 to 3 are built** (decisions 57 to 59). The user has agreed to all five decisions below.
 
 ## What it should do
 

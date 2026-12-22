@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModuleChips, readTipModules } from './moduleChips';
 import { InstrumentChips, readTipInstruments, TIP_INSTRUMENTS } from './instrumentChips';
+import { useRaf } from './hooks';
 import { getSettings } from './settings';
 import { watchHoldTips } from './holdTip';
 import { jackAt } from './jackFinder';
@@ -13,6 +14,15 @@ import { MarkdownDialog, type Reading } from './markdownDialog';
 export const TIP_MARKDOWN = 'data-tip-md';
 /** How long a tooltip the pointer can use stays after the pointer leaves its control, in ms. */
 const LEAVE_GRACE = 350;
+
+/** A tooltip's line that stays current while it is open: what the control's data-tip-live says now, which its component keeps writing. */
+function LiveLine({ el }: { el: HTMLElement }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const read = () => { const text = el.dataset.tipLive ?? ''; if (line.current && line.current.textContent !== text) line.current.textContent = text; };
+  useLayoutEffect(read);
+  useRaf(read, true);
+  return <span className="tipnow" ref={line} />;
+}
 
 /** Reads the peak voltage at a jack: null when nothing is plugged in. */
 export type JackVolts = (moduleId: string, port: string, out: boolean) => number | null;
@@ -241,6 +251,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
           {tip.title && <b>{tip.title}</b>}
           {tip.sub && <span className="tipsub">{tip.sub}</span>}
           {tip.text && (md ? <MarkdownBox text={tip.text} className="tipmd" onOpen={read} inTooltip /> : <span>{tip.text}</span>)}
+          {tip.el.dataset.tipLive && <LiveLine el={tip.el} />}
           {insts && <div className="tipmods"><b>Instruments</b><InstrumentChips uses={insts} /></div>}
           {mods && <div className="tipmods"><b>Modules</b><ModuleChips uses={mods} /></div>}
           {volts && tip.el.dataset.jack !== undefined && tip.el.dataset.m && <JackSignal el={tip.el} volts={volts} />}

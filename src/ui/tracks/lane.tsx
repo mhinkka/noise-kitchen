@@ -2,7 +2,9 @@
 import { memo, useMemo } from 'react';
 import { LANE_KINDS, LANES } from '../../core/lanes';
 import type { Clip, Track } from '../../core/song';
-import { notesStarting } from '../../core/songPlayback';
+import type { Harmony } from '../../core/chordFollow';
+import { followText } from '../../core/followClips';
+import { harmonyOf, notesStarting } from '../../core/songPlayback';
 import { isAudioClip } from '../../core/audioClips';
 import { barBeat, type Tempo } from '../../core/songTime';
 import { ClipWave } from './clipWave';
@@ -10,15 +12,15 @@ import { ClipWave } from './clipWave';
 /** Most rounds of a repeating clip whose notes are drawn. */
 const MAX_ROUNDS = 64;
 
-/** A clip's notes as little bars, highest on top. */
-const ClipNotes = memo(function ClipNotes({ clip }: { clip: Clip }) {
+/** A clip's notes as little bars, highest on top. harmony: what it follows, if it does. */
+const ClipNotes = memo(function ClipNotes({ clip, harmony }: { clip: Clip; harmony?: Harmony }) {
   const shape = useMemo(() => {
-    const at0 = { ...clip, start: 0 };
-    const notes = notesStarting([at0], 0, clip.loop ? Math.min(clip.length, clip.loop * MAX_ROUNDS) : clip.length);
+    const { start } = clip, length = clip.loop ? Math.min(clip.length, clip.loop * MAX_ROUNDS) : clip.length;
+    const notes = notesStarting([clip], start, start + length, harmony).map(n => ({ ...n, start: n.start - start, end: n.end - start }));
     if (!notes.length) return null;
     const pitches = notes.map(n => n.pitch), top = Math.max(...pitches, Math.min(...pitches) + 11), rows = top - Math.min(...pitches) + 1;
     return { rows, d: notes.map(n => `M${n.start} ${top - n.pitch}h${n.end - n.start}v.8H${n.start}z`).join('') };
-  }, [clip]);
+  }, [clip, harmony]);
   return shape && (
     <svg className="tl-notes" viewBox={`0 0 ${clip.length} ${shape.rows}`} preserveAspectRatio="none" aria-hidden="true"><path d={shape.d} /></svg>
   );
@@ -37,10 +39,11 @@ export interface LaneHandlers {
   onMenu(e: React.MouseEvent, trackId: string, clip?: Clip): void;
 }
 
-/** A track's lane. open: the clip whose notes are shown; hint: shown while it is empty. */
-export function Lane({ track, name, zoom, beatsPerBar, tempo, selected, open, hint, on }: {
-  track: Track; name: string; zoom: number; beatsPerBar: number; tempo: Tempo; selected: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
+/** A track's lane. chords, songKey: the song's, which clips may follow; open: the clip whose notes are shown; hint: shown while it is empty. */
+export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, selected, open, hint, on }: {
+  track: Track; chords: Harmony['chords']; songKey: Harmony['key']; name: string; zoom: number; beatsPerBar: number; tempo: Tempo; selected: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
 }) {
+  const harmony = useMemo(() => harmonyOf({ chords, key: songKey }, track), [chords, songKey, track]);
   return (
     <div className="tl-lane" role="group" aria-label={`Clips of ${name}`} onPointerDown={e => on.laneDown(e, track.id)}
       onDoubleClick={e => { if (e.target === e.currentTarget) on.onAdd(track.id, e.clientX); }} onContextMenu={e => on.onMenu(e, track.id)}>
@@ -49,10 +52,11 @@ export function Lane({ track, name, zoom, beatsPerBar, tempo, selected, open, hi
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
           <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
+            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
-            {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} />}
+            {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} harmony={c.follow && harmony} />}
+            {c.follow && <i className="tl-follow" aria-hidden="true" data-tip-title="Follows the chords" data-tip={`This clip ${followText(c.follow.way)}: change a chord, and its notes move along. Right-click it to choose how, or to stop.`}>♪</i>}
             {c.loop && <span className="tl-rounds" />}
             <i className="tl-edge tl-edge-start" onPointerDown={e => on.edgeDown(e, track.id, c, 'start')} />
             <i className="tl-edge tl-edge-end" onPointerDown={e => on.edgeDown(e, track.id, c, 'end')} />

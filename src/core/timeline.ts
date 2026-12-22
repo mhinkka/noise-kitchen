@@ -1,5 +1,6 @@
 // The rules of the timeline, apart from how it is drawn: its zoom levels and grid, how long it is, and where
 // clips end up when they are moved, resized or copied. Places are in beats. ui/tracks/ draws it.
+import { shiftFollow } from './chordFollow';
 import { LANE_KINDS, LANES, shiftLane, withLane } from './lanes';
 import { clamp } from './params';
 import { uid } from './patch';
@@ -128,6 +129,6 @@ export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = M
     return { ...n, start: at >= loop ? 0 : at };
   });
   // A recording stays where it is in the song, so it starts that much earlier in the clip
-  const moved: Clip = { ...c, start, length: end - start, notes, ...(c.audio ? { audio: { ...c.audio, at: tidy(c.audio.at - by) } } : {}) };
+  const moved: Clip = { ...c, start, length: end - start, notes, ...(c.audio ? { audio: { ...c.audio, at: tidy(c.audio.at - by) } } : {}), ...(c.follow ? { follow: shiftFollow(c.follow, by, loop) } : {}) };
   return LANE_KINDS.reduce((clip, k) => (c.lanes?.[k] ? withLane(clip, k, shiftLane(c.lanes[k], by, loop, LANES[k].rest)) : clip), moved);
 }

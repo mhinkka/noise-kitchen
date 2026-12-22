@@ -7,12 +7,14 @@ import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity
 import { LANE_KINDS, LANES } from '../../core/lanes';
 import { rangeOfNotes } from '../../core/passage';
 import { inKey, keyName, MAX_PITCH, pitchName, type SongKey } from '../../core/scales';
-import { playsDrums } from '../../core/songPlayback';
+import { settled } from '../../core/chordFollow';
+import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { barStep, beatLine, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
+import { FollowNote } from './followNote';
 import { setSettings, useSettings } from '../settings';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
@@ -55,11 +57,13 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const { rollZoom: zoom, rollSnap: snap, rollLane: lane, rollScale } = useSettings();
   const { beatsPerBar } = song, grid = gridOf(snap, beatsPerBar);
   const draft = useDraft(song, edits);
-  const { trackId, clip } = placedClips(song, [clipId])[0];
-  const shown: Clip = placedClips(draft.shown, [clipId])[0]?.clip ?? clip;
+  const { trackId, clip: written } = placedClips(song, [clipId])[0];
   const track = song.tracks.find(t => t.id === trackId)!;
+  // A clip that follows the chords is shown as it is heard, and edited so: the first change writes that down (see replaceNotes)
+  const { chords, key: songKey } = song, harmony = useMemo(() => harmonyOf({ chords, key: songKey }, track), [chords, songKey, track]);
+  const clip = settled(written, harmony), shown: Clip = settled(placedClips(draft.shown, [clipId])[0]?.clip ?? written, harmony);
   // Drums have no key: their rows are drums
-  const drums = useMemo(() => playsDrums(track.instrument), [track.instrument]), key = drums ? undefined : song.key;
+  const drums = useMemo(() => playsDrums(track.instrument), [track.instrument]), key = drums ? undefined : songKey;
   const rows = useMemo(() => rowsOf(key), [key]);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -165,6 +169,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
         <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span>
         <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, beatsPerBar)}`} />
         <span className="roll-says" role="status">{says}</span>
+        {written.follow && <FollowNote clip={written} harmony={harmony} edits={edits} />}
         <span className="tspacer" />
         <label className="roll-vel" title="Velocity: how hard the selected notes are played">Velocity
           <input type="range" min={0.01} max={1} step={0.01} value={velocityOf(selected)} disabled={!selected.length} aria-label="Velocity of the selected notes"

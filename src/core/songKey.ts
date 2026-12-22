@@ -5,7 +5,7 @@ import { transposeChord } from './chords';
 import { wrap } from './params';
 import { likelyKeys, MAX_PITCH, type SongKey } from './scales';
 import { type Clip, type Song, type Track } from './song';
-import { notesStarting, playsDrums } from './songPlayback';
+import { playsDrums, trackNotes } from './songPlayback';
 
 /** The song in a key, or in none. Nothing sounds different. */
 export const setSongKey = ({ key: _old, ...s }: Song, key?: SongKey): Song => (key ? { ...s, key } : s);
@@ -15,7 +15,7 @@ const pitched = (s: Song) => s.tracks.filter(t => !playsDrums(t.instrument));
 
 /** The keys the song's notes fit best, the likeliest first; none without notes. */
 export const likelySongKeys = (s: Song): SongKey[] =>
-  likelyKeys(pitched(s).flatMap(t => notesStarting(t.clips, 0, Infinity).map(n => ({ pitch: n.pitch, length: n.end - n.start }))));
+  likelyKeys(pitched(s).flatMap(t => trackNotes(s, t).map(n => ({ pitch: n.pitch, length: n.end - n.start }))));
 
 /** How far a song can move down (below 0) and up, in semitones, with every note staying a MIDI note, and at most an octave. */
 export function transposeRange(s: Song): { down: number; up: number } {
@@ -32,7 +32,10 @@ export function transposeSong(s: Song, semis: number): Song {
   const { down, up } = transposeRange(s), by = Math.min(up, Math.max(down, Math.round(semis)));
   if (!by) return s;
   const moves = new Set<Track>(pitched(s)), key = movedKey(s.key, by);
-  const move = (c: Clip): Clip => (c.notes.length ? { ...c, notes: c.notes.map(n => ({ ...n, pitch: n.pitch + by })) } : c);
+  // What a clip follows from moves along, so that it is heard the same distance higher or lower
+  const move = (c: Clip): Clip => (c.notes.length ? {
+    ...c, notes: c.notes.map(n => ({ ...n, pitch: n.pitch + by })), ...(c.follow ? { follow: { ...c.follow, over: c.follow.over.map(x => transposeChord(x, by)) } } : {}),
+  } : c);
   return { ...s, ...(key ? { key } : {}), ...(s.chords ? { chords: s.chords.map(c => transposeChord(c, by)) } : {}), tracks: s.tracks.map(t => (moves.has(t) && t.clips.length ? { ...t, clips: t.clips.map(move) } : t)) };
 }
 

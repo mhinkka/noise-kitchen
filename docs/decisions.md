@@ -903,4 +903,24 @@ the rest within one fixed octave, so that neighbouring chords share or nearly sh
 - Tempo changes and chords share their marks (`RulerMarks`). The strips add to the height of the ruler through `--tempos` and `--chords`, which the playhead's line uses too.
 - MIDI has no event for a chord. They are saved as texts with their names, as other programs do, and read back only when a track has several texts and all but those at its start are
   chords, as words and section names can look like them.
-- The notes written are a copy: changing a chord later does not change them until clips can follow (phase 3).
+- The notes written follow the chords from then on (decision 59).
+
+## 59. A clip that follows the chords is heard moved, and written as it was
+
+*Context.* The third phase of [harmony-plan.md](harmony-plan.md): changing a chord should change what is played over it, and changing it back should give the same notes again.
+
+*Decision.* `Clip.follow` holds a way (`shape` or `near`) and `over`, the chords the notes were written over. The notes are never rewritten by a change of chords: `heardPitches`
+(`core/chordFollow.ts`) works out what each is heard as, from the chord in `over` to the one in the song, for each round of a repeating clip. `notesStarting` is the only place that
+plays notes, so the transport, the audio export, MIDI files and the timeline all agree. Whatever *edits* notes first **settles** the clip (`settled`, `heardClip`): its notes become those heard
+in the first round, and `over` the chords there now, in the same undo step.
+
+*Consequences.*
+- The result is remembered per clip (a `WeakMap`) while the chords and the key stay the same objects, as the transport asks every 25 ms. The same clip also gives the same settled notes, which
+  the piano roll needs, as it knows a note by being the same object. A clip without `follow` costs nothing.
+- A note takes the chord where it starts, and one up to a tenth of a beat early that of the chord it anticipates. A held note does not change under a new chord; the transport ends the pitch it started.
+- With `near`, the notes of a chord that sound together are moved as a group, keep their order and never meet. With `shape` two notes can meet (a seventh over a chord without one), and then play once.
+- Settling keeps the first round exactly. Later rounds can differ where a note was not of its chord, or the new chord lacks a member. Switching Follow off writes the rounds out if they differ.
+- Where the song has no chord, a clip remembers the one before, so taking a chord away and putting it back moves nothing.
+- The key matters to clips that follow: notes outside the chord keep their distance in its steps. This is the one way in which `Song.key` changes what is heard.
+- Drums never follow, also when the instrument of a track is changed to a kit later.
+- The chords written as notes follow with `shape`, so that the lowest note stays the root.

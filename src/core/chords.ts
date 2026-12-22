@@ -1,6 +1,6 @@
 // Chords: their kinds and names, the notes they are played with, those that fit a key, and progressions to start from. Pure rules;
 // core/chordTrack.ts places chords along a song.
-import { clamp, wrap } from './params';
+import { wrap } from './params';
 import { noteInKey, SCALES, type SongKey } from './scales';
 import { MAX_BEAT } from './songTime';
 
@@ -41,13 +41,20 @@ export const MAX_CHORDS = 1000;
 /** The chord on some notes, without a bass that is its root anyway. */
 export const makeChord = (root: number, kind: ChordKind, bass?: number): Chord => ({ root, kind, ...(bass !== undefined && bass !== root && kind !== 'none' ? { bass } : {}) });
 
-/** The chords read back from storage, in order and one to a beat, without the broken. */
-export function sanitizeChords(x: unknown): ChordChange[] {
+/** The chord at a beat, if one has started. chords: in order. */
+export function chordAt(chords: readonly ChordChange[] | undefined, beat: number): ChordChange | undefined {
+  let a = 0, b = chords?.length ?? 0; // the first that starts later is from a to b
+  while (a < b) { const middle = (a + b) >> 1; if (chords![middle].beat > beat) b = middle; else a = middle + 1; }
+  return chords?.[a - 1];
+}
+
+/** The chords read back from storage, in order and one to a beat, without the broken. early: they may start before the first beat, as in a clip whose start was cut. */
+export function sanitizeChords(x: unknown, early = false): ChordChange[] {
   const isNote = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 12;
   const byBeat = new Map<number, ChordChange>();
   for (const c of (Array.isArray(x) ? x : []) as (Partial<ChordChange> | null)[]) {
-    if (!c || typeof c.beat !== 'number' || !(c.beat >= 0) || !isNote(c.root) || typeof c.kind !== 'string' || !Object.keys(CHORDS).includes(c.kind)) continue;
-    const beat = clamp(c.beat, 0, MAX_BEAT);
+    if (!c || typeof c.beat !== 'number' || !(c.beat >= (early ? -MAX_BEAT : 0)) || !isNote(c.root) || typeof c.kind !== 'string' || !Object.keys(CHORDS).includes(c.kind)) continue;
+    const beat = Math.min(c.beat, MAX_BEAT);
     byBeat.set(beat, { beat, ...makeChord(c.root, c.kind, isNote(c.bass) ? c.bass : undefined) });
   }
   return [...byBeat.values()].sort((a, b) => a.beat - b.beat).slice(0, MAX_CHORDS);

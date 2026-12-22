@@ -120,6 +120,7 @@
 .tl-clip:focus-visible{outline:2px solid #3d8bfd;outline-offset:1px}
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
 .tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:#fffd;pointer-events:none}
+.tl-follow{position:absolute;top:1px;left:4px;color:#fff;font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
 .tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0000 0 calc(var(--round) - 1px),#fff8 calc(var(--round) - 1px) var(--round))}
 /* The line of a knob, in a row under its track (lineRow.tsx) */
 .trk-head .trk-lines{flex:none;padding:2px 6px;color:#ffd27a;font-size:12px;font-variant-numeric:tabular-nums}

@@ -57,6 +57,17 @@ describe('Transport', () => {
     expect(log).toEqual(['+60@0.050 track', '-60@1.050', '+60@1.050 track', '-60@1.550', '+64@1.550 track', '-64@2.050']);
   });
 
+  it('moves the notes of a clip that follows the chords, and releases what it started when a chord changes meanwhile', () => {
+    const s = song([note(60, 0, 2), note(60, 3, 0.5)], { chords: [{ beat: 0, root: 0, kind: 'maj' }] }), c = s.tracks[0].clips[0];
+    const following = putClip(s, s.tracks[0].id, { ...c, follow: { way: 'shape', over: s.chords! } });
+    load(following);
+    transport.play();
+    run(1);
+    load({ ...following, chords: [{ beat: 0, root: 5, kind: 'maj' }] });
+    run(4);
+    expect(log).toEqual(['+60@0.050 track', '-60@2.050', '+65@3.050 track', '-65@3.550']);
+  });
+
   it('goes at the tempo of each stretch, and tells when it changes', () => {
     load(song([note(60, 0, 1), note(62, 2, 1), note(64, 4, 1)], { tempos: [{ beat: 2, bpm: 120 }] }));
     const told: number[] = [];

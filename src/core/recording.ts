@@ -1,5 +1,8 @@
 // The rules for recording notes into a song: where a played note lands, and in which clip; and the moves of a keyboard's wheels into its lanes.
 import { isAudioClip } from './audioClips';
+import { followNotes, settled } from './chordFollow';
+import { chordAt } from './chords';
+import { harmonyOf } from './songPlayback';
 import { withLane, type LaneKind, type LanePoint } from './lanes';
 import { putClip, type Clip, type Note, type Song, type SongLoop, type Track } from './song';
 
@@ -52,7 +55,11 @@ export function recordNote(s: Song, trackId: string, note: Note, own: readonly s
   const track = s.tracks.find(t => t.id === trackId);
   if (!track) return s;
   const { clip, at } = placeOf(s, track, note.start, note.length, own, newId, into);
-  return putClip(s, trackId, { ...clip, notes: [...clip.notes, { ...note, start: at }] });
+  if (!clip.follow) return putClip(s, trackId, { ...clip, notes: [...clip.notes, { ...note, start: at }] });
+  // The clip keeps its notes as heard in its first round. A note played in a later one, over another chord, is written as it would be there
+  const h = harmonyOf(s, track), settledClip = settled(clip, h);
+  const [pitch] = h ? followNotes([note.pitch], chordAt(h.chords, note.start), chordAt(settledClip.follow!.over, at), clip.follow.way, h.key) : [note.pitch];
+  return putClip(s, trackId, { ...settledClip, notes: [...settledClip.notes, { ...note, pitch, start: at }] });
 }
 
 /**

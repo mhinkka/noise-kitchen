@@ -2,6 +2,8 @@
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
 import { noteName } from '../params';
 import { chordName } from '../chords';
+import { followText } from '../followClips';
+import { heardClip } from '../songPlayback';
 import { keyName } from '../scales';
 import { instrumentName } from '../instrumentInfo';
 import { barCount, trackName, type Clip, type Note, type Song, type Track } from '../song';
@@ -80,10 +82,11 @@ export function describeClip(c: Clip, s: Song, withNotes = false): Record<string
   };
   if (c.kind === 'audio') out.recording = 'an audio recording';
   else out.notes = c.notes.length;
+  if (c.follow) out.follows = `${followText(c.follow.way)}; the notes are listed as heard${c.loop ? ' in the first round' : ''}`;
   if (c.loop) out.repeatsEvery = `${beats(c.loop)} beats`;
   if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
   if (withNotes && c.kind !== 'audio') {
-    const sorted = [...c.notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    const sorted = [...heardClip(s, c).notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     out.noteFormat = `pitch at beat for length, velocity: in beats from the clip’s start, ${s.beatsPerBar} beats to a bar`;
     out.noteList = sorted.slice(0, NOTES_LISTED).map(noteText);
     if (sorted.length > NOTES_LISTED) out.notesLeftOut = sorted.length - NOTES_LISTED;

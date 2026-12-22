@@ -1,7 +1,7 @@
 // Chords: their names and notes, those of a key, and placing them along a song.
 import { describe, expect, it } from 'vitest';
-import { CHORD_KINDS, chordName, chordPitches, chordRowText, chordsOfKey, makeChord, parseChord, plainChordName, progressionIn, PROGRESSIONS, sanitizeChords, transposeChord } from '../../src/core/chords';
-import { canPlayChords, chordAt, chordPlace, chordSpans, chordTrackOf, clipOfChords, putChord, putChords, removeChord, shiftChord } from '../../src/core/chordTrack';
+import { chordAt, CHORD_KINDS, chordName, chordPitches, chordRowText, chordsOfKey, makeChord, parseChord, plainChordName, progressionIn, PROGRESSIONS, sanitizeChords, transposeChord } from '../../src/core/chords';
+import { canPlayChords, chordPlace, chordSpans, chordTrackOf, clipOfChords, putChord, putChords, removeChord, shiftChord } from '../../src/core/chordTrack';
 import { inKey, SCALE_IDS, type SongKey } from '../../src/core/scales';
 import { addTrack, makeClip, putClip, sanitizeSong, songFromPatch, type Song } from '../../src/core/song';
 import { setSongKey, transposeSong } from '../../src/core/songKey';
