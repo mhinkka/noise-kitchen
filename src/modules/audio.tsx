@@ -130,7 +130,7 @@ function RecordButton() {
     if (!s) return;
     if (!file) { setNote('Nothing was saved: no sound came.'); return; }
     const name = recordingName(s.prefix, s.format);
-    try { await saveFile(name, file); setNote(`Saved ${name}`); }
+    try { setNote(`Saved ${await saveFile(name, file)}`); }
     catch { setNote('The download was blocked or declined.'); }
   };
   const closeSettings = useCallback(() => { setSettingsOpen(false); setTag(formatTag(loadRecSettings())); }, []);

@@ -55,8 +55,8 @@ export function RenderDialog({ title, noun, name: what, about, length, children,
       const name = exportName(what, noun, takes ? 'zip' : extension(format), date), file = takes ? new Blob(files, { type: 'application/zip' }) : files[0] as Blob;
       const took = (performance.now() - t0) / 1000, each = Math.round(duration / all.length * 10) / 10;
       made = true;
-      await saveFile(name, file);
-      setNote({ t: `Saved ${name}: ${takes ? `${all.length} file${all.length === 1 ? '' : 's'} of ` : ''}${each} s of audio in ${took.toFixed(1)} s, ${Math.max(1, Math.round(duration / took))}× real time.` });
+      const saved = await saveFile(name, file);
+      setNote({ t: `Saved ${saved}: ${takes ? `${all.length} file${all.length === 1 ? '' : 's'} of ` : ''}${each} s of audio in ${took.toFixed(1)} s, ${Math.max(1, Math.round(duration / took))}× real time.` });
     } catch (e) {
       if (e instanceof RenderCancelled) { setNote({ t: 'Cancelled.' }); return; }
       // What went wrong is said too, as it tells a full memory from a fault in the app

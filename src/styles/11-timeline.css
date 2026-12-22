@@ -111,6 +111,10 @@
 .narrow .trk-line:has(.trk-mix){flex-wrap:wrap}
 .narrow .trk-mix{flex:1 0 100%;flex-direction:row;gap:14px}
 .narrow .trk-slide{flex:1}
+/* Beside a timeline with little room, the head is slimmer and its buttons take two lines; Delete is in its menu only */
+.compact .trk-line:has(.trk-mix){flex-wrap:wrap}
+.compact .trk-head .trk-del{display:none}
+.compact .trk-mix{flex:1 1 100px}
 .trk-slide{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:11px;line-height:13px}
 .trk-slide span{flex:none;width:20px}
 /* The knob is smaller than a row, so that those of Vol and Pan do not overlap; the browser's own are taller */

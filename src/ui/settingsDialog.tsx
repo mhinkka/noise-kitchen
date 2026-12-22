@@ -5,6 +5,7 @@ import type { OutputDelay } from '../audio/outputDelay';
 import { AboutDialog } from './aboutDialog';
 import { AssistantSettings } from './ai/assistantSettings';
 import { AudioDetails } from './audioDetails';
+import { BackupRow } from './backupRow';
 import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
@@ -69,6 +70,7 @@ export function SettingsDialog({ onClose, onWelcome, delay, sampleRate }: { onCl
               <p className="set-btn-row"><button className="about-btn" onClick={() => setAbout(true)}>About Noise Kitchen…</button>
                 <span className="empty">When the app was built, its source code, what this browser supports, and the licenses of the libraries it uses.</span></p>
             </div>
+            <BackupRow />
             <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
               help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />
             <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}

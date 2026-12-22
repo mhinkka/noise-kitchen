@@ -100,7 +100,7 @@ due (`core/songTime.ts`) and hands out each track's notes with exact times. Modu
 and gives the steps due. See decision 14 in docs/decisions.md.
 
 The Tracks view is `ui/tracks/`: `trackList.tsx` lays it out, `useClips.ts` holds what pressing, dragging and keys do to
-clips, `pressDrag.ts` follows one press, `trackRow.tsx` is a row that can float under the pointer
+clips, `headLayout.ts` says how the heads fit beside the timeline, `pressDrag.ts` follows one press, `trackRow.tsx` is a row that can float under the pointer
 (`useLift` in `ui/lift.ts`, shared with the modules), and the rules of places and grids are in `core/timeline.ts`. A drag there is a
 **draft** (`useDraft` in `songEdits.ts`): the view draws the changed song, and the song itself changes once, on the
 drop. See decision 15. Clips dropped on others are first asked about (`core/clipOverlap.ts`, decision 31). Copied tracks and clips are in
@@ -154,6 +154,10 @@ The menu of a clip is made in groups by `ui/tracks/clipMenu.ts`; `sampleMenu.tsx
 
 **Mixer:** `ui/tracks/mixer.tsx` shows the master and the tracks as strips in place of the timeline (`settings.mixer`), switched by the button in the header that is also the meter of the whole output (`ui/mixerButton.tsx`); its controls are those of the heads, shared in `ui/tracks/trackMix.tsx` (decision 45). `ui/fader.tsx` is the fader of a track and of the master, with its dB scale, volume and peak; write a level in dB with `dbText` (`core/levels.ts`).
 Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `AudioHost.wheelMoved`, `NoteRecorder.wheel`, `recordLane` in `core/recording.ts` (decision 44).
+
+**Backups:** `core/backup.ts` is the form of a backup file, `ui/backup.ts` collects and puts back all `modsynth.*` keys of `localStorage` and the IndexedDB databases, and `ui/backupRow.tsx` is its place in Settings. A new key with that prefix is in backups by itself; a new `KeptValues` database must be added to `backups`. See decision 79.
+
+**Over a reload:** `ui/viewMemory.ts` keeps where views are scrolled (`useKeptScroll`) and what they show (`useLeft`, `keptText`) in `sessionStorage`, for that tab. A new view that scrolls should use it.
 
 **Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`).
 
@@ -270,7 +274,7 @@ The user has asked for these; follow them in every change.
   `ui/tracks/trackList.tsx`, and what only concerns the instrument in `ui/rackBar.tsx`. Menus need a `.tools` around them.
   A `DropMenu` in a dialog needs `overPage`, or the dialog's edges cut it.
   What is added to a view is in the palette at its left: `ui/modulePalette.tsx` and `ui/instrumentPalette.tsx`, both
-  on `ui/palette.tsx`, whose entries are menu entries. A palette stays on screen, so a store it shows must call
+  on `ui/palette.tsx`, whose entries are menu entries; `ui/paletteRoom.ts` says when one lies over its view. A palette stays on screen, so a store it shows must call
   `savedChanged()` (`ui/savedChanges.ts`) after writing.
 - **Tooltips.** Any element with `data-tip` (and optionally `data-tip-title`) gets the page's tooltip.
   Do not use `title` for this. A module list in a tooltip goes in `data-tip-mods` (see `tipModules`).

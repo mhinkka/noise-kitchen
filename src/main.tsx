@@ -17,6 +17,8 @@ import { songName } from './core/songShare';
 import { isShareHash, isSongHash } from './core/shareLink';
 import { WelcomeState } from './ui/welcomeState';
 import { SongStore, withOldName } from './ui/songStore';
+import { backups } from './ui/backup';
+import { viewMemory } from './ui/viewMemory';
 import './styles/index.css';
 
 /** What is carried over a hot reload: the song, or the rack of a version before songs. */
@@ -39,7 +41,8 @@ const onChange = (s: Song) => store.changed(s);
 /** Set once a script stalled the audio. */
 let stalled = false;
 // A change still waiting to be saved is saved as the page goes away (closed, reloaded, or swapped out on a tablet)
-addEventListener('pagehide', () => store.flush());
+addEventListener('pagehide', () => { store.flush(); viewMemory.leave(); });
+backups.watch(store);
 
 /**
  * A script that loops forever blocks the audio thread, and in some browsers the page with it. So the

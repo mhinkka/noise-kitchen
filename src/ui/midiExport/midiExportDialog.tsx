@@ -55,8 +55,8 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
   const save = async () => {
     const name = fileName(songName(song), 'song', '.mid');
     try {
-      await saveFile(name, new Blob([writeMidiFile(made.file)], { type: 'audio/midi' }));
-      setNote({ t: `Saved ${name}.` });
+      const saved = await saveFile(name, new Blob([writeMidiFile(made.file)], { type: 'audio/midi' }));
+      setNote({ t: `Saved ${saved}.` });
     } catch (e) {
       console.error(e);
       setNote({ t: 'The file could not be saved: the browser may have blocked the download.', bad: true });

@@ -33,7 +33,7 @@
 .lib .saveform .mdhint{margin:4px 0 0;font-size:12px;color:#8b8d94}
 
 /* MarkdownBox: text no taller than --md-max, scrolling beyond it, with an icon button to open it in a separate dialog */
-.mdscroll{max-height:var(--md-max,240px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#55575e transparent}
+.mdscroll{max-height:var(--md-max,240px);overflow-y:auto;overscroll-behavior:contain}
 .mdopen{display:flex;align-items:center;justify-content:center;width:26px;height:24px;margin:5px 0 0 auto;padding:0;border:1px solid #3a3b40;border-radius:5px;background:#1c1d21;color:#c8cad0;cursor:pointer}
 .mdopen:hover,.mdopen:focus-visible{background:#2f3035;color:#ffd27a}
 .mdopen svg{flex:none}

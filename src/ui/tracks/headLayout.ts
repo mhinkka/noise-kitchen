@@ -1,0 +1,13 @@
+// How the heads of the tracks fit beside their timelines: whole, compact with more lines, or, on a phone, above them with the whole width.
+
+/** A layout of the heads, and the width in pixels of what they take at the left of the timeline: 0 when they are above it. */
+export interface HeadLayout { kind: 'wide' | 'compact' | 'above'; width: number }
+
+/** The width of the whole and the compact head, and the width of the view under which each gives way to the next, in pixels. */
+const WIDE = 414, COMPACT = 280, WIDE_FROM = 600, COMPACT_FROM = 440;
+
+/** The layout for a view of some width; 0 stands for one not measured yet. */
+export function headLayout(view: number): HeadLayout {
+  if (view > 0 && view < COMPACT_FROM) return { kind: 'above', width: 0 };
+  return view > 0 && view < WIDE_FROM ? { kind: 'compact', width: COMPACT } : { kind: 'wide', width: WIDE };
+}

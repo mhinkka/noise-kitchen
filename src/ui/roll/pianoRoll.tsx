@@ -16,6 +16,7 @@ import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
 import { FollowNote } from './followNote';
 import { setSettings, useSettings } from '../settings';
+import { useKeptScroll } from '../viewMemory';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import type { Recording } from '../useRecording';
@@ -121,6 +122,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     s.scrollLeft = -from * zoom;
     s.focus({ preventScroll: true });
   }, [clip, row, from, zoom]);
+  useKeptScroll(scroller, 'notes', clipId);
 
   const zoomBy = useZoomSteps(scroller, zoom, KEYS, z => setSettings({ rollZoom: z }));
   /** Where the playhead is among the clip's notes, in pixels, or null while it is not in the clip. */

@@ -6,6 +6,7 @@ import { trackToShow, updateInstrument, type Song, type Track } from '../core/so
 import type { Patch } from '../core/types';
 import { useLatest } from './hooks';
 import { useHistory, type History } from './useHistory';
+import { keptText, useLeft } from './viewMemory';
 
 /** The song, the track on show, and how to change them. */
 export interface SongView {
@@ -30,8 +31,9 @@ export interface SongView {
 export function useSong(initial: Song): SongView {
   const inner = useHistory(initial);
   const { value: song, set, change, undo: innerUndo, redo: innerRedo } = inner;
-  const [shown, show] = useState(initial.tracks[0].id);
+  const [shown, show] = useState(() => keptText('track') ?? initial.tracks[0].id);
   const track = song.tracks.find(t => t.id === shown) ?? song.tracks[0];
+  useLeft('track', track.id);
   const trackRef = useLatest(track);
   const songRef = useLatest(song);
 

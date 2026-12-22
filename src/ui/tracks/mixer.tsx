@@ -8,6 +8,7 @@ import { isEffectTrack } from '../../core/sends';
 import { MAX_TRACK_VOL, trackName, type Song, type Track } from '../../core/song';
 import { Fader, volumeText } from '../fader';
 import { MasterFader } from '../masterVolume';
+import { useKeptScroll } from '../viewMemory';
 import type { SongEdits } from './songEdits';
 import { EffectChip, type TrackActions } from './trackHeader';
 import { MixToggles, TrackPan, TrackSends, TrackVolume, type MixLineActions } from './trackMix';
@@ -20,8 +21,10 @@ export function Mixer({ engine, song, shownId, effects, lines, edits, actions, l
   live: boolean;
 }) {
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(box, 'mixer');
   return (
-    <div className="mix" role="region" aria-label="Mixer">
+    <div className="mix" ref={box} role="region" aria-label="Mixer">
       <div className="mix-row">
         <section className="mix-strip mix-master" aria-label="Master">
           <span className="mix-name">Master</span>

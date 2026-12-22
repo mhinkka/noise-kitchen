@@ -62,11 +62,10 @@ import { TrackRow } from './trackRow';
 import { TempoMenu } from './tempoMarks';
 import { useClips, type TimelineView } from './useClips';
 import { useFades } from './useFades';
+import { headLayout } from './headLayout';
 import { useMouseLane } from './useMouseLane';
 import { useTrackLoads } from './useTrackLoads';
-
-/** The width of the track heads, and the width of the view under which they go above their lanes, in pixels. */
-const HEAD = 414, NARROW = 680;
+import { useKeptScroll } from '../viewMemory';
 
 /** What there is to paste, if anything. */
 const copiedKind = () => trackClipboard.read()?.kind;
@@ -124,7 +123,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     ro.observe(scrollerRef.current!);
     return () => ro.disconnect();
   }, []);
-  const narrow = width > 0 && width < NARROW, head = narrow ? 0 : HEAD;
+  const { kind: heads, width: head } = headLayout(width), narrow = heads === 'above';
   const beats = timelineBeats(shown, (width - head) / zoom);
 
   /** Does what deletes a track, and puts the keyboard on the one that takes its place, so that the next press of Delete means that one. */
@@ -187,6 +186,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   };
 
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
+  useKeptScroll(scrollerRef, 'tracks');
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow);
   useTellWindow(scrollerRef, zoom, width - head, !mixer && shownView !== 'instrument');
 
@@ -267,7 +267,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
-    <section className={'trk-pane' + (narrow ? ' narrow' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) e.preventDefault(); }}>
+    <section className={'trk-pane' + (narrow ? ' narrow' : heads === 'compact' ? ' compact' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) e.preventDefault(); }}>
       <div className="tools viewbar" role="toolbar" aria-label="Tracks">
         <SongMenu song={song} actions={songActions} />
         <span className="tspacer" />
@@ -309,7 +309,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
         <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : '')} ref={body} style={{
-          width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
+          width: head + beats * zoom, '--head': `${narrow ? width : head}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
         } as React.CSSProperties}>
           <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
             sections={withSections && <SectionRow song={song} engine={engine} edits={edits} view={view} draft={draft} zoom={zoom} flash={flash} />}

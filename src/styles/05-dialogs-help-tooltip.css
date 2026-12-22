@@ -110,3 +110,6 @@
 :is(.lib,.help)>header .close{width:30px;height:30px;font-size:22px;line-height:1}
 
 .lib>[role=tabpanel]{min-height:0} /* a pinned dialog (ui/dialogDrag.ts) scrolls its panel rather than growing past the window */
+/* The question before a backup is put back (backupRow.tsx) */
+.set-ask{margin:10px 0;padding:10px 12px;border:1px solid #6b5426;border-radius:6px;background:#2a2417}
+.set-ask p{margin:0 0 8px}

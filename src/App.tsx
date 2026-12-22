@@ -58,6 +58,7 @@ import { deleteSaved, onDeletion } from './ui/deletions';
 import { isSavedSub, savedSubs, saveSub } from './ui/subLibrary';
 import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
+import { keptText, useKeptScroll, useLeft } from './ui/viewMemory';
 import { getSettings, setSettings, useSettings } from './ui/settings';
 import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
@@ -215,6 +216,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   // When another track comes on show, however that happens, leave behind what belonged to the last one's rack
   const [rackOf, setRackOf] = useState(track.id);
+  useKeptScroll(scroller, 'rack', `${track.id}/${here.prefix}`);
   if (rackOf !== track.id) {
     setRackOf(track.id);
     view.go(SubPath.ROOT);
@@ -329,7 +331,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const recording = useRecording({ engine, song, track, edits: history, show: showTrack, flash });
 
   // The clip whose notes cover the instrument, unless it is gone, as after an undo
-  const [openClip, setOpenClip] = useState<string | null>(null);
+  const [openClip, setOpenClip] = useState<string | null>(() => keptText('notes') ?? null);
+  useLeft('notes', openClip);
   const roll = openClip && settings.view !== 'instrument' && placedClips(song, [openClip]).length ? openClip : null;
   const closeRoll = useCallback(() => setOpenClip(null), []);
   /** Shows a clip's notes, under the tracks. */

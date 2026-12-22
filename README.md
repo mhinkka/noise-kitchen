@@ -118,6 +118,8 @@ The Song menu, first in the tracks' toolbar, starts a new song, opens the ones y
 
 In *Song properties…* you name and describe the song, give it a category (a built-in one, or one of your own; each has a colour, and its songs have the same one in the menu and on the Song button), save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside.
 
+**Back up everything** kept in the browser under *Settings → General → Backup*: the open song, all saved songs, instruments and sub-patches, module presets and libraries, samples and recordings, settings, and the assistant's conversation go into one file (`.nkbackup`), but never an API key. *Restore a backup…* shows what a file has and asks before it replaces everything, as Undo cannot take that back; samples already here are kept. Reloading the page keeps the track, the notes and the places you had scrolled to in each view.
+
 Opening another song can be undone. Point at a song in the menu, or at the Song button, to see its description and its instruments; point at an instrument there, or at a track in Song properties, to read about that instrument.
 
 #### Import MIDI files
@@ -182,7 +184,7 @@ It works on **desktop and tablet**, with mouse, touch and pen. This includes lon
 
 At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category. Both put your favourites (☆) and what you added last first, have a search box, and show with a number such as ×2 what is in use already. Click one to add it.
 
-The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. On a phone a panel opens over the view and closes when you have chosen.
+The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. Where there is little room, as on a phone or beside the open assistant, the panels start folded; a panel then opens over the view and closes when you have chosen.
 
 #### Mixer
 
@@ -389,7 +391,7 @@ To update it after a change, build again and ask, with the artifact's own link:
 
 > Update the artifact https://claude.ai/artifact/… from dist-artifact/index.html, and keep its capabilities.
 
-The link stays the same. Some things differ from GitHub Pages: an API key cannot be used, as claude.ai lets the page connect to no other site, and the page runs in a frame that holds back some of what a browser allows, such as the microphone. Songs and instruments you save there are kept apart from those on GitHub Pages; move them with files.
+The link stays the same. Some things differ from GitHub Pages: an API key cannot be used, as claude.ai lets the page connect to no other site, and the page runs in a frame that holds back some of what a browser allows, such as the microphone. claude.ai saves only some kinds of files, so a WAV file, a MIDI file or a backup is saved there as a ZIP file (a backup can be restored from it as it is). Songs and instruments you save there are kept apart from those on GitHub Pages; move them with files.
 
 ## Using Noise Kitchen
 

@@ -1,30 +1,36 @@
 // A palette: a panel at the left of a view holding things to add to it, under a search box. It folds into a
-// narrow strip, and on a small screen it lies over the view. Its contents are menu entries (see dropMenu.tsx),
+// narrow strip, and where the view is small it lies over it (paletteRoom.ts). Its contents are menu entries (see dropMenu.tsx),
 // with sub-menus as sections that open in place. Used by the Add module and Add track palettes.
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { DeleteButton } from './deleteButton';
 import { FoldButton, FoldStrip } from './foldStrip';
-import { focusEntry, NARROW, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './dropMenu';
+import { focusEntry, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './dropMenu';
+import { PaletteOver, useLiesOver, usePaletteOpen } from './paletteRoom';
+import { keptTexts, useKeptScroll, useLeft } from './viewMemory';
 
 /** The contents of a view with a palette at their left. */
 export function WithPalette({ palette, children }: { palette: React.ReactNode; children: React.ReactNode }) {
-  return <div className="pal-row">{palette}{children}</div>;
+  const row = useRef<HTMLDivElement>(null), over = useLiesOver(row);
+  return <div className="pal-row" ref={row}><PaletteOver.Provider value={over}>{palette}</PaletteOver.Provider>{children}</div>;
 }
 
 /**
  * The palette. label: what it does, such as "Add module"; tip: the same in a sentence. onOpen folds it or opens
  * it. onLeave: the mouse has left it, which is the time to reorder its entries without moving them under the pointer.
  */
-export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: {
+export function Palette({ label, tip, open: saved, onOpen: save, entries, search, onLeave }: {
   label: string; tip: string; open: boolean; onOpen(open: boolean): void;
   entries: readonly MenuEntry[]; search: MenuSearch; onLeave?(): void;
 }) {
+  const { over, open, setOpen: onOpen } = usePaletteOpen(saved, save);
   const [text, setText] = useState('');
   /** The sections that are open, by key. */
-  const [sections, setSections] = useState<ReadonlySet<string>>(new Set());
+  const [sections, setSections] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`open:${label}`)));
+  useLeft(`open:${label}`, useMemo(() => [...sections], [sections]));
   /** Whether it was opened by hand, rather than with the page: then typing goes to the search box. */
   const [byHand, setByHand] = useState(false);
   const list = useRef<HTMLUListElement>(null);
+  useKeptScroll(list, label, text, open);
 
   if (!open) {
     return (
@@ -37,7 +43,7 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
   const choose = (it: MenuItem) => {
     it.onSelect();
     // Where it covers the view, get out of the way of what was added
-    if (window.matchMedia(NARROW).matches) onOpen(false);
+    if (over) onOpen(false);
   };
   const toggle = (key: string) => setSections(s => {
     const next = new Set(s);
@@ -86,7 +92,9 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
   };
 
   return (
-    <section className="pal" aria-label={label} onKeyDown={key} onPointerLeave={e => { if (e.pointerType === 'mouse') onLeave?.(); }}>
+    <>
+    {over && <div className="pal-strip" aria-hidden="true" />}
+    <section className={over ? 'pal over' : 'pal'} aria-label={label} onKeyDown={key} onPointerLeave={e => { if (e.pointerType === 'mouse') onLeave?.(); }}>
       <header className="pal-top">
         <b data-tip={tip} data-tip-title={label}>{label}</b>
         <FoldButton title={label} onFold={() => onOpen(false)} />
@@ -99,5 +107,6 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
         {shown.map(entry)}
       </ul>
     </section>
+    </>
   );
 }

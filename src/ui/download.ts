@@ -1,4 +1,5 @@
 // Saving files from the page: through the artifact's downloads capability where there is one, otherwise a plain download link.
+import { ZipWriter } from '../core/zip';
 
 type Downloads = { save(o: { filename: string; data: string | Blob }): Promise<unknown> };
 type ClaudeWin = { claude?: { use?(n: string): Promise<unknown> } };
@@ -14,14 +15,32 @@ function downloads(): Promise<Downloads | null> {
 /** Starts asking for the downloads capability early, so a later save is not delayed. */
 export function prepareDownloads() { void downloads(); }
 
-/** Saves data as a file named filename. Rejects if the download was blocked or declined. */
-export async function saveFile(filename: string, data: string | Blob, type = 'application/octet-stream') {
+/** A file inside a ZIP file. One that is a ZIP file under another ending, as a backup is, stays as it is. */
+async function zipped(name: string, data: string | Blob): Promise<Blob> {
+  const file = new Blob([data]), bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return file;
+  const zip = new ZipWriter(new Date()), head = zip.add(name, bytes);
+  return new Blob([head as BlobPart, file, zip.finish() as BlobPart]);
+}
+
+/**
+ * Saves data as a file named filename. Rejects if the download was blocked or declined. Returns the name it was saved under: an artifact
+ * saves only files of some kinds, not WAV or MIDI among them, so there the others go into a ZIP file.
+ */
+export async function saveFile(filename: string, data: string | Blob, type = 'application/octet-stream'): Promise<string> {
   const d = await downloads();
-  if (d) { await d.save({ filename, data }); return; }
+  if (d) {
+    try { await d.save({ filename, data }); return filename; } catch (e) {
+      if ((e as { code?: unknown } | null)?.code !== 'rejected_extension') throw e;
+    }
+    await d.save({ filename: `${filename}.zip`, data: await zipped(filename, data) });
+    return `${filename}.zip`;
+  }
   const url = URL.createObjectURL(typeof data === 'string' ? new Blob([data], { type }) : data);
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return filename;
 }

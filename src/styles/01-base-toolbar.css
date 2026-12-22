@@ -2,6 +2,9 @@
 :root{color-scheme:dark;--bg:#121214;--bar:#1b1c1f;--ink:#ecebe6;--mute:#a3a3aa;--line:#2c2d31;--acc:#f2b134;--cond:'Barlow Condensed','Arial Narrow',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
+/* No narrower than the smallest iPhones: in less room than that the page scrolls sideways */
+html{overflow:auto hidden}
+body{min-width:320px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid #ffd54a;outline-offset:2px}

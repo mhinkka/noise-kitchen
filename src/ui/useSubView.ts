@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { SubPath } from '../core/subPath';
 import type { Patch } from '../core/types';
 import { useLatest } from './hooks';
+import { keptTexts, useLeft } from './viewMemory';
 
 /** The whole patch's history controls that the view writes through (see useHistory). */
 interface RootHistory {
@@ -33,8 +34,9 @@ export interface SubView {
 
 /** Keeps the level the rack shows, over the whole patch's history. */
 export function useSubView({ root, setRoot, changeRoot }: RootHistory): SubView {
-  const [path, setPath] = useState(SubPath.ROOT);
+  const [path, setPath] = useState(() => SubPath.of(keptTexts('inside')));
   const here = useMemo(() => path.validIn(root), [root, path]);
+  useLeft('inside', here.ids);
   const hereRef = useLatest(here);
   const patch = useMemo(() => here.in(root) ?? root, [root, here]);
   const setPatch = useCallback((next: Patch | ((p: Patch) => Patch)) =>

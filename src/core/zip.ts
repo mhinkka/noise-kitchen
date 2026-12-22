@@ -68,3 +68,33 @@ export class ZipWriter {
     return joined([list, bytes([0x06054b50, 4], [0, 2], [0, 2], [n, 2], [n, 2], [list.length, 4], [this.size, 4], [0, 2])]);
   }
 }
+
+/**
+ * The files in a ZIP file as ZipWriter makes them, by name, each read and checked when asked for. Rejects if it is no such file; so does
+ * reading a file in it that is damaged or packed.
+ */
+export async function readZip(file: Blob): Promise<Map<string, () => Promise<ArrayBuffer>>> {
+  const view = async (from: number, to: number) => new DataView(await file.slice(from, to).arrayBuffer());
+  const bad = () => new Error('Not a ZIP file, or a damaged one.');
+  if (file.size < 22) throw bad();
+  const end = await view(file.size - 22, file.size);
+  if (end.getUint32(0, true) !== 0x06054b50) throw bad();
+  const n = end.getUint16(10, true), size = end.getUint32(12, true), from = end.getUint32(16, true);
+  if (from + size > file.size) throw bad();
+  const list = await view(from, from + size), out = new Map<string, () => Promise<ArrayBuffer>>();
+  for (let i = 0, at = 0; i < n; i++) {
+    if (at + 46 > size || list.getUint32(at, true) !== 0x02014b50) throw bad();
+    const packed = list.getUint16(at + 10, true), crc = list.getUint32(at + 16, true), length = list.getUint32(at + 24, true), head = list.getUint32(at + 42, true);
+    const title = list.getUint16(at + 28, true);
+    if (at + 46 + title > size) throw bad();
+    out.set(new TextDecoder().decode(new Uint8Array(list.buffer, at + 46, title)), async () => {
+      const about = await view(head, head + 30);
+      if (packed || about.byteLength < 30) throw bad();
+      const start = head + 30 + about.getUint16(26, true) + about.getUint16(28, true), data = await file.slice(start, start + length).arrayBuffer();
+      if (data.byteLength !== length || crc32(new Uint8Array(data)) !== crc) throw bad();
+      return data;
+    });
+    at += 46 + title + list.getUint16(at + 30, true) + list.getUint16(at + 32, true);
+  }
+  return out;
+}

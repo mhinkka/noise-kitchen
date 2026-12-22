@@ -33,6 +33,7 @@ export class SongStore {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private scriptsOff = false;
   private kept = true;
+  private held = false;
 
   /** onKept is told when the browser stops storing the song, as when its storage is full, and when it does again. */
   constructor(private readonly onKept: (kept: boolean) => void = () => {}) {}
@@ -58,7 +59,7 @@ export class SongStore {
   /** Saves what has changed now, such as when the page is going away. */
   flush() {
     clearTimeout(this.timer);
-    if (!this.song) return;
+    if (!this.song || this.held) return;
     const s = this.scriptsOff ? updateInstruments(this.song, bypassScripts) : this.song;
     let kept = true;
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { kept = false; }
@@ -66,6 +67,12 @@ export class SongStore {
     this.kept = kept;
     this.onKept(kept);
   }
+
+  /** What is to be stored for the song as it is now, by key, for a backup: there may be changes not saved yet. */
+  stored(): Record<string, string> { return this.song ? { [KEY]: JSON.stringify(this.song) } : {}; }
+
+  /** Stops saving the song, or goes on: a backup put in its place must not be overwritten as the page goes away. */
+  hold(on: boolean) { this.held = on; }
 
   /** From now on saves the song with its scripts bypassed, starting at once (see audio/stallWatch.ts). */
   bypassScripts() {

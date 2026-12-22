@@ -1239,3 +1239,13 @@ localStorage, with room for about 1 MB. On the plan, the page's runtime takes pi
 - In a song whose tempo changes at every bar, each round of a repeating loop is a sound of its own.
 - Fitting changes how long a clip is, so it may reach over the next one, as showing the whole recording may.
 - The built page starts the worker from a `blob:`, which `worker-src` allows. Where no worker can run, the page does the work itself.
+
+## 79. A backup takes everything as it is stored, and restoring replaces it
+
+*Context.* All that a user makes lives in one browser, which may delete it, and there was no way to take all of it along at once.
+
+*Decision.* A backup (`core/backup.ts`) is a ZIP file with the texts of all `modsynth.*` keys, unread, and the values of the IndexedDB databases, their bytes as files of their own. So a new key needs no change here, and whatever reads a key at start-up, which must
+be careful with old and damaged data anyway, is the gate. The file ends in `.nkbackup`, as some browsers unpack a `.zip` when they save it. Restoring replaces all the keys, after asking, and loads the page again, rather than mixing two sets of songs and settings.
+Samples are added first, which is what may fail for want of room; none is deleted. If the texts do not fit, the old ones are put back. `SongStore.hold` keeps the song still open from being saved over the restored one as the page goes away.
+
+*Consequences.* Restoring cannot be undone. The app open in another tab may save its own song over the restored one. The API key is stored nowhere (decision 48), so it is in no backup.

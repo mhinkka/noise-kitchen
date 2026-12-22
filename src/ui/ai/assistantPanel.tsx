@@ -20,6 +20,7 @@ import { conversation } from './conversationStore';
 import { draft, useDraftFiles, useDraftText } from './draft';
 import { SuggestionButtons } from './suggestionButtons';
 import { WaitingGuidance } from './waitingGuidance';
+import { useKeptScroll } from '../viewMemory';
 
 /** How much of the conversation the assistant reads with each question, against the size at which its older part is summarised. */
 function ContextGauge({ tokens }: { tokens: number }) {
@@ -76,6 +77,7 @@ export function AssistantPanel({ loop, onShow, suggest, suggestAfter, focus, onF
     const el = list.current;
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
   }, [chat, live, waiting]);
+  useKeptScroll(list, 'assistant');
   /** Puts a suggestion in the field, after what is typed there. */
   const fill = (q: string) => { draft.add(q); field.current?.focus(); };
   const onFiles = (files: readonly File[]) => void attach(files, draft, attachments, { waiting: () => loop.guidance.waiting.flatMap(w => w.files), takes: takesNow() });
