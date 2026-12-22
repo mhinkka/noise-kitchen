@@ -844,7 +844,8 @@ is asked. `PlanAsker` makes one `sample` call per question, which runs the round
 They run one after another (the runtime may start several of a round at once) and a failed one throws, so that Claude reads it as an error.
 The runtime keeps no conversation and takes no system prompt, so each question sends the instructions first, as a user turn, then the conversation as text, the oldest
 left out first beyond 240 KB, then the question with the app's state (`core/ai/planRules.ts`). Tool descriptions over its 1 KB limit are cut to
-whole sentences and given in full with the instructions. The answer is kept in `Conversation.api` as plain text, so a key given later goes on
+whole sentences and given in full with the instructions. So are the longest texts within a schema over its 4 KB (`fitTool`): the runtime refuses the
+whole question for one tool over a limit, which stopped the assistant on 2026-12-22, when `set_ui` had grown by three settings. A test fits all the app's tools. The answer is kept in `Conversation.api` as plain text, so a key given later goes on
 from it. The model and effort chosen in Settings are passed, with the tier of the model to fall back on. Failures are read by their code:
 declining, or a plan or runtime that does not allow it, gives the plan up until the page is loaded again (the assistant hides if there is no
 key); a usage limit says so.

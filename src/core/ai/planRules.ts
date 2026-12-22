@@ -12,6 +12,12 @@ export interface ApiTool { name: string; description?: string; input_schema: unk
 /** The longest description the runtime takes for a tool, in bytes. */
 export const MAX_DESCRIPTION = 1000;
 
+/** The largest input schema the runtime takes for a tool, in bytes, with some to spare: it refuses the whole question for one over 4 KiB. */
+export const MAX_SCHEMA = 4000;
+
+/** What is left of the description of one property of a schema that is too large, in bytes. */
+const SHORT = 200;
+
 /** The most text one question may send, in bytes, leaving room below the runtime's 256 KiB. */
 export const MAX_SENT = 240_000;
 
@@ -27,16 +33,34 @@ export function fitDescription(text: string, max = MAX_DESCRIPTION): string {
     if (bytes(cut + s) + bytes(tail) > max) break;
     cut += s;
   }
-  return (cut.trim() || text.slice(0, max / 2)) + tail;
+  return (cut.trim() || `${text.slice(0, max / 2)}…`) + tail;
+}
+
+/** A tool within the runtime's limits, and the texts that had to be cut for it, whole, each with what it describes. */
+export interface FittedTool { name: string; description: string; inputSchema: unknown; cut: { of: string; text: string }[] }
+
+/** A tool made to fit: its description, and then those of its properties, the longest first, until its schema fits. */
+export function fitTool({ name, description = '', input_schema }: ApiTool): FittedTool {
+  const cut: FittedTool['cut'] = [], fitted = fitDescription(description);
+  if (fitted !== description) cut.push({ of: name, text: description });
+  let schema = input_schema as { properties?: Record<string, { description?: string }> };
+  while (bytes(JSON.stringify(schema)) > MAX_SCHEMA) {
+    const size = (p: { description?: string }) => bytes(p.description ?? '');
+    const [key, longest] = Object.entries(schema.properties ?? {}).sort(([, a], [, b]) => size(b) - size(a))[0] ?? [];
+    const text = longest?.description ?? '', short = fitDescription(text, SHORT);
+    if (!key || bytes(short) >= bytes(text)) break;
+    cut.push({ of: `${name}, “${key}”`, text });
+    schema = { ...schema, properties: { ...schema.properties, [key]: { ...longest, description: short } } };
+  }
+  return { name, description: fitted, inputSchema: schema, cut };
 }
 
 /**
- * The standing instructions, sent first as a user turn, as the runtime takes no system prompt: the app's own system prompt, and the full
- * descriptions of the tools whose own had to be cut.
+ * The standing instructions, sent first as a user turn, as the runtime takes no system prompt: the app's own system prompt, and in full
+ * what had to be cut from the tools.
  */
-export function planInstructions(system: string, tools: readonly ApiTool[]): string {
-  const long = tools.filter(t => t.description && bytes(t.description) > MAX_DESCRIPTION);
-  const full = long.map(t => `### ${t.name}\n${t.description}`).join('\n\n');
+export function planInstructions(system: string, tools: readonly FittedTool[]): string {
+  const full = tools.flatMap(t => t.cut).map(c => `### ${c.of}\n${c.text}`).join('\n\n');
   return `<instructions>\n${system}\n</instructions>` + (full ? `\n\n<tools_in_full>\n## Tools in full\n${full}\n</tools_in_full>` : '');
 }
 
@@ -84,6 +108,8 @@ export function planOutcome(f: PlanFailure): PlanOutcome {
       case 'refused': return 'The assistant declined to answer this. Try asking in another way.';
       case 'prompt_too_large': return 'The conversation is too long to go on. Clear it to start afresh.';
       case 'empty_completion': return 'The assistant gave no answer. Ask in another way, or for less at a time.';
+      case 'invalid_request': case 'transform_error':
+        return 'claude.ai did not accept the question, and asking again is not likely to help. The browser’s console says why.';
       case 'upstream_error': return 'Claude could not be reached. Ask again in a moment.';
       default: return lost ? 'Your Claude plan cannot be used for the assistant here.'
         : 'The question could not be asked. Ask again in a moment.';

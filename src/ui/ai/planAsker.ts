@@ -3,7 +3,7 @@
 // tokens, so the answer shows no cost. It keeps no conversation, so each question sends the conversation so far as text (planRules.ts).
 // See decision 55.
 import type { ClaudeModel, Effort } from '../../core/ai/models';
-import { fitDescription, planInstructions, planOutcome, planTurns, type ApiTool } from '../../core/ai/planRules';
+import { fitTool, planInstructions, planOutcome, planTurns, type ApiTool } from '../../core/ai/planRules';
 import type { Asker, Turn } from './assistantLoop';
 import type { Sampler, SampleOptions, SampleTool } from './claudePlan';
 
@@ -14,7 +14,7 @@ export interface PlanAskSettings { model: ClaudeModel; effort: Effort; system: s
 const tierOf = (m: ClaudeModel): SampleOptions['modelTier'] => (m.id.includes('opus') ? 'complex' : m.id.includes('haiku') ? 'quick' : 'default');
 
 /** What the runtime rejects with. */
-interface Rejection { code?: unknown; text?: unknown; reason?: unknown }
+interface Rejection { code?: unknown; message?: unknown; text?: unknown; reason?: unknown }
 
 /** Asks on the plan (Strategy). lost: called when the plan cannot be used in this view any more. */
 export class PlanAsker implements Asker {
@@ -27,8 +27,9 @@ export class PlanAsker implements Asker {
     const keep = () => { turn.text(whole.slice(kept)); kept = whole.length; };
     // The runtime may run several calls of a round at once; the app's run one after another, as each may change what the next reads
     let queue: Promise<unknown> = Promise.resolve();
-    const tools: SampleTool[] = s.tools.slice(0, s.maxTools).map(t => ({
-      name: t.name, description: fitDescription(t.description ?? ''), inputSchema: t.input_schema,
+    const fitted = s.tools.slice(0, s.maxTools).map(fitTool);
+    const tools: SampleTool[] = fitted.map(t => ({
+      name: t.name, description: t.description, inputSchema: t.inputSchema,
       execute: input => {
         const run = queue.then(async () => {
           keep();
@@ -42,7 +43,7 @@ export class PlanAsker implements Asker {
       },
     }));
     try {
-      const r = await this.sample(planTurns(planInstructions(s.system, s.tools), turn.shown, turn.question, turn.appState), {
+      const r = await this.sample(planTurns(planInstructions(s.system, fitted), turn.shown, turn.question, turn.appState), {
         signal: turn.signal, tools, model: s.model.id, modelTier: tierOf(s.model), effort: s.effort,
         onText: ({ text }) => { whole = text; turn.streaming(text.slice(kept)); },
       });
@@ -54,6 +55,8 @@ export class PlanAsker implements Asker {
     } catch (e) {
       const f = (e && typeof e === 'object' ? e : {}) as Rejection;
       const code = typeof f.code === 'string' ? f.code : 'upstream_error';
+      // For whoever looks into it: the message is for developers, and the user is told what the code means
+      if (code !== 'cancelled') console.warn(`The assistant's question failed: ${code}`, f.message);
       // A refusal withdraws what was written; otherwise what came before the failure stays
       if (code === 'refused') turn.withdraw();
       else if (typeof f.text === 'string' && f.text.length >= kept) { whole = f.text; keep(); }
