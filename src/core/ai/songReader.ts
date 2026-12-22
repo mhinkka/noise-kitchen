@@ -1,6 +1,7 @@
 // What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
 import { noteName } from '../params';
+import { chordName } from '../chords';
 import { keyName } from '../scales';
 import { instrumentName } from '../instrumentInfo';
 import { barCount, trackName, type Clip, type Note, type Song, type Track } from '../song';
@@ -112,7 +113,7 @@ export function describeSong(s: Song): Record<string, unknown> {
   return {
     name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
     bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s.beatsPerBar)}`),
-    beatsPerBar: s.beatsPerBar, swing: s.swing, key: s.key && keyName(s.key), bars: barCount(s),
+    beatsPerBar: s.beatsPerBar, swing: s.swing, key: s.key && keyName(s.key), chords: s.chords?.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s.beatsPerBar)}`), bars: barCount(s),
     loop: s.loop ? `${barBeat(s.loop.start, s.beatsPerBar)} to ${barBeat(s.loop.end, s.beatsPerBar)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1),
     tracks: s.tracks.map(t => describeTrack(t, s)),

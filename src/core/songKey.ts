@@ -1,6 +1,7 @@
 // What a song does with its key: setting it, finding it from the notes, and moving the whole song to another. Drums are left alone
 // everywhere here, as their notes name drums, not pitches.
 import { hasAudio } from './audioClips';
+import { transposeChord } from './chords';
 import { wrap } from './params';
 import { likelyKeys, MAX_PITCH, type SongKey } from './scales';
 import { type Clip, type Song, type Track } from './song';
@@ -26,13 +27,13 @@ export function transposeRange(s: Song): { down: number; up: number } {
 /** The song's key after moving some semitones, if it has one. */
 export const movedKey = (key: SongKey | undefined, semis: number): SongKey | undefined => key && { ...key, root: wrap(key.root + semis, 12) };
 
-/** The song moved some semitones: its key and every note but those of drums. It moves no further than transposeRange allows. */
+/** The song moved some semitones: its key, its chords and every note but those of drums. It moves no further than transposeRange allows. */
 export function transposeSong(s: Song, semis: number): Song {
   const { down, up } = transposeRange(s), by = Math.min(up, Math.max(down, Math.round(semis)));
   if (!by) return s;
   const moves = new Set<Track>(pitched(s)), key = movedKey(s.key, by);
   const move = (c: Clip): Clip => (c.notes.length ? { ...c, notes: c.notes.map(n => ({ ...n, pitch: n.pitch + by })) } : c);
-  return { ...s, ...(key ? { key } : {}), tracks: s.tracks.map(t => (moves.has(t) && t.clips.length ? { ...t, clips: t.clips.map(move) } : t)) };
+  return { ...s, ...(key ? { key } : {}), ...(s.chords ? { chords: s.chords.map(c => transposeChord(c, by)) } : {}), tracks: s.tracks.map(t => (moves.has(t) && t.clips.length ? { ...t, clips: t.clips.map(move) } : t)) };
 }
 
 /** Whether the song has recordings, which cannot be transposed. */

@@ -12,7 +12,7 @@
 .tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
-.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:var(--ruler);flex:none;background:#1b1c1f;border-bottom:1px solid #000}
+.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--chords,0px));flex:none;background:#1b1c1f;border-bottom:1px solid #000}
 .tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:#1b1c1f;border-right:1px solid #000}
 .narrow .tl-corner{display:none}
 .tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -24,16 +24,37 @@
 .tl-loop i[data-part=end]{right:0}
 .tl-bars{position:relative;flex:1;overflow:hidden;cursor:pointer;background:repeating-linear-gradient(90deg,#55575e 0 1px,#0000 1px var(--bar))}
 .tl-bars span{position:absolute;bottom:2px;padding-left:5px;color:var(--mute);font:600 13px/1 var(--cond);pointer-events:none}
-.with-tempos .tl-ruler{height:calc(var(--ruler) + 18px)}
-.with-tempos .tl-head{top:calc(var(--ruler) + 18px)}
-.tl-tempos{position:relative;height:18px;flex:none;background:#17181a;border-bottom:1px solid #000}
+/* The strips that only some songs have add to the height of the ruler */
+.with-tempos{--tempos:18px}
+.with-chords{--chords:24px}
+.tl-tempos{position:relative;height:var(--tempos);flex:none;background:#17181a;border-bottom:1px solid #000}
 .tl-tempo{position:absolute;top:0;bottom:0;padding:0 0 0 4px;border:0;border-left:2px solid #57c7ff;border-radius:0;background:none;color:#b9e6ff;font:600 12px/17px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
 .tl-tempo:hover,.tl-tempo:focus-visible{background:#57c7ff33}
 .tl-tempo[data-first]{cursor:pointer}
+.tl-chords{position:relative;box-sizing:border-box;height:var(--chords);flex:none;overflow:hidden;border-bottom:1px solid #000;cursor:pointer;background:repeating-linear-gradient(90deg,#3a3b41 0 1px,#0000 1px var(--bar)),#17181a}
+.tl-chords:focus-visible{outline:2px solid #3d8bfd;outline-offset:-2px}
+.tl-chords i{position:absolute;top:2px;bottom:2px;border-radius:3px;background:#3c3222;pointer-events:none}
+.tl-chord{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:4px;padding:0 6px 0 5px;border:0;border-left:3px solid #f2b134;border-radius:0;background:none;color:#ffe0a3;font:600 14px/22px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
+.tl-chord:hover,.tl-chord:focus-visible{background:#f2b13433;outline:none}
+/* The box of a chord (chordRow.tsx), and the progressions */
+.tl-chordkey{padding:2px 10px 6px;color:#9a9ca3;font-size:12px}
+.tl-chordpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 10px 8px}
+.modmenu .tl-chordpick button{justify-content:center;min-height:36px;border:1px solid #3a3b40;background:#26272b;font-weight:600}
+.modmenu .tl-chordpick button:is(:hover,:focus-visible){background:#34363c}
+.modmenu .tl-chordpick button.on{border-color:#f2b134;background:#3c3222;color:#ffe0a3}
+.tl-keypick.tl-chordother select{flex:1 1 0;min-width:0}
+.tl-keypick.tl-chordother{flex-wrap:wrap}
+.tl-keypick.tl-chordother select:nth-child(2){flex-grow:2}
+.tl-keypick.tl-chordother select:last-child{flex:1 0 100%}
+.tl-chordend{display:flex;align-items:center;gap:8px;padding:4px 10px 8px}
+.tl-progs{overflow:auto;max-height:min(420px,60vh)}
+.modmenu .tl-progs button{display:block;width:100%}
+.tl-progs :is(b,small){display:block}
+.tl-progs small{max-width:320px;margin-top:2px;color:#b7b7be;font-size:12.5px;white-space:normal}
 .tl-tempofield{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;color:#c9cbd1;font-size:13px}
 .tl-tempofield input{width:76px}
 .tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid #0000;border-top-color:#7dff7a;border-bottom-width:0;pointer-events:none}
-.tl-head{position:absolute;left:0;top:var(--ruler);bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--chords,0px));bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
 
 .trk-list{list-style:none;margin:0;padding:0}
 .trk-row{border-bottom:1px solid #000}
@@ -134,6 +155,8 @@
 @media (pointer:coarse){
   .trk-pane{--ruler:56px}
   .tl-loops{height:24px}
+  .with-chords{--chords:32px}
+  .tl-chord{line-height:30px}
   .tl-edge{width:min(16px,30%)}
   /* A wide clear rim, for a finger to take hold of */
   .ln-pt{width:13px;height:13px;margin:-7.5px 0 0 -7.5px}

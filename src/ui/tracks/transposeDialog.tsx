@@ -24,7 +24,7 @@ export function TransposeDialog({ song, edits, onClose }: { song: Song; edits: S
   const move = () => { edits.change(s => transposeSong(s, by), `Transposed the song ${semitones(by)}`); onClose(); };
   return (
     <SmallDialog id="transpose-title" title="Transpose the song" onCancel={onClose}>
-      <p className="empty">Moves the notes of every track, and the key. Drums stay as they are.</p>
+      <p className="empty">Moves the notes of every track, the chords and the key. Drums stay as they are.</p>
       <label className="tl-transpose">Move
         <select autoFocus value={by} onChange={e => setBy(Number(e.target.value))}>
           {MOVES.map(n => <option key={n} value={n} disabled={n > up || n < down}>{label(n)}</option>)}

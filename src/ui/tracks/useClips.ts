@@ -178,6 +178,9 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
   /** Adds a clip of one bar where a beat is. */
   const addAt = (trackId: string, beat: number) => put([{ trackId, clip: makeClip(snapDown(beat, grid), song.beatsPerBar) }], clipsLabel('Added', 1));
 
+  /** Adds a clip made elsewhere to a track, asking first if it lands on others. */
+  const add = (trackId: string, clip: Clip, label: string) => { land([{ trackId, clip }], label); };
+
   const remove = () => {
     if (!selected.length) return;
     edits.change(s => removeClips(s, selected), clipsLabel('Removed', selected.length));
@@ -230,5 +233,5 @@ export function useClips({ song, edits, draft, view, grid, onShow, onClick, onOp
     return true;
   };
 
-  return { selected, select, clipDown, edgeDown, laneDown, addAt, remove, duplicate, copy, paste, asking, settle, repeats, toggleRepeat, key, isEmpty: songEnd(song) === 0 };
+  return { selected, select, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, copy, paste, asking, settle, repeats, toggleRepeat, key, isEmpty: songEnd(song) === 0 };
 }

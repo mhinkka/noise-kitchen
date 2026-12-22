@@ -1,9 +1,11 @@
 // Writes Standard MIDI Files: tracks of events into bytes, the reverse of core/midiFile.ts. It knows nothing of songs;
 // core/midiExport.ts makes the tracks.
-import type { MidiEvent, MidiFile } from './midiFile';
+import type { MidiEvent, MidiFile, MidiText } from './midiFile';
 
 /** The meta events written here. */
 const NAME = 0x03, END = 0x2f, TEMPO = 0x51, METER = 0x58, KEY = 0x59;
+/** The meta events of the kinds of text. */
+const TEXTS: Record<MidiText['kind'], number> = { text: 0x01, copyright: 0x02, instrument: 0x04, marker: 0x06 };
 /** What the other two bytes of a meter say: a metronome click every quarter note, and 32nd notes to a quarter. */
 const CLICK = 24, THIRTY_SECONDS = 8;
 /** The pitch wheel's middle, and the furthest it goes. */
@@ -42,18 +44,22 @@ function bytesOf(e: MidiEvent): number[] {
 
 const chunk = (tag: string, data: readonly number[]) => [[...tag].map(c => c.charCodeAt(0)), big(data.length, 4), data];
 
-/** A file as bytes: format 1, with every track in a chunk of its own. The events of a track must be in order, on channels 0–15. */
+/** A file as bytes: format 1, with every track in a chunk of its own. The events and the texts of a track must be in order, on channels 0–15. */
 export function writeMidiFile(file: MidiFile): Uint8Array {
   const out: number[] = [];
   const put = (parts: readonly (readonly number[])[]) => { for (const p of parts) append(out, p); };
   put(chunk('MThd', [...big(1, 2), ...big(file.tracks.length, 2), ...big(file.ticksPerBeat, 2)]));
-  for (const [i, { name, events, end }] of file.tracks.entries()) {
+  for (const [i, { name, texts = [], events, end }] of file.tracks.entries()) {
     const data: number[] = [];
     let last = 0;
     const add = (tick: number, bytes: readonly number[]) => { append(data, varying(tick - last)); append(data, bytes); last = tick; };
     if (name) add(0, meta(NAME, new TextEncoder().encode(name)));
     if (!i && file.key) add(0, meta(KEY, [file.key.sharps & 255, file.key.minor ? 1 : 0]));
-    for (const e of events) add(e.tick, bytesOf(e));
+    let said = 0;
+    /** Writes the texts up to a tick. */
+    const say = (tick: number) => { for (; said < texts.length && texts[said].tick <= tick; said++) add(texts[said].tick, meta(TEXTS[texts[said].kind], new TextEncoder().encode(texts[said].text))); };
+    for (const e of events) { say(e.tick); add(e.tick, bytesOf(e)); }
+    say(Infinity);
     add(Math.max(last, end), meta(END, []));
     put(chunk('MTrk', data));
   }

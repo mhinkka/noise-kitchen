@@ -10,8 +10,11 @@ import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
 import { effectTracks, isEffectTrack } from '../../core/sends';
 import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_CLIP_GAIN, wholeTake, withGain } from '../../core/audioClips';
 import { loopSong, masterVol, moveTrack, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
+import { canPlayChords, clipOfChords } from '../../core/chordTrack';
+import { playsSeveral } from '../../core/songPlayback';
 import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { quoted } from '../../core/undoLabels';
 import { ModuleMenu } from '../moduleMenu';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
@@ -25,6 +28,7 @@ import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
 import { Lane, type LaneHandlers } from './lane';
 import { KeyButton } from './keyMenu';
+import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
@@ -65,8 +69,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer } = useSettings();
-  const grid = gridOf(snap, song.beatsPerBar);
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, chordRow } = useSettings();
+  const grid = gridOf(snap, song.beatsPerBar), withChords = chordRow === 'on' || (chordRow === 'auto' && !!song.chords);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
   const speed = useMemo(() => ({ bpm: shown.bpm, tempos: shown.tempos }), [shown.bpm, shown.tempos]);
@@ -151,6 +155,14 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     void placeAudioFile(engine.ctx, f, { trackId: track.id, beat: snapDown(Math.max(0, view.beatAt(at.x)), grid) }, edits, flash);
   });
   const span = spanOf(placedClips(song, clips.selected));
+  /** Writes the song's chords on a track, as a clip of notes. undefined for a track that cannot play them, as one of drums. */
+  const chordWriter = (trackId?: string) => {
+    const track = song.tracks.find(t => t.id === trackId);
+    return track && canPlayChords(track) ? {
+      label: `Write the chords as notes on ${quoted(trackName(track))}${playsSeveral(track.instrument) ? '' : ', which plays one at a time'}`,
+      run: () => { const clip = clipOfChords(song); if (clip) clips.add(track.id, clip, `Wrote the chords on ${quoted(trackName(track))}`); },
+    } : undefined;
+  };
   /** Copies the selected clips, and takes them away for a cut. */
   const copyClips = (cut: boolean) => {
     const n = clips.copy();
@@ -178,6 +190,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
+    else if (act === 'chords') chordWriter(menu!.trackId)?.run();
     else if (act === 'play') transport.seek(menu!.beat!);
     else if (act === 'dup') clips.duplicate();
     else if (act === 'copy' || act === 'cut') copyClips(act === 'cut');
@@ -210,6 +223,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
         </label>
         <SwingSelect song={song} edits={edits} />
         <KeyButton song={song} edits={edits} />
+        {!mixer && <button className={'tl-metro' + (withChords ? ' on' : '')} aria-pressed={withChords} onClick={() => setSettings({ chordRow: withChords ? 'off' : 'on' })}
+          title={withChords ? 'Chords: the row over the tracks holds the chords of the song. Click a bar there to put one; click here to hide the row.' : `Chords: show a row for the chords of the song over the tracks${song.chords ? '. This song has some' : ''}`}><i className="swled" />Chords</button>}
         <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
           <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
             {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -230,10 +245,11 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
-        <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '')} ref={body} style={{
+        <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '') + (withChords ? ' with-chords' : '')} ref={body} style={{
           width: head + beats * zoom, '--head': `${narrow ? width : HEAD}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
         } as React.CSSProperties}>
           <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
+            chords={withChords && <ChordRow song={song} engine={engine} shownId={shownId} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} write={chordWriter(shownId)} />}
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">
             {shown.tracks.map((t, i) => {
@@ -282,6 +298,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
           ]} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
+            ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
             { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind() }] : []),
             { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…', sep: true }]} />)}
       {clips.asking && <OverlapDialog under={clips.asking.under} onChoose={clips.settle} />}

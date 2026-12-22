@@ -3,49 +3,21 @@ import { useEffect, useRef } from 'react';
 import { MAX_BPM, MIN_BPM, type Song } from '../../core/song';
 import { barBeat, tempoAt } from '../../core/songTime';
 import { moveTempo, putTempo, removeTempo } from '../../core/tempo';
-import { snapTo } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
-import { pressDrag } from './pressDrag';
-import type { Draft, SongEdits } from './songEdits';
-import type { TimelineView } from './useClips';
+import { RulerMarks, type StripView } from './rulerMarks';
+import type { SongEdits } from './songEdits';
 
-/** The narrowest a mark may be and still show its number, in pixels. */
-const ROOM = 26;
 const round = (bpm: number) => Math.round(bpm * 10) / 10;
 
 /** The marks, from the tempo the song starts at on. onOpen: asks for the number of the one at a beat, at a place on the screen. */
-export function TempoMarks({ song, zoom, grid, view, draft, onOpen }: {
-  song: Song; zoom: number; grid: number; view: TimelineView; draft: Draft; onOpen(x: number, y: number, beat: number): void;
-}) {
-  const marks = [{ beat: 0, bpm: song.bpm }, ...(song.tempos ?? [])];
-  const down = (e: React.PointerEvent, beat: number) => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    const { left, bottom } = e.currentTarget.getBoundingClientRect(), from = view.beatAt(e.clientX);
-    pressDrag(e, {
-      scroller: view.scroller, inset: view.inset,
-      click: () => onOpen(left, bottom, beat),
-      move: p => {
-        const to = snapTo(beat + view.beatAt(p.clientX) - from, p.altKey ? 0 : grid);
-        draft.preview(s => moveTempo(s, beat, to));
-      },
-      drop: () => draft.commit('Moved a tempo change'),
-      cancel: () => draft.preview(null),
-    });
-  };
+export function TempoMarks({ song, onOpen, ...strip }: StripView & { song: Song; onOpen(x: number, y: number, beat: number): void }) {
   return (
     <div className="tl-tempos">
-      {marks.map(({ beat, bpm }, i) => {
-        const width = ((marks[i + 1]?.beat ?? Infinity) - beat) * zoom, wide = width >= ROOM;
-        return (
-          <button key={i} className="tl-tempo" data-first={beat === 0 || undefined} style={{ left: beat * zoom, ...(Number.isFinite(width) ? { maxWidth: Math.max(4, width) } : {}) }}
-            aria-label={`Tempo ${round(bpm)} from ${barBeat(beat, song.beatsPerBar)}`}
-            title={`${round(bpm)} beats per minute from here on. Click to change it${beat ? '; drag to move it' : ''}.`}
-            onPointerDown={e => down(e, beat)} onContextMenu={e => { e.preventDefault(); onOpen(e.clientX, e.clientY, beat); }}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const b = e.currentTarget.getBoundingClientRect(); onOpen(b.left, b.bottom, beat); } }}>
-            {wide && Math.round(bpm)}
-          </button>
-        );
-      })}
+      <RulerMarks {...strip} className="tl-tempo" move={moveTempo} moved="Moved a tempo change" onOpen={onOpen}
+        marks={[{ beat: 0, bpm: song.bpm }, ...(song.tempos ?? [])].map(({ beat, bpm }) => ({
+          beat, text: String(Math.round(bpm)), fixed: beat === 0, name: `Tempo ${round(bpm)} from ${barBeat(beat, song.beatsPerBar)}`,
+          tip: `${round(bpm)} beats per minute from here on. Click to change it${beat ? '; drag to move it' : ''}.`,
+        }))} />
     </div>
   );
 }

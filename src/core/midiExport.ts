@@ -7,6 +7,7 @@
 import { enginePatch } from './bypass';
 import { gmFamily, gmName, type GmProgram } from './generalMidi';
 import { laneAt, laneEvents, LANES, type LaneKind } from './lanes';
+import { chordTexts } from './midiChords';
 import type { MidiEvent, MidiFile, MidiTrack } from './midiFile';
 import { meterOf } from './meter';
 import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
@@ -189,7 +190,7 @@ export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: Mid
   const written = new Map([...channels].flatMap(([channel, g]) => [...channelTracks(channel, g, down, s.swing)]));
   const tempos = [{ beat: 0, bpm: s.bpm }, ...(s.tempos ?? [])];
   const head: MidiTrack = {
-    name: songName(s), end: tickOf(lastBarEnd(s) ?? 0),
+    name: songName(s), end: tickOf(lastBarEnd(s) ?? 0), ...(s.chords ? { texts: chordTexts(s, beat => tickOf(swung(beat, s.swing))) } : {}),
     events: [{ tick: 0, kind: 'meter', ...meterOf(s.beatsPerBar) }, ...tempos.map((t): MidiEvent => ({ tick: tickOf(t.beat), kind: 'tempo', bpm: t.bpm }))],
   };
   return {

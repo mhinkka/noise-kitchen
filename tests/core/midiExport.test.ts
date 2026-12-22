@@ -58,6 +58,23 @@ describe('the tracks to save', () => {
 });
 
 describe('a song saved and opened again', () => {
+  it('keeps its chords, which do not end up in its description', () => {
+    const chords = [{ beat: 0, root: 10, kind: 'maj' as const }, { beat: 4, root: 2, kind: 'm7b5' as const }, { beat: 6, root: 0, kind: 'none' as const }, { beat: 8, root: 5, kind: '7' as const, bass: 9 }];
+    const s = { ...songOf({}), key: { root: 5, scale: 'major' as const }, chords };
+    const file = reread(midiOfSong(s, all(s)).file);
+    expect(file.tracks[0].texts?.map(t => t.text)).toEqual(['Bb', 'Dm7b5', 'N.C.', 'F7/A']);
+    expect(again(s).chords).toEqual(chords);
+    expect(again(s).about ?? '').not.toContain('N.C.');
+    expect(songOfParts(again(s), 'x', []).chords).toEqual(chords);
+  });
+  it('takes no words for chords', () => {
+    const f = midiOfSong(songOf({}), all(songOf({}))).file;
+    const chordsOf = (...texts: [number, string][]) => {
+      const m = midiSong(reread({ ...f, tracks: [{ ...f.tracks[0], texts: texts.map(([tick, text]) => ({ tick, kind: 'text' as const, text })) }, ...f.tracks.slice(1)] }));
+      return 'error' in m ? m.error : m.chords?.length ?? 0;
+    };
+    expect([chordsOf([0, 'A']), chordsOf([0, 'A'], [960, 'day'], [1920, 'C']), chordsOf([0, 'Made by hand'], [0, 'A'], [960, 'Dm'])]).toEqual([0, 0, 2]);
+  });
   it('keeps its key, but C major only where the notes fit it', () => {
     const inC = [60, 62, 64, 65, 67, 69, 71, 72].map((pitch, i) => ({ pitch, start: i, length: 1, vel: 0.8 }));
     const key = { root: 3, scale: 'minor' as const }, plain = { root: 0, scale: 'major' as const };

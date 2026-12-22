@@ -1,0 +1,60 @@
+// Marks on a strip of the ruler, each at a beat of the song: tempo changes and chords. A mark can be dragged along the song, and a
+// click, a right-click, a finger held on it or Enter opens it.
+import type { Song } from '../../core/song';
+import { snapTo } from '../../core/timeline';
+import { pressDrag } from './pressDrag';
+import type { Draft } from './songEdits';
+import type { TimelineView } from './useClips';
+
+/** One mark. text: what it shows, if there is room; fixed: it cannot be dragged. */
+export interface RulerMark { beat: number; text: string; name: string; tip: string; fixed?: boolean }
+
+/** What all strips need to place their marks and drag them. */
+export interface StripView { zoom: number; grid: number; view: TimelineView; draft: Draft }
+
+/** The narrowest a mark may be and still show its text, in pixels. */
+const ROOM = 26;
+
+/** The marks. move: the song with the mark at a beat moved to another; moved: the label of that step; onOpen: opens one, at a place on the screen. onRemove: Delete was pressed on one. */
+export function RulerMarks({ marks, className, zoom, grid, view, draft, move, moved, onOpen, onRemove }: StripView & {
+  marks: readonly RulerMark[]; className: string;
+  move(s: Song, from: number, to: number): Song; moved: string;
+  onOpen(x: number, y: number, beat: number): void; onRemove?(beat: number): void;
+}) {
+  const down = (e: React.PointerEvent, beat: number) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.stopPropagation();
+    const { left, bottom } = e.currentTarget.getBoundingClientRect(), from = view.beatAt(e.clientX);
+    pressDrag(e, {
+      scroller: view.scroller, inset: view.inset,
+      click: () => onOpen(left, bottom, beat),
+      hold: (x, y) => onOpen(x, y, beat),
+      move: p => {
+        const to = snapTo(beat + view.beatAt(p.clientX) - from, p.altKey ? 0 : grid);
+        draft.preview(s => move(s, beat, to));
+      },
+      drop: () => draft.commit(moved),
+      cancel: () => draft.preview(null),
+    });
+  };
+  const key = (e: React.KeyboardEvent, beat: number) => {
+    if (e.key === 'Enter') { const b = e.currentTarget.getBoundingClientRect(); onOpen(b.left, b.bottom, beat); }
+    else if (onRemove && (e.key === 'Delete' || e.key === 'Backspace')) onRemove(beat);
+    else return;
+    // Not also for the strip or the timeline
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  return <>
+    {marks.map(({ beat, text, name, tip, fixed }, i) => {
+      const width = ((marks[i + 1]?.beat ?? Infinity) - beat) * zoom;
+      return (
+        <button key={i} className={className} data-first={fixed || undefined} style={{ left: beat * zoom, ...(Number.isFinite(width) ? { maxWidth: Math.max(4, width) } : {}) }}
+          aria-label={name} title={tip} onPointerDown={e => down(e, beat)} onKeyDown={e => key(e, beat)}
+          onContextMenu={e => { e.preventDefault(); e.stopPropagation(); onOpen(e.clientX, e.clientY, beat); }}>
+          {width >= ROOM && text}
+        </button>
+      );
+    })}
+  </>;
+}

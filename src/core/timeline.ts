@@ -42,7 +42,7 @@ const ROOM_AFTER = 8, MIN_BARS = 32;
 
 /** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. */
 export function timelineBeats(s: Song, fill = 0): number {
-  const bars = Math.ceil(Math.max(songEnd(s), s.loop?.end ?? 0) / s.beatsPerBar) + ROOM_AFTER;
+  const bars = Math.ceil(Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0) / s.beatsPerBar) + ROOM_AFTER;
   return Math.max(Math.max(bars, MIN_BARS) * s.beatsPerBar, Math.ceil(fill));
 }
 

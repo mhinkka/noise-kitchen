@@ -22,10 +22,10 @@ export function AtPlayhead({ transport, zoom, left = 0, className }: { transport
   return <i ref={el} className={className} aria-hidden="true" />;
 }
 
-/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo: a click on the mark of a tempo. */
-export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, onMenu, onTempo }: {
+/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo: a click on the mark of a tempo; chords: the row of chords, if it shows. */
+export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, chords, onMenu, onTempo }: {
   beats: number; zoom: number; song: Song; grid: number;
-  transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits;
+  transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits; chords?: React.ReactNode;
   onMenu(e: React.MouseEvent, beat: number): void; onTempo(x: number, y: number, beat: number): void;
 }) {
   const { beatsPerBar, loop } = song;
@@ -93,6 +93,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
           )}
         </div>
         {song.tempos && <TempoMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onTempo} />}
+        {chords}
         <div className="tl-bars" ref={place} onContextMenu={e => { e.preventDefault(); onMenu(e, snapTo(beatAt(e.clientX), grid)); }} onPointerDown={seek} onKeyDown={keys} tabIndex={0} role="slider" aria-label="Playhead"
           aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there. Right-click to change the tempo.">
           {numbers.map(n => <span key={n} style={{ left: n * bar }}>{n + 1}</span>)}

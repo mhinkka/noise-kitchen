@@ -886,3 +886,21 @@ a chord of the key; a note outside it keeps its distance from the note below. Oc
 - Many programs write C major into every MIDI file, so that is only believed when it is among the likeliest keys of the notes.
 - A MIDI file knows only major and minor. The other scales are written with the right sharps or flats, and come back as one of those two.
 - The likeliest keys are found by comparing how long each note sounds with the profiles of Krumhansl and Kessler, for major and minor only.
+
+## 58. Chords stand in a row of their own, and play only when written as notes
+
+*Context.* The second phase of [harmony-plan.md](harmony-plan.md): the song's chords, which clips will follow in the third.
+
+*Decision.* `Song.chords` is a list of changes, as tempos are: a chord holds from its beat until the next. Each is its own root and kind, not a step of the key, so changing the key
+never changes a chord. They make no sound themselves; *Write the chords as notes* makes an ordinary clip of them. `chordPitches` plays the root (or the bass chosen) low, and
+the rest within one fixed octave, so that neighbouring chords share or nearly share their notes without any search for the best voicing.
+
+*Consequences.*
+- A press on the row works by bars: on a chord's first bar it opens that chord, further along it means a new one at the start of that bar. Dragging follows Snap, so chords can
+  still change within a bar.
+- The row shows by itself for songs with chords (`chordRow: 'auto'`) until the user switches it on or off.
+- Without a key the box offers the chords of the likeliest one, and says so.
+- Tempo changes and chords share their marks (`RulerMarks`). The strips add to the height of the ruler through `--tempos` and `--chords`, which the playhead's line uses too.
+- MIDI has no event for a chord. They are saved as texts with their names, as other programs do, and read back only when a track has several texts and all but those at its start are
+  chords, as words and section names can look like them.
+- The notes written are a copy: changing a chord later does not change them until clips can follow (phase 3).

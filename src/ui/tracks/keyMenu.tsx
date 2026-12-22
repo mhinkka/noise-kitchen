@@ -5,10 +5,10 @@ import { keyName, noteInKey, SCALE_IDS, SCALES, type ScaleId, type SongKey } fro
 import type { Song } from '../../core/song';
 import { likelySongKeys, setSongKey } from '../../core/songKey';
 import { ModuleMenu } from '../moduleMenu';
+import { NoteSelect } from '../noteSelect';
 import type { SongEdits } from './songEdits';
 import { TransposeDialog } from './transposeDialog';
 
-const ROOTS = Array.from({ length: 12 }, (_, i) => i);
 /** What the menu starts from while the song has no key. */
 const FIRST: SongKey = { root: 0, scale: 'major' };
 
@@ -46,10 +46,7 @@ function KeyMenu({ x, y, song, edits, onClose, onTranspose }: { x: number; y: nu
         { act: 'transpose', label: 'Transpose the song…', sep: true },
       ]}>
       <div className="tl-keypick">
-        <select aria-label="Root" value={key ? key.root : ''} onChange={e => set({ ...now, root: Number(e.target.value) })}>
-          {!key && <option value="" disabled>Note</option>}
-          {ROOTS.map(root => <option key={root} value={root}>{noteInKey(root, { ...now, root })}</option>)}
-        </select>
+        <NoteSelect label="Root" value={key?.root} name={root => noteInKey(root, { ...now, root })} onChange={root => set({ ...now, root: root! })} />
         <select aria-label="Scale" value={key ? key.scale : ''} onChange={e => set({ ...now, scale: e.target.value as ScaleId })}>
           {!key && <option value="" disabled>Scale</option>}
           {SCALE_IDS.map(id => <option key={id} value={id}>{SCALES[id].label}</option>)}

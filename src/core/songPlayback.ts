@@ -58,6 +58,14 @@ export function playsDrums(instrument: Patch): boolean {
   return ids.size > 0 && p.modules.every(m => !ids.has(m.id) || m.type === 'kit');
 }
 
+/** The jacks that carry several notes on one cable. */
+const POLY_JACKS: readonly string[] = ['pv', 'pg', 'pvel'];
+/** Whether an instrument can sound several of its track's notes at once (see NoteModule). */
+export function playsSeveral(instrument: Patch): boolean {
+  const p = enginePatch(instrument), ids = new Set(noteTargets(p));
+  return p.modules.some(m => ids.has(m.id) && (m.params.poly >= 0.5 || p.cables.some(c => c.from.m === m.id && POLY_JACKS.includes(c.from.p))));
+}
+
 /**
  * Where an instrument's track notes go, for showing: the names of the modules that play them, each once.
  * unpatched: none plays them, but there is a TRACK IN that only needs its note jacks patched.
