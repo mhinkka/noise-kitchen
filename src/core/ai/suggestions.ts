@@ -1,6 +1,7 @@
-// What the assistant's panel suggests asking while the conversation is empty, chosen from what the user sees: a module selected, a song of
-// one track, sound that waits for a click. They fill the field for the user to send or change, and never ask by themselves, as every
-// question costs. See phase 6 of docs/ai-plan.md.
+// What the assistant's panel suggests asking, free of cost: in an empty conversation, chosen from what the user sees (a module selected, a
+// song of one track, sound that waits for a click), to fill the field with; and after an answer that offered no next steps of its own. They
+// never ask by themselves, as every question costs. See phase 6 of docs/ai-plan.md and decision 72.
+import { MAX_NEXT } from './nextSteps';
 import type { UiState } from './uiState';
 
 /** At most this many suggestions are shown. */
@@ -21,4 +22,15 @@ export function suggestionsFor(ui: UiState): string[] {
     'How do I record from my MIDI keyboard?',
   ];
   return [...new Set(out.filter((x): x is string => !!x))].slice(0, MAX_SUGGESTIONS);
+}
+
+/** What to go on with after an answer that offered nothing itself (it should: core/ai/nextSteps.ts). changed: whether it changed the song. */
+export function suggestionsAfter(ui: UiState, changed: boolean): string[] {
+  const out = [
+    changed && 'Explain what you changed and why',
+    changed && ui.song.tracks >= 3 && 'Measure the mix and balance it',
+    'Suggest what this song needs next',
+    !changed && 'Explain that more simply',
+  ];
+  return out.filter((x): x is string => !!x).slice(0, MAX_NEXT);
 }

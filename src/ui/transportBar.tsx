@@ -5,7 +5,7 @@ import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
 import { setTempoAt } from '../core/tempo';
 import { LoopIcon } from './loopIcon';
 import { playOrStop } from './playSong';
-import { setSettings, useSettings } from './settings';
+import { RecordButton } from './recordButton';
 import { SongPlace } from './songPlace';
 import type { Recording } from './useRecording';
 import { loopToggled } from '../core/undoLabels';
@@ -27,7 +27,6 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
   const { transport } = engine;
   // With tempo changes in the song, the tempo where the playhead is
   const now = useSyncExternalStore(transport.subscribe, () => transport.bpm), bpm = song.tempos ? now : song.bpm;
-  const { recordKnobs } = useSettings();
   const looping = !!song.loop && !song.loop.off;
   const playing = usePlaying(engine);
 
@@ -52,16 +51,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
         title={playing ? 'Stop the song (Space). Sequencers that follow it stop too.' : 'Play the song (Space). It stops by itself after its last bar, and Play then starts it over. Sequencers with Run on play in time with it.'}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d={playing ? 'M2 2h6v6H2z' : 'M2.5 1.2 8.8 5 2.5 8.8z'} /></svg>
       </button>
-      <button className={'rec' + (recording.recording ? ' on' : '')} aria-pressed={recording.recording} aria-label={recording.recording ? 'Stop recording' : 'Record'} onClick={recording.toggle}
-        title={recording.recording ? 'Stop recording. The song plays on.' : 'Record what you play on the computer keyboard, the on-screen keys or MIDI as notes on the track shown'}>
-        <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="currentColor" /></svg>
-      </button>
-      <button className={'recknobs' + (recordKnobs ? ' on' : '')} aria-pressed={recordKnobs} aria-label="Record knobs" onClick={() => setSettings({ recordKnobs: !recordKnobs })}
-        title={recordKnobs ? 'Recording also writes the knobs and switches you turn, as lines along the song. Click to record notes only.'
-          : 'Record knobs: click, and a recording also writes the knobs and switches you turn, as lines along the song'}>
-        <i className="swled" aria-hidden="true" />
-        <span>Knobs</span>
-      </button>
+      <RecordButton recording={recording} />
       <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop, loopToggled(song))}
         title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
         <LoopIcon />

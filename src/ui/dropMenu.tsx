@@ -37,6 +37,8 @@ export interface MenuItem {
   markdown?: boolean;
   /** Marks the current choice. */
   cur?: boolean;
+  /** For an entry that is a switch: whether it is on. Draws a light before the label. */
+  on?: boolean;
   /** Draws a separator below the entry. */
   sep?: boolean;
   /** Draws a bar of this colour before the label: a module's family colour. */
@@ -156,7 +158,7 @@ function overPageStyle(r: DOMRect, n: number): React.CSSProperties {
 }
 
 /** Moves keyboard focus to the next (step 1) or previous (−1) entry inside root, wrapping around. which: what counts as one. */
-export function focusEntry(root: HTMLElement, step: number, which = 'input.pm-search, [role=menuitem]') {
+export function focusEntry(root: HTMLElement, step: number, which = 'input.pm-search, [role^=menuitem]') {
   const all = [...root.querySelectorAll<HTMLElement>(which)];
   const i = all.indexOf(document.activeElement as HTMLElement);
   all[(i + step + all.length) % all.length]?.focus();
@@ -172,8 +174,10 @@ const ROOT = '';
  * Choosing an item closes the menu; outside clicks and Escape close it too. Up and down arrows move
  * between entries. A menu or sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, title, buttonTip, label, entries, search, overPage }: {
+export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, label, entries, search, overPage }: {
   button: React.ReactNode; buttonClass?: string; title?: string;
+  /** The button's accessible name, for one that shows only its arrow. */
+  buttonLabel?: string;
   /** The page tooltip of the button, in place of title, such as the instrument's own. Hidden while the menu is open. */
   buttonTip?: TipSource;
   label: string; entries(): MenuEntry[];
@@ -245,8 +249,8 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
   // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
   const narrow = open && window.matchMedia(NARROW).matches;
   const item = (it: MenuItem) => (
-    <button role="menuitem" {...tipOf(it)} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
-      {it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}{it.badge && <span className="pm-badge">{it.badge}</span>}
+    <button {...(it.on === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': it.on })} {...tipOf(it)} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
+      {it.on !== undefined && <i className={'swled pm-led' + (it.on ? ' on' : '')} />}{it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}{it.badge && <span className="pm-badge">{it.badge}</span>}
     </button>
   );
 
@@ -339,7 +343,7 @@ export function DropMenu({ button, buttonClass, title, buttonTip, label, entries
 
   return (
     <div className="pmenu" ref={root}>
-      <button className={buttonClass} aria-haspopup="menu" aria-expanded={open} {...(buttonTip ? (open ? {} : tipAttrs(buttonTip)) : { title })}
+      <button className={buttonClass} aria-label={buttonLabel} aria-haspopup="menu" aria-expanded={open} {...(buttonTip ? (open ? {} : tipAttrs(buttonTip)) : { title })}
         onClick={e => (open ? close() : (setFrom(e.currentTarget.getBoundingClientRect()), setList(entries()), setPath([])))}>
         {button}<span className="pm-caret">▾</span>
       </button>

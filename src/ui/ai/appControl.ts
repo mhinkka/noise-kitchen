@@ -58,7 +58,7 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   splitAt: { kind: 'range', min: SPLIT.min, max: SPLIT.max, about: 'the share of the height the tracks take in the split view' },
   followPlayhead: { kind: 'bool', about: 'scroll the timeline along with the playhead' },
   metronome: { kind: 'bool', about: 'the click while recording' },
-  recordKnobs: { kind: 'bool', about: 'a recording also writes knobs turned as lines (the Knobs button)' },
+  recordKnobs: { kind: 'bool', about: 'a recording also writes knobs turned as lines (Knobs in the menu beside Record)' },
   recordSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what recorded notes snap to' },
   timelineSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what clips snap to in the timeline' },
   timelineZoom: { kind: 'choice', values: [...ZOOMS], about: 'the timeline’s zoom in pixels per beat' },

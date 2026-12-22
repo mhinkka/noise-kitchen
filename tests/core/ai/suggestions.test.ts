@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SUGGESTIONS, suggestionsFor } from '../../../src/core/ai/suggestions';
+import { MAX_SUGGESTIONS, suggestionsAfter, suggestionsFor } from '../../../src/core/ai/suggestions';
 import type { UiState } from '../../../src/core/ai/uiState';
 
 const UI: UiState = {
@@ -21,6 +21,11 @@ describe('what the panel suggests asking', () => {
   it('offers drums to a song of one track, and a melody to an empty one', () => {
     expect(suggestionsFor({ ...UI, song: { ...UI.song, tracks: 1, bars: 0 } }).slice(0, 2))
       .toEqual(['Add a drum track that fits this song', 'Write a short melody for “Acid bass”']);
+  });
+
+  it('goes on from an answer by whether it changed the song', () => {
+    expect(suggestionsAfter(UI, true)).toEqual(['Explain what you changed and why', 'Measure the mix and balance it', 'Suggest what this song needs next']);
+    expect(suggestionsAfter(UI, false)).toEqual(['Suggest what this song needs next', 'Explain that more simply']);
   });
 
   it('always gives a few, never more than it shows, and never the same twice', () => {

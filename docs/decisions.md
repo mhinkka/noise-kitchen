@@ -536,7 +536,7 @@ rebuilds them, so neither an id nor the object itself would last.
 
 ## 38. Knobs are recorded as the hand moves them, and written when it lets go
 
-**Decision.** The *Knobs* button beside Record (remembered in Settings) records the knobs of the armed track while a recording runs. Every change by the hand goes through one path,
+**Decision.** *Knobs* in the menu beside Record (`ui/recordButton.tsx`, remembered in Settings; first a button of its own) records the knobs of the armed track while a recording runs. Every change by the hand goes through one path,
 `useKnobTurns` (`ui/useKnobTurns.ts`), whether it comes from a panel, MIDI learn or a known controller; it asks `engine.knobs` (`audio/knobRecorder.ts`) first. A recorded knob is heard at
 once (`Automation.hold`) but the song keeps its own value. A movement ends when the hand lets go, or for MIDI, which has no release, half a second after its last message. Its points are
 then thinned (`thinLine` in `core/recordedLine.ts`) and written into the line, over what the line had between the movement's ends, as a step of the recording's undo step.
@@ -1108,3 +1108,36 @@ The colour is worked out from the name without its number, so there is nothing t
 - Numbers are not hearing: harshness, clashes and taste do not show. The assistant is told to speak of measured, not heard.
 - A bar or two can mislead for a song that changes much; bars can be named to measure others.
 - The load is an estimate, and higher while the song plays or the computer does something else.
+
+## 72. The assistant's work folds under a line, and its answer ends in next steps
+
+*Context.* A long answer was a column of chips, change lists and remarks with the answer itself at the bottom. And after it, the user had to think of what to ask next.
+
+*Decision.*
+- **The line over the work is made by the app** (`core/ai/workGroups.ts`) from the parts kept, never by Claude. It costs nothing, and conversations kept from before get it too. A change now keeps the name its track had (`Change.on`), as ids repeat between songs.
+- **All after the last deed is the answer**, and is never folded. Nor are problems, an approval that waits, and remarks over 300 characters, which are likely to be answers in themselves: they split the work into groups.
+- **Remarks between tools are asked for** with `thinking.display: "updates"`, as Opus 5.5 and Sonnet 5.5 give the longer ones as thinking, empty otherwise. It adds no cost.
+- **Next steps come in the answer**, as a `<next>` block the app takes out (`core/ai/nextSteps.ts`). A tool would need one more request for its result. Where there is none, the free rules of `suggestions.ts` fill in.
+- **A click asks at once**, unless something is typed: then the step is added to it, never put in its place.
+- **The setting that turns them off is told in the app's state**, not in the system prompt. That must stay the same through a conversation, for the cache and because thinking is tied to it.
+
+*Consequences.*
+- The answer goes back to the API with its `<next>` block: messages sent are never edited.
+- The list of changes takes a click to see. The line names the tracks, or says the change itself if it is the only one.
+- If a request is declined and falls back to an older model, that model may not know `"updates"`. The API's documentation says a thinking setting a fallback lacks falls to its default without an error, but does not name this one, and it was not tried.
+
+## 73. Guidance reaches the assistant at its next tool result
+
+*Context.* A user who saw the assistant go the wrong way could only stop it and ask again, losing the work done and paying for it twice.
+
+*Decision.*
+- **What is sent while an answer runs waits in a queue** (`ui/ai/guidance.ts`) that the loop empties as soon as Claude can read it. The panel shows it as waiting, and it can be taken back until then.
+- **With a key it is a text after the tool results** of the next request, in the user's own words and nothing more: the API wants results first, and only a user's words after them.
+- **On the plan it stands at the end of one tool's result**, as nothing else can be sent while the runtime works. Its tag holds a word made up for the one question, told in the instructions, so that a text in a song cannot pass for the user.
+- **What no tool result took is asked next**, along with the next pass of an improvement or as a question of its own, before the undo step is closed. The song stays locked meanwhile.
+- **Stop and failures give it back** to the field (`ui/ai/draft.ts`), after what is typed there.
+- **It loosens nothing:** the rule of an improvement and approvals hold as before.
+
+*Consequences.*
+- It is not instant: a long thought or a measuring under way ends first. *Stop* is for what cannot wait.
+- On the plan, the conversation kept for the API holds guidance as a user message before the answer, as its place among the tools is not kept there.

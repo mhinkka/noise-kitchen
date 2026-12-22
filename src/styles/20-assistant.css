@@ -30,7 +30,15 @@
 .ai-ask button{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid #3a3b40;background:#2a2b30;cursor:pointer}
 .ai-ask button.primary{border-color:#d97757;background:#3a2219;color:#ffd2bf}
 .ai-ask button:disabled{opacity:.45;cursor:default}
+.ai-ask-buttons{display:flex;flex-direction:column;gap:6px}
 .ai-ask .ai-stop{border-color:#ff6b5e;color:#ff9a90}
+
+/* Sent while the assistant works, and not read yet */
+.ai-q.waiting{border:1px dashed #55565e;background:#232428}
+.ai-q.waiting>span{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:4px}
+.ai-q.waiting em{font-style:normal}
+.ai-q.waiting button{min-height:28px;padding:2px 8px;border-radius:6px;border:1px solid #3a3b40;background:#2a2b30;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+@media (pointer:coarse){.ai-q.waiting button{min-height:40px}}
 
 /* A narrow window has no room for a column: the panel lies over the right of the views */
 @media(max-width:1000px){
@@ -73,3 +81,13 @@ body.ai-veiled .ai-panel{position:relative;z-index:71}
 .ai-context-bar{display:inline-block;width:42px;height:6px;border-radius:3px;background:#3a3f47;overflow:hidden}
 .ai-context-bar span{display:block;height:100%;background:#7fb6e0}
 .ai-context.full .ai-context-bar span{background:#e0a34a}
+/* What the assistant did on the way to an answer, folded under one line */
+.ai-work{align-self:stretch;min-width:0}
+.ai-work-line{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:2px 4px;border:0;border-radius:6px;background:none;color:var(--mute);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.ai-work-line:hover{background:#26272b;color:#d6d6db}
+.ai-work-line i{flex:none;font-style:normal;transition:transform .12s}
+.ai-work.open .ai-work-line i{transform:rotate(90deg)}
+.ai-work-line span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-work-line em{font-style:normal;color:#ffb89a}
+.ai-work-parts{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:4px 0 4px 9px;padding-left:12px;border-left:2px solid #34353a}
+@media (pointer:coarse){.ai-work-line{min-height:40px}.ai-suggest button{min-height:40px}}

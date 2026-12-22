@@ -10,7 +10,10 @@ import type { Conversation, ShownEntry, ShownPart } from '../../core/ai/conversa
 import { COMPACT_AT, contextOf } from '../../core/ai/context';
 import type { Change } from '../../core/ai/operations';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
+import { splitNext } from '../../core/ai/nextSteps';
+import { doingText } from '../../core/ai/workGroups';
 import type { ConversationStore } from './conversationStore';
+import { GuidanceQueue } from './guidance';
 
 /** Asks Claude once, streaming: calls onText with each piece of text as it comes, resolves to the whole message, and rejects with an AskFailure. */
 export type Streamer = (params: BetaMessageStreamParams, signal: AbortSignal, onText: (text: string) => void) => Promise<BetaMessage>;
@@ -64,6 +67,11 @@ export interface Turn {
   withdraw(): void;
   /** Runs a tool Claude asked for, as the panel shows it: with a chip, its changes and, if it needs one, the user's yes. */
   tool(name: string, input: unknown): Promise<ToolOutcome>;
+  /**
+   * Takes what the user has sent while this answer runs, to be handed to Claude now, and shows it in the answer; '' when there is nothing,
+   * after Stop, or when it is longer than max characters.
+   */
+  guidance(max?: number): string;
   /** Adds what a request cost, in dollars, and the size of the conversation after it, in tokens, when known. */
   spent(cost: number, context?: number): void;
 }
@@ -83,6 +91,8 @@ export interface LoopParts {
   describeUi(): string;
   /** Called when an answer ends, however it ends, before it is kept: where the answer's changes become one undo step (decision 51). */
   ended?(): void;
+  /** Called with guidance that was never read, as the answer was stopped or failed, so that nothing typed is lost. */
+  unread?(text: string): void;
   /** Called when a request was refused with web search and answered without it: the organization does not allow it (decision 53). */
   webSearchRefused?(): void;
 }
@@ -94,22 +104,24 @@ const MAX_RETRIES = 2;
 /** The longest answer of one request, in tokens. */
 const MAX_TOKENS = 32_000;
 
-/** What the panel shows while an answer comes: the answer so far, or null when none is running. */
-export type LiveAnswer = ShownEntry | null;
+/** What the panel shows while an answer comes: the answer so far, with what it is doing now while a tool runs, or null when none is running. */
+export type LiveAnswer = (ShownEntry & { doing?: string }) | null;
 
 /** The request for the conversation so far: cached system prompt and tools, adaptive thinking, the effort chosen, compaction and fallbacks. */
 export function requestFor(api: BetaMessageParam[], s: AskSettings): BetaMessageStreamParams {
   // Claude Haiku 5.5 has no server-side fallback for refusals
   const fallback = s.model.id !== 'claude-haiku-5-5';
+  // The other models give their remarks between tool calls as thinking, empty unless asked for; nor does Haiku take that
+  const updates = fallback;
   return {
     model: s.model.id, max_tokens: MAX_TOKENS,
     system: [{ type: 'text', text: s.system, cache_control: { type: 'ephemeral' } }],
     tools: s.webSearch ? [...(s.tools ?? []), WEB_SEARCH_TOOL] : s.tools, messages: api,
-    thinking: { type: 'adaptive' }, output_config: { effort: s.effort },
+    thinking: updates ? { type: 'adaptive', display: 'updates' } : { type: 'adaptive' }, output_config: { effort: s.effort },
     // The newest message is cached too, so the next request reads the whole conversation so far from the cache
     cache_control: { type: 'ephemeral' },
     context_management: { edits: [{ type: 'compact_20260112', trigger: { type: 'input_tokens', value: COMPACT_AT } }] },
-    betas: fallback ? ['compact-2026-01-12', 'server-side-fallback-2026-07-01'] : ['compact-2026-01-12'],
+    betas: ['compact-2026-01-12', ...(fallback ? ['server-side-fallback-2026-07-01' as const] : []), ...(updates ? ['thinking-display-updates-2026-08-18' as const] : [])],
     ...(fallback ? { fallbacks: 'default' as const } : {}),
   };
 }
@@ -134,6 +146,8 @@ export class AssistantLoop {
   #abort: AbortController | null = null;
   #decide: ((yes: boolean) => void) | null = null;
   readonly #listeners = new Set<() => void>();
+  /** What the user sent while an answer runs and Claude has not read. */
+  readonly guidance = new GuidanceQueue();
 
   constructor(private readonly parts: LoopParts) {}
 
@@ -158,6 +172,12 @@ export class AssistantLoop {
     d?.(yes);
   }
 
+  /** Takes what the user sends: a question, or guidance for the answer that runs. */
+  async send(text: string): Promise<void> {
+    if (this.running) this.guidance.add(text);
+    else await this.ask(text);
+  }
+
   /** Asks a question and runs the answer to its end. Does nothing while another answer runs. */
   async ask(question: string): Promise<void> {
     const text = question.trim();
@@ -166,43 +186,66 @@ export class AssistantLoop {
 
   /**
    * Asks several questions one after another, of which all changes are one undo step. A question that fails, or Stop, ends them. Does
-   * nothing while another answer runs.
+   * nothing while another answer runs. Guidance that no answer took is asked last, within the same undo step.
    */
   async run(steps: readonly ErrandStep[]): Promise<void> {
     if (this.running) return;
     const abort = new AbortController();
     this.#abort = abort;
     try {
-      for (const s of steps) if (!await this.#step(s, abort)) break;
+      let well = true;
+      for (const s of steps) if (!(well = await this.#step(s, abort))) break;
+      for (let more = ''; well && (more = this.guidance.take());) well = await this.#step({ shown: more, sent: () => more }, abort);
     } finally {
       this.parts.ended?.();
       this.#abort = null;
+      const unread = this.guidance.take();
+      if (unread) this.parts.unread?.(unread);
       this.#show(null);
     }
   }
 
   /** Asks one question and keeps its answer. Returns whether it ended well. */
   async #step(step: ErrandStep, abort: AbortController): Promise<boolean> {
-    const { store } = this.parts, appState = this.parts.describeUi(), text = step.sent();
+    const { store } = this.parts, appState = this.parts.describeUi();
+    // Guidance that came after the last tool of the question before goes along with this one
+    const said = this.guidance.take(), text = said ? `${step.sent()}\n\nThe user adds, meanwhile:\n${said}` : step.sent();
     const before = store.get();
     const api: BetaMessageParam[] = [...before.api, {
       role: 'user',
       content: [{ type: 'text', text: `<app_state>\n${appState}\n</app_state>` }, { type: 'text', text }],
     }];
-    const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }] };
+    const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }, ...(said ? [{ kind: 'guidance' as const, text: said }] : [])] };
     store.set({ ...before, api, shown: [...before.shown, asked] });
     const answer: ShownPart[] = [];
-    let cost = 0, streamed = '', failed = false;
-    const show = () => this.#show({ role: 'assistant', parts: streamed ? [...answer, { kind: 'text', text: streamed }] : [...answer], cost });
+    const began = Date.now();
+    let cost = 0, streamed = '', failed = false, next: string[] = [], doing: string | undefined;
+    const show = () => this.#show({ role: 'assistant', parts: streamed ? [...answer, { kind: 'text', text: streamed }] : [...answer], cost, doing });
     const turn: Turn = {
       api, shown: before.shown, question: text, appState, signal: abort.signal,
-      streaming: t => { streamed = t; show(); },
+      streaming: t => { streamed = splitNext(t, true).text; show(); },
       // Takes the place of the text streamed, with no redraw of its own: what is drawn stays the same
-      text: t => { streamed = ''; if (t.trim()) answer.push({ kind: 'text', text: t }); },
+      text: t => {
+        const s = splitNext(t);
+        streamed = '';
+        if (s.next.length) next = s.next;
+        if (s.text.trim()) answer.push({ kind: 'text', text: s.text });
+      },
       note: (t, problem = false) => { failed ||= problem; answer.push({ kind: 'note', text: t, problem }); show(); },
       chip: t => { answer.push({ kind: 'tool', text: t }); show(); },
-      withdraw: () => { streamed = ''; answer.splice(0, answer.length, ...answer.filter(p => p.kind !== 'text')); show(); },
-      tool: (name, input) => this.#tool(name, input, abort.signal, answer, show),
+      withdraw: () => { streamed = ''; next = []; answer.splice(0, answer.length, ...answer.filter(p => p.kind !== 'text')); show(); },
+      tool: async (name, input) => {
+        // Next steps written before more work are not the answer's own
+        next = [];
+        doing = doingText(name);
+        show();
+        try { return await this.#tool(name, input, abort.signal, answer, show); } finally { doing = undefined; show(); }
+      },
+      guidance: max => {
+        const t = abort.signal.aborted ? '' : this.guidance.take(max);
+        if (t) { answer.push({ kind: 'guidance', text: t }); show(); }
+        return t;
+      },
       spent: (c, context) => { cost += c; if (context !== undefined) store.set({ ...store.get(), context }); },
     };
     show();
@@ -210,8 +253,8 @@ export class AssistantLoop {
       await (this.parts.plan?.() ?? this.#api).answer(turn);
       if (step.closing && !failed && !abort.signal.aborted) turn.note(step.closing);
     } finally {
-      const now = store.get();
-      store.set({ api, shown: [...now.shown, { role: 'assistant', parts: answer, cost }], cost: now.cost + cost, context: now.context ?? 0 });
+      const now = store.get(), well = !failed && !abort.signal.aborted;
+      store.set({ api, shown: [...now.shown, { role: 'assistant', parts: answer, cost, ms: Date.now() - began, ...(well ? { next } : {}) }], cost: now.cost + cost, context: now.context ?? 0 });
       if (store.save()) store.set(withNote(store.get(), 'The conversation grew too large to keep whole; the assistant starts afresh from here.'));
     }
     return !failed && !abort.signal.aborted;
@@ -286,18 +329,24 @@ export class AssistantLoop {
         const r = await turn.tool(u.name, u.input);
         results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
       }
-      api.push({ role: 'user', content: results });
-      if (++round >= MAX_ROUNDS) { turn.note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); return; }
+      // After the results, as the API wants them first. In the last round nobody would read it: it is asked next
+      const said = ++round < MAX_ROUNDS ? turn.guidance() : '';
+      api.push({ role: 'user', content: said ? [...results, { type: 'text', text: said }] : results });
+      if (round >= MAX_ROUNDS) { turn.note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); return; }
     }
   }
 
   #show(a: LiveAnswer) { this.#live = a; this.#listeners.forEach(fn => fn()); }
 }
 
-/** Adds what a message says to the answer: its text, its web searches, and a note when the older conversation was summarised. */
+/** What the API writes in place of a remark that was cut off. */
+const CUT_OFF = 'This part of the response was interrupted before it finished.';
+
+/** Adds what a message says to the answer: its text, its remarks between tool calls, its web searches, and a note when the older conversation was summarised. */
 function took(content: readonly BetaContentBlock[], turn: Turn) {
   for (const b of content) {
     if (b.type === 'text') turn.text(b.text);
+    else if (b.type === 'thinking') { if (b.thinking.trim() && b.thinking.trim() !== CUT_OFF) turn.text(b.thinking); }
     else if (b.type === 'server_tool_use' && b.name === 'web_search') {
       const q = (b.input as { query?: unknown } | null)?.query;
       turn.chip(typeof q === 'string' ? `Searched the web for “${q}”` : 'Searched the web');

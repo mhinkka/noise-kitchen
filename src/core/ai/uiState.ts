@@ -25,6 +25,8 @@ export interface UiState {
   recentActions: string[];
   /** Messages the app showed lately, newest first. */
   recentMessages: string[];
+  /** False when the user does not want next steps after an answer (a setting). Told here, as the system prompt must stay the same. */
+  nextSteps?: boolean;
 }
 
 /** A list in words, or "none". */
@@ -47,5 +49,6 @@ export function describeUi(s: UiState): string {
     `Settings: record knobs ${s.settings.recordKnobs ? 'on' : 'off'}, metronome ${s.settings.metronome ? 'on' : 'off'}, auto-scroll ${s.settings.followPlayhead ? 'on' : 'off'}, recorded notes snap to ${s.settings.recordSnap}.`,
     `What the user did last (newest first): ${list(s.recentActions)}.`,
     `Messages the app showed lately (newest first): ${list(s.recentMessages)}.`,
+    ...(s.nextSteps === false ? ['Next steps: off.'] : []),
   ].join('\n');
 }

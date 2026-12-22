@@ -57,10 +57,15 @@
 
 /* Recording: the button in the toolbar, each track's, and the metronome */
 .tools .tport .rec{color:#ff5a4a}
-.tools .tport .recknobs{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
-.tools .tport .recknobs.on{background:#26272b;border-color:#3a3b40;color:var(--ink)}
-.recknobs .swled{background:#111;box-shadow:inset 0 0 0 1px #000}
-.recknobs.on .swled{background:#ff5a4a;box-shadow:0 0 8px #ff5a4a}
+/* Record and the arrow of its menu stand as one button */
+.recsplit{display:inline-flex}
+.tools .recsplit .rec{gap:5px;border-top-right-radius:0;border-bottom-right-radius:0}
+.recsplit .pmenu{display:flex}
+.tools .tport .recsplit .rec-more{min-width:22px;padding:4px;border-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.rec-knob{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+/* The light of a menu entry that is a switch */
+.pm-led{background:#111;box-shadow:inset 0 0 0 1px #000}
+.pm-led.on{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
 .tools .tport .rec.on{background:#5a1a16;border-color:#ff5a4a;color:#fff;animation:rec-pulse 1.2s ease-in-out infinite}
 @keyframes rec-pulse{50%{background:#2c1513}}
 @media (prefers-reduced-motion:reduce){.tools .tport .rec.on{animation:none}}

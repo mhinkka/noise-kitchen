@@ -46,8 +46,24 @@ describe('the assistant on the user’s Claude plan', () => {
     expect(got!.o.tools!.map(t => t.name)).toEqual(['read_song', 'edit_song']);
     expect(new TextEncoder().encode(got!.o.tools![1].description).length).toBeLessThanOrEqual(1000);
     const c = store.get();
-    expect(c.shown.at(-1)).toEqual({ role: 'assistant', parts: [{ kind: 'text', text: 'Hello' }], cost: 0 });
+    expect(c.shown.at(-1)).toMatchObject({ role: 'assistant', parts: [{ kind: 'text', text: 'Hello' }], cost: 0, next: [] });
     expect(c.api.at(-1)).toEqual({ role: 'assistant', content: 'Hello' });
+  });
+
+  it('hands guidance over in one tool result, in a tag that only this question knows', async () => {
+    let rules = '';
+    const got: string[] = [];
+    const { loop, store } = planLoop(async (input, o) => {
+      rules = input[0].content;
+      void loop.send('Make it softer');
+      got.push(...await Promise.all([o.tools![0].execute({}, { signal: o.signal! }), o.tools![0].execute({}, { signal: o.signal! })]) as string[]);
+      return { text: 'Softer it is.', truncated: false };
+    });
+    await loop.send('Change it');
+    const tag = /<(user_says_[0-9a-f]{12})>/.exec(rules)![1];
+    expect(got).toEqual([`read_song result\n\n<${tag}>\nMake it softer\n</${tag}>`, 'read_song result']);
+    expect(store.get().shown[1].parts.map(p => p.kind)).toEqual(['tool', 'guidance', 'tool', 'text']);
+    expect(store.get().api.slice(1)).toEqual([{ role: 'user', content: 'Make it softer' }, { role: 'assistant', content: 'Softer it is.' }]);
   });
 
   it('runs the tools one after another, between the texts of the rounds, and reports a failed one as an error', async () => {

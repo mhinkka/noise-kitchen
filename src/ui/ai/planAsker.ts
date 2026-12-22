@@ -3,7 +3,7 @@
 // tokens, so the answer shows no cost. It keeps no conversation, so each question sends the conversation so far as text (planRules.ts).
 // See decision 55.
 import type { ClaudeModel, Effort } from '../../core/ai/models';
-import { fitTool, planInstructions, planOutcome, planTurns, type ApiTool } from '../../core/ai/planRules';
+import { fitTool, guidanceIn, guidanceRule, planInstructions, planOutcome, planTurns, type ApiTool } from '../../core/ai/planRules';
 import type { Asker, Turn } from './assistantLoop';
 import type { Sampler, SampleOptions, SampleTool } from './claudePlan';
 
@@ -13,6 +13,12 @@ export interface PlanAskSettings { model: ClaudeModel; effort: Effort; system: s
 /** The runtime's tier for a model, used when the model itself cannot answer for this user. */
 const tierOf = (m: ClaudeModel): SampleOptions['modelTier'] => (m.id.includes('opus') ? 'complex' : m.id.includes('haiku') ? 'quick' : 'default');
 
+/** The most characters of guidance and the result it goes with: the runtime refuses results over 32 KB. */
+const MAX_WITH_GUIDANCE = 28_000;
+
+/** A word no text written before now can hold. */
+const madeUpWord = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+
 /** What the runtime rejects with. */
 interface Rejection { code?: unknown; message?: unknown; text?: unknown; reason?: unknown }
 
@@ -21,7 +27,7 @@ export class PlanAsker implements Asker {
   constructor(private readonly sample: Sampler, private readonly settings: () => PlanAskSettings, private readonly lost: () => void) {}
 
   async answer(turn: Turn): Promise<void> {
-    const s = this.settings();
+    const s = this.settings(), word = madeUpWord();
     // whole: all the answer has written, every round of it; kept: how much of it is in the answer's parts already
     let whole = '', kept = 0;
     const keep = () => { turn.text(whole.slice(kept)); kept = whole.length; };
@@ -34,16 +40,19 @@ export class PlanAsker implements Asker {
         const run = queue.then(async () => {
           keep();
           const r = await turn.tool(t.name, input);
+          const said = turn.guidance(MAX_WITH_GUIDANCE - r.text.length);
+          if (said) turn.api.push({ role: 'user', content: said });
+          const text = said ? r.text + guidanceIn(word, said) : r.text;
           // Thrown, the text reaches Claude as an error to correct, and the answer goes on
-          if (r.error) throw new Error(r.text);
-          return r.text;
+          if (r.error) throw new Error(text);
+          return text;
         });
         queue = run.catch(() => undefined);
         return run;
       },
     }));
     try {
-      const r = await this.sample(planTurns(planInstructions(s.system, fitted), turn.shown, turn.question, turn.appState), {
+      const r = await this.sample(planTurns(`${planInstructions(s.system, fitted)}\n\n${guidanceRule(word)}`, turn.shown, turn.question, turn.appState), {
         signal: turn.signal, tools, model: s.model.id, modelTier: tierOf(s.model), effort: s.effort,
         onText: ({ text }) => { whole = text; turn.streaming(text.slice(kept)); },
       });

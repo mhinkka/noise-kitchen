@@ -118,6 +118,8 @@ export function AssistantSettings() {
         help={onPlan ? 'Only with an API key: see the tooltip.' : searchRefused ? 'Not allowed for this key: see the tooltip.'
           : `Lets the assistant search the web for what the app’s guide does not answer, such as music theory or a sound to imitate, and link the pages it used. Each search costs about $${WEB_SEARCH_PRICE} on top of the tokens it reads.`}
         tip={onPlan ? WEB_SEARCH_PLAN : searchRefused ? WEB_SEARCH_REFUSED : WEB_SEARCH_TIP} />
+      <Toggle label="Suggest what to do next" value={s.aiNextSteps} onChange={v => setSettings({ aiNextSteps: v })}
+        help="Ends each answer with up to three buttons for what to ask next. The assistant writes them with the answer, which adds next to nothing to what it costs." />
       <fieldset className="set-row">
         <legend>Conversation</legend>
         <p className="ai-key-row">

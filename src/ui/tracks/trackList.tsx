@@ -39,6 +39,7 @@ import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
+import { useTellWindow } from './timelineWindow';
 import { useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
 import { TrackHeader, type TrackActions } from './trackHeader';
@@ -155,6 +156,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
 
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow);
+  useTellWindow(scrollerRef, zoom, width - head, !mixer && shownView !== 'instrument');
 
   // An audio file goes on the track it is dropped on; a MIDI file opens as a song
   const drop = useFileDrop((f, at) => {

@@ -12,8 +12,6 @@ import type { Assistant } from './useAssistant';
 export function AssistantDock({ assistant }: { assistant: Assistant }) {
   const on = useAssistantWay() !== null, { assistantOpen: open } = useSettings();
   const running = useSyncExternalStore(assistant.loop.subscribe, () => assistant.loop.running);
-  /** What is typed and not sent, kept while the panel is folded. */
-  const [draft, setDraft] = useState('');
   /** Whether it was opened by hand, rather than with the page: then typing goes to its field. */
   const [byHand, setByHand] = useState(false);
   const show = useCallback((o: boolean) => { setByHand(o); setSettings({ assistantOpen: o }); }, []);
@@ -31,5 +29,5 @@ export function AssistantDock({ assistant }: { assistant: Assistant }) {
     return <FoldStrip side="right" label="Assistant" title="Assistant" busy={running} onOpen={() => show(true)}
       tip="Ask how to do something, what a module does, or for a change to your song. The assistant sees what you see in the app. (Ctrl+I)" />;
   }
-  return <AssistantPanel loop={assistant.loop} onShow={assistant.show} suggest={assistant.suggest} text={draft} setText={setDraft} focus={byHand} onFold={() => show(false)} />;
+  return <AssistantPanel loop={assistant.loop} onShow={assistant.show} suggest={assistant.suggest} suggestAfter={assistant.suggestAfter} focus={byHand} onFold={() => show(false)} />;
 }

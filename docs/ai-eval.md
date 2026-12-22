@@ -112,6 +112,17 @@ Open a file from the Song menu with *Improve it with the assistant* ticked. List
 24. **With web search on.** **Ask:** "How was the TB-303 acid sound made?" — A search or two, links to the pages used, then an offer to
     patch it here. **With it off:** answers from what it knows, no search chips.
 
+### Next steps
+
+44. After cases 1, 8 and 17, look at the buttons under the answer. — One to three, short, in the language of the question, each a request the assistant can carry out,
+    following from the answer; the answer itself does not speak of them. Turn off *Suggest what to do next* and ask again. — No buttons, and no `<next>` in the text.
+45. **Ask:** "Make it better." (nothing selected) — If it asks back, the buttons are likely answers to its question.
+
+### Guidance while it works
+
+46. While case 8 runs, send "Use no drums". — Read at its next step; it goes on rather than starting again, takes out drums it had added, and its answer says so. One *Undo* takes all back.
+47. While case 34 runs, send "Transpose everything up a tone" at the level *Just the sounds and the mix*. — The notes stay, as the rule says; the answer says why.
+
 ### Answers that go wrong
 
 25. Press **Stop** while case 8 runs. — "Stopped."; the song is given back to the hand; Undo takes back what was done before Stop, in one step.

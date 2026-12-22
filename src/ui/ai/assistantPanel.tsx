@@ -1,18 +1,22 @@
 // The assistant's panel, right of the views: the conversation, a field to ask in, Stop while an answer runs, what each answer cost, and
-// Clear. Shown only while there is a key (App.tsx asks aiKey). Claude's text is drawn as Markdown, never as HTML. See "The panel" in docs/ai-plan.md.
+// the next steps to ask for, and Clear. Shown only while the assistant is enabled (assistantDock.tsx). See "The panel" in docs/ai-plan.md and
+// decision 72.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { COMPACT_AT, contextShare, tokensText } from '../../core/ai/context';
 import { costText } from '../../core/ai/cost';
-import type { ShownEntry, ShownPart } from '../../core/ai/conversation';
-import type { Change } from '../../core/ai/operations';
-import { Markdown } from '../markdown';
 import { clamp } from '../../core/params';
 import { useDivider } from '../divider';
 import { FoldButton } from '../foldStrip';
 import { ASSISTANT_WIDTH, setSettings, useSettings } from '../settings';
-import type { AssistantLoop } from './assistantLoop';
+import type { ShowChange } from './answerParts';
+import { AskForm } from './askForm';
 import { useAssistantWay } from './assistantAccess';
+import type { AssistantLoop } from './assistantLoop';
+import { Entry } from './conversationEntry';
 import { conversation } from './conversationStore';
+import { draft, useDraftText } from './draft';
+import { SuggestionButtons } from './suggestionButtons';
+import { WaitingGuidance } from './waitingGuidance';
 
 /** How much of the conversation the assistant reads with each question, against the size at which its older part is summarised. */
 function ContextGauge({ tokens }: { tokens: number }) {
@@ -24,81 +28,6 @@ function ContextGauge({ tokens }: { tokens: number }) {
       <span className="ai-context-bar"><span style={{ width: `${pct}%` }} /></span>
       {tokensText(tokens)}
     </span>
-  );
-}
-
-/** Shows in the app what a change names (a track, a module or a clip). */
-export type ShowChange = (c: Change) => void;
-
-/** A piece of an answer other than a change. */
-type Plain = Exclude<ShownPart, { kind: 'change' }>;
-
-/** Gives the user's answer to the approval waiting; null when none can be answered (the answer has ended). */
-type Decide = ((yes: boolean) => void) | null;
-
-/** A question for the user's yes, before the assistant does something that cannot be undone. */
-function Approval({ text, answer, decide }: { text: string; answer?: 'yes' | 'no'; decide: Decide }) {
-  return (
-    <div className={'ai-approval' + (answer ? ` ${answer}` : '')} role={answer || !decide ? undefined : 'alertdialog'} aria-label="The assistant asks">
-      <p>{text}</p>
-      {answer ? <b>{answer === 'yes' ? 'You allowed this.' : 'You declined this.'}</b>
-        : decide ? (
-          <span>
-            <button type="button" className="ai-allow" onClick={() => decide(true)}>Allow</button>
-            <button type="button" onClick={() => decide(false)}>Don’t</button>
-          </span>
-        ) : <b>Not answered.</b>}
-    </div>
-  );
-}
-
-/** One piece of an answer, other than a change. */
-function Part({ p, decide }: { p: Plain; decide: Decide }) {
-  if (p.kind === 'text') return <Markdown text={p.text} className="ai-text" />;
-  if (p.kind === 'tool') return <span className="ai-tool">{p.text}</span>;
-  if (p.kind === 'approval') return <Approval text={p.text} answer={p.answer} decide={decide} />;
-  return <p className={'ai-note' + (p.problem ? ' problem' : '')}>{p.text}</p>;
-}
-
-/** The changes Claude made in a row, as a list whose lines show what they name. */
-function Changes({ list, onShow }: { list: Change[]; onShow: ShowChange }) {
-  return (
-    <div className="ai-changes">
-      <b>Changes</b>
-      <ul>
-        {list.map((c, i) => (
-          <li key={i}>
-            {c.track || c.clip
-              ? <button type="button" onClick={() => onShow(c)} data-tip="Show it">{c.text}</button>
-              : <span>{c.text}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** An answer's parts, with each run of changes gathered into one list. */
-function partsOf(parts: readonly ShownPart[]): (Plain | { kind: 'changes'; list: Change[] })[] {
-  const out: (Plain | { kind: 'changes'; list: Change[] })[] = [];
-  for (const p of parts) {
-    if (p.kind !== 'change') { out.push(p); continue; }
-    const { kind: _k, ...c } = p, last = out[out.length - 1];
-    if (last?.kind === 'changes') last.list.push(c);
-    else out.push({ kind: 'changes', list: [c] });
-  }
-  return out;
-}
-
-/** A question or an answer. live: the answer still coming. */
-function Entry({ e, live, onShow, decide = null }: { e: ShownEntry; live?: boolean; onShow: ShowChange; decide?: Decide }) {
-  if (e.role === 'user') return <div className="ai-q">{e.parts.map(p => p.text).join('\n')}</div>;
-  return (
-    <div className="ai-a">
-      {partsOf(e.parts).map((p, i) => (p.kind === 'changes' ? <Changes key={i} list={p.list} onShow={onShow} /> : <Part key={i} p={p} decide={decide} />))}
-      {live && <span className="ai-busy">{e.parts.length ? '…' : 'Thinking…'}</span>}
-      {!live && e.cost !== undefined && e.cost > 0 && <span className="ai-cost">{costText(e.cost)}</span>}
-    </div>
   );
 }
 
@@ -122,27 +51,34 @@ const widest = () => Math.min(ASSISTANT_WIDTH.max, innerWidth > 1000 ? innerWidt
 export const panelWidth = (from: number, px: number, most: number) => clamp(Math.min(from, most) - px, ASSISTANT_WIDTH.min, Math.max(ASSISTANT_WIDTH.min, most));
 
 /**
- * The panel. text: what is typed and not sent; focus: whether typing goes to the field as it opens; onFold folds it away, and the
+ * The panel. suggest: what to ask in an empty conversation; suggestAfter: what to go on with after an answer that offered nothing itself,
+ * told whether it changed the song. focus: whether typing goes to the field as it opens; onFold folds it away, and the
  * conversation stays.
  */
-export function AssistantPanel({ loop, onShow, suggest, text, setText, focus, onFold }: {
-  loop: AssistantLoop; onShow: ShowChange; suggest(): string[]; text: string; setText(t: string): void; focus: boolean; onFold(): void;
+export function AssistantPanel({ loop, onShow, suggest, suggestAfter, focus, onFold }: {
+  loop: AssistantLoop; onShow: ShowChange; suggest(): string[]; suggestAfter(changed: boolean): string[]; focus: boolean; onFold(): void;
 }) {
   const chat = useSyncExternalStore(conversation.subscribe, () => conversation.get());
   const live = useSyncExternalStore(loop.subscribe, () => loop.live);
-  const running = live !== null, way = useAssistantWay();
+  const waiting = useSyncExternalStore(loop.guidance.subscribe, () => loop.guidance.waiting);
+  const running = live !== null, way = useAssistantWay(), typed = !!useDraftText().trim();
+  const { assistantWidth, aiNextSteps } = useSettings();
   const { now: width, bar } = useDivider({
-    axis: 'x', value: useSettings().assistantWidth, ...ASSISTANT_WIDTH, step: -24, place: (from, px) => panelWidth(from, px, widest()),
+    axis: 'x', value: assistantWidth, ...ASSISTANT_WIDTH, step: -24, place: (from, px) => panelWidth(from, px, widest()),
     onSet: w => setSettings({ assistantWidth: Math.round(w) }),
   });
   const list = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (focus) field.current?.focus(); }, [focus]);
   // Follows the newest text, unless the user has scrolled up to read
   useEffect(() => {
     const el = list.current;
     if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
-  }, [chat, live]);
-  const send = () => { if (!text.trim() || running) return; void loop.ask(text); setText(''); };
+  }, [chat, live, waiting]);
+  /** Puts a suggestion in the field, after what is typed there. */
+  const fill = (q: string) => { draft.add(q); field.current?.focus(); };
+  // Only the newest answer offers next steps, and only if it ended well
+  const newest = running ? undefined : chat.shown[chat.shown.length - 1], offered = aiNextSteps ? newest?.next : undefined;
+  const next = offered && newest ? (offered.length ? offered : suggestAfter(newest.parts.some(p => p.kind === 'change'))) : [];
+  const goOn = (q: string) => { if (typed) fill(q); else void loop.ask(q); };
 
   return (
     <aside className="ai-panel" aria-label="Assistant" style={{ width }}>
@@ -167,24 +103,16 @@ export function AssistantPanel({ loop, onShow, suggest, text, setText, focus, on
             step that Undo takes back.</p>
         )}
         {!chat.shown.length && !live && (
-          <div className="ai-suggest" aria-label="Suggestions">
-            {suggest().map(q => (
-              <button key={q} type="button" data-tip="Puts this in the field below, to send as it is or to change first"
-                onClick={() => { setText(q); field.current?.focus(); }}>{q}</button>
-            ))}
-          </div>
+          <SuggestionButtons list={suggest()} label="Suggestions" tip="Puts this in the field below, to send as it is or to change first" onPick={fill} />
         )}
-        {chat.shown.map((e, i) => <Entry key={i} e={e} onShow={onShow} />)}
-        {live && <Entry e={live} live onShow={onShow} decide={yes => loop.decide(yes)} />}
+        {/* One list, so that a group of work opened while it was made stays open once the answer is kept */}
+        {(live ? [...chat.shown, live] : chat.shown).map((e, i) => (
+          <Entry key={i} e={e} live={e === live} onShow={onShow} decide={e === live ? yes => loop.decide(yes) : null} />
+        ))}
+        <WaitingGuidance queue={loop.guidance} />
+        <SuggestionButtons list={next} label="Next steps" tip={typed ? 'Adds this to what you have typed' : 'Asks this'} onPick={goOn} />
       </div>
-      <form className="ai-ask" onSubmit={e => { e.preventDefault(); send(); }}>
-        <textarea ref={field} value={text} rows={3} placeholder="Ask the assistant… (Enter sends, Shift+Enter starts a new line)" aria-label="Ask the assistant"
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-        {running
-          ? <button type="button" className="ai-stop" onClick={() => loop.stop()}>Stop</button>
-          : <button type="submit" className="primary" disabled={!text.trim()}>Send</button>}
-      </form>
+      <AskForm loop={loop} running={running} focus={focus} field={field} />
     </aside>
   );
 }

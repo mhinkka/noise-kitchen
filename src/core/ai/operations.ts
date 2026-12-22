@@ -39,6 +39,8 @@ export interface Change {
   path?: string[];
   /** A clip it made or changed. */
   clip?: string;
+  /** The name its track went by just after, for the line over the work (core/ai/workGroups.ts). */
+  on?: string;
 }
 
 /** What the operations need from outside the song: the instruments to add by name, and module types by name. */

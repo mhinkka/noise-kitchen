@@ -82,6 +82,39 @@ describe('the assistant’s loop', () => {
     ]);
   });
 
+  it('takes the next steps out of what it shows, keeps them with an answer that ended well, and sends the answer back as it came', async () => {
+    const whole = 'Done.\n<next>\nAdd a bass line\n</next>';
+    const { stream } = scripted([
+      () => message([text('First.\n<next>\nToo early\n</next>'), use('t1', 'read_song', {})], 'tool_use'),
+      (_, __, onText) => { onText('Done.\n<ne'); return message([text(whole)]); },
+      () => message([text('No.')], 'refusal'),
+      () => message([text('Plain.')]),
+    ]);
+    const { loop, store } = loopWith(stream), seen: string[] = [];
+    loop.subscribe(() => { for (const p of loop.live?.parts ?? []) if (p.kind === 'text') seen.push(p.text); });
+    await loop.ask('Do it');
+    expect(store.get().shown[1]).toMatchObject({ next: ['Add a bass line'] });
+    expect(seen.join()).not.toContain('<');
+    expect(store.get().api.at(-1)).toMatchObject({ content: [{ text: whole }] });
+    await loop.ask('Again');
+    expect(store.get().shown[3]).not.toHaveProperty('next');
+    await loop.ask('And again');
+    expect(store.get().shown[5].next).toEqual([]);
+  });
+
+  it('shows the remarks made between tools, and what it is doing while one runs', async () => {
+    const thought = (t: string) => ({ type: 'thinking', thinking: t, signature: 's' });
+    const { stream } = scripted([
+      () => message([thought(''), thought('The bass is too loud, so I turn it down.'), use('t1', 'edit_song', {})], 'tool_use'),
+      () => message([text('Done.')]),
+    ]);
+    const { loop, store } = loopWith(stream), doing = new Set<string | undefined>();
+    loop.subscribe(() => doing.add(loop.live?.doing));
+    await loop.ask('Balance it');
+    expect(store.get().shown[1].parts.map(p => p.text)).toEqual(['The bass is too loud, so I turn it down.', 'Used edit_song', 'Done.']);
+    expect([...doing]).toEqual([undefined, 'Changing the song…']);
+  });
+
   it('waits for a tool that answers once the app is drawn, and shows the chip it gives', async () => {
     const { stream, asked } = scripted([() => message([use('t1', 'set_ui', { view: 'tracks' })], 'tool_use'), () => message([text('There.')])]);
     const { loop, store } = loopWith(stream, () => new Promise(r => setTimeout(() => r({ text: 'shown', error: false, chip: 'Showed the tracks' }), 5)));
@@ -258,20 +291,66 @@ describe('the assistant’s loop', () => {
   });
 });
 
+describe('guidance while an answer runs', () => {
+  it('goes after the tool results of the next request, and shows in the answer where it was read', async () => {
+    const { stream, asked } = scripted([() => message([use('t1', 'read_song', {})], 'tool_use'), () => message([text('Softer it is.')])]);
+    const { loop, store } = loopWith(stream, name => { void loop.send('Make it softer'); return { text: `${name} result`, error: false }; });
+    await loop.send('Change it');
+    expect(asked).toHaveLength(2);
+    expect(asked[1].messages.at(-1)!.content).toEqual([{ type: 'tool_result', tool_use_id: 't1', content: 'read_song result' }, { type: 'text', text: 'Make it softer' }]);
+    expect(store.get().shown[1].parts.map(p => p.kind)).toEqual(['tool', 'guidance', 'text']);
+    expect(loop.guidance.waiting).toEqual([]);
+  });
+
+  it('is asked next when the answer ends first, within the same undo step', async () => {
+    const { stream, asked } = scripted([() => { void loop.send('And a bass'); return message([text('Done.')]); }, () => message([text('Bass added.')])]);
+    const ended = vi.fn(), store = new ConversationStore();
+    const loop: AssistantLoop = new AssistantLoop({ stream, store, runTool: () => ({ text: '', error: false }), settings: () => SETTINGS, describeUi: () => '', ended });
+    await loop.send('Change it');
+    expect(asked).toHaveLength(2);
+    expect(store.get().shown.map(e => e.parts.map(p => p.text).join())).toEqual(['Change it', 'Done.', 'And a bass', 'Bass added.']);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes along with the next question of an errand', async () => {
+    const { stream, asked } = scripted([() => { void loop.send('Keep the piano'); return message([text('One.')]); }, () => message([text('Two.')])]);
+    const { loop, store } = loopWith(stream);
+    await loop.run([{ shown: 'First', sent: () => 'Pass 1' }, { shown: 'Second', sent: () => 'Pass 2' }]);
+    expect(asked).toHaveLength(2);
+    expect(JSON.stringify(asked[1].messages.at(-1))).toMatch(/Pass 2.*Keep the piano/);
+    expect(store.get().shown[2].parts.map(p => p.text)).toEqual(['Second', 'Keep the piano']);
+  });
+
+  it('comes back unread when the answer is stopped or fails', async () => {
+    const back: string[] = [], store = new ConversationStore();
+    const make = (stream: Streamer): AssistantLoop => new AssistantLoop({
+      stream, store, settings: () => SETTINGS, describeUi: () => '', unread: t => back.push(t),
+      runTool: () => { void loop.send('Softer'); loop.stop(); return { text: '', error: false }; },
+    });
+    let loop = make(scripted([() => message([use('t1', 'read_song', {})], 'tool_use'), () => { throw new AskFailure({}, 'stopped'); }]).stream);
+    await loop.send('Change it');
+    loop = make(async () => { void loop.send('Louder'); throw new AskFailure({ status: 401 }); });
+    await loop.send('Again');
+    expect(back).toEqual(['Softer', 'Louder']);
+    expect(store.get().shown.flatMap(e => e.parts).some(p => p.kind === 'guidance')).toBe(false);
+  });
+});
+
 describe('a request to Claude', () => {
   it('caches the system prompt and the conversation, and sends the effort, compaction and the fallback', () => {
     const r = requestFor([{ role: 'user', content: 'Hi' }], SETTINGS);
     expect(r).toMatchObject({
-      model: 'claude-opus-5-5', thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' },
+      model: 'claude-opus-5-5', thinking: { type: 'adaptive', display: 'updates' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' },
       system: [{ type: 'text', text: 'You help.', cache_control: { type: 'ephemeral' } }],
       context_management: { edits: [{ type: 'compact_20260112' }] }, fallbacks: 'default',
-      betas: ['compact-2026-01-12', 'server-side-fallback-2026-07-01'],
+      betas: ['compact-2026-01-12', 'server-side-fallback-2026-07-01', 'thinking-display-updates-2026-08-18'],
     });
     expect(r).not.toHaveProperty('tool_choice');
   });
   it('sends no fallback with Claude Haiku 5.5, which has none', () => {
     const r = requestFor([], { ...SETTINGS, model: CLAUDE_MODELS.find(m => m.id === 'claude-haiku-5-5')! });
     expect(r).not.toHaveProperty('fallbacks');
+    expect(r.thinking).toEqual({ type: 'adaptive' });
     expect(r.betas).toEqual(['compact-2026-01-12']);
   });
 });

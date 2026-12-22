@@ -31,7 +31,7 @@ const rules = (level: ImproveLevel, n: number, of: number) => `The user has just
 What must stay, or the app refuses the whole call: ${KEPT[level]}. Also the song's name and description, drums played by KIT, and the instruments the user chose by hand (their knobs may be turned).
 What you cannot do now: change the view, play the song or use the library. You cannot hear the song: judge by what you know of music and by the numbers, and do not claim how it sounds as if you had heard it. measure_song is for the last pass only.
 
-You have only a few rounds of tools. So call several tools in one round, put many operations into each call, and do not read again what is told below. If a call is refused, correct it and go on.`;
+You have only a few rounds of tools. So call several tools in one round, put many operations into each call, and do not read again what is told below. If a call is refused, correct it and go on.${n < of ? ' Write no <next>: the next pass follows by itself.' : ''}`;
 
 /** The user's wish, which is an instruction, and what to do without one. */
 const wishText = (wish: string) => (wish
@@ -70,7 +70,7 @@ const MIX = `This pass is about the mix and movement, and it is the last. The in
 - If it says the song is too heavy for this computer, make the heaviest tracks lighter with edit_instrument: fewer voices, or an effect bypassed that a shared one can replace.
 - If no sections are named and you can tell the parts from the stretches, name them with setSections. If no key is marked and you are sure of it, set it.
 - Give tracks clear names if theirs say nothing, such as “Track 3” or a person's name.
-End with a short summary for the user of what was done in all passes and why, and one or two things they could ask for next.`;
+End with a short summary for the user of what was done in all passes and why, and in <next> what they could ask for next.`;
 
 /** The passes, in order. */
 export function improvePasses({ level, wish, origins, instruments }: ImproveBrief): ImprovePass[] {

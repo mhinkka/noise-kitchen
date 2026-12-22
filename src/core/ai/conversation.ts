@@ -1,18 +1,22 @@
 // The conversation with the assistant: the messages as sent to the API, kept unchanged as the API needs them back, and what the panel shows
 // beside them. Kept under a size limit for localStorage, by leaving out what comes before a compaction block, which the API leaves out anyway.
 // See decision 9 of docs/ai-plan.md.
+import { tidyNext } from './nextSteps';
 import type { Change } from './operations';
 import type { BetaMessageParam } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 
 /**
  * A piece of what the panel shows: Claude's text (Markdown), a tool it used, a note from the app (such as an error), a change it made to the
- * song, or a question for the user's yes, with their answer once given.
+ * song, a question for the user's yes, with their answer once given, or what the user sent while Claude worked, where Claude read it.
  */
 export type ShownPart = { kind: 'text'; text: string } | { kind: 'tool'; text: string } | { kind: 'note'; text: string; problem?: boolean } | ({ kind: 'change' } & Change)
-  | { kind: 'approval'; text: string; answer?: 'yes' | 'no' };
+  | { kind: 'approval'; text: string; answer?: 'yes' | 'no' } | { kind: 'guidance'; text: string };
 
-/** One entry of the panel: what the user asked, or Claude's answer with what it cost. */
-export interface ShownEntry { role: 'user' | 'assistant'; parts: ShownPart[]; cost?: number }
+/**
+ * One entry of the panel: what the user asked, or Claude's answer with what it cost and how long it took, in ms. next: the next steps it
+ * offered (core/ai/nextSteps.ts), there only if it ended well; empty if it offered none.
+ */
+export interface ShownEntry { role: 'user' | 'assistant'; parts: ShownPart[]; cost?: number; ms?: number; next?: string[] }
 
 /**
  * The whole conversation as kept. cost: of every answer so far, in US dollars; context: its size in tokens after the latest request
@@ -57,7 +61,8 @@ export function readConversation(raw: unknown): Conversation {
   const r = raw as Partial<Conversation>;
   if (!Array.isArray(r.api) || !Array.isArray(r.shown)) return emptyConversation();
   const api = r.api.filter((m): m is BetaMessageParam => !!m && (m.role === 'user' || m.role === 'assistant') && (typeof m.content === 'string' || Array.isArray(m.content)));
-  const shown = r.shown.filter((e): e is ShownEntry => !!e && (e.role === 'user' || e.role === 'assistant') && Array.isArray(e.parts));
+  const shown = r.shown.filter((e): e is ShownEntry => !!e && (e.role === 'user' || e.role === 'assistant') && Array.isArray(e.parts))
+    .map(({ next, ...e }) => (Array.isArray(next) ? { ...e, next: tidyNext(next.filter(n => typeof n === 'string')) } : e));
   // The API wants a user message first; messages that do not start so are not sent again
   const sent = api[0]?.role === 'user' ? api : [];
   return {

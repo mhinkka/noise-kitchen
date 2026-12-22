@@ -132,3 +132,9 @@ export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = M
   const moved: Clip = { ...c, start, length: end - start, notes, ...(c.audio ? { audio: { ...c.audio, at: tidy(c.audio.at - by) } } : {}), ...(c.follow ? { follow: shiftFollow(c.follow, by, loop) } : {}) };
   return LANE_KINDS.reduce((clip, k) => (c.lanes?.[k] ? withLane(clip, k, shiftLane(c.lanes[k], by, loop, LANES[k].rest)) : clip), moved);
 }
+
+/** Where a stretch of beats begins and ends in a song this long, as shares of it from 0 to 1. */
+export const shareOf = ({ from, to }: { from: number; to: number }, length: number): [number, number] => {
+  const share = (beat: number) => (length > 0 ? Math.min(1, Math.max(0, beat / length)) : 0);
+  return [share(from), share(to)];
+};

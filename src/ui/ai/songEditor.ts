@@ -6,7 +6,8 @@ import { answerLabel, runEdit } from '../../core/ai/editTools';
 import type { EditRule } from '../../core/ai/keepRule';
 import type { Change, EditWorld } from '../../core/ai/operations';
 import { ToolInputError } from '../../core/ai/toolInput';
-import type { Song } from '../../core/song';
+import { withTrackNames } from '../../core/ai/workGroups';
+import { trackName, type Song } from '../../core/song';
 import type { ToolOutcome } from './assistantLoop';
 
 /**
@@ -58,14 +59,16 @@ export class SongEditor {
   /** Plans work, and once it is checked, does it within the answer's transaction. A ToolInputError from either is said back to Claude. */
   async apply(plan: () => Ready): Promise<ToolOutcome> {
     try {
-      const r = plan();
+      const r = plan(), before = this.app.song();
       this.#hold();
       this.#changes.push(...r.changes);
       r.carryOut(s => this.app.setSong(s, answerLabel(r.changes)));
       await this.app.rendered();
+      // A track taken away is named as it was before
+      const nameOf = (id: string) => { const t = [...this.app.song().tracks, ...before.tracks].find(x => x.id === id); return t && trackName(t); };
       return {
         text: JSON.stringify({ done: r.changes.map(c => c.text), ...(r.made && Object.keys(r.made).length ? { idsOfWhatWasMade: r.made } : {}) }),
-        error: false, chip: '', changes: r.changes,
+        error: false, chip: '', changes: withTrackNames(r.changes, nameOf),
       };
     } catch (e) {
       if (e instanceof ToolInputError) return { text: e.message, error: true };

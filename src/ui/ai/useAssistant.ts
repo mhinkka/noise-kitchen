@@ -22,7 +22,7 @@ import { PlanAsker } from './planAsker';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
 import { MEASURE_TOOL } from '../../core/ai/measureTool';
-import { suggestionsFor } from '../../core/ai/suggestions';
+import { suggestionsAfter, suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
 import { assistantPrompt, instrumentList, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
@@ -33,6 +33,7 @@ import { SongMeasurer } from './songMeasurer';
 import { webSearchAccess } from './webSearchAccess';
 import { AssistantLoop, type Approve, type Streamer } from './assistantLoop';
 import { conversation } from './conversationStore';
+import { draft } from './draft';
 
 /** What the app tells the assistant of itself. dialog: the title of the dialog open, if any; msg: the message shown now. */
 export interface AppView {
@@ -91,6 +92,7 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
     settings: { recordKnobs: s.recordKnobs, metronome: s.metronome, followPlayhead: s.followPlayhead, recordSnap: s.recordSnap },
     recentActions: a.history.recent(RECENT),
     recentMessages: [...recentMessages],
+    nextSteps: s.aiNextSteps,
   };
 }
 
@@ -208,16 +210,19 @@ function modelNow() {
 
 /** The assistant: its loop, and what shows a change it made. */
 export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[];
+  /** What to suggest after an answer that offered no next steps itself. */ suggestAfter(changed: boolean): string[];
   /** Opens the panel and improves a song just opened from a MIDI file, given as it was opened. */ improve(opened: Song, how: Improvement): void }
 
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
 export function useAssistant(app: AppView, actions: AppActions): Assistant {
-  const [bridge] = useState(() => new AppBridge());
+  // Given the app at once, as the panel may be drawn along with the app's first render
+  const [bridge] = useState(() => { const b = new AppBridge(); b.update(app, actions); return b; });
   useLayoutEffect(() => bridge.update(app, actions));
   const [loop] = useState(() => new AssistantLoop({
     stream, store: conversation,
     runTool: bridge.runTool,
     ended: () => bridge.editor.ended(),
+    unread: text => draft.add(text),
     webSearchRefused: () => webSearchAccess.refuse(),
     describeUi: () => describeUi(bridge.ui()),
     settings: () => {
@@ -234,7 +239,7 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
   return useMemo(() => {
     const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: instrumentList });
     return {
-      loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()),
+      loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()), suggestAfter: changed => suggestionsAfter(bridge.ui(), changed),
       improve: (opened, how) => { setSettings({ assistantOpen: true }); void improver.improve(opened, how); },
     };
   }, [loop, bridge]);
