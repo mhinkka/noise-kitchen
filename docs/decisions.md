@@ -857,3 +857,15 @@ user to GitHub Pages for one. The GitHub Pages build keeps the policy.
 *Consequences.* The plan path has no prompt caching or compaction: each question sends the whole conversation as text, which counts toward
 the plan's limits, and tool calls of earlier answers are not sent, only what was said. The runtime aborts a tool after 150 s, so an approval
 left waiting longer reaches Claude as no result. The eval (docs/ai-eval.md) is run with the key; the plan's models are the same.
+
+## 56. The assistant folds into a strip at the right edge
+
+*Context.* The assistant had a button in the toolbar. The user asked for a panel like Add track and Add module instead, opened from the right
+side of the view, with no trace of the assistant in the main view until it is enabled.
+
+*Decision.* `AssistantDock` (`ui/ai/assistantDock.tsx`) is the last column of the app: the panel, or a strip in its place, made by the same
+`FoldStrip` and `FoldButton` (`ui/foldStrip.tsx`) as the palettes'. While neither a key nor the plan is there it renders nothing, takes no
+column and listens for no key. The strip pulses while an answer comes, and what was typed stays while the panel is folded. In a window under
+1000 px the open panel lies over the views, as the palettes do. It takes the keyboard only when opened by hand, not when the page opens with it.
+Its left edge is dragged to size it, by the same `useDivider` (`ui/divider.ts`) as the divider between the views. The width and whether it is open are settings, so a reload
+restores them: on claude.ai as soon as the plan is found, with a key once it is given again, as a key is never kept (decision 48).

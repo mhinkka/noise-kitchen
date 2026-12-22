@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { enginePatch } from '../../src/core/bypass';
 import { freshIds } from '../../src/core/patch';
 import {
-  activeLoop, addTrack, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
+  activeLoop, addTrack, barCount, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
   removeClips, removeTrack, renameTrack, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
   updateInstrument, updateInstruments, type Song,
 } from '../../src/core/song';
@@ -19,6 +19,14 @@ const three = () => addTrack(addTrack(songFromPatch(named('A')), named('B')), na
 const names = (s: Song) => s.tracks.map(trackName);
 /** A copy as it would come back from storage. */
 const stored = <T>(x: T): unknown => JSON.parse(JSON.stringify(x));
+
+describe('barCount', () => {
+  it('counts to the end of the bar the last clip ends in, and is 0 without clips', () => {
+    const s = songFromPatch(named('A')), at = (start: number, length: number) => putClip(s, s.tracks[0].id, makeClip(start, length));
+    expect(barCount(s)).toBe(0);
+    expect([barCount(at(0, 4)), barCount(at(4, 5)), barCount({ ...at(0, 6), beatsPerBar: 3 })]).toEqual([1, 3, 2]);
+  });
+});
 
 describe('songFromPatch', () => {
   it('makes the rack, unchanged, the instrument of the only track, named after it', () => {

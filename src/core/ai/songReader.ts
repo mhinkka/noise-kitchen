@@ -2,7 +2,7 @@
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
 import { noteName } from '../params';
 import { instrumentName } from '../instrumentInfo';
-import { songEnd, trackName, type Clip, type Note, type Song, type Track } from '../song';
+import { barCount, trackName, type Clip, type Note, type Song, type Track } from '../song';
 import { barBeat } from '../songTime';
 import { defOf } from '../subpatch';
 import type { ModuleState, Patch } from '../types';
@@ -111,7 +111,7 @@ export function describeSong(s: Song): Record<string, unknown> {
   return {
     name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
     bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s.beatsPerBar)}`),
-    beatsPerBar: s.beatsPerBar, swing: s.swing, bars: Math.ceil(songEnd(s) / s.beatsPerBar),
+    beatsPerBar: s.beatsPerBar, swing: s.swing, bars: barCount(s),
     loop: s.loop ? `${barBeat(s.loop.start, s.beatsPerBar)} to ${barBeat(s.loop.end, s.beatsPerBar)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1),
     tracks: s.tracks.map(t => describeTrack(t, s)),

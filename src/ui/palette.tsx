@@ -3,6 +3,7 @@
 // with sub-menus as sections that open in place. Used by the Add module and Add track palettes.
 import { useRef, useState } from 'react';
 import { DeleteButton } from './deleteButton';
+import { FoldButton, FoldStrip } from './foldStrip';
 import { focusEntry, NARROW, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './dropMenu';
 
 /** The contents of a view with a palette at their left. */
@@ -27,9 +28,7 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
 
   if (!open) {
     return (
-      <button className="pal-strip" aria-expanded={false} onClick={() => { setByHand(true); onOpen(true); }} data-tip={`${tip} Click to open.`} data-tip-title={label}>
-        <span>+ {label}</span>
-      </button>
+      <FoldStrip label={`+ ${label}`} title={label} tip={tip} onOpen={() => { setByHand(true); onOpen(true); }} />
     );
   }
 
@@ -90,7 +89,7 @@ export function Palette({ label, tip, open, onOpen, entries, search, onLeave }: 
     <section className="pal" aria-label={label} onKeyDown={key} onPointerLeave={e => { if (e.pointerType === 'mouse') onLeave?.(); }}>
       <header className="pal-top">
         <b data-tip={tip} data-tip-title={label}>{label}</b>
-        <button aria-expanded aria-label={`Fold away ${label}`} title="Fold this panel away" onClick={() => onOpen(false)}>◂</button>
+        <FoldButton title={label} onFold={() => onOpen(false)} />
       </header>
       <input className="pm-search pal-search" type="search" value={text} placeholder={search.placeholder} aria-label={search.placeholder} enterKeyHint="go"
         autoFocus={byHand && window.matchMedia('(pointer: fine)').matches}

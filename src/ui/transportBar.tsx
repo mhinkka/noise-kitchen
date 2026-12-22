@@ -2,12 +2,11 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
-import { barBeat } from '../core/songTime';
 import { setTempoAt } from '../core/tempo';
-import { useRaf } from './hooks';
 import { LoopIcon } from './loopIcon';
 import { playOrStop } from './playSong';
 import { setSettings, useSettings } from './settings';
+import { SongPlace } from './songPlace';
 import type { Recording } from './useRecording';
 import { loopToggled } from '../core/undoLabels';
 
@@ -31,7 +30,6 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
   const { recordKnobs } = useSettings();
   const looping = !!song.loop && !song.loop.off;
   const playing = usePlaying(engine);
-  const place = useRef<HTMLSpanElement>(null);
 
   const toggle = useCallback(() => playOrStop(engine), [engine]);
 
@@ -44,14 +42,6 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);
   }, [toggle]);
-
-  // Written only when it changes, as it is read at every frame
-  const shown = useRef('');
-  useRaf(() => {
-    const left = transport.countdown(); // of the count-in before a recording
-    const text = left ? `−${left}` : barBeat(transport.position(), transport.beatsPerBar);
-    if (text !== shown.current && place.current) place.current.textContent = shown.current = text;
-  }, true);
 
   return (
     <span className="tgroup tport" role="group" aria-label="Song">
@@ -76,7 +66,7 @@ export function TransportBar({ engine, song, edits, recording }: { engine: Engin
         title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
         <LoopIcon />
       </button>
-      <span className="tport-at" ref={place} title="Where the song is: bar and beat" />
+      <SongPlace engine={engine} song={song} />
       <Tempo key={bpm} bpm={bpm} onSet={v => edits.change(s => setTempoAt(s, transport.position(), v), `Set the tempo to ${v}`)} />
     </span>
   );

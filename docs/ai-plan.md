@@ -57,7 +57,7 @@ a key (the Claude Console), that its use is billed to the user and that what is 
 Nothing else of the assistant shows: no model or effort choice, no *Clear the conversation*, no panel, button or shortcut.
 
 Once a key is given and checked, the section shows the rest: *Forget the key* (the key itself is never shown again, only that one is in use),
-the model and effort (decision 8), and *Clear the conversation* (decision 9); and the panel, its toolbar button and shortcut appear.
+the model and effort (decision 8), and *Clear the conversation* (decision 9); and the panel (or the strip it folds into) and its shortcut appear.
 
 ### 4. Approval for what cannot be undone, and prompt injection
 
@@ -280,7 +280,7 @@ so a new view or dialog is added there once.
 
 `ui/ai/assistantPanel.tsx`: a panel beside the views (like the palettes, and closable), with the conversation, a field, a Stop button,
 and the *Changes* list under each answer. Text streams as it comes; tool calls show as short chips ("Added VCF to Bass"). Approvals are cards in the
-conversation with a Yes and a No. A key shortcut and a toolbar button open it, both only while there is a key. The conversation is kept in
+conversation with a Yes and a No. A key shortcut and a strip at the right edge open it, both only while the assistant is enabled. The conversation is kept in
 the browser (decision 9).
 
 `ui/ai/assistantLoop.ts` is a class (state and behaviour): it holds the conversation, runs the loop, streams, stops when asked (an

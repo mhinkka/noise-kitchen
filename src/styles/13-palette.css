@@ -1,11 +1,12 @@
-/* The palettes at the left of the tracks and the rack: Add track and Add module (ui/palette.tsx). */
+/* The palettes at the left of the tracks and the rack: Add track and Add module (ui/palette.tsx). The strip and the fold button are the
+   assistant's too (ui/foldStrip.tsx). */
 .pal-row{position:relative;flex:1;display:flex;min-width:0;min-height:0}
 .pal-row>:last-child{flex:1;min-width:0}
 .pal{flex:none;display:flex;flex-direction:column;width:250px;min-height:0;background:#1f2024;border-right:1px solid #000}
 .pal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 4px 12px}
 .pal-top b{font:700 15px/1.2 var(--cond);color:#d8dae0}
-.pal-top button{min-width:32px;min-height:28px;border:0;border-radius:5px;background:none;color:#8a8d96;font-size:15px;cursor:pointer}
-.pal-top button:hover{background:#34363c;color:#eee}
+.pal-fold{min-width:32px;min-height:28px;border:0;border-radius:5px;background:none;color:#8a8d96;font-size:15px;cursor:pointer}
+.pal-fold:hover{background:#34363c;color:#eee}
 .pal .pal-search{flex:none;width:auto;margin:0 8px 6px}
 .pal-list,.pal-inner{list-style:none;margin:0;padding:0}
 .pal-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 8px}
@@ -34,9 +35,10 @@
 .pal-strip span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
 .pal-strip{display:flex;justify-content:center;align-items:flex-start}
 .pal-strip:hover{background:#2c2d32;color:#ffd27a}
+.pal-strip.right{border-right:0;border-left:1px solid #000}
 /* Touch devices, where nothing can be pointed at without pressing it: what a mouse finds by hovering always shows.
    any-pointer: also a tablet with a mouse or trackpad, whose screen is still touched */
-@media (any-pointer:coarse){.pal-entry{min-height:40px}.pal-top button{min-height:36px;min-width:40px}.pal-star{opacity:.6}.pal-entry:not(:last-child){padding-right:34px}}
+@media (any-pointer:coarse){.pal-entry{min-height:40px}.pal-fold{min-height:36px;min-width:40px}.pal-star{opacity:.6}.pal-entry:not(:last-child){padding-right:34px}}
 /* On a small screen it lies over the view */
 @media (max-width:700px){.pal{position:absolute;z-index:40;top:0;bottom:0;left:0;width:min(290px,88%);box-shadow:6px 0 24px #000a}}
 /* The delete button of what the user saved, in palettes and menus: a bin, which asks once in red. In a palette it is left of the star */

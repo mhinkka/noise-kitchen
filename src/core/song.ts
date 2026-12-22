@@ -304,9 +304,12 @@ const tidyLength = (beats: number) => clamp(beats, MIN_LENGTH, MAX_BEAT);
 /** The beat where the last clip ends; 0 without clips. */
 export const songEnd = (s: Song) => s.tracks.reduce((end, t) => t.clips.reduce((e, c) => Math.max(e, c.start + c.length), end), 0);
 
+/** How many bars the song has, to the end of the one its last clip ends in; 0 without clips. */
+export const barCount = (s: Song) => Math.max(0, Math.ceil(songEnd(s) / s.beatsPerBar - 1e-9));
+
 /** Where the song's last bar ends, in beats: that of the bar its last clip ends in. undefined without clips. */
 export const lastBarEnd = (s: Song): number | undefined =>
-  Math.ceil(songEnd(s) / s.beatsPerBar - 1e-9) * s.beatsPerBar || undefined;
+  barCount(s) * s.beatsPerBar || undefined;
 
 /** A new clip. */
 export const makeClip = (start: number, length: number, notes: Note[] = []): Clip =>

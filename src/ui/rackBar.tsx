@@ -1,15 +1,18 @@
-// The toolbar over the rack, for what only concerns the instrument on show: its menus, the rack's zoom and
-// the cables. What concerns both views is in the toolbar at the top of the window (App.tsx).
+// The toolbar over the rack, for what only concerns the instrument on show: its menus, Pause, the rack's zoom
+// and the cables. What concerns both views is in the toolbar at the top of the window (App.tsx).
+import type { Engine } from '../audio/Engine';
+import { PauseButton } from './pauseButton';
 import { CABLE_OPACITY, setSettings, useSettings } from './settings';
 import { ZoomControl } from './zoom';
 
 /** The instrument view's toolbar. children: its menus, at the left. */
-export function RackBar({ zoom, zoomTo, children }: { zoom: number; zoomTo(z: number): void; children: React.ReactNode }) {
+export function RackBar({ engine, zoom, zoomTo, children }: { engine: Engine; zoom: number; zoomTo(z: number): void; children: React.ReactNode }) {
   const { showCables, cableOpacity } = useSettings();
   return (
     <div className="tools viewbar" role="toolbar" aria-label="Instrument">
       {children}
       <span className="tspacer" />
+      <PauseButton engine={engine} />
       <ZoomControl zoom={zoom} zoomTo={zoomTo} />
       <div className="op">
         <button className={'cabtoggle' + (showCables ? ' on' : '')} aria-pressed={showCables} onClick={() => setSettings({ showCables: !showCables })}

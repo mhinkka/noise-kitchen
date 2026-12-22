@@ -121,7 +121,7 @@ export function AssistantSettings() {
       <fieldset className="set-row">
         <legend>Conversation</legend>
         <p className="ai-key-row">
-          <span className="empty">Kept in this browser until you clear it, so you can go on after a reload. Open the assistant with the Assistant button in the toolbar, or Ctrl+I.</span>
+          <span className="empty">Kept in this browser until you clear it, so you can go on after a reload. Open the assistant with the strip at the right edge of the app, or Ctrl+I.</span>
           <ClearConversation />
         </p>
       </fieldset>

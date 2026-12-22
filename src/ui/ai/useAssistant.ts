@@ -6,7 +6,7 @@ import { offeredModels, usableModel } from '../../core/ai/models';
 import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
 import { describeUi, type UiState } from '../../core/ai/uiState';
 import { instrumentName } from '../../core/instrumentInfo';
-import { songEnd, trackName, type Song } from '../../core/song';
+import { barCount, trackName, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { moduleLabel } from '../../core/ai/songReader';
 import type { SubPath } from '../../core/subPath';
@@ -74,7 +74,7 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
   const rollOf = a.roll ? a.song.tracks.map(tr => ({ tr, c: tr.clips.find(c => c.id === a.roll) })).find(x => x.c) : undefined;
   const loop = a.song.loop && !a.song.loop.off ? `${barBeat(a.song.loop.start, bar)} to ${barBeat(a.song.loop.end, bar)}` : null;
   return {
-    song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: Math.ceil(songEnd(a.song) / bar), bpm: Math.round(t.bpm), beatsPerBar: bar },
+    song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: barCount(a.song), bpm: Math.round(t.bpm), beatsPerBar: bar },
     transport: { playing: t.playing, position: barBeat(t.position(), bar), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0), recording: a.engine.recorder.state().recording },
     view: { shown: s.view, mixer: s.mixer },
     track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },

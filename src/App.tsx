@@ -15,8 +15,7 @@ import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf
 import { addedModules } from './core/undoLabels';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
 import { useAssistantWay } from './ui/ai/assistantAccess';
-import { AssistantButton } from './ui/ai/assistantButton';
-import { AssistantPanel } from './ui/ai/assistantPanel';
+import { AssistantDock } from './ui/ai/assistantDock';
 import { AssistantVeil } from './ui/ai/assistantVeil';
 import { openDialogTitle, useAssistant } from './ui/ai/useAssistant';
 import { getDef } from './modules';
@@ -449,7 +448,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, [engine, changeSong]);
   const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
   // The assistant reads the app as it is at each question; it shows, and asks Claude, only while there is a key
-  const aiShown = useAssistantWay() !== null && settings.assistantOpen;
+  const aiOn = useAssistantWay() !== null;
   const assistant = useAssistant({
     song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
@@ -1151,30 +1150,20 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           <MasterVolume engine={engine} song={song} edits={history} lines={lines.open} />
           <BackToLine engine={engine} />
           <span className="tspacer" />
-          <AssistantButton />
           {settings.showCpu && <LoadMeter song={song} patch={root} sampleRate={engine.ctx.sampleRate} onReveal={revealOne} />}
-          <button className={'power pause' + (audioOn ? ' on' : '')}
-            title={audioOn ? 'Pause all sound: the rack stops computing until you resume'
-              : audioOff ? 'Resume sound' : 'The browser is holding sound until you click: resume it'}
-            onClick={() => { engine.setOn(!audioOn); setSettings({ paused: audioOn }); }}>
-            <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
-              {audioOn ? <path d="M2 1.5h2v7H2zM6 1.5h2v7H6z" /> : <path d="M2.5 1.2 8.8 5 2.5 8.8z" />}
-            </svg>
-            {audioOn ? 'Pause' : 'Resume'}
-          </button>
           <button className="icon cog" aria-label="Settings" title="Settings: live displays, CPU meter, tooltips, cables, Welcome and About" onClick={() => setSettingsOpen(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)" /></svg>
           </button>
         </div>
       </header>
-      <div className={'main' + (guided ? '' : ' noguide') + (aiShown ? ' withai' : '')}>
+      <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
           tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
-            <RackBar zoom={zoom} zoomTo={zoomTo}>
+            <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}>
               <InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />
             </RackBar>
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
@@ -1208,7 +1197,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
-        {aiShown && <AssistantPanel loop={assistant.loop} onShow={assistant.show} suggest={assistant.suggest} onClose={() => setSettings({ assistantOpen: false })} />}
+        <AssistantDock assistant={assistant} />
       </div>
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}

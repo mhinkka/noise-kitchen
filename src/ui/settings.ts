@@ -1,5 +1,6 @@
 // App settings: how the page looks and behaves in this browser, not part of any instrument.
 // A small store outside React, so animation loops and the tooltip can read it without re-rendering.
+import { clamp } from '../core/params';
 import { DEFAULT_EFFORT, DEFAULT_MODEL, effortOf, modelOf, type Effort } from '../core/ai/models';
 import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
@@ -32,7 +33,7 @@ export interface Settings {
   trackPalette: string[];
   /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
   steadyAudio: boolean;
-  /** Whether all sound is paused (the toolbar's Pause button); kept so a reload stays paused. */
+  /** Whether all sound is paused (the instrument view's Pause button); kept so a reload stays paused. */
   paused: boolean;
   /** What fills the window (the toolbar's view buttons). */
   view: View;
@@ -72,8 +73,10 @@ export interface Settings {
   aiModel: string;
   /** How hard the assistant thinks. */
   aiEffort: Effort;
-  /** Whether the assistant's panel is open (it shows only while there is a key). */
+  /** Whether the assistant's panel is open rather than folded (either shows only once the assistant is enabled). */
   assistantOpen: boolean;
+  /** The width of the assistant's panel, in pixels. */
+  assistantWidth: number;
   /** Whether the assistant may search the web (decision 53). Off at first: searches cost extra, and an organization may not allow them. */
   aiWebSearch: boolean;
   /** The tracks whose rows of lines are shown in the tracks view, by id (see ui/useLines.ts). */
@@ -116,6 +119,14 @@ export const VIEWS: { id: View; label: string; tip: string }[] = [
 ];
 /** How little and how much of the height the tracks can take in the split view. */
 export const SPLIT = { min: 0.1, max: 0.9 };
+/** How narrow and how wide the assistant's panel can be made, in pixels; a small window limits it further. */
+export const ASSISTANT_WIDTH = { min: 280, max: 900 };
+
+/** A number read back, kept within a range; the fallback if it is no number. */
+const within = (x: unknown, { min, max }: { min: number; max: number }, fallback: number) => {
+  const n = Number(x);
+  return Number.isFinite(n) ? clamp(n, min, max) : fallback;
+};
 
 /** Whether the window is wide enough for the palettes to be open from the start. */
 const roomy = () => globalThis.innerWidth >= 900;
@@ -123,7 +134,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, aiWebSearch: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, aiWebSearch: false, lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -131,12 +142,11 @@ function load(): Settings {
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
     if (!CABLE_SAGS.some(r => r.id === s.cableSag)) s.cableSag = d.cableSag;
-    const op = Number(s.cableOpacity);
-    s.cableOpacity = Number.isFinite(op) ? Math.min(CABLE_OPACITY.max, Math.max(CABLE_OPACITY.min, op)) : d.cableOpacity;
+    s.cableOpacity = within(s.cableOpacity, CABLE_OPACITY, d.cableOpacity);
     if (!VIEWS.some(v => v.id === s.view)) s.view = d.view;
     if (s.singleView !== 'tracks') s.singleView = 'instrument';
-    const at = Number(s.splitAt);
-    s.splitAt = Number.isFinite(at) ? Math.min(SPLIT.max, Math.max(SPLIT.min, at)) : d.splitAt;
+    s.splitAt = within(s.splitAt, SPLIT, d.splitAt);
+    s.assistantWidth = within(s.assistantWidth, ASSISTANT_WIDTH, d.assistantWidth);
     if (!ZOOMS.some(z => z === s.timelineZoom)) s.timelineZoom = d.timelineZoom;
     if (!ZOOMS.some(z => z === s.rollZoom)) s.rollZoom = d.rollZoom;
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];

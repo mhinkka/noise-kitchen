@@ -37,7 +37,7 @@ export function describeUi(s: UiState): string {
   return [
     `Song: “${s.song.name}”, ${s.song.tracks} track${s.song.tracks === 1 ? '' : 's'}, ${s.song.bars} bar${s.song.bars === 1 ? '' : 's'} long, ${s.song.bpm} BPM, ${s.song.beatsPerBar} beats to a bar.`,
     `Transport: ${t.playing ? (t.countingIn ? 'counting in' : 'playing') : 'stopped'} at bar ${t.position}${t.loop ? `, looping ${t.loop}` : ''}${t.armed ? `, ${t.recording ? 'recording' : 'recording armed'} on “${t.armed}”` : ''}.`,
-    `Sound: ${{ on: 'running', paused: 'paused by the user (Resume in the toolbar)', waiting: 'waiting for a click or key, as the browser starts sound only then' }[s.audio]}.`,
+    `Sound: ${{ on: 'running', paused: 'paused by the user (Resume in the instrument view’s toolbar, or Play)', waiting: 'waiting for a click or key, as the browser starts sound only then' }[s.audio]}.`,
     `View: ${shown}${s.view.mixer && s.view.shown !== 'instrument' ? ', with the tracks as the mixer' : ''}.`,
     `Track on show: “${s.track.name}” (id ${s.track.id}), instrument “${s.track.instrument}”${where ? `, inside the sub-patch ${s.track.subPatch.map(n => `“${n}”`).join(' › ')}` : ''}.`,
     `Selected modules: ${list(s.selectedModules.map(m => `${m.name} (${m.id})`))}.`,

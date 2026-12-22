@@ -1,8 +1,9 @@
 // The two views, tracks above and the instrument below, with a divider between them to share the space.
 // Either can also fill the window alone. Both stay mounted while hidden, so the rack keeps its scroll
 // position and KEYS still plays from the computer keyboard.
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { clamp } from '../core/params';
+import { useDivider } from './divider';
 import { getSettings, setSettings, SPLIT, VIEWS, type View } from './settings';
 
 /** How far one press of an arrow key moves the divider, as a share of the height. */
@@ -40,32 +41,10 @@ export function ViewSwitch({ view }: { view: View }) {
 /** The tracks and instrument panes. at: the tracks' share of the height when both show. */
 export function SplitView({ view, at, tracks, instrument }: { view: View; at: number; tracks: React.ReactNode; instrument: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  /** Where the divider is during a drag; it is kept in the settings when the drag ends. */
-  const [dragAt, setDragAt] = useState<number | null>(null);
-  const drag = useRef<{ y: number; at: number } | null>(null);
-  const now = dragAt ?? at;
-
-  const down = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { y: e.clientY, at };
-  };
-  const move = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (d && (dragAt !== null || e.clientY !== d.y)) setDragAt(dividerAt(d.at, e.clientY - d.y, box.current?.clientHeight ?? 0));
-  };
-  const end = () => {
-    drag.current = null;
-    if (dragAt !== null) setSettings({ splitAt: dragAt });
-    setDragAt(null);
-  };
-  const key = (e: React.KeyboardEvent) => {
-    const to = { ArrowUp: at - KEY_STEP, ArrowDown: at + KEY_STEP, Home: SPLIT.min, End: SPLIT.max }[e.key];
-    if (e.key === 'Enter') showView(getSettings().singleView);
-    else if (to !== undefined) setSettings({ splitAt: clamp(to, SPLIT.min, SPLIT.max) });
-    else return;
-    e.preventDefault();
-  };
+  const { now, bar } = useDivider({
+    axis: 'y', value: at, ...SPLIT, step: KEY_STEP, place: (from, px) => dividerAt(from, px, box.current?.clientHeight ?? 0), onSet: splitAt => setSettings({ splitAt }),
+  });
+  const single = () => showView(getSettings().singleView);
 
   const rows = view === 'split' ? `minmax(0,${now * 100}fr) auto minmax(0,${(1 - now) * 100}fr)`
     : view === 'tracks' ? 'minmax(0,1fr) 0 0' : '0 0 minmax(0,1fr)';
@@ -73,10 +52,9 @@ export function SplitView({ view, at, tracks, instrument }: { view: View; at: nu
     <div className="split" ref={box} style={{ gridTemplateRows: rows }}>
       <div className={'split-pane' + (view === 'instrument' ? ' split-hid' : '')}>{tracks}</div>
       {view === 'split' ? (
-        <div className={'split-bar' + (dragAt !== null ? ' on' : '')} role="separator" aria-orientation="horizontal" tabIndex={0}
+        <div {...bar}
           aria-label="Divider between the tracks and the instrument" aria-valuemin={SPLIT.min * 100} aria-valuemax={SPLIT.max * 100} aria-valuenow={Math.round(now * 100)}
-          onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onKeyDown={key}
-          onDoubleClick={() => showView(getSettings().singleView)}
+          onKeyDown={e => { if (e.key === 'Enter') { single(); e.preventDefault(); } else bar.onKeyDown(e); }} onDoubleClick={single}
           data-tip="Drag to share the space between the tracks and the instrument, or use the arrow keys. Double-click to go back to one view." data-tip-title="Divider" />
       ) : <div />}
       <div className={'split-pane' + (view === 'tracks' ? ' split-hid' : '')}>{instrument}</div>

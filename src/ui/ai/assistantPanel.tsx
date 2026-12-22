@@ -6,6 +6,10 @@ import { costText } from '../../core/ai/cost';
 import type { ShownEntry, ShownPart } from '../../core/ai/conversation';
 import type { Change } from '../../core/ai/operations';
 import { Markdown } from '../markdown';
+import { clamp } from '../../core/params';
+import { useDivider } from '../divider';
+import { FoldButton } from '../foldStrip';
+import { ASSISTANT_WIDTH, setSettings, useSettings } from '../settings';
 import type { AssistantLoop } from './assistantLoop';
 import { useAssistantWay } from './assistantAccess';
 import { conversation } from './conversationStore';
@@ -111,14 +115,28 @@ export function ClearConversation({ disabled }: { disabled?: boolean }) {
   );
 }
 
-/** The panel. onClose hides it; the conversation stays. */
-export function AssistantPanel({ loop, onShow, suggest, onClose }: { loop: AssistantLoop; onShow: ShowChange; suggest(): string[]; onClose(): void }) {
+/** The widest the panel can be in this window: the views keep some room, unless the window is so narrow that the panel lies over them. */
+const widest = () => Math.min(ASSISTANT_WIDTH.max, innerWidth > 1000 ? innerWidth * 0.6 : innerWidth);
+
+/** The width a drag of the panel's left edge gives: wider to the left. */
+export const panelWidth = (from: number, px: number, most: number) => clamp(Math.min(from, most) - px, ASSISTANT_WIDTH.min, Math.max(ASSISTANT_WIDTH.min, most));
+
+/**
+ * The panel. text: what is typed and not sent; focus: whether typing goes to the field as it opens; onFold folds it away, and the
+ * conversation stays.
+ */
+export function AssistantPanel({ loop, onShow, suggest, text, setText, focus, onFold }: {
+  loop: AssistantLoop; onShow: ShowChange; suggest(): string[]; text: string; setText(t: string): void; focus: boolean; onFold(): void;
+}) {
   const chat = useSyncExternalStore(conversation.subscribe, () => conversation.get());
   const live = useSyncExternalStore(loop.subscribe, () => loop.live);
   const running = live !== null, way = useAssistantWay();
-  const [text, setText] = useState('');
+  const { now: width, bar } = useDivider({
+    axis: 'x', value: useSettings().assistantWidth, ...ASSISTANT_WIDTH, step: -24, place: (from, px) => panelWidth(from, px, widest()),
+    onSet: w => setSettings({ assistantWidth: Math.round(w) }),
+  });
   const list = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { field.current?.focus(); }, []);
+  useEffect(() => { if (focus) field.current?.focus(); }, [focus]);
   // Follows the newest text, unless the user has scrolled up to read
   useEffect(() => {
     const el = list.current;
@@ -127,7 +145,9 @@ export function AssistantPanel({ loop, onShow, suggest, onClose }: { loop: Assis
   const send = () => { if (!text.trim() || running) return; void loop.ask(text); setText(''); };
 
   return (
-    <aside className="ai-panel" aria-label="Assistant">
+    <aside className="ai-panel" aria-label="Assistant" style={{ width }}>
+      <div {...bar} aria-label="Width of the assistant" aria-valuemin={ASSISTANT_WIDTH.min} aria-valuemax={ASSISTANT_WIDTH.max} aria-valuenow={Math.round(width)}
+        data-tip="Drag to make the panel wider or narrower, or use the arrow keys." data-tip-title="Divider" />
       <header className="ai-head">
         <b>Assistant</b>
         {way === 'plan'
@@ -138,7 +158,7 @@ export function AssistantPanel({ loop, onShow, suggest, onClose }: { loop: Assis
           </>}
         <span className="ai-gap" />
         <ClearConversation disabled={running || !chat.shown.length} />
-        <button className="ai-x" aria-label="Close the assistant" data-tip="Close (Ctrl+I). The conversation is kept." onClick={onClose}>×</button>
+        <FoldButton title="Assistant" side="right" keys="Ctrl+I" onFold={onFold} />
       </header>
       <div className="ai-list" ref={list}>
         {!chat.shown.length && !live && (
