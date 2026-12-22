@@ -140,9 +140,11 @@ The assistant cannot hear the song, so it goes by the notes, what it knows of th
 
 #### Import tracker files
 
-The same menu entry, or a file dropped on the tracks, opens **MOD files** of ProTracker and the trackers that followed it, with 1 to 32 channels, as songs to edit: a track for each sample, played by KEYS and MULTI, a clip and a section for each pattern, and the effects as pitch bends, volume and pan. Uneven speeds become tempo changes, or swing where they go by turns.
+The same menu entry, or a file dropped on the tracks, opens **MOD files** of ProTracker and the trackers that followed it, and **XM files** of FastTracker 2, with 1 to 32 channels, as songs to edit: a track for each instrument, played by KEYS and MULTI with its own samples, a clip and a section for each pattern, and the effects as pitch bends, volume and pan. Uneven speeds become tempo changes, or swing where they go by turns.
 
-A dialog first shows the samples; hear them, leave some out, and choose *Original stereo* for channels wholly left and right. The samples go into a category of the song's name, and opening the same file again adds none. What a song cannot hold, such as the Amiga's filter, is named in the dialog. A song that goes round has its loop marked: switch *Loop* on. XM, S3M and IT files do not open yet.
+The instruments of an XM file keep the samples of their keys, their volume and pan envelopes and their fade, all of which you can change in MULTI. Notes that ring on after they are let go and notes that are cut off are on tracks of their own. A volume for the whole song that changes becomes a line for the master volume.
+
+A dialog first shows the instruments; hear them, leave some out, and for a MOD file choose *Original stereo* for channels wholly left and right. The samples go into a category of the song's name, and opening the same file again adds none. What a song cannot hold, such as the Amiga's filter, is named in the dialog. A song that goes round has its loop marked: switch *Loop* on. S3M and IT files do not open.
 
 #### Save a song as a MIDI file
 
@@ -524,7 +526,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
 | Read about the instrument on the rack | Hover over its name over the rack, or over the track's name | Hold a finger on its name; lifting the finger does not open the menu |
-| Import a MIDI or tracker (MOD) file | Song menu → *Import MIDI or tracker file…*, or drop the file on the tracks | Song menu → *Import MIDI or tracker file…* |
+| Import a MIDI or tracker (MOD, XM) file | Song menu → *Import MIDI or tracker file…*, or drop the file on the tracks | Song menu → *Import MIDI or tracker file…* |
 | Save as a MIDI file | Song menu → *Song properties…* → Export / Import → *Save as MIDI file…* | The same |
 | Read about a song and its instruments | Hover over a song in the Song menu, or over the Song button; then over an instrument in the tooltip | Hold a finger on the song; then tap an instrument in the tooltip |
 | Read about an instrument in Instruments by Module or by Category | Hover over it: its tooltip shows its description and the modules it uses. Move onto the tooltip to scroll a long description or open it in a separate dialog | Hold a finger on it; lifting the finger does not load it. Tap the tooltip's icon to open the description in a separate dialog |

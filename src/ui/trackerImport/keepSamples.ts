@@ -28,7 +28,7 @@ function freeCategory(song: string, ours: readonly string[]): string | undefined
 /** Keeps the samples with these numbers. song: its name, for their category. Throws if one cannot be kept at all. */
 export async function keepSamples(ctx: BaseAudioContext, m: TrackerModule, numbers: Iterable<number>, song: string): Promise<KeptSamples> {
   await loadedSample(''); // once those in the browser are read
-  const wanted = [...new Set(numbers)].map(n => { const s = m.samples[n]; return { n, name: s.name.trim() || `Sample ${n + 1}`, bytes: writeWav([s.data], s.rate, { loop: s.loop, root: ROOT }) }; });
+  const wanted = [...new Set(numbers)].map(n => { const s = m.samples[n]; return { n, name: s.name.trim() || `Sample ${n + 1}`, bytes: writeWav([s.data], s.rate, { loop: s.loop, root: s.root ?? ROOT }) }; });
   const here = listSamples().filter(s => !s.builtin), ids = new Map<number, string>(), ours: string[] = [];
   for (const w of wanted) {
     const same = here.find(s => s.size === w.bytes.byteLength && sameBytes(storedSample(s.id)!.bytes, w.bytes));

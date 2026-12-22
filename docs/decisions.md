@@ -1362,3 +1362,20 @@ Samples are added first, which is what may fail for want of room; none is delete
 - An export holds the mix and the limited sound in memory at once.
 - Change the limiter only in `masterLimiter`, so that exports sound as the app does. The mix must start at a whole block of 128 frames, and `LIMITER_DELAY` is still cut off songs.
 - Use `glide` for a new parameter that follows a control, and never `setTargetAtTime` by itself.
+
+## 87. An XM file's envelopes stay in MULTI, and its notes tell only the rest
+
+*Context.* Instruments of XM files have several samples, envelopes for volume and pan, a fade once a key is let go, and a vibrato of their own. The player (decision 84) could have written all of that into the lanes, as it does with effects.
+
+*Decision.*
+- **Envelopes and the fade go into MULTI**, where they can be seen and changed, and where every new note has them. The player follows them only to know when a note is over.
+- **Notes that ring on and notes that are cut off are on tracks of their own.** In a tracker the next note in a channel ends the last one at once; MULTI has one Release for all its notes. A note that dies away by itself ends where it was let go, with the fade as Release. One cut off lasts until then, with its fade written into the volume lane.
+- **The instrument's own vibrato is written into the bends**, as MULTI has none.
+- **The volume of everything is a line for the master volume**, or part of the tracks' levels if it never changes.
+- **`XmChannel` extends `Channel`** (a Template method), and the ways to count pitch are `Periods` (a Strategy), so MOD files play as they did.
+- **A sample's own pitch is in its rate.** One no browser can play is moved by whole octaves, with its root note.
+
+*Consequences.*
+- Envelopes are counted in ticks but kept in seconds, at the pace most of the song has. The dialog says so when the tempo changes.
+- Left out and said: jumping within an envelope (L). An instrument named without a note starts its envelope over with a new note from the same place in the sample.
+- The effects follow the published behaviour of FastTracker 2, such as its arpeggio, which goes the other way round. Tests cover them by numbers; no real file has been compared by ear.

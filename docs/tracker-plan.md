@@ -1,7 +1,7 @@
 # Plan: managing samples, and opening tracker modules (MOD and XM)
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be "simplified".
-Status: **phases 0 to 2 are built** (decisions 82 to 84 in decisions.md): samples can be managed, MULTI plays them, and MOD files open as songs. Not done of phase 2: the user has yet to listen to files they know.
+Status: **phases 0 to 3 are built** (decisions 82 to 84 and 87 in decisions.md): samples can be managed, MULTI plays them, and MOD and XM files open as songs. Not done of phases 2 and 3: the user has yet to listen to files they know, and OpenMPT's test modules have not been tried.
 
 ## What the user asked for
 
@@ -297,7 +297,7 @@ The samples go into a category of the song's name; opening the same file again a
 
 By ear: the user opens five files they know, beside a tracker or OpenMPT.
 
-### Phase 3: XM files
+### Phase 3: XM files (built)
 
 Zones, envelopes, the volume column, both ways of counting pitch, up to 32 channels and 128 instruments. The vibrato of an instrument is written into the bends.
 

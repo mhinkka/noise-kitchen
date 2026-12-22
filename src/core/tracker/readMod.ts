@@ -1,7 +1,7 @@
 // Reads MOD files, of ProTracker and the many trackers that followed it: 31 samples (or 15, in the oldest), and 1 to 32 channels. Damaged ones
 // are read as far as they go. Pure rules. See https://wiki.multimedia.cx/index.php/Protracker_Module
 import type { Loop } from '../wavFile';
-import { MAX_CHANNELS, ROOT, ROOT_PERIOD, type Cell, type TrackerModule, type TrackerSample } from './module';
+import { ALL_KEYS, MAX_CHANNELS, ROOT, ROOT_PERIOD, type Cell, type TrackerModule, type TrackerSample } from './module';
 
 const TITLE = 20, HEAD = 30, NAME = 22, ORDERS = 128, ROWS = 64, CELL = 4;
 /** Where the mark of a file with 31 samples is, which also tells how many channels it has. */
@@ -86,6 +86,7 @@ export function readMod(b: Uint8Array, old = false): TrackerModule | null {
   });
   return {
     kind: `MOD, ${channels} channel${channels === 1 ? '' : 's'}`, title: textAt(b, 0, TITLE).trim(), channels, orders, patterns, samples,
+    instruments: samples.map((s, sample) => ({ name: s.name, zones: [{ sample, ...ALL_KEYS }], fade: 0 })),
     speed: 6, tempo: 125, amiga: !known || AMIGA.includes(mark), ...(at > b.length + 2 ? { damaged: true } : {}),
   };
 }

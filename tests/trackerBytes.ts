@@ -1,4 +1,4 @@
-// Writes MOD files for the tests, as no module of anybody's comes with the app.
+// Writes MOD and XM files for the tests, as no module of anybody's comes with the app.
 import { ROOT, ROOT_PERIOD } from '../src/core/tracker/module';
 
 /** A cell: a MIDI note, a sample from 1, and an effect as trackers write it, such as 0xa04. Any may be 0 for none. */
@@ -29,5 +29,56 @@ export function modBytes({ title = '', mark = 'M.K.', channels = 4, samples = [W
     out.push((sample & 0xf0) | (period >> 8), period & 255, ((sample & 15) << 4) | (effect >> 8), effect & 255);
   }
   for (const s of samples) out.push(...(s.data ?? []).map(x => x & 255));
+  return Uint8Array.from(out);
+}
+
+/** A cell of an XM file: a MIDI note or 'off', an instrument from 1, the volume column, and an effect and its value. */
+export type XmCell = readonly [note: number | 'off', instrument: number, volume?: number, effect?: number, value?: number];
+/** An envelope: points of ticks and values from 0 to 64, and the numbers of the points where it waits and loops. */
+export interface XmEnvelope { points: readonly (readonly [number, number])[]; hold?: number; loop?: readonly [number, number] }
+/** A sample of an XM file. loop: its start and length in samples; both: to and fro. */
+export interface XmSample { name?: string; data?: readonly number[]; wide?: boolean; volume?: number; fine?: number; pan?: number; shift?: number; loop?: readonly [number, number]; both?: boolean }
+/** An instrument. keys: the samples of keys, from the first (MIDI 12) on; the others have sample 0. */
+export interface XmInstrument { name?: string; samples?: readonly XmSample[]; keys?: Readonly<Record<number, number>>; vol?: XmEnvelope; pan?: XmEnvelope; fade?: number; vibrato?: readonly [shape: number, sweep: number, depth: number, rate: number] }
+export interface TestXm {
+  title?: string; channels?: number; linear?: boolean; restart?: number; orders?: readonly number[]; version?: number; rows?: number;
+  patterns?: readonly Record<number, Record<number, XmCell>>[]; instruments?: readonly XmInstrument[];
+}
+
+/** The wave above as an XM sample. */
+export const XM_WAVE: XmSample = { name: 'Wave', data: WAVE.data, loop: [0, 64] };
+
+/** The bytes of an XM file. */
+export function xmBytes({ title = '', channels = 2, linear = true, restart = 0, orders = [0], version = 0x104, rows = 64, patterns = [{}], instruments = [{ samples: [XM_WAVE] }] }: TestXm): Uint8Array {
+  const out: number[] = [], byte = (...n: number[]) => out.push(...n.map(x => x & 255)), word = (...n: number[]) => n.forEach(x => byte(x, x >> 8)), long = (...n: number[]) => n.forEach(x => word(x, x >> 16));
+  const text = (s: string, n: number) => { for (let i = 0; i < n; i++) out.push(s.charCodeAt(i) || 0); };
+  text('Extended Module: ', 17); text(title, 20); byte(0x1a); text('Tests', 20); word(version); long(276);
+  word(orders.length, restart, channels, patterns.length, instruments.length, linear ? 1 : 0, 6, 125);
+  for (let i = 0; i < 256; i++) byte(orders[i] ?? 0);
+  for (const p of patterns) {
+    const cells: number[] = [];
+    for (let row = 0; row < rows; row++) for (let c = 0; c < channels; c++) {
+      const [note, ins, ...rest] = p[row]?.[c] ?? [0, 0], all = [note === 'off' ? 97 : note && note - 11, ins, ...[0, 1, 2].map(i => rest[i] ?? 0)];
+      // A full cell is written as it is, others with a byte that says what follows
+      if (all.every(Boolean)) cells.push(...all); else { cells.push(0x80 | all.reduce((m, x, i) => m | (x ? 1 << i : 0), 0), ...all.filter(Boolean)); }
+    }
+    long(9); byte(0); word(rows, cells.length); byte(...cells);
+  }
+  for (const { name = '', samples = [], keys = {}, vol, pan, fade = 0, vibrato = [0, 0, 0, 0] } of instruments) {
+    long(samples.length ? 263 : 29); text(name, 22); byte(0); word(samples.length);
+    if (!samples.length) continue;
+    long(40);
+    for (let k = 0; k < 96; k++) byte(keys[k + 12] ?? 0);
+    for (const e of [vol, pan]) for (let i = 0; i < 12; i++) word(...(e?.points[i] ?? [0, 0]));
+    byte(vol?.points.length ?? 0, pan?.points.length ?? 0);
+    for (const e of [vol, pan]) byte(e?.hold ?? 0, e?.loop?.[0] ?? 0, e?.loop?.[1] ?? 0);
+    for (const e of [vol, pan]) byte(e ? 1 | (e.hold === undefined ? 0 : 2) | (e.loop ? 4 : 0) : 0);
+    byte(...vibrato); word(fade); for (let i = 0; i < 22; i++) byte(0);
+    for (const { name: n = '', data = [], wide, volume = 64, fine = 0, pan: at = 128, shift = 0, loop, both } of samples) {
+      const size = wide ? 2 : 1;
+      long(data.length * size, (loop?.[0] ?? 0) * size, (loop?.[1] ?? 0) * size); byte(volume, fine, (loop ? (both ? 2 : 1) : 0) | (wide ? 16 : 0), at, shift, 0); text(n, 22);
+    }
+    for (const { data = [], wide } of samples) data.forEach((x, i) => (wide ? word(x - (data[i - 1] ?? 0)) : byte(x - (data[i - 1] ?? 0))));
+  }
   return Uint8Array.from(out);
 }

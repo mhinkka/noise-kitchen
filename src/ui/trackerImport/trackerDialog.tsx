@@ -1,4 +1,4 @@
-// The dialog that opens a tracker module: the samples that play in it, each to hear and to leave out, and what a song cannot keep of it. From
+// The dialog that opens a tracker module: the instruments that play in it, each to hear and to leave out, and what a song cannot keep of it. From
 // there it becomes a new song, or further tracks of the one at hand. Its samples are kept in the browser only then.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Song } from '../../core/song';
@@ -16,7 +16,7 @@ import { soundOf } from './sampleSound';
 /** How far apart the channels are: as on the Amiga, whose left and right were wholly apart, or half of that, which suits headphones. */
 const ORIGINAL = 1, NARROW = 0.5;
 
-const about = (p: TrackerPart) => `${p.notes.length.toLocaleString('en')} note${p.notes.length === 1 ? '' : 's'} in ${p.clips.length} clip${p.clips.length === 1 ? '' : 's'}`;
+const about = (p: TrackerPart) => `${p.samples.length > 1 ? `${p.samples.length} samples · ` : ''}${p.notes.length.toLocaleString('en')} note${p.notes.length === 1 ? '' : 's'} in ${p.clips.length} clip${p.clips.length === 1 ? '' : 's'}`;
 
 /** file: the module; name: the song's name to begin with; song: the one at hand. onOpen takes the new song, onAdd what is added to the one at hand; warning: what to tell of the samples. */
 export function TrackerDialog({ ctx, file, name: fileName, song, onOpen, onAdd, onClose }: {
@@ -57,7 +57,7 @@ export function TrackerDialog({ ctx, file, name: fileName, song, onOpen, onAdd, 
     setBusy(true);
     setFailed('');
     try {
-      const { ids, saved } = await keepSamples(ctx, file, parts.map(p => p.sample), name.trim() || fileName || 'Tracker song');
+      const { ids, saved } = await keepSamples(ctx, file, parts.flatMap(p => p.samples), name.trim() || fileName || 'Tracker song');
       if (!gone.current) then(ids, saved ? undefined : 'This browser could not store its samples, so save the song as a file to keep them.');
     } catch (e) {
       setFailed(e instanceof Error ? e.message : 'Its samples could not be kept.');
@@ -87,10 +87,10 @@ export function TrackerDialog({ ctx, file, name: fileName, song, onOpen, onAdd, 
           })}
             rows={made.parts.map((p, i) => ({
               key: String(i), name: p.name, about: about(p), on: !off.has(i),
-              choice: <button className="trackerplay" aria-label={playing === i ? `Stop ${p.name}` : `Hear ${p.name}`} data-tip={playing === i ? 'Stop' : 'Hear this sample'} onClick={() => hear(i)}>{playing === i ? '■' : '▶'}</button>,
+              choice: <button className="trackerplay" aria-label={playing === i ? `Stop ${p.name}` : `Hear ${p.name}`} data-tip={playing === i ? 'Stop' : p.samples.length > 1 ? 'Hear its main sample' : 'Hear this sample'} onClick={() => hear(i)}>{playing === i ? '■' : '▶'}</button>,
             }))} />
-          <label className="midi-all trackerwide"><input type="checkbox" checked={wide} onChange={e => setWide(e.target.checked)} />
-            <span className="midi-part"><b>Original stereo</b><small>Every channel wholly left or right, as on the Amiga. Otherwise half as wide, which suits headphones.</small></span></label>
+          {!file.xm && <label className="midi-all trackerwide"><input type="checkbox" checked={wide} onChange={e => setWide(e.target.checked)} />
+            <span className="midi-part"><b>Original stereo</b><small>Every channel wholly left or right, as on the Amiga. Otherwise half as wide, which suits headphones.</small></span></label>}
           <MidiRemarks remarks={made.remarks} />
         </section>
         <footer className="lib-foot">

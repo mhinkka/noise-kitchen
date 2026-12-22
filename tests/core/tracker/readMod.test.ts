@@ -46,7 +46,6 @@ describe('reading MOD files', () => {
     }
     expect(readTracker(new Uint8Array(50), 'x.mod')).toMatchObject({ error: expect.stringContaining('could not be read') });
     expect(readTracker(new Uint8Array(0), 'x.txt')).toBeNull();
-    expect(readTracker(new TextEncoder().encode('Extended Module: x'), 'x.xm')).toMatchObject({ error: expect.stringContaining('XM') });
   });
 
   it('knows tracker files by their names, of both styles', () => {

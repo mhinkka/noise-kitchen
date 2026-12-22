@@ -9,7 +9,7 @@ const NAME = new RegExp(`\\.(${ENDINGS.join('|')})$`, 'i'), TYPE = /^audio\/(x-|
 export const MIDI_ACCEPT = [...ENDINGS.map(e => `.${e}`), 'audio/midi', 'audio/x-midi', 'audio/mid'].join(',');
 
 /** The same for tracker files besides. */
-export const MUSIC_ACCEPT = `${MIDI_ACCEPT},.mod,.nst,.stk,.m15,.ust`;
+export const MUSIC_ACCEPT = `${MIDI_ACCEPT},.mod,.xm,.nst,.stk,.m15,.ust`;
 
 /** Whether a file is a MIDI file, which browsers count as audio but cannot play. */
 export const isMidiFile = (f: Pick<File, 'name' | 'type'>) => NAME.test(f.name) || TYPE.test(f.type);
