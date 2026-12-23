@@ -1,0 +1,7 @@
+/* The menu of Humanize (ui/humanizeMenu.tsx) */
+.hum{display:flex;flex-direction:column;gap:8px;width:270px;padding:6px 10px 8px;font-size:13px}
+.hum-line{display:grid;grid-template-columns:62px 1fr 52px;align-items:center;gap:8px;color:#c9cbd1}
+.hum-line input{min-width:0;margin:0}
+.hum-line output{text-align:right;font-variant-numeric:tabular-nums}
+.modmenu .hum-end{display:flex;gap:8px}
+.modmenu .hum-end button{flex:1;justify-content:center;width:auto;border:1px solid #3a3b40;border-radius:6px;background:#26272b}

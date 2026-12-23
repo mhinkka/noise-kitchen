@@ -27,6 +27,8 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   /** What other tracks send here, made when first asked for. */
   private gathered?: GainNode;
   /** The level of each send, by the effect track it goes to, and where it goes. */
+  /** Where the strip plays: the engine's output, or the strip of the group the track is in. */
+  private out: AudioNode;
   private readonly sending = new Map<string, { gain: GainNode; to: AudioNode }>();
 
   /** Creates the strip on the engine's context, at its level from the start. */
@@ -36,7 +38,7 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     // Always two channels: a mono signal would otherwise lose 3 dB in the middle
     this.panner = new StereoPannerNode(ctx, { pan: level.pan, channelCount: 2, channelCountMode: 'explicit' });
     this.fader = new GainNode(ctx, { gain: 1 });
-    this.volume.connect(this.fader).connect(this.panner).connect(engine.speakers);
+    this.volume.connect(this.fader).connect(this.panner).connect((this.out = engine.speakers));
     this.applied = { gain: level.gain, pan: level.pan };
   }
 
@@ -95,7 +97,16 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     }
   }
 
-  /** What other tracks send to this one: two channels, for RETURN. */
+  /** Plays into the strip of the track's group, or into the engine's output for undefined. direct: to its volume, past its instrument. */
+  setOutput(group: TrackBus | undefined, direct: boolean) {
+    const to = !group ? this.engine.speakers : direct ? group.speakers : group.sendReturn();
+    if (to === this.out) return;
+    this.panner.disconnect(this.out);
+    this.panner.connect(to);
+    this.out = to;
+  }
+
+  /** What other tracks send to this one, or all that those in it play if it is a group: two channels, for RETURN. */
   sendReturn(): AudioNode {
     return (this.gathered ??= new GainNode(this.ctx, { gain: 1, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' }));
   }

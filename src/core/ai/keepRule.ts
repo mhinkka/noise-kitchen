@@ -5,6 +5,7 @@
 import { lineAt } from '../automation';
 import { masterLine, mixLinesOf } from '../mixLines';
 import { MAX_DESC } from '../instrumentInfo';
+import { groupOf } from '../groups';
 import { isEffectTrack } from '../sends';
 import { barCount, sanitizeSong, trackName, type Note, type Song, type Track } from '../song';
 import { heardClip, noteRoute, playsDrums, playsSeveral, trackNotes } from '../songPlayback';
@@ -46,9 +47,9 @@ const playedBy = (s: Song, t: Track) =>
 /** Below this volume nothing is heard, and the share of a part's notes that a line may silence, as fades do. */
 const SILENT = 0.02, FADED_SHARE = 0.25;
 
-/** Whether the lines of a track's volume and of the master's leave too much of the track unheard. */
+/** Whether the lines of a track's volume, its group's and the master's leave too much of the track unheard. */
 function silenced(s: Song, t: Track): boolean {
-  const lines = [...mixLinesOf(t).filter(l => l.param === 'vol'), ...[masterLine(s)].flatMap(l => l ?? [])];
+  const group = groupOf(s, t), lines = [t, ...(group ? [group] : [])].flatMap(x => mixLinesOf(x)).filter(l => l.param === 'vol').concat([masterLine(s)].flatMap(l => l ?? []));
   if (!lines.length) return false;
   const notes = trackNotes(s, t);
   return notes.filter(n => lines.some(l => lineAt(l.points, l.pd, n.start) < SILENT)).length > notes.length * FADED_SHARE;
@@ -98,8 +99,8 @@ export class KeepRule {
     const solo = after.tracks.find(t => t.solo && !this.played.has(t.id) && !isEffectTrack(t));
     if (solo) return `“${trackName(solo)}” is soloed, which silences the parts of the file: every part must still be heard. Turn its volume up instead.`;
     if (this.level === 'parts') return undefined;
-    const added = after.tracks.find(t => !this.played.has(t.id) && (t.clips.length || !isEffectTrack(t)));
-    return added && `“${trackName(added)}” is a new track that is no effect track. Only effect tracks may be added now, whose instrument holds RETURN, and with no clips. Add one of the examples, such as “Shared hall”.`;
+    const added = after.tracks.find(t => !this.played.has(t.id) && (t.clips.length || !(isEffectTrack(t) || t.isGroup)));
+    return added && `“${trackName(added)}” is a new track that is no effect track. Only groups and effect tracks may be added now, whose instrument holds RETURN, and with no clips. Add one of the examples, such as “Shared hall”.`;
   }
 
   /** The rule for the editor: refuses a song that lost something, and notes in the others that they were modified. */
@@ -113,7 +114,9 @@ export class KeepRule {
   private lostNotes(was: Track, now: Track, after: Song): string | undefined {
     if (playedBy(after, now) !== this.played.get(was.id)) return 'its clips and notes must stay exactly as they are, and be heard as they are.';
     if ((now.mute && !was.mute) || (now.off && !was.off) || now.solo || (now.vol < SILENT && was.vol >= SILENT)) return 'every part must still be heard: do not mute, solo or switch off tracks, or turn one down to nothing.';
-    if (silenced(after, now) && !silenced(this.original, was)) return 'the line of its volume, or of the master volume, silences more than a quarter of its notes. A fade is fine at the start or the end; every part must still be heard.';
+    const group = groupOf(after, now);
+    if (group && (group.mute || group.off || group.vol < SILENT)) return `it is in the group “${trackName(group)}”, which is muted, switched off or turned down to nothing: every part must still be heard.`;
+    if (silenced(after, now) && !silenced(this.original, was)) return 'the line of its volume, its group’s or the master volume silences more than a quarter of its notes. A fade is fine at the start or the end; every part must still be heard.';
     return undefined;
   }
 

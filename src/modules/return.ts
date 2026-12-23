@@ -69,7 +69,7 @@ const ret: ModuleSpec = {
   },
   doc: {
     purpose: 'Brings in the sound other tracks send, for one effect shared by many.',
-    about: 'Makes its track an **effect track**. Every other track then has a slider named after this track, beside its volume and pan, that sends some of its sound here. Patch L and R into a reverb or an echo and on to AUDIO: one effect serves the whole song, which takes far less of the processor than one on every track, and puts the instruments in the same room.\n\nThe sound is sent after each track’s volume and pan, so a quieter or muted track sends less or nothing. A full-scale send gives ±5 V, the same level as the other audio modules.',
+    about: 'Makes its track an **effect track**. Every other track then has a slider named after this track, beside its volume and pan, that sends some of its sound here. Patch L and R into a reverb or an echo and on to AUDIO: one effect serves the whole song, which takes far less of the processor than one on every track, and puts the instruments in the same room.\n\nThe sound is sent after each track’s volume and pan, so a quieter or muted track sends less or nothing.\n\nIn a **group** of tracks it brings in all of the sound of the tracks in it, with no sliders to turn: whatever stands between RETURN and AUDIO works on the whole group. A full-scale send gives ±5 V, the same level as the other audio modules.',
     params: { gain: 'How loud what comes in is, ×0 to ×2.' },
     inputs: {},
     outputs: { l: 'The left side of everything sent to this track.', r: 'The right side.' },

@@ -8,7 +8,8 @@ import { compactPatch } from './compactPatch';
 import { plainName } from './fileName';
 import type { Lanes } from './lanes';
 import { activeLoop, lastBarEnd, sanitizeSong, trackLevels, trackName, type Clip, type Note, type Song, type Track } from './song';
-import { isEffectTrack, withRenamedSends } from './sends';
+import { isOn } from './groups';
+import { isEffectTrack, sendsOf, withRenamedTracks } from './sends';
 import { flatten } from './subpatch';
 import { MAX_DESC } from './instrumentInfo';
 import { uid } from './patch';
@@ -45,7 +46,7 @@ export const categorizeSong = (s: Song, category: string): Song => {
  */
 export function freshSong(s: Song): Song {
   const ids = new Map(s.tracks.map(t => [t.id, uid('track')]));
-  return { ...s, tracks: withRenamedSends(s.tracks.map(t => ({ ...t, id: ids.get(t.id)!, clips: t.clips.map(c => ({ ...c, id: uid('clip') })) })), ids) };
+  return { ...s, tracks: withRenamedTracks(s.tracks.map(t => ({ ...t, id: ids.get(t.id)!, clips: t.clips.map(c => ({ ...c, id: uid('clip') })) })), ids) };
 }
 
 /** The id a track has in a share link, which leaves ids out: its place, so that sends can name it. */
@@ -67,7 +68,7 @@ export const compactSong = (s: Song) => ({
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
   ...(s.chords ? { chords: shortChords(s.chords) } : {}),
   ...(s.sections ? { sections: s.sections.map(x => ({ ...x, length: short(x.length) })) } : {}),
-  tracks: withRenamedSends(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
+  tracks: withRenamedTracks(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),
     clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) })),
   })),
@@ -90,19 +91,33 @@ export function expandSong(x: unknown): Song | null {
 /** The tracks that are heard in the mix: on, not silenced by mute, solo or their volume, and with an AUDIO module or a recording, which plays past the instrument. */
 export function heardTracks(s: Song): Track[] {
   const gains = new Map(trackLevels(s).map(l => [l.id, l.gain]));
-  return s.tracks.filter(t => !t.off && gains.get(t.id)! > 0
+  const own = s.tracks.filter(t => !t.isGroup && isOn(s, t) && gains.get(t.id)! > 0 && (t.group === undefined || gains.get(t.group)! > 0)
     && (hasAudio(t.clips) || flatten(t.instrument).modules.some(m => m.type === 'audio' && !m.bypass)));
+  return s.tracks.filter(t => (t.isGroup ? own.some(x => x.group === t.id) : own.includes(t)));
+}
+
+/** Some of the tracks heard, by themselves, with those their sound goes through: their groups, the effect tracks they send to, and the groups of those. None is muted or soloed. */
+export function heardAlone(s: Song, ids: readonly string[]): Track[] {
+  const heard = heardTracks(s), found: Track[] = [];
+  const add = (id: string | undefined) => {
+    const t = heard.find(x => x.id === id);
+    if (!t || found.includes(t)) return;
+    found.push(t);
+    add(t.group);
+    for (const { to } of sendsOf(s, t)) add(to);
+  };
+  ids.forEach(add);
+  return found.map(({ mute: _mute, solo: _solo, ...t }) => t);
 }
 
 /**
  * Each track heard as a song of its own, as loud and as far to the side as it is in the mix, with a name for its file. A track takes the
- * effect tracks it sends to along, so that its stem has its reverb or echo; effect tracks have no stem of their own.
+ * effect tracks it sends to and its group along, so that its stem has its reverb or echo and is as loud; those have no stem of their own.
  */
 export function stemsOf(s: Song): { name: string; song: Song }[] {
-  const heard = heardTracks(s), effects = heard.filter(isEffectTrack);
-  return heard.filter(t => !isEffectTrack(t)).map(({ mute: _mute, solo: _solo, ...t }) => ({
+  return heardTracks(s).filter(t => !isEffectTrack(t) && !t.isGroup).map(t => ({
     name: `${String(s.tracks.findIndex(x => x.id === t.id) + 1).padStart(2, '0')}-${plainName(trackName(t), 'track')}`,
-    song: { ...s, tracks: [t, ...effects.filter(x => t.sends?.[x.id])] },
+    song: { ...s, tracks: heardAlone(s, [t.id]) },
   }));
 }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { answerLabel, runEdit } from '../../../src/core/ai/editTools';
-import { editInstrument, editSong, pitchOf, type EditWorld } from '../../../src/core/ai/operations';
+import { answerLabel, EDIT_TOOLS, runEdit } from '../../../src/core/ai/editTools';
+import { editInstrument, editSong, INSTRUMENT_OPS, pitchOf, SONG_OPS, type EditWorld } from '../../../src/core/ai/operations';
 import { readSongPart } from '../../../src/core/ai/songReader';
 import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { makeModule } from '../../../src/core/patch';
-import { songFromPatch, type Song } from '../../../src/core/song';
+import { songFromPatch, updateTrack, type Song } from '../../../src/core/song';
 import { trackNotes } from '../../../src/core/songPlayback';
 import { makeSub } from '../../../src/core/subpatch';
 import type { ModType, Patch } from '../../../src/core/types';
@@ -146,6 +146,58 @@ describe('edit_song', () => {
   });
 });
 
+describe('groups, humanizing and freezing in edit_song', () => {
+  const band = editSong(song, [{ op: 'addTrack', instrument: 'lead', name: 'Bass' }, { op: 'addTrack', instrument: 'hall', name: 'Reverb' }, { op: 'addTrack', instrument: 'lead', name: 'Drums' }], world).song;
+  const names = (s: Song) => s.tracks.map(t => (t.group ? '-' : '') + (t.name ?? t.instrument.name));
+
+  it('groups tracks, puts others in, takes them out and dissolves the group', () => {
+    const made = editSong(band, [{ op: 'groupTracks', tracks: ['Drums', 'Bass'], name: 'Rhythm' }, { op: 'mix', track: 'Rhythm', volume: 70 }], world);
+    expect(names(made.song)).toEqual(['Lead', 'Rhythm', '-Bass', '-Drums', 'Reverb']);
+    expect(made.changes[0]).toEqual({ text: 'Made the group “Rhythm” of “Bass” and “Drums”', track: made.made.Rhythm });
+    expect(made.song.tracks[1]).toMatchObject({ isGroup: true, vol: 0.7 });
+    const more = editSong(made.song, [{ op: 'setGroup', tracks: ['Lead'], group: 'Rhythm' }], world).song;
+    expect(names(more)).toEqual(['Rhythm', '-Bass', '-Drums', '-Lead', 'Reverb']);
+    expect(names(editSong(more, [{ op: 'setGroup', tracks: ['Lead', 'Bass'], group: 'none' }], world).song)).toEqual(['Rhythm', '-Drums', 'Bass', 'Lead', 'Reverb']);
+    expect(names(editSong(more, [{ op: 'ungroup', group: 'Rhythm' }], world).song)).toEqual(['Bass', 'Drums', 'Lead', 'Reverb']);
+    // A track of another group moves to the new one
+    expect(names(editSong(more, [{ op: 'groupTracks', tracks: ['Bass'], name: 'Low' }], world).song)).toEqual(['Rhythm', '-Drums', '-Lead', 'Low', '-Bass', 'Reverb']);
+    const gone = editSong(more, [{ op: 'removeTrack', track: 'Rhythm' }], world);
+    expect([names(gone.song), gone.changes[0].text]).toEqual([['Reverb'], 'Removed the group “Rhythm” with its 3 tracks']);
+  });
+
+  it('refuses groups in groups, clips on a group and sends that could go round', () => {
+    const s = editSong(band, [{ op: 'groupTracks', tracks: ['Lead', 'Bass'], name: 'G' }, { op: 'groupTracks', tracks: ['Reverb', 'Drums'], name: 'H' }], world).song;
+    fails(() => editSong(s, [{ op: 'setGroup', tracks: ['G'], group: 'H' }], world), /cannot be in another/);
+    fails(() => editSong(s, [{ op: 'setGroup', tracks: ['Lead'], group: 'Bass' }], world), /not a group/);
+    fails(() => editSong(s, [{ op: 'groupTracks', tracks: [] }], world), /at least one/);
+    fails(() => editSong(s, [{ op: 'addClip', track: 'G', bar: 1 }], world), /has no clips of its own/);
+    fails(() => editSong(s, [{ op: 'send', track: 'G', to: 'Reverb', amount: 20 }], world), /outside groups/);
+    fails(() => editSong(editSong(song, [{ op: 'groupTracks', tracks: ['Lead'], name: 'All' }], world).song, [{ op: 'removeTrack', track: 'All' }], world), /always has a track/);
+  });
+
+  it('humanizes the notes meant, by no more than asked', () => {
+    const notes = Array.from({ length: 16 }, (_, i) => ({ pitch: i % 2 ? 42 : 36, beat: i / 2, length: 0.25, velocity: 60 }));
+    const s = editSong(band, [{ op: 'addClip', track: 'Drums', bar: 1, bars: 2, notes }], world).song, was = s.tracks[3].clips[0];
+    const r = editSong(s, [{ op: 'humanize', clip: was.id, pitches: [42], fromBar: 2, timing: 20, velocity: 10 }], world), now = r.song.tracks[3].clips[0].notes;
+    expect(r.changes[0]).toEqual({ text: 'Humanized 4 notes on “Drums”', track: s.tracks[3].id, clip: was.id });
+    const moved = was.notes.filter(n => !now.some(x => x.pitch === n.pitch && x.start === n.start && x.vel === n.vel));
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every(n => n.pitch === 42 && n.start >= 4)).toBe(true);
+    // 20 ms at 120 bpm are 0.04 beats
+    for (const n of moved) expect(now.some(x => x.pitch === 42 && Math.abs(x.start - n.start) <= 0.0401 && Math.abs(x.vel - n.vel) <= 0.1001)).toBe(true);
+    expect(editSong(s, [{ op: 'humanize', track: 'Drums' }], world).changes[0].text).toBe('Humanized 16 notes on “Drums”');
+    fails(() => editSong(s, [{ op: 'humanize', track: 'Drums', pitches: [50] }], world), /no note there matches/);
+    fails(() => editSong(s, [{ op: 'humanize', track: 'Drums', timing: 80 }], world), /from 0 to 50/);
+  });
+
+  it('freezes a track and thaws it, and says why one cannot be frozen', () => {
+    const s = updateTrack(band, first, t => ({ ...t, follow: true })), frozen = editSong(s, [{ op: 'freeze', track: 'Lead' }], world);
+    expect([frozen.song.tracks[0].frozen, frozen.changes[0].text]).toEqual([true, 'Froze “Lead”']);
+    expect(editSong(frozen.song, [{ op: 'freeze', track: 'Lead', on: false }], world).song.tracks[0].frozen).toBeUndefined();
+    fails(() => editSong(s, [{ op: 'freeze', track: 'Reverb' }], world), /effect track/);
+  });
+});
+
 describe('edit_instrument', () => {
   it('adds a module with an id of Claude’s, sets its knobs and connects it by jack labels', () => {
     const r = editInstrument(song, 'Lead', [], [
@@ -201,6 +253,9 @@ describe('edit_instrument', () => {
 });
 
 describe('the edit tools', () => {
+  it('describe every operation there is', () => {
+    for (const [i, ops] of [SONG_OPS, INSTRUMENT_OPS].entries()) for (const op of ops) expect(EDIT_TOOLS[i].description, op).toMatch(new RegExp(`\\b${op} \\{`));
+  });
   it('take the track on the rack when edit_instrument names none, and refuse other fields', () => {
     const r = runEdit('edit_instrument', { operations: [{ op: 'bypass', module: 'vco1' }] }, song, first, world);
     expect(r.song.tracks[0].instrument.modules[0].bypass).toBe(true);

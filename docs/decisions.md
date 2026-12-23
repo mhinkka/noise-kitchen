@@ -1580,3 +1580,48 @@ writes them with `addMelody`; the menu of a recording does the same without the 
 - **Exports, measurements and stems use the instruments**, never the recordings.
 - **Rests are left out, and one side is kept of two that are the same**, as three minutes of stereo take 69 MB. At most 900 MB are held in memory and 1 GB in IndexedDB,
   where a reload finds them again. A new version of the app records them anew, and backups leave them out.
+
+## 101. Humanize changes the notes, not how they play
+
+**Decision.** Humanize (`core/humanize.ts`) writes small random changes of start and velocity into the notes, as one undo step that its menu keeps adjusting. It is not a setting that
+varies them as they play, as swing is.
+
+**Why.** What is seen is then what is heard, exported and frozen, the same every time, and one hit that came out badly can be moved back by hand.
+
+- **Always from how the notes were.** The menu keeps them as they were when it opened, so turning a slider replaces the last change and never adds to it. The random numbers come from a
+  seed, so that a slider makes the same changes larger or smaller, and only *Try again* makes others.
+- **What starts together stays nearly together.** Three quarters of a move is shared by a chord or a hit of several drums, or they would sound broken.
+- **No new gaps or overlaps.** A note that lasted until the next one still does, as instruments with one voice play joined notes differently from separate ones.
+- **Time is asked for in milliseconds**, as that is what the ear judges, and turned into beats by the tempo at the clip.
+- **The first beat of a clip can only come late**, as a clip plays nothing before its start.
+- **The assistant's operation adds to what is there**, as it has no menu to keep the notes as they were, so its description says to use it once (decision 103).
+
+## 102. A group is a track
+
+**Decision.** A group of tracks is a track (`isGroup`) that the sound of others (`group`) goes through on its way out. Its instrument is RETURN into AUDIO, and stands for the group's effects.
+
+**Why.** Volume, pan, mute, solo, meters, sends, lines, the mixer, copies and share links then work for groups as they do for tracks, and effects are patched as in any instrument.
+
+- **Without RETURN the sound goes straight to the group's volume**, so choosing another instrument for a group, or emptying it, never silences its tracks.
+- **Its tracks stand right after it**, and there are no groups in groups. A track is put in or taken out by where it is dropped. Dropped right behind the last of a group it stays out, unless it
+  came from there; the keys and the menu can put it last.
+- **It changes nothing by being there.** *Canon in D* with all its players in a group differs from it without by −147 dB of its level.
+- **What its tracks send themselves is not turned down with the group**, as sends leave before it. For a hall that follows the group's volume, send from the group instead.
+- **Switching a group off switches its tracks off**, as they would have nowhere to go, and muting it mutes them before their sends, so that no echo of them is left.
+- **Solo reaches both ways**: a soloed group is heard with all its tracks, and a soloed track through its group.
+- **A group sends only to effect tracks that are in no group.** Otherwise the sound of one group could reach another and come back, and browsers silence such a circle.
+- **Stems are of the tracks, each through its group.** A compressor on the group then hears only that one track, so the stems together are not exactly the mix.
+- **Deleting a group deletes its tracks**, as they may be folded out of sight and are what is deleted; Undo brings all back, and *Dissolve* keeps them.
+- **Whether a group is folded is not part of the song**: it is kept with the settings, as folded lines are, and makes no undo step.
+
+## 103. The assistant groups, humanizes and freezes by operations of edit_song
+
+**Decision.** `groupTracks`, `setGroup` and `ungroup` (`core/ai/groupOps.ts`), `humanize` (`core/ai/noteOps.ts`) and `freeze` are operations of `edit_song`, described in its text, not tools of their own.
+
+**Why.** They are parts of larger changes ("group the drums and compress them"), which one call then makes whole or not at all (decision 49).
+
+- **A group is mixed, sent and given lines and effects by the operations tracks have**, as it is a track (decision 102). Only what makes and unmakes one is new.
+- **Humanize picks notes as `changeNotes` does**, by pitch and bars, so that only the hi-hats can be loosened.
+- **`measure_song` leaves frozen tracks out of the load**, or freezing one would seem not to have helped.
+- **While a MIDI file is improved** groups may be added where only effect tracks could, but not muted, switched off or turned down to nothing. Humanizing is refused at the levels that keep the notes.
+- **A test checks that every operation is in the description**, as one that is not told of is never used.

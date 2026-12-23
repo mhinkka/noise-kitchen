@@ -19,21 +19,24 @@ export function takesSends(p: Patch): boolean {
 }
 const seen = new WeakMap<Patch, boolean>();
 
-/** Whether a track is an effect track, which other tracks send to. */
-export const isEffectTrack = (t: Track) => takesSends(t.instrument);
+/** Whether a track is an effect track, which other tracks send to. A group takes its own tracks' sound instead (core/groups.ts). */
+export const isEffectTrack = (t: Track) => !t.isGroup && takesSends(t.instrument);
 
 /** The effect tracks of a song, in order from the top. */
 export const effectTracks = (s: Song) => s.tracks.filter(isEffectTrack);
 
 /**
  * What a track sends, by effect track: only to tracks of the song that are effect tracks, other than itself, and never from an effect
- * track, so that sound cannot go round in a circle.
+ * track, so that sound cannot go round in a circle. A group for the same reason sends only to effect tracks that are in no group.
  */
 export function sendsOf(s: Song, t: Track): { to: string; gain: number }[] {
   if (!t.sends || isEffectTrack(t)) return [];
-  const effects = new Set(effectTracks(s).map(x => x.id));
-  return Object.entries(t.sends).filter(([to, gain]) => gain > 0 && to !== t.id && effects.has(to)).map(([to, gain]) => ({ to, gain }));
+  const effects = new Set(effectTracks(s).filter(x => canSendTo(t, x)).map(x => x.id));
+  return Object.entries(t.sends).filter(([to, gain]) => gain > 0 && effects.has(to)).map(([to, gain]) => ({ to, gain }));
 }
+
+/** Whether a track may send to an effect track (see sendsOf). */
+export const canSendTo = (t: Pick<Track, 'id' | 'isGroup'>, effect: Pick<Track, 'id' | 'group'>) => effect.id !== t.id && !(t.isGroup && effect.group !== undefined);
 
 /** The song with a track sending to an effect track at a level, 0 to MAX_SEND; 0 takes the send away. */
 export function setSend(s: Song, trackId: string, to: string, gain: number): Song {
@@ -63,12 +66,12 @@ export function sanitizeSends(x: unknown, rename: (id: string) => string | undef
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Tracks whose ids are changed: their sends name the new ids, and those to a track not in `ids` go. */
-export function withRenamedSends<T extends Track>(tracks: readonly T[], ids: ReadonlyMap<string, string>): T[] {
+/** Tracks whose ids are changed: their sends and the groups they are in name the new ids, and those of a track not in `ids` go. */
+export function withRenamedTracks<T extends Track>(tracks: readonly T[], ids: ReadonlyMap<string, string>): T[] {
   return tracks.map(t => {
-    if (!t.sends) return t;
-    const { sends: _old, ...rest } = t, sends = sanitizeSends(t.sends, id => ids.get(id));
-    return (sends ? { ...rest, sends } : rest) as T;
+    if (!t.sends && t.group === undefined) return t;
+    const { sends: _old, group: was, ...rest } = t, sends = sanitizeSends(t.sends, id => ids.get(id)), group = was === undefined ? undefined : ids.get(was);
+    return { ...rest, ...(sends ? { sends } : {}), ...(group ? { group } : {}) } as T;
   });
 }
 

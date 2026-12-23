@@ -4,6 +4,8 @@
 import { HEAVY, measuredText, measurePlan, barsText, type Measured, type Reading, type Stretch } from '../core/ai/measureTool';
 import { ToolInputError } from '../core/ai/toolInput';
 import { enginePatch } from '../core/bypass';
+import { frozenPart, isFrozen } from '../core/freeze';
+import { isOn } from '../core/groups';
 import { loudnessOf, peakOf, toneOf } from '../core/loudness';
 import { songEnginePatch, trackName, type Song } from '../core/song';
 import { heardTracks, stemsOf } from '../core/songShare';
@@ -50,7 +52,10 @@ export class SongMeasurer {
       const plan = measurePlan(s, input), stems = stemsOf(s);
       if (!heardTracks(s).length) throw new ToolInputError('Nothing in the song can be heard: every track is off, muted, or has neither an AUDIO module nor a recording.');
       const m: Measured = { whole: await this.#read(s, plan.whole, () => signal.aborted || spent() > TOO_LONG), tracks: [], left: [], heaviest: [] };
-      m.load = await this.#load(songEnginePatch(s), true);
+      // Those play as recordings, which cost next to nothing
+      const frozen = new Set(s.tracks.filter(t => isFrozen(t) && frozenPart(s, t)).map(t => t.id));
+      m.load = await this.#load(songEnginePatch(s, frozen), true);
+      m.frozen = frozen.size;
       for (const { song } of stems) {
         const t = song.tracks[0], name = trackName(t), at = plan.of(t);
         // A render given up for the time counts as left out; one the user stopped ends it all
@@ -59,7 +64,7 @@ export class SongMeasurer {
       }
       if ((m.load ?? 0) > HEAVY) {
         for (const t of s.tracks) {
-          if (t.off || signal.aborted || spent() > LONG) continue;
+          if (!isOn(s, t) || frozen.has(t.id) || signal.aborted || spent() > LONG) continue;
           const load = await this.#load(enginePatch(t.instrument), false);
           if (load !== undefined) m.heaviest.push({ name: trackName(t), load });
         }

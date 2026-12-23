@@ -18,7 +18,7 @@ const SECONDS = 8, MOST_BARS = 8, MOST_SECONDS = 20;
 /** The tool. */
 export const MEASURE_TOOL: BetaTool = {
   name: 'measure_song', eager_input_streaming: true,
-  description: `Measures the song, as you cannot hear it: plays a few bars silently, faster than real time, and gives the loudness (LUFS), peak (dB) and share of lows, middle and highs of the whole and of each track as it is in the mix, and how much of this computer the sound takes. Changes nothing. It takes the bars where most happens, or those you name; a track that rests there is measured where it plays. It takes from a few seconds to a minute, so use it after setting a mix, not between small changes.`,
+  description: `Measures the song, as you cannot hear it: plays a few bars silently, faster than real time, and gives the loudness (LUFS), peak (dB) and share of lows, middle and highs of the whole and of each track as it is in the mix, and how much of this computer the sound takes (freeze in edit_song makes a heavy track light). Changes nothing. It takes the bars where most happens, or those you name; a track that rests there is measured where it plays. It takes from a few seconds to a minute, so use it after setting a mix, not between small changes.`,
   input_schema: {
     type: 'object', additionalProperties: false,
     properties: {
@@ -86,6 +86,8 @@ export interface Measured {
   left: string[];
   /** As a share of real time, with every voice sounding; undefined where it could not be timed. */
   load?: number;
+  /** How many frozen tracks the load leaves out. */
+  frozen?: number;
   heaviest: { name: string; load: number }[];
 }
 
@@ -113,7 +115,7 @@ export function measuredText(s: Song, plan: MeasurePlan, m: Measured): string {
       ...(at.from !== plan.whole.from ? { measuredAt: barsText(s, at) } : {}),
     })),
     ...(m.left.length ? { notMeasured: `There was no time for ${m.left.join(', ')}.` } : {}),
-    ...(m.load !== undefined ? { computer: `The sound takes about ${pct(m.load)} of this computer with every voice sounding.${m.load > TOO_HEAVY ? ' That is so much that it may crackle: make it lighter.' : ''}` } : {}),
+    ...(m.load !== undefined ? { computer: `The sound takes about ${pct(m.load)} of this computer with every voice sounding.${m.load > TOO_HEAVY ? ' That is so much that it may crackle: make it lighter.' : ''}${m.frozen ? ' Frozen tracks are left out, as they play as recordings once those are made.' : ''}` } : {}),
     ...(m.heaviest.length ? { heaviestTracks: m.heaviest.map(h => `${h.name} ${pct(h.load)}`) } : {}),
     howToRead: `Levels are before the limiter, at the output. A track counts with its own effects and its share of the shared ones; muted tracks are left out. Lows are below ${LOW_END} Hz, highs above ${HIGH_START} Hz. These are numbers, not hearing.`,
   });

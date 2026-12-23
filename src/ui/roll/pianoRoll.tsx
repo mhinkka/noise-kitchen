@@ -17,6 +17,8 @@ import { barBeat } from '../../core/songTime';
 import { barStep, beatLine, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
+import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
+import { humanTargets } from '../../core/humanize';
 import { FollowNote } from './followNote';
 import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
@@ -71,6 +73,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const painted = useMemo(() => (drumView ? DRUM_ROWS : rowsOf(key)), [drumView, key]);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [human, setHuman] = useState<HumanizeAt | null>(null);
   const [coarse] = useState(() => matchMedia('(pointer:coarse)').matches), row = coarse ? size.touchRow : size.row;
 
   // Notes sound while they are pressed
@@ -162,9 +165,12 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const again = () => { fresh.current = true; };
   const says = steps.on ? (steps.full ? 'Step: end of the clip' : `Step at ${barBeat(clip.start + steps.at, beatsPerBar)}`) : selected.length === 1 ? `${nameOf(selected[0].pitch)} at ${barBeat(clip.start + selected[0].start, beatsPerBar)}`
     : selected.length ? `${selected.length} notes` : '';
+  /** Opens Humanize at a place, for the selected notes or all. */
+  const humanize = (x: number, y: number) => setHuman({ x, y, targets: humanTargets(song, [clipId], selected) });
   const pick = (act: string) => {
     if (act === 'dup') notes.duplicate();
     else if (act === 'quantize') notes.quantize();
+    else if (act === 'humanize') humanize(menu!.x, menu!.y);
     else if (act === 'key') notes.toKey(key!);
     else if (act === 'range') chooseNotes();
     else if (act === 'all') notes.selectAll();
@@ -228,6 +234,8 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
             title={rollScale ? `Scale: new and moved notes keep to ${keyName(key)}. Hold Alt while clicking or dragging to place them freely, or click here to switch it off.` : `Scale: click to keep new and moved notes in ${keyName(key)}`}><i className="swled" />Scale</button>
         ),
         quantize: <button disabled={!grid || !clip.notes.length} onClick={notes.quantize} title="Move the starts of the selected notes, or of all, to the grid chosen in Snap (Q)">Quantize</button>,
+        humanize: <button disabled={!clip.notes.length} aria-haspopup="dialog" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); humanize(r.left, r.bottom + 4); }}
+          title="Humanize: vary when and how hard the selected notes, or all, are played a little, so that they sound less mechanical">Humanize…</button>,
         zoom: (
           <span className="tgroup">
             <button className="icon" aria-label="Zoom the notes out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
@@ -284,12 +292,14 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
           items={[
             { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', disabled: !selected.length },
             { act: 'quantize', label: selected.length ? 'Quantize' : 'Quantize all', keys: 'Q', disabled: !grid || !clip.notes.length },
+            { act: 'humanize', label: selected.length ? 'Humanize…' : 'Humanize all…', disabled: !clip.notes.length },
             ...(key ? [{ act: 'key', label: `${selected.length ? 'Move' : 'Move all'} into ${keyName(key)}`, disabled: !clip.notes.length }] : []),
             { act: 'range', label: selected.length ? 'Choose these beats to play' : 'Choose the whole clip to play', keys: 'R', disabled: !selected.length && !chosen },
             { act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: !clip.notes.length },
             { act: 'remove', label: 'Remove', keys: 'Del', disabled: !selected.length, sep: true },
           ]} />
       )}
+      {human && <HumanizeMenu {...human} edits={edits} onNotes={selected.length ? ([now]) => notes.select(now) : undefined} onClose={() => setHuman(null)} />}
     </section>
   );
 }

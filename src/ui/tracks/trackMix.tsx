@@ -3,7 +3,7 @@
 import type { Engine } from '../../audio/Engine';
 import { MIX, type MixParam } from '../../core/mixLines';
 import { engineId, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, trackName, type Song, type Track } from '../../core/song';
-import { MAX_SEND, setSend } from '../../core/sends';
+import { canSendTo, MAX_SEND, setSend } from '../../core/sends';
 import { MixSlider, type SliderLine } from '../mixSlider';
 import type { OpenLines } from '../useLines';
 import type { SongEdits } from './songEdits';
@@ -74,9 +74,12 @@ export function TrackPan({ track: t, engine, lines, edits }: { track: Track; eng
   );
 }
 
+/** An effect track, as those that may send to it know it. */
+export interface SendTarget { id: string; name: string; group?: string }
+
 /** The sliders of what a track sends to each effect track but itself, after its volume and pan; nothing when there are none. */
-export function TrackSends({ track: t, effects, edits }: { track: Track; effects: readonly { id: string; name: string }[]; edits: SongEdits }) {
-  const name = trackName(t), to = effects.filter(x => x.id !== t.id);
+export function TrackSends({ track: t, effects, edits }: { track: Track; effects: readonly SendTarget[]; edits: SongEdits }) {
+  const name = trackName(t), to = effects.filter(x => canSendTo(t, x));
   if (!to.length) return null;
   return (
     <div className="trk-sends" role="group" aria-label={`What ${name} sends to effect tracks`}>

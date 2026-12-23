@@ -162,6 +162,8 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
   };
   if (clips.length > shown.length) out.clipsLeftOut = clips.length - shown.length;
   for (const k of ['mute', 'solo', 'off', 'frozen', 'follow'] as const) if (t[k]) out[k] = true;
+  if (t.isGroup) out.group = `a group: its tracks’ sound goes through its instrument, volume and pan. In it: ${s.tracks.filter(x => x.group === t.id).map(trackName).join(', ') || 'no tracks'}`;
+  else if (t.group !== undefined) out.inGroup = trackName(s.tracks.find(x => x.id === t.group) ?? t);
   if (t.sends && Object.keys(t.sends).length) {
     out.sends = Object.fromEntries(Object.entries(t.sends).map(([id, v]) => [s.tracks.find(x => x.id === id) ? trackName(s.tracks.find(x => x.id === id)!) : id, pct(v)]));
   }

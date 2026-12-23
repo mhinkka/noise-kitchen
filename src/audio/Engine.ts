@@ -359,8 +359,12 @@ export class Engine implements AudioHost {
       const bus = this.buses.get(l.id);
       if (bus) bus.set(l); else this.buses.set(l.id, new TrackBus(this, l));
     }
-    // Once every strip is there, as a send goes to another track's
-    for (const l of levels) this.buses.get(l.id)!.setSends(l.sends, id => this.buses.get(id)?.sendReturn());
+    // Once every strip is there, as a send, or the sound of a track in a group, goes to another track's
+    for (const l of levels) {
+      const bus = this.buses.get(l.id)!;
+      bus.setSends(l.sends, id => this.buses.get(id)?.sendReturn());
+      bus.setOutput(l.out && this.buses.get(l.out.to), !!l.out?.direct);
+    }
   }
 
   /** The host a module runs in: its track's channel strip, or the engine itself when it is on no track. */

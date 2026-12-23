@@ -45,13 +45,16 @@ export interface LaneHandlers extends FadeHandlers {
 }
 
 /** A track's lane. chords, songKey: the song's, which clips may follow; open: the clip whose notes are shown; hint: shown while it is empty. */
-export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, selected, open, hint, on }: {
+export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, selected, open, hint, on, children }: {
   track: Track; chords: Harmony['chords']; songKey: Harmony['key']; name: string; zoom: number; beatsPerBar: number; tempo: Tempo; selected: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
+  /** What is drawn under its clips. */
+  children?: React.ReactNode;
 }) {
   const harmony = useMemo(() => harmonyOf({ chords, key: songKey }, track), [chords, songKey, track]);
   return (
     <div className="tl-lane" role="group" aria-label={`Clips of ${name}`} onPointerDown={e => on.laneDown(e, track.id)}
       onDoubleClick={e => { if (e.target === e.currentTarget) on.onAdd(track.id, e.clientX); }} onContextMenu={e => on.onMenu(e, track.id)}>
+      {children}
       {hint && !track.clips.length && <span className="tl-hint">{hint}</span>}
       {track.clips.map(c => {
         const sel = selected.includes(c.id), audio = isAudioClip(c);

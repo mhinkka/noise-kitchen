@@ -19,6 +19,7 @@ const LIVE: Readonly<Record<string, string>> = { input: 'INPUT, which plays what
 
 /** Why a track cannot be frozen, for the user, or null if it can. */
 export function whyNotFreeze(t: Track): string | null {
+  if (t.isGroup) return 'A group plays the sound of its tracks. Freeze those instead.';
   if (isEffectTrack(t)) return 'An effect track plays what other tracks send to it, so it cannot be frozen.';
   if (!followsSong(t)) return 'This track keeps its own tempo. Switch on Follow to freeze it.';
   const live = enginePatch(t.instrument).modules.find(m => LIVE[m.type]);

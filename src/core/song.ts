@@ -12,7 +12,8 @@ import { sanitizeLines, type Line } from './automation';
 import { bip, clamp, param } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
-import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo } from './sends';
+import { gathered, groupOf, isOn, outputOf, placeTrack, soloedTracks } from './groups';
+import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo, withRenamedTracks } from './sends';
 import { sanitizeFollow, type Follow } from './chordFollow';
 import { sanitizeChords, type ChordChange } from './chords';
 import { sanitizeKey, type SongKey } from './scales';
@@ -66,6 +67,10 @@ export interface Track {
   auto?: MixLines;
   /** How much of its sound it sends to each effect track, by that track's id, 0 to 1 (see core/sends.ts). */
   sends?: Record<string, number>;
+  /** Whether it is a group, which the sound of the tracks in it goes through (see core/groups.ts). */
+  isGroup?: boolean;
+  /** The group it is in, by that track's id; it then stands right after the group or another track of it. */
+  group?: string;
   /** Whether recording it records the microphone, as an audio clip, rather than notes. */
   mic?: boolean;
 }
@@ -178,41 +183,53 @@ export function addTrack(s: Song, instrument: Patch, palette: readonly string[] 
 }
 
 /**
- * The song without a track; the song itself if there is none such. A song always has a track, so a new one with an empty rack takes
+ * The song without a track, or without a group and the tracks in it; the song itself if there is none such. A song always has a track, so a new one with an empty rack takes
  * the place of the last, unless that is as good as new itself.
  */
 export function removeTrack(s: Song, id: string, palette: readonly string[] = CABLE_COLORS): Song {
-  const tracks = s.tracks.filter(t => t.id !== id);
-  if (tracks.length === s.tracks.length) return s;
+  const gone = s.tracks.filter(t => t.id === id || t.group === id), tracks = s.tracks.filter(t => !gone.includes(t));
+  if (!gone.length) return s;
   const [t] = s.tracks;
   if (!tracks.length && !t.instrument.modules.length && !t.clips.length && !t.name) return s;
-  return withoutSendsTo({ ...s, tracks: tracks.length ? tracks : [makeTrack({ modules: [], cables: [] }, palette[0])] }, id);
+  const left = { ...s, tracks: tracks.length ? tracks : [makeTrack({ modules: [], cables: [] }, palette[0])] };
+  return gone.reduce((x, g) => withoutSendsTo(x, g.id), left);
 }
 
-/** The song with a track moved to place `to`, counted from 0 at the top. */
+/** The song with a track moved to place `to`, counted from 0 at the top, and into or out of a group by where that is (see placeTrack). A group takes its tracks along. */
 export function moveTrack(s: Song, id: string, to: number): Song {
-  const track = s.tracks.find(t => t.id === id);
-  if (!track) return s;
-  const tracks = s.tracks.filter(t => t !== track);
-  tracks.splice(clamp(to, 0, tracks.length), 0, track);
-  return { ...s, tracks };
+  const others = s.tracks.filter(t => t.id !== id && t.group !== id), at = clamp(to, 0, others.length);
+  return placeTrack(s, id, { after: others[at - 1]?.id, before: others[at]?.id });
 }
 
 /**
  * The song with a copy of a track right after it: its instrument, its place in the mix and its clips, all
- * independent of the original. Returns the song itself if there is no such track.
+ * independent of the original. That of a group has copies of its tracks. Returns the song itself if there is no such track.
  */
 export function duplicateTrack(s: Song, id: string): Song {
   const t = s.tracks.find(x => x.id === id);
-  return t ? pasteTrack(s, t, id) : s;
+  return t ? pasteTrack(s, t, id, s.tracks.filter(x => x.group === id)) : s;
 }
 
-/** The song with a copy of a track, which may be from another song, right after track `after`, or at the end if there is none such. */
-export function pasteTrack(s: Song, t: Track, after: string): Song {
-  const copy: Track = { ...t, id: uid('track'), instrument: freshIds(t.instrument), clips: t.clips.map(c => ({ ...c, id: uid('clip') })) };
-  const at = s.tracks.findIndex(x => x.id === after), i = at < 0 ? s.tracks.length : at + 1;
-  return { ...s, tracks: [...s.tracks.slice(0, i), copy, ...s.tracks.slice(i)] };
+/**
+ * The song with a copy of a track, which may be from another song, right after track `after`, or at the end if there is none such. members: the
+ * tracks in it, if it is a group. A track goes into the group of the one it follows; whatever follows a group, and a group itself, goes after a whole one.
+ */
+export function pasteTrack(s: Song, t: Track, after: string, members: readonly Track[] = []): Song {
+  const copied = [t, ...(t.isGroup ? members : [])], here = s.tracks.find(x => x.id === after);
+  const inside = here && !t.isGroup ? here.group : undefined, whole = here && (here.isGroup ? here.id : t.isGroup ? here.group : undefined);
+  // Sends go to the same tracks as before, or to the copies of those copied along
+  const ids = new Map([...s.tracks.map(x => [x.id, x.id] as const), ...copied.map(x => [x.id, uid('track')] as const)]);
+  const copies = withRenamedTracks(copied, ids).map((x, i): Track => {
+    const { group: _old, ...own } = x, group = i ? ids.get(t.id) : inside;
+    return { ...own, ...(group === undefined ? {} : { group }), id: ids.get(copied[i].id)!, instrument: freshIds(x.instrument), clips: x.clips.map(c => ({ ...c, id: uid('clip') })) };
+  });
+  let i = s.tracks.length;
+  if (here) for (i = s.tracks.indexOf(here) + 1; whole !== undefined && s.tracks[i]?.group === whole;) i++;
+  return { ...s, tracks: [...s.tracks.slice(0, i), ...copies, ...s.tracks.slice(i)] };
 }
+
+/** The track that a change of the song has added: the first the song did not have before. */
+export const addedTrack = (before: Song, after: Song): Track | undefined => after.tracks.find(t => !before.tracks.some(x => x.id === t.id));
 
 /** The song with track id replaced by fn(it): the song itself if there is no such track or fn changed nothing. */
 export function updateTrack(s: Song, id: string, fn: (t: Track) => Track): Song {
@@ -387,12 +404,13 @@ export function trackOf(id: string): string | undefined {
   return at < 0 ? undefined : id.slice(0, at);
 }
 
-/** How a track sounds in the mix: its gain, with mute and solo counted in, and its pan. */
 /** A track's level in the mix. silent: muted, or left out by a solo; its gain is then 0, whatever line its volume follows. */
 export interface TrackLevel {
   id: string; gain: number; pan: number; silent: boolean;
   /** What it sends to effect tracks, after its volume and pan, so that a silent track sends nothing. */
   sends: readonly { to: string; gain: number }[];
+  /** The group its sound goes into, in place of the song's output. direct: straight to the group's volume, past its instrument. */
+  out?: { to: string; direct: boolean };
 }
 
 /**
@@ -400,11 +418,24 @@ export interface TrackLevel {
  * then. A track switched off does not count as soloed, as it could only leave silence.
  * only: a track to hear by itself, whatever is muted or soloed.
  * Effect tracks are heard whatever others are soloed, or heard by themselves, unless they are muted: a soloed track keeps its reverb.
+ * A track in a group that is muted or off is silent too, and to hear one by itself is to hear it through its group.
  */
 export function trackLevels(s: Song, only?: string): TrackLevel[] {
-  const solo = s.tracks.some(t => t.solo && !t.off && !isEffectTrack(t));
-  const silent = (t: Track) => (isEffectTrack(t) && t.id !== only ? !!t.mute : only !== undefined ? t.id !== only : t.mute || (solo && !t.solo));
-  return s.tracks.map(t => { const quiet = !!silent(t); return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet, sends: sendsOf(s, t) }; });
+  const solo = soloedTracks(s, t => isOn(s, t) && !isEffectTrack(t)), alone = s.tracks.find(t => t.id === only);
+  const own = (t: Track) => {
+    if (isEffectTrack(t) && t.id !== only) return !!t.mute;
+    // By itself a track is heard through its group, and a group with its tracks
+    if (alone) return t.id !== only && t.id !== alone.group && t.group !== only;
+    return !!t.mute || (!!solo && !solo.has(t.id));
+  };
+  const silent = (t: Track) => {
+    const g = groupOf(s, t);
+    return own(t) || (!!g && !alone && (!!g.mute || !!g.off));
+  };
+  return s.tracks.map(t => {
+    const quiet = silent(t), out = outputOf(s, t);
+    return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet, sends: sendsOf(s, t), ...(out ? { out } : {}) };
+  });
 }
 
 /**
@@ -415,7 +446,7 @@ export function trackLevels(s: Song, only?: string): TrackLevel[] {
 export function songEnginePatch(s: Song, resting?: { has(trackId: string): boolean }): Patch {
   const out: Patch = { modules: [], cables: [] };
   for (const t of s.tracks) {
-    if (t.off || resting?.has(t.id)) continue;
+    if (!isOn(s, t) || resting?.has(t.id)) continue;
     const p = enginePatch(t.instrument), id = (x: string) => engineId(t.id, x);
     for (const m of p.modules) out.modules.push({ ...m, id: id(m.id) });
     for (const c of p.cables) out.cables.push({ ...c, id: id(c.id), from: { ...c.from, m: id(c.from.m) }, to: { ...c.to, m: id(c.to.m) } });
@@ -519,17 +550,18 @@ export function sanitizeSong(x: unknown): Song | null {
       ...(t.frozen === true ? { frozen: true } : {}),
       ...(t.follow === false ? { follow: false } : {}),
       ...(t.mic === true ? { mic: true } : {}),
+      ...(t.isGroup === true ? { isGroup: true } : {}),
       ...withAuto(sanitizeLines(t.auto, [MIX_PARAMS.vol, MIX_PARAMS.pan])),
     };
   });
-  // Sends name tracks by id, which may have been changed above
+  // Sends and groups name tracks by id, which may have been changed above
   const kept = new Map(saved.map((t: Raw, i) => [typeof t.id === 'string' ? t.id : '', tracks[i]?.id]));
   for (const [i, t] of tracks.entries()) {
-    const sends = sanitizeSends(saved[i]?.sends, id => kept.get(id));
-    if (sends) tracks[i] = { ...t, sends };
+    const sends = sanitizeSends(saved[i]?.sends, id => kept.get(id)), named = saved[i]?.group, group = typeof named === 'string' ? kept.get(named) : undefined;
+    if (sends || group) tracks[i] = { ...t, ...(sends ? { sends } : {}), ...(group ? { group } : {}) };
   }
   const out: Song = {
-    tracks,
+    tracks: [...gathered(tracks)],
     bpm: number(x.bpm, MIN_BPM, MAX_BPM, DEFAULT_BPM),
     beatsPerBar: Math.round(number(x.beatsPerBar, 1, MAX_BEATS_PER_BAR, DEFAULT_BEATS_PER_BAR) * BAR_PARTS) / BAR_PARTS,
   };

@@ -13,6 +13,8 @@ export interface ClipMenuFacts {
   splitAt?: string;
   /** The ways of following the chords, for notes (followMenu.ts). */
   follow: ModMenuItem[];
+  /** Whether the clips have notes to humanize. */
+  notes: boolean;
 }
 
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
@@ -20,7 +22,7 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ take, repeats, crossfades, splitAt, follow }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ take, repeats, crossfades, splitAt, follow, notes }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
     [
       { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
@@ -39,6 +41,7 @@ export function clipItems({ take, repeats, crossfades, splitAt, follow }: ClipMe
     [
       { act: 'edit', label: 'Edit the notes', keys: 'Double-click' },
       { act: 'repeat', label: repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
+      { act: 'humanize', label: 'Humanize the notes…', disabled: !notes, tip: 'Varies when and how hard the notes are played a little, so that they sound less mechanical.' },
     ],
     follow,
   ];

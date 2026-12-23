@@ -9,8 +9,10 @@ import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
 import { trackClipboard } from './ui/tracks/trackClipboard';
 import { isAudioClip } from './core/audioClips';
+import { membersOf } from './core/groups';
 import { isEffectTrack } from './core/sends';
-import { addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
+import { makeGroup } from './core/groupTrack';
+import { addedTrack, addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { addedModules } from './core/undoLabels';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
@@ -415,10 +417,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const onAddTrack = useCallback<LoadInstrument>((...args) => newTrackRef.current(...args), [newTrackRef]);
   /** Adds a copy of a track after it, and shows it. */
   const twinTrack = (id: string) => {
-    const next = duplicateTrack(song, id);
-    changeSong(() => next, `Duplicated the track “${trackName(song.tracks.find(t => t.id === id)!)}”`);
-    showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
-    flash('Duplicated the track, with its instrument and clips.');
+    const next = duplicateTrack(song, id), t = song.tracks.find(x => x.id === id)!, what = t.isGroup ? 'group' : 'track';
+    changeSong(() => next, `Duplicated the ${what} “${trackName(t)}”`);
+    showTrack(addedTrack(song, next)!.id);
+    flash(`Duplicated the ${what}, with its ${t.isGroup ? 'effects and tracks' : 'instrument and clips'}.`);
   };
   /** Adds a TRACK IN at the start of a track's rack, and shows it to be patched. */
   const addTrackIn = (id: string) => {
@@ -437,25 +439,34 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const pasteAfter = (id: string) => {
     const copied = trackClipboard.read();
     if (copied?.kind !== 'track') return;
-    const next = pasteTrack(song, copied.track, id);
-    changeSong(() => next, `Pasted the track “${trackName(copied.track)}”`);
-    showTrack(next.tracks[next.tracks.findIndex(t => t.id === id) + 1].id);
-    flash(`Pasted the track “${trackName(copied.track)}”.`);
+    const next = pasteTrack(song, copied.track, id, copied.members), what = `${copied.track.isGroup ? 'group' : 'track'} “${trackName(copied.track)}”`;
+    changeSong(() => next, `Pasted the ${what}`);
+    showTrack(addedTrack(song, next)!.id);
+    flash(`Pasted the ${what}.`);
   };
-  /** Deletes a track; if it was on show, the one after it, or else before it, comes on show. The last one gives way to an empty track. */
+  /** Makes a group with a track in it, and shows it, for its effects. */
+  const groupTrack = (id: string) => {
+    const next = makeGroup(song, id, getSettings().trackPalette), made = addedTrack(song, next);
+    if (!made) return;
+    changeSong(() => next, `Made a group with “${trackName(song.tracks.find(t => t.id === id)!)}”`);
+    showTrack(made.id);
+    flash('Made a group. Drag more tracks into it, or choose “Put into” in their ⋯ menus. Effects between its RETURN and AUDIO work on all of them.');
+  };
+  /** Deletes a track, or a group with its tracks; if it was on show, the one after it, or else before it, comes on show. The last one gives way to an empty track. */
   const dropTrack = (id: string, done = 'Deleted') => {
     const i = song.tracks.findIndex(t => t.id === id), next = removeTrack(song, id, getSettings().trackPalette);
     if (next === song) return;
-    changeSong(() => next, `${done} the track “${trackName(song.tracks[i])}”`);
-    if (id === track.id) showTrack(next.tracks[Math.min(i, next.tracks.length - 1)].id);
-    flash(`${done} the track “${trackName(song.tracks[i])}”.${song.tracks.length === 1 ? ' An empty track took its place.' : ''} Undo brings it back.`);
+    const inside = membersOf(song, id).length, what = `${song.tracks[i].isGroup ? 'group' : 'track'} “${trackName(song.tracks[i])}”`;
+    changeSong(() => next, `${done} the ${what}`);
+    if (!next.tracks.some(t => t.id === track.id)) showTrack(next.tracks[Math.min(i, next.tracks.length - 1)].id);
+    flash(`${done} the ${what}${inside ? ` and the ${inside === 1 ? 'track' : `${inside} tracks`} in it` : ''}.${song.tracks.length === inside + 1 ? ' An empty track took its place.' : ''} Undo brings it back.`);
   };
   const trackActions: TrackActions = {
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
-    onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter,
+    onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter, onGroup: groupTrack,
     onCopy: id => { trackToClipboard(id); flash('Copied the track, with its instrument and clips. Paste adds it below the track shown.'); },
     onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); }, onAnalyse: id => analyse({ track: id }), onFreeze: freeze };
 

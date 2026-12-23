@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { cableColorName } from '../../core/cableOps';
 import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
-import { colorTrack, followsSong, followTrack, moveTrack, renameTrack, trackName, updateTrack, type Song, type Track } from '../../core/song';
+import { joinGroup, ungroup } from '../../core/groups';
+import { colorTrack, followsSong, followTrack, renameTrack, trackName, updateTrack, type Song, type Track } from '../../core/song';
 import { isEffectTrack } from '../../core/sends';
 import { noteRoute } from '../../core/songPlayback';
 import { tipAttrs } from '../menuLists';
@@ -19,7 +20,8 @@ import { Swatches } from '../swatches';
 import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
 import { trackClipboard } from './trackClipboard';
-import { MixToggles, TrackPan, TrackSends, TrackToggle, TrackVolume, type MixLineActions } from './trackMix';
+import { GroupButton, type GroupFolds } from './groupView';
+import { MixToggles, TrackPan, TrackSends, TrackToggle, TrackVolume, type MixLineActions, type SendTarget } from './trackMix';
 
 /** Where the track's notes go, or what is missing for the instrument to play them. */
 /** The Mic button's face: a microphone, narrower than its name, which leaves Vol and Pan room on the same line. */
@@ -51,7 +53,9 @@ export interface TrackActions {
   onCut(id: string): void;
   /** Pastes a copied track after this one. */
   onPaste(id: string): void;
-  /** Deletes a track. */
+  /** Makes a new group with a track in it. */
+  onGroup(id: string): void;
+  /** Deletes a track, and with a group its tracks. */
   onRemove(id: string): void;
   /** Adds a TRACK IN to the track's instrument, so that its notes can be patched. */
   onTrackIn(id: string): void;
@@ -67,12 +71,14 @@ export interface TrackActions {
 export const EffectChip = () =>
   <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>;
 
-/** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
-export function TrackHeader({ track: t, engine, lineActions, effects, shown, armed, place, count, load, loudness, lines, frozen, edits, actions, onGrip }: {
+/** The head of a track's row. armed: whether it is the one recorded; count: how many tracks the song has; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
+export function TrackHeader({ track: t, engine, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
   track: Track; engine: Engine; frozen: FrozenView; lineActions: MixLineActions;
   /** The song's effect tracks, which this one can send to, with their names. */
-  effects: readonly { id: string; name: string }[];
-  shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
+  effects: readonly SendTarget[];
+  /** What concerns groups: those of the song, which are folded, how many tracks this one has if it is a group, and what moves the track a step up (−1) or down, or null where it cannot go. */
+  group: { all: readonly { id: string; name: string }[]; folds: GroupFolds; members: number; step(by: 1 | -1): ((s: Song) => Song) | null };
+  shown: boolean; armed: boolean; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
 }) {
   const name = trackName(t), played = instrumentName(t.instrument);
   const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
@@ -80,8 +86,9 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
   const palette = useSettings().trackPalette;
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
-  const move = (by: number) => edits.change(s => moveTrack(s, t.id, place + by), `Moved the track “${name}” ${by < 0 ? 'up' : 'down'}`);
-  const effect = isEffectTrack(t);
+  const what = t.isGroup ? 'group' : 'track';
+  const move = (by: 1 | -1) => { const step = group.step(by); if (step) edits.change(step, `Moved the ${what} “${name}” ${by < 0 ? 'up' : 'down'}`); };
+  const effect = isEffectTrack(t), plays = !effect && !t.isGroup;
   /** A button with a light, for one of the track's settings. set: the song with it switched, or what else a click does. */
   const toggle = (kind: string, on: boolean, text: React.ReactNode, label: string, title: string, set: ((s: Song) => Song) | { act(): void; disabled?: boolean }) =>
     <TrackToggle track={t} kind={kind} on={on} text={text} label={label} title={title} set={set} edits={edits} />;
@@ -95,16 +102,20 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
     else if (act === 'freeze') actions.onFreeze(t.id, !t.frozen);
     else if (act === 'up') move(-1);
     else if (act === 'down') move(1);
+    else if (act === 'group') actions.onGroup(t.id);
+    else if (act === 'ungroup') edits.change(s => ungroup(s, t.id), `Dissolved the group “${name}”`);
+    else if (act === 'leave') edits.change(s => joinGroup(s, t.id, undefined), `Took “${name}” out of its group`);
+    else if (act.startsWith('join ')) edits.change(s => joinGroup(s, t.id, act.slice(5)), `Put “${name}” into the group “${group.all.find(g => g.id === act.slice(5))?.name}”`);
     else if (act === 'remove') actions.onRemove(t.id);
   };
 
   return (
     <div className="trk-head" onContextMenu={e => { if (!(e.target as Element).closest('input')) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
       <div className="trk-line">
-        <button className="trk-grip" aria-label={`Move ${name}`} title="Drag to move the track, or use the up and down arrow keys" disabled={count === 1} onPointerDown={onGrip}
+        <button className="trk-grip" aria-label={`Move ${name}`} title={t.isGroup ? 'Drag to move the group with its tracks, or use the up and down arrow keys' : 'Drag to move the track, into a group and out of it too, or use the up and down arrow keys'} disabled={count === 1} onPointerDown={onGrip}
           onKeyDown={e => {
-            const by = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-            if (by && place + by >= 0 && place + by < count) { e.preventDefault(); move(by); }
+            const by = ({ ArrowUp: -1, ArrowDown: 1 } as Record<string, 1 | -1 | undefined>)[e.key];
+            if (by) { e.preventDefault(); move(by); }
           }}>⠿</button>
         {lines.count > 0 && <button className="trk-lines" aria-expanded={lines.open} aria-label={`Lines of ${name}`} onClick={lines.toggle}
           title={`${lines.count === 1 ? 'One knob follows a line' : `${lines.count} knobs follow lines`} along the song. Click to ${lines.open ? 'hide' : 'show'} ${lines.count === 1 ? 'it' : 'them'}.`}>{lines.open ? '▾' : '▸'} {lines.count}</button>}
@@ -112,23 +123,24 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
           ? <NameField name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n), `Renamed the track “${name}”`); }} />
           : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>
             {name === played ? <>{bar}{name}</> : <>{name}<small>{bar}{played}</small></>}</button>}
-        {!effect && <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />}
+        {plays && <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />}
         {t.frozen && <FrozenChip id={t.id} name={name} frozen={frozen} onThaw={() => actions.onFreeze(t.id, false)} />}
         {load !== undefined && !frozen.playing.has(t.id) && <span className={'trk-load ' + loadLevel(load)} title="How much of the computer this track’s sound takes while all its voices sound, roughly. Freeze the track in its ⋯ menu to spare that.">{Math.round(load * 100)}%</span>}
-        <button className="trk-del" aria-label={`Delete ${name}`} title="Delete this track. Undo brings it back." onClick={() => actions.onRemove(t.id)}><BinIcon /></button>
-        <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title="Rename, colour, copy, move, freeze or delete this track"
+        <button className="trk-del" aria-label={`Delete ${name}`} title={`Delete this ${t.isGroup ? 'group and its tracks' : 'track'}. Undo brings it back.`} onClick={() => actions.onRemove(t.id)}><BinIcon /></button>
+        <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title={t.isGroup ? 'Rename, colour, copy, move, dissolve or delete this group' : 'Rename, colour, copy, move, group, freeze or delete this track'}
           onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2 }); }}>⋯</button>
       </div>
       <div className="trk-line">
         <MixToggles track={t} edits={edits} between={effect
           ? <EffectChip />
+          : t.isGroup ? <GroupButton name={name} count={group.members} folded={group.folds.has(t.id)} onFold={() => group.folds.toggle(t.id)} />
           : toggle('arm', armed, 'R', 'Arm', 'Arm: play this track from the computer keyboard and MIDI, ready to record. The record button in the toolbar starts recording.',
             { act: () => actions.onArm(t.id), disabled: t.off })} />
-        {!effect && toggle('mic', !!t.mic, MIC_ICON, 'Record the microphone on',
+        {plays && toggle('mic', !!t.mic, MIC_ICON, 'Record the microphone on',
           t.mic ? 'Mic: recording this track records the microphone or line input, as a recording on the track. Click to record notes instead.'
             : 'Mic: switch on to record a voice or an instrument from the microphone onto this track, in place of notes. Arm it with R and press record.',
           s => updateTrack(s, t.id, x => { const { mic: _was, ...rest } = x; return x.mic ? rest : { ...rest, mic: true }; }))}
-        {!effect && toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
+        {plays && toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
           s => followTrack(s, t.id, !followsSong(t)))}
         <div className="trk-mix">
           <TrackVolume track={t} engine={engine} lines={lineActions} edits={edits} />
@@ -141,14 +153,19 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}
           items={[
             { act: 'rename', label: 'Rename…', keys: 'Double-click' },
-            { act: 'copy', label: 'Copy track', keys: 'Ctrl+C', sep: true },
-            { act: 'cut', label: 'Cut track', keys: 'Ctrl+X' },
+            { act: 'copy', label: `Copy ${what}`, keys: 'Ctrl+C', sep: true },
+            { act: 'cut', label: `Cut ${what}`, keys: 'Ctrl+X' },
             { act: 'paste', label: 'Paste track below', keys: 'Ctrl+V', disabled: trackClipboard.read()?.kind !== 'track' },
-            { act: 'dup', label: 'Duplicate track', keys: 'Ctrl+D' },
-            { act: 'up', label: 'Move up', disabled: place === 0, sep: true },
-            { act: 'down', label: 'Move down', disabled: place === count - 1 },
-            ...(effect ? [] : [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true }, { act: 'analyse', label: 'Analyse the sound…' }]),
-            { act: 'remove', label: 'Delete track', keys: 'Del', sep: true },
+            { act: 'dup', label: `Duplicate ${what}`, keys: 'Ctrl+D' },
+            { act: 'up', label: 'Move up', disabled: !group.step(-1), sep: true },
+            { act: 'down', label: 'Move down', disabled: !group.step(1) },
+            ...(t.isGroup ? [{ act: 'ungroup', label: 'Dissolve: keep its tracks', sep: true }]
+              : t.group !== undefined ? [{ act: 'leave', label: `Take out of “${group.all.find(g => g.id === t.group)?.name}”`, sep: true }]
+                : [{ act: 'group', label: 'New group with this track', sep: true }]),
+            ...(t.isGroup ? [] : group.all.filter(g => g.id !== t.group).map(g => ({ act: `join ${g.id}`, label: `Put into “${g.name}”` }))),
+            ...(plays ? [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true }] : []),
+            ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…', sep: !plays }]),
+            { act: 'remove', label: t.isGroup ? 'Delete with its tracks' : 'Delete track', keys: 'Del', sep: true },
           ]}>
           <Swatches label="Track colour" palette={palette} current={t.color}
             onPick={c => { setMenu(null); edits.change(s => colorTrack(s, t.id, c), `Coloured the track “${name}” ${cableColorName(c).toLowerCase()}`); }} />

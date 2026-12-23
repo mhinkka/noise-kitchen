@@ -4,6 +4,7 @@
 import { useCallback, useRef } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { instrumentName } from '../../core/instrumentInfo';
+import { groupOf, membersOf } from '../../core/groups';
 import { isEffectTrack } from '../../core/sends';
 import { MAX_TRACK_VOL, trackName, type Song, type Track } from '../../core/song';
 import { Fader, volumeText } from '../fader';
@@ -11,11 +12,12 @@ import { MasterFader } from '../masterVolume';
 import { useKeptScroll } from '../viewMemory';
 import type { SongEdits } from './songEdits';
 import { EffectChip, type TrackActions } from './trackHeader';
-import { MixToggles, TrackPan, TrackSends, TrackVolume, type MixLineActions } from './trackMix';
+import { GroupButton, tracksInSight, type GroupFolds } from './groupView';
+import { MixToggles, TrackPan, TrackSends, TrackVolume, type MixLineActions, type SendTarget } from './trackMix';
 
-/** The mixer. shownId: the track whose instrument is on show; effects: the song's effect tracks, which others send to, with their names. */
-export function Mixer({ engine, song, shownId, effects, lines, edits, actions, live }: {
-  engine: Engine; song: Song; shownId: string; effects: readonly { id: string; name: string }[]; lines: MixLineActions; edits: SongEdits;
+/** The mixer. shownId: the track whose instrument is on show; effects: the song's effect tracks, which others send to, with their names; folds: which groups have their tracks folded away. */
+export function Mixer({ engine, song, shownId, effects, folds, lines, edits, actions, live }: {
+  engine: Engine; song: Song; shownId: string; effects: readonly SendTarget[]; folds: GroupFolds; lines: MixLineActions; edits: SongEdits;
   actions: Pick<TrackActions, 'onInstrument' | 'onAnalyse'>;
   /** Whether the meters move: not while nobody sees them. */
   live: boolean;
@@ -31,8 +33,8 @@ export function Mixer({ engine, song, shownId, effects, lines, edits, actions, l
           <button className="mix-analyse" onClick={() => actions.onAnalyse(null)} title="Shows a picture of how loud each pitch of the song is, over the bars that loop or are on screen">Analyse…</button>
           <MasterFader engine={engine} song={song} edits={edits} lines={lines} live={live} />
         </section>
-        {song.tracks.map(t => (
-          <Strip key={t.id} track={t} engine={engine} shown={t.id === shownId} effects={effects} lines={lines} edits={edits}
+        {tracksInSight(song, folds.has).map(t => (
+          <Strip key={t.id} track={t} group={groupOf(song, t)} count={membersOf(song, t.id).length} folds={folds} engine={engine} shown={t.id === shownId} effects={effects} lines={lines} edits={edits}
             onName={() => actions.onInstrument(t.id)} loudness={live ? loudness : null} />
         ))}
       </div>
@@ -41,16 +43,20 @@ export function Mixer({ engine, song, shownId, effects, lines, edits, actions, l
 }
 
 /** One track's strip. loudness: reads how loud a track is, or null while the meters rest. */
-function Strip({ track: t, engine, shown, effects, lines, edits, onName, loudness }: {
-  track: Track; engine: Engine; shown: boolean; effects: readonly { id: string; name: string }[]; lines: MixLineActions; edits: SongEdits;
+function Strip({ track: t, group, count, folds, engine, shown, effects, lines, edits, onName, loudness }: {
+  track: Track; engine: Engine; shown: boolean; effects: readonly SendTarget[];
+  /** The group it is in; how many tracks it has, if it is one; and which are folded. */
+  group?: Track; count: number; folds: GroupFolds; lines: MixLineActions; edits: SongEdits;
   onName(): void; loudness: ((id: string) => readonly [number, number]) | null;
 }) {
   const name = trackName(t), effect = isEffectTrack(t), out = useRef<HTMLOutputElement>(null);
   return (
-    <section className={'mix-strip' + (t.off ? ' off' : '')} aria-label={name} style={{ '--trk': t.color } as React.CSSProperties}>
+    <section className={'mix-strip' + (t.off || group?.off ? ' off' : '') + (group ? ' in-group' : '')} aria-label={name} style={{ '--trk': t.color, ...(group ? { '--grp': group.color } : {}) } as React.CSSProperties}>
       <button className="mix-name" aria-current={shown} onClick={onName} title={`${name}, played by ${instrumentName(t.instrument)}. Click to show its instrument.`}>{name}</button>
       <div className="mix-togs"><MixToggles track={t} edits={edits} /></div>
-      {effect ? <EffectChip /> : <TrackSends track={t} effects={effects} edits={edits} />}
+      {effect ? <EffectChip /> : t.isGroup
+        ? <div className="mix-group"><GroupButton name={name} count={count} folded={folds.has(t.id)} onFold={() => folds.toggle(t.id)} /><TrackSends track={t} effects={effects} edits={edits} /></div>
+        : <TrackSends track={t} effects={effects} edits={edits} />}
       <TrackPan track={t} engine={engine} lines={lines} edits={edits} />
       <Fader name={name} read={loudness && (() => loudness(t.id))} volume={t.vol} max={MAX_TRACK_VOL} out={out}>
         <TrackVolume track={t} engine={engine} lines={lines} edits={edits} upright onHeard={v => { if (out.current) out.current.textContent = volumeText(v); }} />

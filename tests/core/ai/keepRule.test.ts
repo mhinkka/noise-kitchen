@@ -50,6 +50,16 @@ describe('what an improvement keeps', () => {
     }
   });
 
+  it('allows groups of the parts, but none that silences them', () => {
+    const group = { op: 'groupTracks', tracks: ['Strings', 'Lead'], name: 'Tune' };
+    for (const level of ['sounds', 'parts'] as const) {
+      expect(edited(imported(), [group, { op: 'mix', track: 'Tune', volume: 70 }], level).tracks).toHaveLength(4);
+      refused(() => edited(imported(), [group, { op: 'mix', track: 'Tune', mute: true }], level), /in the group “Tune”/);
+      refused(() => edited(imported(), [group, { op: 'setLine', track: 'Tune', knob: 'volume', points: [{ bar: 1, value: 0 }] }], level), /silences more than a quarter/);
+      refused(() => edited(imported(), [{ op: 'humanize', track: 'Lead', timing: 40 }], level), /must stay exactly/);
+    }
+  });
+
   it('allows lines and fades, but none that silences a part', () => {
     const line = (knob: object, points: [number, number][]) => [{ op: 'setLine', ...knob, points: points.map(([bar, value]) => ({ bar, value })) }];
     const lead = { track: 'Lead', knob: 'volume' }, master = { knob: 'volume' };

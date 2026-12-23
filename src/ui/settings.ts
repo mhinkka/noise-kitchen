@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
 import { CABLE_COLORS, SECTION_COLORS } from '../core/cableColors';
 import { STAMPS, type Stamp } from '../core/chordStamp';
+import { DEFAULT_HUMAN, tidyHumanizing, type Humanizing } from '../core/humanize';
 import { ROLL_LANES, type RollLane } from '../core/lanes';
 import { DEFAULT_ROLL_ZOOM, DEFAULT_ZOOM, SNAPS, ZOOMS, type Snap } from '../core/timeline';
 
@@ -70,6 +71,8 @@ export interface Settings {
   rollDrums: boolean;
   /** What a click in the piano roll writes: one note, or a chord. */
   rollStamp: Stamp;
+  /** How much Humanize varies notes, as chosen last (core/humanize.ts). */
+  human: Humanizing;
   /** Whether the other tracks are heard when the piano roll plays its clip. */
   rollOthers: boolean;
   /** Whether the piano roll plays its passage over and over. */
@@ -107,6 +110,8 @@ export interface Settings {
   lineTracks: string[];
   /** The rows of lines folded to a thin strip, by track and knob (see ui/useLines.ts). */
   lineFolds: string[];
+  /** The track groups whose tracks are folded away (see ui/tracks/groupView.tsx). */
+  groupFolds: string[];
   /** Which MIDI ports are listened to, by name; one that is not here is up to its device (see core/midiDevices). */
   midiIn: Record<string, boolean>;
   /** Which MIDI ports the song's tempo is sent to, likewise. */
@@ -163,7 +168,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, recordSnap: 'off', metronome: true, recordKnobs: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -182,10 +187,11 @@ function load(): Settings {
     for (const k of ['timelineSnap', 'rollSnap', 'recordSnap'] as const) if (!SNAPS.some(x => x.id === s[k])) s[k] = d[k];
     if (!ROLL_LANES.includes(s.rollLane)) s.rollLane = 'off';
     if (!STAMPS.some(x => x.id === s.rollStamp)) s.rollStamp = 'off';
+    s.human = tidyHumanizing(s.human);
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
     for (const row of ['chordRow', 'sectionRow'] as const) if (s[row] !== 'on' && s[row] !== 'off') s[row] = 'auto';
     if (s.faders !== 'shown') s.faders = 'tracks';
-    for (const k of ['lineTracks', 'lineFolds', 'toolbarPins', 'toolbarLines'] as const) s[k] = keptIds(s[k]);
+    for (const k of ['lineTracks', 'lineFolds', 'groupFolds', 'toolbarPins', 'toolbarLines'] as const) s[k] = keptIds(s[k]);
     s.takeShift = TAKE_SHIFTS.some(o => o.id === s.takeShift) ? s.takeShift : 0;
     s.aiModel = modelOf(s.aiModel).id; s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch; s.aiNextSteps = s.aiNextSteps !== false;
     s.improveMidi = !!s.improveMidi; s.improveLevel = levelOf(s.improveLevel);

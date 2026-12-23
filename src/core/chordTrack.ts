@@ -60,7 +60,7 @@ export const putChords = (s: Song, from: number, chords: readonly Chord[], toEnd
 export const clearChords = (s: Song, from: number): Song => withChords(s, (s.chords ?? []).filter(c => c.beat < from));
 
 /** Whether a track can play chords: not one of drums, nor of effects. */
-export const canPlayChords = (t: Track) => !isEffectTrack(t) && !playsDrums(t.instrument);
+export const canPlayChords = (t: Track) => !t.isGroup && !isEffectTrack(t) && !playsDrums(t.instrument);
 
 /** The track that lets chords be heard: this one, or else the first, that sounds several notes at once; without any, one that can play notes at all. */
 export function chordTrackOf(s: Song, id: string): Track | undefined {

@@ -1,6 +1,7 @@
 // Which part of a song is analysed: the whole mix, one track as it is in the mix, or the mix without that track; and which bars. Pure rules.
 import { barCount, activeLoop, type Song } from '../song';
-import { heardTracks, stemsOf } from '../songShare';
+import { isEffectTrack } from '../sends';
+import { heardAlone, heardTracks } from '../songShare';
 import { secondsBetween } from '../songTime';
 
 /** A stretch of the song, in beats. */
@@ -12,9 +13,14 @@ export type SongPiece = 'mix' | { track: string } | { without: string };
 /** The song that plays only that; null if it would be silent, as for a track that is muted. */
 export function pieceOf(s: Song, piece: SongPiece): Song | null {
   if (piece === 'mix') return heardTracks(s).length ? s : null;
-  if ('track' in piece) return stemsOf(s).find(x => x.song.tracks[0].id === piece.track)?.song ?? null;
+  if ('track' in piece) {
+    if (s.tracks.some(t => t.id === piece.track && isEffectTrack(t))) return null; // silence without what is sent to it
+    // A group by itself is all of its tracks
+    const inIt = s.tracks.filter(t => t.group === piece.track).map(t => t.id), alone = heardAlone(s, inIt.length ? inIt : [piece.track]);
+    return alone.length ? { ...s, tracks: alone } : null;
+  }
   // Those heard now stay heard, also where the track taken away was the one soloed
-  const tracks = heardTracks(s).filter(t => t.id !== piece.without).map(({ mute: _mute, solo: _solo, ...t }) => t);
+  const tracks = heardTracks(s).filter(t => t.id !== piece.without && t.group !== piece.without).map(({ mute: _mute, solo: _solo, ...t }) => t);
   return tracks.length ? { ...s, tracks } : null;
 }
 

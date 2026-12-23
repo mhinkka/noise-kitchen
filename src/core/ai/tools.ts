@@ -41,7 +41,7 @@ export const READ_TOOLS: BetaTool[] = [
   },
   {
     name: 'read_song', eager_input_streaming: true,
-    description: 'The song: name, tempo, bars, loop and every track with its instrument, volume, pan, sends and clips (summarised). Give a track (its id or name) to see all its clips, and a clip id to see its notes, some hundreds at a time.',
+    description: 'The song: name, tempo, bars, loop and every track with its instrument, volume, pan, sends, group, whether it is frozen, and clips (summarised). Give a track (its id or name) to see all its clips, and a clip id to see its notes, some hundreds at a time.',
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: { track: optional('string', 'A track id or name, for all its clips.'), clip: optional('string', 'A clip id, for its notes.'), notesFrom: optional('number', 'With a clip of many notes: the number of the first note to list, from 1.') },

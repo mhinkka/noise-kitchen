@@ -57,6 +57,7 @@ function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: Tr
     `- ${t.id} “${trackName(t)}”: played by “${instrumentName(t.instrument)}”${origin?.byHand ? ' (chosen by the user: keep it)' : origin?.ownSamples ? ' (the file’s own samples: keep it)' : ''}`,
     origin?.gm !== undefined && `the file asked for ${gmLabel(origin.gm)}`,
     `volume ${pct(t.vol)}`, `pan ${panText(t.pan)}`,
+    t.isGroup ? 'a group, which the sound of its tracks goes through' : t.group !== undefined && `in the group ${t.group}`,
     sends.length > 0 && `sends ${sends.join(', ')}`,
     lanes.length > 0 && `lanes that move ${lanes.join(', ')}`,
     lines.length > 0 && `lines followed by ${lines.join(', ')}`,

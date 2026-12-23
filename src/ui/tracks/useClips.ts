@@ -32,16 +32,17 @@ const FREE_STEP = 0.25;
 
 const putAll = (s: Song, placed: readonly PlacedClip[]) => placed.reduce((x, p) => putClip(x, p.trackId, p.clip), s);
 
-/** The clips' state and handlers. grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
+/** The clips' state and handlers. rowIds: the tracks in sight, as view.rowAt counts them; grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
  * chosen by a click; onOpen: its notes are to be edited. onMenu opens the menu of a clip or an empty place. */
-export function useClips({ song, edits, draft, view, grid, playhead, flash, onShow, onClick, onOpen, onMenu }: {
-  song: Song; edits: SongEdits; draft: Draft; view: TimelineView; grid: number; playhead(): number; flash(text: string): void;
+export function useClips({ song, rowIds, edits, draft, view, grid, playhead, flash, onShow, onClick, onOpen, onMenu }: {
+  song: Song; rowIds: readonly string[]; edits: SongEdits; draft: Draft; view: TimelineView; grid: number; playhead(): number; flash(text: string): void;
   onShow(trackId: string): void; onClick(clipId: string): void; onOpen(clipId: string): void; onMenu(x: number, y: number, at: { clipId: string; beat: number } | { trackId: string; beat: number }): void;
 }) {
   const [picked, select] = useState<readonly string[]>([]);
   /** The clip clicked last without Shift, where a Shift-click selects from. */
   const [anchor, setAnchor] = useState('');
-  const trackIds = song.tracks.map(t => t.id);
+  /** The tracks that clips move over, as rows: those in sight, unless some of the clips are on one folded away. */
+  const rowsFor = (placed: readonly PlacedClip[]) => (placed.every(p => rowIds.includes(p.trackId)) ? rowIds : song.tracks.map(t => t.id));
   // Clips that are gone, as after an undo, are no longer selected
   const selected = placedClips(song, picked).map(p => p.clip.id);
   const { beatAt, rowAt, scroller, inset, focus } = view;
@@ -122,7 +123,7 @@ export function useClips({ song, edits, draft, view, grid, playhead, flash, onSh
       move: p => {
         const to = clip.start + beatAt(p.clientX) - beat0;
         const beats = (p.altKey ? Math.max(0, to) : snapTo(to, grid)) - clip.start, rows = rowAt(p.clientY) - row0;
-        const next = shiftClips(moving, beats, rows, trackIds);
+        const next = shiftClips(moving, beats, rows, rowsFor(moving));
         landing = beats || rows ? next : null;
         draft.preview(landing && (s => putAll(s, next)));
       },
@@ -238,7 +239,7 @@ export function useClips({ song, edits, draft, view, grid, playhead, flash, onSh
       return true;
     }
     const placed = placedClips(song, selected.includes(id) ? selected : [id]), by = beats * (grid || FREE_STEP);
-    const next = !e.shiftKey ? shiftClips(placed, by, rows, trackIds)
+    const next = !e.shiftKey ? shiftClips(placed, by, rows, rowsFor(placed))
       : beats ? placed.map(p => ({ ...p, clip: resizeClip(p.clip, 'end', p.clip.start + p.clip.length + by, Math.min(grid || FREE_STEP, p.clip.length)) })) : [];
     // Holding the key down is one undo step
     const step: SongEdits['change'] = e.repeat ? fn => edits.set(fn) : edits.change;

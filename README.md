@@ -40,6 +40,8 @@ There are other ways to write them:
 - **Drum view** opens by itself for a drum kit: a row for each common drum, by name, and for any other as soon as you use or play it (*All drums* shows them all). Beside a name stands the key of the computer keyboard that plays it; Z and X move the keys to other drums. A click switches a hit on or off and a drag paints several. It shows the same notes as the piano keys do, so you can switch between the two at any time.
 - **Chord** makes a click write a whole chord: one kind, such as minor sevenths, or the chord of the song's key on the note you click.
 
+**Humanize…** makes notes sound less mechanical: the selected ones, or all, come a little early or late and a little softer or louder, as when a person plays. Two sliders say how much, *Try again* rolls the dice again, and if the song is playing you hear every change at once. Notes that start together stay nearly together. For whole clips it is in their right-click menu.
+
 Under *Lane* you see and paint how hard each note is played (*Velocity*), or what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
 
 It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *Other tracks* chooses whether the rest of the song plays along.
@@ -224,6 +226,16 @@ One reverb or echo can serve many tracks, which takes far less of the processor 
 
 Every other track then has a slider **→** with its name under the volume and pan, which sends that much of the track to it, after its volume and pan. Effect tracks stay heard when you solo another track. The orchestral example songs play into a shared *Hall* this way.
 
+#### Track groups
+
+Put tracks that belong together, such as the drums or all the strings, into a **group**: choose *New group with this track* in a track's ⋯ menu, then drag others into it by their **⠿**, or choose *Put into* in their menus. The sound of its tracks goes through the group, so its volume, pan, mute, solo, sends and lines work on all of them at once.
+
+*Group of 5* on the group folds its tracks away and brings them back, in the mixer too; their clips stay visible, small, on the group's lane. Drag the group to move everything in it. Copying, duplicating and deleting a group take its tracks along, and *Dissolve* takes away only the group.
+
+A group has an instrument of its own, which passes the sound from **RETURN** to **AUDIO**. Put an effect between the two, such as a compressor or an EQ, and it works on the whole group.
+
+What a track in the group sends to an effect track does not follow the group's volume. Use the **→** slider of the group itself for a reverb that does.
+
 #### Knobs that move along the song
 
 Right-click a knob or a switch and choose *Automate*, then draw the line it follows under its track: a filter that opens through a build-up, an echo that swells at the end of a verse. The knob turns on screen while the song plays, and the song is exported as you hear it. A knob keeps its own value for when the song is stopped.
@@ -312,7 +324,7 @@ It is a panel at the right edge of the app, which folds into a strip as *Add tra
 
 The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide. It can change chosen notes in clips of any length, such as every ride cymbal to a hi-hat.
 
-It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, set the tempo, the key and the chords, write clips and their notes, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
+It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, put them in groups, freeze them, set the tempo, the key and the chords, write clips and their notes, humanize them, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
 
 Everything it changes in one answer is **one undo step**, labelled with what it did, and listed as **Changes**: click a line to see that track, module or clip. What it did on the way to its answer (what it read, its changes, its remarks) is **folded under one line** that says what it was, such as *12 changes to Bass and Drums · Read the song*: click the line to see all of it. Problems and questions to you are never folded away.
 
@@ -460,6 +472,9 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Select several points | Drag a box over them, Ctrl- or Shift-click, Ctrl+A | Hold a point to add it to the selection |
 | Type the value of a point; copy, paste, clear or remove a line | Right-click the line, or **⋯** beside its name | Hold an empty place, or **⋯** |
 | Send a track to an effect track | Drag its **→** slider under Vol and Pan; double-click for none | Drag the slider |
+| Make a group of tracks | **⋯** on a track → *New group with this track*; then drag tracks into it by **⠿**, or **⋯** → *Put into* | The same |
+| Fold the tracks of a group away, or show them | Click *Group of …* on the group | Tap it |
+| Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
 | Choose which round of a recording plays | Click the number on the clip, such as *3/5*, or right-click it → *Choose the round…*; with several parts selected, for all of them | Tap the number |

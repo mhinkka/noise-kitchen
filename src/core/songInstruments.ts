@@ -22,9 +22,9 @@ export interface InstrumentUse {
   modules: ModuleUse[];
 }
 
-/** The instruments of a song's tracks, in track order. */
+/** The instruments of a song's tracks, in track order. A group plays nothing itself, so it is left out. */
 export function songInstruments(s: Song): InstrumentUse[] {
-  return s.tracks.map(t => ({
+  return s.tracks.filter(t => !t.isGroup).map(t => ({
     track: trackName(t), name: instrumentName(t.instrument), color: t.color, tint: instrumentColor(t.instrument),
     ...(t.instrument.desc?.trim() ? { desc: t.instrument.desc } : {}),
     ...(t.instrument.gm ? { gm: t.instrument.gm } : {}),

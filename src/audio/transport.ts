@@ -4,6 +4,7 @@ import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } fr
 import { audioStarting, hasAudio, type AudioPiece } from '../core/audioClips';
 import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
 import type { Harmony } from '../core/chordFollow';
+import { isOn } from '../core/groups';
 import { harmonyOf, notesStarting, songNoteTargets } from '../core/songPlayback';
 import type { Passage } from '../core/passage';
 import { beatAt, nextSpans, playTimeOf, secondsBetween, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
@@ -149,7 +150,7 @@ export class Transport implements SongClock {
     const targets = songNoteTargets(patch);
     this.parts = s.tracks.map(t => ({
       id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [],
-      lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])), audio: !t.off && hasAudio(t.clips), frozen: !!frozen?.has(t.id),
+      lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])), audio: isOn(s, t) && hasAudio(t.clips), frozen: !!frozen?.has(t.id),
     }));
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);

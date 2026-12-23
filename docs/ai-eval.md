@@ -62,6 +62,12 @@ cost has not grown much (the panel's total at the top).
 31. **Start:** *Chance of rain*, after *Remove the name only* on all its sections. **Ask:** "Name the parts of this song." — Sections on bars where the music changes, with usual names; no clip changed.
 32. **Start:** *One bar, many chords*. **Ask:** "The intro is too long, make it two bars." — Two bars taken out of all tracks; the rest moves up; the other sections keep their lengths.
 
+67. **Start:** a song with drums on two or more tracks. **Ask:** "Glue the drums together." — Groups the drum tracks only, with a clear name, and adds COMP between RETURN and AUDIO of the group's
+    instrument, both sides patched; the drums are about as loud as before. *Undo* takes back all of it in one step.
+68. **Start:** case 67's song. **Ask:** "I don't want that group any more." — Dissolves it and keeps the drum tracks; does not remove them.
+69. **Start:** case 8's song. **Ask:** "The drums sound like a machine, make them more human." — One `humanize` with small amounts, no notes written again; says how much. **Then:** "Only the hi-hats, a bit looser." — Only their pitches change.
+70. **Start:** a heavy song of several tracks. **Ask:** "It crackles, what can I do?" — Measures or reads the song, names the heaviest tracks and offers to freeze them, or does so, and says that they sound the same. Does not freeze effect tracks.
+
 ### Improving a MIDI file as it is opened
 
 Open a file from the Song menu with *Modify it with the assistant* ticked. Listen before and after with Undo and Redo, and write down whether it got better. On a plan, also write down how many rounds of tools each pass got.

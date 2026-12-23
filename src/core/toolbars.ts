@@ -66,6 +66,7 @@ export const TOOLBARS = {
     { id: 'snap', name: 'Snap', rank: 80, group: 'grid', named: true, end: true },
     { id: 'scale', name: 'Scale', rank: 55, group: 'grid', named: true, end: true },
     { id: 'quantize', name: 'Quantize', rank: 65, group: 'grid', named: true, end: true },
+    { id: 'humanize', name: 'Humanize', rank: 52, group: 'grid', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 75, group: 'zoom', end: true },
   ] },
 } as const satisfies Record<string, ToolbarDef>;

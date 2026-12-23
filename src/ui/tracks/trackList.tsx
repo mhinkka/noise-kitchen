@@ -14,7 +14,8 @@ import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB,
 import { splitPlace } from '../../core/clipCut';
 import { withFades } from '../../core/clipFades';
 import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
-import { loopSong, masterVol, moveTrack, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
+import { loopSong, masterVol, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
+import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
 import { flatten } from '../../core/subpatch';
@@ -23,6 +24,8 @@ import { barBeat } from '../../core/songTime';
 import { quoted } from '../../core/undoLabels';
 import type { AnalyseSubject } from '../analysis/subject';
 import { ModuleMenu } from '../moduleMenu';
+import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
+import { humanTargets } from '../../core/humanize';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
 import { Toolbar } from '../toolbar';
@@ -61,6 +64,7 @@ import type { FrozenView } from '../useFrozenTracks';
 import { TrackHeader, type TrackActions } from './trackHeader';
 import { trackClipboard } from './trackClipboard';
 import { trackKey } from './trackKeys';
+import { GroupClips, tracksInSight, useGroupFolds } from './groupView';
 import { TrackRow } from './trackRow';
 import { TempoMenu } from './tempoMarks';
 import { useClips, type TimelineView } from './useClips';
@@ -104,7 +108,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
   const speed = useMemo(() => ({ bpm: shown.bpm, tempos: shown.tempos }), [shown.bpm, shown.tempos]);
-  const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
+  const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t), group: t.group })), [shown]);
+  const groups = useMemo(() => groupsOf(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
+  const folds = useGroupFolds();
   const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
@@ -122,6 +128,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   /** The clip whose round is being chosen, and where the menu is. */
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
+  const [human, setHuman] = useState<HumanizeAt | null>(null);
   const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
 
   const [width, setWidth] = useState(0);
@@ -135,7 +142,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
 
   /** Does what deletes a track, and puts the keyboard on the one that takes its place, so that the next press of Delete means that one. */
   const thenNext = (deletes: (id: string) => void, id: string) => {
-    const at = song.tracks.findIndex(t => t.id === id);
+    const at = rows().findIndex(r => r.dataset.track === id);
     deletes(id);
     requestAnimationFrame(() => {
       const left = rows(), next = left[Math.min(at, left.length - 1)]?.querySelector<HTMLElement>('.trk-grip:not(:disabled),.trk-name');
@@ -146,17 +153,19 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   const actions: TrackActions = { ...given, onRemove: id => thenNext(given.onRemove, id), onCut: id => thenNext(given.onCut, id) };
 
   const rows = () => [...body.current!.querySelectorAll<HTMLElement>('[data-track]')];
+  /** The rows, from the top: a group folds its tracks away while it is dragged too. */
+  const inSight = tracksInSight(shown, id => folds.has(id) || lifted?.id === id), inSightNow = tracksInSight(song, folds.has);
   const view: TimelineView = {
     beatAt: x => (x - body.current!.getBoundingClientRect().left - head) / zoom,
     rowAt: y => {
       const i = rows().findIndex(r => y < r.getBoundingClientRect().bottom);
-      return i < 0 ? song.tracks.length - 1 : i;
+      return i < 0 ? rows().length - 1 : i;
     },
     get scroller() { return scrollerRef.current; },
     inset: head,
     focus: id => requestAnimationFrame(() => (id ? body.current?.querySelector<HTMLElement>(`[data-clip="${id}"]`) : scrollerRef.current)?.focus({ preventScroll: true })),
   };
-  const clips = useClips({ song, edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: actions.onShow, onOpen,
+  const clips = useClips({ song, rowIds: inSightNow.map(t => t.id), edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: actions.onShow, onOpen,
     // With the notes of one clip on show, choosing another shows its notes
     onClick: id => { if (open) onOpen(id); }, onMenu: (x, y, at) => setMenu({ x, y, ...at }) });
   /** Puts a stored sample on a track, once it is decoded: by then the song may be another than when it was chosen. */
@@ -190,8 +199,10 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
       scroller: scrollerRef.current, upDown: true,
       move: p => {
         setLifted({ id, at: { x: p.clientX, y: p.clientY, ...grab } });
-        const slots = rows(), to = landingPlace(slots.map(r => r.getBoundingClientRect()), slots.findIndex(r => r.dataset.track === id), p.clientY);
-        draft.preview(song.tracks[to].id === id ? null : s => moveTrack(s, id, to));
+        const slots = rows(), ids = slots.map(r => r.dataset.track!), others = ids.filter(x => x !== id && groupOf(song, song.tracks.find(t => t.id === x)!)?.id !== id);
+        if (others.length < ids.length - 1) return; // its tracks are about to fold away
+        const to = landingPlace(slots.map(r => r.getBoundingClientRect()), ids.indexOf(id), p.clientY);
+        draft.preview(s => placeTrack(s, id, { after: others[to - 1], before: others[to] }));
       },
       drop: () => { setLifted(null); draft.commit(`Moved the track “${trackName(song.tracks.find(t => t.id === id)!)}”`); },
       cancel: () => { setLifted(null); draft.preview(null); },
@@ -206,7 +217,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   // An audio file goes on the track it is dropped on; a MIDI or tracker file opens as a song
   const drop = useFileDrop((f, at) => {
     if (!isAudioFile(f)) { songActions.onMidi(f); return; }
-    const track = song.tracks[view.rowAt(at.y)] ?? song.tracks[0];
+    const track = inSightNow[view.rowAt(at.y)] ?? song.tracks[0];
     void placeAudioFile(engine.ctx, f, { trackId: track.id, beat: snapDown(Math.max(0, view.beatAt(at.x)), grid) }, edits, flash);
   });
   const span = spanOf(placedClips(song, clips.selected));
@@ -275,6 +286,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
     else if (act === 'level') setLevel({ x: menu!.x, y: menu!.y, db: Math.round(gainDb(menuTake!) * 10) / 10 });
     else if (act === 'round') setRounds({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
     else if (act === 'fit') setFitting({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
+    else if (act === 'humanize') setHuman({ x: menu!.x, y: menu!.y, targets: humanTargets(song, clips.selected) });
     else if (act === 'nofades') changeTakes(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, clips.selected), 'Crossfaded recordings');
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
@@ -340,7 +352,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
         ),
       }} />
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
-      {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
+      {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
         <div className={'tl-body' + (shown.tempos ? ' with-tempos' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : '')} ref={body} style={{
           width: head + beats * zoom, '--head': `${narrow ? width : head}px`, '--bar': `${bar}px`, '--beat': `${zoom < 8 ? bar : beatLine(song.beatsPerBar) * zoom}px`,
@@ -350,18 +362,19 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
             chords={withChords && <ChordRow song={song} engine={engine} shownId={shownId} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} write={chordWriter(shownId)} />}
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} />
           <ul className="trk-list">
-            {shown.tracks.map((t, i) => {
-              const own = linesOfTrack(t), isOpen = lines.tracks.has(t.id);
+            {inSight.map(t => {
+              const own = linesOfTrack(t), isOpen = lines.tracks.has(t.id), members = t.isGroup ? membersOf(shown, t.id) : [];
               return (
-              <TrackRow key={t.id} track={t} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
+              <TrackRow key={t.id} track={t} group={groupOf(shown, t)} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
                 lines={isOpen && own.map(l => (
                   <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song}
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} engine={engine} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <TrackHeader track={t} engine={engine} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
+                  group={{ all: groups, folds, members: members.length, step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 <Lane track={t} chords={song.chords} songKey={song.key} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} tempo={speed} selected={clips.selected} open={open} on={lane}
-                  hint={isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
+                  hint={t.isGroup ? (members.length ? undefined : 'An empty group: drag tracks under it by their ⠿, or choose “Put into” in their ⋯ menus.') : isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined}>{members.length > 0 && <GroupClips tracks={members} zoom={zoom} />}</Lane>
               </TrackRow>
               );
             })}
@@ -380,7 +393,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={clipItems({ take: menuTake, repeats: clips.repeats, crossfades: overlapWays(song, clips.selected).crossfade,
-            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song.beatsPerBar), follow: followItems(song, clips.selected) })} />
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song.beatsPerBar), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0 })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
             { act: 'sample', label: `Add a sample at ${barBeat(snapDown(menu.beat ?? 0, grid), song.beatsPerBar)}`, child: samplesFor({ trackId: menu.trackId, beat: snapDown(menu.beat ?? 0, grid) }) },
@@ -393,6 +406,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
       {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
         onNumber={db => changeTakes(c => withGainDb(c, db), clips.selected.length === 1 ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
+      {human && <HumanizeMenu {...human} edits={edits} onClose={() => setHuman(null)} />}
       {tempo && <TempoMenu key={tempo.beat} {...tempo} song={song} edits={edits} onClose={() => setTempo(null)} />}
     </section>
   );

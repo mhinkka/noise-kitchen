@@ -70,6 +70,11 @@ describe('measuring a song', () => {
     const out = JSON.parse((await measurer({ load: async p => p.modules.length / 20 }).run(song())).text);
     expect(out.heaviestTracks).toHaveLength(3);
     expect(out.computer).toContain('crackle');
+    // A frozen track plays as a recording, so its modules cost nothing
+    const s = song(), frozen = { ...s, tracks: s.tracks.map((t, i) => (i ? t : { ...t, frozen: true, follow: true })) };
+    const less = JSON.parse((await measurer({ load: async p => p.modules.length / 20 }).run(frozen)).text);
+    expect(less.computer).toMatch(/Frozen tracks are left out/);
+    expect(parseInt(less.computer.match(/about (\d+)%/)[1])).toBeLessThan(parseInt(out.computer.match(/about (\d+)%/)[1]));
     expect(JSON.parse((await measurer({ load: async () => { throw new Error('no'); } }).run(song())).text)).not.toHaveProperty('computer');
   });
 

@@ -6,6 +6,8 @@ import { FOLLOW_WAYS } from '../chordFollow';
 import { CHORD_KINDS, chordRowText, CHORDS, parseChord } from '../chords';
 import { clearChords, putTimedChords, type TimedChord } from '../chordTrack';
 import { canFollow, followClips } from '../followClips';
+import { freezeTrack, whyNotFreeze } from '../freeze';
+import { blockOf, membersOf } from '../groups';
 import { keyName, parseKey, SCALE_IDS, SCALES } from '../scales';
 import { setSongKey } from '../songKey';
 import { heardClip, playsDrums } from '../songPlayback';
@@ -14,9 +16,9 @@ import { tidyCategory } from '../categories';
 import { CABLE_COLORS } from '../cableColors';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, withInfo } from '../instrumentInfo';
 import { freshIds, makeModule, uid } from '../patch';
-import { isEffectTrack, setSend } from '../sends';
+import { canSendTo, isEffectTrack, setSend } from '../sends';
 import {
-  addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, MAX_MASTER_VOL, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
+  addedTrack, addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, MAX_MASTER_VOL, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
   renameTrack, sanitizeSong, setMasterVol, setTempo, trackName, updateInstrument, updateTrack, type Clip, type Note, type Song, type Track,
 } from '../song';
 import { defOf, makeSub } from '../subpatch';
@@ -25,10 +27,11 @@ import type { ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
 import { applyClipOp, CLIP_OPS, isClipOp } from './clipOps';
 import { Fields, operationsOf } from './opFields';
+import { applyGroupOp, GROUP_OPS, isGroupOp } from './groupOps';
 import { applyLineOp } from './lineOps';
 import type { Melody } from '../analysis/melody';
 import { applyMelodyOp } from './melodyOps';
-import { applyNoteOp } from './noteOps';
+import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
@@ -131,6 +134,21 @@ function whyNot(s: Song, t: Track, c: Clip): string {
 /** “Bass”, as tracks are named in a change. */
 const quote = (t: Track) => `“${trackName(t)}”`;
 
+/** The track, if it plays clips of its own: a group and an effect track play only what other tracks send them. */
+function playing(t: Track): Track {
+  if (t.isGroup) throw new ToolInputError(`${quote(t)} is a group, which plays the sound of its tracks and has no clips of its own. Name one of its tracks.`);
+  return t;
+}
+
+/** The clips of notes an operation is for: one it names, or all of a track. */
+function noteClipsIn(s: Song, op: string, f: Fields): { track: Track; clips: Clip[]; one?: string } {
+  if (f.has('track') === f.has('clip')) throw new ToolInputError(`${op} needs either a clip, or a track for all its clips.`);
+  if (!f.has('clip')) { const track = trackIn(s, f.str('track')); return { track, clips: track.clips.filter(c => c.kind === 'notes') }; }
+  const { track, clip } = clipIn(s, f.str('clip'));
+  if (clip.kind === 'audio') throw new ToolInputError('That clip is an audio recording, which has no notes.');
+  return { track, clips: [clip], one: clip.id };
+}
+
 /** Applies edit_song's operations in order. */
 export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
   let s = song;
@@ -141,6 +159,14 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       const { song: after, text } = applySectionOp(s, op, f);
       s = after;
       changes.push({ text });
+      f.done();
+      continue;
+    }
+    if (isGroupOp(op)) {
+      const { song: after, text, track: on, made: group } = applyGroupOp(s, op, f, w.trackPalette);
+      s = after;
+      if (group) made[trackName(group)] = group.id;
+      changes.push({ text, ...(on ? { track: on } : {}) });
       f.done();
       continue;
     }
@@ -166,9 +192,10 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       }
       case 'removeTrack': {
         const t = track();
-        if (s.tracks.length === 1) throw new ToolInputError('A song always has a track: add another before removing this one, or change its instrument.');
+        const inIt = membersOf(s, t.id).length;
+        if (s.tracks.length === blockOf(s, t.id).length) throw new ToolInputError('A song always has a track: add another before removing this one, or change its instrument.');
         s = removeTrack(s, t.id, w.trackPalette);
-        changes.push({ text: `Removed the track ${quote(t)}` });
+        changes.push({ text: t.isGroup ? `Removed the group ${quote(t)}${inIt ? ` with its ${inIt === 1 ? 'track' : `${inIt} tracks`}` : ''}` : `Removed the track ${quote(t)}` });
         break;
       }
       case 'renameTrack': {
@@ -185,8 +212,9 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       }
       case 'duplicateTrack': {
         const t = track();
+        const before = s;
         s = duplicateTrack(s, t.id);
-        const copy = s.tracks[s.tracks.findIndex(x => x.id === t.id) + 1];
+        const copy = addedTrack(before, s)!;
         made[`copy of ${trackName(t)}`] = copy.id;
         changes.push({ text: `Duplicated ${quote(t)}`, track: copy.id });
         break;
@@ -222,6 +250,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         const t = track(), to = track('to'), amount = f.num('amount', 0, 100);
         if (!isEffectTrack(to)) throw new ToolInputError(`${quote(to)} is not an effect track: an effect track’s instrument holds a RETURN module.`);
         if (to.id === t.id) throw new ToolInputError('A track cannot send to itself.');
+        if (!canSendTo(t, to)) throw new ToolInputError(`${quote(to)} is in a group, and a group can only send to effect tracks outside groups. Take it out with setGroup first.`);
         s = setSend(s, t.id, to.id, amount / 100);
         changes.push({ text: `Sent ${Math.round(amount)}% of ${quote(t)} to ${quote(to)}`, track: t.id });
         break;
@@ -247,14 +276,14 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         break;
       }
       case 'addMelody': {
-        const t = track(), sample = sampleIn(w.sample, f.str('sample')), done = applyMelodyOp(s, t, f, sample, w.melody?.(sample.id));
+        const t = playing(track()), sample = sampleIn(w.sample, f.str('sample')), done = applyMelodyOp(s, t, f, sample, w.melody?.(sample.id));
         s = done.song;
         made[`clip at ${done.bar} on ${trackName(t)}`] = done.clip;
         changes.push({ text: done.text, track: t.id, clip: done.clip });
         break;
       }
       case 'addClip': {
-        const t = track(), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
+        const t = playing(track()), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
         const notes = f.has('notes') ? notesOf(f.list('notes'), 'addClip') : [];
         const every = f.optNum('repeatEvery', 1 / 16, 1000);
         const clip: Clip = { ...makeClip(beatAt(s, at), bars * s.beatsPerBar, notes), ...(every ? { loop: every * s.beatsPerBar } : {}) };
@@ -271,7 +300,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       }
       case 'moveClip': {
         const { track: from, clip } = clipIn(s, f.str('clip'));
-        const to = f.has('track') ? track() : from, at = f.optNum('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000);
+        const to = f.has('track') ? playing(track()) : from, at = f.optNum('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000);
         if (at === undefined && bars === undefined && to === from) throw new ToolInputError('moveClip needs a bar, bars or a track.');
         s = putClip(s, to.id, { ...clip, ...(at !== undefined ? { start: beatAt(s, at) } : {}), ...(bars !== undefined ? { length: bars * s.beatsPerBar } : {}) });
         changes.push({ text: `${bars !== undefined && at === undefined && to === from ? 'Resized' : 'Moved'} a clip on ${quote(to)}`, track: to.id, clip: clip.id });
@@ -288,12 +317,22 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         break;
       }
       case 'changeNotes': {
-        if (f.has('track') === f.has('clip')) throw new ToolInputError('changeNotes needs either a clip, or a track for all its clips.');
-        const at = f.has('clip') ? clipIn(s, f.str('clip')) : undefined, t = at?.track ?? track();
-        if (at?.clip.kind === 'audio') throw new ToolInputError('That clip is an audio recording, which has no notes.');
-        const done = applyNoteOp(s, t, at ? [at.clip] : t.clips.filter(c => c.kind === 'notes'), f, pitchOf);
+        const { track: t, clips, one } = noteClipsIn(s, op, f), done = applyNoteOp(s, t, clips, f, pitchOf);
         s = done.song;
-        changes.push({ text: `${done.removed ? 'Removed' : 'Changed'} ${done.count === 1 ? 'a note' : `${done.count} notes`} on ${quote(t)}`, track: t.id, ...(at ? { clip: at.clip.id } : {}) });
+        changes.push({ text: `${done.removed ? 'Removed' : 'Changed'} ${done.count === 1 ? 'a note' : `${done.count} notes`} on ${quote(t)}`, track: t.id, ...(one ? { clip: one } : {}) });
+        break;
+      }
+      case 'humanize': {
+        const { track: t, clips, one } = noteClipsIn(s, op, f), done = applyHumanizeOp(s, t, clips, f, pitchOf);
+        s = done.song;
+        changes.push({ text: `Humanized ${done.count === 1 ? 'a note' : `${done.count} notes`} on ${quote(t)}`, track: t.id, ...(one ? { clip: one } : {}) });
+        break;
+      }
+      case 'freeze': {
+        const t = track(), on = f.optBool('on') ?? true, why = on ? whyNotFreeze(t) : null;
+        if (why) throw new ToolInputError(`${quote(t)}: ${why}`);
+        s = freezeTrack(s, t.id, on);
+        changes.push({ text: `${on ? 'Froze' : 'Unfroze'} ${quote(t)}`, track: t.id });
         break;
       }
       case 'setKey': {
@@ -347,7 +386,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS, ...GROUP_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS] as const;

@@ -1,0 +1,13 @@
+/* Track groups (ui/tracks/groupView.tsx): the tracks in one have its colour at their left, before their own */
+.trk-head .trk-group,.mix-strip .trk-group{flex:none;padding:2px 7px;border:1px solid #6a5a2c;border-radius:6px;background:none;color:#ffd98a;font-size:11px;white-space:nowrap}
+.mix-group{grid-row:3;display:flex;flex-direction:column;gap:6px}
+.mix-strip .trk-group{align-self:center}
+.trk-slot.in-group .trk-head{padding-left:10px;border-left:8px solid var(--grp)}
+.trk-slot.in-group .trk-head::before{content:"";position:absolute;left:2px;top:0;bottom:0;width:5px;background:var(--trk)}
+.trk-slot.silent-group .tl-clip{opacity:.45}
+.tl-group{position:absolute;inset:4px 0;pointer-events:none;opacity:.55}
+.tl-group i{position:absolute;box-sizing:border-box;border-radius:2px;min-width:2px}
+:is(.is-off,.is-mute) .tl-group{opacity:.25}
+/* In the mixer a group's tracks stand under one line of its colour */
+.mix-strip.in-group{box-shadow:0 -4px 0 -1px var(--grp)}
+.mix-row:has(.in-group){padding-top:12px}

@@ -18,7 +18,7 @@ function ReturnLight() {
       led.current.style.boxShadow = `0 0 ${2 + 10 * x}px #5dff6a`;
       led.current.style.opacity = String(0.12 + 0.88 * Math.sqrt(x));
     }
-    const says = m.inTrack() ? 'Sent by other tracks: turn up their → sliders.' : 'Silent outside a track.';
+    const says = m.inTrack() ? 'From other tracks: by their → sliders, or all of a group’s.' : 'Silent outside a track.';
     if (text.current && text.current.textContent !== says) text.current.textContent = says;
   });
   return <>

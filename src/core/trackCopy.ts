@@ -1,16 +1,17 @@
 // Whole tracks and clips copied from a song, to be pasted into it or another one. Pure rules; ui/tracks/trackClipboard.ts
 // keeps what was copied.
 import { sanitizeSong, type Clip, type Song, type Track } from './song';
+import { membersOf } from './groups';
 import { copyClips, type PlacedClip } from './timeline';
 import { clamp } from './params';
 
 /** What was copied: a track, or clips by the row they were on, from the topmost. */
-export type Copied = { kind: 'track'; track: Track } | { kind: 'clips'; rows: Clip[][] };
+export type Copied = { kind: 'track'; track: Track; /** The tracks in it, if it is a group. */ members?: Track[] } | { kind: 'clips'; rows: Clip[][] };
 
-/** A copy of a track, or null if there is no such track. */
+/** A copy of a track, with those in it if it is a group, or null if there is no such track. */
 export function copyTrack(s: Song, id: string): Copied | null {
   const track = s.tracks.find(t => t.id === id);
-  return track ? { kind: 'track', track } : null;
+  return track ? { kind: 'track', track, ...(track.isGroup ? { members: membersOf(s, id) } : {}) } : null;
 }
 
 /** A copy of clips, or null for none. */
@@ -30,9 +31,12 @@ export function placeCopies(s: Song, rows: readonly (readonly Clip[])[], trackId
 /** What was copied, checked after it was read back, or null if it is unusable. */
 export function sanitizeCopied(x: unknown): Copied | null {
   if (!x || typeof x !== 'object') return null;
-  const { kind, track, rows } = x as Record<string, unknown>;
+  const { kind, track, members, rows } = x as Record<string, unknown>;
   // Checked as the tracks of a song are
-  if (kind === 'track' && track && typeof track === 'object') return { kind, track: sanitizeSong({ tracks: [track] })!.tracks[0] };
+  if (kind === 'track' && track && typeof track === 'object') {
+    const [first, ...inside] = sanitizeSong({ tracks: [track, ...(Array.isArray(members) ? members : [])] })!.tracks;
+    return { kind, track: first, ...(first.isGroup ? { members: inside.filter(t => t.group === first.id) } : {}) };
+  }
   if (kind !== 'clips' || !Array.isArray(rows)) return null;
   const good = sanitizeSong({ tracks: rows.map(clips => ({ clips })) })!.tracks.map(t => t.clips);
   return good.some(r => r.length) ? { kind, rows: good } : null;

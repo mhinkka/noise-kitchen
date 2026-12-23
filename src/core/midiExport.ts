@@ -5,6 +5,7 @@
 // a channel of its own while there are enough. After that the tracks most alike share one, and so do all drum tracks:
 // how loud each is then goes into its notes, and what moves the whole channel is left out.
 import { enginePatch } from './bypass';
+import { isOn } from './groups';
 import { gmFamily, gmName, type GmProgram } from './generalMidi';
 import { laneAt, laneEvents, LANES, type LaneKind } from './lanes';
 import { chordTexts } from './midiChords';
@@ -60,7 +61,7 @@ export function midiExportTracks(s: Song): MidiExportTrack[] {
     return {
       id: t.id, name: trackName(t), gm: t.instrument.gm ?? (drums ? 'drums' : STAND_IN), known: !!t.instrument.gm || drums,
       notes: trackNotes(s, t).length, sequenced: p.modules.some(m => SEQUENCERS.includes(m.type)), onlyStarts: !takesPitch(p),
-      heard: !t.off && heard.has(t.id),
+      heard: isOn(s, t) && heard.has(t.id),
     };
   });
 }

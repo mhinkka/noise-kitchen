@@ -26,7 +26,7 @@ export interface ImprovePass { shown: string; sent(song: Song): string }
 
 /** What each level keeps, as keepRule.ts holds it. */
 const KEPT: Record<ImproveLevel, string> = {
-  sounds: 'every clip and note of every track, the tempo, the bars, and every part heard; new tracks may only be effect tracks',
+  sounds: 'every clip and note of every track, the tempo, the bars, and every part heard; new tracks may only be effect tracks and groups',
   parts: 'every clip and note of the tracks of the file, the tempo, the length of the song, and every part heard. You may add tracks with clips of their own, in the pass for them',
   free: 'nothing of the notes, the tempo or the order: the user lets you change them. But the song must stay recognisable, so keep its main melodies and harmony',
 };
