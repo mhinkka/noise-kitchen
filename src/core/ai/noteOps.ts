@@ -1,10 +1,9 @@
 // The assistant's operation that changes notes where they are (changeNotes of edit_song): those of some pitches, in some bars, or all of a
 // clip or a track get another pitch, loudness, length or place, or go. So a clip of a thousand notes need not be written again to swap a drum.
 // humanize picks notes the same way, and varies them a little by the rules of core/humanize.ts.
-import { DEFAULT_HUMAN, humanized, MOST_HUMAN, newSeed, putTargets, type HumanTarget } from '../humanize';
+import { DEFAULT_HUMAN, humanized, humanTarget, MOST_HUMAN, newSeed, putTargets } from '../humanize';
 import { MIN_LENGTH, updateTrack, type Clip, type Note, type Song, type Track } from '../song';
 import { heardClip } from '../songPlayback';
-import { tempoAt } from '../songTime';
 import type { Fields } from './opFields';
 import { ToolInputError } from './toolInput';
 
@@ -30,18 +29,14 @@ function notesMeant(s: Song, f: Fields, pitch: (x: unknown) => number): { bars: 
 
 const noneMatches = (op: string) => new ToolInputError(`${op}: no note there matches, so nothing was changed. read_song with the clip gives its pitches.`);
 
-/** Humanizes notes of some clips of one track. Returns the song and how many notes were changed. */
-export function applyHumanizeOp(s: Song, track: Track, clips: readonly Clip[], f: Fields, pitchOf: PitchOf): { song: Song; count: number } {
+/** Humanizes notes of some clips of one track. Returns the song, how many notes were changed, and whether rounds of a repeating clip were written out. */
+export function applyHumanizeOp(s: Song, track: Track, clips: readonly Clip[], f: Fields, pitchOf: PitchOf): { song: Song; count: number; wroteOut: boolean } {
   const { picks } = notesMeant(s, f, pitchFor('humanize', pitchOf));
   const ms = f.optNum('timing', 0, MOST_HUMAN.ms) ?? DEFAULT_HUMAN.ms, vel = (f.optNum('velocity', 0, MOST_HUMAN.vel * 100) ?? DEFAULT_HUMAN.vel * 100) / 100;
   if (!ms && !vel) throw new ToolInputError('humanize: with timing and velocity both 0 nothing would change.');
-  const targets = clips.flatMap((written): HumanTarget[] => {
-    const clip = heardClip(s, written), size = clip.loop ?? clip.length;
-    const notes = clip.notes.filter(n => n.start >= 0 && n.start < size && picks(n, clip.start + n.start));
-    return notes.length ? [{ trackId: track.id, clip, notes, bpm: tempoAt(s, clip.start) }] : [];
-  });
+  const targets = clips.flatMap(c => humanTarget(s, track.id, c, n => n.start >= 0 && n.start < c.length && picks(n, c.start + n.start)) ?? []);
   if (!targets.length) throw noneMatches('humanize');
-  return { song: putTargets(s, targets, humanized(targets, { ms, vel }, newSeed())), count: targets.reduce((sum, t) => sum + t.notes.length, 0) };
+  return { song: putTargets(s, targets, humanized(targets, { ms, vel }, newSeed())), count: targets.reduce((sum, t) => sum + t.notes.length, 0), wroteOut: targets.some(t => t.rounds) };
 }
 
 /** Applies changeNotes to some clips of one track. Returns the song and how many notes were changed. */

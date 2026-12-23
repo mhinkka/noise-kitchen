@@ -1594,6 +1594,8 @@ varies them as they play, as swing is.
 - **No new gaps or overlaps.** A note that lasted until the next one still does, as instruments with one voice play joined notes differently from separate ones.
 - **Time is asked for in milliseconds**, as that is what the ear judges, and turned into beats by the tempo at the clip.
 - **The first beat of a clip can only come late**, as a clip plays nothing before its start.
+- **The repeats of a clip are written out** (`core/writtenOut.ts`), as the same small mistakes in every round sound like a machine too. The clip plays as before until its notes are varied, and made longer it repeats all
+  of what is written. A clip of very many notes goes on repeating. An eval showed the need: the assistant wrote the rounds out by hand, and added a fill while at it, which its description now tells it not to.
 - **The assistant's operation adds to what is there**, as it has no menu to keep the notes as they were, so its description says to use it once (decision 103).
 
 ## 102. A group is a track

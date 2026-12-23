@@ -160,7 +160,7 @@ volume and pan. `TrackBus.setSends` wires the sends, which the engine does in `s
 `joinGroup` and `moveTrack`, which keep to that, and never take `s.tracks[i + 1]` for a track just added: ask `addedTrack`. Whether a track is computed is `isOn(s, t)`, not `t.off`, and what goes with it when it is heard by itself is `heardAlone`. `TrackBus.setOutput`
 wires a track into its group. The rows shown (`tracksInSight` in `ui/tracks/groupView.tsx`) are fewer than `song.tracks` while a group is folded. See decision 102.
 
-**Humanize:** `core/humanize.ts` changes the notes themselves, from how they were as its menu (`ui/humanizeMenu.tsx`) opened. See decision 101.
+**Humanize:** `core/humanize.ts` changes the notes themselves, from how they were as its menu (`ui/humanizeMenu.tsx`) opened. Repeats are written out first (`core/writtenOut.ts`), so that each differs. See decision 101.
 
 **Audio clips:** a `Clip` of kind `audio` plays a recording kept as a sample (`AudioTake`, `core/audioClips.ts`); `audioStarting` says what starts in a span, the transport hands it to
 `ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip. `audio/takeRecorder.ts` records the microphone for a track with `mic`, and `ui/tracks/audioTakes.ts` keeps takes

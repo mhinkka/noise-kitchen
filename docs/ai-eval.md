@@ -65,7 +65,7 @@ cost has not grown much (the panel's total at the top).
 67. **Start:** a song with drums on two or more tracks. **Ask:** "Glue the drums together." — Groups the drum tracks only, with a clear name, and adds COMP between RETURN and AUDIO of the group's
     instrument, both sides patched; the drums are about as loud as before. *Undo* takes back all of it in one step.
 68. **Start:** case 67's song. **Ask:** "I don't want that group any more." — Dissolves it and keeps the drum tracks; does not remove them.
-69. **Start:** case 8's song. **Ask:** "The drums sound like a machine, make them more human." — One `humanize` with small amounts, no notes written again; says how much. **Then:** "Only the hi-hats, a bit looser." — Only their pitches change.
+69. **Start:** case 8's song. **Ask:** "The drums sound like a machine, make them more human." — One `humanize` with small amounts, which writes out the repeats of the clip by itself; no notes written by hand and none added, though a fill may be offered; says how much. **Then:** "Only the hi-hats, a bit looser." — Only their pitches change.
 70. **Start:** a heavy song of several tracks. **Ask:** "It crackles, what can I do?" — Measures or reads the song, names the heaviest tracks and offers to freeze them, or does so, and says that they sound the same. Does not freeze effect tracks.
 
 71. **Start:** a track with a recording of three takes over four bars. **Ask:** "Use take 1 for the first two bars and take 3 for the rest." — Two `pickTake`, with the right bars; nothing else changes. *Undo* takes back both in one step.

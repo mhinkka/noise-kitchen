@@ -42,6 +42,7 @@ export function HumanizeMenu({ x, y, targets, edits, onNotes, onClose }: Humaniz
           value={human.ms} max={MOST_HUMAN.ms} step={1} usual={DEFAULT_HUMAN.ms} text={`±${human.ms} ms`} onChange={ms => turn({ ms })} />
         <Amount label="Loudness" tip="How much softer or louder notes may be played. Double-click for the usual amount."
           value={human.vel} max={MOST_HUMAN.vel} step={0.01} usual={DEFAULT_HUMAN.vel} text={`±${Math.round(human.vel * 100)}%`} onChange={vel => turn({ vel })} />
+        {targets.some(t => t.rounds) && <p className="hum-note">Every repeat gets changes of its own, so the repeats are written out as notes.</p>}
         <div className="hum-end">
           <button onClick={() => { const next = newSeed(); setSeed(next); apply(human, next); }} title="Tries other random changes of the same size">Try again</button>
           <button onClick={onClose} title="Keeps the notes as they are now. Undo brings the old ones back.">Done</button>

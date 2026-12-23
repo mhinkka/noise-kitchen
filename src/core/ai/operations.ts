@@ -333,7 +333,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       case 'humanize': {
         const { track: t, clips, one } = noteClipsIn(s, op, f), done = applyHumanizeOp(s, t, clips, f, pitchOf);
         s = done.song;
-        changes.push({ text: `Humanized ${done.count === 1 ? 'a note' : `${done.count} notes`} on ${quote(t)}`, track: t.id, ...(one ? { clip: one } : {}) });
+        changes.push({ text: `Humanized ${done.count === 1 ? 'a note' : `${done.count} notes`} on ${quote(t)}${done.wroteOut ? ', each repeat in its own way' : ''}`, track: t.id, ...(one ? { clip: one } : {}) });
         break;
       }
       case 'freeze': {

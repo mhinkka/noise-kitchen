@@ -186,6 +186,11 @@ describe('groups, humanizing and freezing in edit_song', () => {
     // 20 ms at 120 bpm are 0.04 beats
     for (const n of moved) expect(now.some(x => x.pitch === 42 && Math.abs(x.start - n.start) <= 0.0401 && Math.abs(x.vel - n.vel) <= 0.1001)).toBe(true);
     expect(editSong(s, [{ op: 'humanize', track: 'Drums' }], world).changes[0].text).toBe('Humanized 16 notes on “Drums”');
+    // Of a bar that repeats, only the hats of its third round
+    const loop = editSong(band, [{ op: 'addClip', track: 'Drums', bar: 1, bars: 4, repeatEvery: 1, notes: notes.slice(0, 8) }], world).song;
+    const third = editSong(loop, [{ op: 'humanize', track: 'Drums', pitches: [42], fromBar: 3, toBar: 4 }], world);
+    expect(third.changes[0].text).toBe('Humanized 4 notes on “Drums”, each repeat in its own way');
+    expect(third.song.tracks[3].clips[0].notes).toHaveLength(32);
     fails(() => editSong(s, [{ op: 'humanize', track: 'Drums', pitches: [50] }], world), /no note there matches/);
     fails(() => editSong(s, [{ op: 'humanize', track: 'Drums', timing: 80 }], world), /from 0 to 50/);
   });

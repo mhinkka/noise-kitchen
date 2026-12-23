@@ -4,8 +4,8 @@ import { MIN_VELOCITY, playedBeats } from './notes';
 import { clamp } from './params';
 import { MIN_LENGTH, putClip, type Clip, type Note, type Song } from './song';
 import { tempoAt } from './songTime';
-import { heardClip } from './songPlayback';
 import { placedClips } from './timeline';
+import { writtenOut } from './writtenOut';
 
 /** A number to start the random changes of one humanizing from. */
 export const newSeed = () => Math.floor(Math.random() * 2 ** 32);
@@ -80,16 +80,23 @@ function firstFrom(starts: readonly { was: number }[], beat: number): number {
   return a;
 }
 
-/** Notes of a clip to humanize, as they were before: the clip, as heard, its track, and which of its notes. */
-export interface HumanTarget { trackId: string; clip: Clip; notes: readonly Note[]; bpm: number }
+/**
+ * Notes of a clip to humanize, as they were before: the clip, as heard, its track, and which of its notes. rounds: how many a repeating clip
+ * has, which are written out in it, so that each comes out different.
+ */
+export interface HumanTarget { trackId: string; clip: Clip; notes: readonly Note[]; bpm: number; rounds?: number }
 
-/** All the notes of some clips, or for one clip those in `only`, as targets. Recordings and clips without notes have none. */
+/** The notes of a clip that are meant, as a target; undefined if there are none. meant: told each note and the one it repeats, itself in the first round. */
+export function humanTarget(s: Song, trackId: string, written: Clip, meant: (n: Note, origin: Note) => boolean = () => true): HumanTarget | undefined {
+  if (written.kind !== 'notes') return undefined;
+  const { clip, origin, rounds } = writtenOut(s, written), notes = clip.notes.filter(n => meant(n, origin.get(n) ?? n));
+  return notes.length ? { trackId, clip, notes, bpm: tempoAt(s, clip.start), ...(rounds ? { rounds } : {}) } : undefined;
+}
+
+/** All the notes of some clips, or for one clip those in `only` in all its rounds, as targets. Recordings and clips without notes have none. */
 export function humanTargets(s: Song, clipIds: readonly string[], only?: readonly Note[]): HumanTarget[] {
-  return placedClips(s, clipIds).flatMap(({ trackId, clip: written }) => {
-    if (written.kind !== 'notes') return [];
-    const clip = heardClip(s, written), notes = only?.length ? clip.notes.filter(n => only.includes(n)) : clip.notes;
-    return notes.length ? [{ trackId, clip, notes, bpm: tempoAt(s, clip.start) }] : [];
-  });
+  const chosen = only?.length ? new Set(only) : undefined;
+  return placedClips(s, clipIds).flatMap(({ trackId, clip }) => humanTarget(s, trackId, clip, (_, origin) => !chosen || chosen.has(origin)) ?? []);
 }
 
 /** The notes of each target humanized, in the order of its notes, always from how they were, so that other amounts take the place of the last ones. */
