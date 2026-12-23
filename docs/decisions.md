@@ -1646,3 +1646,19 @@ show them, and a drag along one picks it for that stretch (`core/takePicking.ts`
 - **Repeating clips cannot be stacked**, and change their take as a whole.
 - **Notes have no takes**: notes recorded over a loop still add up in one clip.
 - **The assistant picks takes by bars and number** (`pickTake`, `stackTakes` and `keepTake` in `core/ai/takeOps.ts`), as it cannot drag, and is told to go by the user's words, since it cannot hear which take is best.
+
+## 105. A service worker keeps a copy of the app, and the network comes first
+
+**Decision.** The build has a service worker, `sw.js` (`src/worker/`, built by `tools/offline.ts`), which keeps the page and its fonts for opening the app without a network, and a manifest, so that browsers can install it. A page asked for comes from the
+network, and from the copy only if the network fails, takes over 4 seconds to begin, or its server is out of order.
+
+**Why.** The app needs no server once loaded, but it could not be opened without a network, and its songs were out of reach there.
+
+- **Not the copy first**, which is common and opens faster: everybody would then see a new version only at the second visit, or need a question about it. The whole app is one file, so a page and a worker of different versions never have to fit together.
+- **It touches only the page and the fonts.** Every other request, the assistant's with its key among them, goes past it.
+- **All letters of the fonts are kept** at the first visit, as a page asks only for those it shows. Without the fonts the app still opens, in others.
+- **Only the page itself is kept**: not an error, nor the sign-in page of a hotel's network.
+- **Not on plain `localhost`.** With the preview stopped, an old build would open as if it were the new one. Other names of this computer, as `app.localhost`, have it.
+- **Not in the claude.ai artifact**, which can have no service worker (`HAS_WORKER` in `buildInfo.ts`).
+- **The policy allows workers from the app's own site** (`worker-src 'self'`), as a browser takes a service worker only from a file. Decision 1 stands: the page is one file and works without the others.
+- **Installing is offered in Settings only.** An installed app asks the browser to keep its songs when room runs out (`navigator.storage.persist`).

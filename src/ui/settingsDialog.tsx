@@ -6,6 +6,7 @@ import { AboutDialog } from './aboutDialog';
 import { AssistantSettings } from './ai/assistantSettings';
 import { AudioDetails, LagNow } from './audioDetails';
 import { BackupRow } from './backupRow';
+import { InstallRow } from './installRow';
 import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
@@ -73,6 +74,7 @@ export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRat
               <p className="set-btn-row"><button className="about-btn" onClick={onSamples}>Samples…</button>
                 <span className="empty">All samples and recordings in this browser: hear, rename, sort into categories and delete them.</span></p>
             </div>
+            <InstallRow />
             <BackupRow />
             <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
               help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />

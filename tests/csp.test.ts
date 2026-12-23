@@ -29,6 +29,8 @@ describe('the Content Security Policy', () => {
     expect(p).toMatch(/^default-src 'none';/);
     expect(p).not.toContain('unsafe-eval');
     expect(p).toContain("object-src 'none'");
+    // The service worker is a file beside the page
+    expect(p).toContain("worker-src 'self' blob:");
   });
 
   it('lets the page connect to the Claude API alone on the web', () => {

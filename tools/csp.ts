@@ -11,8 +11,8 @@ export const CSP_DIRECTIVES: readonly (readonly [string, string])[] = [
   ['default-src', "'none'"],
   // The app's own inline script (by hash) and the audio worklets it makes from text (blob:). No eval: user scripts run in a worklet.
   ['script-src', 'blob:'],
-  // Worklets and workers, where a browser asks this instead of script-src.
-  ['worker-src', 'blob:'],
+  // Worklets and workers, where a browser asks this instead of script-src; the service worker, a file beside the page (decision 105).
+  ['worker-src', "'self' blob:"],
   // The inlined styles, React's style attributes and the editor's style elements; the Google Fonts stylesheet.
   ['style-src', "'unsafe-inline' https://fonts.googleapis.com"],
   ['font-src', 'https://fonts.gstatic.com'],

@@ -5,6 +5,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 import { REPO_URL } from './src/buildInfo';
 import { licenseText } from './tools/thirdPartyLicenses';
 import { contentSecurityPolicy } from './tools/csp';
+import { offlineApp } from './tools/offline';
 
 /** Runs a git command, or gives '' where git or the repository is missing. */
 function git(args: string) {
@@ -27,12 +28,13 @@ function buildInfo() {
 /**
  * The build for GitHub Pages carries the app's own Content Security Policy (decision 46). The build for the claude.ai artifact
  * (`--mode artifact`, into dist-artifact) carries none: claude.ai runs the page under its own, stricter policy, and ours would refuse the
- * runtime that lets the assistant use the user's Claude plan (decision 55).
+ * runtime that lets the assistant use the user's Claude plan (decision 55). Nor has it a service worker or a manifest, which only work beside the page
+ * on a server of its own (decision 105).
  */
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   // The policy comes after the single-file plugin, so that it hashes the scripts as inlined
-  plugins: [react(), viteSingleFile(), ...(mode === 'artifact' ? [] : [contentSecurityPolicy()])],
-  define: { __BUILD__: JSON.stringify(buildInfo()), __LICENSES__: JSON.stringify(licenseText(import.meta.dirname, REPO_URL)) },
+  plugins: [react(), viteSingleFile(), ...(mode === 'artifact' ? [] : [offlineApp(), contentSecurityPolicy()])],
+  define: { __OFFLINE__: JSON.stringify(command === 'build' && mode !== 'artifact'), __BUILD__: JSON.stringify(buildInfo()), __LICENSES__: JSON.stringify(licenseText(import.meta.dirname, REPO_URL)) },
   // Everything is in one file, so there is nothing to load ahead
   build: { modulePreload: { polyfill: false }, ...(mode === 'artifact' ? { outDir: 'dist-artifact' } : {}) },
   // Characters beyond ASCII in the scripts are written as \u escapes, the same characters to the browser.

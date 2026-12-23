@@ -200,7 +200,9 @@ The NEW ROW strip starts a **row of your own**: it makes the module after it sta
 
 The **CPU meter** in the toolbar is a rough estimate: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the sound of all tracks uses now, more while more notes sound) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the most the sound can take, with every voice sounding, and the heaviest modules of the instrument on show; Settings can hide it. **Pause**, in the instrument view's toolbar, stops all sound, of every track, and stays paused after a reload until you press Resume, or play or record the song.
 
-It works on **desktop and tablet**, with mouse, touch and pen. This includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support. The app **ships as a single HTML file** (plus a home screen icon), with no server and no install.
+It works on **desktop and tablet**, with mouse, touch and pen. This includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support. The app **ships as a single HTML file** (plus icons and a small script for offline use), with no server, and nothing to install.
+
+It also **works without a network**: after your first visit to the GitHub Pages version the browser keeps a copy of the app, fonts included, and opens that when there is no network or it is very slow. With a network you always get the newest version. If you like, **install it** as an app of its own, with an icon and a window without the browser's bars: *Settings → General → Install* in Chrome and Edge, *Share → Add to Home Screen* on an iPhone or iPad, or your browser's own menu. The installed app has the songs you made in that browser, except on an iPhone or iPad, where it starts empty: take them along with a backup. Browsers can delete what a page keeps, so make a backup now and then anyway. Only the assistant needs a network.
 
 #### Panels for adding things
 
@@ -379,13 +381,15 @@ npm run build    # type-checks, then builds dist/index.html
 npm test         # runs the unit tests once (npm run test:watch reruns them on every change)
 ```
 
-`npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined, plus `dist/apple-touch-icon.png`, the icon used when the app is added to a phone or tablet home screen (copied from `public/`). Open it from any https web server, or from `localhost` during development.
+`npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined. Beside it are the icons (copied from `public/`), `manifest.webmanifest`, which lets browsers install the app, and `sw.js`, the service worker that keeps a copy for opening it without a network. The page works without them too. Open it from any https web server, or from `localhost` during development.
 
 To preview the built file locally:
 
 ```sh
 npx vite preview --port 4174
 ```
+
+On plain `localhost` no offline copy is kept, so that you never see an old build by mistake. To try it, open `http://app.localhost:4174` instead, then stop the server and reload.
 
 ## Tests
 

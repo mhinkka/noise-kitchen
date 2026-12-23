@@ -20,6 +20,8 @@ import { WelcomeState } from './ui/welcomeState';
 import { SongStore, withOldName } from './ui/songStore';
 import { backups } from './ui/backup';
 import { viewMemory } from './ui/viewMemory';
+import { offlineApp } from './ui/offlineApp';
+import { HAS_WORKER } from './buildInfo';
 import './styles/index.css';
 
 /** What is carried over a hot reload: the song, or the rack of a version before songs. */
@@ -28,6 +30,8 @@ interface Hot { data?: HotData; ready?(cb: (d: HotData) => void): void; snapshot
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 installDialogDrag();
+// Before anything slow, as the browser offers to install the app only once
+offlineApp.start(HAS_WORKER);
 
 /** Takes away the notice that the song is not kept, while there is one. */
 let keptAgain: (() => void) | undefined;

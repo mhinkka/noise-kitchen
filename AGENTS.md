@@ -40,6 +40,7 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 | `src/App.tsx` | Wiring only: the rack, the toolbar, which dialog is open, undo. New features go in their own file. | everything |
 | `src/styles/` | The global styles, one file per area, imported in order by `index.css`. | |
 | `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, `gm/` for the General MIDI programs, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
+| `src/worker/` | The service worker, which keeps a copy of the app for opening it without a network: its rules (`offlineCopy.ts`) and the file that joins them to the browser. `tools/offline.ts` builds it into `sw.js`. | itself only |
 | `src/songs/` | The example songs, one file each, written with `songKit.ts`. `index.ts` lists them. | |
 | `tools/` | Development only: `gmLevels.ts` measures the loudness and tuning of the General MIDI instruments in the browser, `midiToScore.ts` turns a MIDI file into the note text of an example song. `thirdPartyLicenses.ts` gives the build the licenses of its libraries, shown from About (decision 33). | everything |
 | `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
@@ -175,6 +176,9 @@ MULTI keeps its zones and envelopes in `ModuleState.multi` (`core/multi.ts`, `co
 Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `AudioHost.wheelMoved`, `NoteRecorder.wheel`, `recordLane` in `core/recording.ts` (decision 44).
 
 **Backups:** `core/backup.ts` is the form of a backup file, `ui/backup.ts` collects and puts back all `modsynth.*` keys of `localStorage` and the IndexedDB databases, and `ui/backupRow.tsx` is its place in Settings. A new key with that prefix is in backups by itself; a new `KeptValues` database must be added to `backups`. See decision 79.
+
+**Offline and installed:** the built app has a service worker (`src/worker/`) and a manifest (`tools/offline.ts`), but not in the artifact, and the dev server has neither. `ui/offlineApp.ts` registers the worker and holds the browser's offer to install, shown by `ui/installRow.tsx` in Settings. The page comes
+from the network whenever there is one. Plain `localhost` keeps no copy: try it at `http://app.localhost:4174`. Something new that the page loads from a site must be added to `OfflineCopy.answer`, or it is missing without a network. See decision 105.
 
 **Over a reload:** `ui/viewMemory.ts` keeps where views are scrolled (`useKeptScroll`) and what they show (`useLeft`, `keptText`) in `sessionStorage`, for that tab. A new view that scrolls should use it.
 
