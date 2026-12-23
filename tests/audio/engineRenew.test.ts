@@ -1,6 +1,6 @@
 // Restarting the audio (Engine.renew): the rack is built again, the same, on a fresh audio context.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeContext, installFakeAudio } from './fakeAudio';
+import { FakeContext, installFakeAudio, renewed } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 
@@ -23,21 +23,21 @@ function playing() {
 const ctxOf = (engine: EngineType, id: string) => (engine.get(id) as unknown as { ctx: unknown } | undefined)?.ctx;
 
 describe('Engine.renew', () => {
-  it('builds every module again on a new context and closes the old one', async () => {
+  it('builds every module and cable again on a new context, and lets go of all of the old one', async () => {
     const { engine, patch, old } = playing();
-    await engine.renew();
+    await engine.settled(); // modules with a worklet make their node once it has loaded
+    const before = old.nodes.length;
+    const wired = (ctx: FakeContext) => ctx.nodes.reduce((n, x) => n + x.connections.length, 0), first = wired(old);
+    await renewed(engine);
+    await engine.settled();
     expect(engine.ctx).not.toBe(old);
-    expect(old.state).toBe('closed');
     for (const m of patch.modules) {
       expect(engine.get(m.id)).toBeDefined();
       expect(ctxOf(engine, m.id)).toBe(engine.ctx);
     }
-  });
+    expect(wired(engine.ctx as unknown as FakeContext)).toBe(first);
 
-  it('takes nothing of the old context along: every module node there is let go', async () => {
-    const { engine, old } = playing();
-    const before = old.nodes.length;
-    await engine.renew();
+    expect(old.state).toBe('closed');
     expect(old.nodes.length).toBe(before); // nothing more was made on the old context
     // The output chain (limiter, silent sink) dies with the closed context; all the rest is disconnected
     const kept = old.nodes.filter(n => !n.disconnected && n !== old.destination);
@@ -45,19 +45,11 @@ describe('Engine.renew', () => {
     expect(old.nodes.filter(n => n.started && !n.stopped && !n.disconnected)).toEqual([]);
   });
 
-  it('plugs the cables in again on the new context', async () => {
-    const { engine } = playing();
-    const wired = (ctx: FakeContext) => ctx.nodes.reduce((n, x) => n + x.connections.length, 0);
-    const first = wired(engine.ctx as unknown as FakeContext);
-    await engine.renew();
-    expect(wired(engine.ctx as unknown as FakeContext)).toBe(first);
-  });
-
   it('keeps knob settings: the modules are built from the last patch synced', async () => {
     const { engine, patch } = playing();
     const turned = { ...patch, modules: patch.modules.map(m => m.id === 'vcf' ? { ...m, params: { ...m.params, cutoff: 2000 } } : m) };
     engine.sync(turned);
-    await engine.renew();
+    await renewed(engine);
     const vcf = engine.get('vcf') as unknown as { params?: Record<string, number> };
     expect(engine['patch' as keyof EngineType]).toBe(turned);
     if (vcf.params) expect(vcf.params.cutoff).toBe(2000);
@@ -66,14 +58,14 @@ describe('Engine.renew', () => {
   it('moves to a sample rate not used before, each time', async () => {
     const { engine } = playing();
     const rates = [engine.ctx.sampleRate];
-    for (let i = 0; i < 3; i++) { await engine.renew(); rates.push(engine.ctx.sampleRate); }
+    for (let i = 0; i < 3; i++) { await renewed(engine); rates.push(engine.ctx.sampleRate); }
     expect(new Set(rates).size).toBe(4);
   });
 
   it('stays off when sound was switched off', async () => {
     const { engine } = playing();
     engine.setOn(false);
-    await engine.renew();
+    await renewed(engine);
     await Promise.resolve();
     expect((engine.ctx as unknown as FakeContext).state).toBe('suspended');
   });
@@ -82,7 +74,7 @@ describe('Engine.renew', () => {
     const { engine, old } = playing();
     let calls = 0;
     engine.subscribe(() => calls++);
-    await engine.renew();
+    await renewed(engine);
     const afterRenew = calls;
     expect(afterRenew).toBeGreaterThan(0);
     await (old as unknown as { resume(): Promise<void> }).resume(); // closed: no change, and not listened to anyway

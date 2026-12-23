@@ -107,14 +107,14 @@ describe('processor names', () => {
 });
 
 describe('the example scripts', () => {
-  for (const ex of SCRIPT_EXAMPLES) {
-    it(`“${ex.name}” has no syntax error and runs without one`, () => {
-      expect(syntaxError(ex.code)).toBeNull();
+  it('have no syntax error and run without one', () => {
+    for (const ex of SCRIPT_EXAMPLES) {
+      expect(syntaxError(ex.code), ex.name).toBeNull();
       const { run, msgs } = processor(ex.code);
       for (let b = 0; b < 50; b++) run([filled(1), filled(b % 20 < 10 ? 10 : 0)], { a: 0.5, b: 0.5, c: 0.5, d: 0.5 });
-      expect(msgs).toEqual([]);
-    });
-  }
+      expect(msgs, ex.name).toEqual([]);
+    }
+  });
 
   it('make sound: the sine plays, the string rings after a gate, the crusher passes its input on', () => {
     const code = (n: string) => SCRIPT_EXAMPLES.find(e => e.name === n)!.code;

@@ -31,15 +31,16 @@ describe('Markdown descriptions', () => {
     expect(out).toContain('&lt;script&gt;');
   });
 
-  const songs = EXAMPLE_SONGS.map(s => [s.name, s.make().desc ?? ''] as const);
-  it.each([...PRESETS.map(p => [p.name, p.desc] as const), ...songs])('%s has a well-formed description in the house style', (_, desc) => {
-    const out = html(desc);
-    expect(out).toMatch(/^<p>/); // it opens with a plain summary
-    // Every mark was read: none is left over as text
-    expect(out.replace(/<[^>]+>/g, '')).not.toMatch(/\*\*|__|`/);
-    // No headings, links, code or pictures: the tooltip is narrow (see docs/recipes.md)
-    expect(out).not.toMatch(/<(h\d|a|code|pre|img|blockquote|hr)[ >/]/);
-    // The section labels are always bold
-    expect(out.replace(/<strong>(Play|Try):<\/strong>/g, '')).not.toMatch(/\b(Play|Try):/);
+  it('are well formed and in the house style in every built-in instrument and song', () => {
+    for (const { name, desc } of [...PRESETS, ...EXAMPLE_SONGS.map(s => ({ name: s.name, desc: s.make().desc ?? '' }))]) {
+      const out = html(desc);
+      expect(out, name).toMatch(/^<p>/); // it opens with a plain summary
+      // Every mark was read: none is left over as text
+      expect(out.replace(/<[^>]+>/g, ''), name).not.toMatch(/\*\*|__|`/);
+      // No headings, links, code or pictures: the tooltip is narrow (see docs/recipes.md)
+      expect(out, name).not.toMatch(/<(h\d|a|code|pre|img|blockquote|hr)[ >/]/);
+      // The section labels are always bold
+      expect(out.replace(/<strong>(Play|Try):<\/strong>/g, ''), name).not.toMatch(/\b(Play|Try):/);
+    }
   });
 });

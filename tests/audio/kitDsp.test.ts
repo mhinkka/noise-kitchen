@@ -10,14 +10,15 @@ const LANE = 0, KICK = 8, CLOSED = 10, GATE = 12, VOCT = 13, VEL = 14;
 /** The voltage that carries a note on a lane. */
 const note = (n: number, vel = 1) => n + vel / 2;
 
-/** Runs a kit for some blocks and returns its six outputs, and the drums it says it struck. */
-function run(pulses: Pulse[], blocks = 40, settings = {}) {
+/** Runs a kit for some blocks and returns its six outputs, and the drums it says it struck. toEnd: stops once it has fallen silent. */
+function run(pulses: Pulse[], blocks = 40, settings = {}, toEnd = false) {
   const d = new KitDsp(SR), outs = Array.from({ length: 6 }, () => new Float32Array(blocks * BLOCK)), struck: number[] = [];
   Object.assign(d.p, settings);
   d.post = m => struck.push(...(m as { struck: number[] }).struck);
   const ins = Array.from({ length: 15 }, () => new Float32Array(blocks * BLOCK));
   for (const [c, v, at, length = 48] of pulses) ins[c].fill(v, at, at + length);
   for (let b = 0; b < blocks; b++) {
+    if (toEnd && b > 2 && outs.every(o => o[b * BLOCK - 1] === 0 && peak(o.subarray((b - 1) * BLOCK, b * BLOCK)) === 0)) return { outs: outs.map(o => o.subarray(0, b * BLOCK)), struck };
     const part = (a: Float32Array) => a.subarray(b * BLOCK, (b + 1) * BLOCK), o = outs.map(part);
     d.process(ins.map(part), o[0], o[1], o.slice(2));
   }
@@ -30,7 +31,7 @@ describe('KitDsp', () => {
   it('has a sound of its own for every drum, at a usable level, that ends', () => {
     const seen = new Set<string>();
     for (let n = GM_FIRST_DRUM; n < GM_FIRST_DRUM + GM_DRUM_NAMES.length; n++) {
-      const { outs, struck } = run([[LANE, note(n), 10]], 2800), name = gmDrumName(n);
+      const { outs, struck } = run([[LANE, note(n), 10]], 2800, {}, true), name = gmDrumName(n);
       const own = outs.slice(2).find(o => peak(o) > 0)!;
       expect(struck, name).toEqual([n]);
       expect(peak(own), name).toBeGreaterThan(0.9);

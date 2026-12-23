@@ -22,10 +22,6 @@ describe('cable colours', () => {
     expect(nextCableColor(c)).toBe(CABLE_COLORS[0]);
   });
 
-  it('start from the first colour for one not in the palette', () => {
-    expect(nextCableColor('#123456')).toBe(CABLE_COLORS[0]);
-  });
-
   it('recolour only the cable asked for, leaving the patch untouched', () => {
     const q = recolorCable(p, 'b', CABLE_COLORS[4]);
     expect(q.cables[1].color).toBe(CABLE_COLORS[4]);

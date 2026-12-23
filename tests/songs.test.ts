@@ -35,10 +35,8 @@ describe('example songs', () => {
   it.each(SONGS)('%s has every note inside its clip, and an instrument to play it', (_, s) => {
     for (const t of s.make().tracks.filter(t => !isEffectTrack(t))) {
       expect(noteRoute(t.instrument).names, t.name).toHaveLength(1);
-      for (const c of t.clips) for (const n of c.notes) {
-        expect(n.start, t.name).toBeGreaterThanOrEqual(0);
-        expect(n.start + n.length, t.name).toBeLessThanOrEqual((c.loop ?? c.length) + 1e-9);
-      }
+      const outside = t.clips.flatMap(c => c.notes.filter(n => n.start < 0 || n.start + n.length > (c.loop ?? c.length) + 1e-9));
+      expect(outside, t.name).toEqual([]);
     }
   });
 
@@ -50,7 +48,8 @@ describe('example songs', () => {
       if (m.type === 'kit') return; // drums ring as they like
       const voices = m.params.poly || p.cables.some(c => c.from.m === id && c.from.p === 'pv') ? 4 : 1;
       const notes = played(made, i);
-      for (const n of notes) expect(notes.filter(x => x.start <= n.start && x.end > n.start + 1e-6).length, `${t.name} at beat ${n.start}`).toBeLessThanOrEqual(voices);
+      const over = notes.filter(n => notes.filter(x => x.start <= n.start && x.end > n.start + 1e-6).length > voices);
+      expect(over.map(n => n.start), `beats where ${t.name} has more than ${voices}`).toEqual([]);
     });
   });
 });

@@ -32,6 +32,9 @@ export const LANES: Record<LaneKind, LaneSpec> = {
 };
 /** The names of the lanes, in the same order. */
 export const LANE_KINDS = Object.keys(LANES) as LaneKind[];
+/** What the strip under the piano roll may show: the velocities of the notes, a lane, or nothing. */
+export type RollLane = LaneKind | 'vel' | 'off';
+export const ROLL_LANES: readonly RollLane[] = ['vel', ...LANE_KINDS, 'off'];
 /** The most points a lane keeps. */
 export const MAX_LANE_POINTS = 20_000;
 

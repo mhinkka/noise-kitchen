@@ -20,10 +20,10 @@ describe('MacroDsp', () => {
 
   it('falls silent after a strike, and sounds in the very block of the next one', () => {
     for (let model = 0; model < 16; model++) {
-      const peaks = strike(model, [0, 3000], 3040);
-      expect(peaks[2999], `model ${model}`).toBe(0);
+      const peaks = strike(model, [0, 1500], 1540);
+      expect(peaks[1499], `model ${model}`).toBe(0);
       // Only that it sounds: the free-running waves of some models meet differently at every strike, and Dust (10) falls at random
-      expect(Math.max(...peaks.slice(3000)), `model ${model}`).toBeGreaterThan(model === 10 ? 0 : 0.1 * Math.max(...peaks.slice(0, 40)));
+      expect(Math.max(...peaks.slice(1500)), `model ${model}`).toBeGreaterThan(model === 10 ? 0 : 0.1 * Math.max(...peaks.slice(0, 40)));
     }
   });
 

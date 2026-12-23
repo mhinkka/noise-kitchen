@@ -1,83 +1,9 @@
-// The rules that measure sound, on sounds whose frequencies are known.
+// What is measured in a sound: its note and its facts, on sounds whose frequencies are known.
 import { describe, expect, it } from 'vitest';
-import { Spectrum } from '../../../src/core/analysis/fft';
 import { lookAt, pitchOf } from '../../../src/core/analysis/pitch';
-import { byteOf, dbOfByte, heat, hzOf, noteOf, pitchText, Rows, ROWS } from '../../../src/core/analysis/scale';
+import { hzOf, noteOf } from '../../../src/core/analysis/scale';
 import { loopJump, OCTAVES, soundFacts } from '../../../src/core/analysis/soundFacts';
-import { levelAt, oneChannel, spectrogram } from '../../../src/core/analysis/spectrogram';
-
-const RATE = 48000;
-const sound = (secs: number, f: (t: number, i: number) => number, rate = RATE) => Float32Array.from({ length: Math.round(secs * rate) }, (_, i) => f(i / rate, i));
-const sine = (hz: number, amp = 0.5) => (t: number) => amp * Math.sin(2 * Math.PI * hz * t);
-const saw = (hz: number, amp = 0.5) => (t: number) => { let v = 0; for (let n = 1; n * hz < 16000 && n < 40; n++) v += Math.sin(2 * Math.PI * hz * n * t) / n; return v * amp; };
-/** Noise that is the same at every run. */
-const noise = () => { let s = 1; return () => { s = (s * 16807) % 2147483647; return s / 1073741823.5 - 1; }; };
-
-describe('a spectrum', () => {
-  it('tells the level of a tone, at any size', () => {
-    for (const size of [256, 1024, 16384]) {
-      const s = new Spectrum(size), bin = size / 16, out = s.amplitudes(sound(1, sine((bin * RATE) / size, 0.5)), 0, new Float32Array(s.bins));
-      expect(out[bin]).toBeCloseTo(0.5, 4);
-      expect(out[bin * 2]).toBeLessThan(1e-5);
-    }
-  });
-
-  it('adds up to the mean square of the sound', () => {
-    const r = noise(), x = sound(1, () => r() * 0.3), s = new Spectrum(8192), e = s.energies(x, 1000, new Float32Array(s.bins));
-    expect(Math.sqrt(e.reduce((a, b) => a + b, 0))).toBeCloseTo(0.3 / Math.sqrt(3), 1);
-  });
-});
-
-describe('the scale', () => {
-  it('goes between frequencies, notes and levels and back', () => {
-    expect(noteOf(440)).toBe(69);
-    expect(hzOf(noteOf(123.4))).toBeCloseTo(123.4);
-    expect(pitchText(40 - 0.14)).toBe('E2 −14 cents');
-    expect(pitchText(60)).toBe('C4');
-    expect(Math.abs(dbOfByte(byteOf(-31)) + 31)).toBeLessThan(0.3);
-  });
-
-  it('gets lighter all the way', () => {
-    const light = Array.from({ length: 50 }, (_, i) => { const [r, g, b] = heat(i / 49); return 0.2126 * r + 0.7152 * g + 0.0722 * b; });
-    expect(light.every((v, i) => !i || v > light[i - 1])).toBe(true);
-  });
-
-  it('leaves out rows beyond what the sample rate holds', () => {
-    expect(new Rows(1024, 48000).count).toBe(ROWS);
-    expect(new Rows(1024, 8000).count).toBeLessThan(ROWS);
-  });
-});
-
-describe('the picture of a sound', () => {
-  it('shows a tone at its pitch and level, whichever look it is seen with', () => {
-    for (const hz of [55, 180, 250, 400, 1000, 2000, 3000, 9000]) {
-      const p = spectrogram(sound(1, sine(hz)), RATE), at = dbOfByte(levelAt(p, 0.5, noteOf(hz)));
-      expect(at).toBeGreaterThan(-8.5);
-      expect(at).toBeLessThan(-5.5);
-      expect(dbOfByte(levelAt(p, 0.5, noteOf(hz) + 12))).toBeLessThan(-60);
-    }
-  });
-
-  it('tells bass notes a semitone or two apart, and shows when a high sound starts', () => {
-    const p = spectrogram(sound(1.5, t => sine(110, 0.4)(t) + sine(130.8, 0.4)(t)), RATE), db = (n: number) => dbOfByte(levelAt(p, 0.5, n));
-    expect(db(noteOf(120))).toBeLessThan(Math.min(db(noteOf(110)), db(noteOf(130.8))) - 10);
-    const tick = spectrogram(sound(1, t => (t > 0.5 && t < 0.52 ? sine(8000)(t) : 0)), RATE);
-    expect(dbOfByte(levelAt(tick, 0.51, noteOf(8000)))).toBeGreaterThan(-12);
-    expect(dbOfByte(levelAt(tick, 0.47, noteOf(8000)))).toBeLessThan(-80);
-  });
-
-  it('misses nothing between columns of a long sound, and has few of them', () => {
-    const p = spectrogram(sound(90, t => (t % 10 < 0.005 ? sine(5000)(t) : 0)), RATE), row = noteOf(5000);
-    expect(p.columns).toBe(1200);
-    for (let k = 1; k < 9; k++) expect(Math.max(...[-1, 0, 1].map(c => dbOfByte(levelAt(p, (k * 10) / 90 + (c + 0.5) / 1200, row))))).toBeGreaterThan(-25);
-  });
-
-  it('is of the mix, unless the channels undo each other', () => {
-    const l = sound(0.1, sine(300)), r = l.map(v => -v);
-    expect(oneChannel([l, r])).toBe(l);
-    expect(oneChannel([l, l])[37]).toBeCloseTo(l[37]);
-  });
-});
+import { noise, RATE, saw, sine, sound } from './sounds';
 
 describe('the note of a sound', () => {
   it('is right to a cent or two from the lowest bass to high tones', () => {

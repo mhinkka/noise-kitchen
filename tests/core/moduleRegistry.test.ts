@@ -10,22 +10,25 @@ import { PRESETS } from '../../src/presets';
 const builtins = moduleOrder().filter(t => !t.startsWith('lib:'));
 
 describe('module registry', () => {
-  it.each(builtins)('%s is registered under its own type, in a family', t => {
-    expect(getSpec(t).def.type).toBe(t);
-    expect(MODULE_GROUPS.some(g => g.types.includes(t)), 'listed in MODULE_GROUPS (core/moduleGroups.ts)').toBe(true);
+  it('has every module under its own type, in a family', () => {
+    for (const t of builtins) {
+      expect(getSpec(t).def.type).toBe(t);
+      expect(MODULE_GROUPS.some(g => g.types.includes(t)), `${t} is listed in MODULE_GROUPS (core/moduleGroups.ts)`).toBe(true);
+    }
   });
 
   it('lists in the families only modules that exist', () => {
     for (const t of MODULE_GROUPS.flatMap(g => g.types)) expect(builtins, t).toContain(t);
   });
 
-  it.each(builtins)('%s documents its purpose, every knob and every jack', t => {
-    const { def, doc } = getSpec(t);
-    expect(doc.purpose.trim().length).toBeGreaterThan(0);
-    expect(doc.about.trim().length).toBeGreaterThan(0);
-    for (const p of def.params) expect(doc.params[p.id] ?? doc.extra?.[p.id], `knob ${p.id}`).toBeTruthy();
-    for (const p of def.inputs) expect(doc.inputs[p.id], `input ${p.id}`).toBeTruthy();
-    for (const p of def.outputs) expect(doc.outputs[p.id], `output ${p.id}`).toBeTruthy();
+  it('documents the purpose, every knob and every jack of every module', () => {
+    const missing = builtins.flatMap(t => {
+      const { def, doc } = getSpec(t);
+      return [...(doc.purpose.trim() ? [] : ['purpose']), ...(doc.about.trim() ? [] : ['about']),
+        ...def.params.filter(p => !(doc.params[p.id] ?? doc.extra?.[p.id])).map(p => `knob ${p.id}`),
+        ...def.inputs.filter(p => !doc.inputs[p.id]).map(p => `input ${p.id}`), ...def.outputs.filter(p => !doc.outputs[p.id]).map(p => `output ${p.id}`)].map(x => `${t}: ${x}`);
+    });
+    expect(missing).toEqual([]);
   });
 
   it('shows every module in at least one example instrument', () => {

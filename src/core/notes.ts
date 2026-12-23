@@ -101,10 +101,12 @@ export function duplicateNotes(notes: readonly Note[], grid: number): Note[] {
 
 /** The average velocity of notes, and notes made that much louder or softer together, keeping their differences. */
 export const velocityOf = (notes: readonly Note[]) => notes.reduce((sum, n) => sum + n.vel, 0) / (notes.length || 1);
-/** See velocityOf. Nothing goes below a whisper, as a silent note would be hard to find. */
+/** The softest a note is played: nothing goes below a whisper, as a silent note would be hard to find. */
+export const MIN_VELOCITY = 0.01;
+/** See velocityOf. */
 export function setVelocity(notes: readonly Note[], vel: number): Note[] {
   const by = vel - velocityOf(notes);
-  return notes.map(n => ({ ...n, vel: clamp(n.vel + by, 0.01, 1) }));
+  return notes.map(n => ({ ...n, vel: clamp(n.vel + by, MIN_VELOCITY, 1) }));
 }
 
 /** The notes that touch a box: from beat a to b, and from pitch low to high. */

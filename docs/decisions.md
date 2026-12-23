@@ -1496,3 +1496,35 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Consequences.*
 - A new module takes a second file and a second list. The type check reports a panel that is missing.
 - Reading, editing and looking up work in plain Node. Rendering sound there does not yet: it needs Web Audio, and samples are still kept in IndexedDB. Song files are still read and written in `ui/songLibrary.ts`, which a server would need moved too.
+
+## 97. Tests share what they load
+
+*Context.* The tests took 20 s. Most of that was not testing: each of the 199 files loaded the app's code for itself. One file, on analysing sound, ran on long after the others. Every preset had four tests of its own, and every song and module several.
+
+*Decision.*
+- **Two groups** (`vitest.workspace.ts`). Files that only call pure functions run in threads that keep what they loaded; files that touch globals, storage, settings or the module registry run in processes of their own. A file's words decide, so nobody has to list it.
+- **One test for a rule over all presets or modules**, with the name of the one at fault in the message.
+- **Sounds no longer than the check needs**, and no real waiting.
+
+*Consequences.*
+- The tests take half as long, and nothing they ran before is left out: the code covered is the same.
+- A test in the shared group that leaves something behind could disturb another. If one fails only among others, look there first: `npx vitest run --sequence.shuffle.files` mixes the order. Add a word to `ALONE` if a new kind of shared thing appears.
+- Vitest sets isolation for a kind of worker, not for a group, which is why the groups use different kinds.
+
+## 98. More ways to write notes are views of the same notes
+
+**Decision.** The piano roll got a velocity strip, step input, a drum view and chord stamps. None of them keeps anything of its own in the song: all
+change the notes of the clip through `useNotes`, and settings remember which are on.
+
+**Why.** A step sequencer beside the piano roll, with its own pattern, would have needed its own undo, recording, looping, export and place in files, and
+the two would drift apart. As a view, a beat drawn in cells can be recorded over, quantized and given velocities like anything else.
+
+- **A hit belongs to the cell it starts in**, also when it was played off the grid, and is drawn where it is. So the drum view hides nothing, and a click
+  on such a cell takes the hit out instead of doubling it. A hit is drawn as long as the grid, as a drum rings the same however long its note is.
+- **Drums keep their row while the roll is open.** Otherwise, taking out the last hit of a rare drum would move all rows under the pointer.
+- **Step input counts what was held once all keys are up**, so a chord need not be pressed at one instant, and → can lengthen it meanwhile. It listens to
+  `engine.held`, which hears every keyboard there is. While something is recorded it writes nothing, as the recording does.
+- **A place in step input is rounded to 1e-9 of a beat**, finer than the slack of comparisons (1e-6): rounding a third of a beat to 1e-6 at each step
+  drifted, and left room for one more step past the end of the clip.
+- **Velocity is no lane.** A lane holds points in time (decision 27) and velocity belongs to a note, so `RollLane` adds it only to what the strip can show.
+- **Sheet music and typing notes as text were left out**: much work, for little that these do not do.

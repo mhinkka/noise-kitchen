@@ -2,7 +2,8 @@
 // (AppActions), the settings and the transport, and answers with the state of the UI afterwards, so that Claude sees what its change did.
 // A new view or dialog is added here once. See "The tools" and decision 11 in docs/ai-plan.md.
 import type { Engine } from '../../audio/Engine';
-import { LANE_KINDS } from '../../core/lanes';
+import { STAMPS } from '../../core/chordStamp';
+import { ROLL_LANES } from '../../core/lanes';
 import { loopSong, toggleLoop, trackName, type Song } from '../../core/song';
 import type { SubPath } from '../../core/subPath';
 import { SNAPS, ZOOMS } from '../../core/timeline';
@@ -64,7 +65,9 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   timelineZoom: { kind: 'choice', values: [...ZOOMS], about: 'the timeline’s zoom in pixels per beat' },
   rollSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what notes snap to in the piano roll' },
   rollZoom: { kind: 'choice', values: [...ZOOMS], about: 'the piano roll’s zoom in pixels per beat' },
-  rollLane: { kind: 'choice', values: [...LANE_KINDS, 'off'], about: 'the lane shown under the piano roll' },
+  rollLane: { kind: 'choice', values: [...ROLL_LANES], about: 'the strip under the piano roll: velocities (vel) or a lane' },
+  rollDrums: { kind: 'bool', about: 'show a drum kit’s notes as a grid of drums in the piano roll' },
+  rollStamp: { kind: 'choice', values: STAMPS.map(o => o.id), about: 'what a click in the piano roll writes: one note (off), the key’s chord (key) or a kind of chord' },
   rollOthers: { kind: 'bool', about: 'show other clips’ notes faintly in the piano roll' },
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
   sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },

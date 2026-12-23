@@ -6,8 +6,8 @@ const NONE: ReadonlySet<number> = new Set();
 
 /** Keeps which notes are held. A note played with the sustain pedal down is held until the pedal lifts, as it is in a recording. */
 export class HeldNotes {
-  /** The notes held on each module. */
-  private readonly modules = new Map<string, Set<number>>();
+  /** The notes held on each module, with how hard each was played. */
+  private readonly modules = new Map<string, Map<number, number>>();
   /** Those of each track, as last asked for. Emptied at every change. */
   private readonly tracks = new Map<string, ReadonlySet<number>>();
   private readonly listeners = new Set<() => void>();
@@ -17,11 +17,16 @@ export class HeldNotes {
     let held = this.tracks.get(trackId);
     if (!held) {
       // Two modules may hear one key, such as KEYS and MIDI-CV: it is held until both let go
-      const all = [...this.modules].filter(([id]) => trackOf(id) === trackId).flatMap(([, notes]) => [...notes]);
+      const all = [...this.modules].filter(([id]) => trackOf(id) === trackId).flatMap(([, notes]) => [...notes.keys()]);
       held = all.length ? new Set(all) : NONE;
       this.tracks.set(trackId, held);
     }
     return held;
+  }
+
+  /** How hard a note held on a track was played, 0 to 1; 0 for one that is not held. */
+  velocityOf(trackId: string, pitch: number): number {
+    return Math.max(0, ...[...this.modules].filter(([id]) => trackOf(id) === trackId).map(([, notes]) => notes.get(pitch) ?? 0));
   }
 
   /** Calls cb whenever a note starts or ends. Returns a function that stops listening. */
@@ -32,9 +37,9 @@ export class HeldNotes {
 
   /** A note played live on a module; velocity 0 is its release. */
   played(moduleId: string, pitch: number, vel: number) {
-    const notes = this.modules.get(moduleId) ?? new Set<number>();
+    const notes = this.modules.get(moduleId) ?? new Map<number, number>();
     if (notes.has(pitch) === vel > 0) return;
-    if (vel > 0) notes.add(pitch); else notes.delete(pitch);
+    if (vel > 0) notes.set(pitch, vel); else notes.delete(pitch);
     if (notes.size) this.modules.set(moduleId, notes); else this.modules.delete(moduleId);
     this.changed();
   }

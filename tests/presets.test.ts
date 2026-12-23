@@ -55,39 +55,37 @@ describe('presets', () => {
     expect(alone.sort()).toEqual(['Scene melody', 'Sub-patch song', 'Switchyard']);
   });
 
-  it.each(PRESETS.map(p => [p.name, p] as const))('%s loads unchanged', (_, preset) => {
-    expect(sanitize(JSON.parse(JSON.stringify(preset.patch)))).toEqual(preset.patch);
-  });
-
-  it.each(PRESETS.map(p => [p.name, p] as const))('%s uses every module: each one is cabled and reaches AUDIO', (_, preset) => {
-    // Checked as the engine plays it, so modules inside sub-patches count too
-    const p = flatten(preset.patch);
-    const audio = new Set(p.modules.filter(m => m.type === 'audio').map(m => m.id));
-    expect(audio.size).toBeGreaterThan(0);
-    const heard = feeding(p, audio);
-    // SCOPE only shows, and modules without jacks (SCENES) work on knobs, not signals
-    const jackless = (id: string) => { const d = defOf(p.modules.find(m => m.id === id)!); return !d.inputs.length && !d.outputs.length; };
-    const idle = p.modules.filter(m => m.type !== 'scope' && !jackless(m.id) && !heard.has(m.id)).map(m => `${m.id} (${m.type})`);
-    expect(idle).toEqual([]);
-  });
-
-  it.each(PRESETS.map(p => [p.name, p] as const))('%s stores scenes only of knobs that exist beside its SCENES', (_, preset) => {
-    for (const { patch } of levels(preset.patch)) {
-      for (const sc of patch.modules.filter(m => m.scenes)) {
-        for (const scene of sc.scenes!) {
-          for (const [id, knobs] of Object.entries(scene ?? {})) {
-            const m = patch.modules.find(x => x.id === id);
-            expect(m, `${sc.id} stores missing module ${id}`).toBeDefined();
-            const ids = defOf(m!).params.map(pd => pd.id);
-            for (const k of Object.keys(knobs)) expect(ids, `${id}.${k}`).toContain(k);
-          }
-        }
-      }
+  it('load unchanged, and say what they are', () => {
+    for (const p of PRESETS) {
+      expect(sanitize(JSON.parse(JSON.stringify(p.patch))), p.name).toEqual(p.patch);
+      expect(p.desc.length, p.name).toBeGreaterThan(40);
     }
   });
 
-  it.each(PRESETS.map(p => [p.name, p] as const))('%s has a description', (_, preset) => {
-    expect(preset.desc.length).toBeGreaterThan(40);
+  it('use every module: each one is cabled and reaches AUDIO', () => {
+    const idle = PRESETS.flatMap(preset => {
+      // Checked as the engine plays it, so modules inside sub-patches count too
+      const p = flatten(preset.patch), heard = feeding(p, new Set(p.modules.filter(m => m.type === 'audio').map(m => m.id)));
+      // SCOPE only shows, and modules without jacks (SCENES) work on knobs, not signals
+      const jackless = (id: string) => { const d = defOf(p.modules.find(m => m.id === id)!); return !d.inputs.length && !d.outputs.length; };
+      const left = p.modules.filter(m => m.type !== 'scope' && !jackless(m.id) && !heard.has(m.id)).map(m => `${preset.name}: ${m.id} (${m.type})`);
+      return heard.size ? left : [`${preset.name}: no AUDIO`];
+    });
+    expect(idle).toEqual([]);
+  });
+
+  it('store scenes only of knobs that exist beside their SCENES', () => {
+    const lost: string[] = [];
+    let stored = 0;
+    for (const preset of PRESETS) for (const { patch } of levels(preset.patch)) for (const sc of patch.modules) for (const scene of sc.scenes ?? []) {
+      for (const [id, knobs] of Object.entries(scene ?? {})) {
+        const m = patch.modules.find(x => x.id === id), ids = m ? defOf(m).params.map(pd => pd.id) : [];
+        if (!m) lost.push(`${preset.name}: ${sc.id} stores missing module ${id}`);
+        for (const k of Object.keys(knobs)) { stored++; if (!ids.includes(k)) lost.push(`${preset.name}: ${sc.id} stores ${id}.${k}`); }
+      }
+    }
+    expect(lost).toEqual([]);
+    expect(stored).toBeGreaterThan(0);
   });
 });
 

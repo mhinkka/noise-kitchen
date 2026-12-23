@@ -5,6 +5,7 @@ import { memo, useEffect, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
 import { isBlackKey } from '../../core/notes';
+import { drumName } from '../../core/rollRows';
 import { MAX_PITCH, pitchName, type SongKey } from '../../core/scales';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
@@ -19,9 +20,9 @@ function keyClass(pitch: number): string {
   return 'rk' + (pitch < MAX_PITCH && isBlackKey(pitch + 1) ? ' above' : '') + (pitch > 0 && isBlackKey(pitch - 1) ? ' below' : '');
 }
 
-/** The keys for these pitches, from the top down. named: whether a key has its name on it; song: the key of the song, whose names are used. */
-export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named, song }: {
-  engine: Engine; trackId: string; pitches: readonly number[]; named(pitch: number, song?: SongKey): boolean; song?: SongKey;
+/** The keys for these pitches, from the top down. named: whether a key has its name on it; song: the key of the song, whose names are used. drums: they are the drums of a kit, by name. */
+export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named, song, drums }: {
+  engine: Engine; trackId: string; pitches: readonly number[]; named(pitch: number, song?: SongKey): boolean; song?: SongKey; drums?: boolean;
 }) {
   // The one under the pointer shows by itself, as an instrument without a keyboard holds no notes
   const [down, setDown] = useState<number | null>(null), pressed = usePressedKeys(engine, trackId);
@@ -34,7 +35,7 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
   });
   return (
     <div className="roll-keys" aria-hidden="true">
-      {pitches.map(p => <div key={p} data-pitch={p} className={keyClass(p) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>{named(p, song) && pitchName(p, song)}</div>)}
+      {pitches.map(p => <div key={p} data-pitch={p} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>{drums ? drumName(p) : named(p, song) && pitchName(p, song)}</div>)}
     </div>
   );
 });

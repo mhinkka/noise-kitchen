@@ -7,10 +7,9 @@ import type { Clip } from '../../core/song';
 import { snapDown } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
+import { LANE_EDGE as EDGE, LANE_HEIGHT as HEIGHT, LaneFrame } from './laneFrame';
 import type { RollView } from './useNotes';
 
-/** The strip's height, and the room left above and below the highest and lowest value, in pixels. */
-const HEIGHT = 92, EDGE = 8;
 /** How finely a drag paints, in beats, and how near its resting value a lane is pulled to it, in pixels. */
 const FINE = 1 / 16, PULL = 5;
 /** How far up and down the strip reaches for pitch bend, in semitones, one after the other. */
@@ -21,7 +20,7 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
   kind: LaneKind; clip: Clip; shown: Clip; from: number; beats: number; zoom: number; grid: number; view: RollView; draft: Draft; edits: SongEdits;
 }) {
   const spec = LANES[kind], { rest } = spec, points = shown.lanes?.[kind], end = playedBeats(shown);
-  const area = useRef<HTMLDivElement>(null), says = useRef<HTMLSpanElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   // A wide bend is shown whole, whatever reach was chosen
   const [chosen, setReach] = useState(BENDS[0]);
   const most = kind === 'bend' ? (points ?? []).reduce((m, p) => Math.max(m, Math.abs(p[1])), 0) : 0;
@@ -35,7 +34,6 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
     const value = Math.abs(y - yOf(rest)) <= PULL ? rest : clamp(high - (y - EDGE) / (HEIGHT - 2 * EDGE) * (high - low), low, high);
     return { beat: clamp(view.beatAt(e.clientX), 0, end - FINE / 2), value: Math.round(value * 1000) / 1000 };
   };
-  const say = (e: { clientX: number; clientY: number }) => { if (says.current) says.current.textContent = spec.text(at(e).value); };
 
   const paint = (stroke: Stroke) => (s: Parameters<typeof putLane>[0]) => putLane(s, clip.id, kind, paintLane(clip.lanes?.[kind], stroke, FINE, rest));
   const painted = `Painted the ${spec.label.toLowerCase()} of a clip`;
@@ -53,7 +51,6 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
         const next = at(p);
         stroke = strokeTo(stroke, last, next, FINE);
         last = next;
-        say(p);
         draft.preview(paint(stroke));
       },
       drop: () => draft.commit(painted),
@@ -64,23 +61,15 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
   const steps: LanePoint[] = [[0, valueAt(points, 0, rest)], ...(points ?? []).filter(p => p[0] > 0 && p[0] < end)];
   const line = steps.map(([beat, v], i) => `${i ? 'H' : 'M'}${xOf(beat).toFixed(1)}${i ? 'V' : ' '}${yOf(v).toFixed(1)}`).join('') + `H${xOf(end).toFixed(1)}`;
   return (
-    <div className="roll-lane" role="group" aria-label={`${spec.label} of the clip`}>
-      <div className="roll-lanehead">
-        <b>{spec.label}</b>
+    <LaneFrame label={spec.label} about={`${spec.label} of the clip`} area={area} from={from} beats={beats} end={end} zoom={zoom} onDown={down} say={e => spec.text(at(e).value)}
+      tip={`${spec.tip} Drag to paint it, or click for one step of the grid.`}
+      head={<>
         {kind === 'bend' && <button onClick={() => setReach(BENDS[(BENDS.indexOf(reach) + 1) % BENDS.length])} title="How many semitones the strip reaches up and down">±{reach}</button>}
         <button disabled={!points} onClick={() => edits.change(s => putLane(s, clip.id, kind, []), `Cleared the ${spec.label.toLowerCase()} of a clip`)} title={`Clear the ${spec.label.toLowerCase()} of this clip`}>Clear</button>
-      </div>
-      <div className="roll-lanearea" ref={area} style={{ height: HEIGHT }} onPointerDown={down} onPointerMove={say} onPointerLeave={() => { if (says.current) says.current.textContent = ''; }}
-        title={`${spec.tip} Drag to paint it, or click for one step of the grid.`}>
-        <svg width={beats * zoom} height={HEIGHT} aria-hidden="true">
-          <line x1={0} x2={beats * zoom} y1={yOf(rest)} y2={yOf(rest)} />
-          <path className="roll-lanefill" d={`${line}V${yOf(rest)}H${xOf(0)}z`} />
-          <path className="roll-laneline" d={line} />
-        </svg>
-        {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
-        <div className="roll-out" style={{ left: xOf(end), right: 0 }} />
-        <span className="roll-lanesays" ref={says} />
-      </div>
-    </div>
+      </>}>
+      <line x1={0} x2={beats * zoom} y1={yOf(rest)} y2={yOf(rest)} />
+      <path className="roll-lanefill" d={`${line}V${yOf(rest)}H${xOf(0)}z`} />
+      <path className="roll-laneline" d={line} />
+    </LaneFrame>
   );
 }

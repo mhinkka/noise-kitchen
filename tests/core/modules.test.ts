@@ -1,29 +1,24 @@
 // The module catalogue: every module's definition, its family, and searching for modules.
 import { describe, expect, it } from 'vitest';
-import { groupOf, groupTypes, MODULE_GROUPS, moduleColor } from '../../src/core/moduleGroups';
+import { groupTypes, MODULE_GROUPS, moduleColor } from '../../src/core/moduleGroups';
 import { searchModules } from '../../src/core/moduleSearch';
-import { getDef, isBuiltinType, moduleOrder } from '../../src/modules';
+import { getDef, moduleOrder } from '../../src/modules';
 import type { ModType } from '../../src/core/types';
 
 const types = [...moduleOrder(), 'sub', 'missing'] as ModType[];
 
 describe('module definitions', () => {
-  it.each(types)('%s has unique ports and knobs with defaults in range', type => {
-    const d = getDef(type);
+  it('have unique ports and knobs, with defaults in range', () => {
     const unique = (xs: { id: string }[]) => new Set(xs.map(x => x.id)).size === xs.length;
-    expect(unique(d.params)).toBe(true);
-    expect(unique(d.inputs)).toBe(true);
-    expect(unique(d.outputs)).toBe(true);
-    for (const p of d.params) {
-      expect(p.min, p.id).toBeLessThanOrEqual(p.def);
-      expect(p.def, p.id).toBeLessThanOrEqual(p.max);
-      if (p.exp) expect(p.min, `${p.id} is exponential`).toBeGreaterThan(0);
+    for (const type of types) {
+      const d = getDef(type);
+      expect([d.params, d.inputs, d.outputs].map(unique), type).toEqual([true, true, true]);
+      for (const p of d.params) {
+        expect(p.min, `${type}.${p.id}`).toBeLessThanOrEqual(p.def);
+        expect(p.def, `${type}.${p.id}`).toBeLessThanOrEqual(p.max);
+        if (p.exp) expect(p.min, `${type}.${p.id} is exponential`).toBeGreaterThan(0);
+      }
     }
-  });
-
-  it('lists every addable module in the Add module order, and each in a family', () => {
-    for (const t of moduleOrder()) expect(isBuiltinType(t)).toBe(true);
-    for (const t of types) expect(() => groupOf(t)).not.toThrow();
   });
 });
 

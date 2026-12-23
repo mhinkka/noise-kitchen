@@ -35,7 +35,7 @@ describe('stretching', () => {
   it('keeps the pitch and the loudness of a note, from a low bass up', () => {
     for (const hz of [41.2, 110, 440, 1760]) {
       for (const speed of SPEEDS) {
-        const y = at(tone(hz), speed), inner = y.subarray(2400, y.length - 4800);
+        const y = at(tone(hz, 1), speed), inner = y.subarray(2400, y.length - 4800);
         expect(rms(inner)).toBeCloseTo(0.5 * Math.SQRT1_2, 1);
         // Phase may drift by a hair at a move, so look at a fifth of a second at a time
         for (let i = 0; i + 9600 < inner.length; i += 9600) expect(besides(inner.subarray(i, i + 9600), hz)).toBeLessThan(0.1);

@@ -2,6 +2,8 @@
 // count their nodes, and nodes that remember what they are connected to. Any property a test does not
 // set reads as a do-nothing value that works as an AudioParam, a number (0) or a method.
 
+import { vi } from 'vitest';
+
 /** A value that does nothing whatever is done with it. */
 const anything: unknown = new Proxy(function () { /* call: nothing */ }, {
   get: (_t, p) => (p === Symbol.toPrimitive ? () => 0 : p === 'value' ? 0 : p === 'then' ? undefined : anything),
@@ -104,4 +106,15 @@ export function installFakeAudio() {
   g.document ??= { visibilityState: 'visible', addEventListener() { /* nothing */ }, removeEventListener() { /* nothing */ } };
   const store = new Map<string, string>();
   g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } };
+}
+
+/** Restarts an engine's audio as renew() does, without really waiting for the pause it makes. */
+export async function renewed(engine: { renew(): Promise<void> }) {
+  vi.useFakeTimers();
+  try {
+    const done = engine.renew();
+    await vi.advanceTimersByTimeAsync(0); // the old context is closed
+    await vi.advanceTimersToNextTimerAsync(); // the pause, and no longer: the engine would play on
+    await done;
+  } finally { vi.useRealTimers(); }
 }

@@ -20,7 +20,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
-| `npm test` | Vitest, about 2970 tests, a few seconds |
+| `npm test` | Vitest, about 1650 tests, ten seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -45,6 +45,10 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 | `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
 
 **The engine never imports the UI:** nothing outside `ui/`, `App.tsx` and `main.tsx` may import React or anything of `ui/`, not even a type, so that songs can be read, changed and played by a program without a page. `tests/layers.test.ts` fails if something does. See decision 96.
+
+**Tests:** they run in two groups (`vitest.workspace.ts`, decision 97). Files that only call pure functions share the code each worker has loaded, so they must leave nothing behind in it;
+files that touch globals, storage, settings or the registry are found by their words and run alone. A rule that every preset, song or module must keep is one test that goes over them all and
+names the one at fault, not a test for each. Sounds are only as long as the check needs, and restarting the audio in a test is `renewed(engine)` (`tests/audio/fakeAudio.ts`), which does not wait for real.
 
 Keep the split: put a pure rule in `core/` with a test, and the code that stores or shows it in `ui/`.
 For example, `core/moduleFavourites.ts` holds the rules for favourites and `ui/moduleFavouriteStore.ts`
@@ -114,6 +118,7 @@ The timeline tells which beats it shows in `timelineWindow` (`ui/tracks/timeline
 
 The piano roll is `ui/roll/`, built the same way: `pianoRoll.tsx` lays it out over the rack, `useNotes.ts` holds what is
 done to notes, and the rules are in `core/notes.ts`. Notes have no ids; a note is known by being the same object. Its keys (`rollKeys.tsx`) are those of KEYS standing upright: both play through `usePointerKeys` (`ui/pointerKeys.ts`) and share their colours. They show (`pressedKeys.ts`) all notes played by hand, from `engine.held` (`audio/heldNotes.ts`), and those the song plays, from `transport.pitchesNow` (`audio/playedNotes.ts`). KEYS itself lights the notes it was given, by anyone (`NoteModule.pitchesNow`), and a panel that shows what each voice does reads them with `useVoices` (decision 90).
+Its rows are `RollRows` (`core/rollRows.ts`): every pitch, or in the drum view a row for each drum; never work out a row from a pitch by hand. Step input is `useStepInput.ts` over `core/stepInput.ts`, the velocity strip `velocityStrip.tsx` over `core/velocityLane.ts` (it and `laneStrip.tsx` share `laneFrame.tsx`), hits are in `core/drumHits.ts` and what a click writes in `core/chordStamp.ts`. All change the notes of the clip through `useNotes`. See decision 98.
 Its own play and record buttons (`passageBar.tsx`, `usePassage.ts`) run a passage of the song on the same transport: see decision 19.
 
 **Saving, sharing and exporting:** `ui/savedStore.ts` is the list of named things in the browser behind both

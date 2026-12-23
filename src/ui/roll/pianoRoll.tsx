@@ -3,10 +3,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
+import { STAMPS, type Stamp } from '../../core/chordStamp';
+import { hitLength } from '../../core/drumHits';
 import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
 import { LANE_KINDS, LANES } from '../../core/lanes';
 import { rangeOfNotes } from '../../core/passage';
-import { inKey, keyName, MAX_PITCH, pitchName, type SongKey } from '../../core/scales';
+import { drumName, RollRows } from '../../core/rollRows';
+import { inKey, keyName, pitchName, type SongKey } from '../../core/scales';
 import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
@@ -26,29 +29,31 @@ import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
 import { RollRuler } from './rollRuler';
 import { usePassage } from './usePassage';
-import { pitchOfRow, useNotes, type RollView } from './useNotes';
+import { useNotes, type RollView } from './useNotes';
+import { useStepInput, useStepPlace } from './useStepInput';
+import { VelocityStrip } from './velocityStrip';
 import { notesLabel } from '../../core/undoLabels';
 
-/** The width of the keys, and the height of a row for a mouse and for fingers, in pixels. */
-const KEYS = 52, ROW = 14, TOUCH_ROW = 22;
+/** The width of the keys, and the height of a row for a mouse and for fingers, in pixels. The names of drums need more of both. */
+const PIANO = { keys: 52, row: 14, touchRow: 22 }, DRUMS = { keys: 118, row: 22, touchRow: 30 };
 /** MIDI note number of C4, around which an empty clip opens. */
 const C4 = 60;
-/** Every pitch, from the top row down. */
-const PITCHES = Array.from({ length: MAX_PITCH + 1 }, (_, i) => MAX_PITCH - i);
 /** Whether a line under a pitch is to stand out, and the pitch to be named: the root of the key, or C without one. */
 const isBase = (pitch: number, key?: SongKey) => pitch % 12 === (key?.root ?? 0);
 /** The rows of the top octave as a background, which repeats: black keys darker, or with a key all notes outside it, and a clearer line under each C or root. */
-const rowsOf = (key?: SongKey) => `linear-gradient(${PITCHES.slice(0, 12).map((p, i) => {
+const rowsOf = (key?: SongKey) => `linear-gradient(${RollRows.every.pitches.slice(0, 12).map((p, i) => {
   const at = (px = 0) => `calc(${i + 1}*var(--row) - ${px}px)`;
   return `${key ? (inKey(key, p) ? '#232428' : '#0f1012') : isBlackKey(p) ? '#131416' : '#1c1d20'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? '#8a7340' : '#55575e') : '#26272b'} ${at(1)} ${at()}`;
 }).join(',')})`;
+/** The rows of drums as a background: all alike. */
+const DRUM_ROWS = 'linear-gradient(#1c1d20 calc(var(--row) - 1px),#0b0c0d 0)';
 
 /** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows the instrument again. */
 export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   engine: Engine; song: Song; clipId: string; edits: SongEdits; recording: Recording; onClose(): void;
 }) {
   const { transport } = engine;
-  const { rollZoom: zoom, rollSnap: snap, rollLane: lane, rollScale } = useSettings();
+  const { rollZoom: zoom, rollSnap: snap, rollLane: lane, rollScale, rollDrums, rollStamp } = useSettings();
   const { beatsPerBar } = song, grid = gridOf(snap, beatsPerBar);
   const draft = useDraft(song, edits);
   const { trackId, clip: written } = placedClips(song, [clipId])[0];
@@ -58,15 +63,23 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const clip = settled(written, harmony), shown: Clip = settled(placedClips(draft.shown, [clipId])[0]?.clip ?? written, harmony);
   // Drums have no key: their rows are drums
   const drums = useMemo(() => playsDrums(track.instrument), [track.instrument]), key = drums ? undefined : songKey;
-  const rows = useMemo(() => rowsOf(key), [key]);
+  const drumView = drums && rollDrums, nameOf = (pitch: number) => (drums ? drumName(pitch) : pitchName(pitch, key));
+  const stamp: Stamp = drums || (rollStamp === 'key' && !key) ? 'off' : rollStamp;
+  // A drum keeps the row it once had while the roll is open: rows that went with their last hit would slip away under the pointer
+  const [allDrums, setAllDrums] = useState(false), [used, setUsed] = useState<ReadonlySet<number>>(new Set());
+  const hit = track.clips.flatMap(c => c.notes.map(n => n.pitch)).filter(p => !used.has(p));
+  if (hit.length) setUsed(new Set([...used, ...hit]));
+  const rows = useMemo(() => (drumView ? RollRows.drums(used, allDrums) : RollRows.every), [drumView, used, allDrums]);
+  const size = drumView ? DRUMS : PIANO, KEYS = size.keys;
+  const painted = useMemo(() => (drumView ? DRUM_ROWS : rowsOf(key)), [drumView, key]);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [row] = useState(() => (matchMedia('(pointer:coarse)').matches ? TOUCH_ROW : ROW));
+  const [coarse] = useState(() => matchMedia('(pointer:coarse)').matches), row = coarse ? size.touchRow : size.row;
 
   // Notes sound while they are pressed
   const [preview] = useState(() => new TrackPlayer(engine, 'preview'));
   useEffect(() => () => preview.allOff(), [preview]);
-  const hear = (n: Pick<Note, 'pitch' | 'vel'> | null) => { preview.allOff(); if (n) preview.on(trackId, n.pitch, n.vel); };
+  const hear = (ns: readonly Pick<Note, 'pitch' | 'vel'>[]) => { preview.allOff(); for (const n of ns) preview.on(trackId, n.pitch, n.vel); };
 
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -79,12 +92,15 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
 
   const view: RollView = {
     beatAt: x => (x - area.current!.getBoundingClientRect().left) / zoom + from,
-    pitchAt: y => pitchOfRow(y - area.current!.getBoundingClientRect().top, row),
+    pitchAt: y => rows.pitchAt((y - area.current!.getBoundingClientRect().top) / row),
     get scroller() { return scroller.current; },
     inset: KEYS,
   };
-  const notes = useNotes({ clip, shown, edits, draft, view, grid, scale: rollScale ? key : undefined, hear, onMenu: (x, y) => setMenu({ x, y }), onClose });
+  const steps = useStepPlace(clip, grid);
+  const notes = useNotes({ clip, shown, edits, draft, view, grid, scale: rollScale ? key : undefined, drums: drumView ? rows : undefined, stamp, songKey: key, hear,
+    onPlace: steps.on ? steps.place : undefined, onMenu: (x, y) => setMenu({ x, y }), onClose });
   const { selected } = notes;
+  const stepping = useStepInput(engine, trackId, clip, steps, notes);
   const passage = usePassage(engine, clip, trackId, recording), { range: chosen } = passage;
   const length = chosen ? +(chosen.to - chosen.from).toFixed(2) : 0;
   /** Chooses the beats of the selected notes to play and record, or the whole clip without any. */
@@ -93,21 +109,29 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest('input,select,textarea,button,[role=menu]');
     if (plain && e.shiftKey && e.code === 'Space') { if (!e.repeat) passage.play(); return true; }
     if (plain && !e.shiftKey && e.key.toLowerCase() === 'r') { chooseNotes(); return true; }
-    return notes.key(e);
+    return stepping.key(e) || notes.key(e);
   };
 
   // Opens around its notes, or around middle C, at the start of the clip
-  const opened = useRef(false);
+  const opened = useRef<RollRows | null>(null);
   useLayoutEffect(() => {
-    const s = scroller.current!;
-    if (opened.current) return;
-    opened.current = true;
-    const pitches = clip.notes.map(n => n.pitch).sort((a, b) => a - b), middle = pitches[pitches.length >> 1] ?? C4;
-    s.scrollTop = (MAX_PITCH - middle + 0.5) * row - s.clientHeight / 2;
+    const s = scroller.current!, was = opened.current;
+    // Goes there again only in the other view, or with other drums shown
+    if (was && (was === rows || (drumView && was !== RollRows.every))) return;
+    opened.current = rows;
+    const pitches = clip.notes.map(n => n.pitch).sort((a, b) => a - b), middle = pitches[pitches.length >> 1] ?? (drumView ? rows.pitches[rows.pitches.length >> 1] : C4);
+    s.scrollTop = (rows.rowOf(middle) + 0.5) * row - s.clientHeight / 2;
+    if (was) return;
     s.scrollLeft = -from * zoom;
     s.focus({ preventScroll: true });
-  }, [clip, row, from, zoom]);
-  useKeptScroll(scroller, 'notes', clipId);
+  }, [clip, row, from, zoom, rows, drumView]);
+  useKeptScroll(scroller, drumView ? 'drums' : 'notes', clipId);
+  // The place of step input stays in sight as it moves on
+  const { on: stepOn, at: stepAt } = steps;
+  useEffect(() => {
+    const s = scroller.current!, x = (stepAt - from) * zoom;
+    if (stepOn && (x < s.scrollLeft || x > s.scrollLeft + s.clientWidth - KEYS - zoom)) s.scrollLeft = x - (s.clientWidth - KEYS) / 3;
+  }, [stepOn, stepAt, from, zoom, KEYS]);
 
   const zoomBy = useZoomSteps(scroller, zoom, KEYS, z => setSettings({ rollZoom: z }));
   /** Where the playhead is among the clip's notes, in pixels, or null while it is not in the clip. */
@@ -137,7 +161,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     notes.rememberVel(vel);
   };
   const again = () => { fresh.current = true; };
-  const says = selected.length === 1 ? `${pitchName(selected[0].pitch, key)} at ${barBeat(clip.start + selected[0].start, beatsPerBar)}`
+  const says = steps.on ? (steps.full ? 'Step: end of the clip' : `Step at ${barBeat(clip.start + steps.at, beatsPerBar)}`) : selected.length === 1 ? `${nameOf(selected[0].pitch)} at ${barBeat(clip.start + selected[0].start, beatsPerBar)}`
     : selected.length ? `${selected.length} notes` : '';
   const pick = (act: string) => {
     if (act === 'dup') notes.duplicate();
@@ -156,6 +180,26 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
         clip: <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span>,
         play: <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, beatsPerBar)}`} />,
         others: <OthersButton passage={passage} />,
+        step: (<span className="tgroup">
+          <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen?.from ?? 0)}
+            title={steps.on ? 'Step: play a note or a chord, and it is written at the bright column, which then moves on. → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it. Steps are as long as Snap says.'
+              : 'Step: write notes one after another, without playing in time, on the computer keyboard, the keys at the left or MIDI. It starts at the selected notes, or at the start of the clip.'}><i className="swled" />Step</button>
+          {steps.on && <>
+            <button aria-label="A step back" title="Goes a step back (←)" disabled={!steps.at} onClick={stepping.back}>←</button>
+            <button title="Leaves a step empty (→), or makes the note a step longer while you hold it" disabled={steps.full} onClick={stepping.rest}>Rest</button>
+          </>}
+        </span>),
+        drums: drums && (
+          <button className={'tl-metro' + (rollDrums ? ' on' : '')} aria-pressed={rollDrums} onClick={() => setSettings({ rollDrums: !rollDrums })}
+            title={rollDrums ? 'Drum view: a row for each drum, where a click switches a hit on or off. Click here for the piano keys and the lengths of the notes.' : 'Drum view: click to show a row for each drum in place of the piano keys'}><i className="swled" />Drum view</button>
+        ),
+        stamp: !drums && (
+          <label className="tl-snap" title={`What a click writes: one note, or a chord with the note you click as its root. ${key ? `From the key: the chord of ${keyName(key)} on that note.` : 'Choose the key of the song (Key over the tracks) for chords that fit it.'}`}>Chord
+            <select value={stamp} onChange={e => setSettings({ rollStamp: e.target.value as Stamp })}>
+              {STAMPS.map(s => <option key={s.id} value={s.id} disabled={s.id === 'key' && !key}>{s.label}</option>)}
+            </select>
+          </label>
+        ),
         says: <span className="roll-says" role="status">{says}</span>,
         follow: written.follow && <FollowNote clip={written} harmony={harmony} edits={edits} />,
         velocity: (
@@ -165,9 +209,10 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
           </label>
         ),
         lane: (
-          <label className="tl-snap" title="What to paint under the notes: pitch bend, modulation, volume or pan. A dot marks those this clip has.">Lane
+          <label className="tl-snap" title="What to show and paint under the notes: velocity, which is how hard each is played, pitch bend, modulation, volume or pan. A dot marks those this clip has.">Lane
             <select value={lane} onChange={e => setSettings({ rollLane: e.target.value as typeof lane })}>
               <option value="off">None{clip.lanes ? ' •' : ''}</option>
+              <option value="vel">Velocity</option>
               {LANE_KINDS.map(k => <option key={k} value={k}>{LANES[k].label}{clip.lanes?.[k] ? ' •' : ''}</option>)}
             </select>
           </label>
@@ -195,40 +240,43 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
         <div className="roll-body" style={{ width: KEYS + beats * zoom }}>
           <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} beatsPerBar={beatsPerBar} zoom={zoom} left={beat => (beat - from) * zoom}
-            range={chosen} onChoose={passage.choose} />
+            range={chosen} onChoose={passage.choose}
+            corner={drumView && <button aria-pressed={allDrums} onClick={() => setAllDrums(!allDrums)} title={allDrums ? 'Show only the common drums and those this track uses' : 'Show every drum of the kit'}>{allDrums ? 'Fewer drums' : 'All drums'}</button>} />
           <div className="roll-main">
-            <RollKeys engine={engine} trackId={trackId} pitches={PITCHES} named={isBase} song={key} />
-            <div className="roll-grid" ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
+            <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} />
+            <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
               style={{
-                height: PITCHES.length * row,
-                backgroundImage: `linear-gradient(90deg,#6b6d76 1px,#0000 1px),linear-gradient(90deg,#34353b 1px,#0000 1px),${rows}`,
+                height: rows.pitches.length * row,
+                backgroundImage: `linear-gradient(90deg,#6b6d76 1px,#0000 1px),linear-gradient(90deg,#34353b 1px,#0000 1px),${painted}`,
                 backgroundPosition: `${offset(bar)},${offset(line)},0 0`,
-                backgroundSize: `${bar}px 100%,${line}px 100%,100% calc(12*var(--row))`,
+                backgroundSize: `${bar}px 100%,${line}px 100%,100% calc(${drumView ? 1 : 12}*var(--row))`,
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
               {chosen && <div className="roll-part" style={{ left: (chosen.from - from) * zoom, width: (chosen.to - chosen.from) * zoom }} />}
+              {steps.on && <div className={'roll-step' + (steps.full ? ' full' : '')} style={{ left: (steps.at - from) * zoom, width: steps.full ? 3 : steps.step * zoom }} />}
               {shown.notes.map((n, i) => (
                 <div key={i} className={'rn' + (selected.includes(n) ? ' sel' : '') + (isPlayed(shown, n) ? '' : ' unplayed')}
-                  style={{ left: (n.start - from) * zoom, width: n.length * zoom, top: (MAX_PITCH - n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
-                  title={`${pitchName(n.pitch, key)}, velocity ${Math.round(n.vel * 100)}%`}
+                  style={{ left: (n.start - from) * zoom, width: (drumView ? hitLength(grid) : n.length) * zoom, top: rows.rowOf(n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
+                  title={`${nameOf(n.pitch)}, velocity ${Math.round(n.vel * 100)}%`}
                   onPointerDown={e => notes.noteDown(e, n, (e.target as HTMLElement).dataset.edge as 'start' | 'end' | undefined)}
                   onDoubleClick={() => notes.noteDouble(n)}
                   onContextMenu={() => { if (!selected.includes(n)) notes.select([n]); }}>
-                  <i data-edge="start" /><i data-edge="end" />
+                  {!drumView && <><i data-edge="start" /><i data-edge="end" /></>}
                 </div>
               ))}
-              {!shown.notes.length && <span className="roll-hint">Click to add a note, or drag to draw one.</span>}
+              {!shown.notes.length && <span className="roll-hint">{steps.on ? 'Play a note or a chord to write it at the bright column.' : drumView ? 'Click a cell to add a hit, or drag across several.' : stamp === 'off' ? 'Click to add a note, or drag to draw one.' : 'Click to add a chord, or drag to draw one.'}</span>}
               {notes.box && (
                 <div className="roll-box" style={{
                   left: (notes.box.a - from) * zoom, width: (notes.box.b - notes.box.a) * zoom,
-                  top: (MAX_PITCH - notes.box.high) * row, height: (notes.box.high - notes.box.low + 1) * row,
+                  top: rows.rowOf(notes.box.high) * row, height: (rows.rowOf(notes.box.low) - rows.rowOf(notes.box.high) + 1) * row,
                 }} />
               )}
               <i className="roll-head" ref={head} aria-hidden="true" />
             </div>
           </div>
-          {lane !== 'off' && <LaneStrip key={lane} kind={lane} clip={clip} shown={shown} from={from} beats={beats} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />}
+          {lane === 'vel' && <VelocityStrip clip={clip} shown={shown} notes={notes} from={from} beats={beats} zoom={zoom} view={view} draft={draft} />}
+          {lane !== 'off' && lane !== 'vel' && <LaneStrip key={lane} kind={lane} clip={clip} shown={shown} from={from} beats={beats} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />}
         </div>
       </div>
       {menu && (

@@ -34,7 +34,13 @@ Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reorder
 
 Double-click a clip to write its notes. Click to add a note, drag to draw one, and move, stretch, copy or quantize them, with a velocity for each.
 
-Under *Lane* you paint what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
+There are other ways to write them:
+
+- **Step** writes notes one after another, without playing in time. Play a note or a chord on any keyboard, and it is written at the bright column, which then moves on. Steps are as long as *Snap* says.
+- **Drum view** opens by itself for a drum kit: a row for each drum, by name, where a click switches a hit on or off and a drag paints several. It shows the same notes as the piano keys do, so you can switch between the two at any time.
+- **Chord** makes a click write a whole chord: one kind, such as minor sevenths, or the chord of the song's key on the note you click.
+
+Under *Lane* you see and paint how hard each note is played (*Velocity*), or what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
 
 It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *Other tracks* chooses whether the rest of the song plays along.
 
@@ -504,6 +510,10 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |
 | Add a note in the piano roll | Click, or drag to draw its length | Tap |
 | Select notes | Click; Shift- or Ctrl-click for more; Shift or Ctrl + drag a box; Ctrl+A for all; ← / → steps through them | Tap |
+| Paint velocities | *Lane* → *Velocity*, then drag a bar or across several; with notes selected, only those change | The same |
+| Write notes step by step | *Step*, then play; → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it | *Step*, then play the keys at the left; tap the grid to go elsewhere |
+| Switch a drum hit on or off | Click its cell; drag across several to paint; Shift- or Ctrl-click a hit to select it | Tap its cell |
+| Write a chord with a click | Choose one under *Chord* | The same |
 | Move notes | Drag them, or use the arrow keys; Shift + ↑ / ↓ moves an octave; Alt + drag ignores the grid | Tap a note, then drag it |
 | Make notes longer or shorter | Drag their ends, or Shift + ← / → | Tap a note, then drag its ends |
 | Copy, quantize or remove notes | Ctrl / ⌘ + drag or Ctrl+D; Q; Delete or a double-click | Hold a finger on the note |

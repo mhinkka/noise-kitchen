@@ -1,6 +1,6 @@
 // Automated knobs on the running engine: they follow their lines while the song plays, and keep their own values beside.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { installFakeAudio } from './fakeAudio';
+import { installFakeAudio, renewed } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 import { withLine, type Line } from '../../src/core/automation';
@@ -167,7 +167,7 @@ describe('Automation', () => {
   it('goes on after the audio was started again', async () => {
     engine.transport.play();
     run(2.05);
-    await engine.renew();
+    await renewed(engine);
     run(0.1);
     expect(heard()).toBeGreaterThan(0.45);
     engine.transport.stop();

@@ -1,6 +1,6 @@
 // Playing a song: many instruments on one engine, each into its own track's channel strip.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { FakeNode, installFakeAudio, type FakeContext } from './fakeAudio';
+import { FakeNode, installFakeAudio, type FakeContext, renewed } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 import { addTrack, engineId, moveTrack, removeTrack, songFromPatch, type Song } from '../../src/core/song';
@@ -90,7 +90,7 @@ describe('Engine.syncSong', () => {
 
   it('builds the tracks and their strips again on a new context when the audio restarts', async () => {
     const { engine, song } = playing(), before = speakersOf(audioOf(engine, song, 0));
-    await engine.renew();
+    await renewed(engine);
     const after = speakersOf(audioOf(engine, song, 0));
     expect(after).not.toBe(before);
     expect(before.disconnected).toBe(true);

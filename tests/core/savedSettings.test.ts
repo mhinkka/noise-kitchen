@@ -15,38 +15,23 @@ beforeEach(() => {
 const reload = () => { vi.resetModules(); return import('../../src/ui/settings'); };
 
 describe('app settings', () => {
-  it('keep the cable switch and opacity across a reload', async () => {
-    (await reload()).setSettings({ showCables: false, cableOpacity: 0.4 });
-    const s = (await reload()).getSettings();
-    expect(s.showCables).toBe(false);
-    expect(s.cableOpacity).toBe(0.4);
-  });
-
-  it('show cables at the usual opacity by default, and keep a saved opacity within range', async () => {
-    expect((await reload()).getSettings()).toMatchObject({ showCables: true, cableOpacity: 0.85 });
-    store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 7 }));
-    expect((await reload()).getSettings().cableOpacity).toBe(1);
-    store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 'x' }));
-    expect((await reload()).getSettings().cableOpacity).toBe(0.85);
-  });
-});
-
-describe('cable palette', () => {
-  it('starts as the default colours, and keeps one of your own across a reload', async () => {
-    const { CABLE_COLORS } = await import('../../src/core/patch');
-    expect((await reload()).getSettings().cablePalette).toEqual(CABLE_COLORS);
-    (await reload()).setSettings({ cablePalette: ['#101010', '#202020', '#303030'] });
-    expect((await reload()).getSettings().cablePalette).toEqual(['#101010', '#202020', '#303030']);
+  it('start with the usual cables and colours, and keep those of your own across a reload', async () => {
+    const { CABLE_COLORS } = await import('../../src/core/cableColors'), first = await reload();
+    expect(first.getSettings()).toMatchObject({ showCables: true, cableOpacity: 0.85, cablePalette: CABLE_COLORS, trackPalette: CABLE_COLORS });
+    first.setSettings({ showCables: false, cableOpacity: 0.4, cablePalette: ['#101010', '#202020', '#303030'] });
     // The tracks have colours of their own
-    expect((await reload()).getSettings().trackPalette).toEqual(CABLE_COLORS);
-    (await reload()).setSettings({ trackPalette: ['#404040', '#505050'] });
+    const second = await reload();
+    expect(second.getSettings()).toMatchObject({ showCables: false, cableOpacity: 0.4, cablePalette: ['#101010', '#202020', '#303030'], trackPalette: CABLE_COLORS });
+    second.setSettings({ trackPalette: ['#404040', '#505050'] });
     expect((await reload()).getSettings()).toMatchObject({ trackPalette: ['#404040', '#505050'], cablePalette: ['#101010', '#202020', '#303030'] });
   });
 
-  it('falls back to the default colours when the saved one is damaged', async () => {
-    const { CABLE_COLORS } = await import('../../src/core/patch');
-    store.set('modsynth.settings.v1', JSON.stringify({ cablePalette: ['#101010'] }));
-    expect((await reload()).getSettings().cablePalette).toEqual(CABLE_COLORS);
+  it('are put right when what was saved is out of range or damaged', async () => {
+    const { CABLE_COLORS } = await import('../../src/core/cableColors');
+    store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 7, cablePalette: ['#101010'] }));
+    expect((await reload()).getSettings()).toMatchObject({ cableOpacity: 1, cablePalette: CABLE_COLORS });
+    store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 'x' }));
+    expect((await reload()).getSettings().cableOpacity).toBe(0.85);
   });
 });
 

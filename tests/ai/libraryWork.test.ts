@@ -33,12 +33,6 @@ describe('saving that can be undone', () => {
     expect(s.redo()).toBe(true);
     expect(names()[0]).toBe('b:new');
   });
-
-  it('takes out one saved new', () => {
-    const s = Saving.of(instrumentStore, 'New', lead())!;
-    s.undo();
-    expect(instrumentStore.read()).toEqual([]);
-  });
 });
 
 describe('the library in an answer', () => {

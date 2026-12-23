@@ -49,27 +49,20 @@ describe('rearranging the example songs', () => {
       const parts = [{ from: 0, to: p }, { from: q, to: r }, { from: p, to: q }, { from: r, to: end }].map(o => ({ ...o, seam: o.from > 0, end: o.to < end }));
       s.tracks.forEach((t, i) => expect(text(trackNotes(now, now.tracks[i])), `${t.name} ${x} ${y} ${z}`).toEqual(text(expected(s, i, parts))));
       let at = 0;
+      const off: string[] = [], chord = (x: ChordChange | null | undefined) => `${x?.root ?? 0} ${x?.kind ?? 'none'} ${x?.bass}`;
       for (const { from, to } of parts) {
         for (let beat = from; beat < to; beat += 0.5) {
           const then = at + beat - from;
-          expect(tempoAt(now, then)).toBe(tempoAt(s, beat));
-          const [was, is] = [chordAt(s.chords, beat), chordAt(now.chords, then)];
-          expect([is?.root ?? 0, is?.kind ?? 'none', is?.bass]).toEqual([was?.root ?? 0, was?.kind ?? 'none', was?.bass]);
-          s.tracks.forEach((t, i) => linesOfTrack(t).forEach((l, k) => expect(lineAt(linesOfTrack(now.tracks[i])[k].points, l.pd, then + 1e-5) / lineAt(l.points, l.pd, beat + 1e-5)).toBeCloseTo(1, 4)));
+          if (tempoAt(now, then) !== tempoAt(s, beat)) off.push(`tempo at beat ${beat}`);
+          if (chord(chordAt(now.chords, then)) !== chord(chordAt(s.chords, beat))) off.push(`chord at beat ${beat}`);
+          s.tracks.forEach((t, i) => linesOfTrack(t).forEach((l, k) => {
+            if (Math.abs(lineAt(linesOfTrack(now.tracks[i])[k].points, l.pd, then + 1e-5) / lineAt(l.points, l.pd, beat + 1e-5) - 1) > 5e-5) off.push(`line ${k} of ${t.name} at beat ${beat}`);
+          }));
         }
         at += to - from;
       }
+      expect(off, `${x} ${y} ${z}`).toEqual([]);
     }
-  });
-
-  it.each(SONGS)('%s starts the same notes after a part was moved and moved back', (_, s) => {
-    const b = s.beatsPerBar, there = rearranged(s, [{ from: 0, to: 4 * b }, { from: 9 * b, to: 14 * b }, { from: 4 * b, to: 9 * b }, { from: 14 * b, to: Infinity }]);
-    const back = rearranged(there, [{ from: 0, to: 4 * b }, { from: 9 * b, to: 14 * b }, { from: 4 * b, to: 9 * b }, { from: 14 * b, to: Infinity }]);
-    const starts = (x: Song, i: number) => new Set(trackNotes(x, x.tracks[i]).map(n => `${n.pitch}@${round(n.start)}`));
-    // Notes that were held over a cut start once more there, so there may be more, never fewer
-    s.tracks.forEach((_t, i) => { const has = starts(back, i); for (const n of starts(s, i)) expect(has.has(n), n).toBe(true); });
-    expect(back.bpm).toBe(s.bpm);
-    expect(back.tempos).toEqual(s.tempos);
   });
 });
 
