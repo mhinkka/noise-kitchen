@@ -8,6 +8,8 @@ import { colorTrack, followsSong, followTrack, moveTrack, renameTrack, trackName
 import { isEffectTrack } from '../../core/sends';
 import { noteRoute } from '../../core/songPlayback';
 import { tipAttrs } from '../menuLists';
+import { FrozenChip } from '../frozen';
+import type { FrozenView } from '../useFrozenTracks';
 import { LevelMeter } from '../levelMeter';
 import { loadLevel } from '../loadMeter';
 import { ModuleMenu } from '../moduleMenu';
@@ -55,6 +57,8 @@ export interface TrackActions {
   onTrackIn(id: string): void;
   /** Arms a track for playing and recording, or disarms it. */
   onArm(id: string): void;
+  /** Freezes a track, or lets it thaw (core/freeze.ts). */
+  onFreeze(id: string, on: boolean): void;
   /** Opens the Analyse window for a track, or with null for the whole song. */
   onAnalyse(id: string | null): void;
 }
@@ -64,8 +68,8 @@ export const EffectChip = () =>
   <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>;
 
 /** The head of a track's row. armed: whether it is the one recorded; place: where it is in the list, of `count`; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
-export function TrackHeader({ track: t, engine, lineActions, effects, shown, armed, place, count, load, loudness, lines, edits, actions, onGrip }: {
-  track: Track; engine: Engine; lineActions: MixLineActions;
+export function TrackHeader({ track: t, engine, lineActions, effects, shown, armed, place, count, load, loudness, lines, frozen, edits, actions, onGrip }: {
+  track: Track; engine: Engine; frozen: FrozenView; lineActions: MixLineActions;
   /** The song's effect tracks, which this one can send to, with their names. */
   effects: readonly { id: string; name: string }[];
   shown: boolean; armed: boolean; place: number; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
@@ -88,6 +92,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
     else if (act === 'cut') actions.onCut(t.id);
     else if (act === 'paste') actions.onPaste(t.id);
     else if (act === 'analyse') actions.onAnalyse(t.id);
+    else if (act === 'freeze') actions.onFreeze(t.id, !t.frozen);
     else if (act === 'up') move(-1);
     else if (act === 'down') move(1);
     else if (act === 'remove') actions.onRemove(t.id);
@@ -108,9 +113,10 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
           : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>
             {name === played ? <>{bar}{name}</> : <>{name}<small>{bar}{played}</small></>}</button>}
         {!effect && <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />}
-        {load !== undefined && <span className={'trk-load ' + loadLevel(load)} title="How much of the computer this track’s sound takes while all its voices sound, roughly">{Math.round(load * 100)}%</span>}
+        {t.frozen && <FrozenChip id={t.id} name={name} frozen={frozen} onThaw={() => actions.onFreeze(t.id, false)} />}
+        {load !== undefined && !frozen.playing.has(t.id) && <span className={'trk-load ' + loadLevel(load)} title="How much of the computer this track’s sound takes while all its voices sound, roughly. Freeze the track in its ⋯ menu to spare that.">{Math.round(load * 100)}%</span>}
         <button className="trk-del" aria-label={`Delete ${name}`} title="Delete this track. Undo brings it back." onClick={() => actions.onRemove(t.id)}><BinIcon /></button>
-        <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title="Rename, colour, copy, move or delete this track"
+        <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title="Rename, colour, copy, move, freeze or delete this track"
           onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2 }); }}>⋯</button>
       </div>
       <div className="trk-line">
@@ -141,7 +147,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
             { act: 'dup', label: 'Duplicate track', keys: 'Ctrl+D' },
             { act: 'up', label: 'Move up', disabled: place === 0, sep: true },
             { act: 'down', label: 'Move down', disabled: place === count - 1 },
-            ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…', sep: true }]),
+            ...(effect ? [] : [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true }, { act: 'analyse', label: 'Analyse the sound…' }]),
             { act: 'remove', label: 'Delete track', keys: 'Del', sep: true },
           ]}>
           <Swatches label="Track colour" palette={palette} current={t.color}

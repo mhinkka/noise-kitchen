@@ -8,7 +8,7 @@ import type { Song } from '../core/song';
 import type { Patch } from '../core/types';
 import { defOf } from '../core/subpatch';
 import { RACK, uiLoad, uiLoadByOwner, useLatest } from './hooks';
-import { useSoundLoad } from './useSoundLoad';
+import { useSoundLoad, type Resting } from './useSoundLoad';
 
 /** Loads from these shares up are shown as getting high, and as too high. */
 const WARN = 0.5, HIGH = 0.8;
@@ -21,17 +21,17 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** How a load is coloured: 'ok', 'warn' when it is getting high, or 'high' when it is too high. */
 export const loadLevel = (x: number) => (x >= HIGH ? 'high' : x >= WARN ? 'warn' : 'ok');
 
-/** The same for every track that is switched on. */
-const songShape = (s: Song) => s.tracks.filter(t => !t.off).map(t => `${t.id}=${patchShape(t.instrument)}`).join(';');
+/** The same for every track that is switched on and does not rest. */
+const songShape = (s: Song, resting: Resting) => s.tracks.filter(t => !t.off && !resting.has(t.id)).map(t => `${t.id}=${patchShape(t.instrument)}`).join(';');
 
 /**
  * The load meter for a whole song. What the sound takes is timed offline whenever modules or cables change,
  * and then follows the voices that sound (useSoundLoad.ts). Its list of modules by load is for
- * `patch`, the instrument on show; onReveal scrolls one of them into view.
+ * `patch`, the instrument on show; onReveal scrolls one of them into view. resting: the frozen tracks that play as recordings.
  */
-export function LoadMeter({ engine, song, patch, onReveal }: { engine: Engine; song: Song; patch: Patch; onReveal(id: string): void }) {
+export function LoadMeter({ engine, song, resting, patch, onReveal }: { engine: Engine; song: Song; resting: Resting; patch: Patch; onReveal(id: string): void }) {
   const { sampleRate } = engine.ctx;
-  const sound = useSoundLoad(engine, song, songShape(song)), load = sound && sound.now;
+  const sound = useSoundLoad(engine, song, resting, songShape(song, resting)), load = sound && sound.now;
   const [open, setOpen] = useState(false);
   /** Share of the page's time spent redrawing live displays, read once a second (see uiLoad). */
   const [ui, setUi] = useState(0);

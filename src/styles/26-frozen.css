@@ -1,0 +1,7 @@
+/* Frozen tracks: the chip at a track's name, and the line over its rack (ui/frozen.tsx). */
+.frz-chip{flex:none;padding:1px 6px;font-size:12px;font-variant-numeric:tabular-nums;color:#9fdcff;background:#16303f;border:1px solid #2f6580;border-radius:9px}
+.frz-chip.awake{color:var(--mute);background:none}
+.frz-note{position:sticky;left:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-sizing:border-box;margin-bottom:8px;padding:6px 10px;color:#cfeeff;background:#16303f;border:1px solid #2f6580;border-radius:6px;font-size:13px}
+.frz-note span{flex:0 1 auto}
+.frz-note button{padding:3px 10px;color:#cfeeff;background:#23485c;border:1px solid #3b7b99;border-radius:5px;cursor:pointer}
+.frz-note button:hover,.frz-chip:hover{border-color:#9fdcff}

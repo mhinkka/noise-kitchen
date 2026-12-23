@@ -1,6 +1,7 @@
 // Offline rendering: plays a patch into an OfflineAudioContext, which computes audio as fast as the
 // computer can instead of in real time. Used to export audio files and to measure how heavy a patch is.
 import { enginePatch } from '../core/bypass';
+import { FROZEN_TAIL, type FrozenPart } from '../core/freeze';
 import type { Song } from '../core/song';
 import { cutSong } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
@@ -82,6 +83,17 @@ export async function renderSong(song: Song, { from, to, tail }: { from: number;
   const skip = Math.round(((engine.transport.startsAt ?? 0) + LIMITER_DELAY) * o.sampleRate), length = Math.max(1, Math.round(seconds * o.sampleRate));
   return limited(buf, skip, length);
 }
+
+/**
+ * Records a track's instrument for playing it frozen (core/freeze.ts): from the first beat, with what rings on, and without the limiter, which
+ * the whole song goes through anyway. In turn with measurements, which would otherwise count its work as the song's.
+ */
+export const renderFrozen = ({ song, to }: FrozenPart, o: RenderOptions) => inTurn(async () => {
+  const seconds = secondsBetween(song, 0, to) + FROZEN_TAIL;
+  const { buf, engine } = await render(e => { e.syncSong(song); e.transport.play(0, to); }, seconds + START, o);
+  const skip = Math.round((engine.transport.startsAt ?? 0) * o.sampleRate), length = Math.round(seconds * o.sampleRate);
+  return { rate: o.sampleRate, channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c).subarray(skip, skip + length)) };
+});
 
 /** The end of the measurement under way, if any. */
 let measuring: Promise<unknown> = Promise.resolve();

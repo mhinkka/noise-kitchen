@@ -24,6 +24,7 @@ import { MidiClock } from './midiClock';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
 import { ClipPlayer } from './clipPlayer';
+import { FrozenPlayer, type FrozenSound } from './frozenPlayer';
 import { TakeRecorder } from './takeRecorder';
 import { songFitted, songTakes } from '../core/audioClips';
 import { VoiceRest } from './voiceRest';
@@ -32,6 +33,8 @@ import { VoiceRest } from './voiceRest';
 const RENEW_PAUSE_MS = 300;
 /** How often modules get a tick() for scheduling ahead, in milliseconds. */
 const TICK_MS = 25;
+/** No frozen tracks. */
+const NONE: ReadonlyMap<string, FrozenSound> = new Map();
 /** Samples per signal-level reading (about 5 ms). */
 const METER_SIZE = 256;
 /** The voltage shown as full signal strength: a full-scale audio signal. */
@@ -95,9 +98,11 @@ export class Engine implements AudioHost {
   /** Plays the song last synced. It keeps its place when the audio restarts. */
   /** Plays the recordings of audio clips into their tracks' strips. */
   private readonly clips = new ClipPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers, track: work => this.track(work), fittedReady: () => this.transport.recordingsChanged() });
+  /** Plays the recordings of frozen tracks into their strips. */
+  private readonly frozen = new FrozenPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers });
   readonly transport: Transport = new Transport({
     now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording,
-    strip: id => this.buses.get(id), audio: this.clips,
+    strip: id => this.buses.get(id), audio: this.clips, frozen: this.frozen,
   });
   get song() { return this.transport; }
   /** Records what is played live into the armed track. */
@@ -184,6 +189,7 @@ export class Engine implements AudioHost {
     this.knobs.contextLost();
     this.transport.contextLost();
     this.clips.reset();
+    this.frozen.reset();
     this.automation.contextLost();
     this.recorder.contextLost();
     this.held.contextLost();
@@ -310,15 +316,19 @@ export class Engine implements AudioHost {
     return this.buses.get(trackId)?.levels() ?? [0, 0];
   }
 
-  /** Makes the running audio match a song: every track's instrument, each through its own channel strip, and the master volume. */
-  syncSong(s: Song) {
+  /**
+   * Makes the running audio match a song: every track's instrument, each through its own channel strip, and the master volume.
+   * frozen: the recordings that play in place of their tracks' instruments, by track.
+   */
+  syncSong(s: Song, frozen: ReadonlyMap<string, FrozenSound> = NONE) {
     this.setMaster(masterVol(s));
-    const p = songEnginePatch(s);
+    const p = songEnginePatch(s, frozen);
     this.playing = s;
     this.sync(p, trackLevels(s, this.alone));
     this.clips.load(songTakes(s));
     this.clips.fit(songFitted(s));
-    this.transport.setSong(s, p);
+    this.frozen.set(frozen);
+    this.transport.setSong(s, p, frozen);
     this.automation.setLines([...linesOf(p), ...playedMixLines(s)], playedScenes(s), this.ctx.currentTime);
   }
 

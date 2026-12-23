@@ -207,6 +207,10 @@ decision 16.
 it moves. `audio/midiClock.ts` sends the tempo. What a panel tells the user about a device's controls is in its class too (`MidiDevice.parts`), and the quick start is
 `ui/controller/quickStart.ts` with `midiStart.tsx` (Welcome) and `deviceOffer.tsx`. See decisions 29 and 30, and [docs/midi-controller-plan.md](docs/midi-controller-plan.md) for the phases to come.
 
+**Frozen tracks:** a track with `frozen` plays as a recording of its instrument while one is ready that matches it. `core/freeze.ts` says which tracks can be frozen, what is recorded and the key of what it depends on: whatever
+new changes what an instrument plays must be in `frozenPart`. `audio/frozenTracks.ts` makes them, `frozenStore.ts` keeps them, `frozenPlayer.ts` plays them, and `ui/useFrozenTracks.ts` joins them to the app, which gives those
+that play to `engine.syncSong`. Ask `isFrozen`, not `t.frozen`, except to show or switch it. See decision 100.
+
 **Resting voices:** voices of polyphonic modules that nobody can hear are not computed (`core/voiceRest.ts`,
 `audio/voiceRest.ts`). See decision 22 before marking a module `rests`.
 

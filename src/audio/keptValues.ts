@@ -23,6 +23,12 @@ export class KeptValues {
     return out;
   }
 
+  /** One value by its name, or undefined. */
+  get(name: string): Promise<unknown> { return this.#read(s => s.get(name)); }
+
+  /** The names of everything kept, without reading it. */
+  async names(): Promise<string[]> { return (await this.#read(s => s.getAllKeys())).map(String); }
+
   /** Keeps a value under a name, in place of any there. */
   put(name: string, value: unknown) { return this.#write(s => s.put(value, name)); }
 
@@ -39,6 +45,17 @@ export class KeptValues {
 
   /** Forgets everything. */
   clear() { return this.#write(s => s.clear()); }
+
+  async #read<T>(ask: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const db = await this.#open();
+    try {
+      return await new Promise<T>((res, rej) => {
+        const r = ask(db.transaction(this.store, 'readonly').objectStore(this.store));
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    } finally { db.close(); }
+  }
 
   async #write(fn: (s: IDBObjectStore) => void) {
     const db = await this.#open();

@@ -1557,3 +1557,26 @@ writes them with `addMelody`; the menu of a recording does the same without the 
 - **The menu writes notes where they are heard, on no grid**, so that they can be checked against the recording. Quantizing would go by the song's beats, which are
   not the singer's.
 - **Notes that are not sure are marked**, and the assistant is told to pass that on, and never to make up a melody as the user's.
+
+## 100. A frozen track is a recording kept true to its instrument
+
+**Decision.** `Track.frozen` is only a wish. Whatever the instrument would play is recorded in the background (`audio/frozenTracks.ts`), and plays in place of it
+(`audio/frozenPlayer.ts`) for as long as nothing it depends on has changed. When something has, the instrument plays until the new recording is ready.
+
+**Why.** Heavy songs crackle, and what a track plays along the song rarely changes while others are worked on.
+
+- **Nothing is locked.** Other programs refuse changes to a frozen track. Here changes come from many places (the hand, Undo, the assistant, the tempo, the
+  chords, moved sections), and each would have to know. Instead a key made of everything heard (`frozenNeed`) names the recording, so a wrong one is never found.
+- **Recorded before the channel strip and without the limiter.** Volume, pan, sends, mute, solo and their lines work on, and changing them records nothing. So do
+  recordings on the track, which cost next to nothing as they are. In three example songs the frozen sound differs from the live one by about −110 dB of its level.
+- **From the first beat to the end of the whole song, and 10 seconds on**, since sequencers and drones play where the track has no clips. Making the song longer
+  therefore records its frozen tracks again.
+- **The transport says where the song is at every stretch**, and the player starts anew only where it is elsewhere. Loops, jumps, hold-ups and a recording that
+  becomes ready in the middle are then all the same case. What rings when a loop goes round is cut short, which it is not live.
+- **Played by hand, the instrument is needed.** So a frozen track plays live while it is armed or its notes are open. Otherwise its panels are still, and a line over
+  the rack says so.
+- **What cannot be recorded ahead is refused**: effect tracks, tracks at their own tempo, INPUT and LOOPER.
+- **Chance is settled.** An instrument with random parts plays the same every time while it is frozen.
+- **Exports, measurements and stems use the instruments**, never the recordings.
+- **Rests are left out, and one side is kept of two that are the same**, as three minutes of stereo take 69 MB. At most 900 MB are held in memory and 1 GB in IndexedDB,
+  where a reload finds them again. A new version of the app records them anew, and backups leave them out.

@@ -161,7 +161,7 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
     clips: shown.map(c => describeClip(c, s)),
   };
   if (clips.length > shown.length) out.clipsLeftOut = clips.length - shown.length;
-  for (const k of ['mute', 'solo', 'off', 'follow'] as const) if (t[k]) out[k] = true;
+  for (const k of ['mute', 'solo', 'off', 'frozen', 'follow'] as const) if (t[k]) out[k] = true;
   if (t.sends && Object.keys(t.sends).length) {
     out.sends = Object.fromEntries(Object.entries(t.sends).map(([id, v]) => [s.tracks.find(x => x.id === id) ? trackName(s.tracks.find(x => x.id === id)!) : id, pct(v)]));
   }

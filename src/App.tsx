@@ -70,6 +70,9 @@ import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
 import { keptText, useKeptScroll, useLeft } from './ui/viewMemory';
 import { getSettings, setSettings, useSettings } from './ui/settings';
+import { FrozenNote } from './ui/frozen';
+import { useFrozenTracks } from './ui/useFrozenTracks';
+import { freezeTrack, whyNotFreeze } from './core/freeze';
 import { LoadMeter } from './ui/loadMeter';
 import { ExportDialog } from './ui/exportAudio';
 import { InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
@@ -234,8 +237,6 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** The last touch on a jack or cable, to spot a double tap: what was touched, when and where. */
   const lastTap = useRef({ key: '', t: 0, x: 0, y: 0 });
 
-  // The engine plays every track, with bypassed modules taken out (see songEnginePatch)
-  useEffect(() => { engine.syncSong(song); onChange(song); }, [engine, song, onChange]);
   const playWhenReady = usePlayWhenReady(engine, song);
 
   // When another track comes on show, however that happens, leave behind what belonged to the last one's rack
@@ -362,6 +363,19 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   useLeft('notes', openClip);
   const roll = openClip && settings.view !== 'instrument' && placedClips(song, [openClip]).length ? openClip : null;
   const closeRoll = useCallback(() => setOpenClip(null), []);
+
+  // The engine plays every track, with bypassed modules taken out (see songEnginePatch), and frozen ones as recordings. One that is armed or has
+  // its notes open is played by hand, for which its instrument is needed
+  const frozen = useFrozenTracks(engine, song, [recording.armed, roll ? track.id : null]);
+  useEffect(() => { engine.syncSong(song, frozen.playing); }, [engine, song, frozen.playing]);
+  useEffect(() => { onChange(song); }, [song, onChange]);
+  /** Freezes a track, so that it plays as a recording of itself, or lets it thaw. */
+  const freeze = (id: string, on: boolean) => {
+    const t = song.tracks.find(x => x.id === id)!, why = on ? whyNotFreeze(t) : null;
+    if (why) { flash(why); return; }
+    changeSong(s => freezeTrack(s, id, on), `${on ? 'Froze' : 'Unfroze'} “${trackName(t)}”`);
+    flash(on ? `Froze “${trackName(t)}”. Once recorded, it plays as a recording of itself, and its instrument rests.` : `Unfroze “${trackName(t)}”: its instrument plays again.`);
+  };
   /** Shows a clip's notes, under the tracks. */
   const editNotes = (id: string) => {
     const placed = placedClips(song, [id])[0];
@@ -443,7 +457,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
     onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter,
     onCopy: id => { trackToClipboard(id); flash('Copied the track, with its instrument and clips. Paste adds it below the track shown.'); },
-    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); }, onAnalyse: id => analyse({ track: id }) };
+    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); }, onAnalyse: id => analyse({ track: id }), onFreeze: freeze };
 
   /**
    * Replaces the whole rack, with its name and other details, in one undoable step. info: for
@@ -1219,12 +1233,12 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           tempo: <SongTempo engine={engine} song={song} edits={history} />,
           mixer: <MixerButton engine={engine} />,
           line: <BackToLine engine={engine} />,
-          cpu: settings.showCpu && <LoadMeter engine={engine} song={song} patch={root} onReveal={revealOne} />,
+          cpu: settings.showCpu && <LoadMeter engine={engine} song={song} resting={frozen.playing} patch={root} onReveal={revealOne} />,
         }} last={<SettingsButton onOpen={openSettings} />} />
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
+          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
@@ -1234,6 +1248,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
+            {frozen.playing.has(track.id) && <FrozenNote onThaw={() => freeze(track.id, false)} />}
             {!here.isRoot && <SubNav names={here.names(root)} onGo={leaveTo}
               onEdit={() => setSubEdit({ id: here.last!, isNew: false, at: here.parent() })} />}
             <div className={'zoombox' + (zoom !== 1 ? ' zoomed' : '')} ref={box}>

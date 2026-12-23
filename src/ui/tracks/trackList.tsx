@@ -57,6 +57,7 @@ import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { useTellWindow } from './timelineWindow';
 import { useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
+import type { FrozenView } from '../useFrozenTracks';
 import { TrackHeader, type TrackActions } from './trackHeader';
 import { trackClipboard } from './trackClipboard';
 import { trackKey } from './trackKeys';
@@ -81,7 +82,7 @@ const MASTER_COLOR = '#d8d2c0';
 const noTrack = () => {};
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
+export function TrackList({ engine, frozen, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   onAdd: LoadInstrument;
@@ -90,6 +91,8 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   onSampleInfo(id: string): void;
   /** Opens the Analyse window, for a recording, a track or the whole song. */
   onAnalyse(s: AnalyseSubject): void;
+  /** The frozen tracks, and which play as recordings now. */
+  frozen: FrozenView;
   /** Which tracks show the lines of their knobs. */
   lines: OpenLines;
   /** Says something for a moment. */
@@ -356,7 +359,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} engine={engine} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <TrackHeader track={t} engine={engine} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} place={i} count={song.tracks.length} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 <Lane track={t} chords={song.chords} songKey={song.key} name={trackName(t)} zoom={zoom} beatsPerBar={song.beatsPerBar} tempo={speed} selected={clips.selected} open={open} on={lane}
                   hint={isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined} />
               </TrackRow>

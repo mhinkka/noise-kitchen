@@ -58,6 +58,8 @@ export interface Track {
   solo?: boolean;
   /** Switched off: its instrument is not computed at all, which spares the processor. */
   off?: boolean;
+  /** Plays as a recording of itself, made anew whenever it changes, which spares the processor (see core/freeze.ts). */
+  frozen?: boolean;
   /** Whether the instrument's sequencers keep to the song's tempo; missing means they do (see followsSong). */
   follow?: boolean;
   /** Lines that the volume and the pan follow while the song plays (see core/mixLines.ts); their own values stay above. */
@@ -406,14 +408,14 @@ export function trackLevels(s: Song, only?: string): TrackLevel[] {
 }
 
 /**
- * Every track's instrument in one patch, as the audio engine plays it, leaving out tracks switched off. Modules and cables are named by
+ * Every track's instrument in one patch, as the audio engine plays it, leaving out tracks switched off, and those that rest as their recording plays (`resting`). Modules and cables are named by
  * their track too, so two tracks holding the same instrument do not clash, and a module keeps its id,
  * and with it its sound, when tracks are added, removed or reordered.
  */
-export function songEnginePatch(s: Song): Patch {
+export function songEnginePatch(s: Song, resting?: { has(trackId: string): boolean }): Patch {
   const out: Patch = { modules: [], cables: [] };
   for (const t of s.tracks) {
-    if (t.off) continue;
+    if (t.off || resting?.has(t.id)) continue;
     const p = enginePatch(t.instrument), id = (x: string) => engineId(t.id, x);
     for (const m of p.modules) out.modules.push({ ...m, id: id(m.id) });
     for (const c of p.cables) out.cables.push({ ...c, id: id(c.id), from: { ...c.from, m: id(c.from.m) }, to: { ...c.to, m: id(c.to.m) } });
@@ -514,6 +516,7 @@ export function sanitizeSong(x: unknown): Song | null {
       ...(t.mute === true ? { mute: true } : {}),
       ...(t.solo === true ? { solo: true } : {}),
       ...(t.off === true ? { off: true } : {}),
+      ...(t.frozen === true ? { frozen: true } : {}),
       ...(t.follow === false ? { follow: false } : {}),
       ...(t.mic === true ? { mic: true } : {}),
       ...withAuto(sanitizeLines(t.auto, [MIX_PARAMS.vol, MIX_PARAMS.pan])),

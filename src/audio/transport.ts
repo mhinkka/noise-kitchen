@@ -46,6 +46,12 @@ export interface TransportHost {
     /** Stops every recording at audio time t. */
     stopAll(t: number): void;
   };
+  /** Plays the recordings of frozen tracks. */
+  frozen?: {
+    /** The song is `offset` seconds from its first beat at audio time `when`: a track's recording plays there. */
+    follow(trackId: string, offset: number, when: number): void;
+    stopAll(t: number): void;
+  };
 }
 
 /** How long stretches already played are remembered, in seconds, for telling where a note heard a moment ago was. */
@@ -59,6 +65,8 @@ interface Part {
   id: string; clips: readonly Clip[]; targets: readonly string[]; controls: readonly string[]; lanes: readonly LaneKind[];
   /** Whether it has audio clips to play: only a track that is on. */
   audio: boolean;
+  /** Whether it plays as a recording of itself, in place of its instrument. */
+  frozen: boolean;
   /** What its clips that follow the chords follow, if any do. */
   harmony?: Harmony;
 }
@@ -136,18 +144,19 @@ export class Transport implements SongClock {
   };
   private tell() { this.told = this.bpm; this.listeners.forEach(cb => cb()); }
 
-  /** Takes over a changed song, while playing too. patch: the song as the engine plays it (see songEnginePatch). */
-  setSong(s: Song, patch: Patch) {
+  /** Takes over a changed song, while playing too. patch: the song as the engine plays it (see songEnginePatch); frozen: the tracks that play as recordings of themselves. */
+  setSong(s: Song, patch: Patch, frozen?: { has(trackId: string): boolean }) {
     const targets = songNoteTargets(patch);
     this.parts = s.tracks.map(t => ({
       id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [],
-      lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])), audio: !t.off && hasAudio(t.clips),
+      lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])), audio: !t.off && hasAudio(t.clips), frozen: !!frozen?.has(t.id),
     }));
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);
     this.range = activeLoop(s);
     this.end = lastBarEnd(s);
     this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
+    this.reached = { beat: 0, secs: 0 };
     this.bar = s.beatsPerBar;
     this.tones = { chords: s.chords, key: s.key };
     const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
@@ -155,7 +164,7 @@ export class Transport implements SongClock {
     const takes = JSON.stringify([audio, ...(audio.some(x => x.some(c => c.audio?.bpm)) ? [s.bpm, s.tempos] : [])]);
     const moved = takes !== this.takes;
     this.takes = takes;
-    if (this.on && this.cursor.time >= 0) { this.refreshLanes(); if (moved) this.restartAudio(); }
+    if (this.on && this.cursor.time >= 0) { this.refreshLanes(); if (moved) this.restartAudio(); this.catchUpFrozen(); }
     this.tell();
   }
 
@@ -204,13 +213,13 @@ export class Transport implements SongClock {
     this.tell();
   }
 
-  /** Stops, leaving the playhead where it is, and releases every note. Sequencers that follow the song stop too. */
-  stop() {
+  /** Stops, leaving the playhead where it is, and releases every note. Sequencers that follow the song stop too. ended: the song came to its end, so what frozen tracks have recorded of it rings on. */
+  stop(ended = false) {
     if (!this.on) return;
     const beat = this.part ? this.home : this.position();
     if (this.part) this.part = this.until = undefined;
     this.on = false;
-    this.releaseAll();
+    this.releaseAll(ended);
     this.restLanes();
     this.due = [];
     this.recent = [];
@@ -266,7 +275,7 @@ export class Transport implements SongClock {
       // Everything up to the end is scheduled: wait for it to have played
       this.due = [];
       this.count++;
-      if (now >= cursor.time) this.stop();
+      if (now >= cursor.time) this.stop(!this.part && ending === this.end);
       return;
     }
     if (cursor.time < 0) {
@@ -318,7 +327,7 @@ export class Transport implements SongClock {
       for (const e of events) this.move(p, kind, e.value, playTimeOf(s, e.beat), starts.has(e.beat) ? AT_ONCE : undefined);
     }
     for (const p of this.parts) {
-      if (!p.targets.length || !this.hears(p.id)) continue;
+      if (!(p.targets.length || p.frozen) || !this.hears(p.id)) continue;
       for (const n of notesStarting(p.clips, s.from, s.to, p.harmony)) {
         // Notes end before others start, also when the same pitch is played again before its end
         this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => playTimeOf(s, Math.min(x.end, n.start)));
@@ -329,6 +338,26 @@ export class Transport implements SongClock {
     }
     this.endNotes(x => x.end <= s.to, x => playTimeOf(s, Math.max(x.end, s.from)));
     this.playAudio(s);
+    this.playFrozen(s.from, s.time);
+  }
+
+  /** Has the recordings of frozen tracks play where the song is. They hold its swing already, so only the tempo counts. */
+  private playFrozen(beat: number, when: number) {
+    if (!this.parts.some(p => p.frozen)) return;
+    // Counted on from the last place, as a song may have thousands of tempo changes
+    const { reached: r } = this, secs = beat >= r.beat ? r.secs + secondsBetween(this.map, r.beat, beat) : secondsBetween(this.map, 0, beat);
+    this.reached = { beat, secs };
+    for (const p of this.parts) if (p.frozen) this.host.frozen?.follow(p.id, secs, when);
+  }
+  /** A beat, and how many seconds it is from the first. */
+  private reached = { beat: 0, secs: 0 };
+
+  /** Starts the recordings of tracks that were frozen, or whose recording became ready, while the song plays. */
+  private catchUpFrozen() {
+    const now = this.host.now(), s = this.recent[spanAt(this.recent, now)];
+    if (!s || s.to <= s.from) return;
+    const t = Math.max(now, s.time);
+    this.playFrozen(Math.min(s.to, s.from + (t - s.time) / s.spb), t);
   }
 
   /** Plays the recordings anew from where the song is, if it plays: those that were not ready before are now. */
@@ -393,8 +422,8 @@ export class Transport implements SongClock {
     }
   }
 
-  /** Releases every note, after the last one already scheduled to start. */
-  private releaseAll() {
+  /** Releases every note, after the last one already scheduled to start. ringing: leaves the recordings of frozen tracks to ring out. */
+  private releaseAll(ringing = false) {
     const t = this.quiet = Math.max(this.host.now(), this.cursor.time);
     for (const id of new Set([...this.sounding.flatMap(n => n.targets), ...this.parts.flatMap(p => p.targets)])) {
       this.host.receiver(id)?.allOff(t, 'track');
@@ -402,5 +431,6 @@ export class Transport implements SongClock {
     this.sounding = [];
     this.played.endAll(t);
     this.host.audio?.stopAll(t);
+    if (!ringing) this.host.frozen?.stopAll(t);
   }
 }
