@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeModule } from '../../src/core/patch';
 import { songFromPatch, type Song } from '../../src/core/song';
 import { keepOriginal, originalName } from '../../src/ui/midiImport/keepOriginal';
-import { MAX_SAVED_NAME, type SavedItem } from '../../src/ui/savedStore';
+import type { SavedItem } from '../../src/core/savings';
+import { MAX_SAVED_NAME } from '../../src/ui/savedStore';
 
 const song = (name: string): Song => ({ ...songFromPatch({ modules: [makeModule('keys', 'k')], cables: [] }), name });
 

@@ -1,16 +1,13 @@
 // A list of named things kept in this browser, such as the saved instruments and the saved songs.
 
-import type { PutBack, Removable } from './deletions';
+import type { PutBack, SavedItem, Shelf } from '../core/savings';
 import { savedChanged } from './savedChanges';
-
-/** One saved thing: its name, when it was saved (an ISO date), and the thing itself. */
-export interface SavedItem<T> { name: string; saved: string; value: T }
 
 /** The longest name of a saved thing. */
 export const MAX_SAVED_NAME = 60;
 
 /** Keeps named things of one kind in localStorage, newest first. Names differ by more than upper and lower case. */
-export class SavedStore<T> implements Removable {
+export class SavedStore<T> implements Shelf<T> {
   /**
    * key: the storage key. field: what each thing is called in the stored data. check: the thing read back,
    * repaired, or null if it is not usable.
@@ -37,7 +34,7 @@ export class SavedStore<T> implements Removable {
 
   /**
    * Saves as save does, and gives what takes the save back: the one it replaced returns to its place in the list, or the new one goes.
-   * Null if the browser would not store it. See ui/savings.ts.
+   * Null if the browser would not store it. See core/savings.ts.
    */
   saveUndoably(name: string, value: T): (() => boolean) | null {
     const before = this.read(), n = name.trim().slice(0, MAX_SAVED_NAME), i = before.findIndex(x => sameName(x.name, n));

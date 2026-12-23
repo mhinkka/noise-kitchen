@@ -1,5 +1,5 @@
 // The assistant's tool that measures the song, as it cannot hear it: how loud each track and the whole are over a few bars, and how heavy the
-// song is for this computer. Here are the tool, the bars chosen, and the words for what was measured; ui/ai/songMeasurer.ts does the
+// song is for this computer. Here are the tool, the bars chosen, and the words for what was measured; ai/songMeasurer.ts does the
 // measuring. See decision 71.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { dbText } from '../levels';

@@ -253,7 +253,7 @@ interface Stored { name: string; bytes: ArrayBuffer; category?: string; added?: 
 | `core/tracker/readMod.ts`, `readXm.ts` | Bytes to `TrackerModule`. Damaged files are reported, never thrown |
 | `core/tracker/play.ts` | Walks through it tick by tick (decision 5) |
 | `core/tracker/trackerSong.ts` | What was played to tracks, clips, lanes, tempo and sections |
-| `core/multi.ts`, `modules/multi.tsx` | MULTI: its rules, sound and panel |
+| `core/multi.ts`, `modules/multi.ts`, `ui/multi/` | MULTI: its rules, sound and panel |
 | `core/wavFile.ts` | Writes and reads plain WAV |
 | `ui/trackerImport/` | The dialog. What it shares with `ui/midiImport/` moves to where both can use it |
 

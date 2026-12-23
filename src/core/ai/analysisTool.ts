@@ -1,5 +1,5 @@
 // The assistant's tool that analyses sounds, as it cannot hear them: samples, or a few bars of a track against another or the rest of the mix. Here are
-// the tool, the check of its input, and the words for what was measured (core/analysis/soundFacts.ts); ui/ai/soundAnalyst.ts does the work.
+// the tool, the check of its input, and the words for what was measured (core/analysis/soundFacts.ts); ai/soundAnalyst.ts does the work.
 // Numbers and words rather than a picture: they are more exact and stay in the conversation. See decision 92.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { FLOOR_DB, hzText } from '../analysis/scale';

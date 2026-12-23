@@ -33,14 +33,17 @@ import { MEASURE_TOOL } from '../../core/ai/measureTool';
 import { suggestionsAfter, suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
-import { assistantPrompt, instrumentList, instrumentNamed, moduleTypeOf, readDocs, readSaved, sampleNamed } from './appReader';
+import { assistantPrompt, moduleTypeOf, readDocs } from '../../ai/guide';
 import { SongImprover, type Improvement } from './improver';
-import { libraryWork } from './libraryControl';
-import { SongEditor } from './songEditor';
-import { SongMeasurer, type MeasureParts } from './songMeasurer';
-import { SoundAnalyst } from './soundAnalyst';
+import { libraryWork } from '../../ai/libraryWork';
+import { SongEditor } from '../../ai/songEditor';
+import { SongMeasurer, type MeasureParts } from '../../ai/songMeasurer';
+import { SoundAnalyst } from '../../ai/soundAnalyst';
+import { deleteSaved } from '../deletions';
+import { browserKept, savedHere } from './browserKept';
 import { webSearchAccess } from './webSearchAccess';
-import { AssistantLoop, type Approve, type Streamer } from './assistantLoop';
+import type { Approve } from '../../core/ai/toolOutcome';
+import { AssistantLoop, type Streamer } from './assistantLoop';
 import { attachments } from './attachmentStore';
 import { conversation } from './conversationStore';
 import { draft } from './draft';
@@ -155,7 +158,7 @@ class AppBridge {
     rack: () => ({ patch: this.view.here.in(this.view.root) ?? this.view.root, selected: this.view.selected }),
     docs: readDocs,
     attached: attachments,
-    saved: readSaved,
+    saved: () => savedHere.all(),
     sampleName,
   };
 
@@ -171,7 +174,7 @@ class AppBridge {
   readonly editor = new SongEditor({
     song: () => this.view.song,
     shownTrack: () => this.view.trackId,
-    world: () => ({ instrument: instrumentNamed, moduleType: moduleTypeOf, sample: sampleNamed, trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
+    world: () => ({ instrument: name => savedHere.instrument(name), moduleType: moduleTypeOf, sample: key => savedHere.sample(key), trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
     setSong: (s, label) => this.actions.changeSong(() => s, label),
     openTransaction: () => this.actions.openTransaction(),
     commit: label => this.actions.commit(label),
@@ -216,7 +219,7 @@ class AppBridge {
       : AppControl.owns(name) ? this.control.run(name, input, approve)
       : isEditTool(name) ? this.editor.run(name, input)
         : name === LIBRARY_TOOL.name ? this.editor.apply(() => libraryWork(input, {
-          song: () => this.view.song, shownTrack: () => this.view.trackId,
+          song: () => this.view.song, shownTrack: () => this.view.trackId, kept: browserKept, remove: deleteSaved,
           record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),
         }))
           : name === MEASURE_TOOL.name ? this.measurer.run(this.view.song, input, signal)
@@ -274,7 +277,7 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
     },
   }));
   return useMemo(() => {
-    const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: instrumentList,
+    const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: () => savedHere.instrumentList(),
       samples: async song => (await bridge.analyst.facts([...new Set(song.tracks.flatMap(t => sampleIds(t.instrument)))].slice(0, MAX_SAMPLES_TOLD))).map(sampleLine) });
     return {
       loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()), suggestAfter: changed => suggestionsAfter(bridge.ui(), changed),

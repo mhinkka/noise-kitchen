@@ -6,7 +6,8 @@ import { harmonyOutline, songDigest, stretchesOf } from '../../../src/core/ai/so
 import { makeModule } from '../../../src/core/patch';
 import { makeClip, songFromPatch, type Song } from '../../../src/core/song';
 import { EXAMPLE_SONGS } from '../../../src/songs';
-import { assistantPrompt, instrumentList } from '../../../src/ui/ai/appReader';
+import { assistantPrompt } from '../../../src/ai/guide';
+import { savedHere } from '../../../src/ui/ai/browserKept';
 
 const example = (name: string) => EXAMPLE_SONGS.find(e => e.name === name)!.make();
 const passes = (level: ImproveLevel, wish = '', file: ImprovedFile = 'midi') => improvePasses({ file, level, wish, origins: new Map(), instruments: 'Bass: Fat bass' });
@@ -58,7 +59,7 @@ describe('the passes of an improvement', () => {
     for (const e of EXAMPLE_SONGS) {
       const s = e.make();
       expect(songDigest(s).length, e.name).toBeLessThan(16_000);
-      for (const p of improvePasses({ file: 'midi', level: 'free', wish: 'x'.repeat(MAX_WISH), origins: new Map(), instruments: instrumentList() })) {
+      for (const p of improvePasses({ file: 'midi', level: 'free', wish: 'x'.repeat(MAX_WISH), origins: new Map(), instruments: savedHere.instrumentList() })) {
         const turns = planTurns(planInstructions(assistantPrompt(), []), [{ role: 'user', parts: [{ kind: 'text', text: 'Before' }] }], p.sent(s), '');
         expect(turns, e.name).toHaveLength(3);
         expect(turns.reduce((n, t) => n + new TextEncoder().encode(t.content).length, 0)).toBeLessThan(MAX_SENT);

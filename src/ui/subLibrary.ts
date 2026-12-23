@@ -3,7 +3,7 @@ import { moduleWithoutLines } from '../core/automation';
 import { sanitize, uid } from '../core/patch';
 import { MAX_NAME } from '../core/subpatch';
 import type { ModuleState } from '../core/types';
-import type { Removable } from './deletions';
+import type { Removable } from '../core/savings';
 import { freeName } from './savedStore';
 import { savedChanged } from './savedChanges';
 

@@ -1,12 +1,7 @@
 // Deleting what is saved in this browser, so that Undo brings it back. Menus, palettes and dialogs delete through here,
 // and the app, which has the undo history, is told of each deletion and records it there.
+import type { PutBack, Removable } from '../core/savings';
 import type { Deed } from './useHistory';
-
-/** Puts back what was taken out. Gives the name it has now, or null when the browser has no room for it. */
-export type PutBack = () => string | null;
-
-/** A place that things can be deleted from by name, such as the saved songs. takeOut gives null when nothing could be deleted. */
-export interface Removable { takeOut(name: string): PutBack | null }
 
 /** One deletion, as a step that can be undone and done again (the Command pattern). */
 export class Deletion implements Deed {

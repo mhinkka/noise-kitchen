@@ -2,7 +2,7 @@
 import { freshIds } from '../../core/patch';
 import { addTrack, songFromPatch, type Song } from '../../core/song';
 import { PRESETS } from '../../presets';
-import { asChosen } from '../presetMenu';
+import { asChosen } from '../../core/instrumentInfo';
 import { getSettings } from '../settings';
 
 /** What the keys and the pads play: the keys chords that answer to touch, with something for every knob of a controller to move. */

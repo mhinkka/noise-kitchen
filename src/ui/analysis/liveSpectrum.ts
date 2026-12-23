@@ -1,10 +1,7 @@
 // Draws the spectrum of a sound as it is heard, for SPECTRUM: as a line, or as a spectrogram that runs from right to left. The scale and colours are
 // those of the Analyse window.
-import { heat, LOW_NOTE, noteOf, noteOfRow, Rows, ROWS, SEMITONES } from '../../core/analysis/scale';
+import { heat, type LiveLevels, LOW_NOTE, noteOf, noteOfRow, Rows, ROWS, SEMITONES } from '../../core/analysis/scale';
 import { clamp, noteName } from '../../core/params';
-
-/** The levels of the frequencies now, in dB, from an analysis of so many samples at a time. */
-export interface LiveLevels { size: number; db: Float32Array }
 
 /** Where the long look, which tells low notes apart, gives way to the short one, which is quicker: over an octave around this frequency, in Hz. */
 const JOIN = 500;

@@ -1,6 +1,5 @@
 // Shared data types for modules, patches and module documentation.
 // Voltages follow VCV Rack conventions: audio ±5 V, envelopes 0–10 V, gates 0/10 V, pitch 1 V/oct (0 V = C4).
-import type { ComponentType } from 'react';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
 import type { GmProgram } from './generalMidi';
 import type { LanePoint } from './lanes';
@@ -75,8 +74,6 @@ export interface ModuleSpec {
   doc: ModuleDoc;
   /** Audio implementation, created once for every instance in the rack. */
   audio: AudioModuleClass;
-  /** Panel contents below the module header. Reads its module through usePanel(). */
-  Panel: ComponentType;
 }
 
 /** One end of a cable: module id and port id. */

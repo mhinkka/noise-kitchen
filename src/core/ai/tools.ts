@@ -1,6 +1,6 @@
 // The assistant's tools that read the app (Command pattern: a name, a JSON schema, and what it does), and the check of each input
 // before it runs: with eager input streaming the API does not check inputs itself, and a cut-off input can still parse. The app is read
-// through AppReader (a Facade that ui/ai/appReader.ts gives), so the tools are tested without React. See "The tools" in docs/ai-plan.md.
+// through AppReader (a Facade that ui/ai/useAssistant.ts gives), so the tools are tested without React. See "The tools" in docs/ai-plan.md.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { readAttached, type Attached } from './attachments';
 import { describeInstrument, describePatch, moduleLabel, readSongPart, type NameOfSample } from './songReader';

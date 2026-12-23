@@ -5,10 +5,10 @@ first for the layout, the data model and the conventions. Finish every change wi
 
 ## Add a module
 
-Copy a small module that is close to what you need. `src/modules/switch.tsx` (gates, buttons, lights)
-and `src/modules/mult.tsx` (no knobs) are short and complete.
+Copy a small module that is close to what you need: SWITCH (gates, buttons, lights) and MULT (no knobs) are short and
+complete. A module is two files, `src/modules/<type>.ts` and its panel, `src/ui/panels/<type>.tsx`: see decision 96.
 
-1. **Write `src/modules/<type>.tsx`.** It contains:
+1. **Write `src/modules/<type>.ts`.** It may not import React or anything of `ui/`. It contains:
    - **A header comment** saying what the module is.
    - **The audio class**, extending `AudioModule` (`src/audio/AudioModule.ts`):
      - In the constructor, create the jacks: `this.input('id')` and `this.output('id', node)` for audio
@@ -21,11 +21,6 @@ and `src/modules/mult.tsx` (no knobs) are short and complete.
      For sound computed sample by sample, extend `DspModule` and write a self-contained `Dsp` class in
      `src/audio/<name>Dsp.ts`. Its source is also loaded alone into an AudioWorklet, so it must not
      import anything.
-   - **The panel**, a component made of the controls in `src/ui/controls.tsx`:
-     - `K` for a knob, `T` for a button, `J` for a jack.
-     - `Knobs`, `Ins`, `Outs` and `PortRow` lay them out; `Grow` pushes the jacks to the bottom.
-
-     Read the module's audio with `useAudio<MyAudio>()` and redraw lights in `useRaf`.
    - **The spec**, a `ModuleSpec` with:
      - **`def`**: type, short name, full name, width in `hp`, `color: moduleColor('<type>')`, `params`
        (made with `param()` and `toggle()` from `core/params.ts`), `inputs` and `outputs` (made with
@@ -34,21 +29,27 @@ and `src/modules/mult.tsx` (no knobs) are short and complete.
        output, `usage` and `tips`. The documentation is checked by a test: every parameter and port
        needs its line.
 
-     Export the spec as the file's default export.
-2. **Register the type in three places:**
+     Export the spec as the file's default export, and what the panel needs of the audio class by name.
+2. **Write the panel**, `src/ui/panels/<type>.tsx`, a component made of the controls in `src/ui/controls.tsx`, as the file's default export:
+   - `K` for a knob, `T` for a button, `J` for a jack.
+   - `Knobs`, `Ins`, `Outs` and `PortRow` lay them out; `Grow` pushes the jacks to the bottom.
+
+   Read the module's audio with `useAudio<MyAudio>()` and redraw lights in `useRaf`.
+3. **Register the type in four places:**
    - Add it to the `BuiltinType` union in `src/core/types.ts`.
    - Add it to a family's `types` in `MODULE_GROUPS` in `src/core/moduleGroups.ts`. This sets its colour
      and its place in the Add module panel.
    - Import it in `src/modules/index.ts` and add it to `BUILTIN`. The key must be the type, so a name
      that is a reserved word is written `switch: sw`.
+   - Import its panel in `src/ui/panels/index.ts` and add it to `PANELS`, in the same way.
 
-   `tests/core/moduleRegistry.test.ts` fails if a step is missing.
-3. **Style the panel** in the matching file in `src/styles/` (or a new file imported last in `index.css`), with a class prefix of the module's own: for example
+   The type check or `tests/core/moduleRegistry.test.ts` fails if a step is missing.
+4. **Style the panel** in the matching file in `src/styles/` (or a new file imported last in `index.css`), with a class prefix of the module's own: for example
    `.swleds` and `.swbtns` for SWITCH. Use a darker label colour such as `#3a3b40` on light panels.
-4. **Test** any logic that is not tied to Web Audio, in `tests/audio` or `tests/core`. Put that logic
+5. **Test** any logic that is not tied to Web Audio, in `tests/audio` or `tests/core`. Put that logic
    in a plain class, as `audio/switchRouting.ts` does.
-5. **Add at least one example instrument** that uses the module (see below).
-6. **Update the README:** the module list and the module count.
+6. **Add at least one example instrument** that uses the module (see below).
+7. **Update the README:** the module list and the module count.
 
 ## Add an example instrument (preset)
 

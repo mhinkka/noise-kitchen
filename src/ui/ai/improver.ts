@@ -6,7 +6,7 @@ import { KeepRule, type ImproveLevel } from '../../core/ai/keepRule';
 import type { TrackOrigin } from '../../core/ai/songDigest';
 import type { Song } from '../../core/song';
 import type { AssistantLoop } from './assistantLoop';
-import type { SongEditor } from './songEditor';
+import type { SongEditor } from '../../ai/songEditor';
 
 /** What the user asked for. file: what the song was opened from; tracks: what is known of each track of the song, in order; savedAs: the name its original was saved under, if it was. */
 export interface Improvement { file: ImprovedFile; level: ImproveLevel; wish: string; tracks: readonly TrackOrigin[]; savedAs?: string }

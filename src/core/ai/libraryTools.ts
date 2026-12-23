@@ -1,7 +1,7 @@
 // The assistant's library tool: saving the song or a track's instrument in this browser, opening a saved or example song, and deleting
 // saved songs and instruments. Each operation is checked and planned before anything is done, as the other tools are, against the names
 // saved as they will be after the operations before it. Everything it does is undoable: deleting is a Deed already (ui/deletions.ts), and
-// saving over something is made one (ui/savings.ts), so none of it waits for the user's yes (decision 4 of docs/ai-plan.md, decision 52).
+// saving over something is made one (core/savings.ts), so none of it waits for the user's yes (decision 4 of docs/ai-plan.md, decision 52).
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { MAX_INSTRUMENT_NAME } from '../instrumentInfo';
 import { trackName, type Song } from '../song';

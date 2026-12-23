@@ -1,5 +1,5 @@
 // Registry of every module type. Built-in modules: write a file exporting a ModuleSpec and list it in
-// BUILTIN below. Modules can also be added while the app runs (registerModule), from module libraries;
+// BUILTIN below, and its panel in ui/panels/index.ts. Modules can also be added while the app runs (registerModule), from module libraries;
 // a module of a type that is neither (a library not installed) loads as a MISSING placeholder.
 import { setCustomFamilies } from '../core/moduleGroups';
 import type { BuiltinType, CustomType, ModType, ModuleDef, ModuleSpec } from '../core/types';

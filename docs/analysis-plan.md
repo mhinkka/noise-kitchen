@@ -28,7 +28,7 @@ Checked in the code on 2026-12-23. Times were measured on the user's computer, i
 | Nothing finds the pitch of a sound | To be written, and useful by itself: MULTI's *Root* and *Fine* are set by ear today |
 | **The assistant knows nothing of samples**: no tool lists them, and `read_instrument` does not say which ones SAMPLER and MULTI play | Before it can analyse a sample it must be able to name one |
 | The result of a tool is text only (`ToolOutcome`) | A picture for Claude would be new plumbing: see decision 5 |
-| `measure_song` renders bars silently, by track, and stops when the user does (`ui/ai/songMeasurer.ts`) | Analysing a track of the song can use the same rendering |
+| `measure_song` renders bars silently, by track, and stops when the user does (`ai/songMeasurer.ts`) | Analysing a track of the song can use the same rendering |
 | Samples are decoded at the rate of the sound card (decision 83) | Harmless here. The file's own rate says how high its sound can reach, so the highs of an 8 kHz sample are told to be missing, not quiet |
 
 ## Decisions
@@ -129,7 +129,7 @@ Each can be used by itself.
 ### Phase 2: the assistant analyses samples
 
 1. The samples in `list_saved` and in `read_instrument`.
-2. `core/ai/analysisTool.ts` (the tool, the check of its input, the words) and `ui/ai/soundAnalyst.ts`, which runs it and watches the `signal`.
+2. `core/ai/analysisTool.ts` (the tool, the check of its input, the words) and `ai/soundAnalyst.ts`, which runs it and watches the `signal`.
 3. A line in the system prompt, and *What is this sample?* among the suggestions where a SAMPLER or MULTI is selected.
 4. New cases in [ai-eval.md](ai-eval.md): name the note of a sample, tell which of six is the kick, say that a sample is too quiet or cut off.
 5. For tracker files: the pass for the sounds (`core/ai/improve.ts`) gets the facts of the file's samples in its question. Today it judges them by where they play, as their names often say nothing (decision 88).

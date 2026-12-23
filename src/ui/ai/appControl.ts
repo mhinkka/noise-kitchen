@@ -15,7 +15,7 @@ import { CABLE_OPACITY, CABLE_SAGS, getSettings, setSettings, SPLIT, TIP_DELAYS,
 import { showView } from '../splitView';
 import type { Recording } from '../useRecording';
 import type { Deed } from '../useHistory';
-import type { Approve, ToolOutcome } from './assistantLoop';
+import type { Approve, ToolOutcome } from '../../core/ai/toolOutcome';
 
 /** What App gives the assistant to change the UI: its own setters, so that the assistant does what the user's clicks do. */
 export interface AppActions {

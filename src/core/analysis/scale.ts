@@ -1,6 +1,9 @@
 // The scales of a picture of sound: pitch upwards, an octave as high everywhere, and loudness as colour. Shared by the Analyse window and SPECTRUM.
 import { clamp, noteName } from '../params';
 
+/** The levels of the frequencies now, in dB, from an analysis of so many samples at a time. */
+export interface LiveLevels { size: number; db: Float32Array }
+
 /** The lowest pitch shown (E0, 20.6 Hz) and how many semitones there are above it, up to 21 kHz, as MIDI notes. */
 export const LOW_NOTE = 16, SEMITONES = 120;
 /** Rows of a picture: three to a semitone. */

@@ -1,0 +1,179 @@
+// QUANT: rounds a 1 V/oct pitch voltage to the nearest of the notes switched on, so any voltage plays in tune.
+import { type AudioHost, AudioModule } from '../audio/AudioModule';
+import { SongNotes, type NotePlan } from '../audio/songNotes';
+import { NOTE_NAMES, param, port, toggle } from '../core/params';
+import { quantizeCurve } from '../core/quantize';
+import type { NoteSource } from '../core/songNotes';
+import type { ModuleSpec } from '../core/types';
+import { moduleColor } from '../core/moduleGroups';
+
+/** The notes of an octave, from C. */
+export const NOTE_IDS = NOTE_NAMES.map((_, i) => i);
+/** Input and output range, in volts: the shaper works on ±RANGE. */
+const RANGE = 10;
+/** Points in the quantizing curve: about 3000 per volt, so a step is sharp to a third of a millivolt. */
+const CURVE_SIZE = 65537;
+
+/** Where the notes come from, by the value of the Song knob: the keys on the panel, the song's chords or its key. */
+const SOURCES: readonly (NoteSource | undefined)[] = [undefined, 'chords', 'key'];
+const SOURCE_NAMES = ['Off', 'Chords', 'Key'];
+
+/** A staircase and the gain that lets it through. */
+interface Stairs { shaper: WaveShaperNode; gate: GainNode }
+
+/**
+ * Quantizer audio: a WaveShaper whose curve is a staircase of the enabled notes, so each sample is
+ * quantized at audio rate. A curve cannot change at a set time, so for a chord to come a second staircase
+ * is made ready, and the two change places at the very moment. Public so the panel can light the notes.
+ */
+export class QuantAudio extends AudioModule {
+  private readonly pre: GainNode;
+  private readonly post: GainNode;
+  private readonly offset: ConstantSourceNode;
+  private readonly meter: AnalyserNode;
+  private readonly probe = new Float32Array(1);
+  private readonly song = new SongNotes(() => this.host.song);
+  /** The staircase heard, and the one for the next chord, made once it is needed. */
+  private live: Stairs;
+  private spare?: Stairs;
+  /** The notes of the staircase heard. */
+  private notes: readonly number[] = [];
+  /** The change that is scheduled, if any. */
+  private coming?: { t: number; notes: readonly number[] };
+
+  /** Builds input → (plus Offset) → staircase → output. */
+  constructor(host: AudioHost, id: string, params: Record<string, number>) {
+    super(host, id, params);
+    this.pre = this.gain(1 / RANGE);
+    this.offset = this.constant(this.params.offset);
+    this.input('in').connect(this.pre);
+    this.offset.connect(this.pre);
+    this.post = this.gain(RANGE);
+    this.live = this.stairs(1);
+    this.output('out', this.post);
+    this.meter = this.analyser(this.post, 32);
+    this.notes = this.ownNotes();
+    this.live.shaper.curve = staircase(this.notes);
+  }
+
+  /** The note now coming out (0 = C … 11 = B), or −1 while nothing is patched into In. */
+  note() {
+    if (!this.isPatched('in')) return -1;
+    this.meter.getFloatTimeDomainData(this.probe);
+    return ((Math.round(this.probe[0] * 12) % 12) + 12) % 12;
+  }
+
+  /** The notes let through now: those of the panel's keys, or of the song. */
+  allowed() { return this.notes; }
+
+  /** Whether the song chooses the notes now: Song is on, and the song has a chord or a key here. */
+  bySong() {
+    const from = SOURCES[Math.round(this.params.song)];
+    return !!from && this.song.offers(from);
+  }
+
+  tick(now: number) {
+    const from = SOURCES[Math.round(this.params.song)], own = this.ownNotes();
+    if (this.coming && this.coming.t <= now) this.swap();
+    const { notes, next }: NotePlan = from ? this.song.plan(now, from, own) : { notes: own };
+    if (notes.join() !== this.notes.join()) {
+      this.notes = notes;
+      this.live.shaper.curve = staircase(notes);
+    }
+    if (next?.t !== this.coming?.t || next?.notes.join() !== this.coming?.notes.join()) this.schedule(now, next);
+  }
+
+  protected onParam(k: string, v: number) {
+    if (k === 'offset') this.offset.offset.setTargetAtTime(v, this.ctx.currentTime, 0.002);
+    else this.tick(this.ctx.currentTime);
+  }
+
+  /** The notes switched on with the panel's keys. */
+  private ownNotes() { return NOTE_IDS.filter(n => this.params['n' + n] >= 0.5); }
+
+  /** A staircase between the input and the output, let through or not. */
+  private stairs(open: 0 | 1): Stairs {
+    const shaper = this.own(new WaveShaperNode(this.ctx, { oversample: 'none' })), gate = this.gain(open);
+    this.pre.connect(shaper).connect(gate).connect(this.post);
+    return { shaper, gate };
+  }
+
+  /** Makes a change of notes ready for its time, in place of the one scheduled before; undefined only calls that off. */
+  private schedule(now: number, next: NotePlan['next']) {
+    this.coming = next;
+    if (!next && !this.spare) return;
+    const spare = this.spare ??= this.stairs(0);
+    for (const { gate } of [this.live, spare]) gate.gain.cancelScheduledValues(now);
+    if (!next) return;
+    spare.shaper.curve = staircase(next.notes);
+    this.live.gate.gain.setValueAtTime(0, next.t);
+    spare.gate.gain.setValueAtTime(1, next.t);
+  }
+
+  /** The change scheduled has happened: the spare staircase is the one heard. */
+  private swap() {
+    if (!this.coming || !this.spare) return;
+    [this.live, this.spare] = [this.spare, this.live];
+    this.notes = this.coming.notes;
+    this.coming = undefined;
+  }
+}
+
+/** The staircases made lately, by their notes: a song goes round a few chords, and four voices need the same ones. */
+const made = new Map<string, Float32Array>();
+const KEPT = 24;
+
+/** The curve that takes every input voltage to the nearest of some notes; without any it passes through. */
+function staircase(on: readonly number[]): Float32Array {
+  const key = on.join(), curve = made.get(key) ?? quantizeCurve(on, RANGE, CURVE_SIZE);
+  made.delete(key);
+  made.set(key, curve); // the latest used is last
+  if (made.size > KEPT) made.delete(made.keys().next().value!);
+  return curve;
+}
+
+const quant: ModuleSpec = {
+  def: {
+    type: 'quant', name: 'QUANT', full: 'Quantizer', hp: 10, color: moduleColor('quant'), poly: true,
+    params: [
+      param('offset', 'Offset', -1, 1, 0, { fmt: v => (v > 0.0005 ? '+' : '') + (v * 12).toFixed(1) + ' st' }),
+      param('song', 'Song', 0, 2, 0, { step: 1, norand: true, fmt: v => SOURCE_NAMES[Math.round(v)] }),
+      ...NOTE_IDS.map(n => toggle('n' + n, NOTE_NAMES[n], 1)),
+    ],
+    inputs: [port('in', 'In', 'cv')],
+    outputs: [port('out', 'Out', 'cv')],
+  },
+  doc: {
+    purpose: 'Keeps a pitch voltage in tune by snapping it to the notes of a scale.',
+    about: 'A pitch quantizer: it rounds a 1 V/oct voltage to the nearest of the notes you switch on, so an LFO, a random voltage or a freely set sequencer row plays in tune and in key. The note now coming out lights up on the keyboard.',
+    params: {
+      offset: 'Shifts the input up or down by up to an octave (±1 V) before it is quantized. Turning it moves a melody through the scale rather than transposing it.',
+      song: 'Lets the song choose the notes. Chords: the notes of the chord there now, changing with it (the key’s where there is no chord). Key: the notes of the song’s key. Off, or where the song has neither: the keys switched on here.',
+      ...Object.fromEntries(NOTE_IDS.map(n => ['n' + n, `Click to let ${NOTE_NAMES[n]} through (lit) or skip it. With no notes on, the input passes unchanged.`])),
+    },
+    inputs: {
+      in: 'The pitch voltage to quantize, 1 V per octave, ±10 V.',
+    },
+    outputs: {
+      out: 'The quantized pitch: the nearest enabled note, 1 V per octave. Patch it into VCO or MACRO V/Oct.',
+    },
+    usage: [
+      'Patch a voltage, such as an LFO Tri or SEQ-3x8 CV 1, into In and Out into VCO V/Oct.',
+      'Click the keys to choose the notes, or pick a scale with the buttons, then gate the VCO’s envelope with a clock.',
+    ],
+    tips: [
+      'Turn Song to Chords and patch TURING’s CV into In: random melodies that fit every chord of the song. With Song on Key they are freer.',
+      'A slow LFO with a small Amount through QUANT gives a rising and falling arpeggio in key.',
+      'Mix two LFOs at different rates into In for melodies that take a long time to repeat.',
+    ],
+    extra: {
+      Chrom: { label: 'Chrom', text: 'Switches all twelve notes on: rounds to the nearest semitone.' },
+      Major: { label: 'Major', text: 'Switches on the C major scale: C D E F G A B.' },
+      Minor: { label: 'Minor', text: 'Switches on the C natural minor scale: C D E♭ F G A♭ B♭.' },
+      Penta: { label: 'Penta', text: 'Switches on the C minor pentatonic scale: C E♭ F G B♭.' },
+    },
+  },
+  audio: QuantAudio,
+};
+
+export default quant;

@@ -1,7 +1,7 @@
 // The folded list of things saved in this browser, in the Instrument and Song properties dialogs, with
 // buttons to load each and to delete it.
 import { useState } from 'react';
-import type { SavedItem } from './savedStore';
+import type { SavedItem } from '../core/savings';
 
 const when = (iso: string) => {
   const d = new Date(iso);

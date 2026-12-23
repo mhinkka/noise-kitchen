@@ -613,24 +613,25 @@ src/
     renderClock.ts    Keeps such a render in step with the modules, also in Firefox
     limiter.ts        The master limiter, and running it over a finished render
     *Dsp.ts           DSP for individual modules
-  modules/          One file per module: definition, help text, audio class and panel; index.ts is the module
+  modules/          One file per module: definition, help text and audio class; index.ts is the module
                     registry, which also takes modules added while the app runs (registerModule)
-  ui/               Controls, menus, dialogs, help, MIDI input, undo history and zoom; the split view and the
+  ai/               The assistant's tools that need no page
+  ui/               The modules' panels (ui/panels/), controls, menus, dialogs, help, MIDI input, undo history and zoom; the split view and the
                     tracks (ui/tracks/)
 tests/              Unit tests (Vitest) for core/, the presets and the output delay watch; fixtures.ts holds shared test patches
 ```
 
 ### Adding a module
 
-1. Create `src/modules/<name>.tsx` that exports a `ModuleSpec`:
+1. Create `src/modules/<name>.ts` that exports a `ModuleSpec`:
    - `def`: name, width in HP, colour, parameters and jacks.
    - `doc`: help text for the module, its parameters and jacks, and `purpose`, the one-line summary shown in menus.
    - `audio`: a class extending `AudioModule`, or `DspModule` for sample-level processing.
-   - `Panel`: a React component.
-2. Add its type to the `BuiltinType` union in `src/core/types.ts`.
-3. Register it in `BUILTIN` in `src/modules/index.ts`.
-4. Add it to a family in `MODULE_GROUPS` in `src/core/moduleGroups.ts`, which sets its colour and its place in the menus.
-5. If it processes a signal, list its pass-through jacks in `THROUGH` in `src/core/bypass.ts`, so bypassing it passes the signal on instead of silencing it.
+2. Create its panel, a React component, in `src/ui/panels/<name>.tsx`.
+3. Add its type to the `BuiltinType` union in `src/core/types.ts`.
+4. Register it in `BUILTIN` in `src/modules/index.ts`, and its panel in `PANELS` in `src/ui/panels/index.ts`.
+5. Add it to a family in `MODULE_GROUPS` in `src/core/moduleGroups.ts`, which sets its colour and its place in the menus.
+6. If it processes a signal, list its pass-through jacks in `THROUGH` in `src/core/bypass.ts`, so bypassing it passes the signal on instead of silencing it.
 
 Notes for module authors:
 

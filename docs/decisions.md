@@ -771,7 +771,7 @@ assistant, with a label (plan decision 5), and an answer may make many tool call
 *Decision.* The undo history has transactions (`UndoStack.openTransaction`, `commit`, `cancel` in `core/undoStack.ts`, a Composite of what
 happens while it is open): changes made while one is open fold into a single step, deeds done outside the song (deletions) are gathered into it,
 and Undo and Redo are refused until it ends. The transaction opens **lazily**, at the answer's first edit (`SongEditor` in
-`ui/ai/songEditor.ts`), so a question that only reads never holds the song; it is committed when the answer ends in any way (done, Stop, an
+`ai/songEditor.ts`), so a question that only reads never holds the song; it is committed when the answer ends in any way (done, Stop, an
 error, the round limit), through the loop's `ended` hook, with the label `Assistant: <first change> and N more`. The two tools, `edit_song`
 and `edit_instrument` (`core/ai/editTools.ts`), take a list of operations (`core/ai/operations.ts`), pure functions over the app's own rules
 (`addTrack`, `mixTrack`, `putClip`, `makeSub`, `setBypass`…) that check every field, refuse fields they do not know, and end in
@@ -791,9 +791,9 @@ must be sure to commit it, or the song stays locked.
 anything that cannot be undone waits for their yes, and everything else runs at once (plan decision 4).
 
 *Decision.* The `library` tool (`core/ai/libraryTools.ts`) plans its operations against the names saved as each earlier operation leaves
-them, refuses to save over or delete the examples, and is carried out by `ui/ai/libraryControl.ts` through the same `SongEditor` as the edit
+them, refuses to save over or delete the examples, and is carried out by `ai/libraryWork.ts` through the same `SongEditor` as the edit
 tools, so all of it falls into the answer's one undo step. Deleting already was a Deed (`deleteSaved`); saving is made one, `Saving`
-(`ui/savings.ts`, over `SavedStore.saveUndoably`), which puts back the one saved over in its place, or takes out the one saved new: so
+(`core/savings.ts`, over `SavedStore.saveUndoably`), which puts back the one saved over in its place, or takes out the one saved new: so
 nothing of the library needs a question. Opening a song is the Song menu's `loadSong`, a change of the song. The user's own Save buttons save
 as before, as an Undo that unsaves would surprise them. `transport` records (`record`), as the Record button does, on the track given; notes
 recorded are the recording's own undo step, as by hand. Recording from the microphone asks first: the loop gives every tool an `approve`
@@ -1449,7 +1449,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 - **One tool, `analyze_sound`**, for up to eight samples, or for a track against another or the rest of the mix. It gives numbers and short words, about 1,500 characters a sample, and says that they are not hearing.
 - **No picture.** Numbers are more exact, work with a key and on the plan alike, and stay in the conversation. Phase 6 of the plan is there if the eval shows a need.
 - **A track covers another in an octave** when that octave matters to it (within 12 dB of its loudest) and the other is at least about as loud there. These are averages over the bars, and the answer says so: sounds that take turns cover nothing.
-- **Tracks are rendered quietly and worked back** (`trueSound` in `ui/ai/songMeasurer.ts`), as for `measure_song`, so that the limiter does not hide what is too loud.
+- **Tracks are rendered quietly and worked back** (`trueSound` in `ai/songMeasurer.ts`), as for `measure_song`, so that the limiter does not hide what is too loud.
 - **The pass on a tracker file's sounds is told a line about each sample** (`sampleLine`), up to 48. If they cannot be read, the pass goes on without.
 
 *Consequences.*
@@ -1483,3 +1483,16 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Consequences.*
 - Whatever keeps or brings back the song's sound does so for samples too.
 - A restart ends what plays, which the preview learns from the state of the output.
+
+## 96. The engine knows nothing of the UI
+
+*Context.* The rules and the sound never used the UI, but each module's file held both its sound and its panel. So whatever asked the registry about a module, as nearly all rules do, brought in React and some fifty files of `ui/`. The assistant's tools may one day also be offered by a program without a page, an MCP server run by Node.
+
+*Decision.*
+- **A module is two files:** `modules/<type>.ts` with its definition, documentation and sound, and `ui/panels/<type>.tsx` with its panel. `ModuleSpec` has no panel; `panelOf` (`ui/panels/index.ts`) gives it by type. Modules from libraries share one, `scripted.tsx`.
+- **The assistant's tools that need no page are in `ai/`.** What they need of their surroundings is given to them: the song and its transactions (`EditSource`), rendering (`MeasureParts`), and where things are kept (`Kept`), which is this browser's storage in the app (`ui/ai/browserKept.ts`).
+- **`tests/layers.test.ts` keeps it so:** nothing outside `ui/`, `App.tsx` and `main.tsx` may import React or the UI, not even a type.
+
+*Consequences.*
+- A new module takes a second file and a second list. The type check reports a panel that is missing.
+- Reading, editing and looking up work in plain Node. Rendering sound there does not yet: it needs Web Audio, and samples are still kept in IndexedDB. Song files are still read and written in `ui/songLibrary.ts`, which a server would need moved too.

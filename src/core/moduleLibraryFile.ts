@@ -1,7 +1,7 @@
 // Module library files: new module types written as code (see core/scriptCode.ts), each with its
 // knobs, jacks and help text described in JSON. Installing one adds its modules to the Add module panel
 // like built-in ones. This file reads and writes the format and turns entries into module definitions;
-// modules/scripted.tsx makes them playable.
+// modules/scripted.ts makes them playable.
 //
 // {
 //   "format": "noise-kitchen-modules", "version": 1, "name": "My modules", "description": "…",

@@ -72,3 +72,7 @@ export function moduleUseText(u: ModuleUse) {
   const sub = u.sub === undefined ? '' : ` (sub-patch, ${u.sub} module${u.sub === 1 ? '' : 's'})`;
   return u.name + sub + (u.count > 1 ? ` ×${u.count}` : '');
 }
+
+/** An instrument under the name it was chosen by. info: an example instrument's details; others carry their own. */
+export const asChosen = (p: Patch, name: string, info?: ExampleInfo) =>
+  withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '', gm: info?.gm ?? p.gm ?? null });

@@ -1,4 +1,4 @@
-// The frame every module shares: faceplate, screws, header buttons. The body comes from the module's spec.
+// The frame every module shares: faceplate, screws, header buttons. The body is the panel of its type (ui/panels/).
 import { memo } from 'react';
 import type { ModuleState } from '../core/types';
 import { passesThrough } from '../core/bypass';
@@ -6,6 +6,7 @@ import { groupOf } from '../core/moduleGroups';
 import { specOf } from '../core/subpatch';
 import { Actions, PanelContext } from './context';
 import { useLift, type Lift } from './lift';
+import { panelOf } from './panels';
 
 /** Width of one rack unit (HP) in pixels. */
 const HP_PX = 15;
@@ -16,7 +17,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   /** Inside a sub-patch: which of its jacks are the sub-patch's own (see PanelCtx). */
   ports?: Record<string, string>;
 }) {
-  const spec = specOf(mod), { def, doc, Panel: Body } = spec;
+  const spec = specOf(mod), { def, doc } = spec, Body = panelOf(def.type);
   const el = useLift<HTMLElement>(lift);
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   const cls = 'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '') + (mod.bypass ? ' bypassed' : '');

@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import type { ModType, Patch } from '../core/types';
 import { getDef } from '../modules';
-import { instrumentCategories, tidyCategory } from '../core/categories';
+import { instrumentCategories } from '../core/categories';
 import { gmLabel, gmMatches, type GmProgram } from '../core/generalMidi';
 import { PRESETS } from '../presets';
 import { instrumentCategoryStore } from './categoryStore';
@@ -13,7 +13,7 @@ import { moduleTip } from './moduleTip';
 import { DropMenu } from './dropMenu';
 import { type MenuEntry, type TipSource } from './menuLists';
 import { instrumentStore, readLibrary } from './library';
-import { moduleSummary, withInfo, type ExampleInfo } from '../core/instrumentInfo';
+import { moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
 import { gmMenu } from './gmMenu';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 
@@ -38,10 +38,6 @@ export type LoadInstrument = (p: Patch, name: string, info?: ExampleInfo) => voi
 
 /** An instrument to choose. key: what its menu entry and its star are known by. gm: the General MIDI program it stands for. info: an example instrument's details. */
 export interface InstrumentChoice extends Choice<Patch> { key: string; gm?: GmProgram; info?: ExampleInfo }
-
-/** An instrument under the name it was chosen by. info: an example instrument's details; others carry their own. */
-export const asChosen = (p: Patch, name: string, info?: ExampleInfo) =>
-  withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '', gm: info?.gm ?? p.gm ?? null });
 
 /** Every instrument, built-in and saved in this browser. onLoad gets the one chosen; current: the name of the one to mark. */
 export function instrumentChoices(onLoad: LoadInstrument, current?: string): InstrumentChoice[] {

@@ -11,7 +11,7 @@ import { requestCost } from '../../core/ai/cost';
 import { fileParts, type Conversation, type ShownEntry, type ShownPart } from '../../core/ai/conversation';
 import { COMPACT_AT, contextOf } from '../../core/ai/context';
 import { ADDED, beforeQuestion, questionFiles, STATE_START } from '../../core/ai/editQuestion';
-import type { Change } from '../../core/ai/operations';
+import type { Approve, ToolOutcome } from '../../core/ai/toolOutcome';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
 import { splitNext } from '../../core/ai/nextSteps';
 import { doingText } from '../../core/ai/workGroups';
@@ -21,20 +21,8 @@ import { GuidanceQueue } from './guidance';
 /** Asks Claude once, streaming: calls onText with each piece of text as it comes, resolves to the whole message, and rejects with an AskFailure. */
 export type Streamer = (params: BetaMessageStreamParams, signal: AbortSignal, onText: (text: string) => void) => Promise<BetaMessage>;
 
-/**
- * What a tool did: its result for Claude, whether that is an error Claude should correct, the words of its chip in the panel (none if
- * empty), and the changes it made to the song, for the answer's Changes list.
- */
-export interface ToolOutcome { text: string; error: boolean; chip?: string; changes?: Change[] }
-
 /** Runs a tool, at once or once the app has drawn what it changed. signal: aborted when the user stops the answer, for a tool that takes long. */
 export type ToolRunner = (name: string, input: unknown, approve: Approve, signal: AbortSignal) => ToolOutcome | Promise<ToolOutcome>;
-
-/**
- * Asks the user's yes for something that cannot be undone, with a card in the answer, and resolves to their answer: false after Stop, or
- * if they decline. A yes holds for that one thing only (decision 4 of docs/ai-plan.md).
- */
-export type Approve = (question: string) => Promise<boolean>;
 
 /** What one request is made with, read afresh for each, as the user may change the model or effort between answers. */
 export interface AskSettings {

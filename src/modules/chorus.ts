@@ -1,0 +1,76 @@
+// CHORUS: stereo chorus, flanger and phaser in one module, chosen by mode.
+import type { AudioHost } from '../audio/AudioModule';
+import { ChorusDsp } from '../audio/chorusDsp';
+import { DspModule } from '../audio/DspModule';
+import { bip, hz, param, port } from '../core/params';
+import type { ModuleSpec } from '../core/types';
+import { moduleColor } from '../core/moduleGroups';
+
+const SETTINGS = ['mode', 'rate', 'depth', 'fb', 'mix'];
+/** The names of the modes, in the order of the mode knob. */
+export const MODES = ['Chorus', 'Flanger', 'Phaser'];
+
+/** Modulation effect audio: a processor with L, R and Rate CV as inputs and two outputs. */
+class ChorusAudio extends DspModule {
+  /** Builds the jacks around the processor. */
+  constructor(host: AudioHost, id: string, params: Record<string, number>) {
+    super(host, id, params, ChorusDsp, 'chorus-flanger-phaser', 3, SETTINGS);
+    ['l', 'r', 'rate'].forEach((p, i) => this.input(p).connect(this.dspIn, 0, i));
+    this.dspOut.connect(this.output('outl', this.gain(1)), 0);
+    this.dspOut.connect(this.output('outr', this.gain(1)), 1);
+  }
+
+  protected onPatched(port: string, on: boolean) {
+    if (port === 'r') this.setDsp({ inROn: on ? 1 : 0 });
+  }
+
+  protected onDspReady() { this.setDsp({ inROn: this.isPatched('r') ? 1 : 0 }); }
+}
+
+const chorus: ModuleSpec = {
+  def: {
+    type: 'chorus', name: 'CHORUS', full: 'Chorus, flanger, phaser', hp: 10, color: moduleColor('chorus'),
+    params: [
+      param('mode', 'Mode', 0, 2, 0, { step: 1, fmt: v => MODES[Math.round(v)] ?? '' }),
+      param('rate', 'Rate', 0.02, 8, 0.4, { exp: true, fmt: hz }),
+      param('depth', 'Depth', 0, 1, 0.5),
+      param('fb', 'Feedback', -0.95, 0.95, 0.3, { fmt: bip }),
+      param('mix', 'Mix', 0, 1, 0.5),
+    ],
+    inputs: [port('l', 'L'), port('r', 'R'), port('rate', 'Rate CV', 'cv')],
+    outputs: [port('outl', 'L'), port('outr', 'R')],
+  },
+  doc: {
+    purpose: 'Chorus, flanger and phaser: widens and animates a sound.',
+    about: 'Three classic modulation effects in one module. Each mixes the sound with a copy that is constantly being changed by a slow internal LFO, which makes a still sound move and shimmer. The right channel\'s LFO runs a quarter cycle behind the left, so even a mono sound comes out wide in stereo. Pick Chorus for thickness, Flanger for a sweeping whoosh, or Phaser for a swirl.',
+    params: {
+      mode: 'Which effect: Chorus, Flanger or Phaser.',
+      rate: 'Speed of the sweep. Slow (under 1 Hz) is smooth and gentle; fast gives vibrato and warble.',
+      depth: 'How far the sweep goes: from subtle to seasick.',
+      fb: 'Feedback, for Flanger and Phaser: feeds the effect back into itself for a sharper, more resonant sweep. Negative values give a hollower sound. Chorus ignores it.',
+      mix: 'Balance between the dry sound and the effect. 50% gives the strongest flanging and phasing.',
+    },
+    inputs: {
+      l: 'Left input, or the only input for a mono sound.',
+      r: 'Right input. Normalled to L while empty.',
+      rate: 'Rate CV: speeds up the sweep by one octave per volt.',
+    },
+    outputs: {
+      outl: 'Left output.',
+      outr: 'Right output. Patch both into AUDIO L and R to hear the stereo width.',
+    },
+    usage: [
+      'Lush pad: patch a pad or strings voice into L, and both outputs into AUDIO L and R, in Chorus mode.',
+      'Jet sweep: put a drum loop or noise through Flanger mode with Feedback around 70%.',
+      'Swirl: run an electric piano or organ through Phaser mode with a slow Rate.',
+    ],
+    tips: [
+      'A very slow Rate in Flanger mode makes a sweep that takes several bars, great for a build-up.',
+      'Patch an envelope into Rate CV to make the sweep race on each note.',
+    ],
+    extra: { mode: { label: 'Mode buttons', text: 'Choose Chorus, Flanger or Phaser.' } },
+  },
+  audio: ChorusAudio,
+};
+
+export default chorus;

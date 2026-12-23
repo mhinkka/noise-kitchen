@@ -124,7 +124,7 @@ Import MIDI file
 | `core/ai/songDigest.ts` | The harmony of each bar for the pass for parts, and the song for a pass, made to fit: for each track its program, instrument, range, how many notes sound at once, notes and loudness by section or by 8 bars, and whether it plays drums. No lists of notes |
 | `core/ai/keepRule.ts` | The three choices, and `KeepRule`: in words, what should have stayed and did not, and the line in the description |
 | `core/ai/lineOps.ts` | The operation `setLine`, which draws a line on a knob, over `core/trackLines.ts` and `core/mixLines.ts` |
-| `core/loudness.ts`, `core/ai/measureTool.ts`, `ui/ai/songMeasurer.ts` | Loudness as the broadcast standard has it; the tool `measure_song`, its bars and its words; and the measuring itself |
+| `core/loudness.ts`, `core/ai/measureTool.ts`, `ai/songMeasurer.ts` | Loudness as the broadcast standard has it; the tool `measure_song`, its bars and its words; and the measuring itself |
 | `ui/ai/improver.ts` | Runs the passes one after another (Template method over the loop), stops at the first failure |
 | `ui/midiImport/keepOriginal.ts` | Saves the plain import in `savedSongs` under a free name (`freeName` in `ui/savedStore.ts`), and gives that name, or null if there was no room |
 | `ui/midiImport/improveChoice.tsx` | The box in the dialog, with the box for the original. It renders nothing without `useAssistantWay()` |

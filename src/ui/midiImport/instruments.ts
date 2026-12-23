@@ -2,7 +2,8 @@
 import { nearestGm, type GmProgram } from '../../core/generalMidi';
 import { instrumentCategories } from '../../core/categories';
 import { noteRoute } from '../../core/songPlayback';
-import { asChosen, instrumentChoices, type InstrumentChoice } from '../presetMenu';
+import { asChosen } from '../../core/instrumentInfo';
+import { instrumentChoices, type InstrumentChoice } from '../presetMenu';
 import type { MidiPart, PlayedPart } from '../../core/midiImport';
 
 
