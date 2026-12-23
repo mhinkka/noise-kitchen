@@ -1,7 +1,7 @@
 # Plan: seeing and measuring sound (spectrogram, spectrum, pitch), for the user and the assistant
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 52, 55, 66, 71, 75, 78, 82 and 83.
-Status: **nothing is built.** The decisions below are proposals, for the user to agree to or change.
+Status: **phases 1 to 5 are built**, by the proposals below (decisions 91 to 94 in [decisions.md](decisions.md)). Phase 6, a picture for Claude, is left until the eval shows a need for it. The eval cases 57 to 63 of [ai-eval.md](ai-eval.md) have not been run yet: they need the user's key.
 
 ## What the user asked for
 
@@ -171,7 +171,7 @@ See decision 5.
 - Splitting a drum loop into MULTI at its attacks.
 - Phase and stereo width of the mix.
 
-## Questions for the user
+## Questions for the user (answered: as proposed)
 
 1. **Decision 5:** are numbers enough for the assistant to begin with, or should it get the picture too from the start?
 2. **Decision 7:** SPECTRUM as a module of its own, as proposed, or a mode of SCOPE?

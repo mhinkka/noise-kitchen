@@ -254,6 +254,9 @@ export class Engine implements AudioHost {
   /** Starts audio if the browser has it suspended (browsers need a user gesture first), unless the user switched it off. */
   resume() { if (!this.off && this.ctx instanceof AudioContext && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
 
+  /** The live audio context, for what is heard beside the song; null while the user has switched sound off, or in a render. */
+  readonly liveOutput = () => (!this.off && this.ctx instanceof AudioContext ? this.ctx : null);
+
   /** Switches all sound on or off (off suspends the audio context, so nothing is computed either). */
   setOn(on: boolean) {
     this.off = !on;

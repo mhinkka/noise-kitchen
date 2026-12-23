@@ -14,6 +14,9 @@ export interface Zone { sample: string; low: number; high: number; root: number;
 /** Zones, of which the first with a note in its range plays it, and envelopes: volume from 0 to 1, pan from −1 to 1. */
 export interface Multi { zones: readonly Zone[]; vol?: Envelope; pan?: Envelope }
 
+/** The root and fine tuning with which a sample that plays this note, as MIDI counts, is in tune. */
+export const tunedTo = (note: number): Pick<Zone, 'root' | 'cents'> => { const root = clamp(Math.round(note), 0, 127); return { root, cents: clamp(Math.round((root - note) * 100), -100, 100) }; };
+
 /** The most zones. */
 export const MAX_ZONES = 16;
 /** The loudest a zone can be. */

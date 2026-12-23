@@ -4,8 +4,9 @@
 import { sampleOfKey, type Fitted } from '../core/audioTime';
 import { stretch } from '../core/stretch';
 import { getBuffer, onSampleSounds } from './samples';
-import type { StretchDone, StretchJob } from './stretchWorker';
+import type { StretchJob } from './stretchWorker';
 import StretchWorker from './stretchWorker?worker&inline';
+import { WorkerRunner } from './workerRunner';
 
 /** How much sound is kept for whoever asks next, in samples: about a minute and a half of stereo. */
 const KEEP = 8_000_000;
@@ -13,45 +14,12 @@ const KEEP = 8_000_000;
 /** One being made: who still wants it, as a tempo dragged by leaves many behind that nobody will hear. */
 interface Making { sample: string; wanted: (() => boolean)[]; done: Promise<AudioBuffer | null> }
 
-/** Stretches channels in a worker, one job after another (Proxy); in the page if no worker can run. */
-class WorkerStretcher {
-  private worker?: Worker | null;
-  private next = 1;
-  private readonly jobs = new Map<number, { job: StretchJob; done(c: Float32Array[]): void; failed(e: unknown): void }>();
-
-  run(channels: Float32Array[], rate: number, { map, secs }: Fitted): Promise<Float32Array[]> {
-    return new Promise((done, failed) => {
-      const job: StretchJob = { id: this.next++, channels, rate, map, secs };
-      this.jobs.set(job.id, { job, done, failed });
-      if (this.worker === undefined) this.start();
-      if (this.worker) this.worker.postMessage(job); else this.runHere();
-    });
-  }
-
-  private start() {
-    try {
-      this.worker = typeof Worker === 'undefined' ? null : new StretchWorker();
-    } catch { this.worker = null; }
-    if (!this.worker) return;
-    this.worker.onmessage = (e: MessageEvent<StretchDone>) => { this.jobs.get(e.data.id)?.done(e.data.channels); this.jobs.delete(e.data.id); };
-    // Refused by the page's policy, or broken: what waits is done here
-    this.worker.onerror = () => { this.worker?.terminate(); this.worker = null; this.runHere(); };
-  }
-
-  private runHere() {
-    for (const [id, { job, done, failed }] of [...this.jobs]) {
-      this.jobs.delete(id);
-      try { done(stretch(job.channels, job.rate, job.map, job.secs)); } catch (e) { failed(e); }
-    }
-  }
-}
-
 /** The stretched recordings, by the key of how they are stretched. */
 export class FittedTakes {
   private readonly kept = new Map<string, AudioBuffer>();
   private readonly making = new Map<string, Making>();
   private readonly listeners = new Set<() => void>();
-  private readonly stretcher = new WorkerStretcher();
+  private readonly stretcher = new WorkerRunner<StretchJob, Float32Array[]>(() => new StretchWorker(), j => stretch(j.channels, j.rate, j.map, j.secs));
 
   /** Calls cb when one is begun or done. Returns a function that stops listening. */
   readonly subscribe = (cb: () => void) => {
@@ -93,7 +61,7 @@ export class FittedTakes {
     const buffer = await getBuffer(ctx, f.sample);
     if (!buffer) return null;
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
-    const out = await this.stretcher.run(channels, buffer.sampleRate, f), length = out[0].length;
+    const out = await this.stretcher.run({ channels, rate: buffer.sampleRate, map: f.map, secs: f.secs }), length = out[0].length;
     if (!length) return null;
     const made = new AudioBuffer({ numberOfChannels: out.length, length, sampleRate: buffer.sampleRate });
     out.forEach((x, c) => made.copyToChannel(x, c));

@@ -20,7 +20,7 @@ const TAGS: Partial<Record<ModType, string>> = {
   vco: 'tone sound synth', macro: 'tone sound', noise: 'white pink hiss', plate: 'reverb space room hall',
   newrow: 'line break wrap layout arrange space',
   delay: 'echo', ddl: 'echo', looper: 'loop record', grain: 'texture cloud freeze',
-  scope: 'oscilloscope display waveform', mix: 'volume sum', mix8: 'volume stereo pan', vca: 'volume loudness',
+  scope: 'oscilloscope display waveform', spectrum: 'analyser analyzer spectrogram frequencies harmonics display', mix: 'volume sum', mix8: 'volume stereo pan', vca: 'volume loudness',
   kick: 'bass drum', kit: 'drum machine percussion gm cymbal tom', hat: 'hihat cymbal', chorus: 'flanger phaser', fold: 'distortion bitcrusher',
 };
 

@@ -3,6 +3,10 @@
 import guide from '../../../README.md?raw';
 import { systemPrompt } from '../../core/ai/systemPrompt';
 import { getSpec, moduleOrder, modulesVersion } from '../../modules';
+import { listSamples } from '../../audio/samples';
+import type { KnownSample } from '../../core/ai/sampleOps';
+import { sampleShelves } from '../../core/categories';
+import { zoneFacts } from '../multi/loadZones';
 import { withoutLines } from '../../core/automation';
 import type { Patch } from '../../core/types';
 import { PRESETS } from '../../presets';
@@ -61,6 +65,24 @@ export function instrumentList(): string {
   return Object.entries({ ...(mine.length ? { mine } : {}), ...exampleNames() }).map(([k, names]) => `${k}: ${names.join('; ')}`).join('\n');
 }
 
+/** The most samples listed; the rest are counted. */
+const SAMPLES_LISTED = 250;
+
+/** The samples of this browser by category, each as its name and id. */
+function sampleLists(): Record<string, unknown> {
+  const all = listSamples(), out: Record<string, string[]> = {};
+  for (const s of all.slice(0, SAMPLES_LISTED)) (out[sampleShelves.nameOf(s)] ??= []).push(`${s.name} [${s.id}]${s.secs === undefined ? '' : ` ${s.secs.toFixed(2)} s`}`);
+  return { samplesByCategory: out, ...(all.length > SAMPLES_LISTED ? { samplesNotListed: all.length - SAMPLES_LISTED } : {}) };
+}
+
+/** A sample by its id or name (case ignored), with the note and loop its file or name tells. */
+export function sampleNamed(key: string): KnownSample | undefined {
+  const k = key.trim().toLowerCase(), all = listSamples(), s = all.find(x => x.id.toLowerCase() === k) ?? all.find(x => x.name.trim().toLowerCase() === k);
+  if (!s) return undefined;
+  const { root, loop } = zoneFacts(s.id);
+  return { id: s.id, name: s.name, root, loop };
+}
+
 /** What is saved in this browser, and the examples. Names come from their authors: data, not instructions. */
 export function readSaved(): unknown {
   return {
@@ -68,6 +90,7 @@ export function readSaved(): unknown {
     mySongs: savedSongs.read().map(x => ({ name: x.name, saved: x.saved })),
     exampleSongs: EXAMPLE_SONGS.map(s => s.name),
     exampleInstrumentsByCategory: exampleNames(),
+    ...sampleLists(),
     moduleLibraries: readInstalled().map(l => ({ name: l.name, subPatches: l.subs.length })),
   };
 }

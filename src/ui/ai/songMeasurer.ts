@@ -33,6 +33,12 @@ const HEAVIEST = 3;
 /** The song with its output turned down, its line of the master volume too. */
 const quiet = (s: Song): Song => ({ ...s, vol: (s.vol ?? 1) * QUIET, ...(s.auto?.vol ? { auto: { ...s.auto, vol: s.auto.vol.map(([beat, v]) => [beat, v * QUIET] as const) } } : {}) });
 
+/** Renders a stretch of a song, from a bar before it, so that what rings on from there counts, and quietly, below the limiter, with its levels worked back. */
+export async function trueSound(render: MeasureParts['render'], s: Song, { from, to }: Stretch, cancelled: () => boolean): Promise<Sound> {
+  const early = Math.max(0, from - s.beatsPerBar), { channels, rate } = await render(quiet(s), { from: early, to }, cancelled), skip = Math.round(secondsBetween(s, early, from) * rate);
+  return { rate, channels: channels.map(c => c.slice(skip).map(v => v / QUIET)) };
+}
+
 /** Measures songs, one tool call at a time. */
 export class SongMeasurer {
   constructor(private readonly parts: MeasureParts) {}
@@ -41,9 +47,9 @@ export class SongMeasurer {
   async run(s: Song, input: unknown, signal: AbortSignal): Promise<ToolOutcome> {
     const began = this.parts.now(), spent = () => this.parts.now() - began;
     try {
-      const plan = measurePlan(s, input), stems = stemsOf(quiet(s));
+      const plan = measurePlan(s, input), stems = stemsOf(s);
       if (!heardTracks(s).length) throw new ToolInputError('Nothing in the song can be heard: every track is off, muted, or has no AUDIO module.');
-      const m: Measured = { whole: await this.#read(quiet(s), plan.whole, () => signal.aborted || spent() > TOO_LONG), tracks: [], left: [], heaviest: [] };
+      const m: Measured = { whole: await this.#read(s, plan.whole, () => signal.aborted || spent() > TOO_LONG), tracks: [], left: [], heaviest: [] };
       m.load = await this.#load(songEnginePatch(s), true);
       for (const { song } of stems) {
         const t = song.tracks[0], name = trackName(t), at = plan.of(t);
@@ -67,11 +73,10 @@ export class SongMeasurer {
     }
   }
 
-  /** The levels of a stretch of a quieted song, from a bar before it, so that what rings on from there counts. */
-  async #read(s: Song, { from, to }: Stretch, cancelled: () => boolean): Promise<Reading> {
-    const early = Math.max(0, from - s.beatsPerBar), { channels, rate } = await this.parts.render(s, { from: early, to }, cancelled);
-    const skip = Math.round(secondsBetween(s, early, from) * rate), cut = channels.map(c => c.subarray(skip));
-    return { loudness: loudnessOf(cut, rate) - 20 * Math.log10(QUIET), peak: peakOf(cut) / QUIET, tone: toneOf(cut, rate) };
+  /** The levels of a stretch of a song. */
+  async #read(s: Song, at: Stretch, cancelled: () => boolean): Promise<Reading> {
+    const { channels, rate } = await trueSound(this.parts.render, s, at, cancelled);
+    return { loudness: loudnessOf(channels, rate), peak: peakOf(channels), tone: toneOf(channels, rate) };
   }
 
   /** The load of a patch, or undefined where it cannot be timed. */

@@ -52,11 +52,14 @@ import { isExampleSong } from './songs';
 import { Logo } from './ui/logo';
 import { APP_NAME, SLOGAN } from './ui/slogan';
 import { ShareDialog, ShareSongDialog } from './ui/share';
+import { AnalyseDialog } from './ui/analysis/analyseDialog';
+import type { AnalyseSubject } from './ui/analysis/subject';
 import { SampleDialog } from './ui/samples/sampleDialog';
 import { SamplesDialog } from './ui/samples/samplesDialog';
 import { PresetDialog } from './ui/presetDialog';
 import { CableMenu } from './ui/cableMenu';
 import { nextCableColor, recolorCable } from './core/cableOps';
+import { findNotes } from './ui/multi/findNotes';
 import { loadZones } from './ui/multi/loadZones';
 import { EMPTY_MULTI, sanitizeMulti } from './core/multi';
 import { applyPreset, hasPresets } from './core/modulePresets';
@@ -163,6 +166,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const [sampleAt, setSampleAt] = useState<string | undefined>();
   const openSamples = useCallback((id?: string) => { setSampleAt(id); setDialog('samples'); }, []);
   const showSample = useCallback((id: string) => { setSampleAt(id); setDialog('sample'); }, []);
+  /** What the Analyse window shows, or null, and the dialog it was opened from, which comes back when it closes. */
+  const [analysis, setAnalysis] = useState<{ subject: AnalyseSubject; back: typeof dialog } | null>(null);
+  const analyse = useCallback((subject: AnalyseSubject, back: typeof dialog = null) => { setAnalysis({ subject, back }); setDialog(null); }, []);
+  const closeAnalysis = useCallback(() => { setDialog(analysis?.back ?? null); setAnalysis(null); }, [analysis]);
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
   const closePresets = useCallback(() => setPresetFor(null), []);
@@ -436,7 +443,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
     onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter,
     onCopy: id => { trackToClipboard(id); flash('Copied the track, with its instrument and clips. Paste adds it below the track shown.'); },
-    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); } };
+    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); }, onAnalyse: id => analyse({ track: id }) };
 
   /**
    * Replaces the whole rack, with its name and other details, in one undoable step. info: for
@@ -476,7 +483,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
     dialog: openDialogTitle({ settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
-      presets: !!presetFor, subPatch: !!subEdit, midiFile: midi.opened?.kind, other: dialog }),
+      presets: !!presetFor, subPatch: !!subEdit, midiFile: midi.opened?.kind, other: analysis ? 'analyse' : dialog }),
   }, {
     // What the assistant may do to the UI: what the user's own clicks do (called while it answers, after this render)
     engine, showTrack, zoomTo, select: setSelected, reveal: id => reveal([id]),
@@ -485,7 +492,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     changeSong: (fn, label) => history.change(fn, label),
     openTransaction: history.openTransaction, commit: history.commit, record: recordDeed, loadSong, recording: () => recording,
     openDialog: (d, module) => {
-      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setPresetFor(null); setSubEdit(null); if (welcomeOpen) closeWelcome(); }
+      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setAnalysis(null); setPresetFor(null); setSubEdit(null); if (welcomeOpen) closeWelcome(); }
       else if (d === 'settings') setSettingsOpen(true);
       else if (d === 'instrument') setLibOpen(true);
       else if (d === 'libraries') setSubLibsOpen(true);
@@ -833,9 +840,16 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       flash(files.length === 1 ? `Loading “${files[0].name}”…` : `Loading ${files.length} files…`);
       void loadZones(engine.ctx, files, at).then(({ fn, label, says }) => { if (fn) changeMulti(mid, fn, label); flash(says); });
     },
+    findNotes: mid => {
+      const multi = patchRef.current.modules.find(m => m.id === mid)?.multi;
+      if (!multi?.zones.length) return;
+      flash('Finding the notes…');
+      void findNotes(engine.ctx, multi).then(({ fn, label, says }) => { if (fn) changeMulti(mid, fn, label); flash(says); });
+    },
     song: () => songRef.current,
     manageSamples: openSamples,
     showSample,
+    analyse: s => analyse(s),
     loadSample: (mid, file) => {
       engine.resume();
       flash(`Loading “${file.name}”…`);
@@ -880,7 +894,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, openSamples, showSample, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
+  }), [engine, begin, change, changeRoot, discard, openSamples, showSample, analyse, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.
@@ -1210,7 +1224,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} lines={lines.open} flash={flash} />}
+          tracks={<TrackList engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
@@ -1266,8 +1280,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state), `Loaded the preset “${pr.name}” into ${defOf(m).name}`)} />)(patch.modules.find(m => m.id === presetFor))}
-      {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} />}
-      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => openSamples(sampleAt)} onTrack={showTrackOf} onClose={closeDialog} />}
+      {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} onAnalyse={id => { setSampleAt(id); analyse({ sample: id }, 'samples'); }} />}
+      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => openSamples(sampleAt)} onAnalyse={() => analyse({ sample: sampleAt }, 'sample')} onTrack={showTrackOf} onClose={closeDialog} />}
+      {analysis && <AnalyseDialog subject={analysis.subject} ctx={engine.ctx} song={song} onClose={closeAnalysis} />}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}

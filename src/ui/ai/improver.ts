@@ -19,6 +19,8 @@ export interface ImproverParts {
   rendered(): Promise<void>;
   /** The instruments to choose from, as text. */
   instruments(): string;
+  /** What was measured of the samples a song's instruments play, a line for each. */
+  samples(s: Song): Promise<string[]>;
 }
 
 /** How many times the app may draw before the song opened must be there. */
@@ -39,8 +41,10 @@ export class SongImprover {
     if (!there() || this.app.loop.running) return;
     const wish = tidyWish(how.wish), origins = new Map(opened.tracks.map((t, i) => [t.id, how.tracks[i]]));
     const kept = opened.tracks.filter((_, i) => how.tracks[i]?.byHand || how.tracks[i]?.ownSamples).map(t => t.id);
-    const passes = improvePasses({ file: how.file, level: how.level, wish, origins, instruments: this.app.instruments() });
     this.app.editor.begin(new KeepRule(this.app.song(), how.level, kept, wish).rule);
+    // Samples of a tracker file often have names that say nothing: what they sound like is told instead
+    const samples = how.file === 'tracker' ? await this.app.samples(opened).catch(() => []) : [];
+    const passes = improvePasses({ file: how.file, level: how.level, wish, origins, instruments: this.app.instruments(), samples });
     await this.app.loop.run(passes.map((p, i) => ({
       shown: p.shown, sent: () => p.sent(this.app.song()), ...(i === passes.length - 1 ? { closing: closing(how.savedAs) } : {}),
     })));

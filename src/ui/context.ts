@@ -4,6 +4,7 @@ import type { Engine } from '../audio/Engine';
 import type { AudioModule } from '../audio/AudioModule';
 import type { Multi } from '../core/multi';
 import type { Song } from '../core/song';
+import type { AnalyseSubject } from './analysis/subject';
 import type { ModType, ModuleSpec, ModuleState } from '../core/types';
 
 /** Actions the app offers to module panels. */
@@ -46,12 +47,16 @@ export interface Actions {
   changeMulti(mid: string, fn: (m: Multi) => Multi, label?: string): void;
   /** Loads audio files into a MULTI: as samples of their own, or the first of them in place of zone `at`'s. */
   loadZones(mid: string, files: readonly File[], at?: number): void;
+  /** Sets Root and Fine of all samples of a MULTI to the notes they have. */
+  findNotes(mid: string): void;
   /** The open song, as it is now. */
   song(): Song;
   /** Opens the samples window, at a sample if one is given. */
   manageSamples(id?: string): void;
   /** Opens the properties of a sample. */
   showSample(id: string): void;
+  /** Opens the Analyse window for a sample. */
+  analyse(subject: AnalyseSubject): void;
   /** Waits for the next MIDI control change and maps it to a knob. */
   midiLearn(mid: string, param: string): void;
   /** Gives a knob to knob n (from 1) of a MIDI controller the app knows; 0 leaves it to the app what those move. */

@@ -1,0 +1,24 @@
+/* The Analyse window (ui/analysis/) and the picture of SPECTRUM. */
+.lib.ovl.ana{width:min(1040px,100%);height:min(90vh,700px)}
+.lib.ovl.ana .lib-one{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.lib.ovl.ana button:not(.card):not(.close){min-height:34px;padding:4px 12px;font-size:14px;flex:none}
+.lib.ovl.ana select{min-height:34px;padding:4px 8px;border-radius:6px;border:1px solid #3a3b40;background:#141416;color:inherit;font:inherit;font-size:14px;max-width:min(260px,100%)}
+.ana-top,.ana-bar,.ana-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;flex:none}
+.ana-pick{font-size:14px;color:#b7b7be}
+.lib.ovl.ana .ana-hear:not(.card):not(.close){min-width:88px}
+.ana-facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;font-size:14px;flex:1 1 200px}
+.ana-facts dt{color:#9a9aa2;font-size:12.5px}
+.ana-facts dd{margin:0;font-variant-numeric:tabular-nums}
+.ana-box{position:relative;flex:1 1 300px;min-height:220px;border-radius:8px;overflow:hidden;background:#0d0e12}
+.ana-box canvas{position:absolute;inset:0;width:100%;height:100%;outline-offset:-2px}
+.ana-box canvas:last-of-type{cursor:crosshair;touch-action:pan-y}
+.ana-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.ana-read,.ana-legend{margin:0;flex:none;min-height:20px;font-size:14px;color:#cfd0d6;font-variant-numeric:tabular-nums}
+.ana-legend{color:#b7b7be}
+.ana-legend i{display:inline-block;width:12px;height:12px;margin:0 6px -1px 0;border-radius:3px}
+.ana-legend i:not(:first-child){margin-left:14px}
+.ana-bar>span{display:flex;gap:6px}
+.ana-bar label{font-size:14px;color:#b7b7be}
+.ana-bar>button:last-child{margin-left:auto}
+.lib.ovl.ana .ana-bar button.on:not(.card):not(.close){background:#3a3016;border-color:#f2b134;color:#ffd27a}
+.ana-wait{flex:1;display:grid;place-items:center;margin:0;min-height:220px;color:#b7b7be;text-align:center}

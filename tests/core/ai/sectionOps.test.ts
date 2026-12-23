@@ -7,7 +7,7 @@ import { makeClip, putClip, songFromPatch, type Song } from '../../../src/core/s
 import { trackNotes } from '../../../src/core/songPlayback';
 import { voicePatch } from '../../fixtures';
 
-const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, trackPalette: ['#111111'], cablePalette: ['#abcdef'] };
+const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: ['#111111'], cablePalette: ['#abcdef'] };
 /** Eight bars whose notes tell their bar: 61 in the first, 62 in the second. */
 const base = songFromPatch(voicePatch());
 const plain: Song = putClip(base, base.tracks[0].id, makeClip(0, 32, Array.from({ length: 8 }, (_, i) => ({ pitch: 61 + i, start: i * 4, length: 1, vel: 0.8 }))));

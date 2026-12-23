@@ -8,6 +8,7 @@ import { MAX_DESC } from '../instrumentInfo';
 import { isEffectTrack } from '../sends';
 import { barCount, sanitizeSong, trackName, type Note, type Song, type Track } from '../song';
 import { heardClip, noteRoute, playsDrums, playsSeveral, trackNotes } from '../songPlayback';
+import { sampleIds } from '../subpatch';
 import { ToolInputError } from './toolInput';
 
 /** How far an improvement may go: the sounds and the mix; new parts too; or the notes and the order of the song as well. */
@@ -123,6 +124,8 @@ export class KeepRule {
     }
     if (noteRoute(was.instrument).names.length && !noteRoute(now.instrument).names.length) return 'nothing in its instrument plays the notes of the track any more. Keep KEYS or a patched TRACK IN, and make a change of several steps in one call.';
     if (playsSeveral(was.instrument) && !playsSeveral(now.instrument) && playsChords(now.clips.flatMap(c => c.notes))) return 'it plays chords, and this instrument plays one note at a time. Choose one that plays several.';
+    const samples = this.kept.includes(was.id) ? sampleIds(now.instrument) : [];
+    if (this.kept.includes(was.id) && sampleIds(was.instrument).some(id => !samples.includes(id))) return 'it plays its own samples: none of them may be taken out or changed for another.';
     if (this.kept.includes(was.id) && !was.instrument.modules.every(m => now.instrument.modules.some(x => x.id === m.id && x.type === m.type))) {
       return 'the user chose its instrument by hand, or it plays the file’s own samples: keep it, with all its modules. You may turn its knobs and add to it.';
     }

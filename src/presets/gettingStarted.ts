@@ -21,6 +21,15 @@ export const GETTING_STARTED: Preset[] = [
       `keys.voct>vco.voct keys.gate>vca.cv vco.saw>vca.in vca.out>out.l vca.out>scope.ch1`),
   },
   {
+    name: 'Seeing a filter', category: 'Getting started',
+    desc: 'A saw wave through a filter that an LFO opens and closes, with SPECTRUM showing what is left of it: every tone in the sound is a bright line.\n\n' +
+      '**Play:** hold a low note, such as the A key, and watch.\n\n' +
+      '**Try:**\n- Turn **Res** on VCF up: the tones at the cutoff light up, one after another.\n- Switch **Spectrogram** off to see the sound of the moment as a line.\n- Move the VCO\'s cable from **Saw** to **Sqr**: every second line goes away.',
+    patch: build(
+      [KEYS, ['vco', 'vco'], ['lfo', 'lfo', { rate: 0.25 }], ['vcf', 'vcf', { cutoff: 900, res: 0.35, cv: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.9, r: 0.4 }], ['vca', 'vca', { level: 0.8 }], ['spec', 'spectrum', { past: 1 }], OUT],
+      `keys.voct>vco.voct keys.gate>env.gate vco.saw>vcf.in lfo.sin>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>spec.in spec.out>out.l`),
+  },
+  {
     name: 'First sequence', category: 'Getting started',
     desc: 'A voice that plays itself: each step of SEQ-8 sends a pitch to the VCO and a gate to the ADSR, whose envelope shapes the VCA.\n\n' +
       '**Play:** press **Run** on SEQ-8.\n\n' +

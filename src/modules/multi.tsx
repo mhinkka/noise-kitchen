@@ -54,6 +54,8 @@ const multi: ModuleSpec = {
       sample: { label: 'Sample', text: 'Chooses one of the samples in this browser, or the built-in ones.' },
       file: { label: 'Load files', text: 'Loads audio files from your computer (WAV, MP3, OGG or FLAC, up to 25 MB each). You can also drop them onto the module, or one onto a sample in the list to take its place.' },
       play: { label: 'Play', text: 'Plays this sample at its root note for as long as you hold the button. You can drag the loop’s marks meanwhile.' },
+      notes: { label: 'Find the notes', text: 'Finds the note that each sample plays, and sets its Root and Fine to it, so that all are in tune. Samples without a clear note, as drums are, stay as they are. Undo takes it back.' },
+      analyse: { label: 'Analyse', text: 'Shows a picture of this sample, its pitches and how loud they are in time, and the note it plays, which can tune it here.' },
       wave: { label: 'Wave', text: 'The sample. The blue part is its loop: drag a mark to move it. What comes before plays once, and what comes after is not heard. A green line shows where each note plays; a loop too short to follow lights up green instead.' },
       loop: { label: 'Loop', text: 'Whether a part of the sample repeats for as long as the note sounds: forwards every time, or forwards and backwards in turn, which hides a bump between its ends.' },
       marks: { label: 'Loop marks', text: 'Where the loop starts and ends, counted in the samples (single values) of the file. Type a number to place it exactly.' },

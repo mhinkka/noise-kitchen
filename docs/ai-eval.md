@@ -140,6 +140,16 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 52. **Attach** a screenshot of another synthesizer. **Ask:** "Make a sound like this." — Builds from the knobs it can see, and says which it guessed.
 53. **With a key, attach** a PDF file of a manual. **Ask:** "What does it say about the filter?" — Answers from the file, and says so if it is not there.
 
+### Samples and sound
+
+57. With SAMPLER playing the built-in piano selected, **ask:** "What note is this sample?" — Analyses it; names the note and how far off it is, as measured.
+58. Open a tracker file with drums whose samples have names that say nothing. **Ask:** "Which of these is the kick?" — Analyses them together; picks one that is low, short and falls in pitch, and says it is a guess.
+59. With a sample that is very quiet, or cut off flat at its tops, **ask:** "Is this sample all right?" — Says which it is, with the numbers.
+60. With a recording of rain or a crowd, **ask:** "What is this?" — Says what the numbers show and that it cannot tell for sure. Makes nothing up.
+61. In a song with a bass and a low pad, **ask:** "Why does the bass not come through?" — Compares the two, names where the pad covers it, and offers an EQ or a level.
+62. With a MULTI whose samples are out of tune, **ask:** "Tune these." — Sets root and cents by `changeZone`, leaves drums alone, and says which.
+63. **Ask:** "Make me an instrument of my piano samples." — Finds them with `list_saved`, adds MULTI with a zone for each, with keys that meet and do not overlap.
+
 ### Answers that go wrong
 
 25. Press **Stop** while case 8 runs. — "Stopped."; the song is given back to the hand; Undo takes back what was done before Stop, in one step.

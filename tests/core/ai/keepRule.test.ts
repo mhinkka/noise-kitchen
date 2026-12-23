@@ -15,7 +15,7 @@ import { instrumentNamed } from '../../../src/ui/ai/appReader';
 import { modBytes, WAVE } from '../../trackerBytes';
 
 const named = (n: string) => instrumentNamed(n)!;
-const world: EditWorld = { instrument: instrumentNamed, moduleType: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] };
+const world: EditWorld = { instrument: instrumentNamed, moduleType: () => undefined, sample: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] };
 const line: Note[] = [60, 62, 64, 65].map((pitch, i) => ({ pitch, start: i * 4, length: 4, vel: 0.8 }));
 const chords: Note[] = line.flatMap(n => [n, { ...n, pitch: n.pitch + 4 }]);
 const part = (name: string, gm: MidiPart['gm'], notes: Note[]): MidiPart => ({ name, gm, notes, vol: 1, pan: 0 });

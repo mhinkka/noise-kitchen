@@ -5,7 +5,7 @@ import { describeClip } from '../../../src/core/ai/songReader';
 import { makeClip, putClip, songFromPatch, type Clip } from '../../../src/core/song';
 import { voicePatch } from '../../fixtures';
 
-const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, trackPalette: [], cablePalette: [] };
+const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: [], cablePalette: [] };
 const empty = songFromPatch(voicePatch()), id = empty.tracks[0].id;
 const rec: Clip = { ...makeClip(4, 8), id: 'clip-rec', kind: 'audio', audio: { sample: 'smp-a', at: 0, secs: 10 } };
 const song = putClip(putClip(empty, id, rec), id, { ...makeClip(16, 4), id: 'clip-notes' });

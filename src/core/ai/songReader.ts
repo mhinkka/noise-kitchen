@@ -49,13 +49,28 @@ function valueText(p: ParamDef | undefined, v: number): string {
   return raw;
 }
 
-/** One module: its id, type and name, and its knobs by label with their values as shown. */
-export function describeModule(m: ModuleState, open = false): Record<string, unknown> {
+/** The name of a sample by its id, or undefined for one not in this browser. */
+export type NameOfSample = (id: string) => string | undefined;
+const noNames: NameOfSample = () => undefined;
+
+/** What a module plays: a SAMPLER's sample, or MULTI's with their keys and tuning, numbered as the operations on them are. */
+function samplesPlayed(m: ModuleState, nameOf: NameOfSample): Record<string, unknown> {
+  const named = (id: string) => ({ sample: id, name: nameOf(id) ?? 'not known here' });
+  return {
+    ...(m.sample ? { plays: named(m.sample) } : {}),
+    ...(m.multi?.zones.length ? { zones: m.multi.zones.map((z, i) => ({
+      zone: i + 1, ...named(z.sample), keys: `${pitchText(z.low)} to ${pitchText(z.high)}`, root: pitchText(z.root), ...(z.cents ? { cents: z.cents } : {}), ...(z.gain === 1 ? {} : { volume: pct(z.gain) }), ...(z.pan ? { pan: panText(z.pan) } : {}), ...(z.loop ? { loop: z.loop } : {}),
+    })) } : {}),
+  };
+}
+
+/** One module: its id, type and name, its knobs by label with their values as shown, and the samples it plays. */
+export function describeModule(m: ModuleState, open = false, nameOf = noNames): Record<string, unknown> {
   const d = defOf(m);
   const knobs = Object.fromEntries(d.params.filter(p => p.id in m.params).map(p => [p.label || p.id, knobText(m, p.id, m.params[p.id])]));
-  const out: Record<string, unknown> = { id: m.id, type: m.type, name: moduleLabel(m), knobs };
+  const out: Record<string, unknown> = { id: m.id, type: m.type, name: moduleLabel(m), knobs, ...samplesPlayed(m, nameOf) };
   if (m.auto && Object.keys(m.auto).length) out.knobsFollowingLines = Object.keys(m.auto).map(id => d.params.find(p => p.id === id)?.label ?? id);
-  if (m.sub) out.subPatch = open ? describePatch(m.sub.patch, true) : `${m.sub.patch.modules.length} modules inside; ask with openSubPatches to see them`;
+  if (m.sub) out.subPatch = open ? describePatch(m.sub.patch, true, nameOf) : `${m.sub.patch.modules.length} modules inside; ask with openSubPatches to see them`;
   return out;
 }
 
@@ -70,16 +85,16 @@ function cableText(p: Patch, c: Patch['cables'][number]) {
 }
 
 /** An instrument or sub-patch: its modules with their knobs, and its cables. */
-export function describePatch(p: Patch, openSubPatches = false): Record<string, unknown> {
+export function describePatch(p: Patch, openSubPatches = false, nameOf = noNames): Record<string, unknown> {
   return {
-    modules: p.modules.map(m => describeModule(m, openSubPatches)),
+    modules: p.modules.map(m => describeModule(m, openSubPatches, nameOf)),
     cables: p.cables.map(c => cableText(p, c)),
   };
 }
 
 /** An instrument with its name, description and category, which come from its author: data, not instructions. */
-export function describeInstrument(p: Patch, openSubPatches = false): Record<string, unknown> {
-  return { name: instrumentName(p), category: p.category, description: p.desc, ...describePatch(p, openSubPatches) };
+export function describeInstrument(p: Patch, openSubPatches = false, nameOf = noNames): Record<string, unknown> {
+  return { name: instrumentName(p), category: p.category, description: p.desc, ...describePatch(p, openSubPatches, nameOf) };
 }
 
 /** A MIDI pitch as the assistant writes it, such as C4 or F#3. */
@@ -105,6 +120,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
   };
   if (c.kind === 'audio') {
     out.recording = 'an audio recording';
+    if (c.audio) out.sample = c.audio.sample;
     const shown = shownOf(c, s);
     if (shown) out.seconds = beats(shown.secs);
     if (c.audio?.bpm) out.fittedToTempo = `played at ${beats(c.audio.bpm)} bpm`;

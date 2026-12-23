@@ -1,6 +1,6 @@
 // The dialog that opens a tracker module: the instruments that play in it, each to hear and to leave out, and what a song cannot keep of it. From
 // there it becomes a new song, whose sounds the assistant may then modify (../midiImport/improveChoice.tsx), or further tracks of the one at hand. Its samples are kept in the browser only then.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Song } from '../../core/song';
 import { MAX_SONG_NAME } from '../../core/songShare';
 import { tempoText } from '../../core/tempo';
@@ -10,7 +10,7 @@ import type { AssistantLoop } from '../ai/assistantLoop';
 import type { Improvement } from '../ai/improver';
 import { ImproveChoice, NO_ROOM, useImprovement } from '../midiImport/improveChoice';
 import { MidiPartList, MidiRemarks } from '../midiParts';
-import { SamplePreview } from '../samples/samplePreview';
+import { LiveOutputContext, SamplePreview } from '../samples/samplePreview';
 import { minutes } from '../songDialog';
 import { useSettings } from '../settings';
 import { keepSamples } from './keepSamples';
@@ -41,7 +41,7 @@ export function TrackerDialog({ ctx, file, name: fileName, song, loop, onOpen, o
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const preview = useMemo(() => new SamplePreview(), []);
+  const live = useContext(LiveOutputContext), preview = useMemo(() => new SamplePreview(live), [live]);
   useEffect(() => () => preview.close(), [preview]);
   const [playing, setPlaying] = useState<number | null>(null);
   const hear = (i: number) => {

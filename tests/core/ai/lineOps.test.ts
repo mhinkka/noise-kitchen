@@ -9,7 +9,7 @@ import { sanitizeSong, songFromPatch, type Song } from '../../../src/core/song';
 import { lineAtPlace, linesOfTrack } from '../../../src/core/trackLines';
 import { voicePatch } from '../../fixtures';
 
-const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, trackPalette: ['#111111'], cablePalette: ['#abcdef'] };
+const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: ['#111111'], cablePalette: ['#abcdef'] };
 const base = songFromPatch({ ...voicePatch(), name: 'Bass' }), id = base.tracks[0].id;
 const edit = (s: Song, ...ops: object[]) => editSong(s, ops, world);
 const draw = (o: object, s = base) => edit(s, { op: 'setLine', ...o });

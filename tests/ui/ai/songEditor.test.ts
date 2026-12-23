@@ -6,7 +6,7 @@ import { songFromPatch, type Song } from '../../../src/core/song';
 import { UndoStack } from '../../../src/core/undoStack';
 import { SongEditor } from '../../../src/ui/ai/songEditor';
 
-const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] };
+const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] };
 
 /** An editor over a song kept with a real undo stack, as the app's history keeps it. */
 function editor() {

@@ -15,7 +15,7 @@ function improver(draws: number, running = false) {
   const it = new SongImprover({
     loop: { running, run: async steps => { log.push('run'); ran.push(...steps); } },
     editor: { begin: r => { log.push('begin'); rules.push(r); } },
-    song: () => (drawn >= draws ? opened : before), rendered: async () => { drawn++; }, instruments: () => 'Bass: Fat bass',
+    song: () => (drawn >= draws ? opened : before), rendered: async () => { drawn++; }, instruments: () => 'Bass: Fat bass', samples: async () => ['“x”: 0.1 s, no clear note'],
   });
   return { it, opened, log, ran, rules };
 }

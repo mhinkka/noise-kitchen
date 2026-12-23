@@ -164,7 +164,7 @@ Choose the whole song, the loop, or a number of bars, and how long the end rings
 
 #### The essentials
 
-Noise Kitchen has **55 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
+Noise Kitchen has **56 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
 
 **Patch cables** droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar. A **polyphonic cable** is one thick cable that carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 
@@ -250,7 +250,9 @@ The built-in instruments cannot be changed for good: to save one, or change its 
 
 Your own samples can be loaded into SAMPLER, or recorded straight into it from the microphone with its **Rec** button (up to 30 seconds; the silence at each end is cut and the level evened out).
 
-**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop; a dot on the line shows where each note that sounds is. *Choir and kalimba* in the Instrument menu shows how it works.
+**See a sound** in the *Analyse* window: its spectrogram, with time across, pitch upwards and loud tones bright, its average spectrum and its wave, with where things start in it. It names the note the sound plays and how far off it is, its loudness and highest peak. Point at the picture to read it, press in it to hear from there, or save it as a picture. It opens from *Sample properties*, the *Samples* window, the menu of a recording, and MULTI, where *Use in MULTI* tunes the sample to the note found. *Analyse the sound…* in a track’s menu, or *Analyse…* on the master strip of the mixer, does the same for bars of the song, and can show the rest of the mix over a track, in blue where it covers it. The module **SPECTRUM** shows any cable like this as it plays: try *Seeing a filter* in the Instrument menu.
+
+**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop; a dot on the line shows where each note that sounds is. *Find the notes* listens to all samples and tunes each to the note it plays, leaving those without one, such as drums. *Choir and kalimba* in the Instrument menu shows how it works.
 
 #### Sub-patches
 
@@ -304,7 +306,7 @@ It can change your song (add, remove, rename and move tracks, give them instrume
 
 Everything it changes in one answer is **one undo step**, labelled with what it did, and listed as **Changes**: click a line to see that track, module or clip. What it did on the way to its answer (what it read, its changes, its remarks) is **folded under one line** that says what it was, such as *12 changes to Bass and Drums · Read the song*: click the line to see all of it. Problems and questions to you are never folded away.
 
-It cannot hear, but it can **measure**: ask "is the bass too quiet?" or "why does it crackle?", and it plays a few bars silently and reads how loud each track and the whole are, and how much of your computer the sound takes.
+It cannot hear, but it can **measure**: ask "is the bass too quiet?" or "why does it crackle?", and it plays a few bars silently and reads how loud each track and the whole are, and how much of your computer the sound takes. It can also **analyse** samples and tracks: ask "what note is this sample?", "which of these is the kick?", "tune these samples" or "why does the bass not come through?". What a sound is, it can only guess from the numbers.
 
 While it changes the song, the page is veiled so that your own edits don't mix into its step; **Stop** ends the answer and gives the song back. You can **send more while it works** ("leave the drums as they are"): your message shows as *Waiting…*, the assistant reads it at its next step and goes on with it in mind, or answers it next if it was just finishing, still within the one undo step. *Take back* puts a waiting message back in the field, and so does Stop. While an answer runs and the field is empty, Stop is in the place of Send.
 
@@ -487,6 +489,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …* → a category; or type to find one, Enter takes the first | Hold a finger on the lane, same entry |
 | Hear, rename, sort and delete samples | *Settings → General → Samples…*; Ctrl or Shift chooses several, Delete deletes them, drag them to a category | Same window; the boxes choose several |
 | Hear a recording’s sample, and see its length, format, sample rate, size and use | Right-click the recording → *Sample properties…* | Hold the recording, same entry |
+| See a sound’s spectrogram and its note | *Analyse* in the *Samples* window, *Sample properties* or MULTI, or a track’s or recording’s menu. In the picture the arrow keys read it, with Shift in larger steps, and Enter plays from there | Same buttons; tap the picture to hear from there |
 | Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them, crossfade recordings, or move the others later | Tap a clip, then drag it |
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
 | Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
@@ -571,7 +574,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain · **EQ** equalizer |
 | Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **PLATE** plate reverb |
-| Output and display | **SCOPE** oscilloscope · **AUDIO** audio output and MP3 / WAV recorder |
+| Output and display | **SCOPE** oscilloscope · **SPECTRUM** spectrum analyser and spectrogram · **AUDIO** audio output and MP3 / WAV recorder |
 | Rack layout | **NEW ROW** starts a new row in the rack |
 
 ## Browser support

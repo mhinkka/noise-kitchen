@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { claudePlan } from './ui/ai/claudePlan';
+import { LiveOutputContext } from './ui/samples/samplePreview';
 import App from './App';
 import { Engine } from './audio/Engine';
 import { tutorialPatch } from './core/patch';
@@ -73,7 +74,7 @@ function start(data: HotData = {}) {
   new StallWatch(() => engine.ctx, onStall);
   // On claude.ai, the assistant may use the user's Claude plan: found out after the app is shown, never in its way (decision 55)
   void claudePlan.start();
-  createRoot(document.getElementById('root')!).render(<App engine={engine} initial={initial} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} />);
+  createRoot(document.getElementById('root')!).render(<LiveOutputContext.Provider value={engine.liveOutput}><App engine={engine} initial={initial} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} /></LiveOutputContext.Provider>);
 }
 
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

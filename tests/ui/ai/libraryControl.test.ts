@@ -48,7 +48,7 @@ describe('the library in an answer', () => {
     onDeletion(d => stack.record(d, `Deleted “${d.name}”`));
     const editor = new SongEditor({
       song: () => song, shownTrack: () => song.tracks[0].id,
-      world: () => ({ instrument: () => undefined, moduleType: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] }),
+      world: () => ({ instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: ['#111111'], cablePalette: ['#222222'] }),
       setSong: (s, label) => { stack.begin(song, label); song = s; },
       openTransaction: () => stack.openTransaction(song), commit: label => stack.commit(song, label), rendered: async () => {},
     });
@@ -67,7 +67,7 @@ describe('the library in an answer', () => {
   it('says back an input that is wrong, and holds nothing', async () => {
     const stack = new UndoStack<Song>(), song = songFromPatch(lead());
     const editor = new SongEditor({
-      song: () => song, shownTrack: () => song.tracks[0].id, world: () => ({ instrument: () => undefined, moduleType: () => undefined, trackPalette: [], cablePalette: [] }),
+      song: () => song, shownTrack: () => song.tracks[0].id, world: () => ({ instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: [], cablePalette: [] }),
       setSong: () => {}, openTransaction: () => stack.openTransaction(song), commit: label => stack.commit(song, label), rendered: async () => {},
     });
     const r = await editor.apply(() => libraryWork({ operations: [{ op: 'openSong', name: 'Nowhere' }] }, { song: () => song, shownTrack: () => song.tracks[0].id, record: () => {}, loadSong: s => s }));

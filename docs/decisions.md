@@ -1424,3 +1424,62 @@ Samples are added first, which is what may fail for want of room; none is delete
 
 *Consequences.*
 - A panel that shows what a module does must use `useVoices`: `useAudio` gives the first voice only.
+
+## 91. Sounds are analysed by one set of rules, drawn by one window
+
+*Context.* There was no way to see a sound: only its wave, or its loudness. The plan is [analysis-plan.md](analysis-plan.md).
+
+*Decision.*
+- **`core/analysis/` works everything out**: the FFT, the spectrogram, the pitch, and the facts of a sound (`soundFacts`). The window, the assistant and *Find the notes* all read those, so that they never disagree. No library was needed.
+- **Pitch goes up in octaves**, three rows to a semitone (`scale.ts`). Low notes are read through a long window and high ones through a short one, and rows between are mixed, as no single window tells both a bass note and a hi-hat's time.
+- **A note is told with how sure it is.** It is found by comparing the sound with itself moved in time, not from the highest peak, which is often an overtone. Nothing is retuned without being asked, and a sound without a clear note is left as it is.
+- **The work is done in a worker** (`audio/soundAnalysis.ts`), or on the page where none can run. What it shares with the stretcher is `audio/workerRunner.ts`.
+- **Bars of the song are rendered first**, as `renderSong` does; a track can be shown with the rest of the mix over it. Blue is where the other is at least as loud.
+- **Nothing measured is saved.** It is kept while the page is open, and is quick to work out again: about 4 s for five minutes of sound.
+
+*Consequences.*
+- A new thing to measure goes in `soundFacts`, with a test on a sound made for it.
+- The attack is that of the first hit, as a loop is often loudest later.
+
+## 92. The assistant analyses sound by numbers, not by pictures
+
+*Context.* Claude cannot hear. It judged the samples of a tracker file by their names and where they play, which often say nothing.
+
+*Decision.*
+- **One tool, `analyze_sound`**, for up to eight samples, or for a track against another or the rest of the mix. It gives numbers and short words, about 1,500 characters a sample, and says that they are not hearing.
+- **No picture.** Numbers are more exact, work with a key and on the plan alike, and stay in the conversation. Phase 6 of the plan is there if the eval shows a need.
+- **A track covers another in an octave** when that octave matters to it (within 12 dB of its loudest) and the other is at least about as loud there. These are averages over the bars, and the answer says so: sounds that take turns cover nothing.
+- **Tracks are rendered quietly and worked back** (`trueSound` in `ui/ai/songMeasurer.ts`), as for `measure_song`, so that the limiter does not hide what is too loud.
+- **The pass on a tracker file's sounds is told a line about each sample** (`sampleLine`), up to 48. If they cannot be read, the pass goes on without.
+
+*Consequences.*
+- The tool stands last in `TOOLS`: where the plan allows fewer tools, it is the one left out.
+
+## 93. SPECTRUM is a module of its own
+
+*Context.* SCOPE stands small beside voices, while a spectrum needs width.
+
+*Decision.*
+- **SPECTRUM only listens**, and passes its input on. It reads two `AnalyserNode`s, a long and a short one, joined around 500 Hz (`ui/analysis/liveSpectrum.ts`), with the scale and colours of the Analyse window. 0 dB is a signal of ±5 V.
+- **The spectrogram runs by the clock of the sound**, so it stands still while the sound is paused, however often the page draws.
+
+## 94. The assistant can choose, map and tune samples
+
+*Context.* It could turn only the knobs of SAMPLER and MULTI: having found that a sample is flat, it could not tune it.
+
+*Decision.*
+- **Four operations** in `edit_instrument` (`core/ai/sampleOps.ts`): `setSample`, `addZone`, `changeZone` and `removeZone`, over the same rules as the panel's own (`core/multi.ts`). They name samples that are in the browser. None makes, changes or deletes a sample.
+- **`read_instrument` shows the samples a module plays**, by id and name, and `list_saved` lists them by category.
+- **A track that keeps its sound keeps its samples** when a tracker file is modified (`KeepRule`): it may retune them, but not swap or take them out.
+
+## 95. Samples are heard through the song's output
+
+*Context.* The samples window, *Sample properties*, the Analyse window and the tracker dialog each opened an audio output of their own and closed it again. Once they played without a sound while the song could be heard. The delay watch and *Restart audio now* (records 3 and 4) only care for the song's output, so nothing noticed or repaired theirs. The cause was not found: it could not be made to happen again.
+
+*Decision.*
+- **`SamplePreview` plays through `engine.liveOutput()`**, straight to the speakers, past the master volume and the limiter. It gets it from `LiveOutputContext`, asked for at each press, as a restart replaces it.
+- **Only while the app's sound is paused** does it open an output of its own, as the song's is held then.
+
+*Consequences.*
+- Whatever keeps or brings back the song's sound does so for samples too.
+- A restart ends what plays, which the preview learns from the state of the output.

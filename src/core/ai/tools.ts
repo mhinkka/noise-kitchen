@@ -3,7 +3,7 @@
 // through AppReader (a Facade that ui/ai/appReader.ts gives), so the tools are tested without React. See "The tools" in docs/ai-plan.md.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { readAttached, type Attached } from './attachments';
-import { describeInstrument, describePatch, moduleLabel, readSongPart } from './songReader';
+import { describeInstrument, describePatch, moduleLabel, readSongPart, type NameOfSample } from './songReader';
 import { describeUi, type UiState } from './uiState';
 import { trackName, type Song } from '../song';
 import { ToolInputError, trackIn } from './toolInput';
@@ -21,7 +21,8 @@ export interface AppReader {
   docs(module: string | null, topic: string | null): unknown;
   /** The files attached to the conversation: one by its name, and the names of all. */
   attached: { get(name: string): Attached | undefined; readonly names: readonly string[] };
-  /** The songs and instruments saved in this browser, the examples, and the module libraries. */
+  sampleName: NameOfSample;
+  /** The songs, instruments and samples saved in this browser, the examples, and the module libraries. */
   saved(): unknown;
 }
 
@@ -48,7 +49,7 @@ export const READ_TOOLS: BetaTool[] = [
   },
   {
     name: 'read_instrument', eager_input_streaming: true,
-    description: 'A track’s instrument: its modules with their knob values as shown, and its cables. Without a track, the one on the rack.',
+    description: 'A track’s instrument: its modules with their knob values as shown, the samples that SAMPLER and MULTI play, and its cables. Without a track, the one on the rack.',
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: { track: optional('string', 'A track id or name.'), openSubPatches: optional('boolean', 'Also list the modules inside sub-patches.') },
@@ -64,7 +65,7 @@ export const READ_TOOLS: BetaTool[] = [
   },
   {
     name: 'list_saved', eager_input_streaming: true,
-    description: 'The songs and instruments saved in this browser, the example songs and instruments, and the module libraries installed.',
+    description: 'The songs, instruments and samples (by category, with their ids) saved in this browser, the example songs and instruments, and the module libraries installed.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -109,12 +110,12 @@ function run(app: AppReader, name: string, i: Checked): unknown {
   switch (name) {
     case 'read_app': {
       const { patch, selected } = app.rack();
-      return { description: describeUi(app.ui()), rack: describePatch(patch), selected: patch.modules.filter(m => selected.includes(m.id)).map(moduleLabel) };
+      return { description: describeUi(app.ui()), rack: describePatch(patch, false, app.sampleName), selected: patch.modules.filter(m => selected.includes(m.id)).map(moduleLabel) };
     }
     case 'read_song': return readSongPart(s, { track: said(i.track), clip: said(i.clip), notesFrom: Number(i.notesFrom ?? 1) });
     case 'read_instrument': {
       const t = trackOf(i.track);
-      return { track: trackName(t), trackId: t.id, ...describeInstrument(t.instrument, i.openSubPatches === true) };
+      return { track: trackName(t), trackId: t.id, ...describeInstrument(t.instrument, i.openSubPatches === true, app.sampleName) };
     }
     case 'read_docs': return app.docs(i.module as string | null, i.topic as string | null);
     case 'list_saved': return app.saved();

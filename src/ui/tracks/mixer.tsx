@@ -16,7 +16,7 @@ import { MixToggles, TrackPan, TrackSends, TrackVolume, type MixLineActions } fr
 /** The mixer. shownId: the track whose instrument is on show; effects: the song's effect tracks, which others send to, with their names. */
 export function Mixer({ engine, song, shownId, effects, lines, edits, actions, live }: {
   engine: Engine; song: Song; shownId: string; effects: readonly { id: string; name: string }[]; lines: MixLineActions; edits: SongEdits;
-  actions: Pick<TrackActions, 'onInstrument'>;
+  actions: Pick<TrackActions, 'onInstrument' | 'onAnalyse'>;
   /** Whether the meters move: not while nobody sees them. */
   live: boolean;
 }) {
@@ -28,6 +28,7 @@ export function Mixer({ engine, song, shownId, effects, lines, edits, actions, l
       <div className="mix-row">
         <section className="mix-strip mix-master" aria-label="Master">
           <span className="mix-name">Master</span>
+          <button className="mix-analyse" onClick={() => actions.onAnalyse(null)} title="Shows a picture of how loud each pitch of the song is, over the bars that loop or are on screen">Analyse…</button>
           <MasterFader engine={engine} song={song} edits={edits} lines={lines} live={live} />
         </section>
         {song.tracks.map(t => (

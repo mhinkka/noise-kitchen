@@ -55,6 +55,8 @@ export interface TrackActions {
   onTrackIn(id: string): void;
   /** Arms a track for playing and recording, or disarms it. */
   onArm(id: string): void;
+  /** Opens the Analyse window for a track, or with null for the whole song. */
+  onAnalyse(id: string | null): void;
 }
 
 /** The mark of an effect track, in place of the buttons for notes. */
@@ -85,6 +87,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
     else if (act === 'copy') actions.onCopy(t.id);
     else if (act === 'cut') actions.onCut(t.id);
     else if (act === 'paste') actions.onPaste(t.id);
+    else if (act === 'analyse') actions.onAnalyse(t.id);
     else if (act === 'up') move(-1);
     else if (act === 'down') move(1);
     else if (act === 'remove') actions.onRemove(t.id);
@@ -138,6 +141,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
             { act: 'dup', label: 'Duplicate track', keys: 'Ctrl+D' },
             { act: 'up', label: 'Move up', disabled: place === 0, sep: true },
             { act: 'down', label: 'Move down', disabled: place === count - 1 },
+            ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…', sep: true }]),
             { act: 'remove', label: 'Delete track', keys: 'Del', sep: true },
           ]}>
           <Swatches label="Track colour" palette={palette} current={t.color}

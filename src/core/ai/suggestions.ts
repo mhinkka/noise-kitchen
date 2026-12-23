@@ -12,6 +12,7 @@ export function suggestionsFor(ui: UiState): string[] {
   const inst = ui.track.instrument.trim(), sel = ui.selectedModules[0]?.name;
   const out = [
     ui.audio === 'waiting' && 'Why can’t I hear anything?',
+    (sel === 'SAMPLER' || sel === 'MULTI') && (sel === 'MULTI' ? 'What are these samples, and are they in tune?' : 'What is this sample?'),
     sel && `What does ${sel} do, and how do I use it?`,
     ui.pianoRoll && 'Suggest chords that fit the notes of this clip',
     ui.song.tracks === 1 && 'Add a drum track that fits this song',

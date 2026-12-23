@@ -17,6 +17,7 @@ const verb: Patch = { name: 'Hall', modules: [makeModule('return', 'ret1')], cab
 const world: EditWorld = {
   instrument: n => ({ hall: verb, lead }[n.trim().toLowerCase()]),
   moduleType: k => (['vco', 'vcf', 'vca', 'lfo', 'adsr'].includes(k.toLowerCase()) ? k.toLowerCase() as ModType : undefined),
+  sample: k => ({ kick: { id: 's1', name: 'Kick' }, 'bass e2': { id: 's2', name: 'Bass E2', root: 40, loop: { from: 10, to: 90, kind: 'forward' as const } } }[k.toLowerCase()]),
   trackPalette: ['#111111', '#222222'], cablePalette: ['#abcdef'],
 };
 const song: Song = songFromPatch(lead);

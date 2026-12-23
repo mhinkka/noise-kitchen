@@ -52,6 +52,8 @@ Operations, each an object with "op":
 - disconnect {from?, to?}: removes the cables between them, or all on the one given
 - makeSubPatch {modules: ids, name, id?}: puts modules into a new sub-patch
 - instrumentInfo {name?, description?: Markdown, category?}: the instrument's own, at any level
+- setSample {module: a SAMPLER, sample: id or name}
+- addZone {module: a MULTI, sample, root?: the note it sounds as recorded, low?, high?: the keys it plays for, cents?: -100 to 100, volume?: percent 0 to 200, pan?: -100 to 100, loop?}, changeZone {module, zone: from 1, and any of the same}, removeZone {module, zone}: notes as names such as C3; loop is false, or {from, to, kind?: "forward" or "both"} in samples of the file. To tune a sample that sounds 14 cents flat, set cents to 14. Samples cannot be made or edited
 Modules are named by id.`,
     input_schema: {
       type: 'object', additionalProperties: false, required: ['operations'],

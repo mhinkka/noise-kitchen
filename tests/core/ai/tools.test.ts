@@ -26,7 +26,7 @@ const UI: UiState = {
 const app: AppReader = {
   song: () => song, shownTrack: () => song.tracks[0].id, ui: () => UI,
   rack: () => ({ patch, selected: ['vcf1'] }),
-  docs: (m, t) => ({ m, t }), saved: () => ({ mySongs: [] }), attached: { names: [], get: () => undefined },
+  docs: (m, t) => ({ m, t }), saved: () => ({ mySongs: [] }), sampleName: () => 'Bell', attached: { names: [], get: () => undefined },
 };
 const read = (name: string, input: unknown) => {
   const r = runReadTool(app, name, input);

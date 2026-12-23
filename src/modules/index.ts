@@ -42,6 +42,7 @@ import quant from './quant';
 import ring from './ring';
 import sampler from './sampler';
 import scope from './scope';
+import spectrum from './spectrum';
 import seq from './seq';
 import seq3 from './seq3';
 import sh from './sh';
@@ -62,7 +63,7 @@ import sub from './sub';
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
   keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, multi, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, plate, scope, audio, newrow, sub, missing,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, plate, scope, spectrum, audio, newrow, sub, missing,
 };
 
 /** Built-in types that are never added from the Add module panel: sub-patches are made from modules, placeholders appear on loading. */

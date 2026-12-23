@@ -15,6 +15,7 @@ export interface SampleActions {
   onRename(id: string, name: string): void;
   onMove(ids: string[], category?: string): void;
   onSave(id: string): void;
+  onAnalyse(id: string): void;
   onDelete(ids: string[]): void;
   onTrack(id: string): void;
   onCopyId(id: string): void;
@@ -45,6 +46,7 @@ export function SampleDetails({ sample, places, ctx, listening, actions }: { sam
     <Facts facts={[...facts, ['Identifier', <span className="smw-id"><code>{id}</code>{' '}<button className="smw-link" onClick={() => actions.onCopyId(id)}>Copy</button></span>]]} />
     {reading && <p className="empty" role="status">Reading the sample…</p>}
     <div className="smw-acts">
+      <button onClick={() => actions.onAnalyse(id)} data-tip="Shows a picture of the sound, its pitches and how loud they are in time, and the note it plays.">Analyse…</button>
       <button onClick={() => actions.onSave(id)}>Save as WAV file</button>
       {!builtin && <button onClick={() => actions.onDelete([id])}>Delete</button>}
     </div>

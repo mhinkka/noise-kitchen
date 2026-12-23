@@ -21,6 +21,7 @@ import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { barBeat } from '../../core/songTime';
 import { quoted } from '../../core/undoLabels';
+import type { AnalyseSubject } from '../analysis/subject';
 import { ModuleMenu } from '../moduleMenu';
 import { InstrumentPalette } from '../instrumentPalette';
 import { WithPalette } from '../palette';
@@ -79,13 +80,15 @@ const MASTER_COLOR = '#d8d2c0';
 const noTrack = () => {};
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, lines, flash }: {
+export function TrackList({ engine, song, shownId, armed, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   onAdd: LoadInstrument;
   /** Opens the samples window, at a sample if one is given. */
   onSamples(id?: string): void;
   onSampleInfo(id: string): void;
+  /** Opens the Analyse window, for a recording, a track or the whole song. */
+  onAnalyse(s: AnalyseSubject): void;
   /** Which tracks show the lines of their knobs. */
   lines: OpenLines;
   /** Says something for a moment. */
@@ -263,6 +266,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, clips.selected), 'Crossfaded recordings');
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
     else if (pickFollow(act, clips.selected, edits)) return;
+    else if (act === 'analyse') onAnalyse({ sample: menuTake!.sample });
     else if (act === 'sampleinfo') onSampleInfo(menuTake!.sample);
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };

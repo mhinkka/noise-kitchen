@@ -4,6 +4,13 @@ import { useLayoutEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { measureLoad, renderSong } from '../../audio/offline';
 import { filesNamed } from '../../core/ai/conversation';
+import { sampleName, storedSample, listSamples } from '../../audio/samples';
+import { channelsOf, soundAnalysis } from '../../audio/soundAnalysis';
+import { ANALYSIS_TOOL, sampleLine } from '../../core/ai/analysisTool';
+import { loopJump } from '../../core/analysis/soundFacts';
+import { oneChannel } from '../../core/analysis/spectrogram';
+import { soundFileFacts } from '../../core/soundFile';
+import { sampleIds } from '../../core/subpatch';
 import { offeredModels, usableModel } from '../../core/ai/models';
 import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
 import { describeUi, type UiState } from '../../core/ai/uiState';
@@ -26,11 +33,12 @@ import { MEASURE_TOOL } from '../../core/ai/measureTool';
 import { suggestionsAfter, suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
 import { AppControl, UI_TOOLS, type AppActions } from './appControl';
-import { assistantPrompt, instrumentList, instrumentNamed, moduleTypeOf, readDocs, readSaved } from './appReader';
+import { assistantPrompt, instrumentList, instrumentNamed, moduleTypeOf, readDocs, readSaved, sampleNamed } from './appReader';
 import { SongImprover, type Improvement } from './improver';
 import { libraryWork } from './libraryControl';
 import { SongEditor } from './songEditor';
-import { SongMeasurer } from './songMeasurer';
+import { SongMeasurer, type MeasureParts } from './songMeasurer';
+import { SoundAnalyst } from './soundAnalyst';
 import { webSearchAccess } from './webSearchAccess';
 import { AssistantLoop, type Approve, type Streamer } from './assistantLoop';
 import { attachments } from './attachmentStore';
@@ -46,12 +54,12 @@ export interface AppView {
 /** Which of the app's dialogs and windows is open, for the dialog's title. */
 export interface OpenDialogs {
   settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
-  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
+  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
 }
 
 /** The titles of the dialogs App keeps in one state. */
 const OTHER: Record<NonNullable<OpenDialogs['other']>, string> = {
-  samples: 'Samples', sample: 'Sample properties', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', saveMidi: 'Save MIDI file',
+  samples: 'Samples', sample: 'Sample properties', analyse: 'Analyse (a picture of a sound)', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', saveMidi: 'Save MIDI file',
 };
 
 /** The title of the dialog open, the topmost first, or null. help: the name of the module whose documentation is open. */
@@ -148,6 +156,7 @@ class AppBridge {
     docs: readDocs,
     attached: attachments,
     saved: readSaved,
+    sampleName,
   };
 
   /** What changes the UI. */
@@ -162,19 +171,34 @@ class AppBridge {
   readonly editor = new SongEditor({
     song: () => this.view.song,
     shownTrack: () => this.view.trackId,
-    world: () => ({ instrument: instrumentNamed, moduleType: moduleTypeOf, trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
+    world: () => ({ instrument: instrumentNamed, moduleType: moduleTypeOf, sample: sampleNamed, trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
     setSong: (s, label) => this.actions.changeSong(() => s, label),
     openTransaction: () => this.actions.openTransaction(),
     commit: label => this.actions.commit(label),
     rendered: this.rendered,
   });
 
-  /** What measures the song, at the sample rate it plays with. */
-  readonly measurer = new SongMeasurer({
-    render: async (s, { from, to }, cancelled) => {
-      const sampleRate = this.view.engine.ctx.sampleRate, buf = await renderSong(s, { from, to, tail: 0 }, { sampleRate, cancelled });
-      return { channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)), rate: sampleRate };
+  /** Plays bars silently, at the sample rate the song plays with. */
+  readonly #render: MeasureParts['render'] = async (s, { from, to }, cancelled) => {
+    const sampleRate = this.view.engine.ctx.sampleRate, buf = await renderSong(s, { from, to, tail: 0 }, { sampleRate, cancelled });
+    return { channels: channelsOf(buf), rate: sampleRate };
+  };
+
+  /** What analyses samples and tracks. */
+  readonly analyst = new SoundAnalyst({
+    render: this.#render, now: () => performance.now(), list: listSamples,
+    facts: ({ channels, rate }) => soundAnalysis.factsOf([...channels], rate),
+    sample: async (id, loop) => {
+      const found = await soundAnalysis.sample(this.view.engine.ctx, id), bytes = storedSample(id)?.bytes;
+      if (!found) return null;
+      const jump = loop && loopJump(oneChannel(channelsOf(found.buffer)), { from: Math.round(loop.from * found.scale), to: Math.round(loop.to * found.scale) });
+      return { id, name: sampleName(id) ?? id, rate: bytes && soundFileFacts(bytes)?.rate, facts: found.facts, jump };
     },
+  });
+
+  /** What measures the song. */
+  readonly measurer = new SongMeasurer({
+    render: this.#render,
     load: (p, steady) => measureLoad(p, this.view.engine.ctx.sampleRate, steady),
     now: () => performance.now(),
   });
@@ -196,6 +220,7 @@ class AppBridge {
           record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),
         }))
           : name === MEASURE_TOOL.name ? this.measurer.run(this.view.song, input, signal)
+          : name === ANALYSIS_TOOL.name ? this.analyst.run(this.view.song, input, signal)
             : runReadTool(this.reader, name, input));
 
   /** Shows in the app what a change names: its clip in the piano roll, or its module on the rack, or its track. A change undone since shows nothing. */
@@ -206,8 +231,11 @@ class AppBridge {
   };
 }
 
+/** The most samples of a tracker file told in the first pass. */
+const MAX_SAMPLES_TOLD = 48;
+
 /** Every tool, in a fixed order so that the start of each request stays cached. */
-const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL];
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL];
 
 /** The model chosen in Settings, or the best one offered if the account does not list it. Without a key every model is offered. */
 function modelNow() {
@@ -246,7 +274,8 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
     },
   }));
   return useMemo(() => {
-    const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: instrumentList });
+    const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: instrumentList,
+      samples: async song => (await bridge.analyst.facts([...new Set(song.tracks.flatMap(t => sampleIds(t.instrument)))].slice(0, MAX_SAMPLES_TOLD))).map(sampleLine) });
     return {
       loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()), suggestAfter: changed => suggestionsAfter(bridge.ui(), changed),
       improve: (opened, how) => { setSettings({ assistantOpen: true }); void improver.improve(opened, how); },

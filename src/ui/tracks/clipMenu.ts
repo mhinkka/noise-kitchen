@@ -48,7 +48,7 @@ export function clipItems({ take, repeats, crossfades, splitAt, follow }: ClipMe
       { act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt },
       { act: 'loop', label: 'Loop the song here' },
     ],
-    take ? [{ act: 'sampleinfo', label: 'Sample properties…' }, { act: 'save', label: 'Save the recording as a file…' }] : [],
+    take ? [{ act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' }] : [],
     [
       { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },

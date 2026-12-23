@@ -28,6 +28,7 @@ import { Fields, operationsOf } from './opFields';
 import { applyLineOp } from './lineOps';
 import { applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
+import { applySampleOp, isSampleOp, SAMPLE_OPS, type FindSample } from './sampleOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { ToolInputError, trackIn } from './toolInput';
 
@@ -51,6 +52,8 @@ export interface EditWorld {
   instrument(name: string): Patch | undefined;
   /** A module type by its type or name, or undefined. */
   moduleType(key: string): ModType | undefined;
+  /** A sample of this browser by its id or name. */
+  sample: FindSample;
   /** The colours new tracks and cables take in turn. */
   trackPalette: readonly string[];
   cablePalette: readonly string[];
@@ -336,7 +339,7 @@ export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 
   'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
 
 /** The names of edit_instrument's operations. */
-export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo'] as const;
+export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS] as const;
 
 /** The song through its gate; a song the gate refuses is an error, never used. */
 function gate(s: Song): Song {
@@ -374,6 +377,13 @@ export function editInstrument(song: Song, trackKey: string, pathIds: readonly s
   const here = () => path.in(root)!;
 
   for (const { op, f } of operationsOf(ops)) {
+    if (isSampleOp(op)) {
+      const done = applySampleOp(here(), op, f, w.sample, pitchOf);
+      f.done();
+      change(() => done.patch);
+      changes.push({ text: `${done.text} in ${where}`, track: t0.id, module: done.module, ...at });
+      continue;
+    }
     switch (op) {
       case 'addModule': {
         const key = f.str('type'), type = w.moduleType(key);

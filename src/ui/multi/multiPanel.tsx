@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { MultiAudio } from '../../audio/multiAudio';
 import { listSamples, onSamplesChanged } from '../../audio/samples';
 import { zoneSounds } from '../../audio/zoneSounds';
-import { addZone, changeZone, EMPTY_MULTI, MAX_GAIN, MAX_ZONES, removeZone, type Zone } from '../../core/multi';
+import { addZone, changeZone, EMPTY_MULTI, MAX_GAIN, MAX_ZONES, removeZone, tunedTo, type Zone } from '../../core/multi';
 import { bip, param, pct } from '../../core/params';
 import { pitchName } from '../../core/scales';
 import type { Loop } from '../../core/wavFile';
@@ -97,6 +97,12 @@ function ZoneEditor({ zone, index, list }: { zone: Zone; index: number; list: un
     <div className="smprow">
       <SamplePicker value={zone.sample} empty="Sample" onChoose={id => set({ sample: id, loop: zoneFacts(id).loop }, 'Chose a sample for MULTI')} />
       <PlayZone zone={zone} lit={() => playing().length > 0} />
+      <button className="tg" disabled={!wave} data-tip={X.analyse.text} data-tip-title={X.analyse.label} onClick={() => a.analyse({
+        sample: zone.sample, loop: zone.loop, use: {
+          label: 'Use in MULTI', tip: 'Sets Root and Fine of this sample to the note found, so that it plays in tune.',
+          use: note => a.changeMulti(mod.id, m => (m.zones[index]?.sample === zone.sample ? changeZone(m, index, tunedTo(note)) : m), 'Tuned a sample to its own note'),
+        },
+      })}>Analyse</button>
     </div>
     <div className="smprow mlt-loop">
       <select aria-label="Loop" value={zone.loop?.kind ?? ''} disabled={!wave} data-tip={X.loop.text} data-tip-title={X.loop.label} onChange={e => setKind(e.target.value)}>
@@ -155,6 +161,7 @@ export function MultiPanel() {
           {!multi.zones.length && <p className="mlt-none">Add a sample below, or drop audio files here.</p>}
         </div>
         {!full && <div className="smprow"><SamplePicker value="" empty="Add a sample…" onChoose={add} /><FileButton text="Load files" many onFiles={f => a.loadZones(mod.id, f)} /></div>}
+        {multi.zones.length > 0 && <button className="tg" data-tip={X.notes.text} data-tip-title={X.notes.label} onClick={() => a.findNotes(mod.id)}>Find the notes</button>}
         </div>
         <div className="mlt-right">{zone && <ZoneEditor key={at} zone={zone} index={at} list={list} />}</div>
       </div> : <EnvelopeEditor key={tab} env={multi[tab]} kind={ENVELOPES[tab]} places={() => voices().flatMap(v => v.playing()).flatMap(n => n.envelope(tab) ?? [])} onBegin={a.begin} onChange={(e, label) => a.changeMulti(mod.id, m => ({ ...m, [tab]: e }), label)} />}

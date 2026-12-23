@@ -19,7 +19,7 @@
 .mix-togs .trk-enabled{flex-basis:100%}
 .mix-strip .trk-fx{place-self:start center}
 .mix-name{grid-row:1}
-.mix-togs{grid-row:2}
+.mix-togs,.mix-strip>.mix-analyse{grid-row:2;align-self:start}
 .mix-strip>:is(.trk-sends,.trk-fx){grid-row:3}
 .mix-strip>.trk-slide{grid-row:4}
 .mix-strip>.fader{grid-row:5}
