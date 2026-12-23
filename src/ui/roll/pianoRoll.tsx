@@ -28,6 +28,7 @@ import { OthersButton, PassageBar } from './passageBar';
 import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
 import { RollRuler } from './rollRuler';
+import { useDrumInSight, useDrumRows } from './useDrumRows';
 import { usePassage } from './usePassage';
 import { useNotes, type RollView } from './useNotes';
 import { useStepInput, useStepPlace } from './useStepInput';
@@ -65,11 +66,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const drums = useMemo(() => playsDrums(track.instrument), [track.instrument]), key = drums ? undefined : songKey;
   const drumView = drums && rollDrums, nameOf = (pitch: number) => (drums ? drumName(pitch) : pitchName(pitch, key));
   const stamp: Stamp = drums || (rollStamp === 'key' && !key) ? 'off' : rollStamp;
-  // A drum keeps the row it once had while the roll is open: rows that went with their last hit would slip away under the pointer
-  const [allDrums, setAllDrums] = useState(false), [used, setUsed] = useState<ReadonlySet<number>>(new Set());
-  const hit = track.clips.flatMap(c => c.notes.map(n => n.pitch)).filter(p => !used.has(p));
-  if (hit.length) setUsed(new Set([...used, ...hit]));
-  const rows = useMemo(() => (drumView ? RollRows.drums(used, allDrums) : RollRows.every), [drumView, used, allDrums]);
+  const drumRows = useDrumRows(engine, track, drumView), { rows, all: allDrums, setAll: setAllDrums } = drumRows;
   const size = drumView ? DRUMS : PIANO, KEYS = size.keys;
   const painted = useMemo(() => (drumView ? DRUM_ROWS : rowsOf(key)), [drumView, key]);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
@@ -116,9 +113,10 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const opened = useRef<RollRows | null>(null);
   useLayoutEffect(() => {
     const s = scroller.current!, was = opened.current;
-    // Goes there again only in the other view, or with other drums shown
-    if (was && (was === rows || (drumView && was !== RollRows.every))) return;
+    if (was === rows) return;
     opened.current = rows;
+    // Goes there again only in the other view. With other drums shown, those in sight stay
+    if (was && drumView && was !== RollRows.every) { s.scrollTop = rows.keepTop(was, s.scrollTop, row); return; }
     const pitches = clip.notes.map(n => n.pitch).sort((a, b) => a - b), middle = pitches[pitches.length >> 1] ?? (drumView ? rows.pitches[rows.pitches.length >> 1] : C4);
     s.scrollTop = (rows.rowOf(middle) + 0.5) * row - s.clientHeight / 2;
     if (was) return;
@@ -126,6 +124,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     s.focus({ preventScroll: true });
   }, [clip, row, from, zoom, rows, drumView]);
   useKeptScroll(scroller, drumView ? 'drums' : 'notes', clipId);
+  useDrumInSight(scroller, area, drumRows, row, drumView);
   // The place of step input stays in sight as it moves on
   const { on: stepOn, at: stepAt } = steps;
   useEffect(() => {
@@ -241,7 +240,8 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
         <div className="roll-body" style={{ width: KEYS + beats * zoom }}>
           <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} beatsPerBar={beatsPerBar} zoom={zoom} left={beat => (beat - from) * zoom}
             range={chosen} onChoose={passage.choose}
-            corner={drumView && <button aria-pressed={allDrums} onClick={() => setAllDrums(!allDrums)} title={allDrums ? 'Show only the common drums and those this track uses' : 'Show every drum of the kit'}>{allDrums ? 'Fewer drums' : 'All drums'}</button>} />
+            corner={drumView && <button className={'tl-metro' + (allDrums ? ' on' : '')} aria-pressed={allDrums} onClick={() => setAllDrums(!allDrums)}
+              title={allDrums ? 'All drums: every drum of the kit has a row. Click here for only the common drums and those used or played here.' : 'All drums: click to show a row for every drum of the kit, not only for the common ones and those used or played here'}><i className="swled" />All drums</button>} />
           <div className="roll-main">
             <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} />
             <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}

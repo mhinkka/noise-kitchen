@@ -50,7 +50,7 @@ describe('the beats of a melody', () => {
   });
 });
 
-const melody = { notes: sung([[60, 1], [62, 1], [64, 1], [65, 1], [67, 2]], 120), tuning: 0, heard: 4 };
+const melody = { notes: sung([[60, 1], [62, 1], [64, 1], [65, 1], [67, 2]], 120), tuning: 0, slides: 0, heard: 4 };
 
 describe('notes over their recording', () => {
   const s: Song = { ...songFromPatch({ modules: [], cables: [] }), bpm: 60 };

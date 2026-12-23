@@ -12,8 +12,12 @@ import type { ModuleSpec } from '../core/types';
 const SETTINGS = ['tune', 'decay', 'tone', 'level', 'drum'];
 /** Constant sources that carry notes to the processor, used in turn. More notes than this at once are rare, and a millisecond apart is enough. */
 const LANES = 8;
-/** How long a note stays on its lane, in seconds. */
+/** How long a note of the song stays on its lane, in seconds: it is planned ahead. */
 const LANE_HOLD = 0.001;
+/** The same for one played by hand, which is to sound now: the sound thread is often past that moment already, and would miss a short one altogether. */
+const HAND_HOLD = 0.2;
+/** What is added to the velocity of a note played by hand, too little to hear, so that the same drum of the song on its lane meanwhile is another voltage, and strikes too. */
+const HAND_MARK = 0.0002;
 /** The processor's input channels after the lanes. */
 export const JACKS = ['kick', 'snare', 'closed', 'open', 'gate', 'voct', 'vel'];
 /** Its output channels. A jack of its own takes its drums out of the mix. */
@@ -61,8 +65,9 @@ export class KitAudio extends DspModule implements NoteReceiver {
     }
     const { offset } = this.lanes[this.lane];
     this.lane = (this.lane + 1) % LANES;
-    offset.setValueAtTime(n + clamp(vel, 0, 1) / 2, t);
-    offset.setValueAtTime(0, t + LANE_HOLD);
+    const byHand = source !== 'track';
+    offset.setValueAtTime(n + (clamp(vel, 0, 1) + (byHand ? HAND_MARK : 0)) / 2, t);
+    offset.setValueAtTime(0, t + (byHand ? HAND_HOLD : LANE_HOLD));
   }
 
   /** A drum rings out by itself; only a recording needs to know that the key is up. */

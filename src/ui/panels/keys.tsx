@@ -39,7 +39,7 @@ export default function KeysPanel() {
   const on = (n: number, vel = 0.8) => { player()?.noteOn(n, vel); setDown(s => new Set(s).add(n)); };
   const off = (n: number) => { audio()?.noteOff(n); setDown(s => { const c = new Set(s); c.delete(n); return c; }); };
 
-  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, -3, 3)); });
+  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, -3, 3)); }, () => !!audio()?.anyOutputPatched());
   const midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
     if (audio()?.wheels(d)) return;

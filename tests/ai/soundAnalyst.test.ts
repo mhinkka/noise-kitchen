@@ -31,13 +31,17 @@ describe('analysing for the assistant', () => {
   });
 
   it('tells the melody of a sample without one clear note, and does not look for it in one with', async () => {
-    const heard = { notes: [57, 60, 62].map((pitch, i) => ({ at: i * 0.5, secs: 0.4, pitch, vel: 0.8, sure: pitch !== 60 })), tuning: 0.2, heard: 2 }, melody = vi.fn(async () => heard);
+    const heard = { notes: [57, 60, 62].map((pitch, i) => ({ at: i * 0.5, secs: 0.4, pitch, vel: 0.8, sure: pitch !== 60 })), tuning: 0.2, slides: 0.1, heard: 2 }, melody = vi.fn(async () => heard);
     const nothing = await analyst({ melody }).run({ samples: ['kick'] });
     expect(melody).not.toHaveBeenCalled();
     expect(nothing.text).not.toContain('melody');
     const sung = async (id: string) => ({ id, name: 'Hum', facts: { ...soundFacts([tone(220, 0.5)], RATE), pitch: null } });
     const out = JSON.parse((await analyst({ melody, sample: sung }).run({ samples: ['kick'] })).text).samples[0];
     expect(out.melody).toMatchObject({ notes: '3, of which 1 not sure (?)', tuning: 'all of it 20 cents sharp, left out of the notes', startLengthNote: '0.00 0.40 A3, 0.50 0.40 C4?, 1.00 0.40 D4' });
+    expect(out.melody).not.toHaveProperty('slides');
+    const calls = { notes: heard.notes.map((n, i) => ({ ...n, pitch: n.pitch + i * 12 })), tuning: null, slides: 0.5, heard: 2 };
+    const told = JSON.parse((await analyst({ melody: async () => calls, sample: sung }).run({ samples: ['kick'] })).text).samples[0].melody;
+    expect(told).toMatchObject({ range: 'A3 to D6', tuning: expect.stringContaining('none'), slides: expect.stringContaining('50%'), leaps: expect.stringContaining('not mistakes') });
     expect(JSON.parse((await analyst({ sample: sung }).run({ samples: ['kick'] })).text).samples[0].melody).toContain('none that could be followed');
   });
 

@@ -15,6 +15,14 @@ export type Tune = readonly (readonly [pitch: number, secs: number])[];
 /** What a tune is hummed over: noise and a low rumble, as gains beside a voice that peaks near 0.4; off: how far from the keyboard it is sung, in semitones. */
 export interface Room { noise?: number; rumble?: number; off?: number; seed?: number }
 
+/** A voice that swoops through some pitches, holding each for so many seconds and sliding to the next in 0.12 s, as people call and cats mew. */
+export function swooped(held: Tune, rate = 24000): Float32Array {
+  const SLIDE = 0.12, course = held.flatMap(([pitch, secs], i) => [...Array<number>(Math.round(secs * rate)).fill(pitch),
+    ...(i + 1 < held.length ? Array.from({ length: Math.round(SLIDE * rate) }, (_, k) => pitch + ((held[i + 1][0] - pitch) * k) / (SLIDE * rate)) : [])]);
+  let round = 0;
+  return Float32Array.from(course, p => { round += (440 * 2 ** ((p - 69) / 12)) / rate; return [0.5, 0.3, 0.15].reduce((v, a, k) => v + a * Math.sin(2 * Math.PI * (k + 1) * round), 0) * 0.4; });
+}
+
 /** A tune hummed by a voice with overtones, that slides from note to note, has vibrato and drifts, as people do. */
 export function hummed(tune: Tune, { noise: hiss = 0, rumble = 0, off = 0, seed = 1 }: Room = {}, rate = 24000): Float32Array {
   const out: number[] = [];

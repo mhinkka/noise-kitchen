@@ -4,6 +4,7 @@ import { gmDrumName } from '../../core/generalMidi';
 import { clamp, noteName } from '../../core/params';
 import { keyLabel, useComputerKeys } from '../computerKeys';
 import { useAudio, usePanel } from '../context';
+import { drumTip } from '../drumTip';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
 import { useLatest, useRaf } from '../hooks';
 import { useLiveNotes } from '../liveNotes';
@@ -28,7 +29,6 @@ const PADS: readonly (readonly [note: number, label: string])[] = [
 /** The pads of every drum: a press plays one, and each lights up when it is struck, from wherever. */
 function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: number): void }) {
   const audio = useAudio<KitAudio>();
-  const { spec } = usePanel();
   const lights = useRef(new Map<number, HTMLElement>());
   /** The note each pointer holds. */
   const held = useRef(new Map<number, number>());
@@ -50,8 +50,7 @@ function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: num
       {PADS.map(([n, label]) => {
         const key = keyLabel(n - base);
         return (
-          <button key={n} aria-label={gmDrumName(n)} data-tip-title={gmDrumName(n)}
-            data-tip={`MIDI note ${n}, ${noteName(n - MIDI_C4)}.${key ? ` Key ${key} plays it.` : ''} ${spec.doc.extra?.pads.text}`}
+          <button key={n} aria-label={gmDrumName(n)} {...drumTip(n, key)}
             onPointerDown={e => { if (e.button) return; held.current.set(e.pointerId, n); on(n); }}
             onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); on(n); off(n); } }}>
             <i ref={el => { if (el) lights.current.set(n, el); else lights.current.delete(n); }} />{label}
@@ -69,7 +68,7 @@ export default function KitPanel() {
   const player = useLiveNotes(audio, ['keys', 'midi']);
   const base = BASE + mod.params.oct * 12;
   const on = (n: number, vel = PAD_VEL) => player()?.noteOn(n, vel), off = (n: number) => audio()?.noteOff(n);
-  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); });
+  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); }, () => !!audio()?.anyOutputPatched());
   const midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
     if (cmd === 0x90 && d[2] > 0) on(d[1], d[2] / 127);

@@ -7,6 +7,9 @@ import { TrackPlayer } from '../../audio/trackPlayer';
 import { isBlackKey } from '../../core/notes';
 import { drumName } from '../../core/rollRows';
 import { MAX_PITCH, pitchName, type SongKey } from '../../core/scales';
+import { drumTip } from '../drumTip';
+import { useKeyLabels } from '../computerKeys';
+import { useKeyboardThere } from '../keyboardThere';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
 import { usePressedKeys } from './pressedKeys';
@@ -26,6 +29,7 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
 }) {
   // The one under the pointer shows by itself, as an instrument without a keyboard holds no notes
   const [down, setDown] = useState<number | null>(null), pressed = usePressedKeys(engine, trackId);
+  const letters = useKeyLabels(trackId), keyboard = useKeyboardThere();
   const [player] = useState(() => new TrackPlayer(engine, 'live'));
   useEffect(() => () => player.allOff(), [player]);
   const key = usePointerKeys({
@@ -35,7 +39,7 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
   });
   return (
     <div className="roll-keys" aria-hidden="true">
-      {pitches.map(p => <div key={p} data-pitch={p} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>{drums ? drumName(p) : named(p, song) && pitchName(p, song)}</div>)}
+      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>{drums ? <><span>{drumName(p)}</span>{keyboard && letters.has(p) && <kbd>{letters.get(p)}</kbd>}</> : named(p, song) && pitchName(p, song)}</div>)}
     </div>
   );
 });

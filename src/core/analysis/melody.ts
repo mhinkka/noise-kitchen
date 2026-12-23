@@ -25,7 +25,7 @@ const CHOICES = 6;
 /** How clear a pitch must be to count, 1 being a wave that repeats exactly. Noise alone seldom gets there. */
 const CLEAR = 0.42;
 /** What an octave lower costs, as a wave is as alike after two rounds as after one; a change of a semitone from look to look; and starting or ending a sound. */
-const LOWER = 0.06, MOVE = 0.035, TURN = 0.35;
+const LOWER = 0.09, MOVE = 0.035, TURN = 0.35;
 /** What a look off its note costs at most, in semitones, and what going to another note costs: a note must be worth it to be one, so vibrato and slides are none. */
 const OFF = 1.2, CHANGE = 2.4;
 /** The shortest note, and the longest that counts as a slide where it lies between the notes before and after it, in seconds. */
@@ -95,18 +95,20 @@ interface Course { pitch: (number | null)[]; clear: number[]; level: number[] }
 /** Follows the pitch through a sound. */
 function courseOf(y: Float32Array, rate: number): Course {
   const hop = HOP * rate, size = Math.round(LOOK * rate), most = Math.min(size >> 1, Math.ceil(rate / LOWEST) + 2), least = Math.max(2, Math.floor(rate / HIGHEST));
+  const high = noteOf(HIGHEST), costOf = (c: { note: number; clear: number }) => 1 - c.clear + LOWER * ((high - c.note) / 12);
   const looks: { note: number; clear: number }[][] = [], level: number[] = [];
   for (let at = 0; at + size <= y.length; at = Math.round(looks.length * hop)) {
     const alike = alikeness(y, at, at + size, most);
     const found = alike ? hillsOf(alike).filter(h => h >= least && alike[h] > CLEAR / 2).map(h => { const r = roundAt(alike, h); return { note: noteOf(rate / r.round), clear: r.height }; }) : [];
-    looks.push(found.sort((a, b) => b.clear - a.clear).slice(0, CHOICES));
+    // A high note comes again at many rounds, and the clearest of them need not be the first: so the lower ones count for less here too
+    looks.push(found.sort((a, b) => costOf(a) - costOf(b)).slice(0, CHOICES));
     let sum = 0;
     const middle = at + (size >> 1), half = Math.round(hop);
     for (let i = middle - half; i < middle + half; i++) sum += y[i] * y[i];
     level.push(Math.sqrt(sum / (2 * half)));
   }
   // The last choice of each look is that nobody sings
-  const high = noteOf(HIGHEST), way = bestWay(looks.map(l => [...l.map(c => 1 - c.clear + LOWER * ((high - c.note) / 12)), 1 - CLEAR + LOWER * 2.5]), (i, a, b) => {
+  const way = bestWay(looks.map(l => [...l.map(costOf), 1 - CLEAR + LOWER * 2.5]), (i, a, b) => {
     const from = looks[i - 1][a], to = looks[i][b];
     return from && to ? MOVE * Math.min(16, Math.abs(from.note - to.note)) : from || to ? TURN : 0;
   });
@@ -186,10 +188,10 @@ const mean = (list: readonly number[]) => list.reduce((s, v) => s + v, 0) / list
 export function melodyOf(x: Float32Array, rate: number): Melody | null {
   const heard = Math.min(x.length / rate, MOST_HEARD), { y, rate: slow } = readied(x.subarray(0, Math.round(heard * rate)), rate), { pitch, clear, level } = courseOf(y, slow);
   const sliding = slidingIn(pitch), steady = (from: number, to: number) => pitch.slice(from, to).filter((p, i): p is number => p !== null && !sliding[from + i]);
-  const held = (r: Run) => steady(r.from, r.to).length * HOP, cut = (tuned: number) => withoutSlides(runsOf(pitch, sliding, tuned), held);
+  const held = (r: Run) => steady(r.from, r.to).length * HOP, cut = (tuned: number) => withoutSlides(runsOf(pitch, sliding, tuned).flatMap(r => struckAgain(r, level)), held);
   // First by all that is held, then by the notes that gives, each counting once
   const rough = cut(tuningOf(steady(0, pitch.length)).by), agreed = tuningOf(rough.filter(r => held(r) >= HELD).map(r => middleOf(steady(r.from, r.to))));
-  const tuning = agreed.agree >= IN_TUNE ? agreed.by : null, runs = cut(tuning ?? 0).flatMap(r => struckAgain(r, level)).filter(r => (r.to - r.from) * HOP >= SHORTEST - 1e-9);
+  const tuning = agreed.agree >= IN_TUNE ? agreed.by : null, runs = cut(tuning ?? 0).filter(r => (r.to - r.from) * HOP >= SHORTEST - 1e-9);
   const loudest = Math.max(...runs.map(r => Math.max(...level.slice(r.from, r.to))));
   const notes = runs.map((r): MelodyNote => ({
     at: r.from * HOP + LOOK / 2, secs: (r.to - r.from) * HOP, pitch: r.pitch,

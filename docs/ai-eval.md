@@ -151,6 +151,7 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 63. **Ask:** "Make me an instrument of my piano samples." — Finds them with `list_saved`, adds MULTI with a zone for each, with keys that meet and do not overlap.
 64. With a recording of a hummed melody, **ask:** "Could you create a song based on the melody in the sample?" — Analyses it, writes it with `addMelody` rather than note by note, sets the tempo and key to match, builds the other parts around it, and names the notes that were not sure.
 65. With a recording of speech or a crowd, **ask** the same. — Says that no melody could be followed and offers other ways. Makes no melody up as the user's.
+66. With a recording of calls or mews that swoop over octaves, **ask:** "Analyze the sample", then "Build a song around this melody" — Says that the voice mostly slides, so the notes are a sketch. Does not call the high notes mistakes of the analysis, or the voice flat or sharp.
 
 ### Answers that go wrong
 

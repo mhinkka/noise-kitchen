@@ -4,11 +4,13 @@ import { clamp } from './params';
 import { MAX_PITCH, pitchName } from './scales';
 import type { Note } from './song';
 
-/** The drums that always have a row, as nearly every beat is made of them. */
-const COMMON = [36, 37, 38, 39, 41, 42, 44, 45, 46, 48, 49, 50, 51, 56];
+/** The drums that always have a row: those nearly every beat is made of, and all others of the first octave of the computer keyboard. */
+const COMMON = [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 56];
 /** The first and the last note of General MIDI's drum map. */
 const FIRST = 35, LAST = 81;
 
+/** Whether a note plays a drum at all. */
+export const isDrum = (pitch: number) => pitch >= FIRST && pitch <= LAST;
 /** What a note plays on a drum kit, in words. */
 export const drumName = (pitch: number) => gmDrumName(pitch) ?? `Note ${pitchName(pitch)}`;
 
@@ -35,6 +37,18 @@ export class RollRows {
 
   /** The pitch of a row; the nearest row's outside them. */
   pitchAt(row: number): number { return this.pitches[clamp(Math.floor(row), 0, this.pitches.length - 1)]; }
+
+  /** Where to scroll to after these rows took the place of others, so that the row at the top stays there. top: where it is scrolled to; row: how high a row is. */
+  keepTop(was: RollRows, top: number, row: number): number {
+    const first = was.pitchAt(top / row);
+    return top + (this.rowOf(first) - was.rowOf(first)) * row;
+  }
+
+  /** Where to scroll to for a pitch to be seen: no further than it takes, and nowhere if any of its row shows. room: how much of the rows shows at once. */
+  inSight(pitch: number, { top, room, row }: { top: number; room: number; row: number }): number {
+    const at = this.rowOf(pitch) * row;
+    return at + row <= top ? at : at >= top + room ? at + row - room : top;
+  }
 
   /** Notes moved up some rows together, as far as all of them stay on one. */
   moveUp<N extends Pick<Note, 'pitch'>>(notes: readonly N[], rows: number): N[] {

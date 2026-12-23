@@ -19,7 +19,7 @@ export function ArmedInput({ engine, trackId }: { engine: Engine; trackId: strin
   useEffect(() => () => player.rest(), [player, trackId]);
 
   useComputerKeys(BASE + octave * 12, n => { if (!panelHears('keys')) player.on(trackId, n, KEY_VEL); }, n => player.off(n),
-    d => { if (!panelHears('keys')) setOctave(o => clamp(o + d, -3, 3)); });
+    d => { if (!panelHears('keys')) setOctave(o => clamp(o + d, -3, 3)); }, () => !panelHears('keys'), trackId);
   useMidiInput(d => {
     const pedal = midiKind(d) === MIDI.control && d[1] === CC.sustain;
     // What was started here also ends here, even if a panel has taken over

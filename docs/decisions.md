@@ -323,7 +323,8 @@ web are somebody's arrangement, so none is in the repository.
 **Decision.** KIT is a single `DspModule` with one self-contained class, `KitDsp`. A table (`drums`) says for each note from 35
 to 81 which parts its sound is made of, and one voice knows how to play them all. A note travels on one of eight input
 channels, as a voltage that jumps from 0 to the note number plus half its velocity, for a millisecond. The trigger jacks are
-read from the same inputs.
+read from the same inputs. A note played by hand stays for 0.2 seconds: it is for now, a moment the sound thread is often past already, and one of a
+millisecond was then missed altogether (14 of 80 clicks in Chrome with nothing else playing).
 
 **Why.** 47 modules would cost the sound thread far more: sixteen drums at once take about 2% of it here. Messages to a processor arrive some
 blocks late and at no exact time, and when a song is rendered to a file they may not arrive in time at all. A voltage is
@@ -1521,6 +1522,8 @@ the two would drift apart. As a view, a beat drawn in cells can be recorded over
 
 - **A hit belongs to the cell it starts in**, also when it was played off the grid, and is drawn where it is. So the drum view hides nothing, and a click
   on such a cell takes the hit out instead of doubling it. A hit is drawn as long as the grid, as a drum rings the same however long its note is.
+- **A drum played by hand gets a row, and is scrolled to if out of sight.** Otherwise a drum was heard with nothing lit, as only the common ones and
+  those in the clips had rows. The rows in sight stay in place as one is added.
 - **Drums keep their row while the roll is open.** Otherwise, taking out the last hit of a rare drum would move all rows under the pointer.
 - **Step input counts what was held once all keys are up**, so a chord need not be pressed at one instant, and → can lengthen it meanwhile. It listens to
   `engine.held`, which hears every keyboard there is. While something is recorded it writes nothing, as the recording does.
@@ -1540,6 +1543,13 @@ writes them with `addMelody`; the menu of a recording does the same without the 
   which beat the note falls on. Looked at one by one, noise adds notes, vibrato and slides split them, and one late note shifts all after it. In the tests' hummed
   tune with rumble and noise, this found all notes where a simple follower lost some and added many.
 - **What lies below 75 Hz is left out**, as rumble and hum there are often louder than the voice. So a bass line below about D2 is not followed.
+- **A slide is not made of notes.** The first real recording was of calls that swoop over almost three octaves. Its pitch was followed well, but each swoop was
+  cut into several notes, and a tuning was worked out of what only slid past. Now a moment where the pitch moves faster than 25 semitones a second, which vibrato
+  does not, hardly counts for any note: the notes are where the voice holds or turns. The tuning is that of the notes held, and none if they do not agree on one.
+- **The octave is weighed before the choices of a moment are cut to six.** A high note repeats up to 17 times within a look, and the clearest repeats need not
+  include the first, so its true octave could be missing from the choice. This also ended the extra notes of a high voice in strong noise.
+- **What the numbers cannot say is told in words.** The assistant took the leaps for mistakes and the made-up tuning for bad singing. `melodyFacts` now
+  says when the voice mostly slides and when it goes far, so that the notes are a sketch, and the octaves those heard.
 - **One voice only.** Chords and mixes would need a trained model, which is far larger than the app.
 - **The assistant names the sample, not the notes.** Copying a hundred notes costs tokens and invites slips. `addMelody` takes what the analysis kept
   (`SoundAnalysis.melodyKnown`), as edits run at once and cannot wait for a worker; if nothing is kept, as after a reload, it says to analyse first.

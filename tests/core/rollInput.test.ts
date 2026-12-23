@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HeldNotes } from '../../src/audio/heldNotes';
 import { stampPitches, STAMPS } from '../../src/core/chordStamp';
 import { hitLength, hitsIn, paintHit } from '../../src/core/drumHits';
-import { drumName, RollRows } from '../../src/core/rollRows';
+import { drumName, isDrum, RollRows } from '../../src/core/rollRows';
 import { inKey } from '../../src/core/scales';
 import { makeClip, type Note } from '../../src/core/song';
 import { hasRoom, stepBack, stepLength, stepOn, writeStep } from '../../src/core/stepInput';
@@ -77,7 +77,7 @@ describe('the rows of the drum view', () => {
   it('are the common drums and those used, from the highest down, or all of the kit', () => {
     const rows = RollRows.drums([54, 36, 20]);
     expect(rows.pitches).toEqual([...rows.pitches].sort((a, b) => b - a));
-    expect([54, 36, 20, 40].map(p => rows.pitches.includes(p))).toEqual([true, true, true, false]);
+    expect([54, 36, 20, 52].map(p => rows.pitches.includes(p))).toEqual([true, true, true, false]);
     expect(RollRows.drums([], true).pitches).toHaveLength(47);
     expect([drumName(36), drumName(20)]).toEqual(['Bass Drum 1', 'Note G♯0']);
   });
@@ -87,9 +87,21 @@ describe('the rows of the drum view', () => {
       expect([rows.pitchAt(-3), rows.pitchAt(999)]).toEqual([rows.pitches[0], rows.pitches[rows.pitches.length - 1]]);
     }
   });
+  it('have every drum of the first octave of the computer keyboard', () => {
+    expect(Array.from({ length: 13 }, (_, i) => 36 + i).filter(p => !RollRows.drums([]).pitches.includes(p))).toEqual([]);
+    expect([34, 35, 81, 82].map(isDrum)).toEqual([false, true, true, false]);
+  });
+  it('stay where they are as others come, and scroll to a drum only when none of its row shows', () => {
+    const few = RollRows.drums([]), more = RollRows.drums([60, 52]), row = 20, room = 100;
+    // 60 comes above all and 52 between: what was at the top moves down by one row, or by two from below 52
+    expect([more.keepTop(few, 0, row), more.keepTop(few, 65, row), few.keepTop(few, 65, row)]).toEqual([20, 105, 65]);
+    expect(few.inSight(56, { top: 60, room, row })).toBe(0);
+    expect(few.inSight(56, { top: 15, room, row })).toBe(15);
+    expect(few.inSight(36, { top: 0, room, row })).toBe(few.pitches.length * row - room);
+  });
   it('move notes from drum to drum together, as far as all have a row', () => {
     const rows = RollRows.drums([]), at = (...ps: number[]) => ps.map(pitch => ({ pitch }));
-    expect(rows.moveUp(at(36, 39), 1)).toEqual(at(37, 41));
+    expect(rows.moveUp(at(36, 39), 1)).toEqual(at(37, 40));
     expect(rows.moveUp(at(36, 38), -5)).toEqual(at(36, 38));
     expect(rows.moveUp(at(36, 51), 9)).toEqual(at(37, 56));
   });

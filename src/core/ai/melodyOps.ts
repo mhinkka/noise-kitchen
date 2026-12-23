@@ -12,15 +12,21 @@ import { ToolInputError } from './toolInput';
 /** The most notes told one by one; the rest are written with addMelody all the same. */
 const TOLD = 150;
 
+/** From this share of the time on, a voice is said to slide, and from so many semitones between its lowest and highest note, to leap. */
+const SLIDES = 0.25, WIDE = 24;
+
 /** What is told of a melody. */
-export function melodyFacts({ notes, tuning, heard }: Melody) {
-  const cents = Math.round(tuning * 100), unsure = notes.filter(n => !n.sure).length;
+export function melodyFacts({ notes, tuning, slides, heard }: Melody) {
+  const cents = Math.round((tuning ?? 0) * 100), pitches = notes.map(n => n.pitch), low = Math.min(...pitches), high = Math.max(...pitches), unsure = notes.filter(n => !n.sure).length;
   const one = (n: MelodyNote) => `${n.at.toFixed(2)} ${n.secs.toFixed(2)} ${pitchName(n.pitch)}${n.sure ? '' : '?'}`;
   return {
     notes: `${notes.length}${unsure ? `, of which ${unsure} not sure (?)` : ''}`,
     tempo: `about ${melodyTempo(notes)} bpm: a guess, and half or double that fits as well`,
     likelyKeys: likelyKeys(notes.map(n => ({ pitch: n.pitch, length: n.secs }))).map(keyName).join(', '),
-    ...(Math.abs(cents) >= 10 ? { tuning: `all of it ${Math.abs(cents)} cents ${cents > 0 ? 'sharp' : 'flat'}, left out of the notes` } : {}),
+    ...(Math.abs(cents) >= 10 ? { tuning: `all of it ${Math.abs(cents)} cents ${cents > 0 ? 'sharp' : 'flat'}, left out of the notes` } : tuning === null ? { tuning: 'none: its notes lie anywhere between those of the keyboard, so it is neither sharp nor flat' } : {}),
+    range: `${pitchName(low)} to ${pitchName(high)}`,
+    ...(slides >= SLIDES ? { slides: `the pitch slides ${Math.round(slides * 100)}% of the time: calls, swoops or speech rather than held notes. The notes are where it stops or turns, so they are a sketch of its shape, and so are the tempo and the keys` } : {}),
+    ...(high - low >= WIDE ? { leaps: 'the voice itself goes this far, as falsetto and calls do: the octaves of sure notes are as heard, not mistakes. For a tune, transpose by octaves into one range' } : {}),
     startLengthNote: notes.slice(0, TOLD).map(one).join(', ') + (notes.length > TOLD ? ` and ${notes.length - TOLD} more` : ''),
     ...(heard >= MOST_HEARD ? { only: `the first ${MOST_HEARD} s were followed` } : {}),
     toWriteIt: 'addMelody of edit_song writes these notes on the beats; do not copy them by hand',
