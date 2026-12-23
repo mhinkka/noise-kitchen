@@ -46,7 +46,7 @@ export function SongExportDialog({ song, sampleRate, onClose }: { song: Song; sa
           {range && <p className={tooLong ? 'note bad' : 'empty'}>{tooLong
             ? `That is ${Math.round((played + tail) / 6) / 10} minutes, and a file can be at most ${MAX_SECONDS / 60}. Export it in parts: set a loop on the timeline and choose The loop.`
             : `${chosen.stems && stems.length ? `The ${stems.length === 1 ? 'one file' : `${stems.length} files`}` : 'The file'} will be ${Math.round((played + tail) * 10) / 10} seconds long.`}</p>}
-          {!stems.length && <p className="note bad">No track can be heard: each is off, muted or turned down, or has no AUDIO module. The file would be silent.</p>}
+          {!stems.length && <p className="note bad">No track can be heard: each is off, muted or turned down, or has neither an AUDIO module nor a recording. The file would be silent.</p>}
         </>
       )}
     </RenderDialog>

@@ -1,5 +1,6 @@
 // Getting a song ready to leave this browser or come into it: its name, the short form a share link
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
+import { hasAudio } from './audioClips';
 import type { ChordChange } from './chords';
 import { tidySongCategory } from './categories';
 import { mapPoints } from './automation';
@@ -86,10 +87,11 @@ export function expandSong(x: unknown): Song | null {
 // ---------------------------------------------------------------------------------------------------
 // Audio files
 
-/** The tracks that are heard in the mix: on, not silenced by mute, solo or their volume, and with an AUDIO module. */
+/** The tracks that are heard in the mix: on, not silenced by mute, solo or their volume, and with an AUDIO module or a recording, which plays past the instrument. */
 export function heardTracks(s: Song): Track[] {
   const gains = new Map(trackLevels(s).map(l => [l.id, l.gain]));
-  return s.tracks.filter(t => !t.off && gains.get(t.id)! > 0 && flatten(t.instrument).modules.some(m => m.type === 'audio' && !m.bypass));
+  return s.tracks.filter(t => !t.off && gains.get(t.id)! > 0
+    && (hasAudio(t.clips) || flatten(t.instrument).modules.some(m => m.type === 'audio' && !m.bypass)));
 }
 
 /**

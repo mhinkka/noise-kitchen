@@ -48,7 +48,7 @@ export class SongMeasurer {
     const began = this.parts.now(), spent = () => this.parts.now() - began;
     try {
       const plan = measurePlan(s, input), stems = stemsOf(s);
-      if (!heardTracks(s).length) throw new ToolInputError('Nothing in the song can be heard: every track is off, muted, or has no AUDIO module.');
+      if (!heardTracks(s).length) throw new ToolInputError('Nothing in the song can be heard: every track is off, muted, or has neither an AUDIO module nor a recording.');
       const m: Measured = { whole: await this.#read(s, plan.whole, () => signal.aborted || spent() > TOO_LONG), tracks: [], left: [], heaviest: [] };
       m.load = await this.#load(songEnginePatch(s), true);
       for (const { song } of stems) {

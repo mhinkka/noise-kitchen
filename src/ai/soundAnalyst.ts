@@ -68,7 +68,7 @@ export class SoundAnalyst {
     const began = this.parts.now(), stop = () => signal.aborted || this.parts.now() - began > TOO_LONG;
     const read = async (piece: SongPiece, name: string) => {
       const song = pieceOf(s, piece);
-      if (!song) throw new ToolInputError(`Nothing of ${name} can be heard: it is off, muted, silenced by a solo, an effect track, or has no AUDIO module.`);
+      if (!song) throw new ToolInputError(`Nothing of ${name} can be heard: it is off, muted, silenced by a solo, an effect track, or has neither an AUDIO module nor a recording.`);
       return this.parts.facts(await trueSound(this.parts.render, song, asked.at, stop));
     };
     const of = await read(asked.piece, asked.name), over = asked.over && await read(asked.over.piece, asked.over.name);

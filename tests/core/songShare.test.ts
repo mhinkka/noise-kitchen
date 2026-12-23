@@ -1,5 +1,6 @@
 // Songs going out of this browser and coming in: share links, files, copies, and the part an audio file holds.
 import { describe, expect, it } from 'vitest';
+import { audioClip } from '../../src/core/audioClips';
 import { isShareHash, isSongHash, readShareHash, readSongHash, songUrl } from '../../src/core/shareLink';
 import { addTrack, loopSong, makeClip, masterVol, mixTrack, putClip, sanitizeSong, setMasterVol, type Song, songFromPatch, toggleLoop } from '../../src/core/song';
 import { categorizeSong, cutSong, describeSong, freshSong, partOf, renameSong, songName, stemsOf } from '../../src/core/songShare';
@@ -126,6 +127,11 @@ describe('stemsOf', () => {
     expect(both.map(x => x.name)).toEqual(['01-lead', '02-bass']);
     expect(both[0].song.bpm).toBe(s.bpm);
     expect(stemsOf({ ...two, tracks: two.tracks.map(t => ({ ...t, instrument: { modules: [], cables: [] } })) })).toEqual([]);
+  });
+  it('has a track that only plays a recording, whose rack is empty', () => {
+    const s = song(), take = audioClip(s, 0, { sample: 'smp-1', secs: 2 }), bare = { ...s.tracks[0], instrument: { modules: [], cables: [] } };
+    expect(stemsOf({ ...s, tracks: [{ ...bare, clips: [take] }] }).map(x => x.song.tracks[0].id)).toEqual([bare.id]);
+    expect(stemsOf({ ...s, tracks: [{ ...bare, clips: [take], mute: true }] })).toEqual([]);
   });
 });
 

@@ -49,7 +49,7 @@ export function SongAnalysis({ song, track, seen, rate }: { song: Song; track: s
     let on = true;
     const tell = (p: Progress) => { if (on) setAll(m => new Map(m).set(missingKey, p)); };
     render(song, missing, at, rate, () => !on, done => tell({ done })).then(
-      r => tell(r ? { rendered: r } : { failed: 'Nothing of it can be heard now: it is off, muted, silenced by a solo, or has no AUDIO module.' }),
+      r => tell(r ? { rendered: r } : { failed: 'Nothing of it can be heard now: it is off, muted, silenced by a solo, or has neither an AUDIO module nor a recording.' }),
       () => tell({ failed: 'It could not be played here: it is too heavy for this computer, or the browser cannot do it.' }));
     return () => { on = false; };
     // Only a new piece starts a render: its own progress must not
