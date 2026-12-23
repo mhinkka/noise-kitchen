@@ -22,10 +22,9 @@ function top(a: number, b: number, c: number): { by: number; height: number } {
   return { by, height: b - 0.25 * (a - c) * by };
 }
 
-/** The note of a short stretch; null if it does not repeat at all. */
-export function lookAt(x: Float32Array, rate: number, from = 0, to = x.length): Look | null {
-  const size = to - from, most = Math.min(Math.floor(size / 2), Math.ceil(rate / LOWEST) + 2), least = Math.max(2, Math.floor(rate / HIGHEST));
-  if (most <= least + 2) return null;
+/** How alike a stretch is to itself moved along by 0 to `most` samples, 1 where it is the same; null for silence. */
+export function alikeness(x: Float32Array, from: number, to: number, most: number): Float32Array | null {
+  const size = to - from;
   let mean = 0;
   for (let i = from; i < to; i++) mean += x[i];
   mean /= size;
@@ -40,28 +39,46 @@ export function lookAt(x: Float32Array, rate: number, from = 0, to = x.length): 
     alike[lag] = same > 0 ? (2 * sum) / same : 0;
     same -= (x[from + lag] - mean) ** 2 + (x[to - 1 - lag] - mean) ** 2;
   }
-  // The highest place of each hill, after the one at the start
-  const hills: number[] = [];
+  return alike;
+}
+
+/** The highest place of each hill, after the one at the start: the distances that may be one round of the wave. */
+export function hillsOf(alike: Float32Array): number[] {
+  const most = alike.length - 1, hills: number[] = [];
   let lag = 1, best = 0;
   while (lag < most && alike[lag] > 0) lag++;
   for (; lag < most; lag++) {
     if (alike[lag] > 0) { if (!best || alike[lag] > alike[best]) best = lag; } else if (best) { hills.push(best); best = 0; }
   }
   if (best && best < most - 1) hills.push(best);
-  const seen = hills.filter(h => h >= least), highest = Math.max(0, ...seen.map(h => alike[h]));
-  const first = seen.find(h => alike[h] >= highest * NEAR_TOP);
-  if (!first) return null;
-  const peak = top(alike[first - 1], alike[first], alike[first + 1]);
-  let round = first + peak.by;
+  return hills;
+}
+
+/** One round of the wave in samples, with decimals, from the hill it is on, and how high that is. */
+export function roundAt(alike: Float32Array, hill: number): { round: number; height: number } {
+  const most = alike.length - 1, peak = top(alike[hill - 1], alike[hill], alike[hill + 1]);
+  let round = hill + peak.by;
   // Counted over many rounds, a short one comes out exactly
   for (let n = 2; n * round < most - 1; n *= 2) {
     const near = Math.round(n * round), i = [near - 1, near, near + 1].reduce((a, b) => (alike[b] > alike[a] ? b : a));
-    if (i < 1 || i >= most || alike[i] < alike[first] * 0.9) break;
+    if (i < 1 || i >= most || alike[i] < alike[hill] * 0.9) break;
     const t = top(alike[i - 1], alike[i], alike[i + 1]);
     if (Math.abs(t.by) > 1) break;
     round = (i + t.by) / n;
   }
-  return { note: noteOf(rate / round), clear: Math.min(1, peak.height) };
+  return { round, height: Math.min(1, peak.height) };
+}
+
+/** The note of a short stretch; null if it does not repeat at all. */
+export function lookAt(x: Float32Array, rate: number, from = 0, to = x.length): Look | null {
+  const most = Math.min(Math.floor((to - from) / 2), Math.ceil(rate / LOWEST) + 2), least = Math.max(2, Math.floor(rate / HIGHEST));
+  const alike = most > least + 2 ? alikeness(x, from, to, most) : null;
+  if (!alike) return null;
+  const seen = hillsOf(alike).filter(h => h >= least), highest = Math.max(0, ...seen.map(h => alike[h]));
+  const first = seen.find(h => alike[h] >= highest * NEAR_TOP);
+  if (!first) return null;
+  const { round, height } = roundAt(alike, first);
+  return { note: noteOf(rate / round), clear: height };
 }
 
 /** What was found. note: as MIDI counts, with decimals; sure: whether nearly all of the sound says so; glide: how many semitones it moves from its start to its end, if it does. */

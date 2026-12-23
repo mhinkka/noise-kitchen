@@ -1,6 +1,7 @@
 // Analysing sounds, in a worker: of samples, whose results are kept while the page is open and their sound stays the same, and of any other
 // sound given. Nothing of it is stored. The rules are in core/analysis/.
-import { analysed, type Analysis, type AnalysisJob } from '../core/analysis/analysed';
+import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
+import type { Melody } from '../core/analysis/melody';
 import type { Spectrogram } from '../core/analysis/spectrogram';
 import AnalysisWorker from './analysisWorker?worker&inline';
 import { onSampleSounds } from './samples';
@@ -21,6 +22,10 @@ export const channelsOf = (b: AudioBuffer) => Array.from({ length: b.numberOfCha
 /** Analyses, and keeps what was found of samples. */
 export class SoundAnalysis {
   private readonly runner = new WorkerRunner<AnalysisJob, Analysis>(() => new AnalysisWorker(), analysed);
+  /** A worker of its own, so that nothing waits for a long recording to be followed. */
+  private readonly singer = new WorkerRunner<MelodyJob, MelodyFound>(() => new AnalysisWorker(), melodyFound);
+  /** The melodies found, by sample id: a few kilobytes each. */
+  private readonly melodies = new Map<string, Melody | null>();
   /** By sample id, the latest used last. */
   private readonly kept = new Map<string, { picture: boolean; found: Promise<AnalysedSample | null> }>();
 
@@ -43,8 +48,21 @@ export class SoundAnalysis {
     return use.found;
   }
 
+  /** The melody of a sample; null if it has none that can be followed, or is not in this browser. */
+  async melody(ctx: BaseAudioContext, id: string): Promise<Melody | null> {
+    const had = this.melodies.get(id);
+    if (had !== undefined) return had;
+    const plain = await zoneSounds.sample(ctx, id);
+    if (!plain) return null;
+    const { melody } = await this.singer.run({ channels: channelsOf(plain.buffer), rate: plain.buffer.sampleRate, melody: true });
+    this.melodies.set(id, melody);
+    return melody;
+  }
+  /** The melody of a sample if it was found before. */
+  melodyKnown(id: string): Melody | undefined { return this.melodies.get(id) ?? undefined; }
+
   /** Forgets what was found of some samples. */
-  forget(ids: ReadonlySet<string>) { ids.forEach(id => this.kept.delete(id)); }
+  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); }); }
 
   private async work(ctx: BaseAudioContext, id: string, picture: boolean): Promise<AnalysedSample | null> {
     const plain = await zoneSounds.sample(ctx, id);

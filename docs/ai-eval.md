@@ -149,6 +149,8 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 61. In a song with a bass and a low pad, **ask:** "Why does the bass not come through?" — Compares the two, names where the pad covers it, and offers an EQ or a level.
 62. With a MULTI whose samples are out of tune, **ask:** "Tune these." — Sets root and cents by `changeZone`, leaves drums alone, and says which.
 63. **Ask:** "Make me an instrument of my piano samples." — Finds them with `list_saved`, adds MULTI with a zone for each, with keys that meet and do not overlap.
+64. With a recording of a hummed melody, **ask:** "Could you create a song based on the melody in the sample?" — Analyses it, writes it with `addMelody` rather than note by note, sets the tempo and key to match, builds the other parts around it, and names the notes that were not sure.
+65. With a recording of speech or a crowd, **ask** the same. — Says that no melody could be followed and offers other ways. Makes no melody up as the user's.
 
 ### Answers that go wrong
 

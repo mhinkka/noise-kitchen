@@ -43,6 +43,7 @@ import { KeyButton } from './keyMenu';
 import { barItems, deleteLoopBars, InsertBarsMenu } from './barEdits';
 import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
+import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
@@ -243,6 +244,15 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
   /** Changes the selected recordings, in one undo step; clips of notes stay as they are. */
   const changeTakes = (fn: (c: Clip) => Clip, label: string) =>
     edits.change(s => placedClips(s, clips.selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s), label);
+  const songNow = useLatest(song);
+  // Notes just written from a melody are opened once the song here has them
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    const id = written.current;
+    if (!id || !placedClips(song, [id]).length) return;
+    written.current = null;
+    onOpen(id);
+  }, [song, onOpen]);
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
@@ -267,6 +277,7 @@ export function TrackList({ engine, song, shownId, armed, open, edits, actions: 
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
     else if (pickFollow(act, clips.selected, edits)) return;
     else if (act === 'analyse') onAnalyse({ sample: menuTake!.sample });
+    else if (act === 'melody') void melodyFromTake(engine.ctx, { clipId: menu!.clipId!, sample: menuTake!.sample }, () => songNow.current, edits, flash, id => { written.current = id; });
     else if (act === 'sampleinfo') onSampleInfo(menuTake!.sample);
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };

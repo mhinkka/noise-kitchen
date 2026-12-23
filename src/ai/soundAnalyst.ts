@@ -3,6 +3,7 @@
 import { analysisAsked, loopOf, pieceText, samplesText, type AnalysedSampleFacts, type AnalysisAsked } from '../core/ai/analysisTool';
 import { barsText } from '../core/ai/measureTool';
 import { ToolInputError } from '../core/ai/toolInput';
+import type { Melody } from '../core/analysis/melody';
 import type { SoundFacts } from '../core/analysis/soundFacts';
 import { pieceOf, type SongPiece } from '../core/analysis/songParts';
 import type { Song } from '../core/song';
@@ -16,11 +17,16 @@ export interface AnalystParts extends Pick<MeasureParts, 'render' | 'now'> {
   list(): readonly { id: string; name: string }[];
   /** Analyses a sample, or null if it cannot be read. */
   sample(id: string, loop?: Loop): Promise<AnalysedSampleFacts | null>;
+  /** The melody of a sample, or null if it has none that can be followed. */
+  melody(id: string): Promise<Melody | null>;
   facts(sound: Sound): Promise<SoundFacts>;
 }
 
 /** The longest the two renders of a call may take together, in ms: claude.ai gives a tool 150 seconds. */
 const TOO_LONG = 110_000;
+
+/** A sound shorter than this holds no melody, in seconds. */
+const MELODY_SECS = 0.8;
 
 /** Runs the tool. */
 export class SoundAnalyst {
@@ -49,6 +55,8 @@ export class SoundAnalyst {
     for (const key of keys) {
       const k = key.trim().toLowerCase(), it = all.find(x => x.id.toLowerCase() === k) ?? all.find(x => x.name.trim().toLowerCase() === k);
       const f = it && await this.parts.sample(it.id, loopOf(s, it.id));
+      // One clear note is no melody
+      if (f && f.facts.secs >= MELODY_SECS && !f.facts.pitch?.sure) f.melody = await this.parts.melody(f.id).catch(() => null);
       if (signal.aborted) throw new Error('stopped');
       if (f) found.push(f); else missing.push(key);
     }

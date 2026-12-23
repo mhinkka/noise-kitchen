@@ -19,6 +19,7 @@ Operations, each an object with "op":
 - send {track, to: an effect track (one whose instrument holds RETURN), amount: percent 0 to 100}
 - tempo {bpm}, masterVolume {volume: percent 0 to 200}, songInfo {name?, description?: Markdown, category?}
 - addClip {track, bar, bars?: length in bars (1 if left out), repeatEvery?: bars after which its notes start over, notes?}
+- addMelody {track, sample, bar: where it begins, bpm?: the tempo it was sung at, guessed if left out, snap?: grid in beats (0.25 if left out, 1/3 for triplets, 0 to keep the timing), transpose?: semitones, from?, to?: seconds of the sample}: writes the melody that analyze_sound found in a sample as a clip of notes. The beats follow the singer. It is a draft: read it with read_song, and mend notes that fit neither the key nor what is around them
 - removeClip {clip}, moveClip {clip, bar?, bars?: new length, track?: another track}
 - splitClip {clip, bar}: splits it in two there, a repeating one perhaps in three; the first part keeps the id
 - setFades {clip: a recording, in?: seconds, out?: seconds}: fades it in at its start and out at its end; 0 for none

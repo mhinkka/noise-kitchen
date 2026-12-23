@@ -16,6 +16,7 @@ function analyst(o: Partial<AnalystParts> = {}) {
     sample: vi.fn(async (id: string) => (id === 'b' ? null : { id, name: 'Kick', facts: soundFacts([tone(60, 0.5)], RATE) })),
     // Both play low; the pad is louder. The levels given are of a song turned down
     render: vi.fn(async s => ({ rate: RATE, channels: [tone(100, (s.vol ?? 1) * (s.tracks[0].id === song.tracks[0].id ? 0.2 : 0.4), 8)] })),
+    melody: async () => null,
     facts: async ({ channels, rate }) => soundFacts(channels, rate), ...o,
   };
   return { parts, run: (input: unknown, signal = new AbortController().signal) => new SoundAnalyst(parts).run(song, input, signal) };
@@ -27,6 +28,17 @@ describe('analysing for the assistant', () => {
     expect(r).toMatchObject({ error: false, chip: 'Analysed “Kick”' });
     expect(out.notInThisBrowser).toEqual(['Bell', 'Snare']);
     expect((await analyst().run({ samples: ['Snare'] })).error).toBe(true);
+  });
+
+  it('tells the melody of a sample without one clear note, and does not look for it in one with', async () => {
+    const heard = { notes: [57, 60, 62].map((pitch, i) => ({ at: i * 0.5, secs: 0.4, pitch, vel: 0.8, sure: pitch !== 60 })), tuning: 0.2, heard: 2 }, melody = vi.fn(async () => heard);
+    const nothing = await analyst({ melody }).run({ samples: ['kick'] });
+    expect(melody).not.toHaveBeenCalled();
+    expect(nothing.text).not.toContain('melody');
+    const sung = async (id: string) => ({ id, name: 'Hum', facts: { ...soundFacts([tone(220, 0.5)], RATE), pitch: null } });
+    const out = JSON.parse((await analyst({ melody, sample: sung }).run({ samples: ['kick'] })).text).samples[0];
+    expect(out.melody).toMatchObject({ notes: '3, of which 1 not sure (?)', tuning: 'all of it 20 cents sharp, left out of the notes', startLengthNote: '0.00 0.40 A3, 0.50 0.40 C4?, 1.00 0.40 D4' });
+    expect(JSON.parse((await analyst({ sample: sung }).run({ samples: ['kick'] })).text).samples[0].melody).toContain('none that could be followed');
   });
 
   it('tells where the rest of the mix covers a track, at true levels', async () => {

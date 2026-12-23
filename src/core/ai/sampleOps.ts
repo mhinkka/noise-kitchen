@@ -18,7 +18,8 @@ export interface KnownSample { id: string; name: string; root?: number; loop?: L
 /** Finds a sample by its id or name (case ignored). */
 export type FindSample = (key: string) => KnownSample | undefined;
 
-function sampleIn(find: FindSample, key: string): KnownSample {
+/** The sample named; an error for Claude if there is none. */
+export function sampleIn(find: FindSample, key: string): KnownSample {
   const s = find(key);
   if (!s) throw new ToolInputError(`There is no sample “${key}” in this browser. list_saved lists them.`);
   return s;

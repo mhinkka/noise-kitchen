@@ -9,3 +9,28 @@ export const sine = (hz: number, amp = 0.5) => (t: number) => amp * Math.sin(2 *
 export const saw = (hz: number, amp = 0.5) => (t: number) => { let v = 0; for (let n = 1; n * hz < 16000 && n < 40; n++) v += Math.sin(2 * Math.PI * hz * n * t) / n; return v * amp; };
 /** Noise that is the same at every run. */
 export const noise = () => { let s = 1; return () => { s = (s * 16807) % 2147483647; return s / 1073741823.5 - 1; }; };
+
+/** A tune: MIDI notes with their lengths in seconds. */
+export type Tune = readonly (readonly [pitch: number, secs: number])[];
+/** What a tune is hummed over: noise and a low rumble, as gains beside a voice that peaks near 0.4; off: how far from the keyboard it is sung, in semitones. */
+export interface Room { noise?: number; rumble?: number; off?: number; seed?: number }
+
+/** A tune hummed by a voice with overtones, that slides from note to note, has vibrato and drifts, as people do. */
+export function hummed(tune: Tune, { noise: hiss = 0, rumble = 0, off = 0, seed = 1 }: Room = {}, rate = 24000): Float32Array {
+  const out: number[] = [];
+  let s = seed, round = 0, now = tune[0][0] - 1, low = 0;
+  const next = () => { s = (s * 16807) % 2147483647; return s / 1073741823.5 - 1; };
+  for (const [pitch, secs] of tune) {
+    for (let i = 0; i < secs * rate; i++) {
+      const t = i / rate, all = out.length / rate;
+      now += (pitch - now) * (42 / rate);
+      const sung = now + off + 0.25 * Math.sin(2 * Math.PI * 5.5 * t) * Math.min(1, t * 4) + 0.15 * Math.sin(all * 1.7);
+      round += (440 * 2 ** ((sung - 69) / 12)) / rate;
+      const loud = Math.min(1, t / 0.03, (secs - t) / 0.05) * (0.6 + 0.4 * Math.exp(-2 * t));
+      const voice = [0.5, 0.6, 0.35, 0.2, 0.12, 0.06].reduce((v, a, k) => v + a * Math.sin(2 * Math.PI * (k + 1) * round), 0);
+      low += (next() - low) * 0.3;
+      out.push(0.3 * loud * voice + hiss * low + rumble * Math.sin(2 * Math.PI * 37 * all));
+    }
+  }
+  return Float32Array.from(out);
+}

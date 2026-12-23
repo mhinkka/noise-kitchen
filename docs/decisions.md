@@ -1528,3 +1528,22 @@ the two would drift apart. As a view, a beat drawn in cells can be recorded over
   drifted, and left room for one more step past the end of the clip.
 - **Velocity is no lane.** A lane holds points in time (decision 27) and velocity belongs to a note, so `RollLane` adds it only to what the strip can show.
 - **Sheet music and typing notes as text were left out**: much work, for little that these do not do.
+
+## 99. A melody is found by the likeliest course, and written by an operation
+
+**Decision.** `melodyOf` follows the pitch of one voice through a recording and cuts it into notes. The assistant is told them by `analyze_sound`, and
+writes them with `addMelody`; the menu of a recording does the same without the assistant.
+
+**Why.** The analysis looked for one note in a whole sound, so for any melody the assistant could only say that there was no clear note.
+
+- **Three choices are made over the whole, not moment by moment** (Viterbi's way): which pitch is sung at each moment, which note that belongs to, and
+  which beat the note falls on. Looked at one by one, noise adds notes, vibrato and slides split them, and one late note shifts all after it. In the tests' hummed
+  tune with rumble and noise, this found all notes where a simple follower lost some and added many.
+- **What lies below 75 Hz is left out**, as rumble and hum there are often louder than the voice. So a bass line below about D2 is not followed.
+- **One voice only.** Chords and mixes would need a trained model, which is far larger than the app.
+- **The assistant names the sample, not the notes.** Copying a hundred notes costs tokens and invites slips. `addMelody` takes what the analysis kept
+  (`SoundAnalysis.melodyKnown`), as edits run at once and cannot wait for a worker; if nothing is kept, as after a reload, it says to analyse first.
+- **The tempo is a guess**, and half or double it fits as well, so the operation can be given one.
+- **The menu writes notes where they are heard, on no grid**, so that they can be checked against the recording. Quantizing would go by the song's beats, which are
+  not the singer's.
+- **Notes that are not sure are marked**, and the assistant is told to pass that on, and never to make up a melody as the user's.

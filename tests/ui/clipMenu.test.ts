@@ -9,7 +9,7 @@ const groups = (f: ClipMenuFacts) => clipItems(f).reduce<string[][]>((g, it) => 
 describe('the menu of a clip', () => {
   it('puts what belongs together in a recording side by side', () => {
     const take = { sample: 'smp-a', at: 0, secs: 4 };
-    expect(groups({ ...facts, take })).toEqual([['louder', 'quieter', 'level'], ['fit', 'repeat', 'whole'], ['split', 'loop'], ['sampleinfo', 'analyse', 'save'], ['copy', 'cut', 'dup'], ['remove']]);
+    expect(groups({ ...facts, take })).toEqual([['louder', 'quieter', 'level'], ['fit', 'repeat', 'whole'], ['split', 'loop'], ['melody', 'sampleinfo', 'analyse', 'save'], ['copy', 'cut', 'dup'], ['remove']]);
     const all = groups({ ...facts, crossfades: true, take: { ...take, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } });
     expect(all.slice(0, 2)).toEqual([['louder', 'quieter', 'level', 'crossfade', 'nofades'], ['fit', 'repeat', 'round', 'whole']]);
   });

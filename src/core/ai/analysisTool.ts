@@ -2,6 +2,7 @@
 // the tool, the check of its input, and the words for what was measured (core/analysis/soundFacts.ts); ai/soundAnalyst.ts does the work.
 // Numbers and words rather than a picture: they are more exact and stay in the conversation. See decision 92.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import type { Melody } from '../analysis/melody';
 import { FLOOR_DB, hzText } from '../analysis/scale';
 import { OCTAVES, type SoundFacts } from '../analysis/soundFacts';
 import { pitchWords, timeText } from '../analysis/words';
@@ -12,6 +13,7 @@ import { flatten } from '../subpatch';
 import type { SongPiece } from '../analysis/songParts';
 import type { Loop } from '../wavFile';
 import { barsText, measurePlan, type Stretch } from './measureTool';
+import { melodyFacts } from './melodyOps';
 import { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
@@ -22,7 +24,7 @@ export const MOST_SAMPLES = 8;
 export const ANALYSIS_TOOL: BetaTool = {
   name: 'analyze_sound', eager_input_streaming: true,
   description: `Analyses sound, as you cannot hear it. Changes nothing. Give either
-- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time.
+- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it.
 - or track, and perhaps against: a track of the song over a few bars, in which octaves it is loud, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
 These are numbers, not hearing: say what they suggest (“probably a snare”) as a guess, and what was measured as measured.`,
   input_schema: {
@@ -75,8 +77,8 @@ export function loopOf(s: Song, sample: string): Loop | undefined {
   return undefined;
 }
 
-/** A sample analysed. rate: the sample rate of its file, if known; jump: how far its wave jumps where its loop goes round. */
-export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number }
+/** A sample analysed. rate: the sample rate of its file, if known; jump: how far its wave jumps where its loop goes round; melody: null if none could be followed, undefined where it was not looked for. */
+export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null }
 
 const db = (v: number) => (v <= FLOOR_DB + 20 ? '-' : `${Math.round(v)}`);
 const row = (levels: readonly number[]) => levels.map(db).join(' ');
@@ -90,7 +92,7 @@ const HOW_TO_READ = `Levels in dB, 0 is as loud as can be, - is nothing. The ten
 const ATTACKS = 12, RHYTHM = 4;
 
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
-function sampleObject(s: Song, { id, name, rate, facts: f, jump }: AnalysedSampleFacts) {
+function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
   const beats = f.onsets.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
   return {
@@ -98,7 +100,9 @@ function sampleObject(s: Song, { id, name, rate, facts: f, jump }: AnalysedSampl
     length: `${timeText(f.secs)}, ${f.channels > 1 ? `stereo${f.alike === undefined ? '' : f.alike > 0.99 ? ' (both sides the same)' : `, sides alike ${f.alike.toFixed(2)}`}` : 'mono'}${rate ? `, a file at ${rate} Hz, which can hold nothing above ${hzText(rate / 2)}` : ''}`,
     level: `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB${f.clipped ? `, cut off flat in ${f.clipped} place${f.clipped === 1 ? '' : 's'}` : ''}`,
     silence: `${timeText(f.before)} before, ${timeText(f.after)} after`,
-    note: `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
+    ...(melody ? { melody: melodyFacts(melody) } : {}),
+    [melody ? 'oneNote' : 'note']: melody ? 'none: it is a melody' : `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
+    ...(melody === null ? { melody: 'none that could be followed: it works for one voice at a time, without much noise' } : {}),
     octaves: row(f.octaves),
     ...(f.centre ? { centre: hzText(f.centre) } : {}),
     character: `${characterText(f.noise)} (${f.noise.toFixed(2)})`,

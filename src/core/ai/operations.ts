@@ -26,9 +26,11 @@ import { moduleLabel } from './songReader';
 import { applyClipOp, CLIP_OPS, isClipOp } from './clipOps';
 import { Fields, operationsOf } from './opFields';
 import { applyLineOp } from './lineOps';
+import type { Melody } from '../analysis/melody';
+import { applyMelodyOp } from './melodyOps';
 import { applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
-import { applySampleOp, isSampleOp, SAMPLE_OPS, type FindSample } from './sampleOps';
+import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { ToolInputError, trackIn } from './toolInput';
 
@@ -54,6 +56,8 @@ export interface EditWorld {
   moduleType(key: string): ModType | undefined;
   /** A sample of this browser by its id or name. */
   sample: FindSample;
+  /** The melody analyze_sound found in a sample, by its id; without this, none is known. */
+  melody?(id: string): Melody | undefined;
   /** The colours new tracks and cables take in turn. */
   trackPalette: readonly string[];
   cablePalette: readonly string[];
@@ -242,6 +246,13 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         changes.push({ text: name !== undefined ? `Named the song “${name}”` : 'Changed the song’s description' });
         break;
       }
+      case 'addMelody': {
+        const t = track(), sample = sampleIn(w.sample, f.str('sample')), done = applyMelodyOp(s, t, f, sample, w.melody?.(sample.id));
+        s = done.song;
+        made[`clip at ${done.bar} on ${trackName(t)}`] = done.clip;
+        changes.push({ text: done.text, track: t.id, clip: done.clip });
+        break;
+      }
       case 'addClip': {
         const t = track(), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
         const notes = f.has('notes') ? notesOf(f.list('notes'), 'addClip') : [];
@@ -336,7 +347,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS] as const;
