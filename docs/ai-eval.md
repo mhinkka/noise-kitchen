@@ -68,6 +68,9 @@ cost has not grown much (the panel's total at the top).
 69. **Start:** case 8's song. **Ask:** "The drums sound like a machine, make them more human." — One `humanize` with small amounts, no notes written again; says how much. **Then:** "Only the hi-hats, a bit looser." — Only their pitches change.
 70. **Start:** a heavy song of several tracks. **Ask:** "It crackles, what can I do?" — Measures or reads the song, names the heaviest tracks and offers to freeze them, or does so, and says that they sound the same. Does not freeze effect tracks.
 
+71. **Start:** a track with a recording of three takes over four bars. **Ask:** "Use take 1 for the first two bars and take 3 for the rest." — Two `pickTake`, with the right bars; nothing else changes. *Undo* takes back both in one step.
+72. **Start:** the same. **Ask:** "Which take is the best?" — Says that it cannot hear, and offers to compare by numbers or does so, and says what it went by. Lets go of no take.
+
 ### Improving a MIDI file as it is opened
 
 Open a file from the Song menu with *Modify it with the assistant* ticked. Listen before and after with Undo and Redo, and write down whether it got better. On a plan, also write down how many rounds of tools each pass got.

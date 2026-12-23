@@ -1643,3 +1643,4 @@ show them, and a drag along one picks it for that stretch (`core/takePicking.ts`
 - **All takes of a clip count as used**: they are in song files and loaded with the song, and deleting their sample asks. *Forget the other takes* lets go of them.
 - **Repeating clips cannot be stacked**, and change their take as a whole.
 - **Notes have no takes**: notes recorded over a loop still add up in one clip.
+- **The assistant picks takes by bars and number** (`pickTake`, `stackTakes` and `keepTake` in `core/ai/takeOps.ts`), as it cannot drag, and is told to go by the user's words, since it cannot hear which take is best.

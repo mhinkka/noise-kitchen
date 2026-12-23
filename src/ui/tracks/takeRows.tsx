@@ -5,9 +5,8 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { isAudioClip, type AudioClip } from '../../core/audioClips';
 import { trackName, type Clip, type Track } from '../../core/song';
 import { barBeat, type Tempo } from '../../core/songTime';
-import { choiceCount, choiceNow, choicesOf, takesIn, withChoice } from '../../core/takeChoices';
+import { choiceCount, choiceNow, isPart, withChoice } from '../../core/takeChoices';
 import { pickTake } from '../../core/takePicking';
-import { isWhole } from '../../core/takeRounds';
 import { snapDown } from '../../core/timeline';
 import { keptTexts, useLeft } from '../viewMemory';
 import { ClipWave } from './clipWave';
@@ -30,10 +29,7 @@ export function useOpenTakes(): OpenTakes {
 export const mostTakes = (t: Track) => t.clips.reduce((n, c) => (isAudioClip(c) ? Math.max(n, choiceCount(c.audio)) : n), 0);
 
 /** What take k of a clip is called: its number, and whether only a part of a round was recorded. */
-export function takeText({ audio }: AudioClip, k: number): string {
-  const { take, round } = choicesOf(audio)[k], { rounds, secs } = takesIn(audio)[take];
-  return `Take ${k + 1}${rounds && round !== undefined && !isWhole(rounds, round, secs) ? ' (a part)' : ''}`;
-}
+export const takeText = ({ audio }: AudioClip, k: number) => `Take ${k + 1}${isPart(audio, k) ? ' (a part)' : ''}`;
 
 /** Take k of one clip, drawn as the clip would play it. */
 const Piece = memo(function Piece({ clip, k, zoom, tempo }: { clip: AudioClip; k: number; zoom: number; tempo: Tempo }) {

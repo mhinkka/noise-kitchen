@@ -19,6 +19,27 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(song, [{ op: 'splitClip', clip: 'clip-rec', bar: 5 }], world)).toThrow(/from bar 2 to 4/);
   });
 
+  it('pick takes for some bars, stack recordings, and let go of the takes that do not play', () => {
+    const two = putClip(song, id, { ...rec, id: 'clip-new', audio: { sample: 'smp-b', at: 0, secs: 8 } });
+    const stacked = editSong(two, [{ op: 'stackTakes', clip: 'clip-new' }], world), read = (c: Clip) => describeClip(c, stacked.song, 1);
+    const [one] = stacked.song.tracks[0].clips.filter(c => c.kind === 'audio');
+    expect(stacked.changes[0].text).toMatch(/^Stacked recordings on “.*” as takes$/);
+    expect(read(one)).toMatchObject({ takes: 'plays take 2 of 2', takeList: ['take 1: smp-a', 'take 2: smp-b'] });
+    const name = stacked.song.tracks[0].id, picked = editSong(stacked.song, [{ op: 'pickTake', track: name, take: 1, fromBar: 2, toBar: 3 }], world);
+    expect(picked.song.tracks[0].clips.filter(c => c.audio).map(c => [c.start, c.length, c.audio!.sample])).toEqual([[4, 4, 'smp-a'], [8, 4, 'smp-b']]);
+    expect(picked.changes[0].text).toMatch(/^Picked take 1 on “.*” from bar 2 to 3$/);
+    const all = editSong(picked.song, [{ op: 'pickTake', track: name, take: 1 }], world).song, kept = editSong(all, [{ op: 'keepTake', clip: 'clip-new' }], world).song;
+    expect(kept.tracks[0].clips.filter(c => c.audio).map(c => [c.length, c.audio!.sample, 'spares' in c.audio!])).toEqual([[8, 'smp-a', false]]);
+    const fails = (s: typeof song, op: object, why: RegExp) => expect(() => editSong(s, [op], world)).toThrow(why);
+    fails(all, { op: 'pickTake', track: name, take: 1 }, /plays there already/);
+    fails(all, { op: 'pickTake', track: name, take: 3 }, /at most 2 takes/);
+    fails(all, { op: 'pickTake', track: name, take: 1, fromBar: 3, toBar: 3 }, /must be after/);
+    fails(song, { op: 'pickTake', track: name, take: 1 }, /no takes to choose from/);
+    fails(song, { op: 'stackTakes', clip: 'clip-rec' }, /lies over no other/);
+    fails(song, { op: 'keepTake', clip: 'clip-rec' }, /keeps no other/);
+    fails(song, { op: 'stackTakes', clip: 'clip-notes' }, /holds notes/);
+  });
+
   it('fade a recording, which is then read with its fades, and no clip of notes', () => {
     const r = editSong(song, [{ op: 'setFades', clip: 'clip-rec', in: 0.5, out: 2 }, { op: 'setFades', clip: 'clip-rec', in: 0 }], world);
     const clip = r.song.tracks[0].clips.find(c => c.id === 'clip-rec')!;

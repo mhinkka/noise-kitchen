@@ -3,7 +3,7 @@
 // and changing which one plays; laying takes over each other and picking parts of them are in core/takePicking.ts. Pure rules. See decision 104.
 import type { AudioTake } from './audioClips';
 import type { Clip } from './song';
-import { withRound } from './takeRounds';
+import { isWhole, withRound } from './takeRounds';
 
 /** A recording that lies under the one that plays. off: how many beats later than that one's `at` its own is. */
 export type SpareTake = Pick<AudioTake, 'sample' | 'secs' | 'gain' | 'rounds' | 'bpm'> & { off: number };
@@ -60,6 +60,12 @@ export const choiceCount = (a: AudioTake) => (a.rounds?.count ?? 1) + (a.spares?
 
 /** Which of them plays. */
 export const choiceNow = (a: AudioTake) => (a.spares?.others.slice(0, a.spares.now) ?? []).reduce((n, t) => n + (t.rounds?.count ?? 1), 0) + (a.rounds?.now ?? 0);
+
+/** Whether a choice is only a part of a round, begun in the middle of it or broken off. */
+export function isPart(a: AudioTake, k: number): boolean {
+  const pick = choicesOf(a)[k], t = pick && takesIn(a)[pick.take];
+  return !!t?.rounds && pick.round !== undefined && !isWhole(t.rounds, pick.round, t.secs);
+}
 
 /** A clip that plays another of its choices, in the same place; one without that choice as it is. */
 export function withChoice(c: Clip, k: number): Clip {

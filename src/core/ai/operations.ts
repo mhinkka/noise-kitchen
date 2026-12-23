@@ -35,6 +35,7 @@ import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
+import { applyTakeOp, isTakeOp, TAKE_OPS } from './takeOps';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** One thing a call did, in the user's words, with what it names, so that the panel's Changes list can show it. */
@@ -167,6 +168,13 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       s = after;
       if (group) made[trackName(group)] = group.id;
       changes.push({ text, ...(on ? { track: on } : {}) });
+      f.done();
+      continue;
+    }
+    if (isTakeOp(op)) {
+      const { song: after, ...change } = applyTakeOp(s, op, f, id => clipIn(s, id));
+      s = after;
+      changes.push(change);
       f.done();
       continue;
     }
@@ -386,7 +394,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
-  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS, ...GROUP_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS] as const;

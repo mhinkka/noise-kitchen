@@ -1,5 +1,6 @@
 // What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
+import type { AudioTake } from '../audioClips';
 import { shownOf } from '../audioTime';
 import { noteName } from '../params';
 import { chordName } from '../chords';
@@ -14,7 +15,7 @@ import { defOf } from '../subpatch';
 import { linesOfTrack, type TrackLine } from '../trackLines';
 import { isMixPlace, masterLine } from '../mixLines';
 import type { ModuleState, ParamDef, Patch } from '../types';
-import { choiceCount, choiceNow } from '../takeChoices';
+import { choiceCount, choiceNow, choicesOf, isPart, takesIn } from '../takeChoices';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** How many clips of a track are listed before the rest are only counted. */
@@ -114,6 +115,16 @@ function pitchCounts(notes: readonly Note[]): Record<string, number> {
   return Object.fromEntries([...counts].sort((a, b) => a[0] - b[0]).map(([p, n]) => [pitchText(p), n]));
 }
 
+/** The most takes of a clip that are listed. */
+const TAKES_LISTED = 40;
+
+/** The takes of a clip, from the oldest: the recording each is, and which round of it. */
+function takeList(a: AudioTake): string[] {
+  const all = choicesOf(a), takes = takesIn(a);
+  const said = all.slice(0, TAKES_LISTED).map(({ take, round }, k) => `take ${k + 1}: ${takes[take].sample}${round === undefined ? '' : `, round ${round + 1}`}${isPart(a, k) ? ', only a part' : ''}`);
+  return all.length > said.length ? [...said, `and ${all.length - said.length} more`] : said;
+}
+
 /** A clip in one line, or with its notes: as many as are listed at a time, from note number notesFrom on, counted from 1. */
 export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<string, unknown> {
   const out: Record<string, unknown> = {
@@ -122,7 +133,8 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
   if (c.kind === 'audio') {
     out.recording = 'an audio recording';
     if (c.audio) out.sample = c.audio.sample;
-    if (c.audio && choiceCount(c.audio) > 1) out.takes = `plays take ${choiceNow(c.audio) + 1} of ${choiceCount(c.audio)}; the user chooses which`;
+    if (c.audio && choiceCount(c.audio) > 1) out.takes = `plays take ${choiceNow(c.audio) + 1} of ${choiceCount(c.audio)}`;
+    if (c.audio && choiceCount(c.audio) > 1 && notesFrom !== undefined) out.takeList = takeList(c.audio);
     const shown = shownOf(c, s);
     if (shown) out.seconds = beats(shown.secs);
     if (c.audio?.bpm) out.fittedToTempo = `played at ${beats(c.audio.bpm)} bpm`;
