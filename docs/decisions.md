@@ -1411,3 +1411,16 @@ Samples are added first, which is what may fail for want of room; none is delete
 - The loops of a pattern (SBx) are common to all channels, and the first SEx of a row counts.
 - Left out without a word: S0x, S9x, SAx and SFx, which Scream Tracker 3 does not do itself or only on old cards. Samples in stereo are played as one.
 - The effects follow published descriptions and OpenMPT's notes. Tests cover them by numbers; no real file has been compared by ear.
+
+## 90. Panels show every note a module plays, from what the module itself was told
+
+*Context.* KEYS lit only the keys pressed on it, not the notes its track played. ADSR showed one voice of its four or eight, and lost its place whenever the next note was scheduled before the last one ended, as it is in every song. MULTI showed nothing on its envelopes.
+
+*Decision.*
+- **A `NoteModule` writes down the notes it is given**, by who plays them, with their times (`PlayedNotes`, which the transport uses too), and `pitchesNow` tells which keys are down. So it works inside sub-patches, and beside a TRACK IN, which takes the track's notes instead.
+- **Notes beyond the keys on show light that end of the keyboard.** The keyboard does not move by itself, as Octave also says what the computer's keys play.
+- **ADSR's curve is a class of its own** (`audio/adsrCurve.ts`) that keeps every stretch scheduled until its time has passed.
+- **A dot for each voice**, read with `useVoices`. In MULTI a dot rides the envelope as it is drawn now, at the time the note has reached.
+
+*Consequences.*
+- A panel that shows what a module does must use `useVoices`: `useAudio` gives the first voice only.

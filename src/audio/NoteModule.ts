@@ -5,6 +5,7 @@ import { Expression } from './expression';
 import { LiveNotes } from './liveNotes';
 import type { NoteReceiver, NoteSource } from './noteReceiver';
 import { PlannedVolts } from './plannedVolts';
+import { PlayedNotes } from './playedNotes';
 import { VoiceAllocator } from './voices';
 
 /** How long a gate voltage is low before a new note, in seconds, so that an input that reads the voltage sees it rise again. */
@@ -24,6 +25,8 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   /** Pitch bend and modulation. It is behind the jacks Bend and Mod. */
   private readonly expression: Expression;
   private readonly planned = new PlannedVolts();
+  /** The notes given to it, by their source, for showing its keys. */
+  private readonly played = new PlayedNotes();
   /** When each gate voltage last rose. */
   private readonly rose = new Map<ConstantSourceNode, number>();
 
@@ -88,12 +91,15 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
       this.host.resume();
       this.live.on(n, vel, t);
     }
+    this.played.forget(this.ctx.currentTime);
+    this.played.start(source, n, t);
     this.voices.noteOn(n, vel, t, source);
   }
 
   /** Releases MIDI note n. */
   noteOff(n: number, t = this.ctx.currentTime, source: NoteSource = 'live') {
     if (source === 'live') this.live.off(n, t);
+    this.played.end(source, n, t);
     this.voices.noteOff(n, t, source);
   }
 
@@ -106,6 +112,7 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
   /** Releases every note of one source. */
   allOff(t = this.ctx.currentTime, source: NoteSource = 'live') {
     if (source === 'live') this.live.allOff(t);
+    this.played.endAll(t, source);
     this.voices.allOff(t, source);
   }
 
@@ -129,6 +136,9 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
 
   /** Lets go of everything played live, when the panel goes away. */
   release() { this.allOff(); }
+
+  /** The notes whose keys are down now, whoever plays them: hands, a track or the piano roll. */
+  pitchesNow(): number[] { return this.played.at(undefined, this.ctx.currentTime); }
 
   /** Whether any note is sounding. */
   gateOpen() { return this.voices.anyOn(); }

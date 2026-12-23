@@ -250,7 +250,7 @@ The built-in instruments cannot be changed for good: to save one, or change its 
 
 Your own samples can be loaded into SAMPLER, or recorded straight into it from the microphone with its **Rec** button (up to 30 seconds; the silence at each end is cut and the level evened out).
 
-**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop. *Choir and kalimba* in the Instrument menu shows how it works.
+**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop; a dot on the line shows where each note that sounds is. *Choir and kalimba* in the Instrument menu shows how it works.
 
 #### Sub-patches
 
@@ -546,6 +546,8 @@ Copies keep every setting. Cables between the copied modules always come along. 
 ### Polyphonic cables
 
 Some outputs carry several voices on one cable, drawn thicker: **P V/O**, **P Gate** and **P Vel** on KEYS, MIDI-CV and TRACK IN, and the outputs of any polyphonic module that receives them. VCO, MACRO, SAMPLER, MULTI, VCF, SVF, ADSR, VCA, FOLD, RING, SLEW and QUANT are polyphonic: patched from a thick cable they run one voice per channel. The cables carry four voices, or eight with the **Voices** button on KEYS or TRACK IN, for sounds that ring long; eight take twice the processor time. P Vel into the CV of a second VCA makes harder notes louder, voice by voice. KEYS, MIDI-CV and TRACK IN bend all their pitches with the pitch wheel, or the track's *Pitch bend* lane; the modulation wheel or lane adds vibrato, as deep as **Vibrato** says, and moves the **Mod** jack. A voice whose ADSR has closed its VCA is not computed until its next note, so its cables show no signal in the meantime; a SCOPE patched before the VCA keeps it running. A thin cable into a polyphonic module reaches every voice, so one LFO can sweep every filter. A thick cable into any other module is summed, so a polyphonic VCA can go straight into a mixer, an effect or AUDIO. The *Poly cable pad* preset shows it.
+
+KEYS lights up the keys of all notes it plays, also those of its track, and the screen of ADSR shows a dot for each of them. A light at the end of the keyboard says that notes sound beyond the keys on show.
 
 ### Voltage conventions
 

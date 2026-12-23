@@ -1,36 +1,23 @@
 // ADSR: attack-decay-sustain-release envelope generator.
 import { useRef } from 'react';
+import { AdsrCurve, OVERSHOOT, PEAK } from '../audio/adsrCurve';
 import { AudioHost, AudioModule } from '../audio/AudioModule';
 import { param, port, sec } from '../core/params';
 import type { ModuleSpec } from '../core/types';
-import { usePanel, useAudio } from '../ui/context';
+import { usePanel, useVoices } from '../ui/context';
 import { drawGrid, Grow, Ins, J, K, Knobs, LabeledLed, Outs, PortRow, prepareCanvas } from '../ui/controls';
 import { useRaf } from '../ui/hooks';
 import { moduleColor } from '../core/moduleGroups';
 
-/** Peak level in volts. The attack aims past it at OVERSHOOT for an analog-style curve. */
-const PEAK = 10, OVERSHOOT = 12;
 /** The stage CV inputs; their times are capped at MAX_TIME seconds. */
 const CV_INPUTS = ['acv', 'dcv', 'scv', 'rcv'];
 const MAX_TIME = 30;
-/** A decay or release this many times its length is over: the level is then 78 dB down, below anything that is heard. */
-const FADED = 3;
 
-/** Where a sounding envelope is: its stage and the seconds since that stage's gate edge. */
-export interface EnvPosition { stage: 'held' | 'released'; t: number }
-
-/** The scheduled curve, kept analytically so a new gate can start from the exact current level. */
-interface Curve {
-  on: boolean;
-  tOn: number; v0: number; A: number; D: number; S: number; tc: number; // current note: start, start level, stage times
-  tOff: number; vOff: number; R: number; // its release
-  pOff: number; pV: number; pR: number; // the release of the note before, still fading when a new gate is scheduled ahead
-}
-
-/** Envelope audio. Public so its panel can read the current level. */
+/** Envelope audio. Public so its panel can read where the envelope is. */
 export class AdsrAudio extends AudioModule {
   private readonly src: ConstantSourceNode;
-  private readonly c: Curve = { on: false, tOn: -1, v0: 0, A: 0.01, D: 0.3, S: 6, tc: 0.01, tOff: -1, vOff: 0, R: 0.5, pOff: -1, pV: 0, pR: 0.5 };
+  /** What is scheduled, for telling where the envelope is. */
+  private readonly curve = new AdsrCurve();
 
   private readonly cvs = new Map<string, AnalyserNode>();
   private readonly probe = new Float32Array(32);
@@ -60,59 +47,31 @@ export class AdsrAudio extends AudioModule {
   private time(k: 'a' | 'd' | 'r') { return Math.min(MAX_TIME, Math.max(this.params[k] * 2 ** this.cv(k + 'cv'), 0.001)); }
 
   /** The envelope's current level, 0–1. */
-  level() { return this.valueAt(this.ctx.currentTime) / PEAK; }
+  level() { return this.curve.valueAt(this.ctx.currentTime) / PEAK; }
 
   /** Where the envelope is now, or null when it is idle (no note yet, or a release that has died away). */
-  position(): EnvPosition | null {
-    const c = this.c, t = this.ctx.currentTime;
-    const released = (t0: number, R: number) => (t - t0 < R * 2 ? { stage: 'released' as const, t: t - t0 } : null);
-    if (c.tOn < 0) return null;
-    if (t < c.tOn) return c.pOff >= 0 && t >= c.pOff ? released(c.pOff, c.pR) : null;
-    if (c.tOff >= c.tOn && t >= c.tOff) return released(c.tOff, c.R);
-    return { stage: 'held', t: t - c.tOn };
-  }
+  position() { return this.curve.positionAt(this.ctx.currentTime); }
 
   /** Idle once its last release, or a decay to nothing under a held key, has died away and no note is due. */
-  idleAt(now: number) {
-    const c = this.c;
-    if (c.tOn < 0) return true;
-    if (now < c.tOn) return false; // a note is due
-    return c.tOff >= c.tOn ? now > c.tOff + c.R * FADED : c.S === 0 && now > c.tOn + c.A + c.D * FADED;
-  }
-
-  private valueAt(t: number) {
-    const c = this.c;
-    const rel = (t0: number, v: number, R: number) => v * Math.exp(-((t - t0) * 3) / R);
-    if (t < c.tOn) return c.pOff >= 0 && t >= c.pOff ? rel(c.pOff, c.pV, c.pR) : 0;
-    if (c.tOff >= c.tOn && t >= c.tOff) return rel(c.tOff, c.vOff, c.R);
-    const dt = t - c.tOn;
-    if (dt < c.A) return OVERSHOOT - (OVERSHOOT - c.v0) * Math.exp(-dt / c.tc);
-    return c.S + (PEAK - c.S) * Math.exp(-((dt - c.A) * 3) / c.D);
-  }
+  idleAt(now: number) { return this.curve.idleAt(now); }
 
   private attack(t: number) {
-    const c = this.c, P = this.params, p = this.src.offset;
-    const v0 = Math.min(PEAK - 0.1, this.valueAt(t));
-    Object.assign(c, { pOff: c.tOff, pV: c.vOff, pR: c.R });
-    const S = Math.min(1, Math.max(0, P.s + this.cv('scv') / 10));
-    Object.assign(c, { on: true, tOn: t, v0, A: this.time('a'), D: this.time('d'), S: S * PEAK });
-    c.tc = c.A / Math.log((OVERSHOOT - v0) / (OVERSHOOT - PEAK));
+    const p = this.src.offset, s = Math.min(1, Math.max(0, this.params.s + this.cv('scv') / 10));
+    this.curve.forget(this.ctx.currentTime);
+    const { v0, A, D, S, tc } = this.curve.attack(t, this.time('a'), this.time('d'), s * PEAK);
     p.cancelScheduledValues(t);
     p.setValueAtTime(v0, t);
-    p.setTargetAtTime(OVERSHOOT, t, c.tc);
-    p.setTargetAtTime(c.S, t + c.A, c.D / 3);
+    p.setTargetAtTime(OVERSHOOT, t, tc);
+    p.setTargetAtTime(S, t + A, D / 3);
     this.host.stirred(this.id);
   }
 
   private release(t: number) {
-    const c = this.c, p = this.src.offset;
-    if (!c.on) return;
-    const v = this.valueAt(t);
-    Object.assign(c, { on: false, tOff: t, vOff: v, R: this.time('r') });
-    if (c.tOn > t) c.tOn = t;
+    const p = this.src.offset, r = this.curve.release(t, this.time('r'));
+    if (!r) return;
     p.cancelScheduledValues(t);
-    p.setValueAtTime(v, t);
-    p.setTargetAtTime(0, t, c.R / 3);
+    p.setValueAtTime(r.v, t);
+    p.setTargetAtTime(0, t, r.R / 3);
   }
 }
 
@@ -136,10 +95,10 @@ function envelopeShape(A: number, D: number, S: number, R: number) {
   return { total, held: (A + D) / total, plateau: hold / total, level };
 }
 
-/** The envelope screen: the shape set by the knobs, and a dot riding it while a note sounds. */
+/** The envelope screen: the shape set by the knobs, and a dot riding it for every note that sounds. */
 function EnvelopeView() {
   const { mod } = usePanel();
-  const audio = useAudio<AdsrAudio>();
+  const voices = useVoices<AdsrAudio>();
   const cv = useRef<HTMLCanvasElement>(null);
   useRaf(() => {
     const c = prepareCanvas(cv.current);
@@ -162,29 +121,31 @@ function EnvelopeView() {
     g.setLineDash([3, 3]);
     g.beginPath(); g.moveTo((env.held + env.plateau) * W, 0); g.lineTo((env.held + env.plateau) * W, H); g.stroke();
     g.setLineDash([]);
-    // The live position: the x of its stage, at the level the module is actually putting out
-    const m = audio(), pos = m?.position();
-    if (!m || !pos) return;
-    const x = pos.stage === 'held'
-      ? Math.min(pos.t / env.total, env.held + env.plateau * (1 - Math.exp(-Math.max(0, pos.t - A - D))))
-      : env.held + env.plateau + Math.min(pos.t / env.total, 1 - env.held - env.plateau);
+    // Each voice's place: the x of its stage, at the level it is actually putting out
     g.fillStyle = '#fff';
     g.shadowColor = TRACE;
     g.shadowBlur = 8;
-    g.beginPath(); g.arc(x * W, y(m.level()), 3, 0, Math.PI * 2); g.fill();
+    for (const m of voices()) {
+      const pos = m.position();
+      if (!pos) continue;
+      const x = pos.stage === 'held'
+        ? Math.min(pos.t / env.total, env.held + env.plateau * (1 - Math.exp(-Math.max(0, pos.t - A - D))))
+        : env.held + env.plateau + Math.min(pos.t / env.total, 1 - env.held - env.plateau);
+      g.beginPath(); g.arc(x * W, y(m.level()), 3, 0, Math.PI * 2); g.fill();
+    }
     g.shadowBlur = 0;
   });
   return <canvas ref={cv} className="scope env" aria-label="Envelope shape" />;
 }
 
 function AdsrPanel() {
-  const audio = useAudio<AdsrAudio>();
+  const voices = useVoices<AdsrAudio>();
   return <>
     <EnvelopeView />
     <Knobs><K p="a" /><K p="d" /><K p="s" /><K p="r" /></Knobs>
     <Grow />
     <Ins cols={4}><J p="acv" /><J p="dcv" /><J p="scv" /><J p="rcv" /></Ins>
-    <PortRow><Ins cols={1}><J p="gate" /></Ins><LabeledLed label="Level" get={() => audio()?.level() ?? 0} /><Outs cols={1}><J p="env" out /></Outs></PortRow>
+    <PortRow><Ins cols={1}><J p="gate" /></Ins><LabeledLed label="Level" get={() => Math.max(0, ...voices().map(v => v.level()))} /><Outs cols={1}><J p="env" out /></Outs></PortRow>
   </>;
 }
 

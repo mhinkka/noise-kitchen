@@ -30,6 +30,7 @@
 .mlt-envloop{fill:rgba(125,200,255,.16)}
 .mlt-mid{stroke:#39424c}
 .mlt-hold{stroke:#ffd54a;stroke-dasharray:3 3}
+.mlt-dots circle{fill:#7dff7a;pointer-events:none}
 .mlt-pt{cursor:grab;outline:none}
 .mlt-pt circle{fill:#fff}
 .mlt-pt .mlt-reach{fill:transparent}

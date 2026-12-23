@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { addPoint, envelopeEnd, envelopeValue, MAX_POINTS, movePoint, plainEnvelope, removePoint, type Envelope } from '../../core/envelope';
 import { clamp, sec } from '../../core/params';
 import { usePanel } from '../context';
+import { EnvelopeDots } from './envelopeDots';
 
 /** The size of the drawing, in units of its own. */
 const W = 460, H = 128, PAD = 9;
@@ -10,8 +11,8 @@ const W = 460, H = 128, PAD = 9;
 /** Which envelope it is: the lowest value, what a new one holds and ends at, how a value is written, and its name in undo steps. */
 export interface EnvelopeKind { name: string; low: number; hold: number; end: number; say(v: number): string }
 
-/** The editor. onChange: with a label for a step of its own; without one the change belongs to the step onBegin made. */
-export function EnvelopeEditor({ env, kind, onBegin, onChange }: { env?: Envelope; kind: EnvelopeKind; onBegin(label: string): void; onChange(e: Envelope | undefined, label?: string): void }) {
+/** The editor. places: where the notes that sound are in it, in seconds from its start. onChange: with a label for a step of its own; without one the change belongs to the step onBegin made. */
+export function EnvelopeEditor({ env, kind, places, onBegin, onChange }: { env?: Envelope; kind: EnvelopeKind; places(): readonly number[]; onBegin(label: string): void; onChange(e: Envelope | undefined, label?: string): void }) {
   const { spec: { doc, def } } = usePanel(), X = doc.extra!;
   const svg = useRef<SVGSVGElement>(null), [chosen, setChosen] = useState(0), drag = useRef<{ i: number; span: number } | null>(null);
   /** How many seconds the picture shows. It stays while a point is dragged. */
@@ -75,6 +76,7 @@ export function EnvelopeEditor({ env, kind, onBegin, onChange }: { env?: Envelop
             <circle className="mlt-reach" r={13} /><circle r={4.5} />
           </g>
         ))}
+        <EnvelopeDots places={places} put={secs => ({ x: Math.min(W, x(secs)), y: y(envelopeValue(env, secs)) })} />
       </svg>
       <p className="mlt-say">Point {at + 1} of {env.points.length}: {sec(point[0])}, {kind.say(point[1])}</p>
       <div className="mlt-envbtns">

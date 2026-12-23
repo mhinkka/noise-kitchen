@@ -50,4 +50,15 @@ describe('a note of MULTI', () => {
     n.moveLoop(soundOf({ from: 0, to: 1.5 * RATE, kind: 'forward' }, buffer));
     expect(at(3.75)).toBe(0.375);
   });
+
+  it('tells where in its envelopes it is, held and let go', () => {
+    const ctx = new FakeContext(), node = new FakeNode(ctx) as unknown as AudioNode, vol = { points: [[0, 1], [0.5, 0.5], [1.5, 0]], hold: 1 } as const;
+    const n = new MultiNote({ ctx: ctx as unknown as BaseAudioContext, out: node, voct: node, vol, zone: { sample: 'a', low: 0, high: 127, root: 60, cents: 0, gain: 1, pan: 0 },
+      sound: soundOf({ from: 0, to: RATE, kind: 'forward' }), transpose: 0, skip: 0, onEnd() { /* nothing */ } }, 1);
+    const at = (t: number) => { ctx.currentTime = t; return n.envelopePlace('vol'); };
+    expect([at(1.25), at(3)]).toEqual([0.25, 0.5]);
+    n.letGo(4, undefined); // told a little ahead
+    expect([at(3.5), at(4.25)]).toEqual([0.5, 0.75]);
+    expect(n.envelopePlace('pan')).toBeUndefined();
+  });
 });

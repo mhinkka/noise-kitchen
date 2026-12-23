@@ -15,6 +15,8 @@ class EnvelopeRide {
   /** The time up to which it is scheduled. */
   private upTo: number;
   private waits = false;
+  /** When the note was let go, and where in the envelope that was. */
+  private gone?: { t: number; at: number };
 
   /** to: what the parameter is at a value of the envelope. */
   constructor(private readonly env: Envelope, private readonly param: AudioParam, private readonly to: (v: number) => number, private readonly start: number) {
@@ -41,10 +43,17 @@ class EnvelopeRide {
     this.param.cancelScheduledValues(t);
     if (t > this.start) this.param.linearRampToValueAtTime(v, t); // the slope that was cancelled, up to here
     this.param.setValueAtTime(v, t);
+    this.gone = { t, at };
     this.walk = new EnvelopeWalk(this.env, at, false);
     this.upTo = t;
     this.waits = false;
     this.extend(t);
+  }
+
+  /** Where in the envelope it is at time t, in seconds from its start. */
+  placeAt(t: number) {
+    const { env, gone, start } = this;
+    return gone && t >= gone.t ? envelopeAfter(env, gone.at, t - gone.t, false) : envelopeAfter(env, 0, Math.max(0, t - start), true);
   }
 
   /** The time it reached its last point at a value of 0, after which nothing more is heard; undefined before that is known. */
@@ -64,6 +73,7 @@ export class MultiNote {
   private readonly fade: GainNode;
   private readonly rides: EnvelopeRide[] = [];
   private readonly vol?: EnvelopeRide;
+  private readonly pan?: EnvelopeRide;
   private released = false;
   /** When it ends, and where in the sample it is. */
   private readonly place: PlayPlace;
@@ -81,7 +91,7 @@ export class MultiNote {
     this.fade.gain.linearRampToValueAtTime(1, start + RISE);
     if (vol) this.rides.push(this.vol = new EnvelopeRide(vol, amp.gain, v => v * zone.gain, start));
     // The envelope moves the sound around the zone's own place, as far as there is room
-    if (pan) this.rides.push(new EnvelopeRide(pan, panner.pan, v => zone.pan + v * (1 - Math.abs(zone.pan)), start));
+    if (pan) this.rides.push(this.pan = new EnvelopeRide(pan, panner.pan, v => zone.pan + v * (1 - Math.abs(zone.pan)), start));
     // A loop's own end counts as the end of the sample, as nothing after it is ever heard
     const end = sound.source ? sound.source.to / sound.buffer.sampleRate : sound.secs, secs = Math.min(setup.skip * sound.secs, end);
     this.place = new PlayPlace(start, secs, roundOf(sound));
@@ -148,6 +158,9 @@ export class MultiNote {
 
   /** Whether it is heard now. */
   get sounding() { return this.place.heard(this.setup.ctx.currentTime); }
+
+  /** Where in its volume or pan envelope it is now, in seconds from its start; undefined where it started without one. */
+  envelopePlace(which: 'vol' | 'pan') { return this[which]?.placeAt(this.setup.ctx.currentTime); }
 
   /** Where in the sample it is now, as a share of its length, or null while it goes round its loop too fast to be followed. volts: its pitch now. */
   position(volts: number): number | null {

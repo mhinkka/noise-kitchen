@@ -7,7 +7,7 @@ import { addZone, changeZone, EMPTY_MULTI, MAX_GAIN, MAX_ZONES, removeZone, type
 import { bip, param, pct } from '../../core/params';
 import { pitchName } from '../../core/scales';
 import type { Loop } from '../../core/wavFile';
-import { useAudio, usePanel } from '../context';
+import { useAudio, usePanel, useVoices } from '../context';
 import { Grow, Ins, J, K, Outs } from '../controls';
 import { useRaf } from '../hooks';
 import { SamplePicker } from '../samples/samplePicker';
@@ -115,7 +115,7 @@ function ZoneEditor({ zone, index, list }: { zone: Zone; index: number; list: un
 
 /** The panel. */
 export function MultiPanel() {
-  const { mod, a, spec } = usePanel(), X = spec.doc.extra!, multi = mod.multi ?? EMPTY_MULTI, list = useSyncExternalStore(onSamplesChanged, listSamples), playing = usePlaying();
+  const { mod, a, spec } = usePanel(), voices = useVoices<MultiAudio>(), X = spec.doc.extra!, multi = mod.multi ?? EMPTY_MULTI, list = useSyncExternalStore(onSamplesChanged, listSamples), playing = usePlaying();
   const [tab, setTab] = useState<Tab>('zones'), [chosen, setChosen] = useState(0), [over, setOver] = useState<number | null>(null);
   const at = Math.min(chosen, multi.zones.length - 1), zone = multi.zones[at], full = multi.zones.length >= MAX_ZONES;
   const rows = useRef<HTMLDivElement>(null);
@@ -157,7 +157,7 @@ export function MultiPanel() {
         {!full && <div className="smprow"><SamplePicker value="" empty="Add a sample…" onChoose={add} /><FileButton text="Load files" many onFiles={f => a.loadZones(mod.id, f)} /></div>}
         </div>
         <div className="mlt-right">{zone && <ZoneEditor key={at} zone={zone} index={at} list={list} />}</div>
-      </div> : <EnvelopeEditor key={tab} env={multi[tab]} kind={ENVELOPES[tab]} onBegin={a.begin} onChange={(e, label) => a.changeMulti(mod.id, m => ({ ...m, [tab]: e }), label)} />}
+      </div> : <EnvelopeEditor key={tab} env={multi[tab]} kind={ENVELOPES[tab]} places={() => voices().flatMap(v => v.playing()).flatMap(n => n.envelope(tab) ?? [])} onBegin={a.begin} onChange={(e, label) => a.changeMulti(mod.id, m => ({ ...m, [tab]: e }), label)} />}
       <Grow />
       <div className="mlt-bottom">
         <div className="mlt-main"><K p="pitch" size="sm" /><K p="rel" size="sm" /><K p="level" size="sm" /></div>

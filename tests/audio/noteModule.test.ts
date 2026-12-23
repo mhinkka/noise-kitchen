@@ -44,6 +44,20 @@ describe('KEYS', () => {
   });
 });
 
+describe('the keys that are down', () => {
+  it('are those of a track and of hands alike, each from its start to its end', () => {
+    const { k } = keys({ poly: 1 }), ctx = (k as unknown as { ctx: FakeContext }).ctx;
+    k.noteOn(60, 0.8, 1, 'track');
+    k.noteOff(60, 2, 'track');
+    k.noteOn(64, 0.8, 0, 'live');
+    const down = (t: number) => { ctx.currentTime = t; return k.pitchesNow(); };
+    expect([0.5, 1.5, 2.5].map(down)).toEqual([[64], [60, 64], [64]]);
+    k.noteOn(67, 0.8, 3, 'track');
+    k.allOff(3.5, 'track'); // the song stops: what hands hold stays
+    expect([3.2, 4].map(down)).toEqual([[64, 67], [64]]);
+  });
+});
+
 describe('the wheels of a MIDI keyboard', () => {
   it('are told to the host, the pitch wheel in semitones, for recording', () => {
     const told: [string, number][] = [];

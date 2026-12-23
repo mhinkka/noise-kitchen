@@ -13,8 +13,8 @@ export const NO_FADE = 20;
 /** C4, at 0 V. */
 const MIDDLE = 60;
 
-/** A note that is heard now, and the zone it started with. */
-export interface ZoneNote extends PlayingNote { zone: Zone }
+/** A note that is heard now, the zone it started with, and where in an envelope it is (see MultiNote.envelopePlace). */
+export interface ZoneNote extends PlayingNote { zone: Zone; envelope(which: 'vol' | 'pan'): number | undefined }
 
 /** MULTI audio: one note at a time; it plays chords as several voices (PolyModule). */
 export class MultiAudio extends AudioModule {
@@ -127,7 +127,7 @@ export class MultiAudio extends AudioModule {
   tick(now: number) { this.note?.tick(now); }
 
   /** The notes heard now: none, one, or two while one gives way to the next. */
-  playing(): ZoneNote[] { return [...this.live].filter(n => n.sounding).map(n => ({ zone: n.zone, at: () => n.position(this.read('voct')) })); }
+  playing(): ZoneNote[] { return [...this.live].filter(n => n.sounding).map(n => ({ zone: n.zone, at: () => n.position(this.read('voct')), envelope: which => n.envelopePlace(which) })); }
 
   destroy() { this.note?.cut(this.ctx.currentTime); super.destroy(); }
 }

@@ -11,6 +11,7 @@ import { usePanel, useAudio } from '../ui/context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../ui/controls';
 import { usePointerKeys } from '../ui/pointerKeys';
 import { soundOn } from '../ui/soundOn';
+import { useSoundingPitches } from '../ui/soundingPitches';
 import { moduleColor } from '../core/moduleGroups';
 import { MANY_VOICES, POLY_VOICES, voiceCount, voicesParam } from '../core/voiceCount';
 import { changedKnob } from '../core/undoLabels';
@@ -90,6 +91,9 @@ function KeysPanel() {
   const player = useLiveNotes(audio, ['keys', 'midi']);
   const [down, setDown] = useState<Set<number>>(new Set());
   const base = MIDI_C4 + mod.params.oct * 12;
+  // Also the notes a track or the piano roll plays on it
+  const sounding = useSoundingPitches(() => audio()?.pitchesNow() ?? []), isDown = (n: number) => down.has(n) || sounding.has(n);
+  const beyond = (past: (n: number) => boolean) => [...down, ...sounding].some(past);
 
   const on = (n: number, vel = 0.8) => { player()?.noteOn(n, vel); setDown(s => new Set(s).add(n)); };
   const off = (n: number) => { audio()?.noteOff(n); setDown(s => { const c = new Set(s); c.delete(n); return c; }); };
@@ -117,15 +121,17 @@ function KeysPanel() {
     </Knobs>
     <div className="kb" role="group" aria-label="Keyboard" data-tip={spec.doc.usage[1]} data-tip-title="Keyboard">
       {WHITES.map(s => (
-        <div key={s} className={'wk' + (down.has(base + s) ? ' dn' : '')} {...key(s)}>
+        <div key={s} className={'wk' + (isDown(base + s) ? ' dn' : '')} {...key(s)}>
           <i>{keyLabel(s)}</i>{s % 12 === 0 && <b>{noteName(base + s - MIDI_C4)}</b>}
         </div>
       ))}
       {BLACKS.map(([s, i]) => (
-        <div key={s} className={'bk' + (down.has(base + s) ? ' dn' : '')} style={{ left: `calc(${((i + 1) / WHITES.length) * 100}% - 3.4%)` }} {...key(s)}>
+        <div key={s} className={'bk' + (isDown(base + s) ? ' dn' : '')} style={{ left: `calc(${((i + 1) / WHITES.length) * 100}% - 3.4%)` }} {...key(s)}>
           <i>{keyLabel(s)}</i>
         </div>
       ))}
+      {beyond(n => n < base) && <span className="kb-past" aria-label="Notes sound below these keys" />}
+      {beyond(n => n > base + OCTAVES * 12) && <span className="kb-past up" aria-label="Notes sound above these keys" />}
     </div>
     <p className="hint">Keys A–' play, W E T Y U O P are sharps, Z / X shift octave. {midi}</p>
     <Grow />
@@ -186,6 +192,7 @@ const keys: ModuleSpec = {
     usage: [
       'Patch V/Oct into a VCO V/Oct input and Gate into an ADSR Gate input.',
       'Play with A S D F G H J K L ; \' (white keys) and W E T Y U O P (black keys), or click and drag across the on-screen keys.',
+      'The keys light up for every note KEYS plays, also those of its track. A light at the left or right end says that notes sound beyond these keys: turn Octave to see them.',
       'Hold one key and press another: the pitch moves to the new note. Release it and the pitch returns to the note still held.',
     ],
     tips: [
