@@ -1,13 +1,14 @@
 // Where a song uses a sample: the clips that play it, and the instruments that hold it in a SAMPLER. Pure rules.
 import { trackName, type Song } from './song';
 import { sampleIds } from './subpatch';
+import { clipSamples } from './takeChoices';
 
-/** The use of a sample on one track: how many clips play it, and whether its instrument does. */
+/** The use of a sample on one track: how many clips play it, or could as another take, and whether its instrument does. */
 export interface SampleUse { track: string; clips: number; instrument: boolean }
 
 /** The tracks that use a sample, in their order. */
 export const sampleUses = (s: Song, id: string): SampleUse[] => s.tracks
-  .map(t => ({ track: trackName(t), clips: t.clips.filter(c => c.audio?.sample === id).length, instrument: sampleIds(t.instrument).includes(id) }))
+  .map(t => ({ track: trackName(t), clips: t.clips.filter(c => clipSamples(c).includes(id)).length, instrument: sampleIds(t.instrument).includes(id) }))
   .filter(u => u.clips || u.instrument);
 
 /** One such use in words. */
@@ -23,7 +24,7 @@ export interface SampleHolder { where: string; ids: ReadonlySet<string>; detail?
 export interface SamplePlace { text: string; track?: string }
 
 /** The samples of a song, in its instruments and clips. */
-export const samplesOfSong = (s: Song) => new Set(s.tracks.flatMap(t => [...sampleIds(t.instrument), ...t.clips.flatMap(c => c.audio?.sample || [])]));
+export const samplesOfSong = (s: Song) => new Set(s.tracks.flatMap(t => [...sampleIds(t.instrument), ...t.clips.flatMap(clipSamples)]));
 
 /** The tracks of the open song, each as a holder of its own. */
 export const trackHolders = (s: Song): SampleHolder[] => s.tracks.map(t => {

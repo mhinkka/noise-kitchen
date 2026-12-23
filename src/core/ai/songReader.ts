@@ -14,6 +14,7 @@ import { defOf } from '../subpatch';
 import { linesOfTrack, type TrackLine } from '../trackLines';
 import { isMixPlace, masterLine } from '../mixLines';
 import type { ModuleState, ParamDef, Patch } from '../types';
+import { choiceCount, choiceNow } from '../takeChoices';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** How many clips of a track are listed before the rest are only counted. */
@@ -121,6 +122,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
   if (c.kind === 'audio') {
     out.recording = 'an audio recording';
     if (c.audio) out.sample = c.audio.sample;
+    if (c.audio && choiceCount(c.audio) > 1) out.takes = `plays take ${choiceNow(c.audio) + 1} of ${choiceCount(c.audio)}; the user chooses which`;
     const shown = shownOf(c, s);
     if (shown) out.seconds = beats(shown.secs);
     if (c.audio?.bpm) out.fittedToTempo = `played at ${beats(c.audio.bpm)} bpm`;

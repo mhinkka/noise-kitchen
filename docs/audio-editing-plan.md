@@ -55,7 +55,7 @@ nothing but splitting and one menu, and works by touch.
 - The **last** full round plays at first, as it does in most programs: people stop once it went well. This changes today's behaviour, which plays the first.
 - A last round that was broken off can be chosen too, and is marked so, but does not play at first unless it is the only one.
 
-**The price:** the rounds cannot be seen side by side. If comparing by ear in the menu turns out slow, lanes come later on the same data.
+**The price:** the rounds cannot be seen side by side. If comparing by ear in the menu turns out slow, lanes come later on the same data. (They came, for separate recordings too: decision 104.)
 
 ### 4. Fades are in seconds, and belong to the clip's edges
 
@@ -161,5 +161,5 @@ By measurement: how long a four-minute recording takes, and the memory it needs,
 
 ## Later
 
-Lanes for the rounds, with seams that can be dragged; recordings that follow the chords or are transposed (the stretcher makes that possible); making song files smaller by leaving out what no clip plays; a recording played backwards;
+Recordings that follow the chords or are transposed (the stretcher makes that possible); making song files smaller by leaving out what no clip plays; a recording played backwards;
 finding silence and splitting there; the assistant choosing rounds by their level.

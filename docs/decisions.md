@@ -1625,3 +1625,21 @@ varies them as they play, as swing is.
 - **`measure_song` leaves frozen tracks out of the load**, or freezing one would seem not to have helped.
 - **While a MIDI file is improved** groups may be added where only effect tracks could, but not muted, switched off or turned down to nothing. Humanizing is refused at the levels that keep the notes.
 - **A test checks that every operation is in the description**, as one that is not told of is never used.
+
+## 104. A clip keeps the takes that lie under it, and parts of them are picked by cutting it
+
+**Decision.** Recordings laid over each other become one clip that plays one of them and keeps the others (`AudioTake.spares`, `core/takeChoices.ts`). Together with the rounds of a loop (decision 77) these are its *takes*. Rows under the track
+show them, and a drag along one picks it for that stretch (`core/takePicking.ts`), which cuts the clip and has the piece play another take.
+
+**Why.** What plays stays a list of plain clips. So the player, exports, fades, stems and rearranging need to know nothing of takes, and every piece can be moved, split and faded as before.
+
+- **A take under the one that plays is told by how far from it it begins**, in beats. Trimming, splitting and copying change only `at`, and the others go along.
+- **Recording over a recording makes takes**, where before both played at once. The new one is cut where those below begin or end, so that a piece has the same takes from end to end, and what lies beside it stays. To hear two together, record them on two tracks.
+- **A dropped or moved recording asks first**, as any clip that lands on another does: *Stack them as takes* is one of the answers.
+- **Pieces that play the same take again become one**, where they touch the stretch picked, or a clip would fall into ever smaller parts.
+- **Takes go on into each other over 4 ms**, as rounds do. A longer crossfade can still be set by hand where two clips overlap.
+- **The number of a take is its place in the clip, from the oldest**, so a row holds takes of different recordings where they begin and end at different places.
+- **Volume belongs to a take, fades to the clip.** Fitting to the tempo changes the take that plays only.
+- **All takes of a clip count as used**: they are in song files and loaded with the song, and deleting their sample asks. *Forget the other takes* lets go of them.
+- **Repeating clips cannot be stacked**, and change their take as a whole.
+- **Notes have no takes**: notes recorded over a loop still add up in one clip.

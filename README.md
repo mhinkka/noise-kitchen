@@ -60,7 +60,9 @@ Switch on **Mic** on a track, arm it with *R* and press record: what the microph
 
 **Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop. A sample the app already has is quicker: right-click the track’s lane where it should start and open *Add a sample at …*. Its sub-menu has the samples of the song, each of your categories, and the built-in ones, each in its category's colour, with a box to find one by name; resting on a sample tells its details. It can load a file too.
 
-**Record several rounds** by looping a part of the song and recording over it until it goes well. The recording lies over the loop, with the number of its round on it, such as *5/5*: click it to choose which round plays, also while the song goes on. For the best parts of several, split the clip and choose a round for each part. If you change the loop or the tempo, or move the playhead, while recording, the rounds cannot be told apart and the clip holds the first one.
+**Record several takes** until it goes well: loop a part of the song and record over it, where each round is a take, or just record again over what is there. The newest take plays, and the clip shows its number, such as *5/5*. Nothing is lost: what you recorded before stays as an earlier take, also where the new one covers only a part of it. If you change the loop or the tempo, or move the playhead, while recording over a loop, its rounds cannot be told apart and the clip holds the first one.
+
+**Pick the best of each take:** click the number on the clip and choose *Pick parts: show the takes under each other*. Every take gets a row under the track, and what plays is lit. Drag along a take to use it for that stretch, click a piece to use all of it, or press *All* to play one take from beginning to end. Do it while the song plays, to hear the difference. The parts go on into each other without a gap, and you can pick again at any time. Recordings made elsewhere become takes too: drop one on another and choose *Stack them as takes*.
 
 **Clean up a take** by splitting it where the playhead is (Ctrl+E) and removing or moving the parts; parts that still follow each other play on without a gap. The round handles at the top corners of a recording fade it in and out, and where two recordings overlap they can crossfade. The recording itself is never changed, so *Show the whole recording* brings everything back.
 
@@ -477,7 +479,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
-| Choose which round of a recording plays | Click the number on the clip, such as *3/5*, or right-click it → *Choose the round…*; with several parts selected, for all of them | Tap the number |
+| Choose which take of a recording plays | Click the number on the clip, such as *3/5*, or right-click it → *Choose the take…*; with several parts selected, for all of them | Tap the number |
+| Pick parts of several takes | Click the number → *Pick parts*, then drag along a take (Alt: without the grid), or click a piece; Tab and Enter on the keyboard | Tap the number → *Pick parts*, then drag along a take or tap a piece |
 | Turn a hummed melody into notes | Right-click the recording → *Make notes from its melody* | Hold a finger on the recording, same entry |
 | Fit a loop to the song’s tempo, or give it its own speed back | Right-click the recording → *Fit to the song’s tempo…* | Hold the recording, same entry |
 | Fade a recording in or out | Drag the round handle at its top corner; with the handle in focus, arrow keys, with Shift for more | Tap the recording, then drag the handle |

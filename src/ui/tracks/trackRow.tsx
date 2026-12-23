@@ -3,12 +3,12 @@
 import type { Track } from '../../core/song';
 import { useLift, type Lift } from '../lift';
 
-/** The row. group: the one it is in, if any; shown: its instrument is in the rack; lift: where it is held while it is dragged; lines: the rows below. */
-export function TrackRow({ track: t, group, shown, lift, lines, children }: { track: Track; group?: Track; shown: boolean; lift: Lift | null; lines?: React.ReactNode; children: React.ReactNode }) {
+/** The row. group: the one it is in, if any; shown: its instrument is in the rack; lift: where it is held while it is dragged; takes, lines: the rows below. */
+export function TrackRow({ track: t, group, shown, lift, takes, lines, children }: { track: Track; group?: Track; shown: boolean; lift: Lift | null; takes?: React.ReactNode; lines?: React.ReactNode; children: React.ReactNode }) {
   const el = useLift<HTMLDivElement>(lift);
   return (
     <li className={'trk-slot' + (lift ? ' open' : '') + (group ? ' in-group' : '') + (group?.mute || group?.off ? ' silent-group' : '')} data-track={t.id} style={{ '--trk': t.color, ...(group ? { '--grp': group.color } : {}) } as React.CSSProperties}>
-      <div ref={el} className={'trk-row' + (shown ? ' shown' : '') + (t.off ? ' is-off' : '') + (t.mute ? ' is-mute' : '') + (lift ? ' lifted' : '')}><div className="trk-main">{children}</div>{lines}</div>
+      <div ref={el} className={'trk-row' + (shown ? ' shown' : '') + (t.off ? ' is-off' : '') + (t.mute ? ' is-mute' : '') + (lift ? ' lifted' : '')}><div className="trk-main">{children}</div>{takes}{lines}</div>
     </li>
   );
 }

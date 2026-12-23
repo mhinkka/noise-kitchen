@@ -102,7 +102,7 @@ describe('recordings that overlap', () => {
 
   it('fade into each other for as long as they overlap, in seconds', () => {
     const s = song(take('a', 0, 4), take('b', 2, 6));
-    expect(overlapWays(s, ['b'])).toEqual({ merge: false, crossfade: true });
+    expect(overlapWays(s, ['b'])).toEqual({ merge: false, takes: true, crossfade: true });
     const [a, b] = crossfadeOverlaps(s, ['b']).tracks[0].clips;
     expect(a.audio).toMatchObject({ fadeOut: 1.5 });
     expect(b.audio).toMatchObject({ fadeIn: 1.5 });

@@ -7,6 +7,7 @@ import { followText } from '../../core/followClips';
 import { harmonyOf, notesStarting } from '../../core/songPlayback';
 import { isAudioClip } from '../../core/audioClips';
 import { barBeat, type Tempo } from '../../core/songTime';
+import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { ClipFades, type FadeHandlers } from './clipFades';
 import { ClipWave } from './clipWave';
 import { FitMark } from './fitMenu';
@@ -38,7 +39,7 @@ export interface LaneHandlers extends FadeHandlers {
   onAdd(trackId: string, x: number): void;
   /** A double click on a clip. */
   onOpen(clipId: string): void;
-  /** A click on the round of a clip, to choose another: the menu goes to a point of the screen. */
+  /** A click on the take of a clip, to choose another: the menu goes to a point of the screen. */
   onRounds(x: number, y: number, clipId: string): void;
   /** A right click, on a clip or an empty place. */
   onMenu(e: React.MouseEvent, trackId: string, clip?: Clip): void;
@@ -68,7 +69,7 @@ export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, s
             {c.loop && <span className="tl-rounds" />}
             <i className="tl-edge tl-edge-start" onPointerDown={e => on.edgeDown(e, track.id, c, 'start')} />
             <i className="tl-edge tl-edge-end" onPointerDown={e => on.edgeDown(e, track.id, c, 'end')} />
-            {c.audio?.rounds && <RoundBadge rounds={c.audio.rounds} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
+            {audio && choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
             {audio && c.audio.bpm && <FitMark take={c.audio} />}
             {audio && <ClipFades clip={c} trackId={track.id} tempo={tempo} selected={sel} on={on} />}
           </div>

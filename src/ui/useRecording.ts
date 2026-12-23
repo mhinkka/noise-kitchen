@@ -6,9 +6,11 @@ import type { Passage } from '../core/passage';
 import { recordLine } from '../core/recordedLine';
 import { recordLane, recordNote } from '../core/recording';
 import { recordedClips } from '../core/recordedTake';
+import { choiceCount } from '../core/takeChoices';
+import { putTake } from '../core/takePicking';
 import { micErrorText } from '../audio/microphone';
 import { keepTake } from './tracks/audioTakes';
-import { localId, putClip, trackName, type Song, type Track } from '../core/song';
+import { localId, trackName, type Song, type Track } from '../core/song';
 import { noteRoute } from '../core/songPlayback';
 import { gridOf } from '../core/timeline';
 import { useLatest } from './hooks';
@@ -87,9 +89,10 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     const { song: s, flash: say, edits: e } = latest.current, tr = s.tracks.find(x => x.id === t.trackId);
     try {
       const kept = await keepTake(engine.ctx, `${tr ? trackName(tr) : 'Take'} take`, t.wav);
-      const clips = recordedClips(s, { ...t, secs: kept.secs }, kept.sample), rounds = clips[clips.length - 1].audio?.rounds;
-      e.change(x => clips.reduce((y, c) => putClip(y, t.trackId, c), x), `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
-      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? (rounds ? `Recorded ${rounds.count} rounds of the loop; round ${rounds.now + 1} plays. Click its number on the clip to choose another.` : 'The take is on the track. Drag it to move it, and its edges to trim it.'));
+      const clips = recordedClips(s, { ...t, secs: kept.secs }, kept.sample), put = (x: Song) => putTake(x, t.trackId, clips);
+      const ids = clips.map(c => c.id), takes = Math.max(...put(s).tracks.flatMap(x => x.clips.filter(c => c.audio && ids.includes(c.id)).map(c => choiceCount(c.audio!))));
+      e.change(put, `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
+      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? (takes > 1 ? `There are ${takes} takes here now. Click the number on the clip to choose one, or to pick the best parts of each.` : 'The take is on the track. Drag it to move it, and its edges to trim it.'));
     } catch (err) {
       say(err instanceof Error ? err.message : 'The take could not be kept.');
     }

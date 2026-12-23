@@ -1,14 +1,15 @@
 // The entries of a clip's menu, in groups of what belongs together with a line between them: how loud it is, what of it plays and when,
 // cutting and looping at its place, its sample, copies, and removing it last. trackList.tsx shows them and carries them out.
 import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioClips';
+import { choiceCount, choiceNow } from '../../core/takeChoices';
 import type { ModMenuItem } from '../moduleMenu';
 
 /** What the menu needs to know of the clips it is for. */
 export interface ClipMenuFacts {
   /** The recording of the clip pressed; undefined for notes. */
   take?: AudioTake;
-  /** Whether the clips selected repeat, and whether some overlap so that they can crossfade. */
-  repeats: boolean; crossfades: boolean;
+  /** Whether the clips selected repeat, whether some overlap so that they can crossfade, and whether some lie over others that can become takes with them. */
+  repeats: boolean; crossfades: boolean; stacks: boolean;
   /** Where the clip would be split, as bar and beat; undefined where it cannot be. */
   splitAt?: string;
   /** The ways of following the chords, for notes (followMenu.ts). */
@@ -22,7 +23,7 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ take, repeats, crossfades, splitAt, follow, notes }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, notes }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
     [
       { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
@@ -34,7 +35,9 @@ export function clipItems({ take, repeats, crossfades, splitAt, follow, notes }:
     [
       { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…' },
       { act: 'repeat', label: repeats ? 'Play the recording only once' : 'Repeat the recording when made longer' },
-      ...(take.rounds ? [{ act: 'round', label: `Choose the round… (${take.rounds.now + 1} of ${take.rounds.count})` }] : []),
+      ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),
+      ...(stacks ? [{ act: 'stack', label: 'Stack as takes, to pick the best parts' }] : []),
+      ...(take.spares ? [{ act: 'onetake', label: 'Forget the other takes', tip: 'The clip keeps only the recording that plays. The others stay in the samples window.' }] : []),
       { act: 'whole', label: `Show the whole ${take.rounds ? 'round' : 'recording'}` },
     ],
   ] : [

@@ -9,6 +9,7 @@ import { dbOf } from './levels';
 import { uid } from './patch';
 import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
+import { clipSamples, sanitizeSpares, takesIn, type Spares } from './takeChoices';
 import { firstSound, sanitizeRounds, type Rounds } from './takeRounds';
 
 /** The recording an audio clip plays. */
@@ -27,6 +28,8 @@ export interface AudioTake {
   fadeOut?: number;
   /** The rounds of a recording made over a loop, one of which plays. See core/takeRounds.ts. */
   rounds?: Rounds;
+  /** Other recordings at the same place, which could play instead. See core/takeChoices.ts. */
+  spares?: Spares;
   /** The tempo it was played at, for one that follows the song's; without it, it keeps its own speed. See core/audioTime.ts. */
   bpm?: number;
 }
@@ -50,12 +53,13 @@ export function sanitizeTake(x: unknown): AudioTake | null {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
   const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain), fadeIn = num(r.fadeIn) ?? 0, fadeOut = num(r.fadeOut) ?? 0;
   if (secs <= 0) return null;
-  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm);
+  // Those have none of their own
+  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
   return {
     sample: r.sample, at: Math.max(-1e5, Math.min(1e5, at)), secs: Math.min(MAX_TAKE_SECS, secs),
     ...(gain !== undefined && gain !== 1 ? { gain: Math.max(0, Math.min(MAX_CLIP_GAIN, gain)) } : {}),
     ...(fadeIn > 0 ? { fadeIn: Math.min(MAX_TAKE_SECS, fadeIn) } : {}), ...(fadeOut > 0 ? { fadeOut: Math.min(MAX_TAKE_SECS, fadeOut) } : {}), ...(rounds ? { rounds } : {}),
-    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm } : {}),
+    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm } : {}), ...(spares ? { spares } : {}),
   };
 }
 
@@ -67,6 +71,8 @@ export interface AudioPiece extends PieceShape { clip: string; sample: string; s
 
 /** How exactly two clips must meet to play as one: in beats of the song, and in seconds of the recording. */
 const MEET_BEATS = 1e-5, MEET_SECS = 1e-4;
+/** The same for takes, whose places have been counted from one another, in beats. */
+const MEET_TAKES = 1e-4;
 
 /** How far into its recording a clip is at its start or its end, in seconds; undefined where the recording has not begun. */
 function placeAt(c: AudioClip, edge: 'start' | 'end', t: Tempo): number | undefined {
@@ -75,12 +81,19 @@ function placeAt(c: AudioClip, edge: 'start' | 'end', t: Tempo): number | undefi
   return anchor > beat ? undefined : secondsBetween(paceOf(t, c.audio), anchor, beat);
 }
 
+/** Whether what a clip plays is, at the same place, among the takes of another: the two are parts of one performance. */
+const hasTake = (a: AudioClip, b: AudioClip) =>
+  !!a.audio.spares && takesIn(a.audio).some(t => t.sample === b.audio.sample && Math.abs(a.start + a.audio.at + t.off - b.start - b.audio.at) < MEET_TAKES);
+
 /**
  * Whether a clip goes on with the sound of another right where that ends, as the parts of a split recording do, and neither fades there.
- * Parts that play different rounds go on too, at the same place of the loop: the player went on there, though in another round.
+ * Parts that play different rounds go on too, at the same place of the loop: the player went on there, though in another round. So do parts
+ * that play different takes of those laid over each other.
  */
 function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
-  if (a === b || a.audio.sample !== b.audio.sample || a.audio.bpm !== b.audio.bpm || Math.abs(a.start + a.length - b.start) > MEET_BEATS || a.audio.fadeOut || b.audio.fadeIn) return false;
+  if (a === b || Math.abs(a.start + a.length - b.start) > MEET_BEATS || a.audio.fadeOut || b.audio.fadeIn) return false;
+  if (a.audio.sample !== b.audio.sample) return hasTake(a, b) || hasTake(b, a);
+  if (a.audio.bpm !== b.audio.bpm) return false;
   const was = placeAt(a, 'end', t), now = placeAt(b, 'start', t);
   if (was === undefined || now === undefined || now >= b.audio.secs) return false;
   const each = (a.audio.rounds ?? b.audio.rounds)?.each, off = was - now;
@@ -119,8 +132,8 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
   return out.sort((a, b) => a.start - b.start);
 }
 
-/** The ids of every sample the song's audio clips play, each once. */
-export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => t.clips.filter(isAudioClip).map(c => c.audio.sample)))];
+/** The ids of every sample the song's audio clips play, or could play as another take, each once. */
+export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => t.clips.flatMap(clipSamples)))];
 
 /** How the song's recordings are stretched to its tempo, each way once: what must be ready before they play. */
 export function songFitted(s: Song): Fitted[] {

@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { splitClips } from '../../core/clipCut';
 import { clipsUnder, crossfadeOverlaps, mergeOverlaps, overlapWays, pushOverlaps } from '../../core/clipOverlap';
 import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type Clip, type Song } from '../../core/song';
+import { stackTakes } from '../../core/takePicking';
 import { copyOfClips, placeCopies } from '../../core/trackCopy';
 import { clipsBetween, copyClips, duplicateClips, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, type PlacedClip } from '../../core/timeline';
 import { useLatest } from '../hooks';
@@ -82,7 +83,7 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     const { placed, before, label } = asking, ids = placed.map(p => p.clip.id);
     setAsking(null);
     if (!choice) { draft.preview(null); select(before); focus(before[0] ?? null); return; }
-    const settle = { merge: mergeOverlaps, crossfade: crossfadeOverlaps, later: pushOverlaps, keep: (s: Song) => s }[choice];
+    const settle = { merge: mergeOverlaps, takes: stackTakes, crossfade: crossfadeOverlaps, later: pushOverlaps, keep: (s: Song) => s }[choice];
     draft.preview(s => settle(putAll(s, placed), ids));
     draft.commit(label);
     select(ids);

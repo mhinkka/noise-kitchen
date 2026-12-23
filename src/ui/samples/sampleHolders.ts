@@ -6,6 +6,7 @@ import { samplesOf } from '../../core/multi';
 import { samplesOfSong, songHolder, trackHolders, type SampleHolder } from '../../core/sampleUse';
 import type { Song } from '../../core/song';
 import { sampleIds } from '../../core/subpatch';
+import { clipSamples } from '../../core/takeChoices';
 import type { Copied } from '../../core/trackCopy';
 import type { ModuleState } from '../../core/types';
 import { readLibrary } from '../library';
@@ -20,7 +21,7 @@ const ofModules = (modules: ModuleState[]) => new Set(sampleIds({ modules, cable
 /** The samples of what was copied in the tracks view. */
 function ofCopied(c: Copied | null): Set<string> {
   if (!c) return new Set();
-  return c.kind === 'track' ? samplesOfSong({ tracks: [c.track] } as Song) : new Set(c.rows.flat().flatMap(x => x.audio?.sample || []));
+  return c.kind === 'track' ? samplesOfSong({ tracks: [c.track] } as Song) : new Set(c.rows.flat().flatMap(clipSamples));
 }
 
 /** All of them: the tracks of the open song, then what is saved. */

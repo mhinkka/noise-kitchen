@@ -4,6 +4,7 @@
 import type { AudioTake } from './audioClips';
 import type { Clip } from './song';
 import { beatsBack, beatsIn, secondsBetween, tempoAt, type Tempo } from './songTime';
+import { startingAt } from './takeChoices';
 import type { TimeMap } from './stretch';
 
 /** The tempos a recording can be fitted from, in beats a minute. */
@@ -57,7 +58,7 @@ export function withBpm(c: Clip, bpm: number | undefined, t: Tempo): Clip {
     return tidy(at <= begins ? beat : begins - c.start + beatsIn(now, begins, secondsBetween(was, begins, at)));
   };
   const at = audio.at < 0 ? tidy(-beatsBack(now, c.start, secondsBetween(was, c.start + audio.at, c.start))) : audio.at;
-  const next = { ...c, audio: { ...take, at } };
+  const next = { ...c, audio: startingAt(take, at) };
   if (!c.loop) return { ...next, length: place(c.length) };
   const loop = place(c.loop);
   return { ...next, loop, length: tidy(loop * (c.length / c.loop)) };

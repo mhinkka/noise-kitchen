@@ -5,6 +5,7 @@ import { laneEvents, LANE_KINDS, withLane, type LanePoint } from './lanes';
 import { withFades } from './clipFades';
 import { putClip, type Clip, type Note, type Song } from './song';
 import { secondsBetween } from './songTime';
+import { canStack } from './takePicking';
 import { chordsUnder, type Harmony } from './chordFollow';
 import { harmonyOf, notesStarting } from './songPlayback';
 import type { PlacedClip } from './timeline';
@@ -30,13 +31,16 @@ const recordingsMeeting = (s: Song, top: readonly string[]) =>
       .map(b => ({ trackId: t.id, a, b })));
   });
 
-/** What can be done about clips on top of others, besides moving those later: merging works on notes, a crossfade on recordings. */
-export function overlapWays(s: Song, top: readonly string[]): { merge: boolean; crossfade: boolean } {
+/** What can be done about clips on top of others, besides moving those later. */
+export interface OverlapWays { merge: boolean; takes: boolean; crossfade: boolean }
+
+/** Which of these there are: merging works on notes, takes and a crossfade on recordings. */
+export function overlapWays(s: Song, top: readonly string[]): OverlapWays {
   const merge = s.tracks.some(t => {
     const over = t.clips.filter(c => top.includes(c.id) && !isAudioClip(c));
     return t.clips.some(c => !top.includes(c.id) && !isAudioClip(c) && over.some(o => overlap(o, c)));
   });
-  return { merge, crossfade: recordingsMeeting(s, top).length > 0 };
+  return { merge, takes: canStack(s, top), crossfade: recordingsMeeting(s, top).length > 0 };
 }
 
 /** The song with recordings that overlap fading into each other: the earlier out and the later in, for as long as they overlap. */

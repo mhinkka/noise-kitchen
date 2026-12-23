@@ -13,6 +13,8 @@ import { dbText } from '../../core/levels';
 import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
 import { splitPlace } from '../../core/clipCut';
 import { withFades } from '../../core/clipFades';
+import { withoutSpares } from '../../core/takeChoices';
+import { canStack, stackTakes } from '../../core/takePicking';
 import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
 import { loopSong, masterVol, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
 import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
@@ -52,6 +54,7 @@ import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
 import { FitMenu } from './fitMenu';
 import { RoundsMenu } from './roundsMenu';
+import { mostTakes, TakeRows, useOpenTakes } from './takeRows';
 import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { sampleMenu } from '../samples/sampleMenu';
@@ -110,7 +113,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   const speed = useMemo(() => ({ bpm: shown.bpm, tempos: shown.tempos }), [shown.bpm, shown.tempos]);
   const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t), group: t.group })), [shown]);
   const groups = useMemo(() => groupsOf(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
-  const folds = useGroupFolds();
+  const folds = useGroupFolds(), takes = useOpenTakes();
   const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
@@ -125,7 +128,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   /** The sample whose properties are shown. */
   /** Where the box that fits a recording to the tempo is open, and for which clip. */
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
-  /** The clip whose round is being chosen, and where the menu is. */
+  /** The clip whose take is being chosen, and where the menu is. */
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
   const [human, setHuman] = useState<HumanizeAt | null>(null);
@@ -287,6 +290,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
     else if (act === 'round') setRounds({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
     else if (act === 'fit') setFitting({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
     else if (act === 'humanize') setHuman({ x: menu!.x, y: menu!.y, targets: humanTargets(song, clips.selected) });
+    else if (act === 'stack') edits.change(s => stackTakes(s, [menu!.clipId!]), 'Stacked recordings as takes');
+    else if (act === 'onetake') changeTakes(withoutSpares, 'Kept only the take that plays');
     else if (act === 'nofades') changeTakes(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, clips.selected), 'Crossfaded recordings');
     else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
@@ -299,6 +304,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   /** Where the clip the menu is for would be split: near where the menu was opened. */
   const splitBeat = menuClip && menu?.beat !== undefined ? splitPlace([menuClip], menu.beat, grid) : undefined;
   const bar = song.beatsPerBar * zoom;
+  /** The track of the clip whose take is being chosen. */
+  const roundsOn = (rounds && placedClips(song, [rounds.clipId])[0]?.trackId) ?? '';
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
@@ -366,6 +373,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
               const own = linesOfTrack(t), isOpen = lines.tracks.has(t.id), members = t.isGroup ? membersOf(shown, t.id) : [];
               return (
               <TrackRow key={t.id} track={t} group={groupOf(shown, t)} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
+                takes={takes.has(t.id) && mostTakes(t) > 1 && <TakeRows track={t} zoom={zoom} grid={grid} beatsPerBar={song.beatsPerBar} tempo={speed} view={view} draft={draft} edits={edits} onClose={() => takes.toggle(t.id)} />}
                 lines={isOpen && own.map(l => (
                   <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song}
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
@@ -392,7 +400,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={clipItems({ take: menuTake, repeats: clips.repeats, crossfades: overlapWays(song, clips.selected).crossfade,
+          items={clipItems({ take: menuTake, repeats: clips.repeats, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song.beatsPerBar), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0 })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
@@ -403,7 +411,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
       {fitting && <FitMenu {...fitting} song={song} selected={clips.selected} edits={edits} onClose={() => setFitting(null)} />}
-      {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} onClose={() => setRounds(null)} />}
+      {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} open={takes.has(roundsOn)} onRows={() => takes.toggle(roundsOn)} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
         onNumber={db => changeTakes(c => withGainDb(c, db), clips.selected.length === 1 ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
       {human && <HumanizeMenu {...human} edits={edits} onClose={() => setHuman(null)} />}

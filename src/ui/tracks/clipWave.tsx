@@ -12,8 +12,15 @@ const MAX_ROUNDS = 64;
 /** How many points of the waveform a pixel gets at most. */
 const PER_PIXEL = 1;
 
+/** The bins of a recording that show between two beats, when the whole of it lies from beat `x0` to `x1`; undefined if none does. */
+export function shownBins(bins: number, x0: number, x1: number, from: number, to: number): { first: number; end: number } | undefined {
+  const at = (beat: number) => ((beat - x0) / (x1 - x0)) * bins;
+  const first = Math.max(0, Math.floor(at(from))), end = Math.min(bins, Math.ceil(at(to)));
+  return end > first ? { first, end } : undefined;
+}
+
 /** The outline of a recording's peaks from beat `x0` to `x1`, in `points` steps, between −1 (bottom) and 1 (top). */
-export function outline(p: Peaks, x0: number, x1: number, points: number): string {
+export function outline(p: Pick<Peaks, 'values' | 'bins'>, x0: number, x1: number, points: number): string {
   const n = Math.max(2, Math.min(points, p.bins)), top: string[] = [], bottom: string[] = [];
   for (let i = 0; i < n; i++) {
     const from = Math.floor((i * p.bins) / n), to = Math.max(from + 1, Math.floor(((i + 1) * p.bins) / n));
@@ -34,7 +41,11 @@ export const ClipWave = memo(function ClipWave({ clip, take, zoom, tempo }: { cl
     const size = clip.loop ?? clip.length, rounds = clip.loop ? Math.min(MAX_ROUNDS, Math.ceil(clip.length / size)) : 1, paths: string[] = [];
     for (let k = 0; k < rounds; k++) {
       const anchor = firstSound(tempo, clip.start + k * size, take) - clip.start, beats = takeBeats(paceOf(tempo, take), clip.start + anchor, peaks.secs);
-      paths.push(outline(peaks, anchor, anchor + beats, Math.round(beats * zoom * PER_PIXEL)));
+      // Only what shows, as a take of several rounds is drawn once for each
+      const shown = shownBins(peaks.bins, anchor, anchor + beats, k * size, Math.min((k + 1) * size, clip.length));
+      if (!shown) continue;
+      const { first, end } = shown, each = beats / peaks.bins, part = { values: peaks.values.subarray(2 * first, 2 * end), bins: end - first };
+      paths.push(outline(part, anchor + first * each, anchor + end * each, Math.round((end - first) * each * zoom * PER_PIXEL)));
     }
     return paths.join('');
   }, [peaks, clip, take, zoom, tempo]);
