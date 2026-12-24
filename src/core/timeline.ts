@@ -84,13 +84,20 @@ export function barStep(barWidth: number, room = 36): number {
   return step;
 }
 
+/** How near the middles of two rows must be for one to lie on the other, as a part of the height of the one below. */
+const ON_TOP = 0.25;
+
 /**
- * Where in a list a dragged row lands, for a pointer at y: before the first of the others whose middle is below it. The others are taken to
- * be closed up, as if the dragged one, at place `held`, had left the list; so it does not matter how tall it is, nor where it is shown meanwhile.
+ * Where in a list a dragged row lands, whose middle is at y: on one of the others that `takes` it, while it all but covers that, or else at a place
+ * counted among the others, before the first whose middle is below it. rows: as they show now, with the dragged one's empty place, `held`. A row
+ * it has passed makes way by that place, so it takes a turn back to pass it again, and nothing flickers.
  */
-export function landingPlace(rows: readonly { top: number; bottom: number }[], held: number, y: number): number {
-  const gap = rows[held].bottom - rows[held].top;
-  return rows.filter((r, i) => i !== held && (r.top + r.bottom) / 2 - (i > held ? gap : 0) < y).length;
+export function landingPlace(rows: readonly { top: number; bottom: number }[], held: number, y: number, takes: (row: number) => boolean = () => false): { to: number; onto?: number } {
+  const middle = (r: { top: number; bottom: number }) => (r.top + r.bottom) / 2;
+  const onto = rows.findIndex((r, i) => i !== held && Math.abs(middle(r) - y) < (r.bottom - r.top) * ON_TOP && takes(i));
+  // The row it lies on stays where it is
+  const to = rows.filter((r, i) => i !== held && (i === onto ? i < held : middle(r) < y)).length;
+  return onto < 0 ? { to } : { to, onto };
 }
 
 /** A clip and the track it is on. */

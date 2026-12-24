@@ -498,11 +498,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, [name, root, flash]);
 
   /** Opens a song in place of the one worked on, from its start, as one undoable step. Returns it as it was opened, with ids of its own. */
-  const loadSong = useCallback((s: Song) => {
+  const loadSong = useCallback((s: Song, label = `Opened the song “${songName(s)}”`) => {
     engine.transport.stop(); // which also ends a recording
     engine.transport.seek(0);
     const opened = freshSong(s);
-    changeSong(() => opened, `Opened the song “${songName(s)}”`);
+    changeSong(() => opened, label);
     return opened;
   }, [engine, changeSong]);
   const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
@@ -539,6 +539,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       flash('Started a new song. Choose an instrument for its track in the Instrument menu, or add modules. Undo brings back the song you had.');
     },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
+    onReload: s => { loadSong(s, `Reloaded the song “${songName(s)}”`); flash(`Reloaded “${songName(s)}”. Undo brings back your changes.`); },
     onMidi: f => void midi.open(f),
   };
   /** Opens a song from the Welcome dialog and plays it. */

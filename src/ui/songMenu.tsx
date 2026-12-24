@@ -1,4 +1,4 @@
-// The Song menu in the tracks' toolbar: the song's properties, a new song, the songs saved in this browser,
+// The Song menu in the tracks' toolbar: the song's properties, going back to how it was saved, a new song, the songs saved in this browser,
 // and those and the examples by category, with a search.
 import { useMemo } from 'react';
 import { songCategories } from '../core/categories';
@@ -11,7 +11,7 @@ import { deleteSaved } from './deletions';
 import { DropMenu } from './dropMenu';
 import { type MenuEntry, type TipSource } from './menuLists';
 import { songSummary } from './songDialog';
-import { savedSongs } from './songLibrary';
+import { savedSongs, unchangedSong } from './songLibrary';
 
 /** What the Song menu does. */
 export interface SongActions {
@@ -20,6 +20,8 @@ export interface SongActions {
   onNew(): void;
   /** Opens a saved or example song in place of the one worked on. */
   onLoad(s: Song): void;
+  /** Puts the song back to how it was saved, or came as an example. */
+  onReload(unchanged: Song): void;
   /** Imports a MIDI file, asking for one unless it is given. */
   onMidi(file?: File): void;
 }
@@ -54,9 +56,10 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
   // Worked out again only when the song changes
   const ownTip = useMemo(() => songTip(name, song), [name, song]);
   const entries = (): MenuEntry[] => {
-    const all = songsToChoose(actions.onLoad, name);
+    const all = songsToChoose(actions.onLoad, name), unchanged = unchangedSong(song);
     return [
       { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: actions.onManage },
+      ...(unchanged ? [{ key: 'reload', label: 'Reload song', title: 'Opens the song again as you last saved it, or an example song as it came, without the changes made since. Undo brings them back.', onSelect: () => actions.onReload(unchanged) }] : []),
       { key: 'new', label: 'New song', title: 'Starts over with one track, which has no instrument yet. Undo brings back the song you had.', onSelect: actions.onNew },
       { key: 'midi', label: 'Import MIDI or tracker file…', title: 'Makes a song of a .mid file, with an instrument for each of its parts, or of a tracker’s .mod, .xm or .s3m file, with its own samples. You can also drop the file on the tracks.', sep: true, onSelect: () => actions.onMidi() },
       all.saved(),

@@ -10,14 +10,24 @@ const note = (pitch: number, start: number) => ({ pitch, start, length: 0.5, vel
 describe('landingPlace', () => {
   /** Rows on top of each other, of these heights. */
   const stack = (heights: number[]) => heights.map((h, i) => { const top = heights.slice(0, i).reduce((a, b) => a + b, 0); return { top, bottom: top + h }; });
-  it('takes a row past others once the pointer is past their middles', () => {
+  it('takes a row past others once its middle is past theirs', () => {
     const rows = stack([60, 60, 60, 60]);
-    expect([65, 85, 95, 145, 155, 500].map(y => landingPlace(rows, 1, y))).toEqual([1, 1, 2, 2, 3, 3]);
-    expect([35, 25, -100].map(y => landingPlace(rows, 1, y))).toEqual([1, 0, 0]);
+    expect([90, 145, 155, 205, 215, 500].map(y => landingPlace(rows, 1, y).to)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([35, 25, -100].map(y => landingPlace(rows, 1, y).to)).toEqual([1, 0, 0]);
   });
-  it('moves a tall row as easily, and the same wherever it is shown meanwhile', () => {
-    expect([65, 95].map(y => landingPlace(stack([60, 300, 60]), 1, y))).toEqual([1, 2]);
-    expect([85, 95].map(y => landingPlace(stack([60, 60, 300]), 2, y))).toEqual([1, 2]);
+  it('puts it on one that takes it while it all but covers that, which stays in its place meanwhile', () => {
+    const rows = stack([60, 60, 60]), at = (y: number, takes = (_: number) => true) => landingPlace(rows, 0, y, takes);
+    expect([70, 80, 100, 110, 150].map(y => at(y))).toEqual([{ to: 0 }, { to: 0, onto: 1 }, { to: 0, onto: 1 }, { to: 1 }, { to: 1, onto: 2 }]);
+    expect(landingPlace(rows, 2, 80, () => true)).toEqual({ to: 2, onto: 1 });
+    expect(at(100, i => i === 2)).toEqual({ to: 1 });
+    expect(landingPlace(rows, 0, 30, () => true)).toEqual({ to: 0 }); // not on itself
+  });
+  it('leaves a row it has passed where it made way to, whatever their heights', () => {
+    for (const [own, other] of [[60, 60], [60, 200], [200, 60]]) {
+      const y = own + other * 0.76; // just past the zone of the one below
+      expect(landingPlace(stack([own, other]), 0, y, () => true)).toEqual({ to: 1 });
+      expect(landingPlace(stack([other, own]), 1, y, () => true).to).toBe(1);
+    }
   });
 });
 

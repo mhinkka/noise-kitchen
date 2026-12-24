@@ -1,7 +1,7 @@
 // Track groups: which tracks are in one, how tracks move into and out of them, what is heard, and what goes along in copies, links and stems.
 import { describe, expect, it } from 'vitest';
 import { gathered, joinGroup, membersOf, placeTrack, stepTrack, ungroup } from '../../src/core/groups';
-import { makeGroup } from '../../src/core/groupTrack';
+import { canGroupOnto, groupOnto, makeGroup } from '../../src/core/groupTrack';
 import { whyNotFreeze } from '../../src/core/freeze';
 import { pieceOf } from '../../src/core/analysis/songParts';
 import { isEffectTrack, sendsOf, setSend } from '../../src/core/sends';
@@ -43,6 +43,9 @@ describe('the tracks of a group', () => {
     // Right after the last: one from elsewhere stays out, one of its own stays in
     expect(text(placeTrack(s, 'a', { after: 'c', before: 'd' }))).toBe('g(b)(c)ad');
     expect(text(placeTrack(s, 'b', { after: 'c', before: 'd' }))).toBe('ag(c)(b)d');
+    expect(text(placeTrack(s, 'b', { after: 'c', before: 'd', out: true }))).toBe('ag(c)bd');
+    expect(text(placeTrack(s, 'c', { after: 'b', before: 'd', out: true }))).toBe('ag(b)cd');
+    expect(text(placeTrack(s, 'c', { after: 'g', before: 'b', out: true }))).toBe('ag(c)(b)d'); // among its tracks there is no out
     expect(text(placeTrack(s, 'b', { before: 'a' }))).toBe('bag(c)d');
     const empty = joinGroup(joinGroup(s, 'b', undefined), 'c', undefined);
     expect(text(empty)).toBe('agcbd');
@@ -63,6 +66,22 @@ describe('the tracks of a group', () => {
     // A group steps over another whole
     const two = makeGroup(band(), 'd'), h = two.tracks[4].id;
     expect(text(stepTrack(two, h, -1)).replace(h, 'h')).toBe('ah(d)g(b)(c)');
+  });
+
+  it('are those dropped on it or on one of its tracks; a drop on any other track makes a group of the two', () => {
+    const s = band(), on = (id: string, onto: string, x = s) => {
+      const next = groupOnto(x, id, onto), made = addedTrack(x, next);
+      return made ? text(next).replace(made.id, 'n') : text(next);
+    };
+    expect([on('a', 'g'), on('a', 'b'), on('d', 'c')]).toEqual(['g(b)(c)(a)d', 'g(b)(a)(c)d', 'ag(b)(c)(d)']);
+    expect([on('a', 'd'), on('d', 'a'), on('b', 'a')]).toEqual(['g(b)(c)n(d)(a)', 'n(a)(d)g(b)(c)', 'n(a)(b)g(c)d']);
+    // Not on itself, its own group or one it shares a group with, and no group into another
+    for (const [id, onto] of [['a', 'a'], ['b', 'g'], ['b', 'c'], ['g', 'a'], ['a', 'x']]) {
+      expect(canGroupOnto(s, id, onto)).toBe(false);
+      expect(groupOnto(s, id, onto)).toBe(s);
+    }
+    const next = groupOnto(s, 'd', 'a');
+    expect([gathered(next.tracks), next.tracks.filter(t => t.isGroup).length]).toEqual([next.tracks, 2]);
   });
 
   it('stay when it is dissolved, and go when it is deleted', () => {

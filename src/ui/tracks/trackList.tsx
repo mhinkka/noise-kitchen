@@ -20,6 +20,7 @@ import { canStack, stackTakes } from '../../core/takePicking';
 import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
 import { loopSong, masterVol, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
 import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
+import { canGroupOnto, groupOnto } from '../../core/groupTrack';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
 import { flatten } from '../../core/subpatch';
@@ -35,7 +36,7 @@ import { WithPalette } from '../palette';
 import { Toolbar } from '../toolbar';
 import { useLatest } from '../hooks';
 import type { LoadInstrument } from '../presetMenu';
-import { setSettings, useSettings } from '../settings';
+import { getSettings, setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
 import { AUDIO_FILES, isAudioFile, placeAudioFile, sampleTake, saveTakeFile, type DropPlace, type KeptTake } from './audioTakes';
@@ -73,7 +74,7 @@ import type { FrozenView } from '../useFrozenTracks';
 import { TrackHeader, type TrackActions } from './trackHeader';
 import { trackClipboard } from './trackClipboard';
 import { trackKey } from './trackKeys';
-import { GroupClips, tracksInSight, useGroupFolds } from './groupView';
+import { GroupClips, joinText, tracksInSight, useGroupFolds } from './groupView';
 import { TrackRow } from './trackRow';
 import { TempoMenu } from './tempoMarks';
 import { useClips, type TimelineView } from './useClips';
@@ -82,6 +83,9 @@ import { headLayout } from './headLayout';
 import { useMouseLane } from './useMouseLane';
 import { useTrackLoads } from './useTrackLoads';
 import { useKeptScroll } from '../viewMemory';
+
+/** How far the middle of a dragged track is below the last of its group when it leaves it, in its own height: there it rests at a half. */
+const OUT_OF_GROUP = 0.8;
 
 /** What there is to paste, if anything. */
 const copiedKind = () => trackClipboard.read()?.kind;
@@ -126,7 +130,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
   const folds = useGroupFolds(), takes = useOpenTakes();
   const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
   /** The track being dragged, and where it is held. */
-  const [lifted, setLifted] = useState<{ id: string; at: Lift } | null>(null);
+  const [lifted, setLifted] = useState<{ id: string; at: Lift; onto?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; trackId?: string; beat?: number } | null>(null);
 
   /** The tempo whose number is asked for, and where. */
@@ -207,21 +211,40 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
     },
   };
 
-  /** A press on a track's grip: the track floats under the pointer, and the others make room for it where it would land. */
+  /** A press on a track's grip: the track floats under the pointer, and the others make room for it where it would land. Dropped on another, the two are grouped. */
   const grip = (e: React.PointerEvent, id: string) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    const from = (e.currentTarget as Element).closest('.trk-row')!.getBoundingClientRect();
+    // Rows meet by their heads and lanes, however many lines show below them; those of the dragged one fold away meanwhile
+    const main = (row: Element) => row.querySelector('.trk-main')!.getBoundingClientRect(), nameOf = (x: string) => quoted(trackName(song.tracks.find(t => t.id === x)!));
+    const from = main((e.currentTarget as Element).closest('.trk-row')!);
+    let onto: string | undefined;
     const grab = { gx: e.clientX - from.left, gy: e.clientY - from.top };
     pressDrag(e, {
       scroller: scrollerRef.current, upDown: true,
       move: p => {
-        setLifted({ id, at: { x: p.clientX, y: p.clientY, ...grab } });
+        const at = { x: p.clientX, y: p.clientY, ...grab };
+        setLifted({ id, at, onto });
         const slots = rows(), ids = slots.map(r => r.dataset.track!), others = ids.filter(x => x !== id && groupOf(song, song.tracks.find(t => t.id === x)!)?.id !== id);
         if (others.length < ids.length - 1) return; // its tracks are about to fold away
-        const to = landingPlace(slots.map(r => r.getBoundingClientRect()), ids.indexOf(id), p.clientY);
-        draft.preview(s => placeTrack(s, id, { after: others[to - 1], before: others[to] }));
+        const middle = at.y - grab.gy + from.height / 2;
+        const { to, onto: row } = landingPlace(slots.map(main), ids.indexOf(id), middle, i => canGroupOnto(song, id, ids[i]));
+        onto = row === undefined ? undefined : ids[row];
+        setLifted({ id, at, onto });
+        // Behind the last of its own group it is still in it, and a bit further down it is out
+        const track = song.tracks.find(t => t.id === id)!, last = ids.indexOf(others[to - 1]), held = ids.indexOf(id), slot = slots[held].getBoundingClientRect();
+        const end = last < 0 ? -Infinity : slots[last].getBoundingClientRect().bottom - (held < last ? slot.height : 0);
+        const out = track.group !== undefined && middle > end + from.height * OUT_OF_GROUP;
+        draft.preview(s => placeTrack(s, id, { after: others[to - 1], before: others[to], out }));
       },
-      drop: () => { setLifted(null); draft.commit(`Moved the track “${trackName(song.tracks.find(t => t.id === id)!)}”`); },
+      drop: () => {
+        setLifted(null);
+        if (onto === undefined) { draft.commit(`Moved the track ${nameOf(id)}`); return; }
+        const on = onto, target = song.tracks.find(t => t.id === on)!, group = target.isGroup ? target : groupOf(song, target);
+        draft.preview(null);
+        const did = group ? `Put ${nameOf(id)} into the group ${nameOf(group.id)}` : `Grouped ${nameOf(id)} with ${nameOf(on)}`;
+        edits.change(s => groupOnto(s, id, on, getSettings().trackPalette), did);
+        flash(`${did}.${group ? '' : ' The volume and effects of the group work on both.'}`);
+      },
       cancel: () => { setLifted(null); draft.preview(null); },
     });
   };
@@ -394,8 +417,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, open, edits, a
               const own = linesOfTrack(t), isOpen = lines.tracks.has(t.id), members = t.isGroup ? membersOf(shown, t.id) : [];
               return (
               <TrackRow key={t.id} track={t} group={groupOf(shown, t)} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
-                takes={takes.has(t.id) && mostTakes(t) > 1 && <TakeRows track={t} zoom={zoom} grid={grid} bars={barsShown} tempo={speed} view={view} draft={draft} edits={edits} onClose={() => takes.toggle(t.id)} />}
-                lines={isOpen && own.map(l => (
+                onto={lifted?.onto === t.id} joins={lifted?.id === t.id && lifted.onto ? joinText(song, lifted.onto) : undefined}
+                takes={takes.has(t.id) && lifted?.id !== t.id && mostTakes(t) > 1 && <TakeRows track={t} zoom={zoom} grid={grid} bars={barsShown} tempo={speed} view={view} draft={draft} edits={edits} onClose={() => takes.toggle(t.id)} />}
+                lines={isOpen && lifted?.id !== t.id && own.map(l => (
                   <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song}
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />

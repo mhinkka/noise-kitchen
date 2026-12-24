@@ -162,7 +162,7 @@ MIDI gives to controllers are in `core/midiNumbers.ts`, and `ui/midiParts.tsx` i
 volume and pan. `TrackBus.setSends` wires the sends, which the engine does in `syncBuses` once every strip exists, and RETURN listens to `AudioHost.sendReturn`. See decision 41.
 
 **Track groups:** a group is a track with `isGroup`, whose instrument starts from RETURN; those in it name it by `Track.group` and stand right after it (`gathered` in `core/groups.ts`). Change places only with `placeTrack`, `stepTrack`,
-`joinGroup` and `moveTrack`, which keep to that, and never take `s.tracks[i + 1]` for a track just added: ask `addedTrack`. Whether a track is computed is `isOn(s, t)`, not `t.off`, and what goes with it when it is heard by itself is `heardAlone`. `TrackBus.setOutput`
+`joinGroup` and `moveTrack`, which keep to that, (`groupOnto` in `core/groupTrack.ts` is a drop of one track on another), and never take `s.tracks[i + 1]` for a track just added: ask `addedTrack`. Whether a track is computed is `isOn(s, t)`, not `t.off`, and what goes with it when it is heard by itself is `heardAlone`. `TrackBus.setOutput`
 wires a track into its group. The rows shown (`tracksInSight` in `ui/tracks/groupView.tsx`) are fewer than `song.tracks` while a group is folded. See decision 102.
 
 **Humanize:** `core/humanize.ts` changes the notes themselves, from how they were as its menu (`ui/humanizeMenu.tsx`) opened. Repeats are written out first (`core/writtenOut.ts`), so that each differs. See decision 101.

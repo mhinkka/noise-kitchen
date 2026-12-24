@@ -112,7 +112,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
   return (
     <div className="trk-head" onContextMenu={e => { if (!(e.target as Element).closest('input')) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
       <div className="trk-line">
-        <button className="trk-grip" aria-label={`Move ${name}`} title={t.isGroup ? 'Drag to move the group with its tracks, or use the up and down arrow keys' : 'Drag to move the track, into a group and out of it too, or use the up and down arrow keys'} disabled={count === 1} onPointerDown={onGrip}
+        <button className="trk-grip" aria-label={`Move ${name}`} title={t.isGroup ? 'Drag to move the group with its tracks, or use the up and down arrow keys' : 'Drag to move the track, into a group and out of it too, or use the up and down arrow keys. Drop it right on another track to group the two.'} disabled={count === 1} onPointerDown={onGrip}
           onKeyDown={e => {
             const by = ({ ArrowUp: -1, ArrowDown: 1 } as Record<string, 1 | -1 | undefined>)[e.key];
             if (by) { e.preventDefault(); move(by); }

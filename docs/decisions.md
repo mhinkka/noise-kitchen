@@ -1611,6 +1611,9 @@ varies them as they play, as swing is.
 - **Without RETURN the sound goes straight to the group's volume**, so choosing another instrument for a group, or emptying it, never silences its tracks.
 - **Its tracks stand right after it**, and there are no groups in groups. A track is put in or taken out by where it is dropped. Dropped right behind the last of a group it stays out, unless it
   came from there; the keys and the menu can put it last.
+- **A track dropped right on another is grouped with it** (`groupOnto`), while its row all but covers the other's; between two it only moves. Rows therefore wait to make way until the dragged one is past
+  them (`landingPlace`), where before they did half a row earlier. A group dragged onto a track only moves, as it is far more often on its way past.
+- **Behind the last of its own group a track stays in, and a third of a row further down it is out**, as both are the same place in the list. Its empty place shows which by the group's band.
 - **It changes nothing by being there.** *Canon in D* with all its players in a group differs from it without by −147 dB of its level.
 - **What its tracks send themselves is not turned down with the group**, as sends leave before it. For a hall that follows the group's volume, send from the group instead.
 - **Switching a group off switches its tracks off**, as they would have nowhere to go, and muting it mutes them before their sends, so that no echo of them is left.

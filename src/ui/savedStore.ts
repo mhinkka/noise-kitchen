@@ -26,6 +26,12 @@ export class SavedStore<T> implements Shelf<T> {
     } catch { return []; }
   }
 
+  /** What is saved under this name, if anything. */
+  find(name: string): SavedItem<T> | undefined {
+    const n = name.trim();
+    return n ? this.read().find(x => sameName(x.name, n)) : undefined;
+  }
+
   /** Saves a thing, replacing one of the same name; false if the browser would not store it. */
   save(name: string, value: T): boolean {
     const n = name.trim().slice(0, MAX_SAVED_NAME);

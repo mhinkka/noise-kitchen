@@ -136,7 +136,9 @@ In *Song properties…* you name and describe the song, give it a category (a bu
 
 **Back up everything** kept in the browser under *Settings → General → Backup*: the open song, all saved songs, instruments and sub-patches, module presets and libraries, samples and recordings, settings, and the assistant's conversation go into one file (`.nkbackup`), but never an API key. *Restore a backup…* shows what a file has and asks before it replaces everything, as Undo cannot take that back; samples already here are kept. Reloading the page keeps the track, the notes and the places you had scrolled to in each view.
 
-Opening another song can be undone. Point at a song in the menu, or at the Song button, to see its description and its instruments; point at an instrument there, or at a track in Song properties, to read about that instrument.
+*Reload song*, below it in the menu, puts a song you have saved back to how you last saved it, without the changes made since, and an example song back to how it came. It shows only for those: a song saved in this browser under its name, or an example.
+
+Opening or reloading a song can be undone. Point at a song in the menu, or at the Song button, to see its description and its instruments; point at an instrument there, or at a track in Song properties, to read about that instrument.
 
 #### Import MIDI files
 
@@ -238,7 +240,7 @@ Every other track then has a slider **→** with its name under the volume and p
 
 #### Track groups
 
-Put tracks that belong together, such as the drums or all the strings, into a **group**: choose *New group with this track* in a track's ⋯ menu, then drag others into it by their **⠿**, or choose *Put into* in their menus. The sound of its tracks goes through the group, so its volume, pan, mute, solo, sends and lines work on all of them at once.
+Put tracks that belong together, such as the drums or all the strings, into a **group**: drag one by its **⠿** right on top of another, and let go when it says *Group with …*. Drag more tracks onto the group or among its tracks to add them, and drag a track above or below the group to take it out. The ⋯ menu of a track can do the same, with *New group with this track* and *Put into*. The sound of its tracks goes through the group, so its volume, pan, mute, solo, sends and lines work on all of them at once.
 
 *Group of 5* on the group folds its tracks away and brings them back, in the mixer too; their clips stay visible, small, on the group's lane. Drag the group to move everything in it. Copying, duplicating and deleting a group take its tracks along, and *Dissolve* takes away only the group.
 
@@ -487,7 +489,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Select several points | Drag a box over them, Ctrl- or Shift-click, Ctrl+A | Hold a point to add it to the selection |
 | Type the value of a point; copy, paste, clear or remove a line | Right-click the line, or **⋯** beside its name | Hold an empty place, or **⋯** |
 | Send a track to an effect track | Drag its **→** slider under Vol and Pan; double-click for none | Drag the slider |
-| Make a group of tracks | **⋯** on a track → *New group with this track*; then drag tracks into it by **⠿**, or **⋯** → *Put into* | The same |
+| Make a group of tracks | Drag a track by **⠿** right on top of another, and more onto the group; or **⋯** → *New group with this track* and *Put into* | The same |
 | Fold the tracks of a group away, or show them | Click *Group of …* on the group | Tap it |
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |

@@ -5,6 +5,10 @@
 .trk-slot.in-group .trk-head{padding-left:10px;border-left:8px solid var(--grp)}
 .trk-slot.in-group .trk-head::before{content:"";position:absolute;left:2px;top:0;bottom:0;width:5px;background:var(--trk)}
 .trk-slot.silent-group .tl-clip{opacity:.45}
+/* A track dragged onto another, to be grouped with it: both show, and the dragged one says what a drop does */
+.trk-slot.onto{outline:3px solid #ffd54a;outline-offset:-3px}
+.trk-row.joins>.trk-main{opacity:.8}
+.trk-joins{position:absolute;left:24px;top:50%;z-index:6;padding:6px 12px;border-radius:8px;background:#ffd54a;color:#1b1b1e;font-size:14px;white-space:nowrap;transform:translateY(-50%)}
 .tl-group{position:absolute;inset:4px 0;pointer-events:none;opacity:.55}
 .tl-group i{position:absolute;box-sizing:border-box;border-radius:2px;min-width:2px}
 :is(.is-off,.is-mute) .tl-group{opacity:.25}

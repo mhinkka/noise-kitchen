@@ -2,9 +2,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addTrack, songFromPatch } from '../../src/core/song';
 import { renameSong } from '../../src/core/songShare';
+import { EXAMPLE_SONGS } from '../../src/songs';
 import { instrumentStore, toFile } from '../../src/ui/library';
 import { subscribeSaved } from '../../src/ui/savedChanges';
-import { savedSongs, songFromFile, songToFile } from '../../src/ui/songLibrary';
+import { savedSongs, songFromFile, songToFile, unchangedSong } from '../../src/ui/songLibrary';
 import { voicePatch } from '../fixtures';
 
 let store: Map<string, string>, full: boolean;
@@ -29,6 +30,23 @@ describe('saved songs', () => {
     expect(savedSongs.read()[0].value).toEqual(a);
     savedSongs.takeOut('DAWN');
     expect(savedSongs.read().map(x => x.name)).toEqual(['Dusk']);
+  });
+
+  it('are found again for a song with changes, by its name, and only while they are saved', () => {
+    const a = song();
+    expect(unchangedSong(a)).toBeUndefined();
+    savedSongs.save('Dawn', a);
+    expect(unchangedSong({ ...a, bpm: 77 })).toEqual(a);
+    expect(unchangedSong(renameSong(a, 'dawn'))).toEqual(a);
+    expect(unchangedSong(renameSong(a, 'Dusk'))).toBeUndefined();
+    expect(unchangedSong(renameSong(a, ''))).toBeUndefined();
+    savedSongs.takeOut('Dawn');
+    expect(unchangedSong(a)).toBeUndefined();
+  });
+
+  it('are not needed for an example song, which is found as it came', () => {
+    const example = EXAMPLE_SONGS[0].make(), found = unchangedSong({ ...example, bpm: example.bpm + 5 });
+    expect([found?.name, found?.bpm, found?.tracks.length]).toEqual([example.name, example.bpm, example.tracks.length]);
   });
 
   it('skip damaged entries, and say when there is no room', () => {

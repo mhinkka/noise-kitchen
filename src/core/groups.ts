@@ -48,15 +48,15 @@ export const blockOf = (s: Pick<Song, 'tracks'>, id: string): Track[] => s.track
 /**
  * The song with a track between two others, which are next to each other once it is taken out; a group takes its tracks along. before: the one it
  * goes in front of, or undefined for the end; after: the one it goes behind. A track put among those of a group goes into it, and one put right
- * after its own group's last stays; put right after a group with no tracks it goes in too. A group put among those of another goes after them.
+ * after its own group's last stays, unless it is to go out; put right after a group with no tracks it goes in too. A group put among those of another goes after them.
  */
-export function placeTrack<S extends Pick<Song, 'tracks'>>(s: S, id: string, { after, before }: { after?: string; before?: string }): S {
+export function placeTrack<S extends Pick<Song, 'tracks'>>(s: S, id: string, { after, before, out }: { after?: string; before?: string; out?: boolean }): S {
   const block = blockOf(s, id), [track] = block, rest = s.tracks.filter(t => !block.includes(t));
   if (!track) return s;
   const next = rest.find(t => t.id === before), prev = rest.find(t => t.id === after);
   let at = next ? rest.indexOf(next) : rest.length, group: string | undefined;
   if (track.isGroup) { while (rest[at]?.group !== undefined) at++; } else if (next?.group !== undefined) group = next.group;
-  else if (prev && (track.group === (prev.group ?? prev.id) || (prev.isGroup && !rest.some(t => t.group === prev.id)))) group = prev.group ?? prev.id;
+  else if (!out && prev && (track.group === (prev.group ?? prev.id) || (prev.isGroup && !rest.some(t => t.group === prev.id)))) group = prev.group ?? prev.id;
   const placed = track.isGroup ? block : [inGroup(track, group)];
   const tracks = [...rest.slice(0, at), ...placed, ...rest.slice(at)];
   return tracks.every((t, i) => t === s.tracks[i]) ? s : { ...s, tracks };

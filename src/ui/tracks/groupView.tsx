@@ -1,7 +1,8 @@
 // How track groups look (core/groups.ts): the button that says a track is one and folds its tracks away, in the head of its row and in the mixer, what
 // a folded group hides, and the clips of its tracks drawn small on its lane. Which groups are folded is a matter of the view, kept in the settings.
 import { useCallback, useMemo } from 'react';
-import type { Song, Track } from '../../core/song';
+import { groupOf } from '../../core/groups';
+import { trackName, type Song, type Track } from '../../core/song';
 import { keptIds, setSettings, useSettings } from '../settings';
 
 /** Which groups are folded. */
@@ -16,6 +17,12 @@ export function useGroupFolds(): GroupFolds {
 
 /** The tracks that show: all but those in folded groups. */
 export const tracksInSight = (s: Song, folded: (groupId: string) => boolean): Track[] => s.tracks.filter(t => t.group === undefined || !folded(t.group));
+
+/** What dropping a track on another would do, in a few words. */
+export function joinText(s: Song, ontoId: string): string {
+  const onto = s.tracks.find(t => t.id === ontoId)!, group = onto.isGroup ? onto : groupOf(s, onto);
+  return group ? `Put into “${trackName(group)}”` : `Group with “${trackName(onto)}”`;
+}
 
 /** The mark of a group, in place of the buttons for notes: a click folds its tracks away, or shows them again. */
 export function GroupButton({ name, count, folded, onFold }: { name: string; count: number; folded: boolean; onFold(): void }) {

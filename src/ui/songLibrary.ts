@@ -2,8 +2,9 @@
 // dialog and the Song menu use these. (The song being worked on is kept by songStore.ts.)
 import { sanitizeSong, updateInstruments, type Song } from '../core/song';
 import { withBuiltinGm } from '../presets';
+import { EXAMPLE_SONGS } from '../songs';
 import { embedSongSamples } from './fileSamples';
-import { SavedStore } from './savedStore';
+import { sameName, SavedStore } from './savedStore';
 
 const FORMAT = 'noise-kitchen-song', VERSION = 1;
 
@@ -12,6 +13,12 @@ const readSong = (x: unknown) => { const s = sanitizeSong(x); return s && update
 
 /** The songs saved in this browser. */
 export const savedSongs = new SavedStore<Song>('modsynth.songs.v1', 'song', readSong);
+
+/** The song without the changes made to it: as last saved in this browser, or as the example song it is. Undefined if it is neither; songs are known by their names. */
+export function unchangedSong(song: Song): Song | undefined {
+  const name = song.name?.trim() ?? '', saved = savedSongs.find(name);
+  return saved ? { ...saved.value, name: saved.name } : EXAMPLE_SONGS.find(x => sameName(x.name, name))?.make();
+}
 
 /** Song file text. Uploaded samples its instruments use are embedded, so the file is self-contained. */
 export async function songToFile(song: Song) {
