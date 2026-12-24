@@ -10,19 +10,21 @@ class FakeInput extends EventTarget {
   send(...d: number[]) { this.dispatchEvent(Object.assign(new Event('midimessage'), { data: Uint8Array.from(d) })); }
 }
 class FakeAccess extends EventTarget {
+  sysexEnabled = false;
   inputs = new Map<string, FakeInput>();
   outputs = new Map<string, { id: string; name: string; state: string; send(m: number[], at: number): void }>();
   plug(...ports: FakeInput[]) { for (const p of ports) this.inputs.set(p.id, p); this.dispatchEvent(new Event('statechange')); }
 }
 
-async function setup({ allowed = false, refuse = false } = {}) {
+async function setup({ allowed = false, refuse = false, wantsFull = false, fullAllowed = false } = {}) {
   const access = new FakeAccess(), choices: Record<string, boolean> = {}, outs: Record<string, boolean> = {}, heard: number[][] = [];
   let asked = 0;
+  const kinds: boolean[] = [];
   const midi = new MidiPorts({
-    request: () => { asked++; return refuse ? Promise.reject(new Error('no')) : Promise.resolve(access as unknown as MIDIAccess); },
-    allowed: () => Promise.resolve(allowed), choices: () => ({ ins: choices, outs }), onChoices() { /* refreshed by hand */ },
+    request: full => { asked++; kinds.push(full); access.sysexEnabled = full; return refuse ? Promise.reject(new Error('no')) : Promise.resolve(access as unknown as MIDIAccess); },
+    allowed: full => Promise.resolve(full ? fullAllowed : allowed), wantsFull: () => wantsFull, choices: () => ({ ins: choices, outs }), onChoices() { /* refreshed by hand */ },
   });
-  return { midi, access, choices, outs, heard, asked: () => asked, listen: async () => { midi.listen(d => heard.push([...d])); await Promise.resolve(); await Promise.resolve(); } };
+  return { midi, access, choices, outs, heard, kinds, asked: () => asked, listen: async () => { midi.listen(d => heard.push([...d])); await Promise.resolve(); await Promise.resolve(); } };
 }
 
 describe('midi inputs', () => {
@@ -104,6 +106,24 @@ describe('midi inputs', () => {
     s.outs.Synth = true; s.outs['Minilab3 MIDI'] = false; s.midi.refresh();
     s.midi.send([0xf8], 2);
     expect(sent).toEqual(['Minilab3 MIDI 1', 'Minilab3 MIDI 1', 'Synth 2']); // a start, and then the tick
+  });
+  it('shows things on a known device only with full access, which it asks for only when told to', async () => {
+    const s = await setup({ wantsFull: true }), sent: string[] = [], key = new FakeInput('a', 'Keys');
+    for (const name of ['Minilab3', 'MIDIOUT2 (Minilab3)', 'Synth']) s.access.outputs.set(name, { id: name, name, state: 'connected', send: m => sent.push(`${name} ${m}`) });
+    s.access.inputs.set('a', key);
+    await s.listen();
+    await new Promise(r => setTimeout(r));
+    s.midi.show(() => [[1]]);
+    expect([s.kinds, s.midi.status().full, sent]).toEqual([[false], false, []]);
+    expect(await s.midi.openFull()).toBe(true);
+    s.midi.show(() => [[1], [2]]);
+    expect([s.kinds, sent]).toEqual([[false, true], ['Minilab3 1', 'Minilab3 2']]);
+    key.send(0x90, 60, 9);
+    expect(s.heard).toHaveLength(1);
+    const again = await setup({ wantsFull: true, allowed: true, fullAllowed: true });
+    await again.listen();
+    await new Promise(r => setTimeout(r));
+    expect([again.kinds, again.midi.status().full]).toEqual([[true], true]);
   });
   it('tells an arpeggiator that waits for it to run on while the song is stopped, and no other device', async () => {
     const s = await setup(), sent: Record<string, string[]> = { 'Minilab3 MIDI': [], Synth: [] };

@@ -1,6 +1,7 @@
 // What the app needs to know about a MIDI device, as a class that fits any of them. A device the app knows better has a
 // subclass in a file of its own, listed in index.ts: nothing about one model may be anywhere else.
 import { CC, midiChannel, midiKind, MIDI, type MidiData } from '../midiMessage';
+import type { Light } from '../padLights';
 import type { ControlAction } from './controlAction';
 
 /** A group of controls on a device, and what the app does with them, for showing to the user. */
@@ -59,6 +60,17 @@ export class MidiDevice {
 
   /** The part a message comes from, if it is one shown to the user. */
   partOf(d: MidiData): DevicePart | undefined { return this.parts.find(p => p.has(d)); }
+
+  /** Whether the app can write on its display and light its pads through this port, by messages of its maker's own (SysEx). */
+  get shows(): boolean { return false; }
+  /** The notes of the pads that can be lit. */
+  readonly pads: readonly number[] = [];
+  /** The messages that show two lines of text on its display. */
+  display(_title: string, _text: string): number[][] { return []; }
+  /** Whether a message tells that the device has just lit its pads in its own way, so that they have to be lit again. */
+  relights(_d: MidiData): boolean { return false; }
+  /** The messages that light the pad with a note. */
+  padLight(_note: number, _light: Light): number[][] { return []; }
 
   /** What a control asks of the app, or undefined for a message that is not one of a control the app knows. */
   action(_d: MidiData): ControlAction | undefined { return undefined; }

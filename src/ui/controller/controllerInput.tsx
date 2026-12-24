@@ -21,6 +21,7 @@ import type { SongEdits } from '../tracks/songEdits';
 import type { KnobTurns } from '../useKnobTurns';
 import type { Recording } from '../useRecording';
 import type { ControllerView } from './controllerView';
+import { useControllerScreen } from './useControllerScreen';
 import { slideOf } from './faders';
 import { browserItems, groupFrom, InstrumentBrowser, type BrowserItem } from './instrumentBrowser';
 import { loopToggled } from '../../core/undoLabels';
@@ -43,6 +44,9 @@ interface ControllerProps {
 export function ControllerInput(props: ControllerProps) {
   const { instrument } = props.track;
   const [browser, setBrowser] = useState<{ items: BrowserItem[]; at: number } | null>(null);
+  // The list of instruments shows on the controller's display too
+  const chosen = browser?.items[browser.at];
+  const screen = useControllerScreen(props.engine, props.song, props.track, chosen && [chosen.group, chosen.name]);
   const spots = useMemo(() => controllerKnobs(instrument), [instrument]);
   const latest = useLatest({ ...props, browser, spots });
   const [takeover] = useState(() => new SoftTakeover());
@@ -75,9 +79,10 @@ export function ControllerInput(props: ControllerProps) {
         : meets(`knob${index}`, value, toNorm(param, l.knobs.heard(at, module.id, param.id)), [track.id, ...at.ids, module.id, param.id].join('/'), toNorm(param, v));
       view.touch(index, way === 'moves' ? undefined : way);
       if (way === 'moves') l.knobs.midi(at, module.id, param.id, v);
+      const name = `${defOf(module).name} ${param.label}`;
+      screen.say(name, way === 'moves' ? param.fmt?.(v) ?? v.toFixed(2) : `Turn ${way} to meet it`);
       // Without the bar over the rack, say what moves
       if (getSettings().view !== 'tracks' && getSettings().controllerBar) return;
-      const name = `${defOf(module).name} ${param.label}`;
       flash(way === 'moves' ? `${name}: ${param.fmt?.(v) ?? v.toFixed(2)}` : `Turn it ${way} until it meets ${name}.`);
     };
 
@@ -86,6 +91,7 @@ export function ControllerInput(props: ControllerProps) {
       if (!slide) return;
       const way = meets(`fader${index}`, value, slide.at, slide.id);
       if (way === 'moves') edit(slide.id, s => slide.write(s, value), `Moved the ${slide.name}`);
+      screen.say(slide.short[0], way === 'moves' ? `${slide.short[1]} ${slide.text(value)}` : `Move ${way} to meet it`);
       flash(way === 'moves' ? `The ${slide.name}: ${slide.text(value)}` : `Move it ${way} until it meets the ${slide.name}.`);
     };
 
@@ -123,6 +129,7 @@ export function ControllerInput(props: ControllerProps) {
         if (!bpm) return;
         edit('tap', s => setTempoAt(s, transport.position(), bpm), `Set the tempo to ${bpm}`);
         flash(`Tempo: ${bpm} bpm`);
+        screen.say('Tempo', `${bpm} bpm`);
       },
     };
 
@@ -133,7 +140,7 @@ export function ControllerInput(props: ControllerProps) {
       case 'choose': clickMain(); break;
       case 'transport': press[a.button](); break;
     }
-  }, [latest, takeover, taps]);
+  }, [latest, takeover, taps, screen]);
 
   useEffect(() => midiPorts.claim((d, device) => {
     const a = device.action(d), { learning, track } = latest.current;

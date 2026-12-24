@@ -258,6 +258,8 @@ export class Transport implements SongClock {
     return (this.parts.find(p => p.id === trackId)?.targets ?? []).flatMap(id => this.host.receiver(id) ?? []);
   }
 
+  /** The pitches a track's clips have struck this moment, however short. */
+  strikesNow(trackId: string): number[] { return this.played.struck(trackId, this.host.now()); }
   /** The pitches a track's clips sound now, from the lowest up. */
   pitchesNow(trackId: string): number[] { return this.played.at(trackId, this.host.now()); }
 

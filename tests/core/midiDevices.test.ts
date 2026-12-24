@@ -30,6 +30,20 @@ describe('midi devices', () => {
     expect([cc(9, 127), cc(27, 127)]).toEqual([{ kind: 'none' }, { kind: 'none' }]); // Shift
     expect([cc(1, 5), cc(64, 127), d.action([0x90, 74, 5]), deviceFor('Other').action([0xb0, 74, 5])]).toEqual([undefined, undefined, undefined, undefined]);
   });
+  it('writes on the display and the pads of a MiniLab 3 as a real one took it, for both its modes', () => {
+    const d = deviceFor('Minilab3'), hex = (m: number[]) => m.map(b => b.toString(16).padStart(2, '0')).join(' ');
+    const letters = (s: string) => hex([...s].map(c => c.charCodeAt(0)));
+    expect(d.display('TEST 2', 'Noise Kitchen').map(hex)).toEqual([1, 2].map(m => `f0 00 20 6b 7f 42 04 0${m} 60 01 ${letters('TEST 2')} 00 02 ${letters('Noise Kitchen')} 00 f7`));
+    expect(d.padLight(36, [0, 0, 1]).map(hex)).toEqual([1, 2].map(m => `f0 00 20 6b 7f 42 02 0${m} 16 34 00 00 7f f7`));
+    expect(d.padLight(51, [1, 0, 0])[0][9]).toBe(0x4b);
+    expect([d.padLight(52, [1, 0, 0]), d.padLight(35, [1, 0, 0]), deviceFor('Synth').display('a', 'b')]).toEqual([[], [], []]);
+    // Struck, let go, Shift let go; not a key, a knob or Shift pressed
+    expect([[0x99, 36, 9], [0x89, 36, 0], [0xb0, 9, 0], [0xb0, 27, 0], [0x90, 36, 9], [0xb0, 74, 0], [0xb0, 9, 127]].map(m => d.relights(m))).toEqual([true, true, true, true, false, false, false]);
+    // Every byte inside has to be below 128, or the browser refuses the whole message
+    const odd = d.display('Sävel × 2 – 50 €', 'A long name of an instrument')[0].slice(1, -1);
+    expect(Math.max(...odd)).toBeLessThan(128);
+    expect(hex(odd)).toContain(letters('Savel x 2 - 50 ') + ' 00 02 ' + letters('A long name of an ') + ' 00');
+  });
   it('explains the part each message comes from', () => {
     const part = (port: string) => (...m: number[]) => deviceFor(port).partOf(m)?.name;
     const mini = part('Minilab3 MIDI'), other = part('Other');

@@ -1745,3 +1745,15 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **When several linked clips change differently at once**, as by humanizing them all, the first one wins.
 - **A clip left alone loses its link**, so that a mark always means that there are others.
 - **Recordings are not linked.** Copies of one already play the same sample, and there is nothing in it to edit.
+
+## 112. A controller shows what happens only when the user asks for it
+
+**Decision.** With `settings.midiShow`, the display of a known controller names the track and what its knobs move, and its pads light up by the drums they play. It is off until switched on in Settings.
+
+**Why.** The messages are of the maker's own kind (SysEx), for which the browser asks a stronger permission, as they could also change a device for good. Nobody should meet that question for plugging in a keyboard.
+
+- **At start, full access is used only if it shows no question.** Otherwise the app takes plain access, and the switch in Settings shows as off until it is pressed again.
+- **Each message is sent for both modes of the MiniLab.** It takes only those of the mode it is in, and does not say which that is.
+- **Only what is temporary is sent**: nothing that writes a preset. The lamps used keep their colour when the bank changes, until the device is unplugged, so switching the option off leaves them lit.
+- **The MiniLab gives a pad its own colour back when it is struck** (seen on the user's unit), so all are sent again shortly after (`MidiDevice.relights`). The same when Shift is let go, as the mode may have changed.
+- **Pads flash by when a note starts** (`PlayedNotes.struck`), not by how long it is: drum notes are often too short to see, or run into each other.

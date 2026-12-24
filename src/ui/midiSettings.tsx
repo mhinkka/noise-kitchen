@@ -72,6 +72,22 @@ function Monitor() {
     : <p className="empty">Press a key or turn a knob on the device.</p>;
 }
 
+/** The switch for writing on a controller's display and pads, which asks the browser for its permission. */
+function ShowRow() {
+  const { midiShow } = useSettings(), { full } = useMidiStatus();
+  const [refused, setRefused] = useState(false);
+  const change = async (on: boolean) => {
+    setRefused(false);
+    if (on && !await midiPorts.openFull()) { setRefused(true); return; }
+    setSettings({ midiShow: on });
+  };
+  return <>
+    <Toggle label="Show what happens on the controller" value={midiShow && full} onChange={on => void change(on)}
+      help="Its display names the track, and the knob or fader you move with its value. Its pads take the colours of the drums they play, and flash as the song plays them. The browser asks for permission to control the device. The pads keep their colours when you switch this off, until you unplug the device." />
+    {refused && <p className="empty">The browser did not allow it. Allow control of MIDI devices in its settings for this site, then try again.</p>}
+  </>;
+}
+
 /** Everything about MIDI in the Settings dialog. */
 export function MidiSettings() {
   const { state, ports, outs } = useMidiStatus();
@@ -112,6 +128,7 @@ export function MidiSettings() {
       <Toggle label="Show what the controller’s knobs move" value={controllerBar} onChange={v => setSettings({ controllerBar: v })}
         help="A bar over the rack, with each knob of the controller and what it moves in the instrument shown. To choose for yourself, right-click a knob on screen, or hold it." />
     )}
+    {outs.some(p => p.device.shows) && <ShowRow />}
     <Toggle label="Pads play the drums" value={padDrums} onChange={v => setSettings({ padDrums: v })}
       help="The pads of a MIDI controller (channel 10) play the track that has a KIT module, whichever track is shown. The keys play the track shown. Without a drum kit in the song, the pads play the track shown too." />
     <Toggle label="MIDI controls wait for the knob" value={midiPickup} onChange={v => setSettings({ midiPickup: v })}

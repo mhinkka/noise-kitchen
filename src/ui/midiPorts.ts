@@ -8,7 +8,11 @@ export type MidiState = 'none' | 'idle' | 'asking' | 'refused' | 'open';
 /** A connected port. on: whether it is listened to, or for one that takes messages, whether the tempo is sent to it. */
 export interface MidiPort { id: string; device: MidiDevice; on: boolean }
 /** What there is now. ports: what can be played from; outs: what the tempo can be sent to. */
-export interface MidiStatus { state: MidiState; ports: readonly MidiPort[]; outs: readonly MidiPort[] }
+export interface MidiStatus {
+  state: MidiState; ports: readonly MidiPort[]; outs: readonly MidiPort[];
+  /** Whether the browser also lets messages of a maker's own (SysEx) through, which a display takes. */
+  full: boolean;
+}
 
 /** Whether two lists of ports are the same. */
 const same = (a: readonly MidiPort[], b: readonly MidiPort[]) =>
@@ -24,10 +28,12 @@ const GAP = 500;
 
 /** What the ports need from the browser and the settings. */
 export interface MidiSource {
-  /** Asks for access; undefined where there is no Web MIDI. */
-  request?: () => Promise<MIDIAccess>;
-  /** Whether access has been allowed before, so that asking again shows no question. */
-  allowed(): Promise<boolean>;
+  /** Asks for access, with full also for messages of a maker's own; undefined where there is no Web MIDI. */
+  request?: (full: boolean) => Promise<MIDIAccess>;
+  /** Whether that access has been allowed before, so that asking again shows no question. */
+  allowed(full: boolean): Promise<boolean>;
+  /** Whether the user wants something that takes full access. */
+  wantsFull(): boolean;
   /** The user's choices of ports, by name, for playing from them and for sending to them. A port not there is up to its device. */
   choices(): { ins: Record<string, boolean>; outs: Record<string, boolean> };
   /** Calls cb whenever they may have changed. */
@@ -48,7 +54,7 @@ export class MidiPorts {
   private readonly started = new Map<string, number>();
   private readonly monitors = new Set<(data: Uint8Array, port: MidiPort) => void>();
 
-  constructor(private readonly source: MidiSource) { this.current = { state: source.request ? 'idle' : 'none', ports: [], outs: [] }; }
+  constructor(private readonly source: MidiSource) { this.current = { state: source.request ? 'idle' : 'none', ports: [], outs: [], full: false }; }
 
   /** The state and the ports: the same object until they change. */
   readonly status = () => this.current;
@@ -72,16 +78,29 @@ export class MidiPorts {
   async open(again = false) {
     if (!this.source.request || !(this.current.state === 'idle' || (again && this.current.state === 'refused'))) return;
     this.set({ state: 'asking' });
-    try {
-      this.access = await this.source.request();
-      this.access.addEventListener('statechange', this.refresh);
-      this.source.onChoices(this.refresh);
-      this.set({ state: 'open' });
-      this.refresh();
-    } catch { this.set({ state: 'refused' }); }
+    // Full access only if that shows no question: it is asked for where the user switches on what takes it
+    if (this.source.wantsFull() && await this.source.allowed(true) && await this.openFull()) return;
+    try { this.use(await this.source.request(false)); } catch { this.set({ state: 'refused' }); }
+  }
+  /** Asks for full access, in place of what there is, which stays if the answer is no. Returns whether it is there. */
+  async openFull(): Promise<boolean> {
+    if (this.current.full) return true;
+    if (!this.source.request) return false;
+    try { this.use(await this.source.request(true)); } catch { /* refused */ }
+    return this.current.full;
   }
   /** Opens the inputs if that shows no question. */
-  async openIfAllowed() { if (this.current.state === 'idle' && await this.source.allowed()) await this.open(); }
+  async openIfAllowed() { if (this.current.state === 'idle' && await this.source.allowed(false)) await this.open(); }
+
+  /** Plays through an access from now on. */
+  private use(access: MIDIAccess) {
+    if (this.access) this.access.removeEventListener('statechange', this.refresh);
+    else this.source.onChoices(this.refresh);
+    this.access = access;
+    access.addEventListener('statechange', this.refresh);
+    this.set({ state: 'open', full: access.sysexEnabled });
+    this.refresh();
+  }
 
   /** Looks again at which ports there are and which are on: after a device came or went, or a setting changed. */
   readonly refresh = () => {
@@ -129,6 +148,12 @@ export class MidiPorts {
       out.send(message, at);
     }
   };
+
+  /** Sends every device that can show something the messages `of` gives for it, now. Does nothing without full access. */
+  show(of: (device: MidiDevice) => number[][]) {
+    if (!this.current.full) return;
+    for (const { id, device } of this.current.outs) if (device.shows) for (const m of of(device)) this.access?.outputs.get(id)?.send(m);
+  }
 
   private bind(input: MIDIInput): Bound {
     const device = deviceFor(input.name || 'MIDI input');

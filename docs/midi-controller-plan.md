@@ -1,7 +1,7 @@
 # Plan: playing the app from a MIDI controller
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be
-"simplified". Status: **phases 1 to 3 are built**, and the messages they expect have been compared with those of a real MiniLab 3.
+"simplified". Status: **all phases are built**, and the messages they expect have been compared with those of a real MiniLab 3.
 
 ## What the user asked for
 
@@ -54,9 +54,11 @@ What Shift does with pads 1 to 8 is printed on them: Arp, Pad (the bank), Prog (
 3. **A quick start. Built.** The Welcome dialog offers *Play with a MIDI keyboard*, by the device's name when access is allowed already. It opens a new
    song in the split view: an instrument ready to be played, a drum kit for the pads (also for a device the app does not know, which may have some), recording armed, and a panel that shows what each
    control does. Users who do not see the Welcome dialog get a short offer the first time a device is noticed.
-4. **The controller shows what happens.** Names and values on its display, colours on its pads. Arturia does not publish these messages: they come
-   from [scripts others have taken apart](https://gist.github.com/Janiczek/04a87c2534b9d1435a1d8159c742d260), may work only in DAW mode, and need the
-   browser's permission for SysEx. Ask for that only when the user switches it on.
+4. **The controller shows what happens. Built** (decision 112). Names and values on its display, colours on its pads. Arturia does not publish these messages: they come
+   from [scripts others have taken apart](https://gist.github.com/Janiczek/04a87c2534b9d1435a1d8159c742d260), and need the browser's permission for SysEx, asked for only when the user
+   switches it on. On the user's unit in its Arturia mode, a text and a colour of pad 1 (lamp 04) written for that mode showed, and those for DAW mode did not (2026-12-24). The lamps
+   the app uses (from 34 on) work there too, and get their colours back after a pad is hit. DAW mode works as well, and the user
+   calls the whole integration done (2026-12-24).
 
 ## Later
 

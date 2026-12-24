@@ -4,6 +4,7 @@
 // the scripts for Live (https://github.com/gluon/AbletonLive12_MIDIRemoteScripts) and Logic
 // (https://github.com/elewarr/MiniLab3.device). Arturia's MIDI Control Center can change them.
 import { CC, MIDI, midiKind, type MidiData } from '../midiMessage';
+import type { Light } from '../padLights';
 import type { ControlAction, TransportButton } from './controlAction';
 import { isControl, MidiDevice, type DevicePart } from './midiDevice';
 
@@ -28,6 +29,21 @@ const FIRST_PAD = 36, BANK = 8;
  * Windows only numbers all but the first, as "MIDIIN2 (Minilab3)".
  */
 const OTHER_PORT = /\b(din|thru|mcu|hui|alv)\b|\bmidi(in|out)\d+\b/i;
+
+/**
+ * Messages to its display and pads, which Arturia does not document: from https://gist.github.com/Janiczek/04a87c2534b9d1435a1d8159c742d260 and the
+ * script for Live, and tried on a real one. It takes only those of the mode it is in, Arturia (1) or DAW (2), and does not say which that is, so
+ * each is sent for both.
+ */
+const HEAD = [0xf0, 0x00, 0x20, 0x6b, 0x7f, 0x42], END = 0xf7, MODES = [1, 2];
+/** The lamps of the pads of bank A and of bank B, by the numbers that keep their colour when the bank or the mode changes, until it is unplugged. */
+const LAMPS = [0x34, 0x44];
+/** How many letters a line of the display holds. */
+const LINE = 18;
+
+/** A line for the display, which only knows plain letters: others lose their marks, or are left out. */
+const plain = (text: string) => [...text.replace(/[×✕]/g, 'x').replace(/[−–—]/g, '-').replace(/[’‘]/g, "'").replace(/♯/g, '#').replace(/♭/g, 'b').normalize('NFD')]
+  .map(c => c.charCodeAt(0)).filter(c => c >= 32 && c < 127).slice(0, LINE);
 
 /** The place of a controller number in either mode, or −1. */
 const placeOf = (modes: number[][], cc: number) => Math.max(...modes.map(m => m.indexOf(cc)));
@@ -63,6 +79,16 @@ export class MiniLab3 extends MidiDevice {
   get listens() { return !OTHER_PORT.test(this.port); }
   get followsClock() { return this.listens; }
   get waitsForStart() { return true; }
+  get shows() { return this.listens; }
+  readonly pads = Array.from({ length: BANK * 2 }, (_, i) => FIRST_PAD + i);
+
+  display(title: string, text: string) { return MODES.map(m => [...HEAD, 4, m, 0x60, 1, ...plain(title), 0, 2, ...plain(text), 0, END]); }
+  /** It gives a pad its own colour back when it is struck and let go; and in the mode that Shift with pad 3 changes to, it has not taken the colours yet. */
+  relights(d: MidiData) { return this.isPad(d) || (isControl(d, ...SHIFT) && !d[2]); }
+  padLight(note: number, light: Light) {
+    const i = note - FIRST_PAD, lamp = LAMPS[Math.floor(i / BANK)];
+    return lamp === undefined ? [] : MODES.map(m => [...HEAD, 2, m, 0x16, lamp + i % BANK, ...light.map(x => Math.round(x * 127)), END]);
+  }
 
   controlName(d: MidiData) {
     if (this.isPad(d)) {

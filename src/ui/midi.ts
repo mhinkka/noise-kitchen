@@ -5,13 +5,14 @@ import { useLatest } from './hooks';
 import { MidiPorts, type MidiListener, type MidiStatus } from './midiPorts';
 import { getSettings, subscribeSettings } from './settings';
 
-const nav = globalThis.navigator as Navigator & { requestMIDIAccess?: () => Promise<MIDIAccess> };
+const nav = globalThis.navigator as Navigator & { requestMIDIAccess?: (options: MIDIOptions) => Promise<MIDIAccess> };
 
 /** The MIDI inputs of this browser. */
 export const midiPorts = new MidiPorts({
-  request: nav?.requestMIDIAccess && (() => nav.requestMIDIAccess!()),
+  request: nav?.requestMIDIAccess && (full => nav.requestMIDIAccess!({ sysex: full })),
   // A browser that will not say is taken as one that would ask
-  allowed: async () => { try { return (await nav.permissions.query({ name: 'midi' as PermissionName })).state === 'granted'; } catch { return false; } },
+  allowed: async full => { try { return (await nav.permissions.query({ name: 'midi', sysex: full } as unknown as PermissionDescriptor)).state === 'granted'; } catch { return false; } },
+  wantsFull: () => getSettings().midiShow,
   choices: () => ({ ins: getSettings().midiIn, outs: getSettings().midiOut }),
   onChoices: cb => { subscribeSettings(cb); },
 });

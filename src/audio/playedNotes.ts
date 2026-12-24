@@ -4,6 +4,9 @@
 /** A note on a track, or of a player. from, to: when it sounds, on the audio clock; to is infinite until its end is known. */
 interface Played { track: string; pitch: number; from: number; to: number }
 
+/** For how long a note counts as just struck, in seconds: long enough to see. */
+const STRIKE = 0.1;
+
 /** Remembers the notes played for as long as they may still be shown. */
 export class PlayedNotes {
   private notes: Played[] = [];
@@ -19,8 +22,14 @@ export class PlayedNotes {
   /** Every note ends at time t, or those of one track, unless it does so before. */
   endAll(t: number, track?: string) { for (const n of this.notes) if (track === undefined || n.track === track) n.to = Math.min(n.to, t); }
 
-  /** Forgets the notes that ended before time t. */
-  forget(t: number) { if (this.notes.some(n => n.to <= t)) this.notes = this.notes.filter(n => n.to > t); }
+  /** The pitches struck on a track just before time t, however short their notes are. */
+  struck(track: string, t: number): number[] { return [...new Set(this.notes.filter(n => n.track === track && n.from <= t && t - n.from < STRIKE).map(n => n.pitch))]; }
+
+  /** Forgets the notes that ended before time now, but for those just struck. */
+  forget(now: number) {
+    const t = now - STRIKE;
+    if (this.notes.some(n => n.to <= t)) this.notes = this.notes.filter(n => n.to > t);
+  }
 
   /** Forgets everything, as times mean nothing once the audio context is replaced. */
   clear() { this.notes = []; }

@@ -1,0 +1,40 @@
+// Joins the display and the pads of a known MIDI controller to the app, once the user has switched that on in Settings: it names the track on
+// show, and lights the pads by what they play. ControllerInput tells the display what its knobs do.
+import { useEffect, useState } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { padLights } from '../../core/padLights';
+import { padTrack } from '../../core/padRoute';
+import { trackName, type Song, type Track } from '../../core/song';
+import { useLatest } from '../hooks';
+import { midiPorts, useMidiStatus } from '../midi';
+import { useSettings } from '../settings';
+import { ControllerScreen } from './controllerScreen';
+
+/** How often the pads are looked at, in ms. */
+const LOOK = 40;
+
+/** instead: two lines to show in place of the track's name for now. The screen, which shows nothing while the option is off or no such device is there. */
+export function useControllerScreen(engine: Engine, song: Song, track: Track, instead?: readonly [title: string, text: string]): ControllerScreen {
+  const [screen] = useState(() => new ControllerScreen(of => midiPorts.show(of)));
+  const { midiShow, padDrums } = useSettings(), { outs, full } = useMidiStatus();
+  const device = midiShow && full ? outs.find(p => p.device.shows)?.device : undefined;
+  const name = trackName(track), instrument = track.instrument.name ?? '';
+  const [title, text] = instead ?? [name, instrument === name ? 'Noise Kitchen' : instrument];
+  const drums = padDrums ? padTrack(song, track.id) : undefined;
+  const latest = useLatest({ drums, id: track.id, color: track.color });
+
+  useEffect(() => { if (device) screen.renew(); }, [device, screen]);
+  useEffect(() => { if (device) screen.say(title, text); }, [device, screen, track.id, title, text]);
+  useEffect(() => {
+    if (!device) return;
+    const timer = setInterval(() => {
+      const { drums: kit, id, color } = latest.current, played = kit ?? id;
+      // By the song, or by hand for as long as the pad is down
+      const struck = [...engine.transport.strikesNow(played), ...engine.held.of(played)];
+      screen.light(padLights(device.pads, struck, kit ? undefined : color));
+    }, LOOK);
+    const stop = midiPorts.monitor((d, port) => { if (port.on && port.device.relights(d)) screen.relight(); });
+    return () => { stop(); clearInterval(timer); screen.end(); };
+  }, [device, screen, engine, latest]);
+  return screen;
+}

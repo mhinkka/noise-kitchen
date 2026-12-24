@@ -221,7 +221,9 @@ decision 16.
 (`core/midiDevices/`). Whatever is specific to a model goes in its subclass there, such as `miniLab3.ts`, and nowhere else. The pads play the track with a KIT
 (`ui/padInput.tsx`), and the keys the track on show where no panel hears them, as for TRACK IN (`ui/midiKeysInput.tsx`). The other controls of a known controller are carried out in `ui/controller/`, and `core/controllerKnobs.ts` says which knobs of an instrument
 it moves. `audio/midiClock.ts` sends the tempo. What a panel tells the user about a device's controls is in its class too (`MidiDevice.parts`), and the quick start is
-`ui/controller/quickStart.ts` with `midiStart.tsx` (Welcome) and `deviceOffer.tsx`. See decisions 29 and 30, and [docs/midi-controller-plan.md](docs/midi-controller-plan.md) for the phases to come.
+`ui/controller/quickStart.ts` with `midiStart.tsx` (Welcome) and `deviceOffer.tsx`. What a controller shows on its display and pads
+is written by its class (`display`, `padLight`) and decided by `ui/controller/useControllerScreen.ts`; it goes out through `MidiPorts.show`, only with full access (SysEx), which only `openFull` asks for. See decisions 29, 30 and 112, and
+[docs/midi-controller-plan.md](docs/midi-controller-plan.md).
 
 **Frozen tracks:** a track with `frozen` plays as a recording of its instrument while one is ready that matches it. `core/freeze.ts` says which tracks can be frozen, what is recorded and the key of what it depends on: whatever
 new changes what an instrument plays must be in `frozenPart`. `audio/frozenTracks.ts` makes them, `frozenStore.ts` keeps them, `frozenPlayer.ts` plays them, and `ui/useFrozenTracks.ts` joins them to the app, which gives those

@@ -260,6 +260,8 @@ Plug it in and it works. Its eight knobs move the knobs that matter most in the 
 
 In its DAW mode (Shift + pad 3, marked *Prog*), hold Shift and press pads 4 to 8 to loop, stop, play, record and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it; if a key you hold plays over and over, the arpeggiator is on, and Shift + pad 1 (*Arp*) switches it off.
 
+It can also show what happens in the app: switch on *Settings → Devices → Show what happens on the controller*. Its display then names the track, and the knob or fader you move with its value, and its pads take the colours of the drums they play and flash as the song plays them. Your browser asks for permission first.
+
 #### Instrument properties
 
 Open *Instrument properties* from the Instrument menu to give the instrument a name, a description, a category and a MIDI program, to see the modules it uses, save it in this browser (or press Ctrl+S), share it as a link, export its audio, and import or export it as JSON. The instruments saved in this browser are listed under *Saved in this browser*, which opens with a click.
