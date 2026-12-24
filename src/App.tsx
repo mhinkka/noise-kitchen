@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
 import { hasLines } from './core/automation';
-import { freshIds, makeModule, recheckTypes, tutorialPatch, uid } from './core/patch';
+import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
 import { asChosen, instrumentName, withInfo, type ExampleInfo, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
@@ -369,7 +369,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   // The engine plays every track, with bypassed modules taken out (see songEnginePatch), and frozen ones as recordings. One that is armed or has
   // its notes open is played by hand, for which its instrument is needed
   const frozen = useFrozenTracks(engine, song, [recording.armed, roll ? track.id : null]);
-  useEffect(() => { engine.syncSong(song, frozen.playing); }, [engine, song, frozen.playing]);
+  const { heard } = recording;
+  useEffect(() => { engine.syncSong(heard, frozen.playing); }, [engine, heard, frozen.playing]);
   useEffect(() => { onChange(song); }, [song, onChange]);
   /** Freezes a track, so that it plays as a recording of itself, or lets it thaw. */
   const freeze = (id: string, on: boolean) => {
@@ -529,7 +530,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   });
   const songActions: SongActions = {
     onManage: () => setDialog('song'),
-    onNew: () => { loadSong(songFromPatch(withInfo(tutorialPatch(true), { name: 'Basic voice' }), getSettings().trackPalette)); flash('Started a new song. Undo brings back the one you had.'); },
+    onNew: () => {
+      loadSong(songFromPatch({ modules: [], cables: [] }, getSettings().trackPalette));
+      if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
+      flash('Started a new song. Choose an instrument for its track in the Instrument menu, or add modules. Undo brings back the song you had.');
+    },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
     onMidi: f => void midi.open(f),
   };

@@ -189,6 +189,7 @@
 .scope.env{height:44px;margin-bottom:4px}
 .scope.eqcurve{height:84px;margin-bottom:6px}
 .scope.voc-bands{height:70px;margin-bottom:6px}
+.scope.room-plan{display:block;box-sizing:border-box;height:80px;margin-bottom:6px}
 .vu{display:flex;justify-content:center;gap:8px;height:90px}
 .vu div{width:12px;background:#1b1b1d;border-radius:2px;display:flex;align-items:flex-end;overflow:hidden}
 .vu span{display:block;width:100%;height:0;background:linear-gradient(0deg,#3fb950 0 60%,#f2b134 60% 85%,#e8423f 85%)}

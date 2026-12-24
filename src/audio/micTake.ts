@@ -167,9 +167,10 @@ export class MicTake {
       // The transport knows the beat only of the last moment, so the place is fixed as the first chunk comes in
       let beat = transport.beatOf(heard + skip / rate);
       if (bounds && beat < bounds.from) {
-        // A passage counts in before its start: the take starts with it
+        // A passage counts in before its start, and a stretch of the song has some bars before it: the take starts where they end
         const cut = Math.round(secondsBetween(transport.tempo, beat, bounds.from) * rate);
-        data = data.subarray(Math.min(data.length, cut));
+        if (cut >= data.length) return;
+        data = data.subarray(cut);
         beat = bounds.from;
       }
       this.beat = beat;

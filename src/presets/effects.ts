@@ -17,6 +17,16 @@ export const EFFECTS: Preset[] = [
       'ret.l>hall.l ret.r>hall.r hall.l>out.l hall.r>out.r'),
   },
   {
+    name: 'Shared room', category: 'Effects & textures',
+    desc: 'An **effect track**: one real room for the whole song, so that its instruments sound as if they were played together.\n\n' +
+      'Add it as a new track. Every other track then has a slider **→ Shared room** beside its volume and pan: a little is enough, about 10 to 30%. ' +
+      'Send the drums, the bass and the keys a different amount each, and they stand nearer or further away.\n\n' +
+      '**Try:**\n- ROOM **Size** 4 m with **Decay** 0.3 s for a small studio, 20 m with 2 s for a hall.\n- Turn **Damping** down for tiles, up for curtains.',
+    patch: build(
+      [['ret', 'return'], ['room', 'room', { dry: 0, wet: 1, size: 8, decay: 0.7, dist: 0.5, damp: 0.5, lowcut: 150 }], OUT],
+      'ret.l>room.l ret.r>room.r room.l>out.l room.r>out.r'),
+  },
+  {
     name: 'Shared echo', category: 'Effects & textures',
     desc: 'An **effect track**: an echo that bounces from left to right, for any track of the song to send into.\n\n' +
       'Add it as a new track, then turn up **→ Shared echo** on the tracks that should echo. It keeps to the song’s tempo when DDL-2 is set to sync.\n\n' +

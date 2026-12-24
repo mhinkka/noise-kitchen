@@ -52,6 +52,8 @@ Press the record button and play on the computer keyboard, the on-screen keys or
 
 The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, into the *Pitch bend* and *Modulation* lanes of the clip, where the piano roll shows them and they can be painted over; a second take writes over only where the wheel moved.
 
+**Punch in** to record a part anew, such as four bars that went wrong: mark the part on the strip above the bar numbers, as for a loop, and choose *Punch in* from the arrow beside Record (the marked part then has a red edge). Press record: the song plays two bars before the part, records only within it, and plays on. For a longer run-up, press Play first. What you play takes the place of the notes there, and from the microphone it becomes a new take, with the old one kept. If you play nothing, nothing changes. With the loop on, the part comes round again and again, and each round adds to the notes.
+
 *R* on a track arms it: the keyboard plays it even if its instrument has no KEYS, only TRACK IN.
 
 #### Recording a voice or a guitar
@@ -124,7 +126,7 @@ The example instruments that make up their own notes, such as *Wandering melody*
 
 #### Songs
 
-The Song menu, first in the tracks' toolbar, starts a new song, opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside fourteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and an ambient piece whose bells choose their own notes.
+The Song menu, first in the tracks' toolbar, starts a new song (one track, with no instrument until you choose one), opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside fourteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and an ambient piece whose bells choose their own notes.
 
 In *Song properties…* you name and describe the song, give it a category (a built-in one, or one of your own; each has a colour, and its songs have the same one in the menu and on the Song button), save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside.
 
@@ -174,7 +176,7 @@ Choose the whole song, the loop, or a number of bars, and how long the end rings
 
 #### The essentials
 
-Noise Kitchen has **57 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
+Noise Kitchen has **58 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
 
 **Patch cables** droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar. A **polyphonic cable** is one thick cable that carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 
@@ -226,7 +228,7 @@ Everything there is the same as in the heads of the rows, lines along the song i
 
 #### Shared effects
 
-One reverb or echo can serve many tracks, which takes far less of the processor than one on each. Add **Shared hall** or **Shared echo** (Effects & textures) as a track: it is an **effect track**, whose instrument starts from **RETURN**.
+One reverb or echo can serve many tracks, which takes far less of the processor than one on each. Add **Shared hall**, **Shared room** or **Shared echo** (Effects & textures) as a track: it is an **effect track**, whose instrument starts from **RETURN**.
 
 Every other track then has a slider **→** with its name under the volume and pan, which sends that much of the track to it, after its volume and pan. Effect tracks stay heard when you solo another track. The orchestral example songs play into a shared *Hall* this way.
 
@@ -470,6 +472,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Make a knob follow a line along the song | Right-click the knob or switch, Automate | Hold it, Automate |
 | Make a track's volume or pan, or the master volume, follow a line | Right-click the slider, Automate | Hold the slider, Automate |
+| Record only a part of the song anew | Mark it on the strip above the bar numbers, click the arrow beside Record and choose **Punch in**, then record | The same |
 | Record knobs into their lines | Click the arrow beside Record and choose **Knobs**, record, and turn knobs or sliders | The same |
 | Show or hide the lines of a track | Click **▸** beside its name in the tracks view | Tap it |
 | Fold one line to a thin strip, or open it | Click **▾** before the line's name, or click the strip to open it; **⋯** folds or opens every line of the track | Tap the same |
@@ -611,7 +614,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **SWITCH** A/B switch · **SEQ-SW** sequential switch · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain · **EQ** equalizer |
-| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **VOCODER** makes a synth talk · **PLATE** plate reverb |
+| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **VOCODER** makes a synth talk · **ROOM** room reverb, from a studio to a church · **PLATE** plate reverb |
 | Output and display | **SCOPE** oscilloscope · **SPECTRUM** spectrum analyser and spectrogram · **AUDIO** audio output and MP3 / WAV recorder |
 | Rack layout | **NEW ROW** starts a new row in the rack |
 

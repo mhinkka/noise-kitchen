@@ -21,9 +21,9 @@ const BEST: readonly (readonly [ModType, string])[] = [
   ['kit', 'tone'], ['kit', 'decay'], ['kit', 'tune'],
   ['grain', 'pos'], ['grain', 'size'], ['grain', 'density'], ['sampler', 'start'], ['sampler', 'end'],
   ['adsr', 'a'], ['adsr', 'd'], ['adsr', 's'], ['adsr', 'r'],
-  ['delay', 'mix'], ['ddl', 'mix'], ['plate', 'wet'], ['chorus', 'mix'],
+  ['delay', 'mix'], ['ddl', 'mix'], ['plate', 'wet'], ['room', 'wet'], ['chorus', 'mix'],
   ['lfo', 'rate'], ['lfo', 'amp'], ['vco', 'pw'], ['macro', 'decay'], ['ring', 'mix'],
-  ['delay', 'fb'], ['ddl', 'fb'], ['plate', 'decay'], ['chorus', 'depth'], ['vcf', 'drive'], ['fold', 'drive'],
+  ['delay', 'fb'], ['ddl', 'fb'], ['plate', 'decay'], ['room', 'decay'], ['chorus', 'depth'], ['vcf', 'drive'], ['fold', 'drive'],
   ['kick', 'tune'], ['kick', 'decay'], ['snare', 'tune'], ['snare', 'decay'], ['hat', 'tune'], ['hat', 'decay'],
   ['turing', 'change'], ['scenes', 'morph'], ['script', ALL], ['noise', 'level'], ['vco', 'fine'],
 ];

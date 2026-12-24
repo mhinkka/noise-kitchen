@@ -17,6 +17,16 @@ export const DRUMS: Preset[] = [
     patch: build([['kit', 'kit'], OUT, SCOPE], 'kit.l>out.l kit.r>out.r kit.l>scope.ch1 kit.r>scope.ch2'),
   },
   {
+    name: 'Drums in a big room', category: 'Drums & percussion',
+    desc: 'The drum kit recorded from the far end of a live room, as on many rock records: ROOM gives the walls, and COMP squeezes them so that the room breathes between the hits.\n\n' +
+      '**Play:** press the pads, or the keys **A** to **\\\'**. **Z** and **X** move on to other drums.\n\n' +
+      '**Try:**\n- Turn ROOM **Wet** for more or less of it, and **Decay** up for the 1980s.\n- Turn **Size** down to 4 m for a kit in a cupboard.',
+    patch: build(
+      [['kit', 'kit'], ['room', 'room', { size: 10, decay: 0.8, dist: 0.85, damp: 0.3, lowcut: 90, dry: 1, wet: 0.6 }],
+        ['comp', 'comp', { thresh: -18, ratio: 4, att: 0.02, rel: 0.12, makeup: 3 }], OUT, SCOPE],
+      'kit.l>room.l kit.r>room.r room.l>comp.l room.r>comp.r comp.outl>out.l comp.outr>out.r kit.l>scope.ch1 comp.outl>scope.ch2'),
+  },
+  {
     name: 'Drum kit tour', category: 'Drums & percussion',
     desc: 'Shows what KIT can do: a steady beat, and over it four sections of two bars, each with other drums.\n\n' +
       '- **1 KICK AND SNARE**: ghost notes and hand claps\n- **2 HI-HATS**: each closed hat cuts off the open one before it\n- **3 TOMS AND CYMBALS**: a fill around the kit\n- **4 HAND PERCUSSION**: congas, bongos, cowbell, claves and maracas\n\n' +

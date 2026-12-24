@@ -60,6 +60,7 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   followPlayhead: { kind: 'bool', about: 'scroll the timeline along with the playhead' },
   metronome: { kind: 'bool', about: 'the click while recording' },
   recordKnobs: { kind: 'bool', about: 'a recording also writes knobs turned as lines (Knobs in the menu beside Record)' },
+  punchIn: { kind: 'bool', about: 'a recording keeps to the part marked for the loop, on or off, and replaces the notes there (Punch in, in the menu beside Record)' },
   recordSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what recorded notes snap to' },
   timelineSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what clips snap to in the timeline' },
   timelineZoom: { kind: 'choice', values: [...ZOOMS], about: 'the timeline’s zoom in pixels per beat' },
@@ -173,7 +174,7 @@ export class AppControl {
     act.recording().toggle();
     await this.app.rendered();
     if (!t.mic && !act.engine.recorder.state().recording) {
-      throw new ToolInputError(`Recording did not start on “${trackName(t)}”: its instrument may take no notes (it needs KEYS, or TRACK IN with V/Oct and Gate patched). The app said why.`);
+      throw new ToolInputError(`Recording did not start on “${trackName(t)}”: its instrument may take no notes (it needs KEYS, or TRACK IN with V/Oct and Gate patched), or punchIn is on and no part of the song is marked with a loop. The app said why.`);
     }
   }
 }

@@ -82,6 +82,17 @@ describe('TakeRecorder', () => {
     expect({ ...done[0], wav: undefined }).toMatchObject({ beat: 4, until: 8 });
   });
 
+  it('starts a take of a stretch of the song where that begins, however long the song played before it', async () => {
+    await takes.open();
+    takes.begin('track', { from: 2, to: 4 });
+    transport.play(); // beat 0 at 0.05
+    for (let i = 1; i <= 45; i++) { run(i * 0.05); chunk(i * 0.05 + 0.02); } // heard 0.1 earlier: the 43rd holds the stretch's first moment
+    takes.stop();
+    await wait();
+    expect(done[0]).toMatchObject({ beat: 2, until: 4 });
+    expect(done[0].secs).toBeCloseTo(2.32 - 0.1 - 2.05, 3);
+  });
+
   /** Plays from beat 1 round a loop of beats 0 to 2 for some seconds, handing over sound all the while; at: called at a second. */
   const goRound = async (secs: number, at?: { t: number; does(): void }) => {
     const s = { ...setTempo(songFromPatch(voicePatch()), 60), loop: { start: 0, end: 2 } };

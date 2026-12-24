@@ -20,7 +20,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
-| `npm test` | Vitest, about 1760 tests, ten seconds |
+| `npm test` | Vitest, about 1780 tests, ten seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -205,6 +205,8 @@ saved yet, and not over a share link. To play a song just opened, use `usePlayWh
 **Levels:** `engine.loudness(trackId?)` gives the peaks that `ui/levelMeter.tsx` draws, for a track or the whole output.
 Lists of instruments and songs to choose from are made by `Choices` (`ui/choices.ts`), their categories by `CategoryRules`
 and `CategoryStore`, and the stars of both palettes by `ShortlistStore`. See decision 18 for where a song ends.
+
+**Punch-in recording:** with `settings.punchIn`, only the stretch marked for the loop is recorded, on or off (`core/punch.ts`). The recorders get it as their `bounds`, and `NoteRecorder` ends by itself after it. `Recording.heard` is the song as it plays meanwhile, without what the track had there: give the engine that, never `song` itself. See decision 109.
 
 **Recording:** every module that plays notes (`NoteModule` and KIT, through `LiveNotes`) tells its host of the notes played live
 (`AudioHost.notePlayed`). `engine.recorder` (`audio/noteRecorder.ts`) turns those of the armed track into notes with

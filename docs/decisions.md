@@ -1688,3 +1688,31 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **Rearranging takes the bar lengths along**, as it does tempo changes. Empty bars put in are as long as the bar before them.
 - **The assistant names bars, never beats** (`barLength`, with `bars` for only so many), so one bar of 2/4 is one operation.
 - **MIDI files keep the first length wherever it says so**: before it the bars are 4/4, as the format has it.
+
+## 108. ROOM works out the echoes of a room, and does not play recorded ones
+
+**Decision.** ROOM (`audio/roomDsp.ts`) finds its first echoes by mirroring two sound sources in the walls of a box-shaped room, and makes the tail with eight delay lines that feed each other (a feedback delay network). It stands beside PLATE.
+
+**Why.** PLATE is dense from the first moment and says nothing of a place. The first echoes, and when they come, tell the ear how large a room is.
+
+- **Not recorded rooms (convolution).** Those would be files to carry in a page of one file, each with a license, and could not be made larger with a knob. They also cost far more on a phone.
+- **Decay is in seconds**, the time to fall by 60 dB, as rooms are described. Each line loses what its length asks for, so the time holds for every size; a test measures it.
+- **The tail is equally loud whatever its length**, so that turning Decay does not change the mix.
+- **Distance moves the sources** in the plan, which changes both when the echoes come and how loud they are, and brings up the tail.
+- **A new size fades in** over 40 ms for the echoes, whose places jump, while the lines of the tail glide.
+- **It takes less computing than PLATE**: about 1.4% of the sound's time against 2.3%, measured side by side.
+
+## 109. Punch-in recording uses the part marked for the loop
+
+**Decision.** With *Punch in* on, a recording keeps to the part marked for the loop, whether the loop is on or not. The song starts two bars before the part and goes on after it. The first notes played take the place of the track's notes there.
+
+**Why.** One strip to mark a part on is easier to learn than two, and the part to repair is mostly the part one has been listening to in a loop.
+
+- **It starts two bars before, not at the playhead**, which often rests at the start of the song: a part near the end would take minutes to reach. A song that already plays towards the part plays on, for a longer run-up.
+- **Notes are replaced, and only once some are played**, so a missed attempt loses nothing. Adding to what is there is what recording with the loop does, and the later rounds of a loop still do that here.
+- **What the track had there is silent while it is recorded** (`Recording.heard`): one cannot sing against one's own old take. The song itself is not changed for it, so nothing needs to be put back, and Undo knows nothing of it.
+- **With knobs recorded too, the old notes are heard** until new ones are played, as the user may only want to move a knob.
+- **Recordings from the microphone become takes** (decision 104), so the old one is never lost.
+- **A note up to half a grid step early counts** for the part's first beat, or 0.1 beat without a grid. Anything earlier was played along to the bars before.
+- **The bars before the part are the count-in.** Only a part that starts with the song is counted in.
+- **A setting, not part of the song**, as is what else a recording takes along.

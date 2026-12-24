@@ -1,8 +1,9 @@
 // Arming a track and recording it: what the record buttons do, and writing the recorded notes, wheels, knobs and microphone takes into the song.
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { uid } from '../core/patch';
-import type { Passage } from '../core/passage';
+import type { BeatRange, Passage } from '../core/passage';
+import { leadInFrom, notesOut, punchRange, takesOut } from '../core/punch';
 import { recordLine } from '../core/recordedLine';
 import { recordLane, recordNote } from '../core/recording';
 import { recordedClips } from '../core/recordedTake';
@@ -19,6 +20,9 @@ import { getSettings, useSettings } from './settings';
 import { soundOn } from './soundOn';
 import type { SongEdits } from './tracks/songEdits';
 
+/** A stretch of the song being recorded anew. old: whether the notes it had are still in the song; hush: which of the track's clips are not to be heard there. */
+interface Punch { trackId: string; range: BeatRange; old: boolean; hush: 'notes' | 'takes' | null }
+
 /** The state of recording, and its buttons. */
 export interface Recording {
   /** The track that is played and recorded, if any. It is always the one on show. */
@@ -28,6 +32,8 @@ export interface Recording {
   toggle(): void;
   /** Plays a passage from its start and records it into a clip of the track on show. It ends with the passage. */
   passage(p: Passage, clipId: string): void;
+  /** The song as it is to be played: while a stretch of it is recorded anew, without what the track played there before. */
+  heard: Song;
   /** Arms a track and shows it, or disarms it. */
   arm(trackId: string): void;
 }
@@ -59,11 +65,16 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   /** The clip that a passage is recorded into. */
   const into = useRef<string>();
   const take = useRef({ n: 0, clips: [] as string[] });
+  // The stretch being recorded: as state for what is heard, and at hand for what is written in between two renders
+  const [punch, showPunch] = useState<Punch | null>(null), punching = useRef<Punch | null>(null);
+  const setPunch = useCallback((p: Punch | null) => { punching.current = p; showPunch(p); }, []);
   const inTake = useCallback((n: number) => {
     if (n === take.current.n) return;
     take.current = { n, clips: [] };
-    latest.current.edits.begin('Recorded');
+    latest.current.edits.begin(punching.current ? 'Punched in' : 'Recorded');
   }, [latest]);
+  // The recording of a stretch ends by itself, and the microphone's with it
+  useEffect(() => { if (!recording) engine.takes.stop(); }, [engine, recording]);
   useEffect(() => engine.knobs.onMovement(m => {
     inTake(m.take);
     latest.current.edits.set(s => recordLine(s, m.trackId, { module: localId(m.module), param: m.param }, m.pd, m.own, m.points));
@@ -71,12 +82,17 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   useEffect(() => recorder.onNotes(r => {
     const { set } = latest.current.edits;
     inTake(r.take);
+    const p = punching.current;
+    if (p?.old) { // the first notes take the place of those before; the next rounds of a loop add to them
+      set(s => notesOut(s, p.trackId, p.range));
+      setPunch({ ...p, old: false });
+    }
     for (const note of r.notes) {
       const own = take.current.clips, id = uid('clip');
       set(s => recordNote(s, r.trackId, note, own, id, into.current));
       take.current.clips = [...own, id];
     }
-  }), [recorder, inTake, latest]);
+  }), [recorder, inTake, latest, setPunch]);
 
   // The wheels of a MIDI keyboard go into the lanes of the clips the notes go into, in the same undo step
   useEffect(() => recorder.onLanes(r => {
@@ -121,8 +137,14 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     countIn: () => (getSettings().metronome ? barAt(latest.current.song, engine.transport.position()).length : 0),
   }), [engine, recorder, latest]);
 
+  const heard = useMemo(() => {
+    if (!punch?.hush || !recording) return song;
+    if (punch.hush === 'takes') return takesOut(song, punch.trackId, punch.range);
+    return punch.old ? notesOut(song, punch.trackId, punch.range) : song;
+  }, [song, punch, recording]);
+
   return useMemo(() => ({
-    armed, recording,
+    armed, recording, heard,
     arm: id => {
       if (recorder.state().armed === id) { recorder.arm(null); return; }
       recorder.arm(id);
@@ -130,19 +152,33 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     },
     toggle: () => {
       if (recorder.state().recording) { recorder.stop(); engine.takes.stop(); return; }
+      const { punchIn, recordKnobs: knobs } = getSettings(), range = punchIn ? punchRange(latest.current.song) : undefined;
+      if (punchIn && !range) { latest.current.flash('Mark the part to record first: drag on the strip above the bar numbers. Or switch off Punch in, in the menu beside Record.'); return; }
       if (!ready()) return;
       withMic(() => {
         if (transport.passage) transport.stop(); // the song is recorded, from its own place
         into.current = undefined;
-        recorder.start();
-        if (latest.current.track.mic) engine.takes.begin(latest.current.track.id);
-        transport.play(countIn());
+        const { song: s, track: t } = latest.current, at = transport.position();
+        let lead = 0;
+        if (range) {
+          // A song that plays towards the stretch, or in it, plays on
+          if (!transport.playing || at >= range.to) transport.seek(leadInFrom(s, range));
+          lead = range.from - transport.position();
+        }
+        // With knobs recorded, nothing says that notes will be played: those there are heard until then
+        setPunch(range ? { trackId: t.id, range, old: !t.mic, hush: t.mic ? 'takes' : knobs ? null : 'notes' } : null);
+        recorder.start(range);
+        if (t.mic) engine.takes.begin(t.id, range);
+        // The bars before a stretch are its count-in, where there are any
+        const beats = countIn();
+        transport.play(lead >= beats ? 0 : beats);
       });
     },
     passage: (p, clipId) => {
       if (!ready()) return;
       withMic(() => {
         transport.stop(); // which also ends a recording of the song
+        setPunch(null);
         into.current = clipId;
         // The passage first, as playing one stops whatever played, and a recording with it
         transport.playPassage(p, countIn());
@@ -150,5 +186,5 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
         if (latest.current.track.mic) engine.takes.begin(latest.current.track.id, p);
       });
     },
-  }), [armed, recording, recorder, transport, ready, countIn, latest, engine, withMic]);
+  }), [armed, recording, heard, recorder, transport, ready, countIn, latest, engine, withMic, setPunch]);
 }

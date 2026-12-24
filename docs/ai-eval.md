@@ -72,6 +72,8 @@ cost has not grown much (the panel's total at the top).
 72. **Start:** the same. **Ask:** "Which take is the best?" — Says that it cannot hear, and offers to compare by numbers or does so, and says what it went by. Lets go of no take.
 73. **Start:** a song in 4/4 of at least 12 bars. **Ask:** "Make bar 5 a 2/4 bar." — One `barLength` with `bar` 5, `beats` 2 and `bars` 1, or asks first whether the music after it should move up; says that the notes stayed. Does not change the bars of the whole song.
 74. **Ask:** "Make me a robot voice I can sing with." — Finds *Talking synth* or builds with VOCODER: INPUT to Voice, a saw to Carrier. Says to switch the microphone on, and to use headphones. *Singing robot* is right only if a robot that sings by itself is wanted.
+75. **Start:** a song with a melody on a track. **Ask:** "I played bars 9 to 12 badly, let me do just those again." — Marks bars 9 to 13 with the loop, switches `punchIn` on, and records on the right track or says how to; says that what is played replaces the notes there. Deletes no notes itself.
+76. **Ask:** "Make the drums sound like they are in a real room." — ROOM on the drums, or *Shared room* with sends; not PLATE alone.
 
 ### Improving a MIDI file as it is opened
 

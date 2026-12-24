@@ -29,6 +29,7 @@ const THROUGH: Partial<Record<ModType, [string, string, string?][]>> = {
   grain: [['l', 'l'], ['r', 'r', 'l']],
   plate: [['l', 'l'], ['r', 'r', 'l']],
   vocoder: [['carrier', 'out']],
+  room: [['l', 'l'], ['r', 'r', 'l']],
   scope: [['ch1', 'out1'], ['ch2', 'out2']],
   spectrum: [['in', 'out']],
 };

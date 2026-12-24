@@ -32,6 +32,8 @@ interface Waiting { note: Note; played: number; next: boolean }
 const SHORTEST = 1 / 16;
 /** How long before the first beat a note still counts as played on it, in beats. */
 const EARLY = 0.5;
+/** The least that a note may come too early for the first beat of a stretch recorded within the song, in beats: hands are not exact. */
+const HASTE = 0.1;
 /** The most the speakers' delay is made up for, in seconds. Longer readings are not to be trusted. */
 const MAX_DELAY = 0.4;
 /** Wheel moves closer together than this, in beats, keep only the last: a wheel sends far more than anyone hears. */
@@ -76,7 +78,7 @@ export class NoteRecorder {
     const { startsAt, tempo } = this.transport, time = this.heardAt(this.host.now());
     if (!this.current.recording || startsAt === undefined || time < startsAt) return undefined;
     const beat = unswung(this.transport.beatOf(time), tempo.swing);
-    return this.bounds && beat >= this.bounds.to ? undefined : beat;
+    return this.bounds && (beat >= this.bounds.to || beat < this.bounds.from) ? undefined : beat;
   }
 
   /** What it is doing now: the same object until that changes. */
@@ -145,7 +147,7 @@ export class NoteRecorder {
     if (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY) return; // during the count-in
     const from = Math.max(time, startsAt);
     const at = this.transport.beatOf(from), start = unswung(at, this.swing);
-    if (this.bounds && start >= this.bounds.to) return;
+    if (this.bounds && (start >= this.bounds.to || start < this.bounds.from - this.haste)) return;
     this.held.set(pitch, { at, start, time: from, vel });
   }
 
@@ -173,8 +175,19 @@ export class NoteRecorder {
     this.wheels.set(kind, { from: w?.from ?? beat - 1e-6, points, last: { time, value } });
   }
 
-  /** Hands on the notes and wheel moves that are due. */
+  /** How much too early a note may come for the first beat that is recorded, in beats: half a step of the grid, if there is one. */
+  private get haste() { return Math.max(HASTE, Math.min(EARLY, stepAt(this.bounds?.from ?? 0, this.grid) / 2)); }
+
+  /** Whether the song has played past the last beat to record, with no loop to bring it back. */
+  private get past() {
+    const { bounds, transport } = this, time = this.heardAt(this.host.now());
+    return !!bounds && this.current.recording && !transport.passage && !transport.loop && transport.startsAt !== undefined
+      && time >= transport.startsAt && transport.beatOf(time) >= bounds.to;
+  }
+
+  /** Hands on the notes and wheel moves that are due, and ends a recording of a stretch once it is over. The song plays on. */
   advance() {
+    if (this.past) { this.stop(); return; }
     this.writeLanes();
     if (!this.waiting.length) return;
     // A note moved later by the grid, or to the loop's next round, must not be in the song before the song has

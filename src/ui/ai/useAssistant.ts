@@ -102,7 +102,7 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
     palettes: { modules: s.showModules, instruments: s.showInstruments },
     audio: a.audio,
     midiInputs: midiPorts.status().ports.filter(p => p.on).map(p => p.device.port),
-    settings: { recordKnobs: s.recordKnobs, metronome: s.metronome, followPlayhead: s.followPlayhead, recordSnap: s.recordSnap },
+    settings: { recordKnobs: s.recordKnobs, punchIn: s.punchIn, metronome: s.metronome, followPlayhead: s.followPlayhead, recordSnap: s.recordSnap },
     recentActions: a.history.recent(RECENT),
     recentMessages: [...recentMessages],
     nextSteps: s.aiNextSteps,

@@ -7,6 +7,7 @@ import { loopSong, MIN_LENGTH, toggleLoop, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { barStep, snapDown, snapTo, stepAt, stepEnd, type Grid } from '../../core/timeline';
 import { useRaf } from '../hooks';
+import { useSettings } from '../settings';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
 import { MeterMarks } from './meterMarks';
@@ -31,7 +32,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
   onMenu(e: React.MouseEvent, beat: number): void; onTempo(x: number, y: number, beat: number): void; onMeter(x: number, y: number, beat: number): void;
 }) {
   const { beatsPerBar, meters, loop } = song;
-  const { beatAt, scroller, inset } = view;
+  const { beatAt, scroller, inset } = view, { punchIn } = useSettings();
   // As far apart as the shortest bars need
   const step = barStep(Math.min(beatsPerBar, ...(meters ?? []).map(m => m.beatsPerBar)) * zoom);
   const numbers = Array.from({ length: Math.ceil((barAt(song, beats - 1e-3).index + 1) / step) }, (_, i) => i * step);
@@ -92,8 +93,8 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
         {sections}
         <div className="tl-loops" onPointerDown={loopDown} title="Drag here to choose a part of the song to play over and over">
           {loop && (
-            <div className={'tl-loop' + (loop.off ? ' off' : '')} data-part="all" style={{ left: loop.start * zoom, width: (loop.end - loop.start) * zoom }}
-              title={loop.off ? 'The loop is off. Click to switch it on; drag to move it.' : 'The song loops here. Click to switch it off; drag it or its ends to move it.'}>
+            <div className={'tl-loop' + (loop.off ? ' off' : '') + (punchIn ? ' punch' : '')} data-part="all" style={{ left: loop.start * zoom, width: (loop.end - loop.start) * zoom }}
+              title={(punchIn ? 'Only this part is recorded (Punch in, in the menu beside Record). ' : '') + (loop.off ? 'The loop is off. Click to switch it on; drag to move it.' : 'The song loops here. Click to switch it off; drag it or its ends to move it.')}>
               <i data-part="start" /><i data-part="end" />
             </div>
           )}

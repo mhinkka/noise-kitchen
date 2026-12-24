@@ -74,7 +74,7 @@ const ret: ModuleSpec = {
     inputs: {},
     outputs: { l: 'The left side of everything sent to this track.', r: 'The right side.' },
     usage: [
-      'Add the instrument **Shared hall** or **Shared echo** as a new track, for an effect track that is ready to use.',
+      'Add the instrument **Shared hall**, **Shared room** or **Shared echo** as a new track, for an effect track that is ready to use.',
       'Turn the effect’s own dry level down: the tracks themselves are already heard, and the effect track adds only the echo or the room.',
       'Effect tracks stay heard when you solo another track, so a soloed track keeps its reverb.',
     ],

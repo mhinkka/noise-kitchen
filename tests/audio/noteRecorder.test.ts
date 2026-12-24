@@ -68,6 +68,40 @@ describe('NoteRecorder', () => {
     expect(notes()).toEqual(['60@1.50+0.50', '62@2.33+0.33']);
   });
 
+  describe('recording a stretch of the song', () => {
+    const BOUNDS = { from: 2, to: 4 };
+
+    it('takes only what is played in it, and ends by itself while the song plays on', () => {
+      recorder.start(BOUNDS);
+      transport.play();
+      press(60, 1.05, 1.5); // before it: beat 1
+      expect(recorder.placeNow()).toBeUndefined();
+      press(62, 2, 2.3); // a hair early for its first beat
+      press(64, 2.55, 6); // held past its end
+      expect(notes()).toEqual(['62@2.00+0.30', '64@2.50+1.50']);
+      expect([recorder.state().recording, transport.playing]).toEqual([false, true]);
+    });
+
+    it('lets a note be half a step early on a grid', () => {
+      recorder.setGrid(1);
+      recorder.start(BOUNDS);
+      transport.play();
+      press(60, 1.65, 1.95);
+      run(2.2); // written once the song has passed it
+      expect(notes()).toEqual(['60@2.00+0.30']);
+    });
+
+    it('goes on for as long as a loop comes back to it', () => {
+      load(song({ loop: { start: 2, end: 4 } }));
+      recorder.start(BOUNDS);
+      transport.play();
+      press(60, 2.05, 2.55);
+      press(62, 4.55, 5.05); // the second round
+      expect(notes()).toEqual(['60@2.00+0.50', '62@2.50+0.50']);
+      expect(recorder.state().recording).toBe(true);
+    });
+  });
+
   it('makes up for the delay of the speakers', () => {
     delay = 0.1;
     start();

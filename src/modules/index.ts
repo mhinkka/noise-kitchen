@@ -56,6 +56,7 @@ import vca from './vca';
 import vcf from './vcf';
 import vco from './vco';
 import vocoder from './vocoder';
+import room from './room';
 import scenes from './scenes';
 import script from './script';
 import missing from './missing';
@@ -64,7 +65,7 @@ import sub from './sub';
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
   keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, multi, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, plate, scope, spectrum, audio, newrow, sub, missing,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow, sub, missing,
 };
 
 /** Built-in types that are never added from the Add module panel: sub-patches are made from modules, placeholders appear on loading. */
