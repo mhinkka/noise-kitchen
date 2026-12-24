@@ -27,13 +27,15 @@ export interface SliderLine {
  * The slider. short: the text beside it; label: its full name; onValue: the song with the new value. reset: what a
  * double-click sets it to, if anything. All the moves of one drag, or one visit with the keyboard, make one undo step.
  */
-export function MixSlider({ label, short, title = label, value, min, max, text, reset, edits, onValue, line, upright }: {
+export function MixSlider({ label, short, title = label, value, min, max, text, reset, edits, onValue, line, upright, reached }: {
   label: string; short: string; title?: string; value: number; min: number; max: number; text?: string; reset?: number;
   edits: SongEdits; onValue(s: Song, v: number): Song; line?: SliderLine;
   /** Standing up, as a fader of a mixer, with the low end at the bottom. */
   upright?: boolean;
+  /** How much of its value is in use now, from 0 to 1, read at every frame: the slider is lit so far on the way to its knob. */
+  reached?(): number;
 }) {
-  const fresh = useRef(true), input = useRef<HTMLInputElement>(null), shown = useRef(value);
+  const fresh = useRef(true), input = useRef<HTMLInputElement>(null), shown = useRef(value), lit = useRef(0);
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const again = () => { fresh.current = true; };
@@ -41,6 +43,13 @@ export function MixSlider({ label, short, title = label, value, min, max, text, 
   const heard = () => (line ? line.engine.automation.heard(line.id, line.pd.id) : undefined);
 
   // While a line or a recording may hold it, the slider shows what is heard: written here, not through React, as it changes many times a second
+  useRaf(() => {
+    if (!reached || !input.current) return;
+    const now = Math.round(Math.min(1, reached()) * 50) / 50;
+    if (now === lit.current) return;
+    lit.current = now;
+    input.current.style.setProperty('--reached', String(now));
+  });
   useRaf(() => {
     if (!line || !input.current) return;
     const v = (line.lined || recording ? heard() : undefined) ?? value;
@@ -60,8 +69,9 @@ export function MixSlider({ label, short, title = label, value, min, max, text, 
     edits.set(s => onValue(s, v));
   };
   return (
-    <label className={'trk-slide' + (upright ? ' upright' : '') + (line?.lined ? ' lined' : '')} title={line?.lined ? `${title}. It follows a line along the song.` : title}><span>{short}</span>
+    <label className={'trk-slide' + (upright ? ' upright' : '') + (line?.lined ? ' lined' : '') + (reached ? ' reaches' : '')} title={line?.lined ? `${title}. It follows a line along the song.` : title}><span>{short}</span>
       <input ref={input} type="range" aria-label={label} aria-valuetext={text} min={min} max={max} step={0.01} value={value} onFocus={again}
+        style={reached && { '--at': (value - min) / (max - min) } as React.CSSProperties}
         onPointerDown={e => {
           again();
           grab(true);

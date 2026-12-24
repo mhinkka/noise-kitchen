@@ -10,7 +10,7 @@ import { barLengths, meterName } from '../../core/meter';
 import { putMeter } from '../../core/meterEdits';
 import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
 import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
-import { canDuckOthers } from '../../core/ducking';
+import { ducksOf } from '../../core/ducking';
 import { effectTracks, isEffectTrack } from '../../core/sends';
 import { dbText } from '../../core/levels';
 import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
@@ -144,7 +144,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   /** What clips may follow: the same object until it changes, too. */
   const harmony = useMemo((): Harmony => ({ chords: song.chords, key: song.key, keys: song.keys }), [song.chords, song.key, song.keys]);
   const speed = useMemo(() => ({ bpm: shown.bpm, tempos: shown.tempos }), [shown.bpm, shown.tempos]);
-  const sources = useMemo(() => shown.tracks.filter(canDuckOthers), [shown]);
+  const ducks = useMemo(() => ducksOf(shown), [shown]);
   const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t), group: t.group })), [shown]);
   const groups = useMemo(() => groupsOf(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
   const folds = useGroupFolds(), takes = useOpenTakes();
@@ -479,7 +479,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       }} />
       {launch && !mixer && <LaunchBar engine={engine} song={song} edits={edits} flash={flash} />}
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
-      {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} sources={sources} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
+      {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} ducks={ducks} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
         <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : ''))} ref={body} style={{
           width: launch ? Math.max(width, head + BACKS + (scenes.length + 1) * CELL) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
@@ -502,7 +502,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} engine={engine} sources={sources} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
+                <TrackHeader track={t} engine={engine} ducks={ducks} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
                   group={{ all: groups, folds, members: members.length, step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 {launch ? <SlotRow track={t} song={shown} tempo={speed} name={trackName(t)} state={state} engine={engine} selected={slots.selected} links={slotLinks} armed={t.id === armed && !t.off} recording={newSlot?.trackId === t.id ? newSlot.sceneId : undefined}
                   over={slots.over?.trackId === t.id ? slots.over.sceneId : undefined} open={open} on={slots.on} />

@@ -1,6 +1,6 @@
 // Ducking between tracks: which can be listened to, what stays of it as tracks come and go, and that a track by itself ducks as in the mix.
 import { describe, expect, it } from 'vitest';
-import { DUCK_DEPTH, duckOf, duckSources, setDuck, usualDuck } from '../../src/core/ducking';
+import { DUCK_DEPTH, duckOf, ducksOf, duckSources, setDuck, usualDuck } from '../../src/core/ducking';
 import { makeGroup } from '../../src/core/groupTrack';
 import { setSend } from '../../src/core/sends';
 import { addTrack, duplicateTrack, makeClip, mixTrack, pasteTrack, putClip, removeTrack, sanitizeSong, songFromPatch, trackLevels, type Song } from '../../src/core/song';
@@ -60,6 +60,13 @@ describe('ducking', () => {
     expect(back.tracks[1].duck).toEqual({ by: back.tracks[0].id, depth: DUCK_DEPTH.usual, release: 1 });
     raw.tracks[1].duck = { ...duck, by: 'nowhere' };
     expect(sanitizeSong(raw)!.tracks[1]).not.toHaveProperty('duck');
+  });
+
+  it('tells which tracks duck under which, those that cannot any more left out', () => {
+    const { s, drums, bass } = mixed(), names = (x: Song) => [...ducksOf(x).under].map(([id, by]) => [id, by.map(t => t.id)]);
+    expect(names(s)).toEqual([[drums, [bass]]]);
+    expect(ducksOf(s).sources.map(t => t.id)).toEqual([drums, bass]);
+    expect(names(removeTrack(s, drums))).toEqual([]);
   });
 
   it('takes the other track along, silent, into a stem and wherever a track is heard by itself', () => {

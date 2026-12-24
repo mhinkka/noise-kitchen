@@ -261,6 +261,8 @@ A bass often hides the kick drum, as both are low. Let the bass **duck**: it get
 - **Release** says how long it takes to swell back.
 - **Low sounds only** listens for the kick drum alone, so that the snare and the hi-hats do not duck anything. It is on by itself for a track with a drum kit. *Ducking settings…* in the ⋯ menu opens these again.
 
+In the head of the track and in the mixer, the **↓** slider names the track it ducks under, and lights up towards its knob while the track is being turned down. The other track shows **↑** and the names of those that duck under it.
+
 A track ducks the same whatever the volume of the other, so you can turn that one down to nothing and use it for the pumping alone. Mute stops the ducking. Groups and effect tracks can duck, but not be ducked under: choose the track in the group that has the kick. Exported songs, stems and frozen tracks all have it. Inside one instrument, **COMP** does the same with its *Sidechain* jack.
 
 #### Track groups

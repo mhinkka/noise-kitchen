@@ -121,6 +121,9 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     }
   }
 
+  /** How much softer its ducking makes the track now, in dB; 0 without one. */
+  ducked(): number { return this.ducker?.reduction() ?? 0; }
+
   /** Plays into the strip of the track's group, or into the engine's output for undefined. direct: to its volume, past its instrument. */
   setOutput(group: TrackBus | undefined, direct: boolean) {
     const to = !group ? this.engine.speakers : direct ? group.speakers : group.sendReturn();

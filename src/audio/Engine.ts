@@ -316,6 +316,11 @@ export class Engine implements AudioHost {
     return this.buses.get(trackId)?.levels() ?? [0, 0];
   }
 
+  /** How much softer a track is now because it ducks under another, in dB. */
+  ducked(trackId: string): number {
+    return this.ctx.state === 'running' ? this.buses.get(trackId)?.ducked() ?? 0 : 0;
+  }
+
   /**
    * Makes the running audio match a song: every track's instrument, each through its own channel strip, and the master volume.
    * frozen: the recordings that play in place of their tracks' instruments, by track.

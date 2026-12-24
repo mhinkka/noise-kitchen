@@ -21,6 +21,7 @@ import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
 import { trackClipboard } from './trackClipboard';
 import { GroupButton, type GroupFolds } from './groupView';
+import type { Ducks } from '../../core/ducking';
 import { DuckMenu, duckChoices } from './duckMenu';
 import { NameField } from './nameField';
 import { MixToggles, TrackPan, TrackSends, TrackToggle, TrackVolume, type MixLineActions, type SendTarget } from './trackMix';
@@ -76,12 +77,12 @@ export const EffectChip = () =>
   <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>;
 
 /** The head of a track's row. armed: whether it is the one recorded; count: how many tracks the song has; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
-export function TrackHeader({ track: t, engine, sources, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
+export function TrackHeader({ track: t, engine, ducks, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
   track: Track; engine: Engine; frozen: FrozenView; lineActions: MixLineActions;
   /** The song's effect tracks, which this one can send to, with their names. */
   effects: readonly SendTarget[];
-  /** The song's tracks that others can duck under. */
-  sources: readonly Track[];
+  /** The ducking of the song. */
+  ducks: Ducks;
   /** What concerns groups: those of the song, which are folded, how many tracks this one has if it is a group, and what moves the track a step up (−1) or down, or null where it cannot go. */
   group: { all: readonly { id: string; name: string }[]; folds: GroupFolds; members: number; step(by: 1 | -1): ((s: Song) => Song) | null };
   shown: boolean; armed: boolean; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
@@ -90,7 +91,7 @@ export function TrackHeader({ track: t, engine, sources, lineActions, effects, s
   const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const palette = useSettings().trackPalette;
-  const [ducking, setDucking] = useState<{ x: number; y: number } | null>(null), under = sources.filter(x => x.id !== t.id);
+  const [ducking, setDucking] = useState<{ x: number; y: number } | null>(null), under = ducks.sources.filter(x => x.id !== t.id);
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
   const what = t.isGroup ? 'group' : 'track';
@@ -156,7 +157,7 @@ export function TrackHeader({ track: t, engine, sources, lineActions, effects, s
           <TrackPan track={t} engine={engine} lines={lineActions} edits={edits} />
         </div>
       </div>
-      <TrackSends track={t} effects={effects} sources={sources} edits={edits} />
+      <TrackSends track={t} engine={engine} effects={effects} ducks={ducks} edits={edits} />
       {loudness && <LevelMeter read={() => loudness(t.id)} label={`How loud ${name} is, left and right`} />}
       {menu && (
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}

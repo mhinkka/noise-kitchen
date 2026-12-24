@@ -1782,6 +1782,7 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **There is no threshold**: from −36 to −18 dB the ducking grows to its depth. A kick at its usual level is far over that, and a soft one ducks less.
 - **"Low sounds only" is a filter at 80 Hz**, not the kick drum's own output: it works the same for KIT, drums made of modules, recordings and frozen tracks. A tom or a bass on the same track counts too.
 - **A stem or a track by itself takes the other along** with its volume at 0 (`asDuckSource`), as otherwise it would not duck. Freezing records the instrument only, so it knows nothing of all this.
+- **Both tracks show it.** `ducksOf` tells the heads and the mixer who ducks under whom, and the ↓ slider is lit by `engine.ducked`, read from what the processor sends to the gain, so that it shows what is heard.
 
 ## 115. The grid of clips to launch is part of the song, in its own fields
 

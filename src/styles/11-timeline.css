@@ -232,6 +232,10 @@
 }
 /* Mix sliders that follow a line (ui/mixSlider.tsx): a mark after the name, as knobs have; and the master volume's row below the tracks */
 .trk-slide.lined>span{color:#ffd27a}
+/* Lit from its low end towards the knob, by how much of the value is in use now: the ducking as it happens */
+.trk-slide.reaches input{--lit:calc(var(--reached,0)*(var(--knob)/2 + var(--at)*(100% - var(--knob))))}
+.trk-slide.reaches input::-webkit-slider-runnable-track{background:linear-gradient(to right,#9fc7ff var(--lit),#5c5d64 var(--lit))}
+.trk-slide.reaches input::-moz-range-track{background:linear-gradient(to right,#9fc7ff var(--lit),#5c5d64 var(--lit))}
 .trk-slide.lined>span::after{content:'∿';margin-left:2px}
 .ln-master{border-top:2px solid #3a3b40}
 .ln-master .trk-head.ln-head{padding-left:10px}
@@ -248,6 +252,7 @@
 .trk-head .trk-sends{flex:none;display:flex;flex-wrap:wrap;gap:2px 10px}
 .trk-sends .trk-slide{flex:1 1 140px;min-width:0}
 .trk-sends .trk-slide>span{width:auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9fc7ff}
+.trk-under{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9fc7ff;font-size:11px;line-height:13px}
 .trk-fx{flex:none;padding:2px 7px;border:1px solid #3b5878;border-radius:6px;color:#9fc7ff;font-size:11px;line-height:20px}
 /* Audio clips (ui/tracks/clipWave.tsx): the recording as a waveform, which may reach past the clip's edges and is cut there */
 .tl-wave{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);fill:#fffc;pointer-events:none;overflow:hidden}

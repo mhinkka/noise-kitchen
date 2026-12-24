@@ -19,6 +19,19 @@ export const canDuckOthers = (t: Track) => !isGroup(t) && !isEffectTrack(t);
 /** The tracks that one can duck under, from the top. */
 export const duckSources = (s: Pick<Song, 'tracks'>, t: Pick<Track, 'id'>): Track[] => s.tracks.filter(x => x.id !== t.id && canDuckOthers(x));
 
+/** The ducking of a song as its views show it. sources: the tracks that others can duck under; under: those that duck under a track, by its id. */
+export interface Ducks { sources: readonly Track[]; under: ReadonlyMap<string, readonly Track[]> }
+
+/** Which tracks of a song can be ducked under, and which duck under which. */
+export function ducksOf(s: Pick<Song, 'tracks'>): Ducks {
+  const under = new Map<string, Track[]>();
+  for (const t of s.tracks) {
+    const by = duckSource(s, t);
+    if (by) under.set(by.id, [...(under.get(by.id) ?? []), t]);
+  }
+  return { sources: s.tracks.filter(canDuckOthers), under };
+}
+
 /** The ducking a track starts with under another: only its low sounds count if it has a kick drum. */
 export const usualDuck = (source: Track): Duck => ({
   by: source.id, depth: DUCK_DEPTH.usual, release: DUCK_RELEASE.usual, ...(flatten(source.instrument).modules.some(m => m.type === 'kit' || m.type === 'kick') ? { low: true } : {}),

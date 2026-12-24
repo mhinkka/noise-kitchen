@@ -4,7 +4,7 @@ import type { Engine } from '../../audio/Engine';
 import { MIX, type MixParam } from '../../core/mixLines';
 import { engineId, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, trackName, type Song, type Track } from '../../core/song';
 import { canSendTo, isEffectTrack, MAX_SEND, setSend } from '../../core/sends';
-import { DUCK_DEPTH, setDuck } from '../../core/ducking';
+import { DUCK_DEPTH, setDuck, type Ducks } from '../../core/ducking';
 import { MixSlider, type SliderLine } from '../mixSlider';
 import type { OpenLines } from '../useLines';
 import type { SongEdits } from './songEdits';
@@ -79,10 +79,11 @@ export function TrackPan({ track: t, engine, lines, edits }: { track: Track; eng
 /** An effect track, as those that may send to it know it. */
 export interface SendTarget { id: string; name: string; group?: string }
 
-/** The sliders of what a track sends to each effect track but itself, after its volume and pan, and of how much it ducks under another; nothing when there are none. sources: the tracks others can duck under. */
-export function TrackSends({ track: t, effects, sources, edits }: { track: Track; effects: readonly SendTarget[]; sources: readonly Track[]; edits: SongEdits }) {
-  const name = trackName(t), to = isEffectTrack(t) ? [] : effects.filter(x => canSendTo(t, x)), { duck } = t, by = duck && sources.find(x => x.id === duck.by);
-  if (!to.length && !by) return null;
+/** The sliders of what a track sends to each effect track but itself, after its volume and pan, and of how much it ducks under another, lit by how much it does now, with the tracks that duck under it; nothing when there are none. ducks: the ducking of the song. */
+export function TrackSends({ track: t, engine, effects, ducks, edits }: { track: Track; engine: Engine; effects: readonly SendTarget[]; ducks: Ducks; edits: SongEdits }) {
+  const name = trackName(t), to = isEffectTrack(t) ? [] : effects.filter(x => canSendTo(t, x)), { duck } = t, by = duck && ducks.sources.find(x => x.id === duck.by);
+  const under = ducks.under.get(t.id)?.map(trackName).join(', ');
+  if (!to.length && !by && !under) return null;
   return (
     <div className="trk-sends" role="group" aria-label={`Sends and ducking of ${name}`}>
       {to.map(x => (
@@ -93,10 +94,11 @@ export function TrackSends({ track: t, effects, sources, edits }: { track: Track
       ))}
       {by && duck && (
         <MixSlider label={`Ducking of ${name} under ${trackName(by)}`} short={`↓ ${trackName(by)}`}
-          title={`Ducks under ${trackName(by)}: how much softer this track gets while that one sounds. The ⋯ menu of the track has the rest.`}
+          title={`Ducks under ${trackName(by)}: how much softer this track gets while that one sounds. It lights up as it does. The ⋯ menu of the track has the rest.`}
           value={duck.depth} min={DUCK_DEPTH.min} max={DUCK_DEPTH.max} reset={DUCK_DEPTH.usual} text={depthText(duck.depth)} edits={edits}
-          onValue={(s, depth) => setDuck(s, t.id, { ...duck, depth })} />
+          onValue={(s, depth) => setDuck(s, t.id, { ...duck, depth })} reached={() => engine.ducked(t.id) / duck.depth} />
       )}
+      {under && <span className="trk-under" title={`These get softer while ${name} sounds: ${under}. The ↓ slider of each sets how much.`}>↑ {under}</span>}
     </div>
   );
 }

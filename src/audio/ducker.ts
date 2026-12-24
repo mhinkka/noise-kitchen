@@ -4,6 +4,7 @@ import type { Duck } from '../core/ducking';
 import type { AudioHost } from './AudioModule';
 import { DspModule } from './DspModule';
 import { DuckDsp } from './duckDsp';
+import { LevelTap } from './levelTap';
 
 const settings = ({ depth, release, low }: Duck) => ({ depth, release, low: low ? 1 : 0 });
 
@@ -12,6 +13,8 @@ export class Ducker extends DspModule {
   /** The sound of the track that ducks goes through this. */
   readonly stage: GainNode;
   private heard?: AudioNode;
+  /** Made when the ducking is first read. */
+  private tap?: LevelTap;
 
   constructor(host: AudioHost, duck: Duck) {
     super(host, 'duck', settings(duck), DuckDsp, 'ducker', 1, ['depth', 'release', 'low'], 1);
@@ -29,10 +32,17 @@ export class Ducker extends DspModule {
     this.heard = source;
   }
 
+  /** How much softer it makes the track now, in dB: the most of the last moment. */
+  reduction(): number {
+    // What the processor sends out is its gain less 1, so the peak of that is how far the gain has gone down
+    const [down] = (this.tap ??= new LevelTap(this.dspOut, this.host.silentSink)).read();
+    return down > 0 ? -20 * Math.log10(Math.max(1e-3, 1 - down)) : 0;
+  }
+
   private unhear() {
     try { this.heard?.disconnect(this.dspIn); } catch { /* the track is gone, and with it its connections */ }
     this.heard = undefined;
   }
 
-  destroy() { this.unhear(); super.destroy(); }
+  destroy() { this.unhear(); this.tap?.destroy(); super.destroy(); }
 }

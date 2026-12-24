@@ -30,3 +30,13 @@ it('puts the ducking between volume and pan, listens to the other track before i
   expect(strip(b).ducker).toBeUndefined();
   expect(made.stage.disconnected).toBe(true);
 });
+
+it('reads the gain sent by the processor as dB', () => {
+  const engine = new Engine(), s = addTrack(songFromPatch(voicePatch()), voicePatch()), [a, b] = s.tracks.map(t => t.id);
+  engine.syncSong(setDuck(s, b, usualDuck(s.tracks[0])));
+  const ducker = (engine as unknown as { buses: Map<string, { ducker?: { tap?: unknown } }> }).buses.get(b)!.ducker!;
+  ducker.tap = { read: () => [0.5, 0], destroy() {} }; // a gain of 1 − 0.5
+  (engine.ctx as unknown as { state: string }).state = 'running';
+  expect(engine.ducked(b)).toBeCloseTo(6.02, 2);
+  expect(engine.ducked(a)).toBe(0);
+});
