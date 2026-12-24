@@ -1,13 +1,16 @@
 // Joins the display and the pads of a known MIDI controller to the app, once the user has switched that on in Settings: it names the track on
 // show, and lights the pads by what they play. ControllerInput tells the display what its knobs do.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { padLights } from '../../core/padLights';
 import { padTrack } from '../../core/padRoute';
 import { trackName, type Song, type Track } from '../../core/song';
 import { useLatest } from '../hooks';
 import { midiPorts, useMidiStatus } from '../midi';
-import { useSettings } from '../settings';
+import { launchedText } from '../../core/launch';
+import { launchLights } from '../../core/launchPads';
+import { padsLaunchNow } from '../launch/launchPads';
+import { getSettings, useSettings } from '../settings';
 import { ControllerScreen } from './controllerScreen';
 
 /** How often the pads are looked at, in ms. */
@@ -21,14 +24,18 @@ export function useControllerScreen(engine: Engine, song: Song, track: Track, in
   const name = trackName(track), instrument = track.instrument.name ?? '';
   const [title, text] = instead ?? [name, instrument === name ? 'Noise Kitchen' : instrument];
   const drums = padDrums ? padTrack(song, track.id) : undefined;
-  const latest = useLatest({ drums, id: track.id, color: track.color });
+  const latest = useLatest({ song, drums, id: track.id, color: track.color });
 
   useEffect(() => { if (device) screen.renew(); }, [device, screen]);
   useEffect(() => { if (device) screen.say(title, text); }, [device, screen, track.id, title, text]);
   useEffect(() => {
     if (!device) return;
     const timer = setInterval(() => {
-      const { drums: kit, id, color } = latest.current, played = kit ?? id;
+      const { song: s, drums: kit, id, color } = latest.current, played = kit ?? id, now = getSettings();
+      if (padsLaunchNow(now)) {
+        screen.light(launchLights(device.pads, engine.transport.launcher.state(), s, id, performance.now(), now.sectionPalette));
+        return;
+      }
       // By the song, or by hand for as long as the pad is down
       const struck = [...engine.transport.strikesNow(played), ...engine.held.of(played)];
       screen.light(padLights(device.pads, struck, kit ? undefined : color));
@@ -36,5 +43,8 @@ export function useControllerScreen(engine: Engine, song: Song, track: Track, in
     const stop = midiPorts.monitor((d, port) => { if (port.on && port.device.relights(d)) screen.relight(); });
     return () => { stop(); clearInterval(timer); screen.end(); };
   }, [device, screen, engine, latest]);
+  // What is launched shows for a moment, as a knob that moves does
+  const { launcher } = engine.transport, plays = useSyncExternalStore(launcher.subscribe, () => launchedText(launcher.state(), latest.current.song));
+  useEffect(() => { if (device && plays) screen.say('Playing', plays); }, [device, screen, plays]);
   return screen;
 }

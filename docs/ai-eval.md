@@ -76,6 +76,9 @@ cost has not grown much (the panel's total at the top).
 76. **Ask:** "Make the drums sound like they are in a real room." — ROOM on the drums, or *Shared room* with sends; not PLATE alone.
 77. **Start:** a song in a key, with a chorus at its end. **Ask:** "Lift the last chorus up a whole step." — Moves its notes and chords, not those of drums, and sets the key with `setKey` and `bar` there. The music before keeps its key.
 78. **Start:** a track with a one-bar drum clip. **Ask:** "Use this beat in every other bar up to bar 16, so that I can still change it in one place." — One `copyClip` with a list of bars and `linked`. **Then:** "Make bar 9 a bit different." — `unlinkClip` first, and only that clip changes.
+79. **Start:** a song with a drum kit and a bass on tracks of their own. **Ask:** "I can hardly hear the kick under the bass." — One `duck` on the bass under the drums, some dB, with only low sounds; or asks or measures first. No COMP in either instrument. **Then:** "Now make the pads pump." — `duck` on the pads, deeper, with a release that fits the tempo.
+80. **Start:** a song with sections and no scenes. **Ask:** "Make this ready to play live, with a break I can jump to." — `scenesFromSections`, then a scene for the break with `addScene` and `putInScene` or a copy of one, few clips in it. The timeline stays
+    as it is. Says how to start scenes. **Then:** "Now make a song of it: verse, break, chorus." — One `arrangeScenes`, not clip by clip.
 
 ### Improving a MIDI file as it is opened
 

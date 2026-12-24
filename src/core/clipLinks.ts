@@ -3,6 +3,7 @@
 // itself, so whatever plays, shows or saves a clip needs to know nothing of links. keepLinks brings the others in line after a change of the
 // song, whoever made it. See decision 111.
 import { uid } from './patch';
+import { allClips, mapClips } from './slots';
 import type { Clip, Song } from './song';
 import type { PlacedClip } from './timeline';
 
@@ -25,13 +26,13 @@ export const unlinked = (c: Clip): Clip => { if (!c.link) return c; const { link
 /** The song's clips by their link. */
 function linkGroups(s: Song): Map<string, Clip[]> {
   const groups = new Map<string, Clip[]>();
-  for (const t of s.tracks) for (const c of t.clips) if (c.link) groups.set(c.link, [...(groups.get(c.link) ?? []), c]);
+  for (const t of s.tracks) for (const c of allClips(t)) if (c.link) groups.set(c.link, [...(groups.get(c.link) ?? []), c]);
   return groups;
 }
 
 /** The song with some clips replaced by others. */
 const replaced = (s: Song, by: ReadonlyMap<Clip, Clip>): Song =>
-  (by.size ? { ...s, tracks: s.tracks.map(t => (t.clips.some(c => by.has(c)) ? { ...t, clips: t.clips.map(c => by.get(c) ?? c) } : t)) } : s);
+  (by.size ? { ...s, tracks: s.tracks.map(t => mapClips(t, c => by.get(c) ?? c)) } : s);
 
 /**
  * The song after a change, with linked clips alike again: they take on what the change did to one of them, or to the first of several. A
@@ -41,7 +42,7 @@ export function keepLinks(before: Song, after: Song): Song {
   if (before.tracks === after.tracks) return after;
   const groups = linkGroups(after);
   if (!groups.size) return after;
-  const was = new Map(before.tracks.flatMap(t => t.clips.map(c => [c.id, c] as const))), by = new Map<Clip, Clip>();
+  const was = new Map(before.tracks.flatMap(t => allClips(t).map(c => [c.id, c] as const))), by = new Map<Clip, Clip>();
   for (const clips of groups.values()) {
     if (clips.length < 2) { by.set(clips[0], unlinked(clips[0])); continue; }
     const known = clips.filter(c => was.has(c.id)), leader = known.find(c => !equal(c, was.get(c.id)!)) ?? known[0] ?? clips[0];
@@ -73,22 +74,22 @@ export function freshLinks(): (c: Clip) => Clip {
 
 /** The song with changed clips in place of the old, where those left as they were are linked to them no more. by: the new clip of each old one. */
 export function changedApart(s: Song, by: ReadonlyMap<Clip, Clip>): Song {
-  const left = new Set(s.tracks.flatMap(t => t.clips.flatMap(c => (c.link && !by.has(c) ? [c.link] : [])))), fresh = freshLinks();
+  const left = new Set(s.tracks.flatMap(t => allClips(t).flatMap(c => (c.link && !by.has(c) ? [c.link] : [])))), fresh = freshLinks();
   return replaced(s, new Map([...by].map(([was, now]) => [was, was.link && left.has(was.link) ? fresh(now) : now])));
 }
 
 /** The clips linked to a clip, besides itself. */
-export const linkedTo = (s: Song, c: Clip): Clip[] => (c.link ? s.tracks.flatMap(t => t.clips.filter(x => x.link === c.link && x.id !== c.id)) : []);
+export const linkedTo = (s: Song, c: Clip): Clip[] => (c.link ? s.tracks.flatMap(t => allClips(t).filter(x => x.link === c.link && x.id !== c.id)) : []);
 
 /** The song with these clips linked to no other: from now on each changes by itself. */
 export function unlinkClips(s: Song, ids: readonly string[]): Song {
-  const out = replaced(s, new Map(s.tracks.flatMap(t => t.clips.flatMap(c => (c.link && ids.includes(c.id) ? [[c, unlinked(c)] as const] : [])))));
+  const out = replaced(s, new Map(s.tracks.flatMap(t => allClips(t).flatMap(c => (c.link && ids.includes(c.id) ? [[c, unlinked(c)] as const] : [])))));
   return keepLinks(s, out);
 }
 
 /** The ids of these clips and of all that are linked to them. */
 export function withLinked(s: Song, ids: readonly string[]): string[] {
-  const clips = s.tracks.flatMap(t => t.clips), links = new Set(clips.flatMap(c => (c.link && ids.includes(c.id) ? [c.link] : [])));
+  const clips = s.tracks.flatMap(allClips), links = new Set(clips.flatMap(c => (c.link && ids.includes(c.id) ? [c.link] : [])));
   return clips.filter(c => ids.includes(c.id) || (c.link && links.has(c.link))).map(c => c.id);
 }
 
@@ -97,7 +98,7 @@ export interface LinkedCopy extends PlacedClip { origin?: string }
 
 /** Copies as links of the clips they were made from. ids: those clips, in the same order; one that is no longer in the song, or a recording, leaves its copy a plain one. */
 export function asLinks(s: Song, copies: readonly PlacedClip[], ids: readonly string[]): LinkedCopy[] {
-  const clips = s.tracks.flatMap(t => t.clips), links = new Map<string, string>();
+  const clips = s.tracks.flatMap(allClips), links = new Map<string, string>();
   return copies.map((p, i) => {
     const from = clips.find(c => c.id === ids[i]);
     if (!from || from.kind !== 'notes') return p;
@@ -109,6 +110,6 @@ export function asLinks(s: Song, copies: readonly PlacedClip[], ids: readonly st
 
 /** The song with the clip that a copy is linked to holding its link too. */
 export function linkOrigin(s: Song, { origin, clip }: LinkedCopy): Song {
-  const from = origin && s.tracks.flatMap(t => t.clips).find(c => c.id === origin);
+  const from = origin && s.tracks.flatMap(allClips).find(c => c.id === origin);
   return from && from.link !== clip.link ? replaced(s, new Map([[from, { ...from, link: clip.link! }]])) : s;
 }

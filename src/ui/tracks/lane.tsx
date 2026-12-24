@@ -18,7 +18,7 @@ import { RoundBadge } from './roundsMenu';
 const MAX_ROUNDS = 64;
 
 /** A clip's notes as little bars, highest on top. harmony: what it follows, if it does. */
-const ClipNotes = memo(function ClipNotes({ clip, harmony }: { clip: Clip; harmony?: Harmony }) {
+export const ClipNotes = memo(function ClipNotes({ clip, harmony }: { clip: Clip; harmony?: Harmony }) {
   const shape = useMemo(() => {
     const { start } = clip, length = clip.loop ? Math.min(clip.length, clip.loop * MAX_ROUNDS) : clip.length;
     const notes = notesStarting([clip], start, start + length, harmony).map(n => ({ ...n, start: n.start - start, end: n.end - start }));

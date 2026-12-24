@@ -7,7 +7,8 @@ import { splitClips } from './clipCut';
 import { changedApart, keepLinks } from './clipLinks';
 import { wrap } from './params';
 import { keyAt, likelyKeys, MAX_KEYS, MAX_PITCH, plainKey, tidyKeys, type KeyChange, type SongKey } from './scales';
-import { type Clip, type Song } from './song';
+import { allClips } from './slots';
+import { type Clip, type Song, type Track } from './song';
 import { playsDrums, trackNotes } from './songPlayback';
 
 /** The song starting in a key, or in none. Nothing sounds different. Later changes stay. */
@@ -45,11 +46,13 @@ export const likelySongKeys = (s: Song, from = 0, to = Infinity): SongKey[] =>
   likelyKeys(pitched(s).flatMap(t => trackNotes(s, t, from, to).map(n => ({ pitch: n.pitch, length: n.end - n.start }))));
 
 const within = (c: Clip, from: number, to: number) => c.start < to && c.start + c.length > from;
+/** A track's clips in a stretch of the song. Those to launch lie on no beat of it, so they go only with the whole song. */
+const clipsWithin = (t: Track, from: number, to: number) => (from <= 0 && to === Infinity ? allClips(t) : t.clips.filter(c => within(c, from, to)));
 
 /** How far a song, or a stretch of it, can move down (below 0) and up, in semitones, with every note staying a MIDI note, and at most an octave. */
 export function transposeRange(s: Song, from = 0, to = Infinity): { down: number; up: number } {
   let low = 12, high = MAX_PITCH - 12;
-  for (const t of pitched(s)) for (const c of t.clips) if (within(c, from, to)) for (const n of c.notes) { low = Math.min(low, n.pitch); high = Math.max(high, n.pitch); }
+  for (const t of pitched(s)) for (const c of clipsWithin(t, from, to)) for (const n of c.notes) { low = Math.min(low, n.pitch); high = Math.max(high, n.pitch); }
   return { down: -low, up: MAX_PITCH - high };
 }
 
@@ -82,7 +85,7 @@ export function transposeSong(s: Song, semis: number, from = 0, to = Infinity): 
     ...(c.follow ? { follow: { ...c.follow, over: c.follow.over.map(x => transposeChord(x, by)), ...(c.follow.key ? { key: movedKey(c.follow.key, by) } : {}) } } : {}),
   });
   // Linked clips that are not moved, being elsewhere or on drums, go their own way from here on
-  const moved = changedApart(out, new Map(pitched(out).flatMap(t => t.clips.filter(c => c.kind === 'notes' && inside(c)).map(c => [c, move(c)] as const))));
+  const moved = changedApart(out, new Map(pitched(out).flatMap(t => clipsWithin(t, from, to).filter(c => c.kind === 'notes' && inside(c)).map(c => [c, move(c)] as const))));
   const { chords } = s, there = (beat: number): KeyChange | undefined => { const k = keyAt(s, beat); return k && { ...k, beat }; };
   const keys = movedBetween(s.keys ?? [], from, to, there, k => ({ ...k, ...movedKey(k, by)! }));
   const first = from > 0 ? s.key : movedKey(s.key, by);
@@ -93,4 +96,4 @@ export function transposeSong(s: Song, semis: number, from = 0, to = Infinity): 
 }
 
 /** Whether the song has recordings, which cannot be transposed. */
-export const hasRecordings = (s: Song) => s.tracks.some(t => hasAudio(t.clips));
+export const hasRecordings = (s: Song) => s.tracks.some(t => hasAudio(allClips(t)));

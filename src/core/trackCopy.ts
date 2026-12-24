@@ -34,7 +34,10 @@ export function sanitizeCopied(x: unknown): Copied | null {
   const { kind, track, members, rows } = x as Record<string, unknown>;
   // Checked as the tracks of a song are
   if (kind === 'track' && track && typeof track === 'object') {
-    const [first, ...inside] = sanitizeSong({ tracks: [track, ...(Array.isArray(members) ? members : [])] })!.tracks;
+    const all = [track, ...(Array.isArray(members) ? members : [])] as { slots?: unknown }[];
+    // With the scenes that its clips to launch were in, whose ids say where they go in the same song
+    const scenes = [...new Set(all.flatMap(t => Object.keys(t?.slots ?? {})))].map(id => ({ id }));
+    const [first, ...inside] = sanitizeSong({ tracks: all, scenes })!.tracks;
     return { kind, track: first, ...(first.isGroup ? { members: inside.filter(t => t.group === first.id) } : {}) };
   }
   if (kind !== 'clips' || !Array.isArray(rows)) return null;

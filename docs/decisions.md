@@ -1770,3 +1770,66 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **An instrument loaded since has other module ids** than the song's copy, by which `originalInSong` knows that it is not the same any more. So Reload keeps the ids of the song's copy, and gives new ones to an original from anywhere else.
 - **Lines stay as they are**, as they belong to the song (decision 36).
 - **What is saved is read once** for each change of it (`useSavedVersion`), as the marks are worked out at every turn of a knob.
+
+## 114. Ducking between tracks listens to a track before its volume
+
+**Decision.** A track can duck under another (`Track.duck`). Its strip has a gain between volume and pan, moved by a small processor that listens to all that the other track plays, before that one's volume, pan and own ducking. Only a track that plays by itself can be listened to, not a group or an effect track.
+
+**Why.** COMP has a Sidechain jack, but cables do not leave an instrument, and drums have a track of their own in most songs.
+
+- **Sound cannot go round in a circle.** Web Audio silences a loop of nodes without a delay. What a track plays before its strip depends on no other track, so two may even duck under each other. A group's sound comes from its tracks, one of which may be the one that ducks: hence no groups.
+- **Before the volume**, so that mixing the drums does not change how much the bass ducks, and a track turned down to nothing can be used for its beat alone. Mute and off stop it, as those say that the track is not to be there. A solo does not, so that a soloed bass sounds as in the mix.
+- **There is no threshold**: from −36 to −18 dB the ducking grows to its depth. A kick at its usual level is far over that, and a soft one ducks less.
+- **"Low sounds only" is a filter at 80 Hz**, not the kick drum's own output: it works the same for KIT, drums made of modules, recordings and frozen tracks. A tom or a bass on the same track counts too.
+- **A stem or a track by itself takes the other along** with its volume at 0 (`asDuckSource`), as otherwise it would not duck. Freezing records the instrument only, so it knows nothing of all this.
+
+## 115. The grid of clips to launch is part of the song, in its own fields
+
+**Decision.** A song has scenes (`Song.scenes`), and a track a clip for each (`Track.slots`, by the id of the scene). They are clips as on the timeline, always from beat 0. The timeline does not know of them, nor they of it.
+
+**Why.** Lying on the timeline after the song's end, or being marks on its clips, would have made every rule about the song's length, export and sections ask whether a clip is a real one.
+
+- **Whatever walks the clips of a track asks `allClips` or `mapClips`** (`core/slots.ts`) if it is about what the song holds (samples, links, transposing, copying), and `track.clips` if it is about what plays along the song.
+- **A clip repeats at its own length.** `asSlot` makes that so when one comes from the timeline, and `slotLength` when it is made longer.
+- **Scenes from sections** take each track's clips there as one clip, with its repeats written out only where they must be. Of recordings a track plays only one at a time, so the others are told as lost.
+
+## 116. What is launched is not in the song, and a press is always in time
+
+**Decision.** Which clips play is kept by `Launcher` (`audio/launcher.ts`), as the transport keeps whether the song plays. It is never saved nor undone. A press waits for the next bar, and one up to 0.1 seconds late still counts for the bar just begun.
+
+**Why.** Launching is playing, not editing: Undo should take back the last edit, not the last press.
+
+- **The song goes on underneath.** The playhead, chords and tempo move along the timeline, and tracks that were not launched play it. So a launched clip is in time with the rest, and can go back to it at any bar.
+- **It goes on past the end of the song**, and through its loop, as long as something is launched.
+- **The knobs of a launched track rest** at their own values: its lines were drawn for the timeline.
+- **Tracks are not played from their frozen recordings** while the grid shows or something is launched. A recording has only the timeline, and building an instrument takes longer than a press may wait.
+
+## 117. Editors work on a clip of the grid in a song of its own
+
+**Decision.** The piano roll, Humanize, fitting to the tempo, recording and the assistant's operations get `slotSong(s, clipId)`: the song with nothing but that clip, at beat 0. `changeInSlot` takes over what became of it.
+
+**Why.** Each of them finds clips and places by the timeline. Teaching each about the grid would be a second way through all their rules.
+
+- **It has no chords, sections or changes of tempo and bars**, as a clip of the grid plays over any of them. One that follows the chords is shown as it was written.
+- **Nothing but the clip comes back.** An operation that makes more clips, as splitting does, is not offered there.
+
+## 118. A performance becomes ordinary clips
+
+**Decision.** `Launcher` remembers what was launched and when. *Put into the song…* makes clips on the timeline of it (`performed` in `core/performed.ts`), after the last bar or in place, that sound as it did.
+
+**Why.** Playing the grid is a way to find the form of a song. The result has to be a song that can be edited and exported like any other, not a recording of button presses.
+
+- **The clips are those of the grid now**, not as they were when played, so a wrong note mended since stays mended.
+- **After the last bar, the stretch it was played over is copied along** with its chords, tempo and the tracks that were not launched, as those were part of what was heard.
+- **Scenes become sections**, with their names and colours. The example song *Stage lights* and the assistant's `arrangeScenes` lay scenes out in the same way (`arrangeScenes`), so there is one rule for how scenes become a song.
+
+## 119. A clip is recorded into the grid with an open end
+
+**Decision.** ● in an empty place puts a clip there that is longer than anyone plays (`OPEN_END`), launches it, and records notes into it. The next press ends it at the coming bar: it gets that length, and starts anew there (`Launcher.again`).
+
+**Why.** So recording needs no second kind of playing. The clip is on the grid, is launched as any other and waits for its bar the same way.
+
+- **A recording of a new clip and its ending are one step** of the undo history.
+- **What is played into a clip that goes round** lands where the clip was then: beat minus start, within its length (`core/slotRecording.ts`).
+- **Knobs turned meanwhile are not recorded**, as a clip of the grid has no place for lines.
+- **The microphone's take arrives after its end**, so its first round is silent for a moment, and it is heard from there on.

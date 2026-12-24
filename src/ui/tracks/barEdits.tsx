@@ -37,6 +37,7 @@ export function rearrangeSong(song: Song, edits: SongEdits, flash: (text: string
   const problem = overLimit(change(song));
   if (problem) flash(problem);
   else edits.change(change, label);
+  return !problem;
 }
 
 /** Asks how many empty bars to put in before the bar a beat is in. flash: says why it cannot be done. */

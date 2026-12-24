@@ -3,6 +3,7 @@
 import { heardPitches, writtenOver } from './chordFollow';
 import { laneEvents, LANE_KINDS, MAX_LANE_POINTS, withLane } from './lanes';
 import type { Clip, Note, Song } from './song';
+import { allClips } from './slots';
 import { harmonyOf, heardClip } from './songPlayback';
 
 /** The most notes that rounds are written out into; a clip with more goes on repeating. */
@@ -23,9 +24,11 @@ export function writtenOut(s: Song, written: Clip): WrittenOut {
   if (clip.kind !== 'notes' || !size || size >= clip.length - HAIR) return as;
   const rounds = Math.ceil((clip.length - HAIR) / size), points = Math.max(0, ...LANE_KINDS.map(k => clip.lanes?.[k]?.length ?? 0));
   if (rounds * clip.notes.length > MOST_NOTES || rounds * (points + 1) > MAX_LANE_POINTS) return as;
-  const t = s.tracks.find(x => x.clips.includes(written)), h = t && harmonyOf(s, t), notes: Note[] = [], origin = as.origin;
+  const t = s.tracks.find(x => allClips(x).includes(written)), h = t && harmonyOf(s, t), notes: Note[] = [], origin = as.origin;
+  // From what is written, as the timeline does: from what the first round is heard as, a chord may lie nearer in another octave. Unless notes that meet have become one
+  const from = written.notes.length === clip.notes.length ? written : clip;
   for (let k = 0; k < rounds; k++) {
-    const round = k * size, end = Math.min(round + size, clip.length), pitches = heardPitches(clip, clip.start + round, h);
+    const round = k * size, end = Math.min(round + size, clip.length), pitches = heardPitches(from, clip.start + round, h);
     clip.notes.forEach((n, i) => {
       const start = tidy(round + n.start), pitch = pitches ? pitches[i] : n.pitch;
       if (n.start < 0 || n.start >= size || start >= end || pitch < 0) return;

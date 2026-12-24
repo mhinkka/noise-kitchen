@@ -1,12 +1,14 @@
 // A track's controls in the mix, shared by the head of its row and its strip in the mixer: the buttons with a light, its volume and pan,
-// which can follow lines along the song, and what it sends to effect tracks.
+// which can follow lines along the song, what it sends to effect tracks, and how much it ducks under another track.
 import type { Engine } from '../../audio/Engine';
 import { MIX, type MixParam } from '../../core/mixLines';
 import { engineId, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, trackName, type Song, type Track } from '../../core/song';
-import { canSendTo, MAX_SEND, setSend } from '../../core/sends';
+import { canSendTo, isEffectTrack, MAX_SEND, setSend } from '../../core/sends';
+import { DUCK_DEPTH, setDuck } from '../../core/ducking';
 import { MixSlider, type SliderLine } from '../mixSlider';
 import type { OpenLines } from '../useLines';
 import type { SongEdits } from './songEdits';
+import { depthText } from './duckMenu';
 
 /** What starts and removes the lines of a track's volume and pan. */
 export type MixLineActions = Pick<OpenLines, 'automateMix' | 'removeMixLine'>;
@@ -77,18 +79,24 @@ export function TrackPan({ track: t, engine, lines, edits }: { track: Track; eng
 /** An effect track, as those that may send to it know it. */
 export interface SendTarget { id: string; name: string; group?: string }
 
-/** The sliders of what a track sends to each effect track but itself, after its volume and pan; nothing when there are none. */
-export function TrackSends({ track: t, effects, edits }: { track: Track; effects: readonly SendTarget[]; edits: SongEdits }) {
-  const name = trackName(t), to = effects.filter(x => canSendTo(t, x));
-  if (!to.length) return null;
+/** The sliders of what a track sends to each effect track but itself, after its volume and pan, and of how much it ducks under another; nothing when there are none. sources: the tracks others can duck under. */
+export function TrackSends({ track: t, effects, sources, edits }: { track: Track; effects: readonly SendTarget[]; sources: readonly Track[]; edits: SongEdits }) {
+  const name = trackName(t), to = isEffectTrack(t) ? [] : effects.filter(x => canSendTo(t, x)), { duck } = t, by = duck && sources.find(x => x.id === duck.by);
+  if (!to.length && !by) return null;
   return (
-    <div className="trk-sends" role="group" aria-label={`What ${name} sends to effect tracks`}>
+    <div className="trk-sends" role="group" aria-label={`Sends and ducking of ${name}`}>
       {to.map(x => (
         <MixSlider key={x.id} label={`Send from ${name} to ${x.name}`} short={`→ ${x.name}`}
           title={`Send to ${x.name}: how much of this track goes into that effect track, after its volume and pan. Double-click for none.`}
           value={t.sends?.[x.id] ?? 0} min={0} max={MAX_SEND} reset={0} text={`${Math.round((t.sends?.[x.id] ?? 0) * 100)}%`} edits={edits}
           onValue={(s, v) => setSend(s, t.id, x.id, v)} />
       ))}
+      {by && duck && (
+        <MixSlider label={`Ducking of ${name} under ${trackName(by)}`} short={`↓ ${trackName(by)}`}
+          title={`Ducks under ${trackName(by)}: how much softer this track gets while that one sounds. The ⋯ menu of the track has the rest.`}
+          value={duck.depth} min={DUCK_DEPTH.min} max={DUCK_DEPTH.max} reset={DUCK_DEPTH.usual} text={depthText(duck.depth)} edits={edits}
+          onValue={(s, depth) => setDuck(s, t.id, { ...duck, depth })} />
+      )}
     </div>
   );
 }

@@ -2,6 +2,8 @@
 // makes the one AssistantLoop the panel uses. App.tsx passes what it has; nothing here changes the app. See decision 11 of docs/ai-plan.md.
 import { useLayoutEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
+import { launchedText } from '../../core/launch';
+import { allClips } from '../../core/slots';
 import { measureLoad, renderSong } from '../../audio/offline';
 import { filesNamed } from '../../core/ai/conversation';
 import { sampleName, storedSample, listSamples } from '../../audio/samples';
@@ -89,12 +91,12 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
   const s = getSettings(), t = a.engine.transport, bars = a.song;
   const track = a.song.tracks.find(x => x.id === a.trackId) ?? a.song.tracks[0];
   const armed = a.armed ? a.song.tracks.find(x => x.id === a.armed) : undefined;
-  const rollOf = a.roll ? a.song.tracks.map(tr => ({ tr, c: tr.clips.find(c => c.id === a.roll) })).find(x => x.c) : undefined;
+  const rollOf = a.roll ? a.song.tracks.map(tr => ({ tr, c: allClips(tr).find(c => c.id === a.roll) })).find(x => x.c) : undefined;
   const loop = a.song.loop && !a.song.loop.off ? `${barBeat(a.song.loop.start, bars)} to ${barBeat(a.song.loop.end, bars)}` : null;
   return {
     song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: barCount(a.song), bpm: Math.round(t.bpm), beatsPerBar: a.song.beatsPerBar, barChanges: a.song.meters?.length ?? 0 },
     transport: { playing: t.playing, position: barBeat(t.position(), bars), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0), recording: a.engine.recorder.state().recording },
-    view: { shown: s.view, mixer: s.mixer },
+    view: { shown: s.view, mixer: s.mixer, launch: s.launch }, launched: launchedText(t.launcher.state(), a.song) || undefined,
     track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },
     selectedModules: (a.here.in(a.root)?.modules ?? []).filter(m => a.selected.includes(m.id)).map(m => ({ id: m.id, name: moduleLabel(m) })),
     pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bars) } : null,
@@ -229,7 +231,7 @@ class AppBridge {
 
   /** Shows in the app what a change names: its clip in the piano roll, or its module on the rack, or its track. A change undone since shows nothing. */
   show = (c: Change) => {
-    const input = c.clip && this.view.song.tracks.some(t => t.clips.some(x => x.id === c.clip)) ? { pianoRoll: c.clip }
+    const input = c.clip && this.view.song.tracks.some(t => allClips(t).some(x => x.id === c.clip)) ? { pianoRoll: c.clip }
       : c.module ? { track: c.track, subPatch: c.path ?? [], showModule: c.module } : { track: c.track, view: getSettings().view === 'instrument' ? 'split' : undefined };
     void this.control.run('set_ui', input);
   };

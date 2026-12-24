@@ -3,6 +3,7 @@
 // See docs/daw-plan.md.
 import { enginePatch } from './bypass';
 import { heardPitches, settled, type Harmony } from './chordFollow';
+import { allClips } from './slots';
 import { trackOf, type Clip, type Song, type Track } from './song';
 import { defOf } from './subpatch';
 import type { ModType, Patch } from './types';
@@ -63,14 +64,14 @@ export function playsDrums(instrument: Patch): boolean {
 
 /** What the clips of a track follow: the song's chords and keys, or undefined where none does. Drums never follow, as their notes are not pitches. */
 export const harmonyOf = ({ chords, key, keys }: Harmony, t: Track): Harmony | undefined =>
-  (chords && t.clips.some(c => c.follow) && !playsDrums(t.instrument) ? { chords, key, keys } : undefined);
+  (chords && allClips(t).some(c => c.follow) && !playsDrums(t.instrument) ? { chords, key, keys } : undefined);
 
 /** The notes of a track that start from one beat up to another, as they are heard. */
 export const trackNotes = (s: Song, t: Track, from = 0, to = Infinity) => notesStarting(t.clips, from, to, harmonyOf(s, t));
 
 /** A clip with its notes as they are heard, which is what is shown and edited (see settled). */
 export function heardClip(s: Song, c: Clip): Clip {
-  const t = c.follow && s.tracks.find(x => x.clips.includes(c));
+  const t = c.follow && s.tracks.find(x => allClips(x).includes(c));
   return t ? settled(c, harmonyOf(s, t)) : c;
 }
 

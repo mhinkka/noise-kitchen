@@ -5,8 +5,10 @@
 export interface UiState {
   song: { name: string; tracks: number; bars: number; bpm: number; beatsPerBar: number; barChanges: number };
   transport: { playing: boolean; position: string; loop: string | null; armed: string | null; countingIn: boolean; recording?: boolean };
-  /** What fills the window: the tracks, the instrument, or both; mixer: the tracks show as mixer strips. */
-  view: { shown: 'tracks' | 'split' | 'instrument'; mixer: boolean };
+  /** What fills the window: the tracks, the instrument, or both; mixer: the tracks show as mixer strips; launch: as the grid of clips to launch. */
+  view: { shown: 'tracks' | 'split' | 'instrument'; mixer: boolean; launch?: boolean };
+  /** What plays of the grid of clips to launch, in words; left out if nothing does. */
+  launched?: string;
   /** The track whose instrument is on the rack, and the sub-patch opened in it, as names from the outside in. */
   track: { id: string; name: string; instrument: string; subPatch: string[] };
   /** Modules selected on the rack, by id and name. */
@@ -39,8 +41,9 @@ export function describeUi(s: UiState): string {
   return [
     `Song: “${s.song.name}”, ${s.song.tracks} track${s.song.tracks === 1 ? '' : 's'}, ${s.song.bars} bar${s.song.bars === 1 ? '' : 's'} long, ${s.song.bpm} BPM, ${s.song.beatsPerBar} beats to a bar${s.song.barChanges ? ` at the start, changing ${s.song.barChanges} time${s.song.barChanges === 1 ? '' : 's'}` : ''}.`,
     `Transport: ${t.playing ? (t.countingIn ? 'counting in' : 'playing') : 'stopped'} at bar ${t.position}${t.loop ? `, looping ${t.loop}` : ''}${t.armed ? `, ${t.recording ? 'recording' : 'recording armed'} on “${t.armed}”` : ''}.`,
+    ...(s.launched ? [`Launched from the grid: ${s.launched}.`] : []),
     `Sound: ${{ on: 'running', paused: 'paused by the user (Resume in the instrument view’s toolbar, or Play)', waiting: 'waiting for a click or key, as the browser starts sound only then' }[s.audio]}.`,
-    `View: ${shown}${s.view.mixer && s.view.shown !== 'instrument' ? ', with the tracks as the mixer' : ''}.`,
+    `View: ${shown}${s.view.mixer && s.view.shown !== 'instrument' ? ', with the tracks as the mixer' : s.view.launch && s.view.shown !== 'instrument' ? ', with the grid of clips to launch in place of the timeline' : ''}.`,
     `Track on show: “${s.track.name}” (id ${s.track.id}), instrument “${s.track.instrument}”${where ? `, inside the sub-patch ${s.track.subPatch.map(n => `“${n}”`).join(' › ')}` : ''}.`,
     `Selected modules: ${list(s.selectedModules.map(m => `${m.name} (${m.id})`))}.`,
     `Piano roll: ${s.pianoRoll ? `open on the clip of “${s.pianoRoll.track}” at bar ${s.pianoRoll.at}` : 'closed'}.`,

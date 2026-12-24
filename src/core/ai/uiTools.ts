@@ -8,6 +8,8 @@ import { trackName, type Song } from '../song';
 import { SubPath } from '../subPath';
 import type { ModType, Patch } from '../types';
 import { moduleLabel } from './songReader';
+import { sceneName, slotPlace } from '../launchGrid';
+import { sceneIn } from './sceneOps';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The views. */
@@ -43,6 +45,8 @@ export type SettingRule =
 export type UiStep =
   | { do: 'view'; view: ViewName }
   | { do: 'mixer'; on: boolean }
+  /** The grid of clips to launch in place of the timeline. */
+  | { do: 'launch'; on: boolean }
   | { do: 'track'; id: string }
   | { do: 'subPatch'; path: SubPath }
   | { do: 'select'; ids: string[] }
@@ -57,6 +61,10 @@ export type UiStep =
 export type TransportStep =
   | { do: 'play'; from?: number }
   | { do: 'stop' }
+  /** Launches a scene or, with a track, its clip there; without a scene, stops what is launched, or gives the tracks back to the timeline. */
+  | { do: 'launch'; scene: string; track?: string }
+  | { do: 'stopClips' }
+  | { do: 'backToTimeline' }
   | { do: 'seek'; beat: number }
   | { do: 'loop'; start: number; end: number }
   | { do: 'loopOn'; on: boolean }
@@ -91,6 +99,7 @@ export function uiTools(settings: Readonly<Record<string, SettingRule>>): BetaTo
         properties: {
           view: { type: 'string', enum: [...VIEW_NAMES], description: 'tracks: only the timeline; split: the tracks above the rack; instrument: only the rack.' },
           mixer: { type: 'boolean', description: 'Show the tracks as mixer strips instead of the timeline (in the tracks or split view).' },
+          launch: { type: 'boolean', description: 'Show the grid of clips to launch, with its scenes, instead of the timeline (in the tracks or split view).' },
           track: { type: 'string', description: 'A track (id or name) whose instrument the rack shows.' },
           subPatch: ids('Opens a sub-patch on the rack: the ids of the sub-patch modules from the rack inwards. An empty list goes back to the rack.'),
           selectModules: ids('Selects these modules (ids) in the patch on the rack; an empty list clears the selection.'),
@@ -112,8 +121,9 @@ export function uiTools(settings: Readonly<Record<string, SettingRule>>): BetaTo
       input_schema: {
         type: 'object', additionalProperties: false, required: ['action'],
         properties: {
-          action: { type: 'string', enum: ['play', 'stop', 'moveTo', 'loop', 'loopOff', 'record'], description: 'play (from bar, if given), stop (which also ends a recording), moveTo bar, loop from bar to toBar (switching the loop on), loopOff, or record (the track given or the one on show, from bar if given).' },
-          track: { type: 'string', description: 'For record: the track (id or name); the one on the rack if left out.' },
+          action: { type: 'string', enum: ['play', 'stop', 'moveTo', 'loop', 'loopOff', 'record', 'launch', 'stopClips', 'backToTimeline'], description: 'play (from bar, if given), stop (which also ends a recording), moveTo bar, loop from bar to toBar (switching the loop on), loopOff, or record (the track given or the one on show, from bar if given). launch starts a scene of the grid of clips at the next bar, or with a track only its clip there; what is launched repeats until another is, stopClips stops all of it, and backToTimeline has the tracks play the timeline again.' },
+          scene: { type: 'string', description: 'For launch: the scene, by name.' },
+          track: { type: 'string', description: 'For record: the track (id or name); the one on the rack if left out. For launch: the track whose clip to start; without it the whole scene.' },
           bar: { type: 'number', description: 'Where: for play and moveTo, and where a loop starts.' },
           toBar: { type: 'number', description: 'Where a loop ends: the loop plays up to it, not including it (bar 1 to 5 is four bars).' },
         },
@@ -157,7 +167,7 @@ function checkSetting(name: string, v: unknown, rule: SettingRule | undefined): 
 export function planUi(input: unknown, w: UiWorld, settings: Readonly<Record<string, SettingRule>>): UiStep[] {
   const i = objectOf(input);
   checkTypes('set_ui', i, {
-    view: 'string', mixer: 'boolean', track: 'string', subPatch: 'string[]', selectModules: 'string[]', showModule: 'string', pianoRoll: 'string',
+    view: 'string', mixer: 'boolean', launch: 'boolean', track: 'string', subPatch: 'string[]', selectModules: 'string[]', showModule: 'string', pianoRoll: 'string',
     modulePalette: 'boolean', instrumentPalette: 'boolean', rackZoom: 'number', settings: 'object', dialog: 'string', helpModule: 'string',
   });
   const steps: UiStep[] = [];
@@ -167,6 +177,7 @@ export function planUi(input: unknown, w: UiWorld, settings: Readonly<Record<str
     steps.push({ do: 'view', view: i.view as ViewName });
   }
   if (given('mixer')) steps.push({ do: 'mixer', on: i.mixer as boolean });
+  if (given('launch')) steps.push({ do: 'launch', on: i.launch as boolean });
 
   // Which track and which level of its instrument the rack will show, to check the modules named against
   let track = w.song.tracks.find(t => t.id === w.shownTrack) ?? w.song.tracks[0], path = w.path.validIn(track.instrument);
@@ -196,7 +207,7 @@ export function planUi(input: unknown, w: UiWorld, settings: Readonly<Record<str
     const key = i.pianoRoll as string;
     if (key === 'close') steps.push({ do: 'roll', clip: null });
     else {
-      const c = w.song.tracks.flatMap(t => t.clips).find(x => x.id === key);
+      const c = w.song.tracks.flatMap(t => t.clips).find(x => x.id === key) ?? slotPlace(w.song, key)?.clip;
       if (!c) throw new ToolInputError(`There is no clip “${key}”. read_song lists the clips.`);
       if (c.kind === 'audio') throw new ToolInputError('That clip is an audio recording, which has no notes to open.');
       steps.push({ do: 'roll', clip: key });
@@ -237,11 +248,19 @@ function beatOf(name: string, bar: unknown, s: Song): number {
 /** The step of a transport input, checked; throws a ToolInputError when it is wrong. */
 export function planTransport(input: unknown, s: Song, shownTrack = s.tracks[0]?.id): TransportStep {
   const i = objectOf(input);
-  checkTypes('transport', i, { action: 'string', bar: 'number', toBar: 'number', track: 'string' });
+  checkTypes('transport', i, { action: 'string', bar: 'number', toBar: 'number', track: 'string', scene: 'string' });
   const has = (k: string) => i[k] !== undefined && i[k] !== null;
   switch (i.action) {
     case 'play': return has('bar') ? { do: 'play', from: beatOf('bar', i.bar, s) } : { do: 'play' };
     case 'stop': return { do: 'stop' };
+    case 'stopClips': return { do: 'stopClips' };
+    case 'backToTimeline': return { do: 'backToTimeline' };
+    case 'launch': {
+      if (!has('scene')) throw new ToolInputError('launch needs a scene.');
+      const scene = sceneIn(s, i.scene as string), t = has('track') ? trackIn(s, i.track as string) : undefined;
+      if (t && !t.slots?.[scene.id]) throw new ToolInputError(`“${trackName(t)}” has no clip in the scene “${sceneName(s, scene.id)}”.`);
+      return { do: 'launch', scene: scene.id, ...(t ? { track: t.id } : {}) };
+    }
     case 'moveTo':
       if (!has('bar')) throw new ToolInputError('moveTo needs a bar.');
       return { do: 'seek', beat: beatOf('bar', i.bar, s) };
@@ -258,7 +277,7 @@ export function planTransport(input: unknown, s: Song, shownTrack = s.tracks[0]?
       if (t.off) throw new ToolInputError(`“${trackName(t)}” is switched off; switch it on (edit_song mix off: false) to record on it.`);
       return has('bar') ? { do: 'record', track: t.id, from: beatOf('bar', i.bar, s) } : { do: 'record', track: t.id };
     }
-    default: throw new ToolInputError('“action” must be one of play, stop, moveTo, loop, loopOff, record.');
+    default: throw new ToolInputError('“action” must be one of play, stop, moveTo, loop, loopOff, record, launch, stopClips, backToTimeline.');
   }
 }
 
@@ -274,6 +293,7 @@ export function uiStepsText(steps: readonly UiStep[]): string {
     switch (st.do) {
       case 'view': return st.view === 'tracks' ? 'Showed the tracks' : st.view === 'split' ? 'Showed the tracks and the rack' : 'Showed the rack';
       case 'mixer': return st.on ? 'Showed the mixer' : 'Showed the timeline';
+      case 'launch': return st.on ? 'Showed the grid of clips' : 'Showed the timeline';
       case 'track': return 'Showed another track';
       case 'subPatch': return st.path.isRoot ? 'Went back to the rack' : 'Opened a sub-patch';
       case 'select': return st.ids.length ? 'Selected modules' : 'Cleared the selection';
@@ -293,6 +313,9 @@ export function transportText(st: TransportStep, s: Song): string {
   switch (st.do) {
     case 'play': return st.from === undefined ? 'Played the song' : `Played from ${placeText(st.from, s)}`;
     case 'stop': return 'Stopped the song';
+    case 'stopClips': return 'Stopped the clips launched';
+    case 'backToTimeline': return 'Went back to the timeline';
+    case 'launch': return st.track ? `Launched the clip of “${trackName(s.tracks.find(t => t.id === st.track)!)}” in “${sceneName(s, st.scene)}”` : `Launched the scene “${sceneName(s, st.scene)}”`;
     case 'seek': return `Moved to ${placeText(st.beat, s)}`;
     case 'loop': return `Looped ${placeText(st.start, s)} to ${placeText(st.end, s)}`;
     case 'loopOn': return st.on ? 'Turned the loop on' : 'Turned the loop off';

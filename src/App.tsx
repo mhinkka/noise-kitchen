@@ -102,6 +102,9 @@ import { ArmedInput } from './ui/armedInput';
 import { MidiKeysInput } from './ui/midiKeysInput';
 import { useMidiSound } from './ui/midiSound';
 import { PadInput } from './ui/padInput';
+import { LaunchPads } from './ui/launch/launchPads';
+import { useClipHome } from './ui/launch/slotEdits';
+import { slotPlace } from './core/launchGrid';
 import { ControllerInput } from './ui/controller/controllerInput';
 import { ControllerView } from './ui/controller/controllerView';
 import { ControllerGuide } from './ui/controller/controllerGuide';
@@ -374,12 +377,17 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   // The clip whose notes cover the instrument, unless it is gone, as after an undo
   const [openClip, setOpenClip] = useState<string | null>(() => keptText('notes') ?? null);
   useLeft('notes', openClip);
-  const roll = openClip && settings.view !== 'instrument' && placedClips(song, [openClip]).length ? openClip : null;
+  // A clip of the grid is edited in a song of its own
+  const home = useClipHome(song, history, openClip);
+  const roll = openClip && settings.view !== 'instrument' && placedClips(home.song, [openClip]).length ? openClip : null;
   const closeRoll = useCallback(() => setOpenClip(null), []);
 
   // The engine plays every track, with bypassed modules taken out (see songEnginePatch), and frozen ones as recordings. One that is armed or has
   // its notes open is played by hand, for which its instrument is needed
-  const frozen = useFrozenTracks(engine, song, [recording.armed, roll ? track.id : null]);
+  // Launched clips are not in their recordings either, and an instrument takes longer to build than a press may wait
+  const { launcher } = engine.transport, launched = useSyncExternalStore(launcher.subscribe, () => launcher.active), launching = !!song.scenes && (settings.launch || launched);
+  const frozen = useFrozenTracks(engine, song, [recording.armed, roll ? track.id : null, ...(launching ? song.tracks.map(t => t.id) : [])]);
+  useEffect(() => { launcher.startOn(settings.launchWhen); }, [launcher, settings.launchWhen]);
   const { heard } = recording;
   useEffect(() => { engine.syncSong(heard, frozen.playing); }, [engine, heard, frozen.playing]);
   useEffect(() => { onChange(song); }, [song, onChange]);
@@ -392,10 +400,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   };
   /** Shows a clip's notes, under the tracks. */
   const editNotes = (id: string) => {
-    const placed = placedClips(song, [id])[0];
+    const placed = placedClips(song, [id])[0] ?? slotPlace(song, id);
     if (placed && isAudioClip(placed.clip)) { flash('This clip is a recording: drag its edges to trim it, or right-click it for more.'); return; }
+    if (!placed) return;
     setOpenClip(id);
-    showTrack(placedClips(song, [id])[0].trackId);
+    showTrack(placed.trackId);
     if (settings.view === 'tracks') showView('split');
   };
 
@@ -1277,10 +1286,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
+          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
-          {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
+          {roll && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
               menu={<InstrumentMenu name={name} patch={root} onLoad={load} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} />} />
@@ -1313,6 +1322,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         {/* With the piano roll open, its track is played from the keyboards too */}
         {(recording.armed || roll) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
         <MidiKeysInput engine={engine} trackId={recording.armed ?? track.id} ask={!!(recording.armed || roll)} />
+        <LaunchPads engine={engine} song={song} shown={track.id} launch={recording.launch} />
         <PadInput engine={engine} song={song} shown={track.id} />
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />

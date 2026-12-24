@@ -2,7 +2,7 @@
 // cutting and looping at its place, its sample, copies, and removing it last. trackList.tsx shows them and carries them out.
 import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioClips';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
-import type { ModMenuItem } from '../moduleMenu';
+import type { MenuChild, ModMenuItem } from '../moduleMenu';
 
 /** What the menu needs to know of the clips it is for. */
 export interface ClipMenuFacts {
@@ -16,6 +16,8 @@ export interface ClipMenuFacts {
   follow: ModMenuItem[];
   /** Whether the clips have notes to humanize. */
   notes: boolean;
+  /** The menu of scenes to put copies of the clips into, in the grid of clips to launch. */
+  grid(linked: boolean): MenuChild;
   /** Whether some are linked to other clips. */
   linked: boolean;
 }
@@ -28,7 +30,7 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, notes, linked }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
     [
       { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
@@ -65,6 +67,10 @@ export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, 
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
       { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
       ...(take ? [] : [{ act: 'duplinked', label: 'Duplicate linked', keys: 'Ctrl+Shift+D', tip: LINKED_TIP }]),
+    ],
+    [
+      { act: 'grid', label: 'Put into the grid, to launch', child: grid(false) },
+      ...(take ? [] : [{ act: 'gridlinked', label: 'Put into the grid, linked', tip: LINKED_TIP, child: grid(true) }]),
     ],
     linked ? [{ act: 'selectlinked', label: 'Select all linked to it' }, { act: 'unlink', label: 'Unlink', tip: 'From now on it changes by itself. Its notes stay as they are.' }] : [],
     [{ act: 'remove', label: 'Remove', keys: 'Del' }],

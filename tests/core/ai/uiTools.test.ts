@@ -32,7 +32,7 @@ describe('set_ui', () => {
     const [ui, transport] = uiTools(RULES);
     expect([ui.name, transport.name]).toEqual(['set_ui', 'transport']);
     expect(Object.keys((ui.input_schema as { properties: object }).properties)).toEqual([
-      'view', 'mixer', 'track', 'subPatch', 'selectModules', 'showModule', 'pianoRoll', 'modulePalette', 'instrumentPalette', 'rackZoom', 'settings', 'dialog', 'helpModule',
+      'view', 'mixer', 'launch', 'track', 'subPatch', 'selectModules', 'showModule', 'pianoRoll', 'modulePalette', 'instrumentPalette', 'rackZoom', 'settings', 'dialog', 'helpModule',
     ]);
     expect((ui.input_schema as { properties: { settings: { description: string } } }).properties.settings.description).toContain('timelineSnap ("beat", "bar"): snap');
   });

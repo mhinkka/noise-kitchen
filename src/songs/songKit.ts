@@ -6,6 +6,7 @@ import { parseChord, transposeChord, type Chord } from '../core/chords';
 import { putTimedChords, type TimedChord } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
 import { withInfo } from '../core/instrumentInfo';
+import { addScene, changeScene, putSlot } from '../core/launchGrid';
 import { uid } from '../core/patch';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
 import type { Swing } from '../core/swing';
@@ -186,6 +187,22 @@ export function barStarts(meters: Meters, beatsPerBar = 4): (bar: number) => num
     for (const [at, next] of meters) { if (at >= bar) break; beat += (at - from) * length; from = at; length = next; }
     return beat + (bar - from) * length;
   };
+}
+
+/** A scene of a song's grid of clips to launch: a clip from bar 0 for each track that plays in it, by the track's name. rounds: after so many it goes on to the next. */
+interface SceneSpec { name: string; rounds?: number; clips: Record<string, Clip> }
+
+/** A song with scenes in its grid. A clip given to several scenes is linked in them. */
+export function withScenes(song: Song, scenes: readonly SceneSpec[]): Song {
+  const all = scenes.flatMap(x => Object.values(x.clips)), links = new Map(all.filter((c, i) => all.indexOf(c) !== i).map(c => [c, uid('link')]));
+  return scenes.reduce((s, { name, rounds, clips }) => {
+    const id = uid('scene'), made = changeScene(addScene(s, name, undefined, id), id, { rounds });
+    return Object.entries(clips).reduce((x, [track, clip]) => {
+      const t = x.tracks.find(y => y.name === track), link = links.get(clip);
+      if (!t) throw new Error(`No track called ${track}`);
+      return putSlot(x, t.id, id, { ...clip, id: uid('clip'), ...(link ? { link } : {}) });
+    }, made);
+  }, song);
 }
 
 /** The example instrument of an effect track that the tracks of a song with a hall share. */

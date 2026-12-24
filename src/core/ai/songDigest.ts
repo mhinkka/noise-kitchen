@@ -7,6 +7,7 @@ import { instrumentName } from '../instrumentInfo';
 import { MAX_LIVE_VOICES, voicesAtOnce } from '../midiImport';
 import { keyAt, keyName } from '../scales';
 import { placedSections } from '../sections';
+import { duckSource } from '../ducking';
 import { effectTracks } from '../sends';
 import { barCount, trackName, type Song, type Track } from '../song';
 import { playsDrums, playsSeveral, trackNotes } from '../songPlayback';
@@ -60,6 +61,7 @@ function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: Tr
     `volume ${pct(t.vol)}`, `pan ${panText(t.pan)}`,
     t.isGroup ? 'a group, which the sound of its tracks goes through' : t.group !== undefined && `in the group ${t.group}`,
     sends.length > 0 && `sends ${sends.join(', ')}`,
+    t.duck && duckSource(s, t) && `ducks by ${t.duck.depth} dB under ${t.duck.by}`,
     lanes.length > 0 && `lanes that move ${lanes.join(', ')}`,
     lines.length > 0 && `lines followed by ${lines.join(', ')}`,
     ...(notes.length ? [

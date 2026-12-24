@@ -5,6 +5,7 @@ import type { AudioTake } from '../audioClips';
 import { shownOf } from '../audioTime';
 import { noteName } from '../params';
 import { chordName } from '../chords';
+import { duckSource } from '../ducking';
 import { placedSections } from '../sections';
 import { followText } from '../followClips';
 import { heardClip } from '../songPlayback';
@@ -18,6 +19,8 @@ import { linesOfTrack, type TrackLine } from '../trackLines';
 import { isMixPlace, masterLine } from '../mixLines';
 import type { ModuleState, ParamDef, Patch } from '../types';
 import { choiceCount, choiceNow, choicesOf, isPart, takesIn } from '../takeChoices';
+import { sceneName, scenesOf, slotPlace } from '../launchGrid';
+import { slotSong } from '../slotSong';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** How many clips of a track are listed before the rest are only counted. */
@@ -162,6 +165,14 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
   return out;
 }
 
+/** A clip of the grid of clips to launch, which has no place in the song: its bars and beats are counted from its own start. */
+export function describeSlot(c: Clip, s: Song, notesFrom?: number): Record<string, unknown> {
+  const own = slotSong(s, c.id) ?? s, { from: _from, to: _to, follows: _follows, ...out } = describeClip(c, own, notesFrom);
+  if (c.follow) out.follows = `${followText(c.follow.way)}; the notes are listed as written`;
+  if (c.link) out.linkedWith = linkedTo(s, c).map(x => x.id);
+  return out;
+}
+
 /** A line a knob follows, with its points, as setLine takes them: by bar, volume and pan as percentages. */
 function lineText(l: TrackLine, s: Song): string {
   const value = (v: number) => (isMixPlace(l) ? pct(v) : valueText(l.pd, v));
@@ -178,12 +189,15 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
     clips: shown.map(c => describeClip(c, s)),
   };
   if (clips.length > shown.length) out.clipsLeftOut = clips.length - shown.length;
+  if (t.slots) out.clipsToLaunch = Object.fromEntries(scenesOf(s).flatMap(x => (t.slots![x.id] ? [[sceneName(s, x.id), describeSlot(t.slots![x.id], s)]] : [])));
   for (const k of ['mute', 'solo', 'off', 'frozen', 'follow'] as const) if (t[k]) out[k] = true;
   if (t.isGroup) out.group = `a group: its tracks’ sound goes through its instrument, volume and pan. In it: ${s.tracks.filter(x => x.group === t.id).map(trackName).join(', ') || 'no tracks'}`;
   else if (t.group !== undefined) out.inGroup = trackName(s.tracks.find(x => x.id === t.group) ?? t);
   if (t.sends && Object.keys(t.sends).length) {
     out.sends = Object.fromEntries(Object.entries(t.sends).map(([id, v]) => [s.tracks.find(x => x.id === id) ? trackName(s.tracks.find(x => x.id === id)!) : id, pct(v)]));
   }
+  const by = duckSource(s, t);
+  if (by && t.duck) out.ducksUnder = { track: trackName(by), depth: `${t.duck.depth} dB`, release: `${Math.round(t.duck.release * 1000)} ms`, ...(t.duck.low ? { lowOnly: true } : {}) };
   const lines = linesOfTrack(t);
   if (lines.length) out.linesFollowed = lines.map(l => (whole ? lineText(l, s) : l.name));
   return out;
@@ -199,6 +213,8 @@ export function readSongPart(s: Song, { track, clip, notesFrom = 1 }: SongPart, 
       const c = t.clips.find(x => x.id === clip);
       if (c) return { track: trackName(t), clip: describeClip(c, s, notesFrom) };
     }
+    const slot = slotPlace(s, clip);
+    if (slot) return { track: trackName(s.tracks.find(t => t.id === slot.trackId)!), scene: sceneName(s, slot.sceneId), clip: describeSlot(slot.clip, s, notesFrom) };
     throw new ToolInputError(`There is no clip “${clip}”. Reading a track lists its clips.`);
   }
   if (track === undefined) return describeSong(s);
@@ -215,6 +231,7 @@ export function describeSong(s: Song): Record<string, unknown> {
     bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s)}`),
     beatsPerBar: s.beatsPerBar, barLengthChanges: s.meters?.map(m => `${m.beatsPerBar} beats to a bar from bar ${barOf(m.beat)}`), swing: s.swing, key: s.key && keyName(s.key), keyChanges: s.keys?.map(k => `${keyName(k)} from bar ${barOf(k.beat)}`), chords: s.chords?.map(c => `${chordName(c, keyAt(s, c.beat))} at ${barBeat(c.beat, s)}`), bars: barCount(s),
     sections: s.sections && placedSections(s).map(x => `${x.name}: bars ${barOf(x.start)} to ${barOf(x.end) - 1}${x.color ? `, coloured ${x.color}` : ''}`),
+    scenesToLaunch: s.scenes && scenesOf(s).map(x => `${sceneName(s, x.id)}${x.color ? `, coloured ${x.color}` : ''}${x.rounds ? `, goes on to the next after ${x.rounds} rounds` : ''}`),
     loop: s.loop ? `${barBeat(s.loop.start, s)} to ${barBeat(s.loop.end, s)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1), masterVolumeLine: master && lineText(master, s),
     tracks: s.tracks.map(t => describeTrack(t, s)),

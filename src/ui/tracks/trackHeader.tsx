@@ -1,6 +1,6 @@
 // The head of a track's row: its name, where its notes go, how heavy it is, its place in the mix with what it sends to effect tracks,
 // and a menu to rename, colour, copy, move and delete it.
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { cableColorName } from '../../core/cableOps';
 import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core/instrumentInfo';
@@ -21,6 +21,8 @@ import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
 import { trackClipboard } from './trackClipboard';
 import { GroupButton, type GroupFolds } from './groupView';
+import { DuckMenu, duckChoices } from './duckMenu';
+import { NameField } from './nameField';
 import { MixToggles, TrackPan, TrackSends, TrackToggle, TrackVolume, type MixLineActions, type SendTarget } from './trackMix';
 
 /** Where the track's notes go, or what is missing for the instrument to play them. */
@@ -74,10 +76,12 @@ export const EffectChip = () =>
   <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>;
 
 /** The head of a track's row. armed: whether it is the one recorded; count: how many tracks the song has; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
-export function TrackHeader({ track: t, engine, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
+export function TrackHeader({ track: t, engine, sources, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
   track: Track; engine: Engine; frozen: FrozenView; lineActions: MixLineActions;
   /** The song's effect tracks, which this one can send to, with their names. */
   effects: readonly SendTarget[];
+  /** The song's tracks that others can duck under. */
+  sources: readonly Track[];
   /** What concerns groups: those of the song, which are folded, how many tracks this one has if it is a group, and what moves the track a step up (−1) or down, or null where it cannot go. */
   group: { all: readonly { id: string; name: string }[]; folds: GroupFolds; members: number; step(by: 1 | -1): ((s: Song) => Song) | null };
   shown: boolean; armed: boolean; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
@@ -86,6 +90,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
   const bar = <i className="pm-bar pm-inline" style={{ background: instrumentColor(t.instrument) }} />;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const palette = useSettings().trackPalette;
+  const [ducking, setDucking] = useState<{ x: number; y: number } | null>(null), under = sources.filter(x => x.id !== t.id);
   const [renaming, setRenaming] = useState(false);
   const tip = useMemo(() => instrumentTip(played, t.instrument), [played, t.instrument]);
   const what = t.isGroup ? 'group' : 'track';
@@ -103,6 +108,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
     else if (act === 'paste') actions.onPaste(t.id);
     else if (act === 'analyse') actions.onAnalyse(t.id);
     else if (act === 'freeze') actions.onFreeze(t.id, !t.frozen);
+    else if (act === 'ducking') setDucking(menu);
     else if (act === 'up') move(-1);
     else if (act === 'down') move(1);
     else if (act === 'group') actions.onGroup(t.id);
@@ -123,7 +129,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
         {lines.count > 0 && <button className="trk-lines" aria-expanded={lines.open} aria-label={`Lines of ${name}`} onClick={lines.toggle}
           title={`${lines.count === 1 ? 'One knob follows a line' : `${lines.count} knobs follow lines`} along the song. Click to ${lines.open ? 'hide' : 'show'} ${lines.count === 1 ? 'it' : 'them'}.`}>{lines.open ? '▾' : '▸'} {lines.count}</button>}
         {renaming
-          ? <NameField name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n), `Renamed the track “${name}”`); }} />
+          ? <NameField label="Track name" title="Leave it empty to use the instrument’s name" max={MAX_INSTRUMENT_NAME} name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n), `Renamed the track “${name}”`); }} />
           : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(tip)}>
             {name === played ? <>{bar}{name}</> : <>{name}<small>{bar}{played}</small></>}</button>}
         {plays && <NoteRoute track={t} onTrackIn={() => actions.onTrackIn(t.id)} />}
@@ -150,7 +156,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
           <TrackPan track={t} engine={engine} lines={lineActions} edits={edits} />
         </div>
       </div>
-      {!effect && <TrackSends track={t} effects={effects} edits={edits} />}
+      <TrackSends track={t} effects={effects} sources={sources} edits={edits} />
       {loudness && <LevelMeter read={() => loudness(t.id)} label={`How loud ${name} is, left and right`} />}
       {menu && (
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}
@@ -167,6 +173,8 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
               : t.group !== undefined ? [{ act: 'leave', label: `Take out of “${group.all.find(g => g.id === t.group)?.name}”`, sep: true }]
                 : [{ act: 'group', label: 'New group with this track', sep: true }]),
             ...(t.isGroup ? [] : group.all.filter(g => g.id !== t.group).map(g => ({ act: `join ${g.id}`, label: `Put into “${g.name}”` }))),
+            ...(under.length ? [{ act: 'duck', label: 'Duck under', sep: true, child: duckChoices(t, under, edits, () => setDucking(menu)), tip: 'Makes this track softer whenever another sounds, such as a bass under the kick drum, so that both are heard clearly.' }] : []),
+            ...(under.some(x => x.id === t.duck?.by) ? [{ act: 'ducking', label: 'Ducking settings…' }] : []),
             ...(plays ? [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true }] : []),
             ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…', sep: !plays }]),
             { act: 'remove', label: t.isGroup ? 'Delete with its tracks' : 'Delete track', keys: 'Del', sep: true },
@@ -175,21 +183,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
             onPick={c => { setMenu(null); edits.change(s => colorTrack(s, t.id, c), `Coloured the track “${name}” ${cableColorName(c).toLowerCase()}`); }} />
         </ModuleMenu>
       )}
+      {ducking && <DuckMenu {...ducking} track={t} sources={under} edits={edits} onClose={() => setDucking(null)} />}
     </div>
-  );
-}
-
-/** The field a track is renamed in. onDone gets the new name on Enter or on leaving the field, or null on Esc or for no change. */
-function NameField({ name, placeholder, onDone }: { name: string; placeholder: string; onDone(name: string | null): void }) {
-  const done = useRef(false);
-  const end = (value: string | null) => {
-    if (done.current) return; // removing the field also makes it lose the focus
-    done.current = true;
-    onDone(value === name ? null : value);
-  };
-  return (
-    <input className="trk-rename" autoFocus defaultValue={name} placeholder={placeholder} maxLength={MAX_INSTRUMENT_NAME} aria-label="Track name"
-      title="Leave it empty to use the instrument’s name" onFocus={e => e.target.select()} onBlur={e => end(e.target.value)}
-      onKeyDown={e => { if (e.key === 'Enter') end(e.currentTarget.value); else if (e.key === 'Escape') end(null); }} />
   );
 }

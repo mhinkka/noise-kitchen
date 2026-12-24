@@ -1,17 +1,20 @@
 // Arming a track and recording it: what the record buttons do, and writing the recorded notes, wheels, knobs and microphone takes into the song.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
+import { isAudioClip } from '../core/audioClips';
+import { putSlot, removeSlots, slotOf, slotPlace, takesSlots } from '../core/launchGrid';
 import { uid } from '../core/patch';
 import type { BeatRange, Passage } from '../core/passage';
 import { leadInFrom, notesOut, punchRange, takesOut } from '../core/punch';
 import { recordLine } from '../core/recordedLine';
 import { recordLane, recordNote } from '../core/recording';
 import { recordedClips } from '../core/recordedTake';
+import { endSlotTake, OPEN_END, putSlotTake, recordInSlot, recordLaneInSlot, type SlotTake } from '../core/slotRecording';
 import { choiceCount } from '../core/takeChoices';
 import { putTake } from '../core/takePicking';
 import { micErrorText } from '../audio/microphone';
 import { keepTake } from './tracks/audioTakes';
-import { localId, trackName, type Song, type Track } from '../core/song';
+import { localId, makeClip, trackName, type Song, type Track } from '../core/song';
 import { noteRoute } from '../core/songPlayback';
 import { barAt } from '../core/bars';
 import { gridOf } from '../core/timeline';
@@ -22,6 +25,9 @@ import type { SongEdits } from './tracks/songEdits';
 
 /** A stretch of the song being recorded anew. old: whether the notes it had are still in the song; hush: which of the track's clips are not to be heard there. */
 interface Punch { trackId: string; range: BeatRange; old: boolean; hush: 'notes' | 'takes' | null }
+
+/** A place of the grid that is recorded into. fresh: its clip is a new one, which the next press ends; range: the beats of the song it takes up, up to Infinity until it is ended. */
+interface SlotPunch extends SlotTake { sceneId: string; fresh: boolean; range: BeatRange }
 
 /** The state of recording, and its buttons. */
 export interface Recording {
@@ -36,6 +42,10 @@ export interface Recording {
   heard: Song;
   /** Arms a track and shows it, or disarms it. */
   arm(trackId: string): void;
+  /** A press on a place of the grid of clips to launch: starts or stops the clip there, or, in an empty place of the armed track, records a new one, which another press ends. */
+  launch(trackId: string, sceneId: string): void;
+  /** The place of the grid where a new clip is being recorded. */
+  newSlot: { trackId: string; sceneId: string } | null;
 }
 
 /** Recording into the track on show. show: shows another track; flash: says something for a moment. */
@@ -68,19 +78,46 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   // The stretch being recorded: as state for what is heard, and at hand for what is written in between two renders
   const [punch, showPunch] = useState<Punch | null>(null), punching = useRef<Punch | null>(null);
   const setPunch = useCallback((p: Punch | null) => { punching.current = p; showPunch(p); }, []);
+  // Recording into a clip of the grid, likewise; and what waits for the engine to have the song with it
+  const [slot, showSlot] = useState<SlotPunch | null>(null), slotting = useRef<SlotPunch | null>(null), waiting = useRef<(() => void) | null>(null);
+  const setSlot = useCallback((p: SlotPunch | null) => { slotting.current = p; showSlot(p); }, []);
+  /** The clip of the grid that a take from the microphone is for. */
+  const micSlot = useRef<SlotPunch | null>(null);
+  useEffect(() => {
+    const go = waiting.current;
+    waiting.current = null;
+    if (go) queueMicrotask(go); // after the effects of this render, one of which gives the engine the song
+  }, [song]);
   const inTake = useCallback((n: number) => {
     if (n === take.current.n) return;
     take.current = { n, clips: [] };
     latest.current.edits.begin(punching.current ? 'Punched in' : 'Recorded');
   }, [latest]);
   // The recording of a stretch ends by itself, and the microphone's with it
-  useEffect(() => { if (!recording) engine.takes.stop(); }, [engine, recording]);
+  useEffect(() => {
+    if (recording) return;
+    engine.takes.stop();
+    const p = slotting.current;
+    if (!p || waiting.current) return;
+    setSlot(null);
+    if (!p.fresh || p.range.to < Infinity) return;
+    // The song was stopped before the clip was ended: it is as long as what is in it. The microphone's comes in a moment
+    const mic = micSlot.current === p, played = engine.transport.launcher.performance()?.to ?? p.from;
+    if (mic) p.range.to = Math.max(p.from + barAt(latest.current.song, 0).length, played);
+    latest.current.edits.set(s => (mic ? endSlotTake(s, p, p.range.to - p.from) : slotPlace(s, p.clipId)?.clip.notes.length ? endSlotTake(s, p) : removeSlots(s, [p.clipId])));
+  }, [engine, recording, latest, setSlot]);
   useEffect(() => engine.knobs.onMovement(m => {
+    if (slotting.current?.trackId === m.trackId) return; // a clip of the grid has no place for the lines of knobs
     inTake(m.take);
     latest.current.edits.set(s => recordLine(s, m.trackId, { module: localId(m.module), param: m.param }, m.pd, m.own, m.points));
   }), [engine, inTake, latest]);
   useEffect(() => recorder.onNotes(r => {
-    const { set } = latest.current.edits;
+    const { set } = latest.current.edits, grid = slotting.current;
+    if (grid) {
+      if (!grid.fresh) inTake(r.take);
+      for (const note of r.notes) set(s => recordInSlot(s, grid, note));
+      return;
+    }
     inTake(r.take);
     const p = punching.current;
     if (p?.old) { // the first notes take the place of those before; the next rounds of a loop add to them
@@ -96,7 +133,9 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 
   // The wheels of a MIDI keyboard go into the lanes of the clips the notes go into, in the same undo step
   useEffect(() => recorder.onLanes(r => {
-    inTake(r.take);
+    const grid = slotting.current;
+    if (!grid?.fresh) inTake(r.take);
+    if (grid) { latest.current.edits.set(s => recordLaneInSlot(s, grid, r.kind, r.from, r.points)); return; }
     const own = take.current.clips, id = uid('clip');
     latest.current.edits.set(s => recordLane(s, r.trackId, r.kind, r.from, r.points, own, id, into.current));
     take.current.clips = [...own, id];
@@ -104,9 +143,17 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 
   // A take from the microphone is kept in the browser and written in as an audio clip, one undo step of its own
   useEffect(() => engine.takes.onTake(async t => {
-    const { song: s, flash: say, edits: e } = latest.current, tr = s.tracks.find(x => x.id === t.trackId);
+    const { song: s, flash: say, edits: e } = latest.current, tr = s.tracks.find(x => x.id === t.trackId), grid = micSlot.current;
+    micSlot.current = null;
     try {
       const kept = await keepTake(engine.ctx, `${tr ? trackName(tr) : 'Take'} take`, t.wav);
+      if (grid) {
+        e.set(x => putSlotTake(x, grid, { sample: kept.sample, secs: kept.secs }, grid.range));
+        // It is heard as soon as it is there, in the round that plays
+        waiting.current = () => { const { launcher } = engine.transport; if (transport.playing) launcher.again(grid.trackId, { at: launcher.placeNow().at, start: grid.range.to }); };
+        if (kept.warning) say(kept.warning);
+        return;
+      }
       const clips = recordedClips(s, { ...t, secs: kept.secs }, kept.sample), put = (x: Song) => putTake(x, t.trackId, clips);
       const ids = clips.map(c => c.id), takes = Math.max(...put(s).tracks.flatMap(x => x.clips.filter(c => c.audio && ids.includes(c.id)).map(c => choiceCount(c.audio!))));
       e.change(put, `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
@@ -114,7 +161,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     } catch (err) {
       say(err instanceof Error ? err.message : 'The take could not be kept.');
     }
-  }), [engine, latest]);
+  }), [engine, transport, latest]);
 
   /** Opens the microphone for a take on the track on show, then calls go; says why if it cannot. */
   const withMic = useCallback((go: () => void) => {
@@ -143,15 +190,77 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     return punch.old ? notesOut(song, punch.trackId, punch.range) : song;
   }, [song, punch, recording]);
 
+  const { record, end } = useMemo(() => ({
+    /** Records a new clip into an empty place of the grid, from the next bar on, or after a count-in if nothing plays. */
+    record: (trackId: string, sceneId: string) => {
+      if (recorder.state().recording) { latest.current.flash('End the recording first: press the clip that is being recorded, or Record.'); return; }
+      if (!ready()) return;
+      withMic(() => {
+        const { launcher } = transport, clip = { ...makeClip(0, OPEN_END), notes: [] };
+        if (transport.passage) transport.stop();
+        waiting.current = () => {
+          const at = transport.playing ? launcher.placeNow().start : transport.atEnd ? 0 : barAt(latest.current.song, transport.position() + 1e-6).start;
+          const range = { from: at, to: Infinity }, p: SlotPunch = { trackId, sceneId, clipId: clip.id, from: at, fresh: true, range };
+          setPunch(null);
+          setSlot(p);
+          recorder.start({ ...range });
+          if (latest.current.track.mic) { micSlot.current = p; engine.takes.begin(trackId, range); }
+          launcher.clip(trackId, sceneId, countIn());
+        };
+        latest.current.edits.begin('Recorded a clip in the grid');
+        latest.current.edits.set(s => putSlot(s, trackId, sceneId, clip));
+      });
+    },
+    /** Ends the new clip that is being recorded, at the next bar: it plays from there, over and over. One that has not begun yet is given up. */
+    end: (p: SlotPunch) => {
+      const { launcher } = transport, { at } = launcher.placeNow(), { edits: e } = latest.current;
+      if (at <= p.from + 1e-6) {
+        micSlot.current = null;
+        setSlot(null);
+        launcher.clip(p.trackId, p.sceneId); // which waits, and is taken back
+        recorder.stop();
+        e.set(s => removeSlots(s, [p.clipId]));
+        return;
+      }
+      p.range.to = at; // the microphone's take ends there too
+      recorder.until(at);
+      e.set(s => endSlotTake(s, p, at - p.from));
+      launcher.again(p.trackId, { at, start: at });
+    },
+  }), [engine, recorder, transport, ready, withMic, countIn, latest, setPunch, setSlot]);
+
+  const newSlot = useMemo(() => (slot?.fresh ? { trackId: slot.trackId, sceneId: slot.sceneId } : null), [slot]);
   return useMemo(() => ({
-    armed, recording, heard,
+    armed, recording, heard, newSlot,
+    launch: (trackId, sceneId) => {
+      const p = slotting.current, { song: s } = latest.current, t = s.tracks.find(x => x.id === trackId);
+      if (p?.fresh && p.trackId === trackId && p.sceneId === sceneId) { if (p.range.to === Infinity) end(p); return; }
+      if (t && takesSlots(t) && recorder.state().armed === trackId && !slotOf(s, trackId, sceneId)) { record(trackId, sceneId); return; }
+      soundOn(engine);
+      transport.launcher.clip(trackId, sceneId);
+    },
     arm: id => {
       if (recorder.state().armed === id) { recorder.arm(null); return; }
       recorder.arm(id);
       latest.current.show(id);
     },
     toggle: () => {
-      if (recorder.state().recording) { recorder.stop(); engine.takes.stop(); return; }
+      if (recorder.state().recording) {
+        if (slotting.current?.fresh) { if (slotting.current.range.to === Infinity) end(slotting.current); return; }
+        recorder.stop();
+        engine.takes.stop();
+        return;
+      }
+      // While the track plays a clip of the grid, what is played goes into that, round after round
+      const { launcher } = transport, now = transport.playing ? launcher.state().tracks[latest.current.track.id]?.now : undefined, playing = now?.scene ? slotOf(latest.current.song, latest.current.track.id, now.scene) : undefined;
+      if (now?.scene && playing) {
+        if (isAudioClip(playing) || latest.current.track.mic) { latest.current.flash('A recording cannot be recorded into. Press an empty place of the grid to record another.'); return; }
+        if (!ready()) return;
+        setPunch(null);
+        setSlot({ trackId: latest.current.track.id, sceneId: now.scene, clipId: playing.id, from: now.start, fresh: false, range: { from: now.start, to: Infinity } });
+        recorder.start();
+        return;
+      }
       const { punchIn, recordKnobs: knobs } = getSettings(), range = punchIn ? punchRange(latest.current.song) : undefined;
       if (punchIn && !range) { latest.current.flash('Mark the part to record first: drag on the strip above the bar numbers. Or switch off Punch in, in the menu beside Record.'); return; }
       if (!ready()) return;
@@ -186,5 +295,5 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
         if (latest.current.track.mic) engine.takes.begin(latest.current.track.id, p);
       });
     },
-  }), [armed, recording, heard, recorder, transport, ready, countIn, latest, engine, withMic, setPunch]);
+  }), [armed, recording, heard, newSlot, recorder, transport, ready, countIn, latest, engine, withMic, setPunch, setSlot, record, end]);
 }

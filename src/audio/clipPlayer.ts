@@ -22,7 +22,7 @@ export interface ClipPlayerHost {
 const SETTLE = 200;
 
 /** One recording playing. */
-interface Playing { source: AudioBufferSourceNode; gain: GainNode; end: number }
+interface Playing { track: string; source: AudioBufferSourceNode; gain: GainNode; end: number }
 
 /** The recordings of a song's audio clips, and those that play. */
 export class ClipPlayer {
@@ -87,15 +87,15 @@ export class ClipPlayer {
     source.connect(gain).connect(into);
     source.start(start, offset);
     source.stop(end + 0.01);
-    const p: Playing = { source, gain, end };
+    const p: Playing = { track: trackId, source, gain, end };
     source.onended = () => { gain.disconnect(); this.playing = this.playing.filter(x => x !== p); };
     this.playing.push(p);
   }
 
-  /** Stops every recording at audio time t, with a short fade: the song stopped, jumped or looped. */
-  stopAll(t: number) {
+  /** Stops every recording, or those of one track, at audio time t, with a short fade: the song stopped, jumped or looped, or the track plays something else. */
+  stopAll(t: number, trackId?: string) {
     for (const p of this.playing) {
-      if (p.end <= t) continue;
+      if (p.end <= t || (trackId !== undefined && p.track !== trackId)) continue;
       const at = Math.max(t, this.host.ctxOf().currentTime);
       p.gain.gain.cancelScheduledValues(at);
       p.gain.gain.setValueAtTime(p.gain.gain.value, at);

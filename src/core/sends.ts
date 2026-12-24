@@ -1,6 +1,7 @@
 // Shared effects: an effect track is one whose instrument starts from RETURN, which brings in the sound other tracks send it. One reverb
 // or echo then serves many tracks, in place of one each. A track sends some of its sound, after its volume and pan, to each effect track
 // by a level of its own (Track.sends). Pure rules only; the engine wires the sends (audio/trackBus.ts) and the track heads show them.
+import { sanitizeDuck } from './ducking';
 import { flatten } from './subpatch';
 import type { Song, Track } from './song';
 import type { Patch } from './types';
@@ -66,17 +67,18 @@ export function sanitizeSends(x: unknown, rename: (id: string) => string | undef
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Tracks whose ids are changed: their sends and the groups they are in name the new ids, and those of a track not in `ids` go. */
+/** Tracks whose ids are changed: their sends, the tracks they duck under and the groups they are in name the new ids, and those of a track not in `ids` go. */
 export function withRenamedTracks<T extends Track>(tracks: readonly T[], ids: ReadonlyMap<string, string>): T[] {
   return tracks.map(t => {
-    if (!t.sends && t.group === undefined) return t;
-    const { sends: _old, group: was, ...rest } = t, sends = sanitizeSends(t.sends, id => ids.get(id)), group = was === undefined ? undefined : ids.get(was);
-    return { ...rest, ...(sends ? { sends } : {}), ...(group ? { group } : {}) } as T;
+    if (!t.sends && !t.duck && t.group === undefined) return t;
+    const { sends: _old, duck: _duck, group: was, ...rest } = t, duck = sanitizeDuck(t.duck, id => ids.get(id)), sends = sanitizeSends(t.sends, id => ids.get(id)), group = was === undefined ? undefined : ids.get(was);
+    return { ...rest, ...(sends ? { sends } : {}), ...(duck ? { duck } : {}), ...(group ? { group } : {}) } as T;
   });
 }
 
-/** The song without any send to a track, for when that track goes. */
-export function withoutSendsTo(s: Song, id: string): Song {
+/** The song without any send to a track, and with none ducking under it, for when that track goes. */
+export function withoutSendsTo(song: Song, id: string): Song {
+  const s = song.tracks.some(t => t.duck?.by === id) ? { ...song, tracks: song.tracks.map(t => { if (t.duck?.by !== id) return t; const { duck: _duck, ...rest } = t; return rest; }) } : song;
   if (!s.tracks.some(t => t.sends && id in t.sends)) return s;
   return { ...s, tracks: s.tracks.map(t => (t.sends && id in t.sends ? setSend(s, t.id, id, 0).tracks.find(x => x.id === t.id)! : t)) };
 }

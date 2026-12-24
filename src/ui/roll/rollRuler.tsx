@@ -9,12 +9,14 @@ import type { RollView } from './useNotes';
 /** The ruler. numbers: the bars to number, counted from 1, and the beat of the clip each starts at; left: where a beat of the clip is, in pixels; corner: what stands over the keys. */
 export function RollRuler({ clip, view, grid, numbers, zoom, left, range, corner, onChoose }: {
   clip: Clip; view: RollView; grid: Grid; numbers: readonly { bar: number; beat: number }[]; zoom: number;
-  left(beat: number): number; range?: BeatRange; corner?: ReactNode; onChoose(range?: BeatRange): void;
+  left(beat: number): number; range?: BeatRange; corner?: ReactNode;
+  /** Left out where no part can be chosen, as in a clip of the grid to launch, which plays as a whole. */
+  onChoose?(range?: BeatRange): void;
 }) {
   const { beatAt, scroller, inset } = view;
   /** Draws a range, or moves the end of the one there. A click chooses the whole clip again. */
   const down = (e: React.PointerEvent) => {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (!onChoose || e.button !== 0 || !e.isPrimary) return;
     const edge = (e.target as HTMLElement).dataset.edge, was = range;
     const fixed = was && edge ? (edge === 'start' ? was.to : was.from) : beatAt(e.clientX);
     pressDrag(e, {
@@ -32,7 +34,7 @@ export function RollRuler({ clip, view, grid, numbers, zoom, left, range, corner
   return (
     <div className="roll-ruler">
       <div className="roll-corner">{corner}</div>
-      <div className="roll-bars" onPointerDown={down} title={range ? 'These bars and beats are played and recorded. Drag to choose others, or click for the whole clip.' : 'Drag to choose the bars and beats to play and record'}>
+      <div className="roll-bars" onPointerDown={down} title={!onChoose ? undefined : range ? 'These bars and beats are played and recorded. Drag to choose others, or click for the whole clip.' : 'Drag to choose the bars and beats to play and record'}>
         {range && <div className="roll-range" style={{ left: left(range.from), width: (range.to - range.from) * zoom }}><i data-edge="start" /><i data-edge="end" /></div>}
         {numbers.map(n => <span key={n.bar} style={{ left: left(n.beat) }}>{n.bar}</span>)}
       </div>

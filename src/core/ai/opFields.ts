@@ -73,13 +73,13 @@ export class Fields {
 }
 
 /** Each operation as an object with its name in `op`, with a reader of its fields. */
-export function operationsOf(ops: unknown): { op: string; f: Fields }[] {
+export function operationsOf(ops: unknown): { op: string; f: Fields; given: object }[] {
   if (!Array.isArray(ops) || !ops.length) throw new ToolInputError('“operations” must be a list of at least one operation.');
   return ops.map((o, i) => {
     if (!o || typeof o !== 'object' || Array.isArray(o) || typeof (o as { op?: unknown }).op !== 'string') {
       throw new ToolInputError(`Operation ${i + 1} must be an object with its name in “op”.`);
     }
     const op = (o as { op: string }).op;
-    return { op, f: new Fields(o as Record<string, unknown>, `Operation ${i + 1} (${op})`) };
+    return { op, given: o, f: new Fields(o as Record<string, unknown>, `Operation ${i + 1} (${op})`) };
   });
 }

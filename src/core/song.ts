@@ -14,8 +14,10 @@ import { bip, clamp, param } from './params';
 import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
 import { gathered, groupOf, isOn, outputOf, placeTrack, soloedTracks } from './groups';
+import { duckOf, sanitizeDuck, type Duck } from './ducking';
 import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo, withRenamedTracks } from './sends';
 import { freshLinks, tidyLinks } from './clipLinks';
+import { mapClips, withSlots } from './slots';
 import { sanitizeFollow, type Follow } from './chordFollow';
 import { sanitizeChords, type ChordChange } from './chords';
 import { sanitizeKey, sanitizeKeys, type KeyChange, type SongKey } from './scales';
@@ -55,6 +57,8 @@ export interface Track {
   /** The track's own copy of its instrument. */
   instrument: Patch;
   clips: Clip[];
+  /** Its clips to launch, by the id of their scene (see core/launchGrid.ts). Each starts at beat 0 and repeats as a whole. For every clip of a track, ask allClips. */
+  slots?: Record<string, Clip>;
   /** Volume as a gain: 1 leaves the instrument as loud as it is. */
   vol: number;
   /** −1 (left) to 1 (right). */
@@ -71,6 +75,8 @@ export interface Track {
   auto?: MixLines;
   /** How much of its sound it sends to each effect track, by that track's id, 0 to 1 (see core/sends.ts). */
   sends?: Record<string, number>;
+  /** How it gets softer while another track sounds (see core/ducking.ts). */
+  duck?: Duck;
   /** Whether it is a group, which the sound of the tracks in it goes through (see core/groups.ts). */
   isGroup?: boolean;
   /** The group it is in, by that track's id; it then stands right after the group or another track of it. */
@@ -95,6 +101,13 @@ export interface MeterChange { beat: number; beatsPerBar: number }
  * color: its own, as #rrggbb; without it, its name gives it one. */
 export interface SongSection { name: string; length: number; color?: string }
 
+/** A column of the grid of clips to launch (see core/launchGrid.ts). Without a name it goes by its number, and without a color by that of its name, as a section does. */
+export interface Scene {
+  id: string; name?: string; color?: string;
+  /** After so many rounds of its longest clip the next scene comes by itself, and after the last scene the end; missing means it goes on until another is launched. */
+  rounds?: number;
+}
+
 /** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
   tracks: Track[];
@@ -116,6 +129,8 @@ export interface Song {
   chords?: ChordChange[];
   /** Its named parts, in order from its first beat; missing means none. core/sections.ts makes them. */
   sections?: SongSection[];
+  /** The scenes of its grid of clips to launch, in order; missing means it has none. */
+  scenes?: Scene[];
   loop?: SongLoop;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
@@ -138,6 +153,8 @@ export const MAX_TEMPOS = 5000;
 export const MAX_METERS = 2000;
 /** The most sections a song keeps, and the longest name of one. */
 export const MAX_SECTIONS = 200, MAX_SECTION_NAME = 40;
+/** The most scenes a song keeps, the longest name of one, and the most rounds one can last. */
+export const MAX_SCENES = 32, MAX_SCENE_NAME = 40, MAX_SCENE_ROUNDS = 64;
 /** The loudest a track's volume, and the master volume, goes, as a gain. */
 export const MAX_TRACK_VOL = 2, MAX_MASTER_VOL = 2;
 
@@ -203,7 +220,7 @@ export function removeTrack(s: Song, id: string, palette: readonly string[] = CA
   const gone = s.tracks.filter(t => t.id === id || t.group === id), tracks = s.tracks.filter(t => !gone.includes(t));
   if (!gone.length) return s;
   const [t] = s.tracks;
-  if (!tracks.length && !t.instrument.modules.length && !t.clips.length && !t.name) return s;
+  if (!tracks.length && !t.instrument.modules.length && !t.clips.length && !t.slots && !t.name) return s;
   const left = { ...s, tracks: tracks.length ? tracks : [makeTrack({ modules: [], cables: [] }, palette[0])] };
   return gone.reduce((x, g) => withoutSendsTo(x, g.id), left);
 }
@@ -234,7 +251,9 @@ export function pasteTrack(s: Song, t: Track, after: string, members: readonly T
   const ids = new Map([...s.tracks.map(x => [x.id, x.id] as const), ...copied.map(x => [x.id, uid('track')] as const)]);
   const fresh = freshLinks(), copies = withRenamedTracks(copied, ids).map((x, i): Track => {
     const { group: _old, ...own } = x, group = i ? ids.get(t.id) : inside;
-    return { ...own, ...(group === undefined ? {} : { group }), id: ids.get(copied[i].id)!, instrument: freshIds(x.instrument), clips: x.clips.map(c => ({ ...fresh(c), id: uid('clip') })) };
+    // Clips to launch go into the scenes that are in this song
+    const here = withSlots(own, Object.fromEntries(Object.entries(x.slots ?? {}).filter(([id]) => s.scenes?.some(y => y.id === id))));
+    return { ...mapClips(here, c => ({ ...fresh(c), id: uid('clip') })), ...(group === undefined ? {} : { group }), id: ids.get(copied[i].id)!, instrument: freshIds(x.instrument) };
   });
   let i = s.tracks.length;
   if (here) for (i = s.tracks.indexOf(here) + 1; whole !== undefined && s.tracks[i]?.group === whole;) i++;
@@ -431,6 +450,8 @@ export interface TrackLevel {
   id: string; gain: number; pan: number; silent: boolean;
   /** What it sends to effect tracks, after its volume and pan, so that a silent track sends nothing. */
   sends: readonly { to: string; gain: number }[];
+  /** How it ducks now, and under which track. */
+  duck?: Duck;
   /** The group its sound goes into, in place of the song's output. direct: straight to the group's volume, past its instrument. */
   out?: { to: string; direct: boolean };
 }
@@ -455,8 +476,8 @@ export function trackLevels(s: Song, only?: string): TrackLevel[] {
     return own(t) || (!!g && !alone && (!!g.mute || !!g.off));
   };
   return s.tracks.map(t => {
-    const quiet = silent(t), out = outputOf(s, t);
-    return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet, sends: sendsOf(s, t), ...(out ? { out } : {}) };
+    const quiet = silent(t), out = outputOf(s, t), duck = duckOf(s, t);
+    return { id: t.id, gain: quiet ? 0 : t.vol, pan: t.pan, silent: quiet, sends: sendsOf(s, t), ...(duck ? { duck } : {}), ...(out ? { out } : {}) };
   });
 }
 
@@ -553,6 +574,16 @@ function sanitizeSections(x: unknown): SongSection[] {
   }).slice(0, MAX_SECTIONS);
 }
 
+/** Scenes, each with an id of its own. kept: gets the id each now has, by the one it was saved with. */
+function sanitizeScenes(x: unknown, kept: Map<string, string>): Scene[] {
+  const sceneId = idKeeper('scene');
+  return raws(x).slice(0, MAX_SCENES).map((r): Scene => {
+    const id = sceneId(r.id), name = tidyText(r.name, MAX_SCENE_NAME)?.trim(), rounds = isNumber(r.rounds) ? clamp(Math.round(r.rounds), 0, MAX_SCENE_ROUNDS) : 0;
+    if (typeof r.id === 'string' && !kept.has(r.id)) kept.set(r.id, id);
+    return { id, ...(name ? { name } : {}), ...(isColor(r.color) ? { color: r.color.toLowerCase() } : {}), ...(rounds ? { rounds } : {}) };
+  });
+}
+
 /** The field of a song or track for its lines: none without any. */
 const withAuto = (lines: Record<string, Line> | undefined) => (lines ? { auto: lines } : {});
 
@@ -565,16 +596,21 @@ const withAuto = (lines: Record<string, Line> | undefined) => (lines ? { auto: l
 export function sanitizeSong(x: unknown): Song | null {
   if (!isRaw(x) || !Array.isArray(x.tracks)) return null;
   const trackId = idKeeper('track'), clipId = idKeeper('clip');
-  const saved = raws(x.tracks);
+  const saved = raws(x.tracks), sceneIds = new Map<string, string>(), scenes = sanitizeScenes(x.scenes, sceneIds);
   const tracks = (saved.length ? saved : [{}]).map((t: Raw, i): Track => {
     const instrument = sanitize(t.instrument, true) ?? { modules: [], cables: [] };
     const name = tidyText(t.name, MAX_INSTRUMENT_NAME);
+    const slots = isRaw(t.slots) && t.isGroup !== true ? Object.entries(t.slots).flatMap(([scene, c]) => {
+      const id = sceneIds.get(scene), clip = id && isRaw(c) ? sanitizeClip(c, clipId) : null;
+      return id && clip ? [[id, { ...clip, start: 0 }] as const] : [];
+    }) : [];
     return {
       id: trackId(t.id),
       ...(name?.trim() ? { name } : {}),
       color: isColor(t.color) ? t.color : CABLE_COLORS[i % CABLE_COLORS.length],
       instrument,
       clips: raws(t.clips).map(c => sanitizeClip(c, clipId)).filter((c): c is Clip => !!c),
+      ...(slots.length ? { slots: Object.fromEntries(slots) } : {}),
       vol: number(t.vol, 0, MAX_TRACK_VOL, 1),
       pan: number(t.pan, -1, 1, 0),
       ...(t.mute === true ? { mute: true } : {}),
@@ -587,11 +623,12 @@ export function sanitizeSong(x: unknown): Song | null {
       ...withAuto(sanitizeLines(t.auto, [MIX_PARAMS.vol, MIX_PARAMS.pan])),
     };
   });
-  // Sends and groups name tracks by id, which may have been changed above
+  // Sends, ducking and groups name tracks by id, which may have been changed above
   const kept = new Map(saved.map((t: Raw, i) => [typeof t.id === 'string' ? t.id : '', tracks[i]?.id]));
   for (const [i, t] of tracks.entries()) {
     const sends = sanitizeSends(saved[i]?.sends, id => kept.get(id)), named = saved[i]?.group, group = typeof named === 'string' ? kept.get(named) : undefined;
-    if (sends || group) tracks[i] = { ...t, ...(sends ? { sends } : {}), ...(group ? { group } : {}) };
+    const duck = sanitizeDuck(saved[i]?.duck, id => kept.get(id));
+    if (sends || duck || group) tracks[i] = { ...t, ...(sends ? { sends } : {}), ...(duck ? { duck } : {}), ...(group ? { group } : {}) };
   }
   const out: Song = {
     tracks: [...gathered(tracks)],
@@ -612,6 +649,7 @@ export function sanitizeSong(x: unknown): Song | null {
   if (chords.length) out.chords = chords;
   const sections = sanitizeSections(x.sections);
   if (sections.length) out.sections = sections;
+  if (scenes.length) out.scenes = scenes;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

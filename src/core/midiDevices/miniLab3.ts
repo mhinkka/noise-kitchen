@@ -58,7 +58,7 @@ export class MiniLab3 extends MidiDevice {
   readonly faders = 4;
   readonly parts: readonly DevicePart[] = [
     { name: 'Keys', does: 'Play the instrument you see.', has: d => !this.isPad(d) && (midiKind(d) === MIDI.noteOn || midiKind(d) === MIDI.noteOff) },
-    { name: 'Pads', does: 'Play the drum kit in the song, whatever the keys play. Bank B has more drums.', has: d => this.isPad(d) },
+    { name: 'Pads', does: 'Play the drum kit in the song, whatever the keys play. Bank B has more drums. While Launch shows over the tracks, bank A starts scenes instead, and bank B the clips of the track on show.', has: d => this.isPad(d) },
     { name: 'Eight knobs', does: 'Move the knobs named in the bar over the rack. To choose others, right-click a knob on screen.', has: d => this.action(d)?.kind === 'knob' },
     { name: 'Four faders', does: 'Set the volume of the first four tracks. In Settings they can be given to the track you see.', has: d => this.action(d)?.kind === 'fader' },
     { name: 'Main knob', does: 'Turn it to go through the tracks. Click it for a list of instruments, turn to choose, and click to load.', has: d => isControl(d, ...TURN, ...SHIFT_TURN, ...CLICK) },

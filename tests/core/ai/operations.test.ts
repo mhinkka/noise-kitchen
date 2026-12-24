@@ -41,6 +41,20 @@ describe('edit_song', () => {
     fails(() => editSong(two, [{ op: 'send', track: 'Reverb', to: 'Lead', amount: 10 }], world), /not an effect track/);
   });
 
+  it('makes a track duck under another, and stops it', () => {
+    const three = editSong(song, [{ op: 'addTrack', instrument: 'lead', name: 'Bass' }, { op: 'addTrack', instrument: 'hall', name: 'Reverb' }], world).song;
+    const r = editSong(three, [{ op: 'duck', track: 'Bass', under: first, depth: 6 }], world);
+    expect(r.song.tracks[1].duck).toEqual({ by: first, depth: 6, release: 0.2 });
+    expect(r.changes[0].text).toBe('Made “Bass” duck by 6 dB under “Lead”');
+    expect(JSON.stringify(readSongPart(r.song, { track: 'Bass' }))).toContain('"depth":"6 dB"');
+    // What is left out stays as it is
+    const again = editSong(r.song, [{ op: 'duck', track: 'Bass', under: first, release: 400, lowOnly: true }], world).song;
+    expect(again.tracks[1].duck).toEqual({ by: first, depth: 6, release: 0.4, low: true });
+    expect(editSong(again, [{ op: 'duck', track: 'Bass', under: 'none' }], world).song.tracks[1]).not.toHaveProperty('duck');
+    fails(() => editSong(three, [{ op: 'duck', track: 'Bass', under: 'Bass' }], world), /under itself/);
+    fails(() => editSong(three, [{ op: 'duck', track: 'Bass', under: 'Reverb' }], world), /effect track/);
+  });
+
   it('writes clips with notes placed in beats from their start', () => {
     const r = editSong(song, [{ op: 'addClip', track: first, bar: 2, bars: 2, notes: [{ pitch: 'E4', beat: 0.5, length: 1 }, { pitch: 'Bb3', beat: 1, length: 0.5, velocity: 100 }] }], world);
     const clip = r.song.tracks[0].clips[0];

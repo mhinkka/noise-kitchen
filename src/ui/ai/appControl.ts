@@ -2,6 +2,7 @@
 // (AppActions), the settings and the transport, and answers with the state of the UI afterwards, so that Claude sees what its change did.
 // A new view or dialog is added here once. See "The tools" and decision 11 in docs/ai-plan.md.
 import type { Engine } from '../../audio/Engine';
+import { sceneState, slotState } from '../../core/launch';
 import { STAMPS } from '../../core/chordStamp';
 import { ROLL_LANES } from '../../core/lanes';
 import { loopSong, toggleLoop, trackName, type Song } from '../../core/song';
@@ -13,6 +14,7 @@ import { planTransport, planUi, transportText, uiStepsText, uiTools, type Dialog
 import { ToolInputError } from '../../core/ai/toolInput';
 import { playSong } from '../playSong';
 import { CABLE_OPACITY, CABLE_SAGS, getSettings, setSettings, SPLIT, TIP_DELAYS, UI_RATES, type Settings } from '../settings';
+import { soundOn } from '../soundOn';
 import { showView } from '../splitView';
 import type { Recording } from '../useRecording';
 import type { Deed } from '../useHistory';
@@ -124,6 +126,10 @@ export class AppControl {
         setSettings({ mixer: st.on });
         if (st.on && getSettings().view === 'instrument') showView('split');
         break;
+      case 'launch':
+        setSettings({ launch: st.on, ...(st.on ? { mixer: false } : {}) });
+        if (st.on && getSettings().view === 'instrument') showView('split');
+        break;
       case 'track': act.showTrack(st.id); break;
       case 'subPatch': act.goTo(st.path); rackInSight(); break;
       case 'select': act.select(st.ids); break;
@@ -148,6 +154,16 @@ export class AppControl {
     switch (st.do) {
       case 'play': playSong(act.engine, st.from); break;
       case 'stop': if (transport.playing) transport.stop(); break;
+      case 'launch': {
+        const { launcher } = transport;
+        soundOn(act.engine);
+        // A press on what plays or waits would take it back
+        const is = st.track ? slotState(launcher.state(), song, st.track, st.scene) : sceneState(launcher.state(), song, st.scene);
+        if (is !== 'plays' && is !== 'waits') { if (st.track) launcher.clip(st.track, st.scene); else launcher.scene(st.scene); }
+        break;
+      }
+      case 'stopClips': transport.launcher.stop(); break;
+      case 'backToTimeline': transport.launcher.back(); break;
       case 'seek': transport.seek(st.beat); break;
       case 'loop': act.changeSong(s => loopSong(s, st.start, st.end), said); break;
       case 'loopOn': {

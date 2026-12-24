@@ -1,8 +1,11 @@
 // A track's channel strip: everything its instrument plays passes through its volume and pan on the way to
 // the master limiter. Mute and solo are part of the volume (see trackLevels in core/song.ts). After the pan, it sends some of its sound to
-// effect tracks; an effect track's strip gathers what is sent to it for its RETURN module (core/sends.ts).
+// effect tracks; an effect track's strip gathers what is sent to it for its RETURN module (core/sends.ts). Between the volume and the pan the
+// track may duck under another (core/ducking.ts), which it listens to before that one's volume.
+import type { Duck } from '../core/ducking';
 import type { TrackLevel } from '../core/song';
 import type { AudioHost } from './AudioModule';
+import { Ducker } from './ducker';
 import { glide, SMOOTH } from './glide';
 import { LevelTap } from './levelTap';
 import type { Drivable } from './automation';
@@ -13,6 +16,9 @@ import type { TrackStrip } from './transport';
  * speakers are the strip. So an AUDIO module plays into its own track without knowing about tracks.
  */
 export class TrackBus implements AudioHost, TrackStrip, Drivable {
+  /** All that the track plays, before its volume: what others that duck under it listen to. */
+  readonly played: GainNode;
+  private ducker?: Ducker;
   private readonly volume: GainNode;
   /** The volume lane of the track's clips, after the volume itself; and the pan lane, which is added to the pan. */
   private readonly fader: GainNode;
@@ -34,11 +40,12 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   /** Creates the strip on the engine's context, at its level from the start. */
   constructor(private readonly engine: AudioHost, private level: TrackLevel) {
     const { ctx } = engine;
+    this.played = new GainNode(ctx, { gain: 1 });
     this.volume = new GainNode(ctx, { gain: level.gain });
     // Always two channels: a mono signal would otherwise lose 3 dB in the middle
     this.panner = new StereoPannerNode(ctx, { pan: level.pan, channelCount: 2, channelCountMode: 'explicit' });
     this.fader = new GainNode(ctx, { gain: 1 });
-    this.volume.connect(this.fader).connect(this.panner).connect((this.out = engine.speakers));
+    this.played.connect(this.volume).connect(this.fader).connect(this.panner).connect((this.out = engine.speakers));
     this.applied = { gain: level.gain, pan: level.pan };
   }
 
@@ -97,6 +104,23 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     }
   }
 
+  /** Ducks under another track, whose strip is `source`; undefined for either stops it. */
+  setDuck(duck: Duck | undefined, source: TrackBus | undefined) {
+    if (duck && source) {
+      if (!this.ducker) {
+        this.ducker = new Ducker(this, duck);
+        this.fader.disconnect(this.panner);
+        this.fader.connect(this.ducker.stage).connect(this.panner);
+      }
+      this.ducker.set(duck, source.played);
+    } else if (this.ducker) {
+      this.fader.disconnect(this.ducker.stage);
+      this.ducker.destroy();
+      this.ducker = undefined;
+      this.fader.connect(this.panner);
+    }
+  }
+
   /** Plays into the strip of the track's group, or into the engine's output for undefined. direct: to its volume, past its instrument. */
   setOutput(group: TrackBus | undefined, direct: boolean) {
     const to = !group ? this.engine.speakers : direct ? group.speakers : group.sendReturn();
@@ -117,6 +141,8 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     this.sending.clear();
     this.gathered?.disconnect();
     this.tap?.destroy();
+    this.ducker?.destroy();
+    this.played.disconnect();
     this.volume.disconnect();
     this.fader.disconnect();
     this.mover?.stop();
@@ -127,7 +153,7 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   // The host its modules see
 
   get ctx() { return this.engine.ctx; }
-  get speakers(): AudioNode { return this.volume; }
+  get speakers(): AudioNode { return this.played; }
   get silentSink() { return this.engine.silentSink; }
   get song() { return this.engine.song; }
   resume() { this.engine.resume(); }

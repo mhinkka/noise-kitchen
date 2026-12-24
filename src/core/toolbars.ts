@@ -35,6 +35,7 @@ export const TOOLBARS = {
   tracks: { label: 'Tracks', items: [
     { id: 'menu', name: 'Song menu', rank: 100, group: 'menu', named: true },
     { id: 'metronome', name: 'Metronome', rank: 80, group: 'listen', named: true, end: true },
+    { id: 'launch', name: 'Launch', rank: 85, group: 'listen', named: true, end: true },
     { id: 'autoscroll', name: 'Auto-scroll', rank: 75, group: 'listen', named: true, end: true },
     { id: 'bar', name: 'Bar', rank: 40, group: 'time', named: true, end: true },
     { id: 'swing', name: 'Swing', rank: 20, group: 'time', named: true, end: true },
@@ -44,6 +45,16 @@ export const TOOLBARS = {
     { id: 'quantize', name: 'Quantize', rank: 25, group: 'grid', named: true, end: true },
     { id: 'snap', name: 'Snap', rank: 60, group: 'grid', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 70, group: 'zoom', end: true },
+  ] },
+  launch: { label: 'Launching clips', items: [
+    { id: 'stop', name: 'Stop the clips', rank: 100, group: 'play', named: true },
+    { id: 'back', name: 'Back to the timeline', rank: 95, group: 'play', named: true },
+    { id: 'when', name: 'Start', rank: 70, group: 'when', named: true },
+    { id: 'pads', name: 'Pads launch', rank: 50, group: 'when', named: true },
+    { id: 'says', name: 'What plays', rank: 60, group: 'says', named: true },
+    { id: 'put', name: 'Put into the song', rank: 90, group: 'put', named: true, end: true },
+    { id: 'make', name: 'Scenes from the sections', rank: 55, group: 'scenes', named: true, end: true },
+    { id: 'scene', name: 'New scene', rank: 80, group: 'scenes', named: true, end: true },
   ] },
   rack: { label: 'Instrument', items: [
     { id: 'menu', name: 'Instrument menu', rank: 100, group: 'menu', named: true },

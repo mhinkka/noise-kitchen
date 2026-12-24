@@ -16,6 +16,7 @@ import { oneBar } from './oneBar';
 import { rain } from './rain';
 import { prelude } from './prelude';
 import { rubberBall } from './rubberBall';
+import { stageLights } from './stageLights';
 import { waltz } from './waltz';
 
 /** A ready-made song: its name, and what builds it, with its name, description and category in it. */
@@ -89,6 +90,12 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'The kick, bass, chords, pad and bells are written notes. Tops and Acid are sequencers that follow the song, and are heard only while their track holds a note. QUANT in Acid moves its notes to the chords in the row over the tracks. The song swings a little: every second sixteenth note comes late.\n\n' +
     'The **Cutoff** of VCF on Acid and Pad follows a line along the song: press **▸ 1** on those tracks to see it.\n\n' +
     '**Try:**\n- drag the points of the line on Acid\n- make the first clip on Acid start sooner\n- loop the drop on the strip above the bar numbers, and press **M** on tracks to hear what each adds\n- click cells on TRIGS in Tops to change the beat\n- set **Swing** in the toolbar to Off, or to more' + OURS),
+  exampleSong('Stage lights', 'Electronic', stageLights,
+    'An electronic piece to play live: it shows the grid of clips that the **Launch** button over the tracks opens.\n\n' +
+    'Each column of the grid is a **scene**, whose clips start together and go round until you press another. All clips are written over the same four chords, so any of them fits with any other. The timeline holds one way to play it.\n\n' +
+    '- **Intro**, **Groove**, **Verse**, **Build**, **Drop** and **Break** go on to the next by themselves, after the rounds that their heads show\n- **Outro** plays until you stop it\n- **Jam** has no lead: that is yours\n\n' +
+    '**Try:**\n- press **Launch**, and then ▶ of the Intro\n- press ▶ of a scene while another plays: it waits for the bar\n- start the Drop, and swap only its drums for those of Break\n- start Jam, press **R** on Lead and then ● in its empty place, and play the keys: press ● again, and what you played goes round\n- press **Put into the song…** when you have stopped, and your performance is on the timeline\n- right-click a scene to let it stay, or to go on by itself\n\n' +
+    'The bass and the pad duck under the kick drum, and clips with a **⧉** are linked: change one, and it changes in every scene.' + OURS),
   exampleSong('Rubber ball', 'Electronic', rubberBall,
     'A cheerful instrumental that hops along on short notes.\n\n' +
     'A plucked synth has the tune, and a xylophone answers in its gaps. The part from bar 21 has long notes for once. From bar 41 everything is a whole tone higher, an old trick to make the end feel brighter.\n\n' +

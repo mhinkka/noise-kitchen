@@ -98,6 +98,21 @@ Click a section to play from it, loop it, rename it, start another one within it
 
 Sections are saved with the song, in files and links too, and go into MIDI files as markers. The example songs have theirs.
 
+#### Launch clips live
+
+**Launch** in the tracks' toolbar shows a grid of clips in place of the timeline, for playing a song live or trying its parts against each other. Each column is a **scene**, such as a verse or a break, with one clip or none for each track. The example song *Stage lights* is made for it.
+
+- **▶ on a scene** starts all its clips together at the next bar, and they go round until you start another. Tracks without a clip there fall silent. ▶ on one clip starts only that, and the other tracks play on.
+- **What waits blinks.** Press it again to take it back. ■ stops a clip, and **↩** gives a track back to its timeline. *Start* sets when things start: at the next bar, 2 or 4 bars, the next beat, or at once.
+- **Make scenes from the sections** fills the grid from a song that has sections. Or double-click an empty place for a new clip, drop an audio file or paste clips there, or use *Put into the grid, to launch* in the menu of a clip on the timeline.
+- **Clips** move by dragging, also to other tracks, and open in the piano roll with a double-click. Their menu sets their length, humanizes them, or puts them on the timeline.
+- **A scene can go on by itself:** *Go on to the next by itself…* in its menu sets after how many rounds. Its head then shows, for example, *×2 →*.
+- **Record into the grid:** arm a track with **R** and press **●** in an empty place. Recording begins at the next bar, or after a count-in if nothing plays. Press ● again, and what you played goes round. **Record** adds to a clip while it plays.
+- **Put into the song…** makes ordinary clips of what you launched, after the last bar or over the bars it was played in, with the scenes as sections.
+- **The pads of a MiniLab 3** start scenes 1 to 8 in bank A, and in bank B the clips of the track on show, while the grid shows and *Pads launch* is on.
+
+The grid is saved with the song. Exports, MIDI files and freezing go by the timeline, so put what you launched into the song first.
+
 #### Key
 
 *Key* in the tracks' toolbar says what key the song is in, such as A minor. Choose a note and a scale, or take one of the likeliest keys, which the app finds from the notes.
@@ -226,7 +241,7 @@ Click the pin beside a tool in the menu to keep it in the toolbar at every width
 
 #### Mixer
 
-**Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), *Enabled*, *M* and *S*, what it sends to effect tracks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.
+**Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), *Enabled*, *M* and *S*, what it sends to effect tracks, how much it ducks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.
 
 Under each fader is its volume in percent and dB, and over the meter the loudest peak so far, in dB: it turns red over full scale, and a click starts it again.
 
@@ -237,6 +252,16 @@ Everything there is the same as in the heads of the rows, lines along the song i
 One reverb or echo can serve many tracks, which takes far less of the processor than one on each. Add **Shared hall**, **Shared room** or **Shared echo** (Effects & textures) as a track: it is an **effect track**, whose instrument starts from **RETURN**.
 
 Every other track then has a slider **→** with its name under the volume and pan, which sends that much of the track to it, after its volume and pan. Effect tracks stay heard when you solo another track. The orchestral example songs play into a shared *Hall* this way.
+
+#### Ducking
+
+A bass often hides the kick drum, as both are low. Let the bass **duck**: it gets softer for a moment whenever the drums sound, and both are heard clearly. In the **⋯** menu of the bass, choose *Duck under* and then the track with the drums. With more depth it becomes the pumping sound of dance music, which suits pads and chords too.
+
+- **Depth** says how much softer the track gets. It is also the **↓** slider under the volume and pan, in the mixer too.
+- **Release** says how long it takes to swell back.
+- **Low sounds only** listens for the kick drum alone, so that the snare and the hi-hats do not duck anything. It is on by itself for a track with a drum kit. *Ducking settings…* in the ⋯ menu opens these again.
+
+A track ducks the same whatever the volume of the other, so you can turn that one down to nothing and use it for the pumping alone. Mute stops the ducking. Groups and effect tracks can duck, but not be ducked under: choose the track in the group that has the kick. Exported songs, stems and frozen tracks all have it. Inside one instrument, **COMP** does the same with its *Sidechain* jack.
 
 #### Track groups
 
@@ -340,7 +365,7 @@ It is a panel at the right edge of the app, which folds into a strip as *Add tra
 
 The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide. It can change chosen notes in clips of any length, such as every ride cymbal to a hi-hat.
 
-It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, put them in groups, freeze them, set the tempo, the key and the chords, write clips and their notes, humanize them, pick which take of a recording plays, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
+It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, make one duck under another, put them in groups, freeze them, set the tempo, the key and the chords, write clips and their notes, humanize them, pick which take of a recording plays, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
 
 Everything it changes in one answer is **one undo step**, labelled with what it did, and listed as **Changes**: click a line to see that track, module or clip. What it did on the way to its answer (what it read, its changes, its remarks) is **folded under one line** that says what it was, such as *12 changes to Bass and Drums · Read the song*: click the line to see all of it. Problems and questions to you are never folded away.
 
@@ -411,6 +436,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Sub-patches:** wrapping and ungrouping (an exact round trip), editing jacks and knobs, pruning, flattening for the engine, nested paths (`SubPath`), and loading.
 - **MULTI:** which sample a note plays, loops, envelopes, and WAV files written and read back.
 - **Songs:** tracks and clips, the mix, checking a loaded song, saving it, song files and links, reading MIDI files, whole and broken, and making songs of them, saving songs as MIDI files that open the same again, the part an export holds, and taking over the single rack of an older version.
+- **Launching clips:** scenes and their clips, starting on the bar, going back to the timeline, putting what was launched into the song so that it sounds the same, recording into the grid, and the lights of the pads.
 - **Playing a song:** beats to time with tempo changes and loops, bends and fades in the lanes of clips, notes starting and ending at exact times, which modules play a track's notes, and sequencers that start, step and stop with the song.
 - **Scenes:** storing, recalling and morphing, knobs that switch halfway, Morph shown on a sub-patch, and scenes following modules through copies, fresh ids and ungrouping.
 - **Bypass, polyphony, share links and the clipboard.**
@@ -494,6 +520,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Send a track to an effect track | Drag its **→** slider under Vol and Pan; double-click for none | Drag the slider |
 | Make a group of tracks | Drag a track by **⠿** right on top of another, and more onto the group; or **⋯** → *New group with this track* and *Put into* | The same |
 | Fold the tracks of a group away, or show them | Click *Group of …* on the group | Tap it |
+| Make a track duck under another | *Duck under* in its **⋯** menu; then its **↓** slider | The same |
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
@@ -568,6 +595,12 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Play, loop, rename or remove a section | Click it; with the focus on it, Enter opens its menu and Del removes the name | Tap |
 | Move a section, with all that is in it | Drag it, or press Alt+← and Alt+→ on it; Esc gives up the drag | Drag it |
 | Copy a section | Ctrl+drag it, or press Ctrl+D on it for a copy right after it | Tap it → *Duplicate* |
+| Show the grid of clips to launch, or the timeline | *Launch* over the tracks | The same |
+| Launch a scene or a clip, or stop it | Its ▶ or ■; or Enter on a clip | Tap its ▶ or ■ |
+| Move or copy clips in the grid | Drag them; hold Ctrl to copy. Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D work too, with Shift for linked copies | Tap a clip, then drag it |
+| Make a clip in the grid, or write its notes | Double-click the place; or E on a clip | Hold a finger on the place |
+| Record a clip into the grid | **R** on the track, then ● in an empty place; ● again to end it | The same |
+| Rename, colour, copy, move or delete a scene | Its **⋯**; drag it to move it; double-click it to rename it | Its **⋯**, or hold a finger on it |
 | Delete a section and its bars | Click it → *Delete the section and its bars* | Tap it, same entry |
 | Move the end of a section | Drag its end in the section row, or press ← and → on it | Drag its end |
 | Put a chord, or change one | Click a bar in the chord row, or a chord's name; Del removes the chord with the focus | Tap |
@@ -636,7 +669,7 @@ The modules share the voltage conventions of hardware modular synths:
 
 Noise Kitchen runs in current versions of Chrome, Edge, Firefox and Safari, on desktop and tablet.
 
-- **MIDI keyboards** need Web MIDI, which Chrome, Edge and Firefox support and Safari does not.
+- **MIDI keyboards** need Web MIDI, which Chrome, Edge and Firefox support on a computer and Safari does not. **On an iPad**, Safari, Chrome and Firefox run everything but MIDI. For a MIDI keyboard there, use the app [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617): a MiniLab 3 has been tried with it and works. It keeps songs of its own, so take yours along with a backup (*Settings*).
 - **The microphone (INPUT, and Mic on a track)** needs a secure page (https or `localhost`). It may not work when the app is embedded in a frame on another site; open it in its own tab instead. Use headphones, or the speakers will feed back into the microphone.
 - **Sound starts after your first click or key press,** because browsers don't allow pages to play audio on their own.
 - **Songs, instruments and settings are saved in the browser** (localStorage) for each web address. Export songs and instruments to move them to another browser or address.

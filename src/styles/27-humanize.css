@@ -5,4 +5,7 @@
 .hum-line output{text-align:right;font-variant-numeric:tabular-nums}
 .hum-note{margin:0;font-size:12px;line-height:1.35;color:#9a9da5}
 .modmenu .hum-end{display:flex;gap:8px}
+/* The switch of ducking (duckMenu.tsx), with the light of the other switches of a track */
+.modmenu .hum-end .duck-low{gap:6px;color:var(--mute)}
+.modmenu .hum-end .duck-low.on{color:var(--ink)}
 .modmenu .hum-end button{flex:1;justify-content:center;width:auto;border:1px solid #3a3b40;border-radius:6px;background:#26272b}

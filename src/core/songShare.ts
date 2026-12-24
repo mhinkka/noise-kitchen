@@ -9,7 +9,9 @@ import { compactPatch } from './compactPatch';
 import { plainName } from './fileName';
 import type { Lanes } from './lanes';
 import { activeLoop, lastBarEnd, sanitizeSong, trackLevels, trackName, type Clip, type Note, type Song, type Track } from './song';
+import { asDuckSource, duckOf, duckSource } from './ducking';
 import { isOn } from './groups';
+import { mapClips } from './slots';
 import { isEffectTrack, sendsOf, withRenamedTracks } from './sends';
 import { flatten } from './subpatch';
 import { MAX_DESC } from './instrumentInfo';
@@ -47,7 +49,7 @@ export const categorizeSong = (s: Song, category: string): Song => {
  */
 export function freshSong(s: Song): Song {
   const ids = new Map(s.tracks.map(t => [t.id, uid('track')]));
-  return { ...s, tracks: withRenamedTracks(s.tracks.map(t => ({ ...t, id: ids.get(t.id)!, clips: t.clips.map(c => ({ ...c, id: uid('clip') })) })), ids) };
+  return { ...s, tracks: withRenamedTracks(s.tracks.map(t => ({ ...mapClips(t, c => ({ ...c, id: uid('clip') })), id: ids.get(t.id)! })), ids) };
 }
 
 /** The id a track has in a share link, which leaves ids out: its place, so that sends can name it. */
@@ -63,6 +65,10 @@ const shortLanes = (lanes: Lanes) => Object.fromEntries(Object.entries(lanes).ma
 
 const shortChords = (chords: readonly ChordChange[]) => chords.map(c => ({ ...c, beat: short(c.beat) }));
 
+/** A clip without its id, and each note as a short list. */
+const shortClip = ({ id: _id, ...c }: Clip) =>
+  ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) });
+
 /** The song as a share link holds it: without ids and default knob values, and each note as a short list. */
 export const compactSong = (s: Song) => ({
   ...s,
@@ -73,7 +79,7 @@ export const compactSong = (s: Song) => ({
   ...(s.sections ? { sections: s.sections.map(x => ({ ...x, length: short(x.length) })) } : {}),
   tracks: withRenamedTracks(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),
-    clips: t.clips.map(({ id: _clip, ...c }) => ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) })),
+    clips: t.clips.map(shortClip), ...(t.slots ? { slots: Object.fromEntries(Object.entries(t.slots).map(([id, c]) => [id, shortClip(c)])) } : {}),
   })),
 });
 
@@ -84,7 +90,10 @@ export function expandSong(x: unknown): Song | null {
   const note = (n: unknown) => (Array.isArray(n) ? { pitch: n[0], start: n[1], length: n[2], vel: n[3] } satisfies Record<keyof Note, unknown> : n);
   const clip = (c: { notes?: unknown } | null) => (Array.isArray(c?.notes) ? { ...c, notes: c.notes.map(note) } : c);
   return sanitizeSong({
-    ...raw, tracks: raw.tracks.map((t, i) => (t && typeof t === 'object' ? { id: linkId(i), ...(Array.isArray(t.clips) ? { ...t, clips: t.clips.map(clip) } : t) } : t)),
+    ...raw, tracks: raw.tracks.map((t, i) => (t && typeof t === 'object' ? {
+      id: linkId(i), ...t, ...(Array.isArray(t.clips) ? { clips: t.clips.map(clip) } : {}),
+      ...(t.slots && typeof t.slots === 'object' ? { slots: Object.fromEntries(Object.entries(t.slots as Record<string, { notes?: unknown } | null>).map(([id, c]) => [id, clip(c)])) } : {}),
+    } : t)),
   });
 }
 
@@ -99,7 +108,7 @@ export function heardTracks(s: Song): Track[] {
   return s.tracks.filter(t => (t.isGroup ? own.some(x => x.group === t.id) : own.includes(t)));
 }
 
-/** Some of the tracks heard, by themselves, with those their sound goes through: their groups, the effect tracks they send to, and the groups of those. None is muted or soloed. */
+/** Some of the tracks heard, by themselves, with those their sound goes through: their groups, the effect tracks they send to, and the groups of those. None is muted or soloed. The tracks they duck under come along silently, so that they duck as in the mix. */
 export function heardAlone(s: Song, ids: readonly string[]): Track[] {
   const heard = heardTracks(s), found: Track[] = [];
   const add = (id: string | undefined) => {
@@ -110,7 +119,10 @@ export function heardAlone(s: Song, ids: readonly string[]): Track[] {
     for (const { to } of sendsOf(s, t)) add(to);
   };
   ids.forEach(add);
-  return found.map(({ mute: _mute, solo: _solo, ...t }) => t);
+  const listened = new Set(found.flatMap(t => { const by = duckOf(s, t) && duckSource(s, t); return by && !found.includes(by) ? [by] : []; }));
+  // One under a track that is muted, and so does not duck, must not start to
+  const heardNow = found.map(({ mute: _mute, solo: _solo, duck, ...t }) => (duck && duckOf(s, { ...t, duck }) ? { ...t, duck } : t));
+  return [...heardNow, ...[...listened].map(asDuckSource)];
 }
 
 /**

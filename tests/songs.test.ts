@@ -159,6 +159,28 @@ describe('Waltz in the middle', () => {
   });
 });
 
+describe('Stage lights', () => {
+  const s = song('Stage lights'), slots = (t: Song['tracks'][number]) => Object.values(t.slots ?? {});
+  it('has scenes of whole rounds of the same four chords, with nothing outside them', () => {
+    expect(s.scenes!.map(x => x.name)).toEqual(['Intro', 'Groove', 'Verse', 'Build', 'Drop', 'Break', 'Outro', 'Jam']);
+    for (const t of s.tracks) for (const c of slots(t)) {
+      expect([4, 16, 32], t.name).toContain(c.length);
+      expect(c.notes.filter(n => n.start < 0 || n.start + n.length > c.length + 1e-9), t.name).toEqual([]);
+    }
+  });
+  it('has clips that fit with any other: the chords of the pad, keys and arpeggio, and the key everywhere', () => {
+    for (const t of s.tracks.slice(1)) for (const c of slots(t)) for (const n of c.notes) {
+      expect(inKey(s.key!, n.pitch), `${t.name} at ${n.start}`).toBe(true);
+      if (t.name !== 'Lead') expect(songNotesAt(s, n.start, 'chords'), `${t.name} at ${n.start}`).toContain(n.pitch % 12);
+    }
+  });
+  it('has them on its timeline, one after another', () => {
+    expect(placedSections(s).map(x => [x.name, barAt(s, x.start).index + 1])).toEqual([['Intro', 1], ['Groove', 9], ['Verse', 17], ['Build', 25], ['Drop', 29], ['Break', 45], ['Build 2', 53], ['Drop 2', 57], ['Outro', 73]]);
+    expect(songEnd(s)).toBe(76 * 4);
+    expect(s.chords).toHaveLength(76);
+  });
+});
+
 describe('Chance of rain', () => {
   it('has chords all along, which its QUANTs, its pad and its bass follow', () => {
     const s = song('Chance of rain'), quants = s.tracks.flatMap(t => t.instrument.modules.filter(m => m.type === 'quant'));

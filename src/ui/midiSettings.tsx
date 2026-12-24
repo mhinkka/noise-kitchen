@@ -1,6 +1,7 @@
 // The MIDI part of Settings: the connected devices and which are listened to, how pads and controls behave, and a monitor
 // that shows what the devices send, to see whether a controller is heard and what its controls are called.
 import { useEffect, useRef, useState } from 'react';
+import { isAppleTouch } from '../audio/device';
 import { describeMidi } from '../core/midiMessage';
 import { midiPorts, useMidiStatus } from './midi';
 import type { MidiPort, MidiState } from './midiPorts';
@@ -9,7 +10,9 @@ import { setSettings, useSettings, type Settings } from './settings';
 
 /** What is said when there are no ports to show. */
 const TEXT: Record<MidiState, string> = {
-  none: 'This browser has no MIDI. Chrome, Edge and Firefox have it.',
+  none: isAppleTouch()
+    ? 'This browser has no MIDI: on an iPad or iPhone, neither Safari, Chrome nor Firefox has it. Everything else works here. To play from a MIDI device, open Noise Kitchen in the app MIDIWeb Browser from the App Store. Songs you made here are not there, so take them along with a backup.'
+    : 'This browser has no MIDI. Chrome, Edge and Firefox have it on a computer.',
   idle: 'The browser asks you to allow MIDI when you connect.',
   asking: 'Waiting for your answer to the browser’s question…',
   refused: 'The browser does not let this page use MIDI. Allow it in the browser’s settings for this site, then try again.',

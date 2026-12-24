@@ -4,23 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_HUMAN, humanized, MOST_HUMAN, putTargets, newSeed, type HumanTarget } from '../core/humanize';
 import type { Note } from '../core/song';
 import { clipsLabel, notesLabel } from '../core/undoLabels';
+import { Amount } from './menuAmount';
 import { ModuleMenu } from './moduleMenu';
 import { setSettings, useSettings } from './settings';
 import type { SongEdits } from './tracks/songEdits';
 
 /** What the menu is open for, and where. */
 export interface HumanizeAt { x: number; y: number; targets: readonly HumanTarget[] }
-
-/** The slider of one amount. usual: what a double click sets. */
-function Amount({ label, tip, value, max, step, usual, text, onChange }: { label: string; tip: string; value: number; max: number; step: number; usual: number; text: string; onChange(v: number): void }) {
-  return (
-    <label className="hum-line" data-tip-title={label} data-tip={tip} data-tip-side="right">
-      <span>{label}</span>
-      <input type="range" min={0} max={max} step={step} value={value} aria-valuetext={text} onChange={e => onChange(+e.target.value)} onDoubleClick={() => onChange(usual)} />
-      <output>{text}</output>
-    </label>
-  );
-}
 
 /** The menu. onNotes: told the changed notes of each target after every change, to keep them selected. */
 export function HumanizeMenu({ x, y, targets, edits, onNotes, onClose }: HumanizeAt & { edits: SongEdits; onNotes?(notes: readonly (readonly Note[])[]): void; onClose(): void }) {

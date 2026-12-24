@@ -12,6 +12,8 @@ import { beatAt, nextSpans, playTimeOf, secondsBetween, spanAt, tempoAt, timeOf,
 import type { Patch } from '../core/types';
 import type { NoteReceiver } from './noteReceiver';
 import { PlayedNotes } from './playedNotes';
+import { Launcher } from './launcher';
+import type { LaunchPlace } from '../core/launch';
 import type { SongClock } from './songClock';
 
 /** How far ahead of the audio clock the song is scheduled, in seconds: longer than a tick, as in the sequencers. */
@@ -45,8 +47,8 @@ export interface TransportHost {
   audio?: {
     /** Plays a piece of a recording on a track from audio time `when` until `until`. */
     play(trackId: string, piece: AudioPiece, when: number, until: number): void;
-    /** Stops every recording at audio time t. */
-    stopAll(t: number): void;
+    /** Stops every recording, or those of one track, at audio time t. */
+    stopAll(t: number, trackId?: string): void;
   };
   /** Plays the recordings of frozen tracks. */
   frozen?: {
@@ -73,7 +75,14 @@ interface Part {
   harmony?: Harmony;
 }
 /** A note that has been started and not yet ended. end: in beats. */
-interface Sounding { track: string; targets: readonly string[]; pitch: number; end: number }
+interface Sounding { track: string; targets: readonly string[]; pitch: number; end: number; /** When it starts. */ t: number }
+/** A note handed out, by the time it starts. */
+interface Struck { track: string; pitch: number; t: number }
+
+/** How close two times are that count as the same moment, in seconds. */
+const TOGETHER = 0.005;
+/** Slack for comparing beats. */
+const HAIR = 1e-6;
 
 /** The song's transport: play, stop and the playhead. Tells its subscribers when any of it changes, the tempo too, but not the moving playhead. */
 export class Transport implements SongClock {
@@ -90,7 +99,13 @@ export class Transport implements SongClock {
   private count = 0;
   /** The latest stretches scheduled, for finding the playhead. */
   private recent: Span[] = [];
+  /** The tracks as they play now, and as their timelines have them. */
   private parts: readonly Part[] = [];
+  private own: readonly { part: Part; soundsOn: boolean }[] = [];
+  /** What is launched from the grid of clips, in place of the timeline of its tracks. */
+  readonly launcher: Launcher = new Launcher(this);
+  /** The notes handed out for a moment still to come. */
+  private struck: Struck[] = [];
   private range: Song['loop'];
   /** The passage playing in place of the song, and where the song stood before it. */
   private part?: Passage;
@@ -129,6 +144,7 @@ export class Transport implements SongClock {
   /** The stretch that loops now, if any: the song's, or the passage playing in its place. */
   get loop(): Song['loop'] {
     const { part } = this;
+    if (this.launcher.active) return undefined;
     return part ? (part.loop ? { start: part.from, end: part.to } : undefined) : this.range;
   }
   /** The passage playing now, if it is not the song that plays. */
@@ -150,10 +166,12 @@ export class Transport implements SongClock {
   /** Takes over a changed song, while playing too. patch: the song as the engine plays it (see songEnginePatch); frozen: the tracks that play as recordings of themselves. */
   setSong(s: Song, patch: Patch, frozen?: { has(trackId: string): boolean }) {
     const targets = songNoteTargets(patch);
-    this.parts = s.tracks.map(t => ({
-      id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [],
-      lanes: LANE_KINDS.filter(k => t.clips.some(c => c.lanes?.[k])), audio: isOn(s, t) && hasAudio(t.clips), frozen: !!frozen?.has(t.id),
+    this.own = s.tracks.map(t => ({
+      soundsOn: isOn(s, t), part: {
+        id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [], lanes: [], audio: false, frozen: !!frozen?.has(t.id),
+      },
     }));
+    this.launcher.setSong(s);
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);
     this.range = activeLoop(s);
@@ -162,20 +180,34 @@ export class Transport implements SongClock {
     this.reached = { beat: 0, secs: 0 };
     this.meter = barsOf(s);
     this.tones = { chords: s.chords, key: s.key, keys: s.keys };
-    const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
-    // Another tempo is another sound for those fitted to it
-    const takes = JSON.stringify([audio, ...(audio.some(x => x.some(c => c.audio?.bpm)) ? [s.bpm, s.tempos] : [])]);
-    const moved = takes !== this.takes;
-    this.takes = takes;
+    const moved = this.arrange();
     if (this.on && this.cursor.time >= 0) { this.refreshLanes(); if (moved) this.restartAudio(); this.catchUpFrozen(); }
     this.tell();
   }
 
+  /** Has every track play its timeline, or what is launched on it. Returns whether other recordings play now. */
+  private arrange(): boolean {
+    this.parts = this.own.map(({ part, soundsOn }) => {
+      const clips = this.launcher.clipsOf(part.id) ?? part.clips;
+      return { ...part, clips, lanes: LANE_KINDS.filter(k => clips.some(c => c.lanes?.[k])), audio: soundsOn && hasAudio(clips) };
+    });
+    const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
+    // Another tempo is another sound for those fitted to it
+    const takes = JSON.stringify([audio, ...(audio.some(x => x.some(c => c.audio?.bpm)) ? [this.map.bpm, this.map.tempos] : [])]);
+    const moved = takes !== this.takes;
+    this.takes = takes;
+    return moved;
+  }
+
+  /** Whether a track plays clips launched from the grid, or none in their place, rather than its timeline. */
+  left(trackId: string) { return this.launcher.has(trackId); }
+
   /**
    * The beat to stop at by itself: the one play was told, or else the end of the song's last bar. While a loop still
-   * holds the playhead, while recording, and in a song without clips, it plays on until it is stopped.
+   * holds the playhead, while recording, and in a song without clips, it plays on until it is stopped. So it does while clips are launched.
    */
   private get ending() {
+    if (this.launcher.active) return undefined;
     if (this.part?.loop && this.cursor.beat < this.part.to) return undefined;
     if (this.until !== undefined) return this.until;
     return this.host.recording?.() || (this.range && this.cursor.beat < this.range.end) ? undefined : this.end;
@@ -219,9 +251,10 @@ export class Transport implements SongClock {
   /** Stops, leaving the playhead where it is, and releases every note. Sequencers that follow the song stop too. ended: the song came to its end, so what frozen tracks have recorded of it rings on. */
   stop(ended = false) {
     if (!this.on) return;
-    const beat = this.part ? this.home : this.position();
+    const at = this.position(), beat = this.part ? this.home : this.launcher.active ? this.launcher.home : at;
     if (this.part) this.part = this.until = undefined;
-    this.on = false;
+    this.endLaunch(at);
+    this.on = this.closing = false;
     this.releaseAll(ended);
     this.restLanes();
     this.due = [];
@@ -236,10 +269,68 @@ export class Transport implements SongClock {
   seek(beat: number) {
     if (this.part) this.stop();
     this.releaseAll();
+    this.endLaunch(this.position());
     // What is already scheduled still plays, so the new place follows it
     this.cursor = { beat: Math.max(0, beat), time: this.cursor.time, jump: true };
     this.recent = [];
     this.tell();
+  }
+
+  /** Every track goes back to its timeline, as the song stops or is moved. */
+  private endLaunch(at: number) {
+    if (!this.launcher.active) return;
+    this.launcher.end(at);
+    this.arrange();
+  }
+
+  /** Starts the song at a beat for clips just launched. */
+  begin(beat: number, countIn = 0) {
+    this.cursor = { beat, time: -1, jump: true };
+    this.arrange();
+    this.play(countIn);
+  }
+
+  placed(p: LaunchPlace): LaunchPlace {
+    const { range, cursor: { beat } } = this;
+    // The song may have gone back at the end of its loop already, a little ahead of what is heard. That end is then where the loop starts
+    if (this.launcher.active || !range || !(beat < this.position()) || p.at < range.end - HAIR) return p;
+    const by = range.end - range.start;
+    return { at: p.at - by, start: p.start - by };
+  }
+
+  /** What was pressed for a beat that is handed out already plays from there all the same: the old notes of its tracks end, and the new ones are handed out late. */
+  relaunch() {
+    if (!this.on || this.cursor.time < 0) return;
+    const at = this.launcher.due();
+    if (at !== undefined && at < this.cursor.beat - HAIR) this.launchAt(at);
+  }
+
+  /** Changes the tracks whose clips waited for a beat. What was handed out from there on is handed out anew. */
+  private launchAt(beat: number) {
+    const now = this.host.now(), changes = this.launcher.advance(beat), ids = new Set(changes.map(c => c.track));
+    this.arrange();
+    // The stretches handed out from that beat on, in one run: not those of the round before, had the song looped since
+    const late: Span[] = [];
+    for (const s of [...this.recent].reverse()) {
+      if (s.to <= beat + HAIR || (late.length && Math.abs(s.to - late[0].from) > HAIR)) break;
+      late.unshift(s.from < beat ? { ...s, from: beat, time: timeOf(s, beat), jump: false } : s);
+    }
+    this.switchTracks(ids, beat, Math.max(now, late[0]?.time ?? this.cursor.time));
+    // Notes handed out for a moment still to come cannot be called back. Those the new clip starts then too go on as its own; the others end as soon as they have begun
+    const ahead = this.sounding.filter(x => ids.has(x.track));
+    for (const [i, s] of late.entries()) this.playSpan({ ...s, jump: false }, { only: ids, fresh: i ? undefined : ids, now });
+    this.endNotes(x => ahead.includes(x), x => x.t);
+    this.closing = this.launcher.over;
+  }
+
+  /** What tracks played ends at audio time t, as they play something else from there on. */
+  private switchTracks(ids: ReadonlySet<string>, beat: number, t: number) {
+    this.endNotes(x => ids.has(x.track) && x.t < t - TOGETHER, () => t);
+    for (const id of ids) this.host.audio?.stopAll(t, id);
+    for (const p of this.parts) if (ids.has(p.id)) for (const kind of LANE_KINDS) {
+      const value = laneAt(p.clips, kind, beat);
+      if (value !== (this.moved.get(`${p.id}/${kind}`)?.value ?? LANES[kind].rest)) this.move(p, kind, value, t);
+    }
   }
 
   position() { return this.beatOf(this.host.now()); }
@@ -274,7 +365,14 @@ export class Transport implements SongClock {
   advance(now: number) {
     if (!this.on) return;
     this.played.forget(now);
+    this.struck = this.struck.filter(x => x.t > now - MEMORY);
     let { cursor } = this;
+    if (this.closing) {
+      this.due = [];
+      this.count++;
+      if (now >= cursor.time) this.stop();
+      return;
+    }
     const { ending } = this;
     if (ending !== undefined && cursor.beat >= ending) {
       // Everything up to the end is scheduled: wait for it to have played
@@ -301,7 +399,7 @@ export class Transport implements SongClock {
     this.due = next.spans;
     this.count++;
     this.recent = [...this.recent.slice(spanAt(this.recent, now - MEMORY)), ...next.spans];
-    for (const s of next.spans) this.playSpan(s);
+    for (const s of next.spans) if (!this.playLaunching(s)) break;
     if (this.bpm !== this.told) this.tell();
     if (ending !== undefined && next.cursor.beat >= ending) this.endNotes(() => true, () => next.cursor.time);
   }
@@ -310,6 +408,7 @@ export class Transport implements SongClock {
   contextLost() {
     const beat = this.position();
     this.sounding = []; // the modules holding them go too
+    this.struck = [];
     this.played.clear();
     this.moved.clear();
     this.due = [];
@@ -320,30 +419,67 @@ export class Transport implements SongClock {
     this.cursor = { beat, time: -1, jump: true };
   }
 
-  /** Starts and ends the notes that fall in a span. After a jump, such as a loop going round, the notes still held end first. */
-  private playSpan(s: Span) {
-    if (s.jump) { this.endNotes(() => true, () => s.time); this.host.audio?.stopAll(s.time); }
-    for (const p of this.parts) for (const kind of p.lanes) {
-      if (s.jump) this.move(p, kind, laneAt(p.clips, kind, s.from), s.time);
+  /** Plays a span, cut where launched clips start in it. Returns false if all that was launched has ended there, and nothing else plays: then the song stops. */
+  private playLaunching(whole: Span): boolean {
+    let s = whole, fresh: Set<string> | undefined;
+    for (let at = this.launcher.due(); at !== undefined && at < s.to - HAIR; at = this.launcher.due()) {
+      const from = Math.max(at, s.from), time = timeOf(s, from);
+      if (from > s.from + HAIR) { this.playSpan({ ...s, to: from }, { fresh }); fresh = undefined; }
+      const ids = new Set(this.launcher.advance(from).map(c => c.track));
+      this.arrange();
+      this.switchTracks(ids, from, time);
+      s = { ...s, from, time, jump: s.jump && from <= s.from + HAIR };
+      if (this.launcher.over) {
+        const i = this.due.indexOf(whole);
+        this.due = [...this.due.slice(0, i), { ...whole, to: from }];
+        this.cursor = { beat: from, time, jump: false };
+        this.closing = true;
+        return false;
+      }
+      fresh = new Set([...fresh ?? [], ...ids]);
+    }
+    this.playSpan(s, { fresh });
+    return true;
+  }
+  /** Whether the song stops once all that is handed out has played, as nothing launched is left. */
+  private closing = false;
+
+  /**
+   * Starts and ends the notes that fall in a span. After a jump, such as a loop going round, the notes still held end first.
+   * fresh: the tracks that play something else from here on, which may be under way already, as when one comes back to its timeline. only: the tracks to
+   * play, for clips launched for a beat that was handed out already; now: what is late then starts at that time.
+   */
+  private playSpan(s: Span, { only, fresh, now = 0 }: { only?: ReadonlySet<string>; fresh?: ReadonlySet<string>; now?: number } = {}) {
+    const late = (t: number) => Math.max(now, t), parts = only ? this.parts.filter(p => only.has(p.id)) : this.parts;
+    if (s.jump && !only) { this.endNotes(() => true, () => s.time); this.host.audio?.stopAll(s.time); }
+    for (const p of parts) for (const kind of p.lanes) {
+      if (s.jump) this.move(p, kind, laneAt(p.clips, kind, s.from), late(s.time));
       const events = laneEvents(p.clips, kind, s.from, s.to);
       if (!events.length) continue;
       // Where a note starts, its pitch and volume are there with it
       const starts = new Set(kind === 'bend' || kind === 'vol' ? notesStarting(p.clips, s.from, s.to, p.harmony).map(n => n.start) : []);
-      for (const e of events) this.move(p, kind, e.value, playTimeOf(s, e.beat), starts.has(e.beat) ? AT_ONCE : undefined);
+      for (const e of events) this.move(p, kind, e.value, late(playTimeOf(s, e.beat)), starts.has(e.beat) ? AT_ONCE : undefined);
     }
-    for (const p of this.parts) {
+    for (const p of parts) {
       if (!(p.targets.length || p.frozen) || !this.hears(p.id)) continue;
       for (const n of notesStarting(p.clips, s.from, s.to, p.harmony)) {
         // Notes end before others start, also when the same pitch is played again before its end
-        this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => playTimeOf(s, Math.min(x.end, n.start)));
-        for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, playTimeOf(s, n.start), 'track');
-        this.played.start(p.id, n.pitch, playTimeOf(s, n.start));
-        this.sounding.push({ track: p.id, targets: p.targets, pitch: n.pitch, end: n.end });
+        const t = late(playTimeOf(s, n.start));
+        // The clip before may have handed out the same note for the same moment, which cannot be called back: once is enough
+        const twice = !!only && this.struck.some(x => x.track === p.id && x.pitch === n.pitch && Math.abs(x.t - t) < TOGETHER);
+        if (twice) this.sounding = this.sounding.filter(x => x.track !== p.id || x.pitch !== n.pitch || Math.abs(x.t - t) >= TOGETHER);
+        this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => late(playTimeOf(s, Math.min(x.end, n.start))));
+        if (!twice) {
+          for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, t, 'track');
+          this.played.start(p.id, n.pitch, t);
+          this.struck.push({ track: p.id, pitch: n.pitch, t });
+        }
+        this.sounding.push({ track: p.id, targets: p.targets, pitch: n.pitch, end: n.end, t });
       }
     }
-    this.endNotes(x => x.end <= s.to, x => playTimeOf(s, Math.max(x.end, s.from)));
-    this.playAudio(s);
-    this.playFrozen(s.from, s.time);
+    this.endNotes(x => x.end <= s.to && (!only || only.has(x.track)), x => late(playTimeOf(s, Math.max(x.end, s.from))));
+    this.playAudio(s, only, fresh);
+    if (!only) this.playFrozen(s.from, s.time);
   }
 
   /** Has the recordings of frozen tracks play where the song is. They hold its swing already, so only the tempo counts. */
@@ -379,12 +515,12 @@ export class Transport implements SongClock {
   }
 
   /** Starts the recordings due in a span. They do not swing, so their times come from the tempo alone. */
-  private playAudio(s: Span) {
+  private playAudio(s: Span, only?: ReadonlySet<string>, fresh?: ReadonlySet<string>) {
     const { audio } = this.host;
     if (!audio) return;
     for (const p of this.parts) {
-      if (!p.audio || !this.hears(p.id)) continue;
-      for (const piece of audioStarting(p.clips, s.from, s.to, this.map, s.jump)) {
+      if (!p.audio || !this.hears(p.id) || (only && !only.has(p.id))) continue;
+      for (const piece of audioStarting(p.clips, s.from, s.to, this.map, s.jump || !!fresh?.has(p.id))) {
         const when = timeOf(s, piece.start);
         audio.play(p.id, piece, when, when + secondsBetween(this.map, piece.start, piece.end));
       }
@@ -434,6 +570,7 @@ export class Transport implements SongClock {
       this.host.receiver(id)?.allOff(t, 'track');
     }
     this.sounding = [];
+    this.struck = [];
     this.played.endAll(t);
     this.host.audio?.stopAll(t);
     if (!ringing) this.host.frozen?.stopAll(t);

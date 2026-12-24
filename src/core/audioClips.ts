@@ -7,6 +7,7 @@ import { fittedAt, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, type Fitted } from './aud
 import { fadesOf, type PieceShape } from './clipFades';
 import { dbOf } from './levels';
 import { uid } from './patch';
+import { allClips, slotClips } from './slots';
 import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
 import { clipSamples, sanitizeSpares, takesIn, type Spares } from './takeChoices';
@@ -133,19 +134,19 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
 }
 
 /** The ids of every sample the song's audio clips play, or could play as another take, each once. */
-export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => t.clips.flatMap(clipSamples)))];
+export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => allClips(t).flatMap(clipSamples)))];
 
 /** How the song's recordings are stretched to its tempo, each way once: what must be ready before they play. */
 export function songFitted(s: Song): Fitted[] {
   const all = new Map<string, Fitted>();
+  const add = (from: number, take: AudioTake) => { const f = fittedAt(s, firstSound(s, from, take), take); if (f) all.set(f.key, f); };
+  // Those to launch may be started at any tempo of the song
+  for (const c of s.tracks.flatMap(slotClips)) if (isAudioClip(c) && c.audio.bpm) for (const beat of [0, ...(s.tempos ?? []).map(t => t.beat)]) add(beat, c.audio);
   for (const c of s.tracks.flatMap(t => t.clips)) {
     if (!isAudioClip(c) || !c.audio.bpm) continue;
     // Where the tempo never changes, all rounds are stretched alike
     const rounds = c.loop && s.tempos?.length ? Math.ceil(c.length / c.loop - 1e-9) : 1;
-    for (let k = 0; k < rounds; k++) {
-      const f = fittedAt(s, firstSound(s, c.start + k * (c.loop ?? 0), c.audio), c.audio);
-      if (f) all.set(f.key, f);
-    }
+    for (let k = 0; k < rounds; k++) add(c.start + k * (c.loop ?? 0), c.audio);
   }
   return [...all.values()];
 }

@@ -3,6 +3,7 @@
 // module with a line moves (core/sceneLines.ts). The engine runs it on the module clock, after the transport.
 import { lineAt, type PlayedLine } from '../core/automation';
 import { between } from '../core/scenes';
+import { trackOf } from '../core/song';
 import { sceneValue, type PlayedScene } from '../core/sceneLines';
 import { unswung } from '../core/swing';
 import { RING, type Transport } from './transport';
@@ -14,7 +15,10 @@ import { RING, type Transport } from './transport';
 export interface Drivable { drive(param: string, value: number | undefined, at?: number): void }
 
 /** What automation needs of the transport. */
-export type SongPlace = Pick<Transport, 'playing' | 'beatOf' | 'tempo'>;
+export type SongPlace = Pick<Transport, 'playing' | 'beatOf' | 'tempo'> & {
+  /** Whether a track plays clips launched from the grid. Its lines belong to the bars of the timeline, so its knobs then have their own values. */
+  left?(trackId: string): boolean;
+};
 
 /**
  * Moves knobs along their lines. It never changes the song: a module keeps the knob's own value beside the driven one (see
@@ -121,22 +125,28 @@ export class Automation {
 
   private tell() { for (const fn of [...this.listeners]) fn(); }
 
+  /** Whether a module is of a track whose lines rest. */
+  private rests(module: string) { const track = trackOf(module); return track !== undefined && !!this.song.left?.(track); }
+
   /** Puts every knob where its line is halfway through the coming tick. */
   private follow(now: number) {
     // A module built again has its own values, also of the knobs in a hand
     for (const key of this.hands.keys()) { const h = this.held.get(key); if (h) this.module(h.module)?.drive(h.param, h.value); }
     if (!this.lines.length) return;
+    this.release(key => this.rests(this.held.get(key)!.module) && !this.hands.has(key));
     // Lines are written on the straight grid, as notes are, so that a jump under a swung note comes with it
     const beat = unswung(this.song.beatOf(now + this.tick / 2), this.song.tempo.swing);
     // A timed knob gets the value due at the next tick, with its time, and glides there; the others step to the value in the middle of the tick
     const next = now + this.tick, nextBeat = unswung(this.song.beatOf(next), this.song.tempo.swing);
     for (const l of this.lines) {
+      if (this.rests(l.module)) continue;
       const at = { module: l.module, param: l.pd.id };
       if (l.pd.timed) this.put(at, () => lineAt(l.points, l.pd, nextBeat), next);
       else this.put(at, () => lineAt(l.points, l.pd, beat));
     }
     // After the lines, so that Morph, A and B are where their lines or the hand have them
     for (const sc of this.scenes) {
+      if (this.rests(sc.module)) continue;
       const knob = (k: 'a' | 'b' | 'morph') => this.held.get(keyOf({ module: sc.module, param: k }))?.value ?? sc.own[k];
       const a = knob('a'), b = knob('b'), morph = knob('morph');
       for (const x of sc.targets) this.put({ module: x.module, param: x.pd.id }, () => sceneValue(x, a, b, morph, between));

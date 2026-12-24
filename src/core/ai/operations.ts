@@ -12,6 +12,8 @@ import { canFollow, followClips } from '../followClips';
 import { freezeTrack, whyNotFreeze } from '../freeze';
 import { blockOf, membersOf } from '../groups';
 import { keepLinks } from '../clipLinks';
+import { slotPlace } from '../launchGrid';
+import { changeInSlot } from '../slotSong';
 import { keyAt, keyName, MAX_KEYS, parseKey, SCALE_IDS, SCALES } from '../scales';
 import { putKey, removeKey, setSongKey } from '../songKey';
 import { heardClip, playsDrums } from '../songPlayback';
@@ -20,6 +22,7 @@ import { tidyCategory } from '../categories';
 import { CABLE_COLORS } from '../cableColors';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, withInfo } from '../instrumentInfo';
 import { freshIds, makeModule, uid } from '../patch';
+import { canDuckOthers, DUCK_DEPTH, DUCK_RELEASE, setDuck, usualDuck } from '../ducking';
 import { canSendTo, isEffectTrack, setSend } from '../sends';
 import {
   addedTrack, addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, BAR_PARTS, MAX_BEATS_PER_BAR, MAX_MASTER_VOL, MAX_METERS, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
@@ -38,6 +41,7 @@ import { applyMelodyOp } from './melodyOps';
 import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
+import { ALSO_IN_GRID, applySceneOp, isSceneOp, SCENE_OPS } from './sceneOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { applyTakeOp, isTakeOp, TAKE_OPS } from './takeOps';
 import { ToolInputError, trackIn } from './toolInput';
@@ -161,9 +165,29 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
   let last = s;
   /** Has linked clips follow what the last operation did to one of them, before the next reads them. */
   const linksKept = () => { last = s = keepLinks(last, s); };
-  for (const { op, f } of operationsOf(ops)) {
+  for (const { op, f, given } of operationsOf(ops)) {
     linksKept();
     const track = (k = 'track') => trackIn(s, f.str(k));
+    if (isSceneOp(op)) {
+      const { song: after, made: ids, ...change } = applySceneOp(s, op, f, list => notesOf(list, op), n => beatsOf(s, 0, n));
+      s = after;
+      Object.assign(made, ids);
+      changes.push(change);
+      f.done();
+      continue;
+    }
+    // A clip of the grid is changed in a song of its own
+    const id = f.has('clip') ? String(f.raw('clip')) : '', slot = slotPlace(s, id);
+    if (slot) {
+      if (!ALSO_IN_GRID.includes(op)) throw new ToolInputError(`${op} is for clips on the timeline, and ${id} is in the grid. For those there: ${ALSO_IN_GRID.join(', ')} and putInScene.`);
+      if (op === 'moveClip' && (f.has('bar') || f.has('track'))) throw new ToolInputError('A clip of the grid has no bar: moveClip only takes its new length in bars. To copy it to another scene or track use putInScene.');
+      s = changeInSlot(s, id, own => {
+        const done = editSong(own, [given], w);
+        changes.push(...done.changes);
+        return done.song;
+      });
+      continue;
+    }
     if (isSectionOp(op)) {
       const { song: after, text } = applySectionOp(s, op, f);
       s = after;
@@ -269,6 +293,21 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         if (!canSendTo(t, to)) throw new ToolInputError(`${quote(to)} is in a group, and a group can only send to effect tracks outside groups. Take it out with setGroup first.`);
         s = setSend(s, t.id, to.id, amount / 100);
         changes.push({ text: `Sent ${Math.round(amount)}% of ${quote(t)} to ${quote(to)}`, track: t.id });
+        break;
+      }
+      case 'duck': {
+        const t = track(), under = f.str('under');
+        if (under.trim().toLowerCase() === 'none') {
+          s = setDuck(s, t.id, undefined);
+          changes.push({ text: `Stopped the ducking of ${quote(t)}`, track: t.id });
+          break;
+        }
+        const by = track('under'), usual = usualDuck(by), was = t.duck?.by === by.id ? t.duck : usual;
+        if (by.id === t.id) throw new ToolInputError('A track cannot duck under itself.');
+        if (!canDuckOthers(by)) throw new ToolInputError(`${quote(by)} is ${by.isGroup ? 'a group' : 'an effect track'}: a track can only duck under one that plays by itself, such as the drums.`);
+        const depth = f.optNum('depth', DUCK_DEPTH.min, DUCK_DEPTH.max) ?? was.depth, release = f.optNum('release', DUCK_RELEASE.min * 1000, DUCK_RELEASE.max * 1000);
+        s = setDuck(s, t.id, { by: by.id, depth, release: release === undefined ? was.release : release / 1000, low: f.optBool('lowOnly') ?? was.low });
+        changes.push({ text: `Made ${quote(t)} duck by ${depth} dB under ${quote(by)}`, track: t.id });
         break;
       }
       case 'tempo': {
@@ -415,8 +454,8 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 }
 
 /** The names of edit_song's operations. */
-export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo', 'barLength',
-  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
+export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'duck', 'tempo', 'barLength',
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS] as const;

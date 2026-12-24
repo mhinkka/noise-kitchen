@@ -124,6 +124,9 @@ export class NoteRecorder {
     this.change({ recording: true });
   }
 
+  /** Says up to which beat the recording goes on, from a moment while it does: it then ends by itself. */
+  until(beat: number) { if (this.current.recording) this.bounds = { from: this.bounds?.from ?? 0, to: beat }; }
+
   /** Ends the recording, with the notes still held. The song plays on. */
   stop() {
     if (!this.current.recording) return;
