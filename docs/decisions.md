@@ -416,7 +416,9 @@ everything. The MiniLab 3 also has ports that talk to other programs, whose code
 
 **Consequences.**
 - A device that is unplugged, or a port that is switched off, sends no releases: `MidiPorts` sends them in its place.
-- The browser is asked for access only when something needs MIDI. Pads alone do not ask, but use access that is allowed already.
+- The browser is asked for access only when something needs MIDI. Pads alone do not ask, but use access that is allowed already. The same goes for the keys
+  where no panel hears them, as for TRACK IN: `MidiKeysInput` plays the track on show, or the armed one, whenever no KEYS, KIT or MIDI-CV on the rack does.
+- A MIDI note is no click, so the browser may still hold sound back, as after a reload: `MidiSound` (`ui/midiSound.ts`) tells the user to click.
 - A mapped knob waits until its control has met it (`core/softTakeover.ts`). For 300 ms after a move it follows without looking, as the knob on
   screen is a few messages behind a control turned fast.
 
@@ -433,7 +435,9 @@ instrument, sub-patches and share links, and goes when the module does.
 
 **Consequences.**
 - One control moves many targets, so `SoftTakeover` remembers which it moved: it has to meet each anew after another track is shown.
-- MIDI clock ticks while the song is stopped too, as an arpeggiator stands still without it. It then goes out only 40 ms ahead, so that no tick
+- MIDI clock ticks while the song is stopped too, as an arpeggiator stands still without it. The MiniLab's also waits for a Start, and stays silent after a
+  Stop: `MidiPorts.send` gives a device that `waitsForStart` one with the first tick, and with the first after a gap, and never a Stop, which could arrive after a Start
+  sent close behind it. Others get no Start of their own, as a drum machine would start to play. It then goes out only 40 ms ahead, so that no tick
   comes after the Start of a song just played.
 - Track and instrument stay as they are while recording: a touch on the main knob would end it.
 

@@ -42,6 +42,12 @@ export class MidiDevice {
   /** Whether the song's tempo is sent to the port until the user says otherwise, as for an arpeggiator that keeps time with it. */
   get followsClock(): boolean { return false; }
 
+  /**
+   * Whether its arpeggiator stands still until it is told that a song starts, even while the tempo comes. It is then told so while the song is
+   * stopped too, and never that it has stopped. Others are not: a drum machine would begin to play by itself.
+   */
+  get waitsForStart(): boolean { return false; }
+
   /** Whether a message is a pad being struck, pressed or let go, rather than a key. */
   isPad(d: MidiData): boolean {
     const kind = midiKind(d);

@@ -97,6 +97,8 @@ import { Toolbar } from './ui/toolbar';
 import { TrackList } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { ArmedInput } from './ui/armedInput';
+import { MidiKeysInput } from './ui/midiKeysInput';
+import { useMidiSound } from './ui/midiSound';
 import { PadInput } from './ui/padInput';
 import { ControllerInput } from './ui/controller/controllerInput';
 import { ControllerView } from './ui/controller/controllerView';
@@ -341,6 +343,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
   const { undo, redo, jump } = useToldUndo(history, flash);
+  useMidiSound(engine, flash);
 
   // Samples deleted, brought back or loaded: what plays them asks for them again
   useEffect(() => onSampleSounds(ids => engine.samplesChanged(ids)), [engine]);
@@ -1289,6 +1292,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           )} />
         {/* With the piano roll open, its track is played from the keyboards too */}
         {(recording.armed || roll) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
+        <MidiKeysInput engine={engine} trackId={recording.armed ?? track.id} ask={!!(recording.armed || roll)} />
         <PadInput engine={engine} song={song} shown={track.id} />
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}
           show={trackActions.onShow} load={load} knobs={knobs} flash={flash} />

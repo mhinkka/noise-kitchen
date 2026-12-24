@@ -8,6 +8,9 @@ describe('midi devices', () => {
     expect(deviceFor('Minilab3 MIDI').name).toBe('MiniLab 3');
     const on = (p: string) => deviceFor(p).listens;
     expect(['Minilab3 MIDI', 'Minilab3 DIN THRU', 'Minilab3 MCU/HUI', 'Minilab3 ALV'].map(on)).toEqual([true, false, false, false]);
+    // As Windows names them, for playing and for sending the tempo
+    expect(['Minilab3', 'MIDIIN2 (Minilab3)', 'MIDIIN3 (Minilab3)', 'MIDIIN4 (Minilab3)'].map(on)).toEqual([true, false, false, false]);
+    expect(['Minilab3', 'MIDIOUT2 (Minilab3)', 'MIDIOUT4 (Minilab3)'].map(p => deviceFor(p).followsClock)).toEqual([true, false, false]);
   });
   it('takes any other device as it is, listening to all its ports', () => {
     const d = deviceFor('Some Keyboard MCU');
@@ -24,6 +27,7 @@ describe('midi devices', () => {
     expect([cc(17, 0), cc(31, 0)]).toEqual([{ kind: 'fader', index: 3, value: 0 }, { kind: 'fader', index: 3, value: 0 }]);
     expect([cc(28, 62), cc(112, 65)]).toEqual([{ kind: 'browse', steps: -2, shift: false }, { kind: 'browse', steps: 1, shift: true }]);
     expect([cc(118, 127), cc(118, 0), cc(107, 127), cc(107, 0)]).toEqual([{ kind: 'choose' }, { kind: 'none' }, { kind: 'transport', button: 'play' }, { kind: 'none' }]);
+    expect([cc(9, 127), cc(27, 127)]).toEqual([{ kind: 'none' }, { kind: 'none' }]); // Shift
     expect([cc(1, 5), cc(64, 127), d.action([0x90, 74, 5]), deviceFor('Other').action([0xb0, 74, 5])]).toEqual([undefined, undefined, undefined, undefined]);
   });
   it('explains the part each message comes from', () => {

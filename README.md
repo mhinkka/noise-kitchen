@@ -258,7 +258,7 @@ A track's **volume and pan** and the **master volume** can follow lines too (rig
 
 Plug it in and it works. Its eight knobs move the knobs that matter most in the instrument you see, named in a bar over the rack, and you can choose others: right-click a knob on screen. The faders set the volume of the tracks. The main knob goes through the tracks; click it for a list of instruments, turn, and click to load one.
 
-In its DAW mode the pads also play, stop, record, loop and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it.
+In its DAW mode (Shift + pad 3, marked *Prog*), hold Shift and press pads 4 to 8 to loop, stop, play, record and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it; if a key you hold plays over and over, the arpeggiator is on, and Shift + pad 1 (*Arp*) switches it off.
 
 #### Instrument properties
 

@@ -17,6 +17,11 @@ const same = (a: readonly MidiPort[], b: readonly MidiPort[]) =>
 /** Plays a message. */
 export type MidiListener = (data: Uint8Array, device: MidiDevice) => void;
 
+/** Messages that keep other devices in time (see audio/midiClock.ts). */
+const TICK = 0xf8, START = 0xfa, CONTINUE = 0xfb, STOP = 0xfc;
+/** Without a tick for this long, in ms, a device may have taken the tempo as gone. Even at the slowest tempo ticks come far closer. */
+const GAP = 500;
+
 /** What the ports need from the browser and the settings. */
 export interface MidiSource {
   /** Asks for access; undefined where there is no Web MIDI. */
@@ -39,6 +44,8 @@ export class MidiPorts {
   private readonly watchers = new Set<() => void>();
   private readonly listeners = new Set<MidiListener>();
   private readonly claims = new Set<(data: Uint8Array, device: MidiDevice) => boolean>();
+  /** The ports whose device waits for a start and has had one, each with the time of its last message. */
+  private readonly started = new Map<string, number>();
   private readonly monitors = new Set<(data: Uint8Array, port: MidiPort) => void>();
 
   constructor(private readonly source: MidiSource) { this.current = { state: source.request ? 'idle' : 'none', ports: [], outs: [] }; }
@@ -48,9 +55,9 @@ export class MidiPorts {
   /** Calls cb when the state or the ports change. Returns a function that stops it. */
   readonly subscribe = (cb: () => void) => this.add(this.watchers, cb);
 
-  /** Hears every message of the ports that are on, and asks for access if need be. Returns a function that stops it. */
-  listen(cb: MidiListener) {
-    void this.open();
+  /** Hears every message of the ports that are on, and asks for access if need be, or with ask off only uses what is allowed already. Returns a function that stops it. */
+  listen(cb: MidiListener, ask = true) {
+    void (ask ? this.open() : this.openIfAllowed());
     return this.add(this.listeners, cb);
   }
   /** Sees every message before the listeners, who do not get those it returns true for. It does not ask for access. */
@@ -101,12 +108,26 @@ export class MidiPorts {
       const device = this.current.outs.find(p => p.id === o.id)?.device ?? deviceFor(o.name || 'MIDI output');
       outs.push({ id: o.id, device, on: chosen[device.port] ?? device.followsClock });
     });
+    // One that comes back, or is switched on again, has to be told anew
+    for (const id of this.started.keys()) if (!outs.some(p => p.id === id && p.on)) this.started.delete(id);
     if (!same(ports, this.current.ports) || !same(outs, this.current.outs)) this.set({ ports, outs });
   };
 
   /** Sends a message to every port that is on for it, at a time in ms on the page's clock. */
   readonly send = (message: number[], at: number) => {
-    for (const { id, on } of this.current.outs) if (on) this.access?.outputs.get(id)?.send(message, at);
+    const [kind] = message;
+    for (const { id, on, device } of this.current.outs) {
+      const out = on ? this.access?.outputs.get(id) : undefined;
+      if (!out) continue;
+      if (device.waitsForStart) {
+        // It is never told to stop: a start right after that could overtake it, as times on the page's clock are not exact, and leave it silent
+        if (kind === STOP) continue;
+        const last = this.started.get(id);
+        if (kind === TICK && (last === undefined || at - last > GAP)) out.send([START], at);
+        if (kind === TICK || kind === START || kind === CONTINUE) this.started.set(id, at);
+      }
+      out.send(message, at);
+    }
   };
 
   private bind(input: MIDIInput): Bound {

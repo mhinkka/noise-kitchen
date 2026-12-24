@@ -1,7 +1,7 @@
 # Plan: playing the app from a MIDI controller
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be
-"simplified". Status: **phases 1 to 3 are built**, but have only been tried with made-up messages, not with a real controller.
+"simplified". Status: **phases 1 to 3 are built**, and the messages they expect have been compared with those of a real MiniLab 3.
 
 ## What the user asked for
 
@@ -23,20 +23,25 @@ The user is getting an Arturia MiniLab 3 and wants the app to work with it as sm
 
 From [a table others have recorded](https://openaudiovisual.com/controllers/arturia-minilab3/) for its Arturia mode, and the scripts for
 [Live](https://github.com/gluon/AbletonLive12_MIDIRemoteScripts) and [Logic](https://github.com/elewarr/MiniLab3.device) for its DAW mode.
-**To be checked on the user's own unit** with the monitor in Settings:
+Recorded from the user's own unit on 2026-12-24, all of it right but for what is said to be unknown:
 
 | Control | Message |
 |---|---|
 | Keys, pitch strip, modulation strip | Notes, pitch bend and CC 1 on channel 1 |
 | Knobs 1–8 | CC 74, 71, 76, 77, 93, 18, 19, 16; in DAW mode CC 86, 87, 89, 90, 110, 111, 116, 117 |
 | Faders 1–4 | CC 82, 83, 85, 17; in DAW mode CC 14, 15, 30, 31 |
-| Pads 1–8, bank B | Notes 36–43 and 44–51 on channel 10, with pressure |
-| Main knob, with Shift | CC 114 and 112; in DAW mode CC 28 and 29. 64 plus or minus the steps |
-| Main knob clicked, with Shift | In DAW mode CC 118 and 119. In Arturia mode not known: 115 and 113 are a guess from other Arturia controllers |
-| Transport pads, DAW mode | CC 105 loop, 106 stop, 107 play, 108 record, 109 tap |
+| Pads 1–8, bank B | Notes 36–43 and 44–51 on channel 10, in both modes. Struck, they sent no pressure |
+| Shift | CC 9; in DAW mode CC 27 |
+| Main knob, with Shift | CC 114 and 112; in DAW mode CC 28 and 29. 64 plus or minus the steps; in Arturia mode a plain 64 comes before each |
+| Main knob clicked, with Shift | CC 115 and probably 113, as other Arturia controllers send; in DAW mode CC 118 and 119 |
+| Pads 4–8 with Shift, DAW mode | CC 105 loop, 106 stop, 107 play, 108 record, 109 tap |
 
-Not known yet: whether the transport pads need Shift, whether the arpeggiator follows MIDI clock over USB as it comes or has to be told to, and the
-exact port names on Windows.
+The arpeggiator takes over the clock that comes over USB as soon as it ticks, and then keeps silent, all keys with it, until it gets a Start: seen on
+the user's unit. The app sends one also while the song is stopped (`MidiDevice.waitsForStart`).
+
+What Shift does with pads 1 to 8 is printed on them: Arp, Pad (the bank), Prog (the mode), and signs for loop, stop, play and record, then Tap.
+
+**On Windows** its ports are `Minilab3`, and then `MIDIIN2 (Minilab3)` to `MIDIIN4` and `MIDIOUT2` to `MIDIOUT4` (seen on the user's unit, 2026-12-24).
 
 ## Phases
 

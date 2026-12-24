@@ -1,6 +1,6 @@
 // Arturia MiniLab 3: 25 keys, 8 pads in two banks, 8 knobs, 4 faders and a main knob that can be clicked.
 // Everything the app knows about this controller is here. The numbers are its factory settings as others have recorded
-// them, not Arturia's own: for its Arturia mode https://openaudiovisual.com/controllers/arturia-minilab3/, for its DAW mode
+// them, not Arturia's own, and nearly all seen on a real one (docs/midi-controller-plan.md): for its Arturia mode https://openaudiovisual.com/controllers/arturia-minilab3/, for its DAW mode
 // the scripts for Live (https://github.com/gluon/AbletonLive12_MIDIRemoteScripts) and Logic
 // (https://github.com/elewarr/MiniLab3.device). Arturia's MIDI Control Center can change them.
 import { CC, MIDI, midiKind, type MidiData } from '../midiMessage';
@@ -10,17 +10,24 @@ import { isControl, MidiDevice, type DevicePart } from './midiDevice';
 /** The controller numbers of its knobs and faders from left to right, in its Arturia mode and in its DAW mode. */
 const KNOBS = [[74, 71, 76, 77, 93, 18, 19, 16], [86, 87, 89, 90, 110, 111, 116, 117]];
 const FADERS = [[82, 83, 85, 17], [14, 15, 30, 31]];
-/** Turning the main knob, by itself and with Shift, in both modes. It sends 64 plus or minus the steps. */
+/** Turning the main knob, by itself and with Shift, in both modes. It sends 64 plus or minus the steps, and in its Arturia mode a plain 64 before each. */
 const TURN = [114, 28], SHIFT_TURN = [112, 29], CENTRE = 64;
-/** Clicking it, by itself and with Shift. Those of the DAW mode are known; 115 and 113 are what Arturia's other controllers send. */
+/** Clicking it, by itself and with Shift. 118 and 119 are of the DAW mode, 115 of the Arturia mode; 113 is what Arturia's other controllers send, not seen on this one yet. */
 const CLICK = [118, 119, 115, 113];
-const SHIFT = 27;
-/** The pads as transport buttons, in DAW mode. */
+/** Shift itself, in both modes. */
+const SHIFT = [9, 27];
+/** Pads 4 to 8 as transport buttons: in DAW mode, with Shift held. Without it they are drums there too. */
 const TRANSPORT: Record<number, TransportButton> = { 105: 'loop', 106: 'stop', 107: 'play', 108: 'record', 109: 'tap' };
 /** What those are called on the pads. */
 const LABELS: Record<TransportButton, string> = { loop: 'Loop', stop: 'Stop', play: 'Play', record: 'Record', tap: 'Tap' };
 /** The note of the first pad, and how many pads a bank has. */
 const FIRST_PAD = 36, BANK = 8;
+
+/**
+ * Its ports that are not for playing: its DIN socket, the Mackie remote control of other programs, and Arturia's own software. macOS and Linux name them.
+ * Windows only numbers all but the first, as "MIDIIN2 (Minilab3)".
+ */
+const OTHER_PORT = /\b(din|thru|mcu|hui|alv)\b|\bmidi(in|out)\d+\b/i;
 
 /** The place of a controller number in either mode, or −1. */
 const placeOf = (modes: number[][], cc: number) => Math.max(...modes.map(m => m.indexOf(cc)));
@@ -40,20 +47,22 @@ export class MiniLab3 extends MidiDevice {
     { name: 'Four faders', does: 'Set the volume of the first four tracks. In Settings they can be given to the track you see.', has: d => this.action(d)?.kind === 'fader' },
     { name: 'Main knob', does: 'Turn it to go through the tracks. Click it for a list of instruments, turn to choose, and click to load.', has: d => isControl(d, ...TURN, ...SHIFT_TURN, ...CLICK) },
     { name: 'Touch strips', does: 'One bends the notes. The other adds vibrato, or what else the instrument does with modulation.', has: d => midiKind(d) === MIDI.bend || isControl(d, CC.modulation) },
-    { name: 'Transport pads', does: 'In its DAW mode, some pads play, stop, record, loop and tap the tempo.', has: d => this.action(d)?.kind === 'transport' },
+    { name: 'Transport pads', does: 'In its DAW mode, hold Shift: pads 4 to 8 then loop, stop, play, record and tap the tempo.', has: d => this.action(d)?.kind === 'transport' },
     { name: 'Sustain pedal', does: 'If you plug one in, it holds the notes after you let go of the keys.', has: d => isControl(d, CC.sustain) },
   ];
   readonly tips = [
-    'Hold Shift and press pad 3 to change to its DAW mode, whose pads can run the song.',
+    'Hold Shift and press pad 3, marked Prog, to change to its DAW mode. There, Shift with pads 4 to 8 runs the song.',
+    'If a key you hold plays over and over, its arpeggiator is on: Shift with pad 1, marked Arp, switches it off.',
     'The song’s tempo is sent to its arpeggiator. If that does not keep time, set the MiniLab’s own Sync to USB or Auto.',
     'If a knob or fader does nothing at first, keep turning: it takes over when it meets the knob on screen.',
   ];
 
   get name() { return 'MiniLab 3'; }
 
-  /** Only its MIDI port is played from. The others are its DIN socket, the Mackie remote control of other programs, and Arturia's own software. */
-  get listens() { return !/\b(din|thru|mcu|hui|alv)\b/i.test(this.port); }
+  /** Only its MIDI port is played from. */
+  get listens() { return !OTHER_PORT.test(this.port); }
   get followsClock() { return this.listens; }
+  get waitsForStart() { return true; }
 
   controlName(d: MidiData) {
     if (this.isPad(d)) {
@@ -66,7 +75,7 @@ export class MiniLab3 extends MidiDevice {
     if (knob >= 0) return `Knob ${knob + 1}`;
     if (fader >= 0) return `Fader ${fader + 1}`;
     if (cc === 1) return 'Modulation strip';
-    if (cc === SHIFT) return 'Shift';
+    if (SHIFT.includes(cc)) return 'Shift';
     if (TURN.includes(cc)) return 'Main knob';
     if (SHIFT_TURN.includes(cc)) return 'Shift + main knob';
     if (CLICK.includes(cc)) return 'Main knob click';
@@ -79,7 +88,7 @@ export class MiniLab3 extends MidiDevice {
     if (knob >= 0) return { kind: 'knob', index: knob, value: value / 127 };
     if (fader >= 0) return { kind: 'fader', index: fader, value: value / 127 };
     if (TURN.includes(cc) || SHIFT_TURN.includes(cc)) return { kind: 'browse', steps: value - CENTRE, shift: SHIFT_TURN.includes(cc) };
-    if (cc === SHIFT) return { kind: 'none' };
+    if (SHIFT.includes(cc)) return { kind: 'none' };
     // Buttons send a value when they are pressed and 0 when they are let go
     if (CLICK.includes(cc)) return { kind: value ? 'choose' : 'none' };
     if (TRANSPORT[cc]) return value ? { kind: 'transport', button: TRANSPORT[cc] } : { kind: 'none' };

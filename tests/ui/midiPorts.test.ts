@@ -26,6 +26,18 @@ async function setup({ allowed = false, refuse = false } = {}) {
 }
 
 describe('midi inputs', () => {
+  it('can be listened to without asking, which hears them once access is there', async () => {
+    for (const allowed of [false, true]) {
+      const s = await setup({ allowed }), key = new FakeInput('a', 'Keys');
+      s.midi.listen(d => s.heard.push([...d]), false);
+      await new Promise(r => setTimeout(r));
+      expect(s.asked()).toBe(allowed ? 1 : 0);
+      await s.midi.open();
+      s.access.plug(key);
+      key.send(0x90, 60, 9);
+      expect(s.heard).toEqual([[0x90, 60, 9]]);
+    }
+  });
   it('asks once, and hears devices plugged in later, but not the clock', async () => {
     const s = await setup(), key = new FakeInput('a', 'Keys');
     await s.listen(); await s.listen();
@@ -91,6 +103,24 @@ describe('midi inputs', () => {
     s.midi.send([0xf8], 1);
     s.outs.Synth = true; s.outs['Minilab3 MIDI'] = false; s.midi.refresh();
     s.midi.send([0xf8], 2);
-    expect(sent).toEqual(['Minilab3 MIDI 1', 'Synth 2']);
+    expect(sent).toEqual(['Minilab3 MIDI 1', 'Minilab3 MIDI 1', 'Synth 2']); // a start, and then the tick
+  });
+  it('tells an arpeggiator that waits for it to run on while the song is stopped, and no other device', async () => {
+    const s = await setup(), sent: Record<string, string[]> = { 'Minilab3 MIDI': [], Synth: [] };
+    for (const name of Object.keys(sent)) s.access.outputs.set(name, { id: name, name, state: 'connected', send: m => sent[name].push(m[0].toString(16)) });
+    s.outs.Synth = true;
+    await s.listen();
+    // Two ticks before the song, one in it and two after it
+    const all = [0xf8, 0xf8, 0xfa, 0xf8, 0xfc, 0xf8, 0xf8];
+    all.forEach((m, at) => s.midi.send([m], at));
+    expect(sent['Minilab3 MIDI']).toEqual(['fa', 'f8', 'f8', 'fa', 'f8', 'f8', 'f8']); // no stop, which could come after the next start
+    expect(sent.Synth).toEqual(all.map(m => m.toString(16)));
+    s.outs['Minilab3 MIDI'] = false; s.midi.refresh();
+    s.outs['Minilab3 MIDI'] = true; s.midi.refresh();
+    s.midi.send([0xf8], 9);
+    expect(sent['Minilab3 MIDI'].slice(-2)).toEqual(['fa', 'f8']);
+    // The same after the tempo was gone for a while, as when the audio is restarted
+    s.midi.send([0xf8], 100); s.midi.send([0xf8], 900);
+    expect(sent['Minilab3 MIDI'].slice(-3)).toEqual(['f8', 'fa', 'f8']);
   });
 });

@@ -40,9 +40,9 @@ function statusLine({ state, ports }: MidiStatus) {
   return on.length ? `MIDI: ${on.map(p => p.device.name).join(', ')}` : ports.length ? 'MIDI: switched off in Settings' : 'MIDI: no devices';
 }
 
-/** Calls onMessage with every channel message from the MIDI inputs that are on. Returns a status line naming the inputs. */
-export function useMidiInput(onMessage: MidiListener) {
+/** Calls onMessage with every channel message from the MIDI inputs that are on. ask: whether the browser may ask for access; without it, only access allowed before is used. Returns a status line naming the inputs. */
+export function useMidiInput(onMessage: MidiListener, ask = true) {
   const latest = useLatest(onMessage);
-  useEffect(() => midiPorts.listen((d, device) => latest.current(d, device)), [latest]);
+  useEffect(() => midiPorts.listen((d, device) => latest.current(d, device), ask), [latest, ask]);
   return statusLine(useMidiStatus());
 }
