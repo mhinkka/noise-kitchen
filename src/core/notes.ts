@@ -53,21 +53,24 @@ export function shiftNotes(notes: readonly Note[], beats: number, semis: number)
   return notes.map(n => ({ ...n, start: tidy(n.start + by), pitch: n.pitch + up }));
 }
 
+/** The key at a beat of a clip, for notes that are to keep to it; where there is none, they are free. */
+export type KeyOver = (beat: number) => SongKey | undefined;
+
 /**
- * Notes moved together, in beats and in steps of a key, so that those in the key stay in it. As with shiftNotes the move stops at the
+ * Notes moved together, in beats and in steps of the key where each starts, so that those in the key stay in it. As with shiftNotes the move stops at the
  * start of the clip, and at the lowest and highest pitch.
  */
-export function shiftNotesInKey(notes: readonly Note[], beats: number, steps: number, key: SongKey): Note[] {
-  const at = (by: number) => notes.map(n => moveInKey(key, n.pitch, by));
+export function shiftNotesInKey(notes: readonly Note[], beats: number, steps: number, keyOver: KeyOver): Note[] {
+  const at = (by: number) => notes.map(n => { const key = keyOver(n.start); return key ? moveInKey(key, n.pitch, by) : n.pitch + by; });
   let by = steps;
   while (by && at(by).some(p => p < 0 || p > MAX_PITCH)) by -= Math.sign(by);
   const pitches = at(by);
   return shiftNotes(notes, beats, 0).map((n, i) => ({ ...n, pitch: pitches[i] }));
 }
 
-/** Notes on the nearest pitches of a key. */
-export const fitNotes = (notes: readonly Note[], key: SongKey): Note[] =>
-  notes.map(n => { const pitch = nearestInKey(key, n.pitch); return pitch === n.pitch ? n : { ...n, pitch }; });
+/** Notes on the nearest pitches of the key each starts in. */
+export const fitNotes = (notes: readonly Note[], keyOver: KeyOver): Note[] =>
+  notes.map(n => { const key = keyOver(n.start), pitch = key ? nearestInKey(key, n.pitch) : n.pitch; return pitch === n.pitch ? n : { ...n, pitch }; });
 
 /** Notes with their starts or ends moved by some beats, each at least `min` long unless it was shorter. */
 export function resizeNotes(notes: readonly Note[], edge: 'start' | 'end', beats: number, min = MIN_LENGTH): Note[] {

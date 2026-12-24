@@ -51,9 +51,9 @@ describe('notes of a key', () => {
     }
   });
   it('keep a chord in the key when moved, and stop at the highest pitch together', () => {
-    expect(shiftNotesInKey([note(60), note(64), note(67)], 0, 1, C).map(n => n.pitch)).toEqual([62, 65, 69]);
-    expect(shiftNotesInKey([note(124), note(120)], 0, 5, C).map(n => n.pitch)).toEqual([127, 124]);
-    expect(fitNotes([note(61), note(64)], C).map(n => n.pitch)).toEqual([60, 64]);
+    expect(shiftNotesInKey([note(60), note(64), note(67)], 0, 1, () => C).map(n => n.pitch)).toEqual([62, 65, 69]);
+    expect(shiftNotesInKey([note(124), note(120)], 0, 5, () => C).map(n => n.pitch)).toEqual([127, 124]);
+    expect(fitNotes([note(61), note(64)], () => C).map(n => n.pitch)).toEqual([60, 64]);
   });
 });
 

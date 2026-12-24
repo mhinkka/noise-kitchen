@@ -2,6 +2,7 @@
 // track's instrument through root, setRoot and changeRoot, as if it were the only one: each edit is
 // written back into the song, so undo, saving and the audio engine always work on the whole thing.
 import { useCallback, useState } from 'react';
+import { keepLinks } from '../core/clipLinks';
 import { trackToShow, updateInstrument, type Song, type Track } from '../core/song';
 import type { Patch } from '../core/types';
 import { useLatest } from './hooks';
@@ -30,13 +31,16 @@ export interface SongView {
 /** Keeps a song with undo, and which of its tracks is on show. */
 export function useSong(initial: Song): SongView {
   const inner = useHistory(initial);
-  const { value: song, set, change, undo: innerUndo, redo: innerRedo } = inner;
+  const { value: song, set: innerSet, change: innerChange, undo: innerUndo, redo: innerRedo } = inner;
   const [shown, show] = useState(() => keptText('track') ?? initial.tracks[0].id);
   const track = song.tracks.find(t => t.id === shown) ?? song.tracks[0];
   useLeft('track', track.id);
   const trackRef = useLatest(track);
   const songRef = useLatest(song);
 
+  // Whatever changes the song, linked clips stay alike
+  const set = useCallback((next: Song | ((s: Song) => Song)) => innerSet(s => keepLinks(s, typeof next === 'function' ? next(s) : next)), [innerSet]);
+  const change = useCallback((fn: (s: Song) => Song, label: string) => innerChange(s => keepLinks(s, fn(s)), label), [innerChange]);
   const setRoot = useCallback((next: Patch | ((p: Patch) => Patch)) => {
     const { id } = trackRef.current;
     set(s => updateInstrument(s, id, typeof next === 'function' ? next : () => next));
@@ -54,5 +58,5 @@ export function useSong(initial: Song): SongView {
   const undo = useCallback(() => follow(innerUndo()), [follow, innerUndo]);
   const redo = useCallback(() => follow(innerRedo()), [follow, innerRedo]);
 
-  return { song, history: { ...inner, undo, redo }, track, trackRef, show, root: track.instrument, setRoot, changeRoot };
+  return { song, history: { ...inner, set, change, undo, redo }, track, trackRef, show, root: track.instrument, setRoot, changeRoot };
 }

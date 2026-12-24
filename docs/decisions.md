@@ -1716,3 +1716,28 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **A note up to half a grid step early counts** for the part's first beat, or 0.1 beat without a grid. Anything earlier was played along to the bars before.
 - **The bars before the part are the count-in.** Only a part that starts with the song is counted in.
 - **A setting, not part of the song**, as is what else a recording takes along.
+
+## 110. Changes of the key are kept beside the key the song starts in
+
+**Decision.** `Song.keys` holds the changes of key, each on a bar line, and `Song.key` stays the key at the start. Whatever goes by the key asks `keyAt` for that of its place.
+
+**Why.** It is how tempo and bar length already change, so moving, copying and deleting bars, the marks on the ruler and the menus work alike. Songs from before need no change.
+
+- **Setting a key moves no notes**, as in decision 57. *Transpose bars …* is a separate entry, which moves notes, chords and key of a stretch together. Clips that reach over its ends are split there, as a clip half of which moved could not be told apart from a mistake.
+- **A song may start without a key and get one later**, but a change to "no key" does not exist: what would be marked there is nothing, and no file or notation says it.
+- **A clip that follows the chords remembers the key it was written in** (`Follow.key`). Its other notes move by steps of the key, which can only be counted within one key; into another they go as far as the root of the chord does, and to the nearest note of the key there.
+- **MIDI files hold every change of key.** A first one after the first bar no longer counts from the start.
+
+## 111. Linked clips each hold their contents, and are brought in line after a change
+
+**Decision.** Clips with the same `Clip.link` play the same. Each still holds its own notes, lanes, repeat and following, and `keepLinks` compares the song before and after every change, and gives what changed in one to the others.
+
+**Why.** The other way, a shared list of patterns that clips point to, would have to be known by everything that plays, draws, records, exports, cuts or edits a clip. Here none of that knows of links, and a new way of editing keeps them without doing anything for it.
+
+- **It costs little**: a song without links is left at once, and arrays that are the same object need no comparing.
+- **Place and length are each clip's own**, so that the last round of a riff can be cut short.
+- **Trimming the start unlinks**, as the notes then start elsewhere in the clip, and the others would shift. So does a split for the part after it.
+- **Plain copies are linked to each other, not to what they were copied from.** Whoever copies a verse of linked bars to write a second one wants its bars alike, and the first verse left alone.
+- **When several linked clips change differently at once**, as by humanizing them all, the first one wins.
+- **A clip left alone loses its link**, so that a mark always means that there are others.
+- **Recordings are not linked.** Copies of one already play the same sample, and there is nothing in it to edit.

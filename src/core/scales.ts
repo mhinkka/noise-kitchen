@@ -28,6 +28,45 @@ export const SCALE_IDS = Object.keys(SCALES) as ScaleId[];
 /** The key of a song. root: 0 (C) to 11 (B). */
 export interface SongKey { root: number; scale: ScaleId }
 
+/** A change of the key along the song, from a beat on. */
+export interface KeyChange extends SongKey { beat: number }
+/** The keys of a song: the one it starts in, if any, and the changes after that, in order. */
+export interface KeyMap { key?: SongKey; keys?: readonly KeyChange[] }
+/** The most changes of key a song keeps. */
+export const MAX_KEYS = 500;
+
+/** The key that counts at a beat, if any. The same object each time. */
+export function keyAt({ key, keys }: KeyMap, beat: number): SongKey | undefined {
+  let now = key;
+  if (keys) for (const k of keys) { if (k.beat > beat + 1e-6) break; now = k; }
+  return now;
+}
+
+/** The keys between two beats, in order, each from a beat up to another; at least one, whose key may be none. */
+export function keysWithin(m: KeyMap, from: number, to: number): { from: number; to: number; key?: SongKey }[] {
+  const starts = [from, ...(m.keys ?? []).map(k => k.beat).filter(b => b > from + 1e-6 && b < to - 1e-6)];
+  return starts.map((start, i) => ({ from: start, to: starts[i + 1] ?? to, key: keyAt(m, start) }));
+}
+
+/** A key without the beat it may start at. */
+export const plainKey = ({ root, scale }: SongKey): SongKey => ({ root, scale });
+
+/** Changes of key in order, the last of several on a beat, without those that change nothing. own: the key before them. */
+export function tidyKeys(own: SongKey | undefined, keys: readonly KeyChange[]): KeyChange[] {
+  const all = [...new Map(keys.map(k => [k.beat, k])).values()].sort((a, b) => a.beat - b.beat);
+  return all.filter((k, i) => { const was = i ? all[i - 1] : own; return !was || was.root !== k.root || was.scale !== k.scale; });
+}
+
+/** Changes of key read back from storage. */
+export const sanitizeKeys = (x: unknown, own: SongKey | undefined, last: number): KeyChange[] =>
+  tidyKeys(own, (Array.isArray(x) ? x : []).flatMap((k: { beat?: unknown } | null) => {
+    const key = sanitizeKey(k), beat = k?.beat;
+    return key && typeof beat === 'number' && beat > 0 ? [{ beat: Math.min(beat, last), ...key }] : [];
+  })).slice(0, MAX_KEYS);
+
+/** Whether two keys have the same notes, as C major and A minor do. */
+export const sameNotes = (a: SongKey, b: SongKey) => { const notes = (k: SongKey) => SCALES[k.scale].notes.map(n => (n + k.root) % 12).sort((x, y) => x - y).join(); return notes(a) === notes(b); };
+
 /** A key read back from storage, or undefined if it is none. */
 export function sanitizeKey(x: unknown): SongKey | undefined {
   const { root, scale } = (x ?? {}) as Partial<SongKey>;

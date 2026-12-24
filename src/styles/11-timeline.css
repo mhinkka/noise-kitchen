@@ -12,7 +12,7 @@
 .tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
-.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:#1b1c1f;border-bottom:1px solid #000}
+.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:#1b1c1f;border-bottom:1px solid #000}
 .tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:#1b1c1f;border-right:1px solid #000}
 .narrow .tl-corner{display:none}
 .tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -31,6 +31,7 @@
 /* The strips that only some songs have add to the height of the ruler */
 .with-tempos{--tempos:18px}
 .with-meters{--meters:18px}
+.with-keys{--keys:18px}
 .with-chords{--chords:24px}
 .with-sections{--sections:24px}
 /* The sections (sectionRow.tsx). A name stays in sight while its section is, so what cuts it must not be a scroller of its own: clip, not hidden */
@@ -54,6 +55,10 @@
 .tl-tempos.tl-meters{height:var(--meters)}
 .tl-meter{border-left-color:#b48cff;color:#dccbff}
 .tl-meter:hover,.tl-meter:focus-visible{background:#b48cff33}
+/* The keys (keyMarks.tsx) */
+.tl-tempos.tl-keys{height:var(--keys)}
+.tl-keymark{border-left-color:#6fd08c;color:#c4f0d0}
+.tl-keymark:hover,.tl-keymark:focus-visible{background:#6fd08c33}
 .tl-chords{position:relative;box-sizing:border-box;height:var(--chords);flex:none;overflow:hidden;border-bottom:1px solid #000;cursor:pointer;background:var(--lines-bar),#17181a}
 .tl-chords:focus-visible,.tl-sections:focus-visible,.tl-section:focus-visible{outline:2px solid #3d8bfd;outline-offset:-2px}
 .tl-chords i{position:absolute;top:2px;bottom:2px;border-radius:3px;background:#3c3222;pointer-events:none}
@@ -77,7 +82,7 @@
 .tl-numberfield{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;color:#c9cbd1;font-size:13px}
 .tl-numberfield input{width:76px}
 .tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid #0000;border-top-color:#7dff7a;border-bottom-width:0;pointer-events:none}
-.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
 
 .trk-list{list-style:none;margin:0;padding:0}
 .trk-row{border-bottom:1px solid #000}
@@ -147,6 +152,9 @@
 .tl-clip:focus-visible{outline:2px solid #3d8bfd;outline-offset:1px}
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
 .tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:#fffd;pointer-events:none}
+.tl-link{position:absolute;top:1px;right:4px;color:#fff;font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
+/* Linked to a selected clip */
+.tl-clip.tl-mate{outline:1px dashed #fff;outline-offset:-1px}
 .tl-follow{position:absolute;top:1px;left:4px;color:#fff;font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
 .tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0000 0 calc(var(--round) - 1px),#fff8 calc(var(--round) - 1px) var(--round))}
 /* The line of a knob, in a row under its track (lineRow.tsx) */

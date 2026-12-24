@@ -60,6 +60,7 @@ export const TOOLBARS = {
     { id: 'drums', name: 'Drum view', rank: 68, group: 'write', named: true },
     { id: 'stamp', name: 'Chord', rank: 58, group: 'write', named: true },
     { id: 'says', name: 'Selected notes', rank: 30, group: 'says', named: true },
+    { id: 'link', name: 'Linked clips', rank: 48, group: 'says', named: true },
     { id: 'follow', name: 'Follows the chords', rank: 45, group: 'says', named: true },
     { id: 'velocity', name: 'Velocity', rank: 70, group: 'velocity', named: true, end: true },
     { id: 'lane', name: 'Lane', rank: 60, group: 'grid', named: true, end: true },

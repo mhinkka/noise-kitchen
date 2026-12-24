@@ -1,6 +1,6 @@
 // A repeating clip with all its rounds written out as notes, so that each round can be changed by itself. It plays exactly the same. Pure rules.
 // Humanizing needs it: the same small mistakes in every round would sound like a machine too. See decision 101.
-import { chordsUnder, heardPitches } from './chordFollow';
+import { heardPitches, writtenOver } from './chordFollow';
 import { laneEvents, LANE_KINDS, MAX_LANE_POINTS, withLane } from './lanes';
 import type { Clip, Note, Song } from './song';
 import { harmonyOf, heardClip } from './songPlayback';
@@ -44,7 +44,7 @@ export function writtenOut(s: Song, written: Clip): WrittenOut {
     // What the notes of each round are written over: the chords there now, and those remembered where there is none
     const over = Array.from({ length: rounds }, (_, k) => clip.follow!.over.filter(c => c.beat < size).map(c => ({ ...c, beat: tidy(k * size + Math.max(0, c.beat)) }))).flat();
     const follow = { ...clip.follow, over };
-    out = { ...out, follow: { ...follow, over: chordsUnder({ ...out, follow }, s.chords) } };
+    out = { ...out, follow: writtenOver({ ...out, follow }, follow.way, s) };
   }
   return { clip: out, origin, rounds };
 }

@@ -61,9 +61,9 @@ export function playsDrums(instrument: Patch): boolean {
   return ids.size > 0 && p.modules.every(m => !ids.has(m.id) || m.type === 'kit');
 }
 
-/** What the clips of a track follow: the song's chords and key, or undefined where none does. Drums never follow, as their notes are not pitches. */
-export const harmonyOf = ({ chords, key }: Harmony, t: Track): Harmony | undefined =>
-  (chords && t.clips.some(c => c.follow) && !playsDrums(t.instrument) ? { chords, key } : undefined);
+/** What the clips of a track follow: the song's chords and keys, or undefined where none does. Drums never follow, as their notes are not pitches. */
+export const harmonyOf = ({ chords, key, keys }: Harmony, t: Track): Harmony | undefined =>
+  (chords && t.clips.some(c => c.follow) && !playsDrums(t.instrument) ? { chords, key, keys } : undefined);
 
 /** The notes of a track that start from one beat up to another, as they are heard. */
 export const trackNotes = (s: Song, t: Track, from = 0, to = Infinity) => notesStarting(t.clips, from, to, harmonyOf(s, t));

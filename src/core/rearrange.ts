@@ -7,7 +7,9 @@ import { chordAt, MAX_CHORDS, type ChordChange } from './chords';
 import { isAudioClip } from './audioClips';
 import { clipWithin } from './clipCut';
 import { MAX_LANE_POINTS, type LanePoint } from './lanes';
+import { freshLinks, keepLinks } from './clipLinks';
 import { uid } from './patch';
+import { keyAt, MAX_KEYS, plainKey, tidyKeys, type KeyChange } from './scales';
 import { linesOfTrack } from './trackLines';
 import { masterLine } from './mixLines';
 import { MASTER_PARAM, MAX_BEAT, MAX_METERS, MAX_SECTIONS, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, sectionsEnd, songEnd, type Clip, type MeterChange, type MixLines, type Song, type SongLoop, type TempoChange, type Track } from './song';
@@ -57,8 +59,8 @@ function moved(c: Clip, by: number, old: Song, now: Song): Clip {
   return { ...next, audio: { ...next.audio, at: tidy(-beatsBack(now, start, secs)) } };
 }
 
-/** A track's clips in the new song. now: the new song as far as it is made, with its tempos. */
-function rearrangedClips(t: Track, pieces: readonly Kept[], old: Song, now: Song): Clip[] {
+/** A track's clips in the new song. now: the new song as far as it is made, with its tempos; copied: links the copies of a piece to each other only. */
+function rearrangedClips(t: Track, pieces: readonly Kept[], old: Song, now: Song, copied: (piece: Kept) => (c: Clip) => Clip): Clip[] {
   const drums = playsDrums(t.instrument), used = new Set<string>();
   const parts = new Map<Clip, Clip[]>();
   // By piece first, so that the first of several keeps the clip's id; then in the order the clips had
@@ -66,7 +68,7 @@ function rearrangedClips(t: Track, pieces: readonly Kept[], old: Song, now: Song
     for (const c of t.clips) {
       for (const x of clipWithin(c, p, old, t, drums)) {
         const next = moved(x, p.at - p.from, old, now);
-        parts.set(c, [...(parts.get(c) ?? []), used.has(c.id) ? { ...next, id: uid('clip') } : next]);
+        parts.set(c, [...(parts.get(c) ?? []), used.has(c.id) ? { ...copied(p)(next), id: uid('clip') } : next]);
         used.add(c.id);
       }
     }
@@ -148,15 +150,17 @@ const mapMix = (lines: MixLines, fn: (points: Line, pd: ParamDef) => Line): MixL
 
 /**
  * The song made of stretches of itself, one after another. A clip is cut only where two stretches meet that did not meet before, and a note
- * held across such a cut starts again after it. What no stretch holds is gone. Key, swing, mix and instruments stay as they are.
+ * held across such a cut starts again after it. What no stretch holds is gone. Swing, mix and instruments stay as they are.
  */
 export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
   const pieces = placed(stretches), kept = pieces.filter(isKept);
-  const { tempos: _tempos, meters: _meters, chords: _chords, loop: _loop, ...rest } = s;
+  const { tempos: _tempos, meters: _meters, chords: _chords, key: _key, keys: _keys, loop: _loop, ...rest } = s;
   const tempos = rearrangedChanges<TempoChange>(s.tempos ?? [], kept, beat => ({ beat, bpm: tempoAt(s, beat) }), (a, b) => a?.bpm === b?.bpm)
     .filter((x, i, all) => x.bpm !== all[i - 1]?.bpm);
   const chords = rearrangedChanges<ChordChange>(s.chords ?? [], kept, beat => chordAt(s.chords, beat) ?? { beat, root: 0, kind: 'none' },
     (a, b) => (a?.kind ?? 'none') === (b?.kind ?? 'none') && ((a?.kind ?? 'none') === 'none' || (a!.root === b!.root && a!.bass === b!.bass)));
+  const keys = rearrangedChanges<KeyChange>(s.keys ?? [], kept, beat => { const k = keyAt(s, beat); return k && { ...k, beat }; }, (a, b) => a?.root === b?.root && a?.scale === b?.scale);
+  const key = keys.find(k => k.beat === 0) ?? keyAt(s, kept[0]?.from ?? 0), laterKeys = tidyKeys(key, keys.filter(k => k.beat > 0));
   const meters = rearrangedMeters(s, kept);
   const loop = s.loop && rearrangedLoop(s.loop, kept), line = (points: Line, pd: ParamDef) => rearrangedLine(points, pd, pieces);
   // The first tempo is the song's own, from its first beat on
@@ -164,14 +168,16 @@ export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
   // So is the first bar length
   const own = meters.find(m => m.beat === 0)?.beatsPerBar ?? s.beatsPerBar, bars = tidyMeters(own, meters);
   const now: Song = {
-    ...rest, beatsPerBar: own, ...(bars.length ? { meters: bars } : {}), bpm: first?.bpm ?? s.bpm, ...(changes.length ? { tempos: changes } : {}), ...(chords.length ? { chords } : {}), ...(loop ? { loop } : {}),
+    ...rest, beatsPerBar: own, ...(bars.length ? { meters: bars } : {}), bpm: first?.bpm ?? s.bpm, ...(changes.length ? { tempos: changes } : {}), ...(key ? { key: plainKey(key) } : {}), ...(laterKeys.length ? { keys: laterKeys } : {}),
+    ...(chords.length ? { chords } : {}), ...(loop ? { loop } : {}),
     ...(s.auto?.vol ? { auto: { vol: line(s.auto.vol, MASTER_PARAM) } } : {}),
   };
-  return {
+  const fresh = new Map(kept.map(p => [p, freshLinks()] as const)), copied = (p: Kept) => fresh.get(p)!;
+  return keepLinks(s, {
     ...now, tracks: s.tracks.map(t => ({
-      ...t, clips: rearrangedClips(t, kept, s, now), instrument: mapLines(t.instrument, line), ...(t.auto ? { auto: mapMix(t.auto, line) } : {}),
+      ...t, clips: rearrangedClips(t, kept, s, now, copied), instrument: mapLines(t.instrument, line), ...(t.auto ? { auto: mapMix(t.auto, line) } : {}),
     })),
-  };
+  });
 }
 
 /** Why a song made by rearranging cannot be kept, in words for the user; undefined if it can. */
@@ -181,6 +187,7 @@ export function overLimit(s: Song): string | undefined {
   if ((s.chords?.length ?? 0) > MAX_CHORDS) return 'The song would have too many chords.';
   if ((s.tempos?.length ?? 0) > MAX_TEMPOS) return 'The song would have too many tempo changes.';
   if ((s.meters?.length ?? 0) > MAX_METERS) return 'The song would have too many changes of the bar length.';
+  if ((s.keys?.length ?? 0) > MAX_KEYS) return 'The song would have too many changes of key.';
   const master = masterLine(s), lines = [...(master ? [master] : []), ...s.tracks.flatMap(linesOfTrack)];
   return lines.some(l => l.points.length > MAX_LANE_POINTS) ? 'A line would have too many points.' : undefined;
 }

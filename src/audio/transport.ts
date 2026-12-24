@@ -161,7 +161,7 @@ export class Transport implements SongClock {
     this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
     this.reached = { beat: 0, secs: 0 };
     this.meter = barsOf(s);
-    this.tones = { chords: s.chords, key: s.key };
+    this.tones = { chords: s.chords, key: s.key, keys: s.keys };
     const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
     // Another tempo is another sound for those fitted to it
     const takes = JSON.stringify([audio, ...(audio.some(x => x.some(c => c.audio?.bpm)) ? [s.bpm, s.tempos] : [])]);

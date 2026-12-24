@@ -1,7 +1,7 @@
 // The chords along a song: putting, moving, removing and finding them, and notes made of them. The song's sound does not follow
 // them by itself. core/chords.ts holds what chords are; core/tempo.ts does the same for tempos.
 import { chordAt, chordPitches, MAX_CHORDS, type Chord, type ChordChange } from './chords';
-import { chordsUnder } from './chordFollow';
+import { writtenOver } from './chordFollow';
 import { isEffectTrack } from './sends';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type Track } from './song';
 import { playsDrums, playsSeveral } from './songPlayback';
@@ -81,5 +81,5 @@ export function clipOfChords(s: Song): Clip | undefined {
   const start = spans[0].beat;
   const notes = spans.flatMap(c => chordPitches(c).map((pitch): Note => ({ pitch, start: c.beat - start, length: c.end - c.beat, vel: CHORD_VEL })));
   const clip = makeClip(start, spans[spans.length - 1].end - start, notes);
-  return { ...clip, follow: { way: 'shape', over: chordsUnder(clip, s.chords) } };
+  return { ...clip, follow: writtenOver(clip, 'shape', s) };
 }

@@ -5,7 +5,7 @@ import type { Engine } from '../../audio/Engine';
 import { ChordPlayer } from '../../audio/chordPlayer';
 import { chordAt, CHORDS, CHORD_KINDS, chordName, chordPitches, chordRowText, chordsOfKey, makeChord, progressionIn, progressionsOf, type Chord, type ChordKind } from '../../core/chords';
 import { CHORD_VEL, chordPlace, chordSpans, chordTrackOf, putChord, putChords, removeChord, shiftChord } from '../../core/chordTrack';
-import { keyName, noteInKey, type SongKey } from '../../core/scales';
+import { keyAt, keyName, noteInKey, type SongKey } from '../../core/scales';
 import { lastBarEnd, type Song } from '../../core/song';
 import { likelySongKeys } from '../../core/songKey';
 import { barBeat } from '../../core/songTime';
@@ -19,11 +19,14 @@ interface At { x: number; y: number; beat: number }
 /** The key that chords are offered of while nothing says another. */
 const PLAIN_KEY: SongKey = { root: 0, scale: 'major' };
 
+/** The name of a chord at a beat, in the key there. */
+const nameAt = (s: Song, c: Chord, beat: number) => chordName(c, keyAt(s, beat));
+
 /** The row. song: the song as it is; strip.draft holds it with a drag's change. shownId: the track that lets chords be heard; write: puts them on a track as notes, if one can take them. */
 export function ChordRow({ song, engine, shownId, edits, write, ...strip }: StripView & {
   song: Song; engine: Engine; shownId: string; edits: SongEdits; write?: { label: string; run(): void };
 }) {
-  const { zoom, view, draft } = strip, { shown } = draft, { key } = shown;
+  const { zoom, view, draft } = strip, { shown } = draft;
   const [open, setOpen] = useState<At | null>(null), [starting, setStarting] = useState<At | null>(null);
   const [copied, setCopied] = useState<Chord | null>(null);
   const [player] = useState(() => new ChordPlayer(engine));
@@ -31,7 +34,7 @@ export function ChordRow({ song, engine, shownId, edits, write, ...strip }: Stri
   const close = useCallback(() => setOpen(null), []), closeStart = useCallback(() => setStarting(null), []);
 
   const put = (beat: number, c: Chord) => {
-    edits.change(s => putChord(s, beat, c), c.kind === 'none' ? 'Ended a chord' : `Set a chord to ${chordName(c, key)}`);
+    edits.change(s => putChord(s, beat, c), c.kind === 'none' ? 'Ended a chord' : `Set a chord to ${nameAt(song, c, beat)}`);
     const track = chordTrackOf(song, shownId);
     if (track) player.play(track.id, chordPitches(c), CHORD_VEL);
   };
@@ -45,8 +48,8 @@ export function ChordRow({ song, engine, shownId, edits, write, ...strip }: Stri
       {spans.map(c => c.kind !== 'none' && <i key={c.beat} style={{ left: c.beat * zoom, width: (c.end - c.beat) * zoom }} />)}
       <RulerMarks {...strip} className="tl-chord" move={shiftChord} moved="Moved a chord" onOpen={(x, y, beat) => setOpen({ x, y, beat })} onRemove={remove}
         marks={spans.map(c => ({
-          beat: c.beat, text: c.kind === 'none' ? '–' : chordName(c, key), name: `${c.kind === 'none' ? 'No chord' : chordName(c, key)} from ${barBeat(c.beat, shown)}`,
-          tip: `${c.kind === 'none' ? 'No chord' : `${chordName(c, key)} (${CHORDS[c.kind].label.toLowerCase()})`} from here on. Click to change it; drag to move it.`,
+          beat: c.beat, text: c.kind === 'none' ? '–' : nameAt(shown, c, c.beat), name: `${c.kind === 'none' ? 'No chord' : nameAt(shown, c, c.beat)} from ${barBeat(c.beat, shown)}`,
+          tip: `${c.kind === 'none' ? 'No chord' : `${nameAt(shown, c, c.beat)} (${CHORDS[c.kind].label.toLowerCase()})`} from here on. Click to change it; drag to move it.`,
         }))} />
     </Strip>
     {open && <ChordBox key={open.beat} {...open} song={song} copied={copied} write={write} onPut={c => put(open.beat, c)} onRemove={() => remove(open.beat)}
@@ -55,15 +58,15 @@ export function ChordRow({ song, engine, shownId, edits, write, ...strip }: Stri
   </>;
 }
 
-/** The key whose chords are offered: the song's, or the likeliest from its notes. */
-const useOfferedKey = (song: Song) => useMemo(() => song.key ?? likelySongKeys(song)[0] ?? PLAIN_KEY, [song]);
+/** The key whose chords are offered at a beat: the song's there, or the likeliest from its notes. */
+const useOfferedKey = (song: Song, beat: number) => useMemo(() => keyAt(song, beat) ?? likelySongKeys(song)[0] ?? PLAIN_KEY, [song, beat]);
 
 /** The box for the chord at a beat: the chords of the key, any other, and what else can be done there. It stays open, so that chords can be tried. */
 function ChordBox({ x, y, beat, song, copied, write, onPut, onRemove, onCopy, onStart, onClose }: At & {
   song: Song; copied: Chord | null; write?: { label: string; run(): void };
   onPut(c: Chord): void; onRemove(): void; onCopy(c: Chord): void; onStart(): void; onClose(): void;
 }) {
-  const key = useOfferedKey(song), there = song.chords?.find(c => c.beat === beat), set = there?.kind === 'none' ? undefined : there;
+  const key = useOfferedKey(song, beat), there = song.chords?.find(c => c.beat === beat), set = there?.kind === 'none' ? undefined : there;
   // What a change of one field starts from: the chord here, the one that sounds here, or the key's first
   const sounding = chordAt(song.chords, beat), from = set ?? (sounding && sounding.kind !== 'none' ? sounding : chordsOfKey(key)[0]);
   const name = (n: number) => noteInKey(n, key);
@@ -85,7 +88,7 @@ function ChordBox({ x, y, beat, song, copied, write, onPut, onRemove, onCopy, on
         { act: 'none', label: 'No chord from here', disabled: there?.kind === 'none', sep: true },
         ...(there ? [{ act: 'remove', label: 'Remove', keys: 'Del' }] : []),
       ]}>
-      <div className="tl-chordkey">{song.key ? `Chords of ${keyName(key)}` : `Chords of ${keyName(key)}, as no key is chosen`}</div>
+      <div className="tl-chordkey">{keyAt(song, beat) ? `Chords of ${keyName(key)}` : `Chords of ${keyName(key)}, as no key is chosen`}</div>
       <div className="tl-chordpick">
         {chordsOfKey(key).map(c => {
           const on = !!set && set.root === c.root && set.kind === c.kind && set.bass === undefined;
@@ -107,7 +110,7 @@ function ChordBox({ x, y, beat, song, copied, write, onPut, onRemove, onCopy, on
 
 /** Progressions in the key, one chord to a bar from a beat on. */
 function ProgressionMenu({ x, y, beat, song, edits, onClose }: At & { song: Song; edits: SongEdits; onClose(): void }) {
-  const key = useOfferedKey(song), longer = (lastBarEnd(song) ?? 0) > beat;
+  const key = useOfferedKey(song, beat), longer = (lastBarEnd(song) ?? 0) > beat;
   // Chords further on are the user's own: they are only overwritten when asked to
   const [toEnd, setToEnd] = useState(longer && !song.chords?.some(c => c.beat > beat));
   return (

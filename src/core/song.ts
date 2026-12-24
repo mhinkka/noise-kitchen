@@ -15,9 +15,10 @@ import { freshIds, sanitize, uid } from './patch';
 import { MAX_BEAT } from './songTime';
 import { gathered, groupOf, isOn, outputOf, placeTrack, soloedTracks } from './groups';
 import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo, withRenamedTracks } from './sends';
+import { freshLinks, tidyLinks } from './clipLinks';
 import { sanitizeFollow, type Follow } from './chordFollow';
 import { sanitizeChords, type ChordChange } from './chords';
-import { sanitizeKey, type SongKey } from './scales';
+import { sanitizeKey, sanitizeKeys, type KeyChange, type SongKey } from './scales';
 import { sanitizeSwing, type Swing } from './swing';
 import type { Patch } from './types';
 
@@ -41,6 +42,8 @@ export interface Clip {
   audio?: AudioTake;
   /** Follows the chords of the song: its notes are then heard, and shown, moved to them (see core/chordFollow.ts); missing means it does not. */
   follow?: Follow;
+  /** What it has in common with the clips it is linked to, whose contents stay the same as its own (see core/clipLinks.ts). */
+  link?: string;
 }
 
 /** One track: an instrument of its own, and when it plays. */
@@ -105,8 +108,10 @@ export interface Song {
   meters?: MeterChange[];
   /** How it swings when it plays; missing means straight. The notes stay where they are written. */
   swing?: Swing;
-  /** The key it is in, which marks and suggests notes and never changes what plays; missing means none is chosen (see core/songKey.ts). */
+  /** The key it starts in, which marks and suggests notes and never changes what plays; missing means none is chosen (see core/songKey.ts). */
   key?: SongKey;
+  /** Changes of the key after that, in order; missing means none. For the key at a beat, ask keyAt. */
+  keys?: KeyChange[];
   /** Its chords, in order, each from a beat of its own until the next; missing means none. core/chordTrack.ts places them. */
   chords?: ChordChange[];
   /** Its named parts, in order from its first beat; missing means none. core/sections.ts makes them. */
@@ -227,9 +232,9 @@ export function pasteTrack(s: Song, t: Track, after: string, members: readonly T
   const inside = here && !t.isGroup ? here.group : undefined, whole = here && (here.isGroup ? here.id : t.isGroup ? here.group : undefined);
   // Sends go to the same tracks as before, or to the copies of those copied along
   const ids = new Map([...s.tracks.map(x => [x.id, x.id] as const), ...copied.map(x => [x.id, uid('track')] as const)]);
-  const copies = withRenamedTracks(copied, ids).map((x, i): Track => {
+  const fresh = freshLinks(), copies = withRenamedTracks(copied, ids).map((x, i): Track => {
     const { group: _old, ...own } = x, group = i ? ids.get(t.id) : inside;
-    return { ...own, ...(group === undefined ? {} : { group }), id: ids.get(copied[i].id)!, instrument: freshIds(x.instrument), clips: x.clips.map(c => ({ ...c, id: uid('clip') })) };
+    return { ...own, ...(group === undefined ? {} : { group }), id: ids.get(copied[i].id)!, instrument: freshIds(x.instrument), clips: x.clips.map(c => ({ ...fresh(c), id: uid('clip') })) };
   });
   let i = s.tracks.length;
   if (here) for (i = s.tracks.indexOf(here) + 1; whole !== undefined && s.tracks[i]?.group === whole;) i++;
@@ -500,6 +505,9 @@ function sanitizeNote(x: Raw): Note | null {
   return { pitch: clamp(Math.round(x.pitch), 0, 127), start: clamp(x.start, -MAX_BEAT, MAX_BEAT), length: tidyLength(x.length), vel: number(x.vel, 0, 1, DEFAULT_VEL) };
 }
 
+/** The longest name of a link between clips that is kept. */
+const MAX_LINK_NAME = 60;
+
 /** A clip with only its usable notes, or null if it is of a kind not known here or has no place on the timeline. */
 function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
   if ((x.kind !== 'notes' && x.kind !== 'audio') || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
@@ -513,6 +521,7 @@ function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
     ...(isNumber(x.loop) && x.loop > 0 ? { loop: clamp(x.loop, MIN_CLIP_LOOP, MAX_BEAT) } : {}),
     ...(lanes ? { lanes } : {}),
     ...(follow ? { follow } : {}),
+    ...(!audio && typeof x.link === 'string' && x.link && x.link.length <= MAX_LINK_NAME ? { link: x.link } : {}),
   };
 }
 
@@ -597,6 +606,8 @@ export function sanitizeSong(x: unknown): Song | null {
   if (swing) out.swing = swing;
   const key = sanitizeKey(x.key);
   if (key) out.key = key;
+  const keys = sanitizeKeys(x.keys, key, MAX_BEAT);
+  if (keys.length) out.keys = keys;
   const chords = sanitizeChords(x.chords);
   if (chords.length) out.chords = chords;
   const sections = sanitizeSections(x.sections);
@@ -614,5 +625,5 @@ export function sanitizeSong(x: unknown): Song | null {
   if (name !== undefined) out.name = name;
   const desc = tidyText(x.desc, MAX_DESC);
   if (desc?.trim()) out.desc = desc;
-  return out;
+  return tidyLinks(out);
 }

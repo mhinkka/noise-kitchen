@@ -11,8 +11,9 @@ import { clearChords, putTimedChords, type TimedChord } from '../chordTrack';
 import { canFollow, followClips } from '../followClips';
 import { freezeTrack, whyNotFreeze } from '../freeze';
 import { blockOf, membersOf } from '../groups';
-import { keyName, parseKey, SCALE_IDS, SCALES } from '../scales';
-import { setSongKey } from '../songKey';
+import { keepLinks } from '../clipLinks';
+import { keyAt, keyName, MAX_KEYS, parseKey, SCALE_IDS, SCALES } from '../scales';
+import { putKey, removeKey, setSongKey } from '../songKey';
 import { heardClip, playsDrums } from '../songPlayback';
 import { setBypass } from '../bypass';
 import { tidyCategory } from '../categories';
@@ -157,7 +158,11 @@ function noteClipsIn(s: Song, op: string, f: Fields): { track: Track; clips: Cli
 export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
   let s = song;
   const changes: Change[] = [], made: Record<string, string> = {};
+  let last = s;
+  /** Has linked clips follow what the last operation did to one of them, before the next reads them. */
+  const linksKept = () => { last = s = keepLinks(last, s); };
   for (const { op, f } of operationsOf(ops)) {
+    linksKept();
     const track = (k = 'track') => trackIn(s, f.str(k));
     if (isSectionOp(op)) {
       const { song: after, text } = applySectionOp(s, op, f);
@@ -184,7 +189,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
     if (isClipOp(op)) {
       const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f);
       s = done.song;
-      done.made.forEach((id, i) => { made[`part ${i + 2} of ${at.clip.id}`] = id; });
+      done.made.forEach((id, i) => { made[op === 'copyClip' ? `copy ${i + 1} of ${at.clip.id}` : `part ${i + 2} of ${at.clip.id}`] = id; });
       changes.push({ text: done.text, track: at.track.id, clip: at.clip.id });
       f.done();
       continue;
@@ -361,15 +366,18 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         if (!key && name.trim().toLowerCase() !== 'none') {
           throw new ToolInputError(`“${name}” is not a key. Write a note and a scale, as “Bb major”, or “none”. The scales: ${SCALE_IDS.map(id => SCALES[id].label.toLowerCase()).join(', ')}.`);
         }
-        s = setSongKey(s, key);
-        changes.push({ text: key ? `Set the key to ${keyName(key)}` : 'Took the key away' });
+        const bar = f.has('bar') ? f.whole('bar', 1, MAX_BAR) : 1, at = beatOfBar(s, bar), from = at ? ` from bar ${bar} on` : '';
+        if (at && !key && !s.keys?.some(k => k.beat === at)) throw new ToolInputError(`The key does not change at bar ${bar}.`);
+        s = at ? (key ? putKey(s, at, key) : removeKey(s, at)) : setSongKey(s, key);
+        if ((s.keys?.length ?? 0) >= MAX_KEYS) throw new ToolInputError(`A song can have ${MAX_KEYS} changes of key.`);
+        changes.push({ text: key ? `Set the key${from} to ${keyName(key)}` : at ? `Removed the change of key at bar ${bar}` : 'Took the key away' });
         break;
       }
       case 'setChords': {
         const from = beatOfBar(s, f.optNum('bar', 1, MAX_BAR) ?? 1), chords = chordsOf(f.list('chords')), toEnd = f.optBool('toEnd') ?? false;
         s = chords.length ? putTimedChords(s, from, chords, toEnd) : clearChords(s, from);
         const at = from ? ` from bar ${Math.round(barOfBeat(s, from) * 1000) / 1000}` : '';
-        changes.push({ text: chords.length ? `Set the chords${at}: ${chordRowText(chords.map(c => c.chord), s.key)}${toEnd ? ', to the end of the song' : ''}` : `Removed the chords${at}` });
+        changes.push({ text: chords.length ? `Set the chords${at}: ${chordRowText(chords.map(c => c.chord), keyAt(s, from))}${toEnd ? ', to the end of the song' : ''}` : `Removed the chords${at}` });
         break;
       }
       case 'followChords': {
@@ -402,6 +410,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
     }
     f.done();
   }
+  linksKept();
   return { song: gate(s), changes, made };
 }
 

@@ -5,7 +5,7 @@ import { gmLabel, type GmProgram } from '../generalMidi';
 import { chordName } from '../chords';
 import { instrumentName } from '../instrumentInfo';
 import { MAX_LIVE_VOICES, voicesAtOnce } from '../midiImport';
-import { keyName } from '../scales';
+import { keyAt, keyName } from '../scales';
 import { placedSections } from '../sections';
 import { effectTracks } from '../sends';
 import { barCount, trackName, type Song, type Track } from '../song';
@@ -115,8 +115,8 @@ export function songDigest(s: Song, origins: ReadonlyMap<string, TrackOrigin> = 
     `Name: ${s.name?.trim() || 'Untitled song'}`,
     s.desc?.trim() && `Description: ${s.desc.trim()}`,
     `Tempo: ${s.bpm} BPM${s.tempos?.length ? `, changing ${s.tempos.length} times` : ''}; ${s.beatsPerBar} beats to a bar${s.meters ? ` at the start, then ${some(s.meters.map(m => `${m.beatsPerBar} from bar ${barNumberAt(s, m.beat)}`))}` : ''}; ${barCount(s)} bars; master volume ${pct(s.vol ?? 1)}`,
-    `Key: ${s.key ? keyName(s.key) : 'not marked'}`,
-    s.chords?.length && `Chords: ${some(s.chords.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s)}`))}`,
+    `Key: ${s.key ? keyName(s.key) : 'not marked'}${s.keys ? `${s.key ? '' : ' at the start'}, then ${some(s.keys.map(k => `${keyName(k)} from bar ${barNumberAt(s, k.beat)}`))}` : ''}`,
+    s.chords?.length && `Chords: ${some(s.chords.map(c => `${chordName(c, keyAt(s, c.beat))} at ${barBeat(c.beat, s)}`))}`,
     `Sections: ${s.sections?.length ? 'named' : 'none named'}. The stretches counted below: ${stretches.map(x => x.name).join(', ')}`,
     `Most notes at once: ${voices}. An ordinary computer plays about ${MAX_LIVE_VOICES} without crackling.`,
     `Effect tracks: ${effects.length ? effects.map(t => `${t.id} “${trackName(t)}”`).join(', ') : 'none'}`,

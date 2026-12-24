@@ -1,4 +1,4 @@
-// Strips of the ruler, where a press on a beat opens something, and marks on them, each at a beat of the song: tempo changes, bar lengths and chords. A mark can be dragged along the song, and a
+// Strips of the ruler, where a press on a beat opens something, and marks on them, each at a beat of the song: tempo changes, bar lengths, keys and chords. A mark can be dragged along the song, and a
 // click, a right-click, a finger held on it or Enter opens it.
 import type { Song } from '../../core/song';
 import { snapTo, type Grid } from '../../core/timeline';

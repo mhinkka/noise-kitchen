@@ -9,8 +9,8 @@ export interface TrackKeyTargets {
   clipsSelected: boolean;
   actions: TrackActions;
   copyClips(cut: boolean): void;
-  /** Pastes what was copied, on or after a track. */
-  paste(trackId: string): void;
+  /** Pastes what was copied, on or after a track. linked: clips are to stay the same as those copied. */
+  paste(trackId: string, linked?: boolean): void;
 }
 
 /** Carries out a key pressed in the tracks view. Returns whether it was one of these. */
@@ -25,8 +25,8 @@ export function trackKey(e: React.KeyboardEvent, { shownId, clipsSelected, actio
     actions.onRemove(on);
     return true;
   }
-  if (e.shiftKey || e.altKey || (k !== 'v' && getSelection()?.toString())) return false;
-  if (k === 'v') paste(on ?? shownId);
+  if ((e.shiftKey && k !== 'v') || e.altKey || (k !== 'v' && getSelection()?.toString())) return false;
+  if (k === 'v') paste(on ?? shownId, e.shiftKey);
   else if (k === 'd' && on) actions.onDuplicate(on);
   else if (k === 'c' || k === 'x') {
     if (clipsSelected && !on) copyClips(k === 'x');

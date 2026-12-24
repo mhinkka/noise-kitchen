@@ -1,5 +1,5 @@
 // Switching on and off that clips follow the chords of the song. How their notes move is in core/chordFollow.ts.
-import { chordsUnder, FOLLOW_WAYS, heardPitches, settled, type FollowWay, type Harmony } from './chordFollow';
+import { chordsUnder, FOLLOW_WAYS, heardPitches, settled, writtenOver, type FollowWay, type Harmony } from './chordFollow';
 import { mergedClip } from './clipOverlap';
 import { putClip, type Clip, type Song, type Track } from './song';
 import { harmonyOf, playsDrums } from './songPlayback';
@@ -37,7 +37,7 @@ export function followClips(s: Song, ids: readonly string[], way: FollowWay | nu
     const t = s.tracks.find(x => x.id === trackId)!;
     if (!way) return clip.follow ? putClip(out, trackId, writtenDown(s, t, clip)) : out;
     if (clip.follow) return clip.follow.way === way ? out : putClip(out, trackId, { ...clip, follow: { ...clip.follow, way } });
-    return canFollow(s, t, clip) ? putClip(out, trackId, { ...clip, follow: { way, over: chordsUnder(clip, s.chords) } }) : out;
+    return canFollow(s, t, clip) ? putClip(out, trackId, { ...clip, follow: writtenOver(clip, way, s) }) : out;
   }, s);
 }
 

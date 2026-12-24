@@ -46,13 +46,13 @@ export interface LaneHandlers extends FadeHandlers {
   onMenu(e: React.MouseEvent, trackId: string, clip?: Clip): void;
 }
 
-/** A track's lane. chords, songKey: the song's, which clips may follow; open: the clip whose notes are shown; hint: shown while it is empty. */
-export function Lane({ track, chords, songKey, name, zoom, bars, tempo, selected, open, hint, on, children }: {
-  track: Track; chords: Harmony['chords']; songKey: Harmony['key']; name: string; zoom: number; bars: Bars; tempo: Tempo; selected: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
+/** A track's lane. harmony: the song's chords and keys, which clips may follow; links: the links of the selected clips, whose others are marked; open: the clip whose notes are shown; hint: shown while it is empty. */
+export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, links, open, hint, on, children }: {
+  track: Track; harmony: Harmony; name: string; zoom: number; bars: Bars; tempo: Tempo; selected: readonly string[]; links: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
   /** What is drawn under its clips. */
   children?: React.ReactNode;
 }) {
-  const harmony = useMemo(() => harmonyOf({ chords, key: songKey }, track), [chords, songKey, track]);
+  const harmony = useMemo(() => harmonyOf(song, track), [song, track]);
   return (
     <div className="tl-lane" role="group" aria-label={`Clips of ${name}`} onPointerDown={e => on.laneDown(e, track.id)}
       onDoubleClick={e => { if (e.target === e.currentTarget) on.onAdd(track.id, e.clientX); }} onContextMenu={e => on.onMenu(e, track.id)}>
@@ -61,12 +61,13 @@ export function Lane({ track, chords, songKey, name, zoom, bars, tempo, selected
       {track.clips.map(c => {
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
-          <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
+          <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '') + (!sel && c.link && links.includes(c.link) ? ' tl-mate' : '')} tabIndex={0} role="button" aria-pressed={sel}
+            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.link ? ', linked' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
             {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} harmony={c.follow && harmony} />}
             {c.follow && <i className="tl-follow" aria-hidden="true" data-tip-title="Follows the chords" data-tip={`This clip ${followText(c.follow.way)}: change a chord, and its notes move along. Right-click it to choose how, or to stop.`}>♪</i>}
+            {c.link && <i className="tl-link" aria-hidden="true" data-tip-title="Linked" data-tip="This clip and those linked to it stay the same: change one, and the others change too. Select it to see them, and right-click it to unlink it.">⧉</i>}
             {c.loop && <span className="tl-rounds" />}
             <i className="tl-edge tl-edge-start" onPointerDown={e => on.edgeDown(e, track.id, c, 'start')} />
             <i className="tl-edge tl-edge-end" onPointerDown={e => on.edgeDown(e, track.id, c, 'end')} />

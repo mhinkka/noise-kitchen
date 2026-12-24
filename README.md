@@ -26,7 +26,9 @@ Beside each track's head is its lane, where clips say when it plays. Draw, move,
 
 A clip put on top of others can be merged with them, or push them later.
 
-Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, changes of tempo and bar length, and lines after them move along.
+**Linked clips** stay the same: change the notes of one, and all of them change, on whatever track they are. Make them with *Duplicate linked* or *Paste linked clips here* in the menu, for a beat or a riff that comes back through the song. Each has a ⧉ and its own place and length, and selecting one outlines the others. *Unlink* lets a clip go its own way; so does trimming its start, or splitting it, for the part after the split. Plain copies are linked to each other as the clips were, but not to those. Recordings cannot be linked.
+
+Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, changes of tempo, bar length and key, and lines after them move along.
 
 Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reordered, and *Add track* starts one from any instrument.
 
@@ -102,7 +104,9 @@ Sections are saved with the song, in files and links too, and go into MIDI files
 
 Choosing a key does not change how the song sounds (unless clips follow the chords, see below): in the piano roll the rows outside it turn dark and its first note gets a line and a name, written with sharps or flats as the key is. With **Scale** on there, the notes you add land in the key and those you move go along it, so that chords stay in tune; hold Alt to place them freely. Right-click for *Move all into* the key.
 
-*Transpose the song…* in the same menu moves all notes and the key up or down, drums excepted. MIDI files bring their key along, and take it with them.
+*Transpose the song…* in the same menu moves all notes and the key up or down, drums excepted. MIDI files bring their keys along, and take them with them.
+
+**The key can change along the way**: right-click a bar number and choose *Change the key from bar … on…*. The changes show as marks above the bars, to drag, click or remove. The piano roll, the names of the chords, the chords on offer, clips that follow the chords and QUANT all go by the key of the place. This moves no notes; to lift the last chorus into another key, choose *Transpose bars …* in the same menu, which moves the notes, the chords and the key there, and splits clips that reach over the ends.
 
 #### Chords
 
@@ -517,6 +521,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Change the song's tempo | Type it next to the play button and press Enter; it is the tempo where the playhead is | Tap the number next to the play button |
 | Change the tempo from some bar on | Right-click the bar numbers or the timeline → *Change the tempo here…*; then drag or click its mark | Hold the timeline → *Change the tempo here…*; then drag or tap its mark |
 | Change the bar length from some bar on | Right-click the bar numbers or the timeline → *Change the bar length from bar … on…*; then drag or click its mark | Hold the timeline → the same entry; then drag or tap its mark |
+| Change the key from some bar on, or transpose those bars | Right-click the bar numbers or the timeline → *Change the key from bar … on…*; then drag or click its mark; Del removes it | Hold the timeline → the same entry; then drag or tap its mark |
 | Insert empty bars, or delete bars, on all tracks | Right-click the bar numbers or the timeline → *Insert empty bars before bar …*; or loop the bars you want gone, then → *Delete bars …, where the loop is* | Hold the timeline, same entries |
 | Bend notes, add vibrato, or move volume and pan | In the piano roll, choose a *Lane* and paint in the strip under the notes; a click sets one step of the grid | The same, with a finger |
 | Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off | The same with a finger |
@@ -531,6 +536,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move clips | Drag them, also to another track, or use the arrow keys; Alt ignores the grid; Esc gives up the drag. On top of other clips, you are asked whether to merge them, crossfade recordings, or move the others later | Tap a clip, then drag it |
 | Make a clip longer or shorter | Drag its ends, or Shift + ← / → | Tap a clip, then drag its ends |
 | Copy clips | Ctrl / ⌘ + drag, or Ctrl+D to place the copies right after | Clip menu, Duplicate |
+| Make linked copies of clips, which change together | Ctrl+Shift+D to place them right after; or Ctrl+C, then Ctrl+Shift+V where they should go | Clip menu, *Duplicate linked*; or Copy, then hold a finger on the lane, *Paste linked clips here* |
 | Make a clip repeat | Right-click it, choose *Repeat the notes when made longer* (or *the recording*), then drag its right edge out: it plays again to fill the length. Select several clips first to switch them all; *Play … only once* switches it off | Hold the clip, same entry |
 | Copy, cut and paste clips | Ctrl+C, Ctrl+X, Ctrl+V: they go where the mouse is, if it is over a track's lane, or else to the playhead on the track shown; or right-click the lane, *Paste clips here* | Clip menu, Copy or Cut; then hold a finger on the lane, *Paste clips here* |
 | Copy, cut and paste a whole track | Click its name, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |

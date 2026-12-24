@@ -1,5 +1,6 @@
 // How the tracks view changes the song: in undoable steps, and with a draft that shows a drag before it counts.
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { keepLinks } from '../../core/clipLinks';
 import type { Song } from '../../core/song';
 import { useLatest } from '../hooks';
 
@@ -37,6 +38,6 @@ export function useDraft(song: Song, edits: SongEdits): Draft {
     preview(null);
     if (change && change(songRef.current) !== songRef.current) editsRef.current.change(change, label);
   }, [preview, songRef, editsRef]);
-  const shown = useMemo(() => (fn ? fn(song) : song), [fn, song]);
+  const shown = useMemo(() => (fn ? keepLinks(song, fn(song)) : song), [fn, song]);
   return { shown, preview, commit };
 }

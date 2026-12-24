@@ -1,5 +1,5 @@
 // Tells a module which notes the song offers now and which come next, with the exact time, so that it can change with the chord.
-import { chordPlaces, songNotesAt, type NoteSource } from '../core/songNotes';
+import { notePlaces, songNotesAt, type NoteSource } from '../core/songNotes';
 import { timeOf, type Span } from '../core/songTime';
 import type { SongClock } from './songClock';
 
@@ -30,7 +30,7 @@ export class SongNotes {
     else if (song.serial !== this.seen) this.spans = [...this.spans.filter(s => timeOf(s, s.to) > now - MEMORY), ...song.spans];
     this.seen = song.serial;
     let notes = at(song.position());
-    for (const { t, beat } of chordPlaces(this.spans, song.harmony.chords)) {
+    for (const { t, beat } of notePlaces(this.spans, song.harmony)) {
       const there = at(beat);
       if (t <= now) notes = there;
       else if (there.join() !== notes.join()) return { notes, next: { t, notes: there } };

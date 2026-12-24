@@ -6,7 +6,7 @@ import { withFades } from './clipFades';
 import { putClip, type Clip, type Note, type Song } from './song';
 import { secondsBetween } from './songTime';
 import { canStack } from './takePicking';
-import { chordsUnder, type Harmony } from './chordFollow';
+import { writtenOver, type Harmony } from './chordFollow';
 import { harmonyOf, notesStarting } from './songPlayback';
 import type { PlacedClip } from './timeline';
 
@@ -66,7 +66,7 @@ export function mergedClip(clips: readonly Clip[], harmony?: Harmony): Clip {
   }
   const follow = clips.find(c => c.follow)?.follow;
   const plain: Clip = { id: clips[0].id, kind: 'notes', start, length: end - start, notes: [...notes.values()] };
-  const one: Clip = follow ? { ...plain, follow: { ...follow, over: chordsUnder(plain, harmony?.chords) } } : plain;
+  const one: Clip = follow ? { ...plain, follow: writtenOver(plain, follow.way, harmony ?? {}) } : plain;
   return LANE_KINDS.reduce((c, k) => {
     // Of several values on one beat, the last is the one that lasts
     const points = new Map(laneEvents(clips, k, start, end).map(e => [tidy(e.beat - start), e.value]));

@@ -25,8 +25,8 @@ const MOST_TEXTS = 1000;
 /** One track of a file: its events in order, its name and texts if it has any, and the tick where it ends. */
 export interface MidiTrack { name?: string; texts?: MidiText[]; events: MidiEvent[]; end: number }
 
-/** What a file holds. damaged: part of it could not be read; key: the key it says it is in, by its sharps, or flats below 0. */
-export interface MidiFile { ticksPerBeat: number; tracks: MidiTrack[]; damaged: boolean; key?: KeySignature }
+/** What a file holds. damaged: part of it could not be read; key: the key it says it is in, by its sharps, or flats below 0; keys: every key it names, in order, each from a tick on. */
+export interface MidiFile { ticksPerBeat: number; tracks: MidiTrack[]; damaged: boolean; key?: KeySignature; keys?: (KeySignature & { tick: number })[] }
 
 /** The largest file that is read, in bytes. */
 export const MAX_MIDI_BYTES = 5 * 1024 * 1024;
@@ -82,7 +82,7 @@ function textOf(bytes: Uint8Array): string {
 }
 
 /** Reads the events of one track into `into`, which keeps what was read before a Cut. plain: the file counts in seconds, so tempos mean nothing; onKey: told of the keys. */
-function readTrack(r: Reader, into: MidiTrack, plain: boolean, onKey: (key: NonNullable<MidiFile['key']>) => void) {
+function readTrack(r: Reader, into: MidiTrack, plain: boolean, onKey: (key: KeySignature & { tick: number }) => void) {
   let tick = 0, status = 0, port = 0;
   while (!r.done) {
     tick += r.varying();
@@ -94,7 +94,7 @@ function readTrack(r: Reader, into: MidiTrack, plain: boolean, onKey: (key: NonN
       const kind = TEXTS[type], text = kind && textOf(data);
       if (type === 0x03 && into.name === undefined) into.name = text || undefined;
       else if (kind && text && (into.texts ??= []).length < MOST_TEXTS) into.texts.push({ tick, kind, text });
-      if (type === 0x59 && data.length >= 2) { const sharps = data[0] << 24 >> 24; if (Math.abs(sharps) <= 7) onKey({ sharps, minor: data[1] === 1 }); }
+      if (type === 0x59 && data.length >= 2) { const sharps = data[0] << 24 >> 24; if (Math.abs(sharps) <= 7) onKey({ tick, sharps, minor: data[1] === 1 }); }
       if (type === 0x21 && data.length) port = data[0];
       if (type === 0x51 && data.length >= 3 && !plain) {
         const micros = data[0] * 65536 + data[1] * 256 + data[2];
@@ -145,14 +145,15 @@ export function readMidiFile(bytes: Uint8Array): MidiFile | { error: string } {
   if (!ticksPerBeat) return { error: 'That MIDI file is damaged: it does not say how long a beat is.' };
 
   const tracks: MidiTrack[] = [];
-  let damaged = false, key: MidiFile['key'];
+  let damaged = false;
+  const keys: NonNullable<MidiFile['keys']> = [];
   while (bytes.length - r.at >= 8) {
     const kind = tag(r.at);
     r.at += 4;
     const length = r.number(4), from = r.at;
     if (kind === 'MTrk') {
       const track: MidiTrack = { events: [], end: 0 };
-      try { readTrack(new Reader(bytes, from, Math.min(bytes.length, from + length)), track, plain, k => { key ??= k; }); } catch (e) {
+      try { readTrack(new Reader(bytes, from, Math.min(bytes.length, from + length)), track, plain, k => keys.push(k)); } catch (e) {
         if (!(e instanceof Cut)) throw e;
         damaged = true;
       }
@@ -160,5 +161,7 @@ export function readMidiFile(bytes: Uint8Array): MidiFile | { error: string } {
     }
     r.at = from + length;
   }
-  return { ticksPerBeat, tracks, damaged, ...(key ? { key } : {}) };
+  keys.sort((a, b) => a.tick - b.tick);
+  const [first] = keys;
+  return { ticksPerBeat, tracks, damaged, ...(first ? { key: { sharps: first.sharps, minor: first.minor }, keys } : {}) };
 }

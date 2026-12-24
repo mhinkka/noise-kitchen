@@ -16,14 +16,19 @@ export interface ClipMenuFacts {
   follow: ModMenuItem[];
   /** Whether the clips have notes to humanize. */
   notes: boolean;
+  /** Whether some are linked to other clips. */
+  linked: boolean;
 }
+
+/** What linking means, for the entries that do it. */
+export const LINKED_TIP = 'Linked clips stay the same: change the notes of one, and the others change too. Each has its own place and length.';
 
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
 export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuItem[] =>
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, notes }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, notes, linked }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
     [
       { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
@@ -59,7 +64,9 @@ export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, 
       { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
       { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
+      ...(take ? [] : [{ act: 'duplinked', label: 'Duplicate linked', keys: 'Ctrl+Shift+D', tip: LINKED_TIP }]),
     ],
+    linked ? [{ act: 'selectlinked', label: 'Select all linked to it' }, { act: 'unlink', label: 'Unlink', tip: 'From now on it changes by itself. Its notes stay as they are.' }] : [],
     [{ act: 'remove', label: 'Remove', keys: 'Del' }],
   ]);
 }

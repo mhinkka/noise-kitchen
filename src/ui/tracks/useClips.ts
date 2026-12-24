@@ -4,6 +4,7 @@
 import { useCallback, useState } from 'react';
 import { splitClips } from '../../core/clipCut';
 import { clipsUnder, crossfadeOverlaps, mergeOverlaps, overlapWays, pushOverlaps } from '../../core/clipOverlap';
+import { asLinks, linkOrigin, unlinkClips, withLinked, type LinkedCopy } from '../../core/clipLinks';
 import { barsAfter } from '../../core/bars';
 import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type Clip, type Song } from '../../core/song';
 import { stackTakes } from '../../core/takePicking';
@@ -32,7 +33,7 @@ export interface TimelineView {
 /** How far an arrow key moves a clip while nothing snaps, in beats. */
 const FREE_STEP = 0.25;
 
-const putAll = (s: Song, placed: readonly PlacedClip[]) => placed.reduce((x, p) => putClip(x, p.trackId, p.clip), s);
+const putAll = (s: Song, placed: readonly LinkedCopy[]) => placed.reduce((x, p) => putClip(linkOrigin(x, p), p.trackId, p.clip), s);
 
 /** The clips' state and handlers. rowIds: the tracks in sight, as view.rowAt counts them; grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
  * chosen by a click; onOpen: its notes are to be edited. onMenu opens the menu of a clip or an empty place. */
@@ -50,7 +51,7 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
   const { beatAt, rowAt, scroller, inset, focus } = view;
 
   /** Adds clips, or puts changed ones in place, as one undo step that the label tells, and selects them. */
-  const put = (placed: readonly PlacedClip[], label: string, step: SongEdits['change'] = edits.change) => {
+  const put = (placed: readonly LinkedCopy[], label: string, step: SongEdits['change'] = edits.change) => {
     if (!placed.length) return;
     step(s => putAll(s, placed), label);
     select(placed.map(p => p.clip.id));
@@ -58,13 +59,13 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
   };
 
   /** Clips that wait on top of others, how many those are, what can be done about it, what was selected before, and the label of the step they make. */
-  const [asking, setAsking] = useState<{ placed: readonly PlacedClip[]; under: number; ways: ReturnType<typeof overlapWays>; before: readonly string[]; label: string } | null>(null);
+  const [asking, setAsking] = useState<{ placed: readonly LinkedCopy[]; under: number; ways: ReturnType<typeof overlapWays>; before: readonly string[]; label: string } | null>(null);
 
   /**
    * Whether clips would land on others, which the user is then asked about. steady: clips that are over others already may stay so,
    * as when they pass over them step by step.
    */
-  const asks = (placed: readonly PlacedClip[], label: string, steady = false) => {
+  const asks = (placed: readonly LinkedCopy[], label: string, steady = false) => {
     const ids = placed.map(p => p.clip.id), then = putAll(song, placed), under = clipsUnder(then, ids);
     const known = new Set(steady ? clipsUnder(song, ids).map(p => p.clip.id) : []);
     if (!under.some(p => !known.has(p.clip.id))) return false;
@@ -73,7 +74,7 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     return true;
   };
   /** Puts clips in place like put, asking first if they land on others. Returns whether they are in place. */
-  const land = (placed: readonly PlacedClip[], label: string, step?: SongEdits['change'], steady = false) => {
+  const land = (placed: readonly LinkedCopy[], label: string, step?: SongEdits['change'], steady = false) => {
     if (asks(placed, label, steady)) return false;
     put(placed, label, step);
     return true;
@@ -194,7 +195,14 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     edits.change(s => removeClips(s, selected), clipsLabel('Removed', selected.length));
     focus(null);
   };
-  const duplicate = () => { land(duplicateClips(placedClips(song, selected)), clipsLabel('Duplicated', selected.length)); };
+  /** Copies of the selected clips right after them. linked: they stay the same as those from then on. */
+  const duplicate = (linked = false) => {
+    const placed = placedClips(song, selected), copies = duplicateClips(placed);
+    land(linked ? asLinks(song, copies, placed.map(p => p.clip.id)) : copies, `${clipsLabel('Duplicated', selected.length)}${linked ? ', linked' : ''}`);
+  };
+  /** Unlinks the selected clips, so that each changes by itself. */
+  const unlink = () => edits.change(s => unlinkClips(s, selected), clipsLabel('Unlinked', selected.length));
+  const selectLinked = () => select(withLinked(song, selected));
   /** Splits the selected clips at a beat, and selects the parts after it. */
   const split = (beat: number) => {
     const { song: next, after } = splitClips(song, selected, beat);
@@ -210,10 +218,11 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     if (copied) trackClipboard.write(copied);
     return selected.length;
   };
-  /** Pastes copied clips from a beat on, the topmost on a track. Returns where they end, if they are in place. */
-  const paste = (rows: readonly (readonly Clip[])[], trackId: string, beat: number): number | undefined => {
-    const placed = placeCopies(song, rows, trackId, beat);
-    return land(placed, clipsLabel('Pasted', placed.length)) ? spanOf(placed)!.end : undefined;
+  /** Pastes copied clips from a beat on, the topmost on a track. linked: they are to stay the same as those copied, where these are still in the song. Returns where they end, if they are in place. */
+  const paste = (rows: readonly (readonly Clip[])[], trackId: string, beat: number, linked = false): number | undefined => {
+    const copies = placeCopies(song, rows, trackId, beat), placed: LinkedCopy[] = linked ? asLinks(song, copies, rows.flat().map(c => c.id)) : copies;
+    if (linked && !placed.some(p => p.origin)) flash('Pasted plain copies: only clips of notes that are still in this song can be linked to.');
+    return land(placed, `${clipsLabel('Pasted', placed.length)}${placed.some(p => p.origin) ? ', linked' : ''}`) ? spanOf(placed)!.end : undefined;
   };
   /** Whether every selected clip repeats, and switching that for all of them. */
   const repeats = selected.length > 0 && placedClips(song, selected).every(p => p.clip.loop);
@@ -229,7 +238,7 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     if (k === 'e' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) { split(playhead()); return true; }
     if (target.closest('[role=slider]')) return false;
     if (e.ctrlKey || e.metaKey) {
-      if (k === 'd' && !e.shiftKey) duplicate();
+      if (k === 'd') duplicate(e.shiftKey);
       else if (k === 'a') select(song.tracks.flatMap(t => t.clips.map(c => c.id)));
       else return false;
       return true;
@@ -254,5 +263,5 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     return true;
   };
 
-  return { selected, select, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, split, copy, paste, asking, settle, repeats, toggleRepeat, key, isEmpty: songEnd(song) === 0 };
+  return { selected, select, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, unlink, selectLinked, split, copy, paste, asking, settle, repeats, toggleRepeat, key, isEmpty: songEnd(song) === 0 };
 }

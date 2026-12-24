@@ -2,6 +2,7 @@
 // rules: which tracks can be frozen, what is recorded, and the key that says whether a recording still is what the instrument would play.
 // Volume, pan, sends, mute and recordings on the track are not in it: those work on a frozen track as on any other. See decision 100.
 import { enginePatch } from './bypass';
+import { unlinked } from './clipLinks';
 import type { Lanes } from './lanes';
 import { samplesOf } from './multi';
 import { isEffectTrack } from './sends';
@@ -46,11 +47,11 @@ export function frozenPart(s: Song, t: Track): FrozenPart | null {
   // To the end of the whole song: a sequencer or a drone plays on where the track has no clips
   const to = lastBarEnd(s);
   if (!to || secondsBetween(s, 0, to) > MOST_FROZEN) return null;
-  const { bpm, beatsPerBar, meters, tempos, swing, key, chords } = s;
+  const { bpm, beatsPerBar, meters, tempos, swing, key, keys, chords } = s;
   return {
     to,
     song: {
-      bpm, beatsPerBar, ...(meters ? { meters } : {}), ...(tempos ? { tempos } : {}), ...(swing ? { swing } : {}), ...(key ? { key } : {}), ...(chords ? { chords } : {}),
+      bpm, beatsPerBar, ...(meters ? { meters } : {}), ...(tempos ? { tempos } : {}), ...(swing ? { swing } : {}), ...(key ? { key } : {}), ...(keys ? { keys } : {}), ...(chords ? { chords } : {}),
       tracks: [{ id: 'frozen', color: '#000000', instrument: t.instrument, clips: t.clips.filter(c => c.kind === 'notes').map(playedClip), vol: 1, pan: 0 }],
     },
   };
@@ -66,7 +67,7 @@ export interface FrozenNeed { key: string; samples: readonly string[] }
 /** What the recording of a part depends on. version: of the app, as another may sound different. */
 export function frozenNeed({ song, to }: FrozenPart, version: string): FrozenNeed {
   const [t] = song.tracks, patch = enginePatch(t.instrument);
-  const text = JSON.stringify([version, to, FROZEN_TAIL, { ...song, tracks: [] }, t.clips, heardPatch(patch)]);
+  const text = JSON.stringify([version, to, FROZEN_TAIL, { ...song, tracks: [] }, t.clips.map(unlinked), heardPatch(patch)]);
   return { key: `${hash(text, 1)}${hash(text, 2)}`, samples: [...new Set(patch.modules.flatMap(samplesOf))] };
 }
 

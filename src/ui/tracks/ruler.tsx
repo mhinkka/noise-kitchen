@@ -10,6 +10,8 @@ import { useRaf } from '../hooks';
 import { LoopStrip } from './loopStrip';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
+import { KeyMarks } from './keyMarks';
+import { removeKey } from '../../core/songKey';
 import { MeterMarks } from './meterMarks';
 import { TempoMarks } from './tempoMarks';
 import type { TimelineView } from './useClips';
@@ -24,11 +26,12 @@ export function AtPlayhead({ transport, zoom, left = 0, className }: { transport
   return <i ref={el} className={className} aria-hidden="true" />;
 }
 
-/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo, onMeter: a click on the mark of a tempo or of a bar length; sections, chords: their rows, if they show. */
-export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, sections, chords, onMenu, onTempo, onMeter }: {
+/** The ruler. song: as shown, with a drag's change; onMenu: a right click on a beat; onTempo, onMeter, onKey: a click on the mark of a tempo, a bar length or a key; sections, chords: their rows, if they show. */
+export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, sections, chords, onMenu, onTempo, onMeter, onKey }: {
   beats: number; zoom: number; song: Song; grid: Grid;
   transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits; sections?: React.ReactNode; chords?: React.ReactNode;
   onMenu(e: React.MouseEvent, beat: number): void; onTempo(x: number, y: number, beat: number): void; onMeter(x: number, y: number, beat: number): void;
+  onKey(x: number, y: number, beat: number): void;
 }) {
   const { beatsPerBar, meters } = song;
   const { beatAt, scroller, inset } = view;
@@ -70,9 +73,10 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
         <LoopStrip song={song} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />
         {song.tempos && <TempoMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onTempo} />}
         {meters && <MeterMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onMeter} />}
+        {song.keys && <KeyMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onKey} onRemove={beat => edits.change(s => removeKey(s, beat), 'Removed a change of key')} />}
         {chords}
         <div className="tl-bars" ref={place} onContextMenu={e => { e.preventDefault(); onMenu(e, Math.max(0, beatAt(e.clientX))); }} onPointerDown={seek} onKeyDown={keys} tabIndex={0} role="slider" aria-label="Playhead"
-          aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there. Right-click to change the tempo or the bar length, or to insert or delete bars.">
+          aria-valuemin={0} aria-valuemax={beats} aria-valuenow={0} title="Click to move the playhead there. Right-click to change the tempo, the bar length or the key, or to insert or delete bars.">
           {numbers.map(n => <span key={n} style={{ left: barOf(song, n).start * zoom }}>{n + 1}</span>)}
           <AtPlayhead transport={transport} zoom={zoom} className="tl-mark" />
         </div>

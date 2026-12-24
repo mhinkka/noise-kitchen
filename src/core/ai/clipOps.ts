@@ -1,18 +1,20 @@
-// The assistant's operations that cut, fade and fit clips (part of edit_song): splitting a clip at a place, the fades of a recording, and
-// fitting one to the song's tempo. The rules are in core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
+// The assistant's operations that copy, cut, fade and fit clips (part of edit_song): copies of a clip, linked or not, splitting a clip at a
+// place, the fades of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
 import { barAt, barOfBeat, beatOfBar } from '../bars';
 import { isAudioClip, MAX_TAKE_SECS } from '../audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, withBpm } from '../audioTime';
 import { splitClips, splitsAt } from '../clipCut';
 import { withFades } from '../clipFades';
+import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
+import { copyClips } from '../timeline';
 import type { Fields } from './opFields';
-import { ToolInputError } from './toolInput';
+import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['splitClip', 'setFades', 'fitTempo'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'setFades', 'fitTempo'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
@@ -21,6 +23,11 @@ export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly stri
 /** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. */
 export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields): { song: Song; text: string; made: string[] } {
   const where = `on “${trackName(track)}”`;
+  if (op === 'copyClip') return copyClip(s, track, clip, f);
+  if (op === 'unlinkClip') {
+    if (!clip.link) throw new ToolInputError(`The clip ${clip.id} is not linked.`);
+    return { song: unlinkClips(s, [clip.id]), text: `Unlinked a clip ${where}`, made: [] };
+  }
   if (op === 'splitClip') {
     const bar = f.num('bar', 1, 10_000), beat = beatOfBar(s, bar);
     if (!splitsAt(clip, beat)) {
@@ -35,6 +42,23 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
   const fadeIn = f.optNum('in', 0, MAX_TAKE_SECS), fadeOut = f.optNum('out', 0, MAX_TAKE_SECS);
   if (fadeIn === undefined && fadeOut === undefined) throw new ToolInputError('setFades needs “in” or “out”, in seconds.');
   return { song: putClip(s, track.id, withFades(clip, { in: fadeIn, out: fadeOut })), text: `Changed the fades of a recording ${where}`, made: [] };
+}
+
+/** The most copies made at once. */
+const MOST_COPIES = 200;
+
+/** Puts copies of a clip at the starts of bars, linked to it if asked to. */
+function copyClip(s: Song, from: Track, clip: Clip, f: Fields): { song: Song; text: string; made: string[] } {
+  const bars = f.list('bars'), linked = f.optBool('linked') ?? false, to = f.has('track') ? trackIn(s, f.str('track')) : from;
+  if (!bars.length || bars.length > MOST_COPIES || bars.some(b => typeof b !== 'number' || !(b >= 1 && b <= 10_000))) throw new ToolInputError(`copyClip needs “bars”, a list of 1 to ${MOST_COPIES} bars to put copies at.`);
+  if (to.isGroup) throw new ToolInputError(`“${trackName(to)}” is a group, which has no clips.`);
+  if (linked && isAudioClip(clip)) throw new ToolInputError('Only clips of notes can be linked. Copies of a recording play the same sample anyway.');
+  const plain = (bars as number[]).flatMap(bar => copyClips([{ trackId: to.id, clip: { ...clip, start: beatOfBar(s, bar) } }]));
+  const copies: LinkedCopy[] = linked ? asLinks(s, plain, plain.map(() => clip.id)) : plain;
+  return {
+    song: copies.reduce((x, p) => putClip(linkOrigin(x, p), p.trackId, p.clip), s), made: copies.map(p => p.clip.id),
+    text: `Copied a clip ${`on “${trackName(from)}”`} to ${bars.length === 1 ? `bar ${bars[0]}` : `${bars.length} places`}${to === from ? '' : ` on “${trackName(to)}”`}${linked ? ', linked' : ''}`,
+  };
 }
 
 /** Fits a recording to the song's tempo, or gives it its own speed back. */

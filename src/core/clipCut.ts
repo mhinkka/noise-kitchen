@@ -1,7 +1,7 @@
 // Cutting clips: what a stretch of the song holds of a clip, and splitting clips in two at a beat. The pieces play what the clip played.
 // Rearranging a song (core/rearrange.ts) cuts by the same rules. See decisions 63 and 76.
 import { isAudioClip } from './audioClips';
-import { chordsUnder, settled } from './chordFollow';
+import { settled, writtenOver } from './chordFollow';
 import { withFades } from './clipFades';
 import { uid } from './patch';
 import { MIN_LENGTH, type Clip, type Note, type Song, type Track } from './song';
@@ -16,7 +16,7 @@ const near = (a: number, b: number) => Math.abs(a - b) < HAIR;
 const GOES_ON = 1;
 
 /** One round of a repeating clip as a clip of its own, that plays the same. */
-function roundOf({ loop, ...c }: Clip, k: number): Clip {
+function roundOf({ loop, link: _link, ...c }: Clip, k: number): Clip {
   const start = c.start + k * loop!;
   return { ...c, start: tidy(start), length: tidy(Math.min(loop!, c.start + c.length - start)) };
 }
@@ -48,7 +48,7 @@ function heldOver(c: Clip, s: Song, t: Track): Clip {
   const harmony = harmonyOf(s, t), heard = settled(c, harmony);
   const notes = heard.notes.flatMap(n => (goesOn(n) ? [{ ...n, length: tidy(-n.start) }, { ...n, start: 0, length: tidy(n.start + n.length) }] : [n]));
   const next = { ...heard, notes };
-  return heard.follow && harmony ? { ...next, follow: { ...heard.follow, over: chordsUnder(next, harmony.chords) } } : next;
+  return heard.follow && harmony ? { ...next, follow: writtenOver(next, heard.follow.way, harmony) } : next;
 }
 
 /**

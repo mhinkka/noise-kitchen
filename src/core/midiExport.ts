@@ -199,7 +199,7 @@ export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: Mid
     events: [...meters.map((m): MidiEvent => ({ tick: tickOf(m.beat), kind: 'meter', ...meterOf(m.beatsPerBar) })), ...tempos.map((t): MidiEvent => ({ tick: tickOf(t.beat), kind: 'tempo', bpm: t.bpm }))].sort((a, b) => a.tick - b.tick),
   };
   return {
-    file: { ticksPerBeat: TICKS, tracks: [head, ...chosen.map(c => written.get(c.track)!)], damaged: false, ...(s.key ? { key: signatureOf(s.key) } : {}) },
+    file: { ticksPerBeat: TICKS, tracks: [head, ...chosen.map(c => written.get(c.track)!)], damaged: false, ...(s.key ? { key: signatureOf(s.key) } : {}), ...(s.keys ? { keys: s.keys.map(k => ({ tick: tickOf(k.beat), ...signatureOf(k) })) } : {}) },
     remarks: [...channels.values()].flatMap(g => lossOf(g, chosen)),
   };
 }

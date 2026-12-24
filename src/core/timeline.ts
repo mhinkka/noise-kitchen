@@ -4,6 +4,7 @@ import { barAt, barLineFrom, barOf, barsOf, runAt, type Bars } from './bars';
 import { shiftFollow } from './chordFollow';
 import { LANE_KINDS, LANES, shiftLane, withLane } from './lanes';
 import { clamp } from './params';
+import { freshLinks, unlinked } from './clipLinks';
 import { uid } from './patch';
 import { MIN_LENGTH, sectionsEnd, songEnd, type Clip, type Song } from './song';
 
@@ -72,7 +73,7 @@ const ROOM_AFTER = 8, MIN_BARS = 32;
 
 /** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. */
 export function timelineBeats(s: Song, fill = 0): number {
-  const last = barAt(s, barLineFrom(s, Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s), s.meters?.[s.meters.length - 1].beat ?? 0))).index;
+  const last = barAt(s, barLineFrom(s, Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s), s.meters?.[s.meters.length - 1].beat ?? 0, s.keys?.[s.keys.length - 1].beat ?? 0))).index;
   return Math.max(barOf(s, Math.max(last + ROOM_AFTER, MIN_BARS)).start, Math.ceil(fill));
 }
 
@@ -122,9 +123,11 @@ export function shiftClips(placed: readonly PlacedClip[], beats: number, rows: n
   return placed.map((p, i) => ({ trackId: trackIds[at[i] + down], clip: { ...p.clip, start: p.clip.start + by } }));
 }
 
-/** Copies of clips, in the same places, with ids of their own. */
-export const copyClips = (placed: readonly PlacedClip[]): PlacedClip[] =>
-  placed.map(p => ({ ...p, clip: { ...p.clip, id: uid('clip') } }));
+/** Copies of clips, in the same places, with ids of their own. They are linked to each other as the clips were, but not to those. */
+export function copyClips(placed: readonly PlacedClip[]): PlacedClip[] {
+  const fresh = freshLinks();
+  return placed.map(p => ({ ...p, clip: { ...fresh(p.clip), id: uid('clip') } }));
+}
 
 /** The stretch of the song clips take up together, or undefined for none. */
 export const spanOf = (placed: readonly PlacedClip[]): { start: number; end: number } | undefined =>
@@ -145,7 +148,7 @@ const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 /**
  * A clip with its start or end moved to a beat, at least `min` beats from its other end. Its notes and lanes stay where they are in
  * the song, and those it no longer covers are kept for when it is made longer again. In a repeating clip, the
- * repeats stay where they are too.
+ * repeats stay where they are too. A linked clip whose start moves is linked no more, as its notes now start elsewhere in it.
  */
 export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = MIN_LENGTH): Clip {
   if (edge === 'end') return { ...c, length: Math.max(min, beat - c.start) };
@@ -158,7 +161,7 @@ export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = M
     return { ...n, start: at >= loop ? 0 : at };
   });
   // A recording stays where it is in the song, so it starts that much earlier in the clip
-  const moved: Clip = { ...c, start, length: end - start, notes, ...(c.audio ? { audio: { ...c.audio, at: tidy(c.audio.at - by) } } : {}), ...(c.follow ? { follow: shiftFollow(c.follow, by, loop) } : {}) };
+  const moved: Clip = { ...unlinked(c), start, length: end - start, notes, ...(c.audio ? { audio: { ...c.audio, at: tidy(c.audio.at - by) } } : {}), ...(c.follow ? { follow: shiftFollow(c.follow, by, loop) } : {}) };
   return LANE_KINDS.reduce((clip, k) => (c.lanes?.[k] ? withLane(clip, k, shiftLane(c.lanes[k], by, loop, LANES[k].rest)) : clip), moved);
 }
 

@@ -54,10 +54,16 @@ export function writeMidiFile(file: MidiFile): Uint8Array {
     let last = 0;
     const add = (tick: number, bytes: readonly number[]) => { append(data, varying(tick - last)); append(data, bytes); last = tick; };
     if (name) add(0, meta(NAME, new TextEncoder().encode(name)));
-    if (!i && file.key) add(0, meta(KEY, [file.key.sharps & 255, file.key.minor ? 1 : 0]));
-    let said = 0;
-    /** Writes the texts up to a tick. */
-    const say = (tick: number) => { for (; said < texts.length && texts[said].tick <= tick; said++) add(texts[said].tick, meta(TEXTS[texts[said].kind], new TextEncoder().encode(texts[said].text))); };
+    // The key it starts in, and those that follow at their places
+    const keys = i ? [] : [...(file.key ? [{ tick: 0, ...file.key }] : []), ...(file.keys ?? []).filter(k => k.tick > 0)];
+    let said = 0, keyed = 0;
+    const sign = (tick: number) => { for (; keyed < keys.length && keys[keyed].tick <= tick; keyed++) add(keys[keyed].tick, meta(KEY, [keys[keyed].sharps & 255, keys[keyed].minor ? 1 : 0])); };
+    sign(0);
+    /** Writes the texts and the keys up to a tick. */
+    const say = (tick: number) => {
+      for (; said < texts.length && texts[said].tick <= tick; said++) { sign(texts[said].tick); add(texts[said].tick, meta(TEXTS[texts[said].kind], new TextEncoder().encode(texts[said].text))); }
+      sign(tick);
+    };
     for (const e of events) { say(e.tick); add(e.tick, bytesOf(e)); }
     say(Infinity);
     add(Math.max(last, end), meta(END, []));

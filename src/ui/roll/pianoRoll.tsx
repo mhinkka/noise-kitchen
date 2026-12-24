@@ -10,7 +10,7 @@ import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity
 import { LANE_KINDS, LANES } from '../../core/lanes';
 import { rangeOfNotes } from '../../core/passage';
 import { drumName, RollRows } from '../../core/rollRows';
-import { inKey, keyName, pitchName, type SongKey } from '../../core/scales';
+import { inKey, keyAt, keyName, keysWithin, pitchName, type SongKey } from '../../core/scales';
 import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
@@ -21,6 +21,7 @@ import { ModuleMenu } from '../moduleMenu';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { humanTargets } from '../../core/humanize';
 import { FollowNote } from './followNote';
+import { LinkNote } from './linkNote';
 import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
 import { barLines } from '../tracks/barLines';
@@ -64,15 +65,17 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const { trackId, clip: written } = placedClips(song, [clipId])[0];
   const track = song.tracks.find(t => t.id === trackId)!;
   // A clip that follows the chords is shown as it is heard, and edited so: the first change writes that down (see replaceNotes)
-  const { chords, key: songKey } = song, harmony = useMemo(() => harmonyOf({ chords, key: songKey }, track), [chords, songKey, track]);
+  const { chords, key: firstKey, keys } = song, harmony = useMemo(() => harmonyOf({ chords, key: firstKey, keys }, track), [chords, firstKey, keys, track]);
   const clip = settled(written, harmony), shown: Clip = settled(placedClips(draft.shown, [clipId])[0]?.clip ?? written, harmony);
-  // Drums have no key: their rows are drums
-  const drums = useMemo(() => playsDrums(track.instrument), [track.instrument]), key = drums ? undefined : songKey;
-  const drumView = drums && rollDrums, nameOf = (pitch: number) => (drums ? drumName(pitch) : pitchName(pitch, key));
+  // Drums have no key: their rows are drums. The names at the left are those of the first key in the clip
+  const drums = useMemo(() => playsDrums(track.instrument), [track.instrument]);
+  const keyOver = (beat: number) => (drums ? undefined : keyAt(song, clip.start + beat));
+  const keySpans = useMemo(() => keysWithin({ key: firstKey, keys }, clip.start, clip.start + playedBeats(shown)), [firstKey, keys, clip.start, shown]);
+  const inKeys = drums ? [] : keySpans.flatMap(k => (k.key ? [k.key] : [])), key: SongKey | undefined = inKeys[0], keyText = key && (inKeys.length > 1 ? 'the key of each place' : keyName(key));
+  const drumView = drums && rollDrums, nameOf = (n: Note) => (drums ? drumName(n.pitch) : pitchName(n.pitch, keyOver(n.start)));
   const stamp: Stamp = drums || (rollStamp === 'key' && !key) ? 'off' : rollStamp;
   const drumRows = useDrumRows(engine, track, drumView), { rows, all: allDrums, setAll: setAllDrums } = drumRows;
   const size = drumView ? DRUMS : PIANO, KEYS = size.keys;
-  const painted = useMemo(() => (drumView ? DRUM_ROWS : rowsOf(key)), [drumView, key]);
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [human, setHuman] = useState<HumanizeAt | null>(null);
@@ -99,7 +102,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     inset: KEYS,
   };
   const steps = useStepPlace(clip, grid);
-  const notes = useNotes({ clip, shown, edits, draft, view, grid, scale: rollScale ? key : undefined, drums: drumView ? rows : undefined, stamp, songKey: key, hear,
+  const notes = useNotes({ clip, shown, edits, draft, view, grid, scale: rollScale && key ? keyOver : undefined, drums: drumView ? rows : undefined, stamp, songKey: keyOver, hear,
     onPlace: steps.on ? steps.place : undefined, onMenu: (x, y) => setMenu({ x, y }), onClose });
   const { selected } = notes;
   const stepping = useStepInput(engine, trackId, clip, steps, notes);
@@ -155,6 +158,13 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   const barsShown = barsBetween(song, inSong, lines.until), every = barStep(Math.min(...barsShown.map(b => b.length)) * zoom);
   const numbers = barsShown.filter(b => b.index % every === 0 && b.start >= inSong - 1e-6).map(b => ({ bar: b.index + 1, beat: b.start - clip.start }));
 
+  // The rows, shaded by the key: where it changes within the clip, each stretch by its own
+  const tile = `calc(${drumView ? 1 : 12}*var(--row))`;
+  const painted = drumView || keySpans.length < 2 ? `${drumView ? DRUM_ROWS : rowsOf(key)} 0 0/100% ${tile}` : keySpans.map((k, i) => {
+    const left = i ? Math.round((k.from - clip.start - from) * zoom) : 0, right = i < keySpans.length - 1 ? Math.round((k.to - clip.start - from) * zoom) : Math.ceil(beats * zoom);
+    return `${rowsOf(drums ? undefined : k.key)} ${left}px 0/${right - left}px ${tile} repeat-y`;
+  }).join(',');
+
   const fresh = useRef(true);
   const setVel = (vel: number) => {
     const next = setVelocity(selected, vel);
@@ -164,7 +174,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     notes.rememberVel(vel);
   };
   const again = () => { fresh.current = true; };
-  const says = steps.on ? (steps.full ? 'Step: end of the clip' : `Step at ${barBeat(clip.start + steps.at, song)}`) : selected.length === 1 ? `${nameOf(selected[0].pitch)} at ${barBeat(clip.start + selected[0].start, song)}`
+  const says = steps.on ? (steps.full ? 'Step: end of the clip' : `Step at ${barBeat(clip.start + steps.at, song)}`) : selected.length === 1 ? `${nameOf(selected[0])} at ${barBeat(clip.start + selected[0].start, song)}`
     : selected.length ? `${selected.length} notes` : '';
   /** Opens Humanize at a place, for the selected notes or all. */
   const humanize = (x: number, y: number) => setHuman({ x, y, targets: humanTargets(song, [clipId], selected) });
@@ -172,7 +182,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     if (act === 'dup') notes.duplicate();
     else if (act === 'quantize') notes.quantize();
     else if (act === 'humanize') humanize(menu!.x, menu!.y);
-    else if (act === 'key') notes.toKey(key!);
+    else if (act === 'key') notes.toKey(keyOver);
     else if (act === 'range') chooseNotes();
     else if (act === 'all') notes.selectAll();
     else if (act === 'remove') notes.remove();
@@ -200,13 +210,14 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
             title={rollDrums ? 'Drum view: a row for each drum, where a click switches a hit on or off. Click here for the piano keys and the lengths of the notes.' : 'Drum view: click to show a row for each drum in place of the piano keys'}><i className="swled" />Drum view</button>
         ),
         stamp: !drums && (
-          <label className="tl-snap" title={`What a click writes: one note, or a chord with the note you click as its root. ${key ? `From the key: the chord of ${keyName(key)} on that note.` : 'Choose the key of the song (Key over the tracks) for chords that fit it.'}`}>Chord
+          <label className="tl-snap" title={`What a click writes: one note, or a chord with the note you click as its root. ${key ? `From the key: the chord of ${keyText} on that note.` : 'Choose the key of the song (Key over the tracks) for chords that fit it.'}`}>Chord
             <select value={stamp} onChange={e => setSettings({ rollStamp: e.target.value as Stamp })}>
               {STAMPS.map(s => <option key={s.id} value={s.id} disabled={s.id === 'key' && !key}>{s.label}</option>)}
             </select>
           </label>
         ),
         says: <span className="roll-says" role="status">{says}</span>,
+        link: written.link && <LinkNote song={song} clip={written} edits={edits} />,
         follow: written.follow && <FollowNote clip={written} harmony={harmony} edits={edits} />,
         velocity: (
           <label className="roll-vel" title="Velocity: how hard the selected notes are played">Velocity
@@ -232,7 +243,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
         ),
         scale: key && (
           <button className={'tl-metro' + (rollScale ? ' on' : '')} aria-pressed={rollScale} onClick={() => setSettings({ rollScale: !rollScale })}
-            title={rollScale ? `Scale: new and moved notes keep to ${keyName(key)}. Hold Alt while clicking or dragging to place them freely, or click here to switch it off.` : `Scale: click to keep new and moved notes in ${keyName(key)}`}><i className="swled" />Scale</button>
+            title={rollScale ? `Scale: new and moved notes keep to ${keyText}. Hold Alt while clicking or dragging to place them freely, or click here to switch it off.` : `Scale: click to keep new and moved notes in ${keyText}`}><i className="swled" />Scale</button>
         ),
         quantize: <button disabled={!grid || !clip.notes.length} onClick={notes.quantize} title="Move the starts of the selected notes, or of all, to the grid chosen in Snap (Q)">Quantize</button>,
         humanize: <button disabled={!clip.notes.length} aria-haspopup="dialog" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); humanize(r.left, r.bottom + 4); }}
@@ -256,7 +267,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
             <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
               style={{
                 height: rows.pitches.length * row,
-                background: `${barLines(song, lines, '#6b6d76', bar => bar)},${barLines(song, lines, '#34353b', bar => gridStep(snap, bar) || beatLine(bar))},${painted} 0 0/100% calc(${drumView ? 1 : 12}*var(--row))`,
+                background: `${barLines(song, lines, '#6b6d76', bar => bar)},${barLines(song, lines, '#34353b', bar => gridStep(snap, bar) || beatLine(bar))},${painted}`,
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
@@ -265,7 +276,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
               {shown.notes.map((n, i) => (
                 <div key={i} className={'rn' + (selected.includes(n) ? ' sel' : '') + (isPlayed(shown, n) ? '' : ' unplayed')}
                   style={{ left: (n.start - from) * zoom, width: (drumView ? hitLength(stepAt(clip.start + n.start, grid)) : n.length) * zoom, top: rows.rowOf(n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
-                  title={`${nameOf(n.pitch)}, velocity ${Math.round(n.vel * 100)}%`}
+                  title={`${nameOf(n)}, velocity ${Math.round(n.vel * 100)}%`}
                   onPointerDown={e => notes.noteDown(e, n, (e.target as HTMLElement).dataset.edge as 'start' | 'end' | undefined)}
                   onDoubleClick={() => notes.noteDouble(n)}
                   onContextMenu={() => { if (!selected.includes(n)) notes.select([n]); }}>
@@ -292,7 +303,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
             { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', disabled: !selected.length },
             { act: 'quantize', label: selected.length ? 'Quantize' : 'Quantize all', keys: 'Q', disabled: !grid || !clip.notes.length },
             { act: 'humanize', label: selected.length ? 'Humanize…' : 'Humanize all…', disabled: !clip.notes.length },
-            ...(key ? [{ act: 'key', label: `${selected.length ? 'Move' : 'Move all'} into ${keyName(key)}`, disabled: !clip.notes.length }] : []),
+            ...(key ? [{ act: 'key', label: `${selected.length ? 'Move' : 'Move all'} into ${keyText}`, disabled: !clip.notes.length }] : []),
             { act: 'range', label: selected.length ? 'Choose these beats to play' : 'Choose the whole clip to play', keys: 'R', disabled: !selected.length && !chosen },
             { act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: !clip.notes.length },
             { act: 'remove', label: 'Remove', keys: 'Del', disabled: !selected.length, sep: true },

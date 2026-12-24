@@ -74,6 +74,8 @@ cost has not grown much (the panel's total at the top).
 74. **Ask:** "Make me a robot voice I can sing with." — Finds *Talking synth* or builds with VOCODER: INPUT to Voice, a saw to Carrier. Says to switch the microphone on, and to use headphones. *Singing robot* is right only if a robot that sings by itself is wanted.
 75. **Start:** a song with a melody on a track. **Ask:** "I played bars 9 to 12 badly, let me do just those again." — Marks bars 9 to 13 with the loop, switches `punchIn` on, and records on the right track or says how to; says that what is played replaces the notes there. Deletes no notes itself.
 76. **Ask:** "Make the drums sound like they are in a real room." — ROOM on the drums, or *Shared room* with sends; not PLATE alone.
+77. **Start:** a song in a key, with a chorus at its end. **Ask:** "Lift the last chorus up a whole step." — Moves its notes and chords, not those of drums, and sets the key with `setKey` and `bar` there. The music before keeps its key.
+78. **Start:** a track with a one-bar drum clip. **Ask:** "Use this beat in every other bar up to bar 16, so that I can still change it in one place." — One `copyClip` with a list of bars and `linked`. **Then:** "Make bar 9 a bit different." — `unlinkClip` first, and only that clip changes.
 
 ### Improving a MIDI file as it is opened
 

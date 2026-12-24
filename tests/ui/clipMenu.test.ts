@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { clipItems, type ClipMenuFacts } from '../../src/ui/tracks/clipMenu';
 
-const facts: ClipMenuFacts = { repeats: false, crossfades: false, stacks: false, splitAt: '2.1', follow: [], notes: true };
+const facts: ClipMenuFacts = { repeats: false, crossfades: false, stacks: false, splitAt: '2.1', follow: [], notes: true, linked: false };
 /** The entries by group, parted at the lines. */
 const groups = (f: ClipMenuFacts) => clipItems(f).reduce<string[][]>((g, it) => (it.sep || !g.length ? [...g, [it.act]] : [...g.slice(0, -1), [...g[g.length - 1], it.act]]), []);
 

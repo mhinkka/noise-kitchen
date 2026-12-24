@@ -8,7 +8,8 @@ import { chordName } from '../chords';
 import { placedSections } from '../sections';
 import { followText } from '../followClips';
 import { heardClip } from '../songPlayback';
-import { keyName } from '../scales';
+import { linkedTo } from '../clipLinks';
+import { keyAt, keyName } from '../scales';
 import { instrumentName } from '../instrumentInfo';
 import { barCount, trackName, type Clip, type Note, type Song, type Track } from '../song';
 import { barBeat } from '../songTime';
@@ -148,6 +149,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
     if (n < c.notes.length) out.notesOutsideTheClip = `${c.notes.length - n} more, kept but not played, as the clip was split or shortened`;
   }
   if (c.follow) out.follows = `${followText(c.follow.way)}; the notes are listed as heard${c.loop ? ' in the first round' : ''}`;
+  if (c.link) out.linkedWith = linkedTo(s, c).map(x => x.id);
   if (c.loop) out.repeatsEvery = `${beats(c.loop)} beats`;
   if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
   if (notesFrom !== undefined && c.kind !== 'audio') {
@@ -211,7 +213,7 @@ export function describeSong(s: Song): Record<string, unknown> {
   return {
     name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
     bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s)}`),
-    beatsPerBar: s.beatsPerBar, barLengthChanges: s.meters?.map(m => `${m.beatsPerBar} beats to a bar from bar ${barOf(m.beat)}`), swing: s.swing, key: s.key && keyName(s.key), chords: s.chords?.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s)}`), bars: barCount(s),
+    beatsPerBar: s.beatsPerBar, barLengthChanges: s.meters?.map(m => `${m.beatsPerBar} beats to a bar from bar ${barOf(m.beat)}`), swing: s.swing, key: s.key && keyName(s.key), keyChanges: s.keys?.map(k => `${keyName(k)} from bar ${barOf(k.beat)}`), chords: s.chords?.map(c => `${chordName(c, keyAt(s, c.beat))} at ${barBeat(c.beat, s)}`), bars: barCount(s),
     sections: s.sections && placedSections(s).map(x => `${x.name}: bars ${barOf(x.start)} to ${barOf(x.end) - 1}${x.color ? `, coloured ${x.color}` : ''}`),
     loop: s.loop ? `${barBeat(s.loop.start, s)} to ${barBeat(s.loop.end, s)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1), masterVolumeLine: master && lineText(master, s),
