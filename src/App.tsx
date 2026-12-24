@@ -422,7 +422,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     }
     if (name) { flash(`Added a track with “${name}”.`); return; }
     if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
-    flash('Added a track with an empty rack. Choose an instrument for it in the Instrument menu, or add modules.');
+    flash('Added a track with a new instrument. Choose another for it in the Instrument menu, or add modules.');
   };
   const newTrackRef = useLatest(newTrack);
   /** The same, for the palette, which is drawn again only when what it is given changes. */
