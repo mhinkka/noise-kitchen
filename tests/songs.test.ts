@@ -1,8 +1,9 @@
 // Every example song must load cleanly, be heard, and fit the instruments that play it.
 import { describe, expect, it, vi } from 'vitest';
 import { enginePatch } from '../src/core/bypass';
+import { barAt, beatOfBar } from '../src/core/bars';
 import { chordAt, CHORDS } from '../src/core/chords';
-import { inKey } from '../src/core/scales';
+import { inKey, keyAt } from '../src/core/scales';
 import { songNotesAt } from '../src/core/songNotes';
 import { placedSections } from '../src/core/sections';
 import { lastBarEnd, sanitizeSong, songEnd, type Song } from '../src/core/song';
@@ -59,7 +60,7 @@ describe('the sections of the songs', () => {
     const made = s.make(), all = placedSections(made);
     expect(all.length).toBeGreaterThan(3);
     expect(all[all.length - 1].end).toBe(lastBarEnd(made));
-    for (const x of all) expect([x.length > 0, x.start % made.beatsPerBar]).toEqual([true, 0]);
+    for (const x of all) expect([x.length > 0, x.start - barAt(made, x.start).start]).toEqual([true, 0]);
   });
 
   /** The share of the notes in the first bars of a section that come again in another. */
@@ -135,6 +136,26 @@ describe('One bar, many chords', () => {
   });
   it('plays nothing outside its key but the raised seventh of the chord on E', () => {
     for (const i of [1, 2, 3, 4]) for (const n of played(s, i)) if (!inKey(s.key!, n.pitch)) expect(n.pitch % 12).toBe(8);
+  });
+});
+
+describe('Waltz in the middle', () => {
+  const s = song('Waltz in the middle'), brass = s.tracks.findIndex(t => t.name === 'Brass');
+  const bars = (track: number, from: number, to: number) => played(s, track).filter(n => n.start >= beatOfBar(s, from) && n.start < beatOfBar(s, to)).map(n => [n.pitch, n.start - beatOfBar(s, from)]);
+
+  it('plays the choruses from linked clips, the last ones a whole tone higher', () => {
+    s.tracks.slice(1, 6).forEach((t, i) => { if (t.name !== 'Whistle') expect(bars(i + 1, 29, 37), t.name).toEqual(bars(i + 1, 13, 21)); });
+    expect(bars(brass, 13, 21)).toHaveLength(27);
+    for (const from of [54, 62]) expect(bars(brass, from, from + 8)).toEqual(bars(brass, 13, 21).map(([pitch, at]) => [pitch + 2, at]));
+    expect(new Set(s.tracks[brass].clips.slice(0, 4).map(c => c.link)).size).toBe(1);
+  });
+  it('is in its key everywhere but over the chord of B, which leads to the new one', () => {
+    s.tracks.forEach((t, i) => { if (!playsDrums(t.instrument)) for (const n of played(s, i)) if (!inKey(keyAt(s, n.start)!, n.pitch)) expect([t.name, chordAt(s.chords, n.start)!.root]).toEqual([t.name, 11]); });
+  });
+  it('has its bars and keys where its description says', () => {
+    expect([barAt(s, beatOfBar(s, 37)).length, barAt(s, beatOfBar(s, 53)).length, barAt(s, beatOfBar(s, 54)).length]).toEqual([3, 2, 4]);
+    expect(s.keys).toEqual([{ root: 4, scale: 'major', beat: beatOfBar(s, 54) }]);
+    expect(placedSections(s).map(x => barAt(s, x.start).index + 1)).toEqual([1, 5, 13, 21, 29, 37, 54, 62, 70]);
   });
 });
 

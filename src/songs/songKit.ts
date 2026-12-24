@@ -64,8 +64,8 @@ function chordOf(name: string): Chord {
  * Chords one after another, such as "Am7 F 2/ G E7". A number and a slash set how many beats those after it last, as in melody;
  * length: until then. up: moves them by some semitones.
  */
-export function progression(text: string, up = 0, length = 4): TimedChord[] {
-  const out: TimedChord[] = [];
+export function progression(text: string, up = 0, length = 4): { chord: Chord; length: number }[] {
+  const out: { chord: Chord; length: number }[] = [];
   for (const word of text.trim().split(/\s+/)) {
     if (word.endsWith('/')) length = beats(word.slice(0, -1));
     else out.push({ chord: transposeChord(chordOf(word), up), length });
@@ -73,8 +73,21 @@ export function progression(text: string, up = 0, length = 4): TimedChord[] {
   return out;
 }
 
-/** A clip that follows the chords of the song in a way, its notes written over one chord, such as "Am7". */
-export const following = (clip: Clip, way: FollowWay, over: string): Clip => ({ ...clip, follow: sanitizeFollow({ way, over: [{ ...chordOf(over), beat: 0 }] }) });
+/**
+ * A clip that follows the chords of the song in a way. over: the chords its notes were written over, as in progression, such as "Am7".
+ * key: the one they were written in, for a clip that is also heard in another.
+ */
+export function following(clip: Clip, way: FollowWay, over: string, key?: SongKey): Clip {
+  let beat = 0;
+  const chords = progression(over).map(({ chord, length }) => { const at = beat; beat += length; return { ...chord, beat: at }; });
+  return { ...clip, follow: sanitizeFollow({ way, over: chords, key }) };
+}
+
+/** A clip that is heard at several beats, as linked clips (see core/clipLinks.ts): change one, and all change. */
+export function linked(clip: Clip, starts: readonly number[]): Clip[] {
+  const link = uid('link');
+  return starts.map(start => ({ ...clip, id: uid('clip'), start, link }));
+}
 
 /** Notes moved up or down by some semitones. */
 export const moved = (notes: readonly Note[], semitones: number): Note[] => notes.map(n => ({ ...n, pitch: n.pitch + semitones }));
@@ -155,39 +168,53 @@ interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: numb
 }
 
 /** An instrument with lines for its knobs, from points in bars. */
-const automated = (p: Patch, lines: Record<string, Line>, beatsPerBar: number) => Object.entries(lines).reduce((q, [knob, points]) => {
+const automated = (p: Patch, lines: Record<string, Line>, beatOf: (bar: number) => number) => Object.entries(lines).reduce((q, [knob, points]) => {
   const [module, param] = knob.split('.');
-  return withLine(q, module, param, points.map(([bar, value]) => [bar * beatsPerBar, value]));
+  return withLine(q, module, param, points.map(([bar, value]) => [beatOf(bar), value]));
 }, p);
 
 /** The parts of a song: names, each with the bar where it starts, counted from 0. */
 type Parts = readonly (readonly [name: string, bar: number])[];
+
+/** Changes of the bar length along a song: the bar where each starts, counted from 0, and the beats in a bar from there. */
+type Meters = readonly (readonly [bar: number, beatsPerBar: number])[];
+
+/** The beat where a bar of a song starts, counted from 0, for a song whose bars change their length: each bar is counted by those before it. */
+export function barStarts(meters: Meters, beatsPerBar = 4): (bar: number) => number {
+  return bar => {
+    let beat = 0, from = 0, length = beatsPerBar;
+    for (const [at, next] of meters) { if (at >= bar) break; beat += (at - from) * length; from = at; length = next; }
+    return beat + (bar - from) * length;
+  };
+}
 
 /** The example instrument of an effect track that the tracks of a song with a hall share. */
 const HALL = 'Shared hall';
 
 /**
  * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
- * key, swing: the song's.
+ * key, swing: the song's. meters, keys: where its bars change their length, and its key, each with the bar it starts at, counted from 0.
  * chords: the song's from its start, as text or made by progression, one to a bar unless told otherwise.
  * sections: its parts, each a name with the bar it starts at, counted from 0; the last goes on to the end. Names that repeat are numbered.
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, tempos, hall, key, chords, swing, sections = [] }: { beatsPerBar?: number; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
+  { beatsPerBar = 4, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [] }: { beatsPerBar?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
+  const beatOf = barStarts(meters, beatsPerBar);
   const song: Song = {
-    name, bpm, beatsPerBar, ...(key ? { key } : {}), ...(swing ? { swing } : {}), ...(tempos ? { tempos } : {}),
+    name, bpm, beatsPerBar, ...(meters.length ? { meters: meters.map(([bar, length]) => ({ beat: beatOf(bar), beatsPerBar: length })) } : {}),
+    ...(keys.length ? { keys: keys.map(([bar, k]) => ({ ...k, beat: beatOf(bar) })) } : {}), ...(key ? { key } : {}), ...(swing ? { swing } : {}), ...(tempos ? { tempos } : {}),
     tracks: [
       ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, ...t }, i): Track => ({
-        id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatsPerBar), vol, pan,
+        id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatOf), vol, pan,
         ...(room && send ? { sends: { [room.id]: send } } : {}),
       })),
       ...(room ? [room] : []),
     ],
   };
-  const parts = sectionsFrom(sections.map(([title, bar]) => ({ name: title, start: bar * beatsPerBar })), lastBarEnd(song) ?? 0);
+  const parts = sectionsFrom(sections.map(([title, bar]) => ({ name: title, start: beatOf(bar) })), lastBarEnd(song) ?? 0);
   if (parts.length) song.sections = parts;
   return chords ? putTimedChords(song, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : song;
 }

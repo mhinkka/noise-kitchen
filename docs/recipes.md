@@ -132,6 +132,8 @@ category (one of `SONG_CATEGORIES` in `core/categories.ts`) and a Markdown descr
   used in other songs too.
 - **Give it its harmony:** `makeSong` takes the `key`, and the `chords` as text (`'Am F 2/ G E7'`, one to a bar unless a length says otherwise) or from
   `progression`. Add it to the test that compares the chords with the notes that play. `hall` gives all tracks one shared reverb, best with `player`.
+- **Bars and keys that change:** `makeSong` takes `meters` and `keys`, each with the bar it starts at; `barStarts(meters)` gives the beat of a bar for the clips. `linked(clip, beats)`
+  puts linked clips at several places, and one that also follows the chords (`following`, with its key) plays in every key. See `waltz.ts`.
 - **A sequencer needs a gate.** With its Run on it also plays while the song is stopped, so let the track's note open
   it: TRACK IN's gate into LOGIC or a VCA, and a `hold` clip where it should be heard.
 - **Balance it by measuring.** Render it with `renderSong`, the mix and each track alone, and keep peaks below the limiter.

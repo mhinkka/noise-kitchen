@@ -16,6 +16,7 @@ import { oneBar } from './oneBar';
 import { rain } from './rain';
 import { prelude } from './prelude';
 import { rubberBall } from './rubberBall';
+import { waltz } from './waltz';
 
 /** A ready-made song: its name, and what builds it, with its name, description and category in it. */
 export interface ExampleSong { name: string; make(): Song }
@@ -77,6 +78,11 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'Synth-pop as in the early 1980s: a drum machine, a bass that jumps by octaves, and a synth that sings the hook in place of a singer.\n\n' +
     '- **Hook**, from bars 9, 41 and 77\n- **Verse**, from bars 17 and 49, for the voice\n- **Chorus**, from bars 33 and 61, on other chords\n- **Break**, from bar 57, without the drums\n\n' +
     '**Try:**\n- drag a chorus in the row over the tracks to another place: all tracks go along\n- loop the chorus on the strip above the bar numbers, and record a tune of your own over it\n- turn **Cutoff** on Bass while it plays\n- give Lead another instrument from *Leads*' + OURS),
+  exampleSong('Waltz in the middle', 'Pop & rock', waltz,
+    'Cheerful pop that turns into a waltz halfway, and comes back a whole tone higher. It shows bars that change their length, a key that changes, and linked clips.\n\n' +
+    '- **Verse**, from bars 5 and 21, whistled\n- **Chorus**, from bars 13 and 29, for synth brass\n- **Waltz**, from bar 37: three beats to a bar, and an accordion\n- **One short bar**, bar 53, of just two beats\n- **Chorus** twice more, from bar 54, now in E major instead of D\n\n' +
+    'Clips with a **⧉** are linked: both verses and all four choruses share their notes. They also follow the chords (**♪**), so the last choruses need no notes of their own for the new key. The marks above the bars show where the bar length and the key change.\n\n' +
+    '**Try:**\n- double-click a chorus on Brass, change a note, and hear it change in every chorus, in both keys\n- select a linked clip to see the others outlined\n- drag the **E major** mark above the bars a few bars back, and look at the piano roll’s shading there\n- right-click bar 54 and choose *Transpose bars 54 on…*, for an even higher end' + OURS),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
     '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: pad and bells without the kick, and the filter of Pad opens slowly\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +
