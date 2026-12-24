@@ -1,5 +1,6 @@
 // A song in few words, for the assistant to improve without having to ask for it track by track: what each track is, how it is played and
 // mixed, and where in the song it plays how much. No notes are listed, so that also a large song stays small. See decision 69.
+import { barNumberAt, barsBetween, beatOfBar } from '../bars';
 import { gmLabel, type GmProgram } from '../generalMidi';
 import { chordName } from '../chords';
 import { instrumentName } from '../instrumentInfo';
@@ -37,7 +38,7 @@ export function stretchesOf(s: Song): Stretch[] {
   let each = STRETCH_BARS;
   while (bars / each > MAX_STRETCHES) each *= 2;
   return Array.from({ length: Math.ceil(bars / each) }, (_, i) => ({
-    name: `bars ${i * each + 1}–${Math.min(bars, (i + 1) * each)}`, from: i * each * s.beatsPerBar, to: (i + 1) * each * s.beatsPerBar,
+    name: `bars ${i * each + 1}–${Math.min(bars, (i + 1) * each)}`, from: beatOfBar(s, i * each + 1), to: beatOfBar(s, (i + 1) * each + 1),
   }));
 }
 
@@ -78,8 +79,9 @@ export function harmonyOutline(s: Song): string {
   const notes = s.tracks.filter(t => !playsDrums(t.instrument)).flatMap(t => trackNotes(s, t));
   const bars = Math.min(barCount(s), MAX_HARMONY_BARS), weights = Array.from({ length: bars }, () => new Map<number, number>()), lowest = Array.from({ length: bars }, () => Infinity);
   for (const n of notes) {
-    for (let bar = Math.floor(n.start / s.beatsPerBar + 1e-6); bar < bars && bar * s.beatsPerBar < n.end - 1e-6; bar++) {
-      const share = Math.min(n.end, (bar + 1) * s.beatsPerBar) - Math.max(n.start, bar * s.beatsPerBar);
+    for (const { index: bar, start, end } of barsBetween(s, n.start, n.end)) {
+      if (bar >= bars) break;
+      const share = Math.min(n.end, end) - Math.max(n.start, start);
       weights[bar].set(n.pitch % 12, (weights[bar].get(n.pitch % 12) ?? 0) + share);
       lowest[bar] = Math.min(lowest[bar], n.pitch);
     }
@@ -112,9 +114,9 @@ export function songDigest(s: Song, origins: ReadonlyMap<string, TrackOrigin> = 
   return [
     `Name: ${s.name?.trim() || 'Untitled song'}`,
     s.desc?.trim() && `Description: ${s.desc.trim()}`,
-    `Tempo: ${s.bpm} BPM${s.tempos?.length ? `, changing ${s.tempos.length} times` : ''}; ${s.beatsPerBar} beats to a bar; ${barCount(s)} bars; master volume ${pct(s.vol ?? 1)}`,
+    `Tempo: ${s.bpm} BPM${s.tempos?.length ? `, changing ${s.tempos.length} times` : ''}; ${s.beatsPerBar} beats to a bar${s.meters ? ` at the start, then ${some(s.meters.map(m => `${m.beatsPerBar} from bar ${barNumberAt(s, m.beat)}`))}` : ''}; ${barCount(s)} bars; master volume ${pct(s.vol ?? 1)}`,
     `Key: ${s.key ? keyName(s.key) : 'not marked'}`,
-    s.chords?.length && `Chords: ${some(s.chords.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s.beatsPerBar)}`))}`,
+    s.chords?.length && `Chords: ${some(s.chords.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s)}`))}`,
     `Sections: ${s.sections?.length ? 'named' : 'none named'}. The stretches counted below: ${stretches.map(x => x.name).join(', ')}`,
     `Most notes at once: ${voices}. An ordinary computer plays about ${MAX_LIVE_VOICES} without crackling.`,
     `Effect tracks: ${effects.length ? effects.map(t => `${t.id} “${trackName(t)}”`).join(', ') : 'none'}`,

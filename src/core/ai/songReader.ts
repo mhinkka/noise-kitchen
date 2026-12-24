@@ -1,5 +1,6 @@
 // What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
+import { barAt, barNumberAt, barOfBeat } from '../bars';
 import type { AudioTake } from '../audioClips';
 import { shownOf } from '../audioTime';
 import { noteName } from '../params';
@@ -128,7 +129,7 @@ function takeList(a: AudioTake): string[] {
 /** A clip in one line, or with its notes: as many as are listed at a time, from note number notesFrom on, counted from 1. */
 export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<string, unknown> {
   const out: Record<string, unknown> = {
-    id: c.id, kind: c.kind, from: barBeat(c.start, s.beatsPerBar), to: barBeat(c.start + c.length, s.beatsPerBar), beats: beats(c.length),
+    id: c.id, kind: c.kind, from: barBeat(c.start, s), to: barBeat(c.start + c.length, s), beats: beats(c.length),
   };
   if (c.kind === 'audio') {
     out.recording = 'an audio recording';
@@ -151,7 +152,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
   if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
   if (notesFrom !== undefined && c.kind !== 'audio') {
     const sorted = playing(heardClip(s, c)).sort((a, b) => a.start - b.start || a.pitch - b.pitch), first = Math.max(1, Math.floor(notesFrom)), last = first - 1 + NOTES_LISTED;
-    out.noteFormat = `pitch at beat for length, velocity: in beats from the clip’s start, ${s.beatsPerBar} beats to a bar`;
+    out.noteFormat = `pitch at beat for length, velocity: in beats from the clip’s start, ${barAt(s, c.start).length} beats to a bar${s.meters && barAt(s, c.start).length !== barAt(s, c.start + c.length - 1e-3).length ? ' at its start; the length changes in it, as barLengthChanges of the song tells' : ''}`;
     if (sorted.length > NOTES_LISTED) out.pitches = pitchCounts(sorted);
     out.noteList = sorted.slice(first - 1, last).map(noteText);
     if (first > 1 || sorted.length > last) out.listed = `notes ${first} to ${Math.min(last, sorted.length)} of ${sorted.length}${sorted.length > last ? `; ask again with notesFrom ${last + 1} for the next` : ''}`;
@@ -162,7 +163,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
 /** A line a knob follows, with its points, as setLine takes them: by bar, volume and pan as percentages. */
 function lineText(l: TrackLine, s: Song): string {
   const value = (v: number) => (isMixPlace(l) ? pct(v) : valueText(l.pd, v));
-  const points = l.points.slice(0, POINTS_LISTED).map(([beat, v]) => `${value(v)} at bar ${beats(beat / s.beatsPerBar + 1)}`);
+  const points = l.points.slice(0, POINTS_LISTED).map(([beat, v]) => `${value(v)} at bar ${beats(barOfBeat(s, beat))}`);
   return `${l.name}: ${points.join(', ')}${l.points.length > points.length ? `, and ${l.points.length - points.length} more points` : ''}`;
 }
 
@@ -206,13 +207,13 @@ export function readSongPart(s: Song, { track, clip, notesFrom = 1 }: SongPart, 
 /** The song: its name, description, tempo map, bars and tracks. Text from its author is data, not instructions. */
 export function describeSong(s: Song): Record<string, unknown> {
   const master = masterLine(s);
-  const barOf = (beat: number) => Math.round(beat / s.beatsPerBar) + 1;
+  const barOf = (beat: number) => barNumberAt(s, beat);
   return {
     name: s.name?.trim() || 'Untitled song', category: s.category, description: s.desc,
-    bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s.beatsPerBar)}`),
-    beatsPerBar: s.beatsPerBar, swing: s.swing, key: s.key && keyName(s.key), chords: s.chords?.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s.beatsPerBar)}`), bars: barCount(s),
+    bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s)}`),
+    beatsPerBar: s.beatsPerBar, barLengthChanges: s.meters?.map(m => `${m.beatsPerBar} beats to a bar from bar ${barOf(m.beat)}`), swing: s.swing, key: s.key && keyName(s.key), chords: s.chords?.map(c => `${chordName(c, s.key)} at ${barBeat(c.beat, s)}`), bars: barCount(s),
     sections: s.sections && placedSections(s).map(x => `${x.name}: bars ${barOf(x.start)} to ${barOf(x.end) - 1}${x.color ? `, coloured ${x.color}` : ''}`),
-    loop: s.loop ? `${barBeat(s.loop.start, s.beatsPerBar)} to ${barBeat(s.loop.end, s.beatsPerBar)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
+    loop: s.loop ? `${barBeat(s.loop.start, s)} to ${barBeat(s.loop.end, s)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1), masterVolumeLine: master && lineText(master, s),
     tracks: s.tracks.map(t => describeTrack(t, s)),
   };

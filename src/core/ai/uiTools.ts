@@ -2,6 +2,7 @@
 // and a plan of what to do). An input is checked against the app as it is, and turned into a list of steps only if every part of it is
 // right, so that a call does all it asks or nothing. ui/ai/appControl.ts carries the steps out. Recording is not offered: it waits for
 // the approvals of phase 5. See "The tools" in docs/ai-plan.md.
+import { barAt, beatOfBar } from '../bars';
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { trackName, type Song } from '../song';
 import { SubPath } from '../subPath';
@@ -230,7 +231,7 @@ export function planUi(input: unknown, w: UiWorld, settings: Readonly<Record<str
 /** A bar number, 1-based with decimals, as beats from the start. */
 function beatOf(name: string, bar: unknown, s: Song): number {
   if (typeof bar !== 'number' || !Number.isFinite(bar) || bar < 1 || bar > MAX_BAR) throw new ToolInputError(`“${name}” must be a bar from 1 to ${MAX_BAR}.`);
-  return (bar - 1) * s.beatsPerBar;
+  return beatOfBar(s, bar);
 }
 
 /** The step of a transport input, checked; throws a ToolInputError when it is wrong. */
@@ -263,8 +264,8 @@ export function planTransport(input: unknown, s: Song, shownTrack = s.tracks[0]?
 
 /** How a place in beats is said: bar and beat, as the app shows it. */
 const placeText = (beat: number, s: Song) => {
-  const bar = Math.floor(beat / s.beatsPerBar), inBar = beat - bar * s.beatsPerBar;
-  return `${bar + 1}.${Math.round((inBar + 1) * 100) / 100}`;
+  const { index, start } = barAt(s, beat);
+  return `${index + 1}.${Math.round((Math.max(0, beat - start) + 1) * 100) / 100}`;
 };
 
 /** The words of a chip in the panel for what set_ui did. */

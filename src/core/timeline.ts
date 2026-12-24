@@ -1,5 +1,6 @@
 // The rules of the timeline, apart from how it is drawn: its zoom levels and grid, how long it is, and where
 // clips end up when they are moved, resized or copied. Places are in beats. ui/tracks/ draws it.
+import { barAt, barLineFrom, barOf, barsOf, runAt, type Bars } from './bars';
 import { shiftFollow } from './chordFollow';
 import { LANE_KINDS, LANES, shiftLane, withLane } from './lanes';
 import { clamp } from './params';
@@ -27,24 +28,52 @@ export const SNAPS: { id: Snap; label: string }[] = [
 /** The part of a beat that fits evenly into a bar: a whole one, or less in bars such as 7/8, whose lines would drift apart from the beats. */
 export const beatLine = (beatsPerBar: number) => [1, 0.5].find(b => beatsPerBar % b === 0) ?? 0.25;
 
-/** The size of a grid in beats; 0 for none. */
-export function gridOf(snap: Snap, beatsPerBar: number): number {
+/** What places snap to: lines this many beats apart, none at all (0), or, in a song whose bar length changes, lines that start afresh at each change. */
+export type Grid = number | { snap: Snap; bars: Bars };
+
+/** How far apart the lines of a grid are where bars have a length. */
+export function gridStep(snap: Snap, beatsPerBar: number): number {
   const beat = beatLine(beatsPerBar);
   return { bar: beatsPerBar, beat, half: Math.min(beat, 0.5), third: 1 / 3, quarter: 0.25, sixth: 1 / 6, eighth: 0.125, off: 0 }[snap];
 }
 
+/** The grid of a choice in a song. */
+export const gridOf = (snap: Snap, bars: Bars): Grid => (bars.meters && snap !== 'off' ? { snap, bars: barsOf(bars) } : gridStep(snap, bars.beatsPerBar));
+
+/** The step of the grid a beat is in, from one line to the next; nothing but the beat itself without a grid. */
+function cellAt(beat: number, grid: Grid): { from: number; to: number } {
+  if (typeof grid === 'object') {
+    const run = runAt(grid.bars, beat), step = gridStep(grid.snap, run.length), from = run.from + Math.floor((beat - run.from) / step + 1e-6) * step;
+    return { from, to: Math.min(from + step, run.to) };
+  }
+  const from = grid > 0 ? Math.floor(beat / grid + 1e-6) * grid : beat;
+  return { from, to: from + grid };
+}
+
 /** The line of the grid nearest to a beat, or the beat itself without a grid. Never before the start of the song. */
-export const snapTo = (beat: number, grid: number) => Math.max(0, grid > 0 ? Math.round(beat / grid) * grid : beat);
+export function snapTo(beat: number, grid: Grid): number {
+  if (typeof grid !== 'object') return Math.max(0, grid > 0 ? Math.round(beat / grid) * grid : beat);
+  const { from, to } = cellAt(Math.max(0, beat), grid);
+  return beat - from < to - beat ? from : to;
+}
 /** The start of the grid step a beat is in, or the beat itself without a grid. */
-export const snapDown = (beat: number, grid: number) => Math.max(0, grid > 0 ? Math.floor(beat / grid + 1e-6) * grid : beat);
+export const snapDown = (beat: number, grid: Grid) => Math.max(0, cellAt(beat, grid).from);
+/** The end of the grid step a beat is in, or the beat itself without a grid. */
+export const stepEnd = (beat: number, grid: Grid) => cellAt(beat, grid).to;
+/** How long the grid step is that a beat is in; 0 without a grid. */
+export function stepAt(beat: number, grid: Grid): number {
+  if (typeof grid !== 'object') return grid;
+  const { from, to } = cellAt(Math.max(0, beat), grid);
+  return to - from;
+}
 
 /** Free bars shown after the end of the song, and the fewest bars shown at all. */
 const ROOM_AFTER = 8, MIN_BARS = 32;
 
 /** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. */
 export function timelineBeats(s: Song, fill = 0): number {
-  const bars = Math.ceil(Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s)) / s.beatsPerBar) + ROOM_AFTER;
-  return Math.max(Math.max(bars, MIN_BARS) * s.beatsPerBar, Math.ceil(fill));
+  const last = barAt(s, barLineFrom(s, Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s), s.meters?.[s.meters.length - 1].beat ?? 0))).index;
+  return Math.max(barOf(s, Math.max(last + ROOM_AFTER, MIN_BARS)).start, Math.ceil(fill));
 }
 
 /** Every how many bars the ruler shows a number, so that the numbers are at least `room` pixels apart. */

@@ -20,14 +20,14 @@ export class Metronome {
 
   /** Schedules the clicks that fall due. on: whether to click along with the song; a count-in always clicks. */
   advance(now: number, on: boolean) {
-    const { playing, startsAt, countIn, bpm, beatsPerBar, spans } = this.transport;
+    const { playing, startsAt, countIn, bpm, bars, spans } = this.transport;
     this.clicks = this.clicks.filter(c => c.t > now - LENGTH);
     if (!playing) { this.hush(now); return; }
     if (countIn && startsAt !== undefined && startsAt !== this.counted) {
       this.counted = startsAt;
-      for (let i = 0; i < countIn; i++) this.click(startsAt - (countIn - i) * 60 / bpm, i % beatsPerBar === 0);
+      for (let i = 0; i < countIn; i++) this.click(startsAt - (countIn - i) * 60 / bpm, i === 0);
     }
-    if (on) for (const s of spans) for (const { t, first } of barBeatsIn(s, beatsPerBar)) this.click(t, first);
+    if (on) for (const s of spans) for (const { t, first } of barBeatsIn(s, bars)) this.click(t, first);
   }
 
   /** Takes back the clicks that have not sounded yet. */

@@ -69,7 +69,7 @@ export class TrackInAudio extends NoteModule {
   }
 
   /** The playhead as bar and beat, both counted from 1. */
-  place() { return barBeat(this.host.song.position(), this.host.song.beatsPerBar); }
+  place() { return barBeat(this.host.song.position(), this.host.song.bars); }
 }
 
 const trackin: ModuleSpec = {

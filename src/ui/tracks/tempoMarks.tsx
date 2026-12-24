@@ -14,7 +14,7 @@ export function TempoMarks({ song, onOpen, ...strip }: StripView & { song: Song;
     <div className="tl-tempos">
       <RulerMarks {...strip} className="tl-tempo" move={moveTempo} moved="Moved a tempo change" onOpen={onOpen}
         marks={[{ beat: 0, bpm: song.bpm }, ...(song.tempos ?? [])].map(({ beat, bpm }) => ({
-          beat, text: String(Math.round(bpm)), fixed: beat === 0, name: `Tempo ${round(bpm)} from ${barBeat(beat, song.beatsPerBar)}`,
+          beat, text: String(Math.round(bpm)), fixed: beat === 0, name: `Tempo ${round(bpm)} from ${barBeat(beat, song)}`,
           tip: `${round(bpm)} beats per minute from here on. Click to change it${beat ? '; drag to move it' : ''}.`,
         }))} />
     </div>
@@ -25,7 +25,7 @@ export function TempoMarks({ song, onOpen, ...strip }: StripView & { song: Song;
 export function TempoMenu({ x, y, beat, song, edits, onClose }: { x: number; y: number; beat: number; song: Song; edits: SongEdits; onClose(): void }) {
   const there = song.tempos?.some(t => t.beat === beat);
   return (
-    <NumberMenu x={x} y={y} title={beat ? `Tempo from ${barBeat(beat, song.beatsPerBar)} on` : 'Tempo at the start'} onClose={onClose}
+    <NumberMenu x={x} y={y} title={beat ? `Tempo from ${barBeat(beat, song)} on` : 'Tempo at the start'} onClose={onClose}
       unit="beats per minute" act="Set this tempo" value={round(tempoAt(song, beat))} min={MIN_BPM} max={MAX_BPM}
       onNumber={v => edits.change(s => putTempo(s, beat, v), `Set the tempo to ${round(v)}`)}
       items={there ? [{ act: 'remove', label: 'Remove this change', sep: true }] : []} onPick={() => edits.change(s => removeTempo(s, beat), 'Removed a tempo change')} />

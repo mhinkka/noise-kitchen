@@ -39,8 +39,8 @@ export interface Lines {
 }
 
 /** See Lines. rootRef, trackRef and hereRef: the shown instrument, its track, and the path to the patch shown. */
-export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPerBar, change, changeSong, flash }: {
-  engine: Engine; songRef: { readonly current: Song }; rootRef: { readonly current: Patch }; trackRef: { readonly current: Track }; hereRef: { readonly current: SubPath }; beatsPerBar: number;
+export function useLines({ engine, songRef, rootRef, trackRef, hereRef, change, changeSong, flash }: {
+  engine: Engine; songRef: { readonly current: Song }; rootRef: { readonly current: Patch }; trackRef: { readonly current: Track }; hereRef: { readonly current: SubPath };
   /** Records an undo step and changes the patch shown. */
   change(fn: (p: Patch) => Patch, label: string): void;
   /** Records an undo step and changes the song. */
@@ -65,7 +65,7 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPer
   }), []);
 
   /** The playhead, on the grid of the tracks view: where a new line's first point goes. */
-  const playhead = useCallback(() => snapTo(engine.transport.position(), gridOf(getSettings().timelineSnap, beatsPerBar)), [engine, beatsPerBar]);
+  const playhead = useCallback(() => snapTo(engine.transport.position(), gridOf(getSettings().timelineSnap, songRef.current)), [engine, songRef]);
 
   /** Shows the rows of a track's lines in the tracks view, and brings one into view. */
   const reveal = useCallback((trackId: string, knob: string) => {

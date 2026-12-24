@@ -6,7 +6,7 @@ import { clamp } from './params';
 import { MAX_PITCH, moveInKey, nearestInKey, type SongKey } from './scales';
 import { MIN_LENGTH, putClip, type Clip, type Note, type Song } from './song';
 import { heardClip } from './songPlayback';
-import { placedClips } from './timeline';
+import { placedClips, snapTo, stepEnd, type Grid } from './timeline';
 
 /** Rounds away the crumbs that moving note starts back and forth leaves. */
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
@@ -83,20 +83,20 @@ export function resizeNotes(notes: readonly Note[], edge: 'start' | 'end', beats
  * Notes with their starts on the nearest lines of the song's grid; their lengths stay. clipStart: where in the song
  * their clip starts, as it may be off the grid itself. A note in the clip stays in it.
  */
-export function quantizeNotes(notes: readonly Note[], grid: number, clipStart: number): Note[] {
-  if (grid <= 0) return [...notes];
+export function quantizeNotes(notes: readonly Note[], grid: Grid, clipStart: number): Note[] {
+  if (!grid) return [...notes];
   return notes.map(n => {
-    let start = tidy(Math.round((clipStart + n.start) / grid) * grid - clipStart);
-    while (start < 0 && n.start >= 0) start = tidy(start + grid);
+    let start = tidy(snapTo(clipStart + n.start, grid) - clipStart);
+    while (start < 0 && n.start >= 0) start = tidy(stepEnd(clipStart + start, grid) - clipStart);
     return start === n.start ? n : { ...n, start };
   });
 }
 
-/** Copies of notes placed right after them, as a group; with a grid, at its next line. */
-export function duplicateNotes(notes: readonly Note[], grid: number): Note[] {
+/** Copies of notes placed right after them, as a group; with a grid, so many of its steps later. step: how long one is, or 0. */
+export function duplicateNotes(notes: readonly Note[], step: number): Note[] {
   if (!notes.length) return [];
   const span = Math.max(...notes.map(n => n.start + n.length)) - Math.min(...notes.map(n => n.start));
-  return shiftNotes(notes, grid > 0 ? Math.ceil(span / grid - 1e-6) * grid : span, 0);
+  return shiftNotes(notes, step > 0 ? Math.ceil(span / step - 1e-6) * step : span, 0);
 }
 
 /** The average velocity of notes, and notes made that much louder or softer together, keeping their differences. */

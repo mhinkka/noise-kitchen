@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import type { Clip } from '../../core/song';
-import { snapDown } from '../../core/timeline';
+import { snapDown, stepAt, type Grid } from '../../core/timeline';
 import { notesLabel } from '../../core/undoLabels';
 import { hasRoom, stepBack, stepLength, stepOn, writeStep } from '../../core/stepInput';
 import { useLatest } from '../hooks';
@@ -25,11 +25,11 @@ export interface StepPlace {
 }
 
 /** Keeps the place in a clip. It is apart from useStepInput as the grid moves it too, which the notes are written on. */
-export function useStepPlace(clip: Clip, grid: number): StepPlace {
+export function useStepPlace(clip: Clip, grid: Grid): StepPlace {
   const [on, setOn] = useState(false), [wanted, goTo] = useState(0);
   const at = stepOn(clip, wanted, 0); // the clip may have become shorter since
   const place = (beat: number) => goTo(stepOn(clip, snapDown(clip.start + beat, grid) - clip.start, 0));
-  return { on, at, step: stepLength(grid), full: !hasRoom(clip, at), place, goTo, toggle: beat => { if (!on) place(beat); setOn(!on); } };
+  return { on, at, step: stepLength(stepAt(clip.start + at, grid)), full: !hasRoom(clip, at), place, goTo, toggle: beat => { if (!on) place(beat); setOn(!on); } };
 }
 
 /** What steers step input besides playing: a step on, a step back, and the keys that do so. */

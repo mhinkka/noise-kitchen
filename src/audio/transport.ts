@@ -1,5 +1,6 @@
 // Plays a song: keeps the playhead, and hands each track's notes to its instrument a little ahead of time
 // with their exact times. The engine runs it on the module clock, before the modules.
+import { barsOf, type Bars } from '../core/bars';
 import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
 import { audioStarting, hasAudio, type AudioPiece } from '../core/audioClips';
 import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
@@ -99,7 +100,7 @@ export class Transport implements SongClock {
   private map: Tempo = { bpm: 120 };
   /** The tempo subscribers were last told of. */
   private told = 120;
-  private bar = 4;
+  private meter: Bars = { beatsPerBar: 4 };
   private tones: Harmony = {};
   private following: ReadonlySet<string> = new Set();
   private moduleIds: readonly string[] = [];
@@ -122,7 +123,8 @@ export class Transport implements SongClock {
   get tempo() { return this.map; }
   get spans() { return this.due; }
   get serial() { return this.count; }
-  get beatsPerBar() { return this.bar; }
+  /** How long the bars of the song are. */
+  get bars() { return this.meter; }
   get harmony() { return this.tones; }
   /** The stretch that loops now, if any: the song's, or the passage playing in its place. */
   get loop(): Song['loop'] {
@@ -158,7 +160,7 @@ export class Transport implements SongClock {
     this.end = lastBarEnd(s);
     this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
     this.reached = { beat: 0, secs: 0 };
-    this.bar = s.beatsPerBar;
+    this.meter = barsOf(s);
     this.tones = { chords: s.chords, key: s.key };
     const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
     // Another tempo is another sound for those fitted to it

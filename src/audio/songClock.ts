@@ -1,5 +1,6 @@
 // What the modules of an instrument can know about the song playing around them, and the helper the
 // sequencers use to keep to it. The transport (transport.ts) is the clock behind it.
+import type { Bars } from '../core/bars';
 import type { Harmony } from '../core/chordFollow';
 import { stepsIn, type GridStep, type Span } from '../core/songTime';
 
@@ -9,8 +10,8 @@ export interface SongClock {
   readonly playing: boolean;
   /** The song's tempo where it is now. */
   readonly bpm: number;
-  /** Beats in a bar of the song. */
-  readonly beatsPerBar: number;
+  /** How long the bars of the song are. */
+  readonly bars: Bars;
   /** The song's chords and key. */
   readonly harmony: Harmony;
   /** The stretches of the song newly due: each is given for one run of the module clock, a little ahead of time. */

@@ -2,6 +2,9 @@
 // mixTrack, putClip, setSend, makeSub, setBypass…), each checking its own input and saying what it did in a line that names the track,
 // clip or module. A call applies its operations in order to a copy, and passes the result through sanitizeSong, the gate of every song,
 // before anything is used: one wrong operation and nothing changes. See decisions 4, 5 and 12 of docs/ai-plan.md, and decision 51.
+import { barAt, barOfBeat, barsAfter, beatOfBar } from '../bars';
+import { meterName } from '../meter';
+import { putMeter, putMeterFor } from '../meterEdits';
 import { FOLLOW_WAYS } from '../chordFollow';
 import { CHORD_KINDS, chordRowText, CHORDS, parseChord } from '../chords';
 import { clearChords, putTimedChords, type TimedChord } from '../chordTrack';
@@ -18,7 +21,7 @@ import { MAX_DESC, MAX_INSTRUMENT_NAME, withInfo } from '../instrumentInfo';
 import { freshIds, makeModule, uid } from '../patch';
 import { canSendTo, isEffectTrack, setSend } from '../sends';
 import {
-  addedTrack, addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, MAX_MASTER_VOL, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
+  addedTrack, addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, BAR_PARTS, MAX_BEATS_PER_BAR, MAX_MASTER_VOL, MAX_METERS, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
   renameTrack, sanitizeSong, setMasterVol, setTempo, trackName, updateInstrument, updateTrack, type Clip, type Note, type Song, type Track,
 } from '../song';
 import { defOf, makeSub } from '../subpatch';
@@ -75,8 +78,8 @@ const MAX_NOTES = 4000;
 /** The longest a song may be for Claude's places, in bars. */
 const MAX_BAR = 10_000;
 
-/** A bar counted from 1, with decimals for a part of it, as beats from the start of the song. */
-const beatAt = (s: Song, bar: number) => (bar - 1) * s.beatsPerBar;
+/** How many beats some bars are that start at a beat. */
+const beatsOf = (s: Song, start: number, bars: number) => barsAfter(s, start, bars) - start;
 
 /** The pitch of a note name such as C4, F#3 or Bb2 (C4 is 60), or of a number 0 to 127. */
 export function pitchOf(x: unknown): number | undefined {
@@ -103,7 +106,7 @@ function notesOf(list: unknown[], where: string): Note[] {
 }
 
 /** Chords as Claude gives them: a name, for one bar, or {chord, bars}. */
-function chordsOf(list: unknown[], beatsPerBar: number): TimedChord[] {
+function chordsOf(list: unknown[]): TimedChord[] {
   return list.map((c, i) => {
     const where = `setChords, chord ${i + 1}`;
     const f = new Fields((c && typeof c === 'object' && !Array.isArray(c) ? c : { chord: c }) as Record<string, unknown>, where);
@@ -112,7 +115,7 @@ function chordsOf(list: unknown[], beatsPerBar: number): TimedChord[] {
       throw new ToolInputError(`${where}: “${name}” is not a chord. Write a note (C, F#, Bb) and one of: nothing for major, ${CHORD_KINDS.map(k => CHORDS[k].suffix.replace('♭', 'b')).filter(Boolean).join(', ')}; a lowest note after a slash, as C/E; N.C. for no chord.`);
     }
     f.done();
-    return { chord, length: bars * beatsPerBar };
+    return { chord, bars };
   });
 }
 
@@ -269,6 +272,15 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         changes.push({ text: `Set the tempo to ${s.bpm} BPM` });
         break;
       }
+      case 'barLength': {
+        const beats = f.num('beats', 1, MAX_BEATS_PER_BAR), bar = f.has('bar') ? f.whole('bar', 1, MAX_BAR) : 1, bars = f.has('bars') ? f.whole('bars', 1, MAX_BAR) : undefined;
+        if (beats * BAR_PARTS % 1) throw new ToolInputError('“beats” counts quarter notes, to a quarter of one: 3.5 for 7/8, 4 for 4/4.');
+        const at = beatOfBar(s, bar);
+        s = bars ? putMeterFor(s, at, beats, bars) : putMeter(s, at, beats);
+        if ((s.meters?.length ?? 0) >= MAX_METERS) throw new ToolInputError(`A song can have ${MAX_METERS} changes of the bar length.`);
+        changes.push({ text: `Set ${bars ? (bars === 1 ? `bar ${bar}` : `${bars} bars from bar ${bar} on`) : bar > 1 ? `the bars from bar ${bar} on` : 'the bars'} to ${meterName(barAt(s, at).length)}` });
+        break;
+      }
       case 'masterVolume': {
         const v = f.num('volume', 0, MAX_MASTER_VOL * 100);
         s = setMasterVol(s, v / 100);
@@ -294,7 +306,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         const t = playing(track()), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
         const notes = f.has('notes') ? notesOf(f.list('notes'), 'addClip') : [];
         const every = f.optNum('repeatEvery', 1 / 16, 1000);
-        const clip: Clip = { ...makeClip(beatAt(s, at), bars * s.beatsPerBar, notes), ...(every ? { loop: every * s.beatsPerBar } : {}) };
+        const start = beatOfBar(s, at), clip: Clip = { ...makeClip(start, beatsOf(s, start, bars), notes), ...(every ? { loop: beatsOf(s, start, every) } : {}) };
         s = putClip(s, t.id, clip);
         made[`clip at ${at} on ${trackName(t)}`] = clip.id;
         changes.push({ text: `Added a clip${notes.length ? ` of ${notes.length} notes` : ''} to ${quote(t)} at bar ${at}`, track: t.id, clip: clip.id });
@@ -310,7 +322,8 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         const { track: from, clip } = clipIn(s, f.str('clip'));
         const to = f.has('track') ? playing(track()) : from, at = f.optNum('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000);
         if (at === undefined && bars === undefined && to === from) throw new ToolInputError('moveClip needs a bar, bars or a track.');
-        s = putClip(s, to.id, { ...clip, ...(at !== undefined ? { start: beatAt(s, at) } : {}), ...(bars !== undefined ? { length: bars * s.beatsPerBar } : {}) });
+        const start = at !== undefined ? beatOfBar(s, at) : clip.start;
+        s = putClip(s, to.id, { ...clip, start, ...(bars !== undefined ? { length: beatsOf(s, start, bars) } : {}) });
         changes.push({ text: `${bars !== undefined && at === undefined && to === from ? 'Resized' : 'Moved'} a clip on ${quote(to)}`, track: to.id, clip: clip.id });
         break;
       }
@@ -353,9 +366,9 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         break;
       }
       case 'setChords': {
-        const from = beatAt(s, f.optNum('bar', 1, MAX_BAR) ?? 1), chords = chordsOf(f.list('chords'), s.beatsPerBar), toEnd = f.optBool('toEnd') ?? false;
+        const from = beatOfBar(s, f.optNum('bar', 1, MAX_BAR) ?? 1), chords = chordsOf(f.list('chords')), toEnd = f.optBool('toEnd') ?? false;
         s = chords.length ? putTimedChords(s, from, chords, toEnd) : clearChords(s, from);
-        const at = from ? ` from bar ${Math.round((from / s.beatsPerBar + 1) * 1000) / 1000}` : '';
+        const at = from ? ` from bar ${Math.round(barOfBeat(s, from) * 1000) / 1000}` : '';
         changes.push({ text: chords.length ? `Set the chords${at}: ${chordRowText(chords.map(c => c.chord), s.key)}${toEnd ? ', to the end of the song' : ''}` : `Removed the chords${at}` });
         break;
       }
@@ -393,7 +406,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 }
 
 /** The names of edit_song's operations. */
-export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo',
+export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'tempo', 'barLength',
   'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */

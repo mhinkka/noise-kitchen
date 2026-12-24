@@ -4,10 +4,11 @@
 import { useCallback, useState } from 'react';
 import { splitClips } from '../../core/clipCut';
 import { clipsUnder, crossfadeOverlaps, mergeOverlaps, overlapWays, pushOverlaps } from '../../core/clipOverlap';
+import { barsAfter } from '../../core/bars';
 import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type Clip, type Song } from '../../core/song';
 import { stackTakes } from '../../core/takePicking';
 import { copyOfClips, placeCopies } from '../../core/trackCopy';
-import { clipsBetween, copyClips, duplicateClips, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, type PlacedClip } from '../../core/timeline';
+import { clipsBetween, copyClips, duplicateClips, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, stepAt, stepEnd, type Grid, type PlacedClip } from '../../core/timeline';
 import { useLatest } from '../hooks';
 import type { OverlapChoice } from './overlapDialog';
 import { pressDrag } from './pressDrag';
@@ -36,7 +37,7 @@ const putAll = (s: Song, placed: readonly PlacedClip[]) => placed.reduce((x, p) 
 /** The clips' state and handlers. rowIds: the tracks in sight, as view.rowAt counts them; grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
  * chosen by a click; onOpen: its notes are to be edited. onMenu opens the menu of a clip or an empty place. */
 export function useClips({ song, rowIds, edits, draft, view, grid, playhead, flash, onShow, onClick, onOpen, onMenu }: {
-  song: Song; rowIds: readonly string[]; edits: SongEdits; draft: Draft; view: TimelineView; grid: number; playhead(): number; flash(text: string): void;
+  song: Song; rowIds: readonly string[]; edits: SongEdits; draft: Draft; view: TimelineView; grid: Grid; playhead(): number; flash(text: string): void;
   onShow(trackId: string): void; onClick(clipId: string): void; onOpen(clipId: string): void; onMenu(x: number, y: number, at: { clipId: string; beat: number } | { trackId: string; beat: number }): void;
 }) {
   const [picked, select] = useState<readonly string[]>([]);
@@ -145,7 +146,7 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
     e.stopPropagation();
     select([clip.id]);
     const from = edge === 'start' ? clip.start : clip.start + clip.length, beat0 = beatAt(e.clientX);
-    const min = Math.min(grid || MIN_LENGTH, clip.length);
+    const min = Math.min(stepAt(edge === 'start' ? from : from - 1e-3, grid) || MIN_LENGTH, clip.length);
     pressDrag(e, {
       scroller, inset,
       click: () => onShow(trackId),
@@ -170,8 +171,9 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
       click: () => { select([]); onShow(trackId); },
       start: () => select([clip.id]),
       move: p => {
-        const g = p.altKey ? 0 : grid, a = snapDown(beat0, g), b = snapDown(beatAt(p.clientX), g);
-        draft.preview(s => putClip(s, trackId, { ...clip, start: Math.min(a, b), length: Math.abs(b - a) + g }));
+        const g = p.altKey ? 0 : grid, now = Math.max(0, beatAt(p.clientX));
+        const start = snapDown(Math.min(beat0, now), g);
+        draft.preview(s => putClip(s, trackId, { ...clip, start, length: stepEnd(Math.max(beat0, now), g) - start }));
       },
       drop: () => { draft.commit(clipsLabel('Drew', 1)); onShow(trackId); focus(clip.id); },
       cancel: () => { draft.preview(null); select([]); },
@@ -179,7 +181,10 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
   };
 
   /** Adds a clip of one bar where a beat is. */
-  const addAt = (trackId: string, beat: number) => put([{ trackId, clip: makeClip(snapDown(beat, grid), song.beatsPerBar) }], clipsLabel('Added', 1));
+  const addAt = (trackId: string, beat: number) => {
+    const start = snapDown(beat, grid);
+    put([{ trackId, clip: makeClip(start, barsAfter(song, start, 1) - start) }], clipsLabel('Added', 1));
+  };
 
   /** Adds a clip made elsewhere to a track, asking first if it lands on others. */
   const add = (trackId: string, clip: Clip, label: string) => { land([{ trackId, clip }], label); };
@@ -239,9 +244,10 @@ export function useClips({ song, rowIds, edits, draft, view, grid, playhead, fla
       onOpen(id);
       return true;
     }
-    const placed = placedClips(song, selected.includes(id) ? selected : [id]), by = beats * (grid || FREE_STEP);
+    const placed = placedClips(song, selected.includes(id) ? selected : [id]), first = placed[0].clip;
+    const by = beats * (stepAt(beats < 0 ? first.start - 1e-3 : first.start, grid) || FREE_STEP);
     const next = !e.shiftKey ? shiftClips(placed, by, rows, rowsFor(placed))
-      : beats ? placed.map(p => ({ ...p, clip: resizeClip(p.clip, 'end', p.clip.start + p.clip.length + by, Math.min(grid || FREE_STEP, p.clip.length)) })) : [];
+      : beats ? placed.map(p => ({ ...p, clip: resizeClip(p.clip, 'end', p.clip.start + p.clip.length + by, Math.min(Math.abs(by), p.clip.length)) })) : [];
     // Holding the key down is one undo step
     const step: SongEdits['change'] = e.repeat ? fn => edits.set(fn) : edits.change;
     if (e.shiftKey) put(next, clipsLabel('Resized', next.length), step); else land(next, clipsLabel('Moved', next.length), step, true);

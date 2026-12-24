@@ -3,7 +3,7 @@
 import { useRef, useState, type RefObject } from 'react';
 import { addPoint, metAt, movePoints, pointsIn, removePoints, setPoints, valueAtTravel, type Edited, type Spot } from '../../core/linePoints';
 import { lineAt, type Line } from '../../core/automation';
-import { snapTo } from '../../core/timeline';
+import { snapTo, stepAt, type Grid } from '../../core/timeline';
 import type { TrackLine } from '../../core/trackLines';
 import { DOUBLE_TAP } from '../gestures';
 import { pressDrag } from './pressDrag';
@@ -28,7 +28,7 @@ export const yOf = (travel: number) => EDGE + (1 - travel) * (HEIGHT - 2 * EDGE)
 
 /** The points' state and handlers. area: the strip; put: the song with other points; onMenu: a right click or a hold; onSay: tells the value under the pointer, or null for none. */
 export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put, onMenu, onSay }: {
-  area: RefObject<HTMLElement>; line: TrackLine; zoom: number; grid: number; view: TimelineView; draft: Draft; edits: SongEdits; put(s: Song, points: Line): Song;
+  area: RefObject<HTMLElement>; line: TrackLine; zoom: number; grid: Grid; view: TimelineView; draft: Draft; edits: SongEdits; put(s: Song, points: Line): Song;
   onMenu(x: number, y: number): void; onSay(value: number | null, e: { clientX: number; clientY: number }): void;
 }) {
   const { pd, points } = line;
@@ -151,7 +151,7 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
     if (k === 'escape' && picked.length) { pick([]); return true; }
     const [beats, up] = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] } as Record<string, [number, number]>)[k] ?? [0, 0];
     if (!(beats || up) || !picked.length) return false;
-    const next = movePoints(points, picked, pd, beats * (grid || FREE_STEP), up * Math.max(UP_STEP, pd.step && !pd.exp ? pd.step / (pd.max - pd.min) : 0));
+    const next = movePoints(points, picked, pd, beats * (stepAt(points[Math.min(...picked)][0] - (beats < 0 ? 1e-3 : 0), grid) || FREE_STEP), up * Math.max(UP_STEP, pd.step && !pd.exp ? pd.step / (pd.max - pd.min) : 0));
     change(next.points, told(picked.length === 1 ? 'Moved a point' : `Moved ${picked.length} points`), e.repeat ? fn => edits.set(fn) : edits.change); // holding the key down is one undo step
     pick(next.picked);
     return true;

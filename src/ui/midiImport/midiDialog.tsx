@@ -78,7 +78,7 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
             <label htmlFor="midi-name">Name</label>
             <input id="midi-name" value={name} maxLength={MAX_SONG_NAME} autoComplete="off" placeholder="Untitled song" onChange={e => setName(e.target.value)} />
           </div>
-          <p className="empty">{minutes(secondsBetween(whole, 0, songEnd(whole)))} · {tempoText(file)} · {file.beatsPerBar} beats to a bar</p>
+          <p className="empty">{minutes(secondsBetween(whole, 0, songEnd(whole)))} · {tempoText(file)} · {file.beatsPerBar} beats to a bar{file.meters ? ` at the start, changing ${file.meters.length === 1 ? 'once' : `${file.meters.length} times`}` : ''}</p>
           {/* Above the parts, as a long list would hide it */}
           <ImproveChoice {...improvement.shown} />
           <MidiPartList noun="part" onTick={(on, i) => (i !== undefined ? set(i, { on }) : setPicks(ps => ps.map(p => ({ ...p, on }))))}

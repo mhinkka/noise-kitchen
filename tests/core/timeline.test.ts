@@ -30,7 +30,7 @@ describe('zoom and grid', () => {
   it('snaps to the nearest line, or to the step a place is in, never before the start', () => {
     expect([snapTo(5.9, 4), snapTo(6.1, 4), snapTo(-3, 4), snapTo(1.3, 0)]).toEqual([4, 8, 0, 1.3]);
     expect([snapDown(7.9, 4), snapDown(8, 4), snapDown(-1, 4), snapDown(1.3, 0)]).toEqual([4, 8, 0, 1.3]);
-    expect([gridOf('bar', 3), gridOf('quarter', 3), gridOf('off', 3)]).toEqual([3, 0.25, 0]);
+    expect([gridOf('bar', { beatsPerBar: 3 }), gridOf('quarter', { beatsPerBar: 3 }), gridOf('off', { beatsPerBar: 3 })]).toEqual([3, 0.25, 0]);
   });
 
   it('numbers as many bars as there is room for', () => {

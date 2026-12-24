@@ -7,6 +7,7 @@ import { fromHeights, toHeights } from '../../core/linePoints';
 import { clamp, parseValue, toNorm } from '../../core/params';
 import type { Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
+import type { Grid } from '../../core/timeline';
 import { unswung } from '../../core/swing';
 import { putLine, type TrackLine } from '../../core/trackLines';
 import type { ParamDef } from '../../core/types';
@@ -36,7 +37,7 @@ const Drawn = memo(function Drawn({ points, pd, zoom, width, height = HEIGHT }: 
  * folded: shown as a thin strip, whose points cannot be reached; onFold folds it or opens it, and with all, every line of the track.
  */
 export function LineRow({ trackId, line, own, song, beats, zoom, grid, transport, view, draft, edits, look, folded, onFold, onShow, flash }: {
-  trackId: string; line: TrackLine; own: number; song: Song; beats: number; zoom: number; grid: number; transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits;
+  trackId: string; line: TrackLine; own: number; song: Song; beats: number; zoom: number; grid: Grid; transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits;
   look: object | null; folded: boolean; onFold(on: boolean, all?: boolean): void; onShow(trackId: string): void; flash(text: string): void;
 }) {
   const { pd, points, name } = line;
@@ -106,7 +107,7 @@ export function LineRow({ trackId, line, own, song, beats, zoom, grid, transport
           <Drawn points={points} pd={pd} zoom={zoom} width={beats * zoom} height={FOLDED} />
         </div>
       ) : <div className="tl-lane ln-area" ref={area} tabIndex={0} role="group" style={{ minHeight: HEIGHT }}
-        aria-label={`Line of ${name}, ${points.length} point${points.length === 1 ? '' : 's'}: ${points.slice(0, 20).map(p => `${textOf(pd, p[1])} at ${barBeat(p[0], song.beatsPerBar)}`).join(', ')}`}
+        aria-label={`Line of ${name}, ${points.length} point${points.length === 1 ? '' : 's'}: ${points.slice(0, 20).map(p => `${textOf(pd, p[1])} at ${barBeat(p[0], song)}`).join(', ')}`}
         onPointerDown={e => { if (e.button === 0) onShow(trackId); on.down(e); }} onPointerMove={on.over} onPointerLeave={e => { if (!e.buttons) say(null, e); }} onContextMenu={on.context} onKeyDown={key}>
         <Drawn points={points} pd={pd} zoom={zoom} width={beats * zoom} />
         {points.map(([beat, v], i) => <i key={i} className={'ln-pt' + (on.picked.includes(i) ? ' sel' : '')} style={{ left: left(beat), top: yOf(toNorm(pd, v)) }} />)}

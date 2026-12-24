@@ -1,4 +1,5 @@
 // Which part of a song is analysed: the whole mix, one track as it is in the mix, or the mix without that track; and which bars. Pure rules.
+import { barAt, barOf, barsBetween, beatOfBar } from '../bars';
 import { barCount, activeLoop, type Song } from '../song';
 import { isEffectTrack } from '../sends';
 import { heardAlone, heardTracks } from '../songShare';
@@ -29,14 +30,14 @@ export const MOST_SECONDS = 60;
 
 /** Whole bars around some beats, within the song, and no more than MOST_SECONDS of them. */
 export function barsAround(s: Song, { from, to }: BarStretch): BarStretch {
-  const bar = s.beatsPerBar, last = Math.max(1, barCount(s)), first = Math.min(last - 1, Math.max(0, Math.floor(from / bar + 1e-6)));
-  let end = Math.min(last, Math.max(first + 1, Math.ceil(to / bar - 1e-6)));
-  while (end > first + 1 && secondsBetween(s, first * bar, end * bar) > MOST_SECONDS) end--;
-  return { from: first * bar, to: end * bar };
+  const at = (index: number) => barOf(s, index).start, last = Math.max(1, barCount(s)), first = Math.min(last - 1, barAt(s, Math.max(0, from)).index);
+  let end = Math.min(last, Math.max(first + 1, (barsBetween(s, Math.max(0, from), to).pop()?.index ?? first) + 1));
+  while (end > first + 1 && secondsBetween(s, at(first), at(end)) > MOST_SECONDS) end--;
+  return { from: at(first), to: at(end) };
 }
 
 /** The stretches that can be shown: the loop, where one is in use, and the bars on screen. seen: what the timeline shows, in beats. */
 export function stretchesOf(s: Song, seen: BarStretch | null): { id: 'loop' | 'seen'; at: BarStretch }[] {
   const loop = activeLoop(s);
-  return [...(loop ? [{ id: 'loop' as const, at: barsAround(s, { from: loop.start, to: loop.end }) }] : []), { id: 'seen', at: barsAround(s, seen ?? { from: 0, to: 8 * s.beatsPerBar }) }];
+  return [...(loop ? [{ id: 'loop' as const, at: barsAround(s, { from: loop.start, to: loop.end }) }] : []), { id: 'seen', at: barsAround(s, seen ?? { from: 0, to: beatOfBar(s, 9) }) }];
 }

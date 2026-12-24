@@ -1,6 +1,7 @@
 // The song's time: how beats turn into time, with tempo and loop, and the steps in a stretch of it.
 // Of core/song.ts it imports only types: the sequencer modules use it, and core/song.ts reaches the registry that lists
 // those modules, so importing that from here would be a circular import.
+import { barAt, barsBetween, type Bars } from './bars';
 import type { Song } from './song';
 import { swung, type Swing } from './swing';
 
@@ -109,26 +110,26 @@ export function beatAt(spans: readonly Span[], t: number): number | undefined {
 }
 
 /** A place in the song as bar and beat, both counted from 1, such as "3.2". */
-export function barBeat(beat: number, beatsPerBar: number) {
-  const at = beat + 1e-6, bar = Math.floor(at / beatsPerBar); // a hair short of a beat is that beat
-  return `${bar + 1}.${Math.floor(at - bar * beatsPerBar) + 1}`;
+export function barBeat(beat: number, bars: Bars) {
+  const { index, start } = barAt(bars, beat);
+  return `${index + 1}.${Math.floor(Math.max(0, beat + 1e-6 - start)) + 1}`; // a hair short of a beat is that beat
 }
 
 /**
  * Where a song is, for showing beside its length: as barBeat, but at its very end the last beat, which is where it stopped. The end is also the start
  * of a bar that the song does not have. end: the end of its last bar, if it has one.
  */
-export const placeInSong = (beat: number, beatsPerBar: number, end?: number) => barBeat(end && Math.abs(beat - end) < 1e-6 ? end - 1e-3 : beat, beatsPerBar);
+export const placeInSong = (beat: number, bars: Bars, end?: number) => barBeat(end && Math.abs(beat - end) < 1e-6 ? end - 1e-3 : beat, bars);
 
 /** A step of an even grid: its number counted from the start of the song, when it plays, and how long it lasts. */
 export interface GridStep { n: number; t: number; dur: number }
 
 /** The beats of the bars that start in the span: when each plays, and whether it is the first of its bar. A bar of 3½ beats ends with half a one. */
-export function barBeatsIn(s: Span, beatsPerBar: number): { t: number; first: boolean }[] {
+export function barBeatsIn(s: Span, bars: Bars): { t: number; first: boolean }[] {
   const out: { t: number; first: boolean }[] = [];
-  for (let bar = Math.floor(s.from / beatsPerBar); bar * beatsPerBar < s.to; bar++) {
-    for (let i = 0; i < beatsPerBar; i++) {
-      const beat = bar * beatsPerBar + i;
+  for (const { start, end } of barsBetween(bars, s.from, s.to)) {
+    for (let i = 0; start + i < end - 1e-6; i++) {
+      const beat = start + i;
       if (beat >= s.from && beat < s.to) out.push({ t: timeOf(s, beat), first: i === 0 });
     }
   }

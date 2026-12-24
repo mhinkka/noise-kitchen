@@ -5,7 +5,7 @@ import { sectionsOfFile } from '../../src/core/midiSections';
 
 const marker = (beat: number, text: string): MidiText => ({ tick: beat * 100, kind: 'marker', text });
 const file = (...texts: MidiText[]): MidiFile => ({ ticksPerBeat: 100, damaged: false, tracks: [{ events: [], end: 0 }, { texts, events: [], end: 0 }] });
-const read = (...texts: MidiText[]) => { const { sections, rest } = sectionsOfFile(file(...texts), tick => tick / 100, 4, 32); return { sections: sections.map(x => `${x.name} ${x.length}`), left: rest.tracks[1].texts!.map(t => t.text) }; };
+const read = (...texts: MidiText[]) => { const { sections, rest } = sectionsOfFile(file(...texts), tick => tick / 100, { beatsPerBar: 4 }, 32); return { sections: sections.map(x => `${x.name} ${x.length}`), left: rest.tracks[1].texts!.map(t => t.text) }; };
 
 describe('sectionsOfFile', () => {
   it('makes sections of the markers, numbers names that repeat, and begins with an Intro', () => {

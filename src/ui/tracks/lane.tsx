@@ -6,6 +6,7 @@ import type { Harmony } from '../../core/chordFollow';
 import { followText } from '../../core/followClips';
 import { harmonyOf, notesStarting } from '../../core/songPlayback';
 import { isAudioClip } from '../../core/audioClips';
+import type { Bars } from '../../core/bars';
 import { barBeat, type Tempo } from '../../core/songTime';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { ClipFades, type FadeHandlers } from './clipFades';
@@ -46,8 +47,8 @@ export interface LaneHandlers extends FadeHandlers {
 }
 
 /** A track's lane. chords, songKey: the song's, which clips may follow; open: the clip whose notes are shown; hint: shown while it is empty. */
-export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, selected, open, hint, on, children }: {
-  track: Track; chords: Harmony['chords']; songKey: Harmony['key']; name: string; zoom: number; beatsPerBar: number; tempo: Tempo; selected: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
+export function Lane({ track, chords, songKey, name, zoom, bars, tempo, selected, open, hint, on, children }: {
+  track: Track; chords: Harmony['chords']; songKey: Harmony['key']; name: string; zoom: number; bars: Bars; tempo: Tempo; selected: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
   /** What is drawn under its clips. */
   children?: React.ReactNode;
 }) {
@@ -61,7 +62,7 @@ export function Lane({ track, chords, songKey, name, zoom, beatsPerBar, tempo, s
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
           <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
+            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
             {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} harmony={c.follow && harmony} />}

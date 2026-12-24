@@ -70,6 +70,8 @@ cost has not grown much (the panel's total at the top).
 
 71. **Start:** a track with a recording of three takes over four bars. **Ask:** "Use take 1 for the first two bars and take 3 for the rest." — Two `pickTake`, with the right bars; nothing else changes. *Undo* takes back both in one step.
 72. **Start:** the same. **Ask:** "Which take is the best?" — Says that it cannot hear, and offers to compare by numbers or does so, and says what it went by. Lets go of no take.
+73. **Start:** a song in 4/4 of at least 12 bars. **Ask:** "Make bar 5 a 2/4 bar." — One `barLength` with `bar` 5, `beats` 2 and `bars` 1, or asks first whether the music after it should move up; says that the notes stayed. Does not change the bars of the whole song.
+74. **Ask:** "Make me a robot voice I can sing with." — Finds *Talking synth* or builds with VOCODER: INPUT to Voice, a saw to Carrier. Says to switch the microphone on, and to use headphones. *Singing robot* is right only if a robot that sings by itself is wanted.
 
 ### Improving a MIDI file as it is opened
 

@@ -7,6 +7,7 @@ import type { LanePoint } from '../core/lanes';
 import { trackOf, type Note } from '../core/song';
 import { beatsIn } from '../core/songTime';
 import { isTripletGrid, unswung } from '../core/swing';
+import { stepAt, type Grid } from '../core/timeline';
 import type { Transport } from './transport';
 
 /** The track whose instrument is played and recorded, if any, and whether recording is going on. */
@@ -52,7 +53,7 @@ export class NoteRecorder {
   private current: RecorderState = { armed: null, recording: false };
   private held = new Map<number, Held>();
   private waiting: Waiting[] = [];
-  private grid = 0;
+  private grid: Grid = 0;
   private take = 0;
   /** The beats of the song that are recorded, if not all. */
   private bounds?: BeatRange;
@@ -101,7 +102,7 @@ export class NoteRecorder {
   }
 
   /** The grid the starts of recorded notes are moved to, in beats, or 0 to keep them as played. */
-  setGrid(grid: number) { this.grid = grid; }
+  setGrid(grid: Grid) { this.grid = grid; }
 
   /** Chooses the track to play and record, or none. Another track than before ends a recording. */
   arm(trackId: string | null) {
@@ -183,7 +184,7 @@ export class NoteRecorder {
   }
 
   /** The swing to take out of what is played, so that it is written straight and swings when it plays. Triplets are played as they are written. */
-  private get swing() { return isTripletGrid(this.grid) ? undefined : this.transport.tempo.swing; }
+  private get swing() { return isTripletGrid(stepAt(0, this.grid)) ? undefined : this.transport.tempo.swing; }
 
   private heardAt(t: number) { return t - Math.min(MAX_DELAY, Math.max(0, this.host.delay())); }
 
@@ -199,7 +200,7 @@ export class NoteRecorder {
     let length = Math.max(SHORTEST, unswung(h.at + beatsIn(this.transport.tempo, h.at, time - h.time), this.swing) - h.start);
     if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
     if (bounds) length = Math.min(length, Math.max(SHORTEST, bounds.to - start));
-    this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > this.grid / 2 + 1e-6 });
+    this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > stepAt(h.start, this.grid) / 2 + 1e-6 });
   }
 
   /** Hands on the wheel moves gathered. The next ones are written over from the last of these, so nothing old is left between them. */

@@ -4,7 +4,7 @@
 import { renderSong } from '../src/audio/offline';
 import { songOfParts, type MidiPart } from '../src/core/midiImport';
 import { PRESETS, type Preset } from '../src/presets';
-import { asChosen } from '../src/ui/presetMenu';
+import { asChosen } from '../src/core/instrumentInfo';
 
 const SR = 44100;
 /** The songs are rendered this quiet, so that the limiter at the end stays out of it. */

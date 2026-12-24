@@ -1,6 +1,7 @@
 // The assistant's operation that changes notes where they are (changeNotes of edit_song): those of some pitches, in some bars, or all of a
 // clip or a track get another pitch, loudness, length or place, or go. So a clip of a thousand notes need not be written again to swap a drum.
 // humanize picks notes the same way, and varies them a little by the rules of core/humanize.ts.
+import { beatOfBar } from '../bars';
 import { DEFAULT_HUMAN, humanized, humanTarget, MOST_HUMAN, newSeed, putTargets } from '../humanize';
 import { MIN_LENGTH, updateTrack, type Clip, type Note, type Song, type Track } from '../song';
 import { heardClip } from '../songPlayback';
@@ -23,7 +24,7 @@ const pitchFor = (op: string, pitchOf: PitchOf) => (x: unknown): number => {
 /** Which notes an operation is for, by its fields pitches, fromBar and toBar. bars: whether it names bars; picks: whether it means a note that starts at a beat of the song. */
 function notesMeant(s: Song, f: Fields, pitch: (x: unknown) => number): { bars: boolean; picks(n: Note, at: number): boolean } {
   const only = f.has('pitches') ? new Set(f.list('pitches').map(pitch)) : undefined;
-  const from = ((f.optNum('fromBar', 1, 10_000) ?? 1) - 1) * s.beatsPerBar, to = f.has('toBar') ? (f.num('toBar', 1, 10_001) - 1) * s.beatsPerBar : Infinity;
+  const from = beatOfBar(s, f.optNum('fromBar', 1, 10_000) ?? 1), to = f.has('toBar') ? beatOfBar(s, f.num('toBar', 1, 10_001)) : Infinity;
   return { bars: f.has('fromBar') || f.has('toBar'), picks: (n, at) => (!only || only.has(n.pitch)) && at >= from && at < to };
 }
 

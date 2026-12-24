@@ -5,7 +5,7 @@ import { chordsUnder } from './chordFollow';
 import { isEffectTrack } from './sends';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type Track } from './song';
 import { playsDrums, playsSeveral } from './songPlayback';
-import { snapDown } from './timeline';
+import { barAt, barsAfter } from './bars';
 
 /** The song with other chords; without any, the field is left out. */
 function withChords({ chords: _old, ...s }: Song, chords: readonly ChordChange[]): Song {
@@ -28,33 +28,36 @@ export function shiftChord(s: Song, from: number, to: number): Song {
 
 /** The chords with the beats where they end. The last goes on to the end of the song, and of its own bar at least. */
 export function chordSpans(s: Song): (ChordChange & { end: number })[] {
-  const { chords = [], beatsPerBar } = s;
-  return chords.map((c, i) => ({ ...c, end: chords[i + 1]?.beat ?? Math.max(lastBarEnd(s) ?? 0, snapDown(c.beat, beatsPerBar) + beatsPerBar) }));
+  const { chords = [] } = s;
+  return chords.map((c, i) => ({ ...c, end: chords[i + 1]?.beat ?? Math.max(lastBarEnd(s) ?? 0, barAt(s, c.beat).end) }));
 }
 
 /** Where the chord is that a press on a beat of the row means: the one that started in that bar, or else the start of the bar, for a new one. */
 export function chordPlace(s: Song, beat: number): number {
-  const bar = snapDown(beat, s.beatsPerBar), there = chordAt(s.chords, beat);
+  const bar = barAt(s, beat).start, there = chordAt(s.chords, beat);
   return there && there.beat >= bar ? there.beat : bar;
 }
 
-/** A chord and how long it lasts, in beats. */
-export interface TimedChord { chord: Chord; length: number }
+/** A chord and how long it lasts: in beats, or in bars of the song, which need not all be as long. */
+export type TimedChord = { chord: Chord; length: number } | { chord: Chord; bars: number };
+
+/** Where a chord that starts at a beat ends. */
+const endOf = (s: Song, beat: number, c: TimedChord) => ('bars' in c ? barsAfter(s, beat, c.bars) : beat + c.length);
 
 /** The song with chords from a beat on, each for its length, in place of those there. toEnd: over and over to the end of the song. */
 export function putTimedChords(s: Song, from: number, chords: readonly TimedChord[], toEnd = false): Song {
-  const once = from + chords.reduce((sum, c) => sum + c.length, 0), end = toEnd ? Math.max(once, lastBarEnd(s) ?? 0) : once, added: ChordChange[] = [];
+  const once = chords.reduce((beat, c) => endOf(s, beat, c), from), end = toEnd ? Math.max(once, lastBarEnd(s) ?? 0) : once, added: ChordChange[] = [];
   for (let beat = from, i = 0; chords.length && beat < end - 1e-9 && added.length < MAX_CHORDS; i++) {
-    const { chord, length } = chords[i % chords.length];
-    added.push({ ...chord, beat });
-    beat += length;
+    const next = chords[i % chords.length];
+    added.push({ ...next.chord, beat });
+    beat = endOf(s, beat, next);
   }
   return withChords(s, [...(s.chords ?? []).filter(c => c.beat < from || c.beat >= end), ...added]);
 }
 
 /** The song with chords from a beat on, one to a bar (see putTimedChords). */
 export const putChords = (s: Song, from: number, chords: readonly Chord[], toEnd = false): Song =>
-  putTimedChords(s, from, chords.map(chord => ({ chord, length: s.beatsPerBar })), toEnd);
+  putTimedChords(s, from, chords.map(chord => ({ chord, bars: 1 })), toEnd);
 
 /** The song without chords from a beat on. */
 export const clearChords = (s: Song, from: number): Song => withChords(s, (s.chords ?? []).filter(c => c.beat < from));

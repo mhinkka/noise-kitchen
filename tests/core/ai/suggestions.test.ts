@@ -3,7 +3,7 @@ import { MAX_SUGGESTIONS, suggestionsAfter, suggestionsFor } from '../../../src/
 import type { UiState } from '../../../src/core/ai/uiState';
 
 const UI: UiState = {
-  song: { name: 'Tune', tracks: 3, bars: 8, bpm: 120, beatsPerBar: 4 },
+  song: { name: 'Tune', tracks: 3, bars: 8, bpm: 120, beatsPerBar: 4, barChanges: 0 },
   transport: { playing: false, position: '1.1', loop: null, armed: null, countingIn: false },
   view: { shown: 'split', mixer: false }, track: { id: 't1', name: 'Bass', instrument: 'Acid bass', subPatch: [] },
   selectedModules: [], pianoRoll: null, dialog: null, palettes: { modules: true, instruments: false },

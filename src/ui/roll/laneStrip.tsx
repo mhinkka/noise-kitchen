@@ -4,7 +4,7 @@ import { LANES, paintLane, strokeTo, valueAt, type LaneEvent, type LaneKind, typ
 import { playedBeats, putLane } from '../../core/notes';
 import { clamp } from '../../core/params';
 import type { Clip } from '../../core/song';
-import { snapDown } from '../../core/timeline';
+import { snapDown, stepAt, type Grid } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
 import { LANE_EDGE as EDGE, LANE_HEIGHT as HEIGHT, LaneFrame } from './laneFrame';
@@ -17,7 +17,7 @@ const BENDS = [2, 12, 24];
 
 /** The strip of one lane. clip: as it is in the song; shown: with a drag's change; from: the beat at its left edge; beats: how many it shows. */
 export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, draft, edits }: {
-  kind: LaneKind; clip: Clip; shown: Clip; from: number; beats: number; zoom: number; grid: number; view: RollView; draft: Draft; edits: SongEdits;
+  kind: LaneKind; clip: Clip; shown: Clip; from: number; beats: number; zoom: number; grid: Grid; view: RollView; draft: Draft; edits: SongEdits;
 }) {
   const spec = LANES[kind], { rest } = spec, points = shown.lanes?.[kind], end = playedBeats(shown);
   const area = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export function LaneStrip({ kind, clip, shown, from, beats, zoom, grid, view, dr
       // A click sets one step of the grid
       click: p => {
         const { beat, value } = at(p), start = Math.max(0, snapDown(clip.start + beat, grid) - clip.start);
-        edits.change(paint(strokeTo(new Map(), { beat: start, value }, { beat: Math.min(start + (grid || FINE), end) - FINE / 2, value }, FINE)), painted);
+        edits.change(paint(strokeTo(new Map(), { beat: start, value }, { beat: Math.min(start + (stepAt(clip.start + start, grid) || FINE), end) - FINE / 2, value }, FINE)), painted);
       },
       move: p => {
         const next = at(p);

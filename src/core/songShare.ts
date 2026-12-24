@@ -1,6 +1,7 @@
 // Getting a song ready to leave this browser or come into it: its name, the short form a share link
 // holds, the part of it an audio file holds, and a copy that the audio engine takes as a new song.
 import { hasAudio } from './audioClips';
+import { beatOfBar } from './bars';
 import type { ChordChange } from './chords';
 import { tidySongCategory } from './categories';
 import { mapPoints } from './automation';
@@ -65,6 +66,7 @@ const shortChords = (chords: readonly ChordChange[]) => chords.map(c => ({ ...c,
 /** The song as a share link holds it: without ids and default knob values, and each note as a short list. */
 export const compactSong = (s: Song) => ({
   ...s,
+  ...(s.meters ? { meters: s.meters.map(m => ({ ...m, beat: short(m.beat) })) } : {}),
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
   ...(s.chords ? { chords: shortChords(s.chords) } : {}),
   ...(s.sections ? { sections: s.sections.map(x => ({ ...x, length: short(x.length) })) } : {}),
@@ -126,7 +128,7 @@ export type SongPart = 'song' | 'loop' | 'bars';
 
 /** A part of a song in beats, or null if the song has no such part: no clips, or no loop in use. */
 export function partOf(s: Song, part: SongPart, bars: number): { from: number; to: number } | null {
-  if (part === 'bars') return bars >= 1 ? { from: 0, to: bars * s.beatsPerBar } : null;
+  if (part === 'bars') return bars >= 1 ? { from: 0, to: beatOfBar(s, bars + 1) } : null;
   if (part === 'loop') {
     const loop = activeLoop(s);
     return loop ? { from: loop.start, to: loop.end } : null;

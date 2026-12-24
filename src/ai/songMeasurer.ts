@@ -1,6 +1,7 @@
 // Measures the song for the assistant (core/ai/measureTool.ts): renders the bars chosen, whole and track by track, as an export of stems
 // does, reads their levels, and times the sound. It gives up on what is left when it has taken long, as claude.ai lets a tool run for 150
 // seconds at most, and stops with the answer. See decision 71.
+import { barEarlier } from '../core/bars';
 import { HEAVY, measuredText, measurePlan, barsText, type Measured, type Reading, type Stretch } from '../core/ai/measureTool';
 import { ToolInputError } from '../core/ai/toolInput';
 import { enginePatch } from '../core/bypass';
@@ -37,7 +38,7 @@ const quiet = (s: Song): Song => ({ ...s, vol: (s.vol ?? 1) * QUIET, ...(s.auto?
 
 /** Renders a stretch of a song, from a bar before it, so that what rings on from there counts, and quietly, below the limiter, with its levels worked back. */
 export async function trueSound(render: MeasureParts['render'], s: Song, { from, to }: Stretch, cancelled: () => boolean): Promise<Sound> {
-  const early = Math.max(0, from - s.beatsPerBar), { channels, rate } = await render(quiet(s), { from: early, to }, cancelled), skip = Math.round(secondsBetween(s, early, from) * rate);
+  const early = barEarlier(s, from), { channels, rate } = await render(quiet(s), { from: early, to }, cancelled), skip = Math.round(secondsBetween(s, early, from) * rate);
   return { rate, channels: channels.map(c => c.slice(skip).map(v => v / QUIET)) };
 }
 
@@ -70,7 +71,8 @@ export class SongMeasurer {
         }
         m.heaviest = m.heaviest.sort((a, b) => b.load - a.load).slice(0, HEAVIEST);
       }
-      return { text: measuredText(s, plan, m), error: false, chip: `Measured how loud ${barsText(s, plan.whole)} ${plan.whole.to - plan.whole.from > s.beatsPerBar ? 'are' : 'is'}` };
+      const where = barsText(s, plan.whole);
+      return { text: measuredText(s, plan, m), error: false, chip: `Measured how loud ${where} ${where.startsWith('bars') ? 'are' : 'is'}` };
     } catch (e) {
       if (e instanceof ToolInputError) return { text: e.message, error: true };
       if (signal.aborted) return { text: 'The user stopped it.', error: true };

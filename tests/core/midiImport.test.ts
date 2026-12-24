@@ -63,7 +63,7 @@ describe('midiSong', () => {
       track([0, on(0, 60)], [5, [0xe0, 0, 80]], [1000, off(0, 60)]));
     expect([m.bpm, m.beatsPerBar, m.tempos?.map(t => t.bpm)]).toEqual([200, 3.5, [100, 60]]);
     expect(m.tempos![1].beat).toBeCloseTo(900 / 96, 5);
-    expect(m.remarks).toEqual([expect.stringMatching(/bar length changes once/)]);
+    expect([m.remarks, m.meters]).toEqual([[], [{ beat: expect.closeTo(901 / 96, 5), beatsPerBar: 4 }]]);
     // Without a tempo at its start, a file goes at 120 until the first one
     expect(song(track([0, on(0, 60)], [96, tempo(90)], [96, off(0, 60)]))).toMatchObject({ bpm: 120, tempos: [{ beat: 1, bpm: 90 }] });
   });
@@ -83,7 +83,7 @@ describe('midiSong', () => {
   });
 
   it('gives each clip the part of the lanes that lies over it', () => {
-    const [a, b] = clipsOf([note(0), note(20)], 4, { bend: [[1, 2], [21, 0]] });
+    const [a, b] = clipsOf([note(0), note(20)], { beatsPerBar: 4 }, { bend: [[1, 2], [21, 0]] });
     expect([a.lanes, b.lanes]).toEqual([{ bend: [[1, 2]] }, { bend: [[0, 2], [1, 0]] }]);
   });
 
@@ -100,7 +100,7 @@ describe('midiSong', () => {
 
 describe('clipsOf', () => {
   it('starts a new clip after two whole bars of rest, on whole bars', () => {
-    const clips = clipsOf([note(1), note(5, 4), note(21), note(28)], 4);
+    const clips = clipsOf([note(1), note(5, 4), note(21), note(28)], { beatsPerBar: 4 });
     expect(clips.map(c => [c.start, c.length, c.notes.map(n => n.start)])).toEqual([[0, 12, [1, 5]], [20, 12, [1, 8]]]);
   });
 });

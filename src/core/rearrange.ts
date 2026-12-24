@@ -1,6 +1,7 @@
 // Rearranging a song: cutting it into stretches and laying them end to end again, in another order, twice, or not at all. Moving,
 // copying and deleting a part of the song, and putting empty bars in, are all this one deed. Clips, chords, tempo changes and lines
 // go along with the beats they are on. Pure rules, which know nothing of sections. See decision 63.
+import { barAt, nearestBar, tidyMeters } from './bars';
 import { mapLines, lineAt, stepped, type Line } from './automation';
 import { chordAt, MAX_CHORDS, type ChordChange } from './chords';
 import { isAudioClip } from './audioClips';
@@ -9,7 +10,7 @@ import { MAX_LANE_POINTS, type LanePoint } from './lanes';
 import { uid } from './patch';
 import { linesOfTrack } from './trackLines';
 import { masterLine } from './mixLines';
-import { MASTER_PARAM, MAX_BEAT, MAX_SECTIONS, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, sectionsEnd, songEnd, type Clip, type MixLines, type Song, type SongLoop, type TempoChange, type Track } from './song';
+import { MASTER_PARAM, MAX_BEAT, MAX_METERS, MAX_SECTIONS, MAX_TEMPOS, MIN_LENGTH, MIX_PARAMS, sectionsEnd, songEnd, type Clip, type MeterChange, type MixLines, type Song, type SongLoop, type TempoChange, type Track } from './song';
 import { playsDrums } from './songPlayback';
 import { beatsBack, secondsBetween, tempoAt } from './songTime';
 import type { ParamDef } from './types';
@@ -87,6 +88,17 @@ function rearrangedChanges<T extends { beat: number }>(changes: readonly T[], pi
   return out;
 }
 
+/** Changes of the bar length in their new places. A stretch that did not come after the one before it starts a bar of its own, as that one may end in a bar cut short; tidyMeters drops those that make no difference. */
+function rearrangedMeters(s: Song, pieces: readonly Kept[]): MeterChange[] {
+  const { meters } = s;
+  if (!meters) return [];
+  return pieces.flatMap((p, i) => {
+    const before = pieces[i - 1], goesOn = before && near(before.to, p.from) && near(before.at + before.to - before.from, p.at) && !meters.some(m => near(m.beat, p.from));
+    return [...(goesOn ? [] : [{ beat: p.at, beatsPerBar: barAt(s, p.from).length }]),
+      ...meters.filter(m => m.beat > p.from + HAIR && m.beat < p.to - HAIR).map(m => ({ ...m, beat: tidy(m.beat - p.from + p.at) }))];
+  });
+}
+
 /** A line in its new places. At a seam it gets the value it had on either side, and no point where it is level there. Over empty beats it stays where it was. */
 export function rearrangedLine(points: Line, pd: ParamDef, pieces: readonly Piece[]): Line {
   const out: { point: LanePoint; added?: boolean }[] = [];
@@ -140,16 +152,19 @@ const mapMix = (lines: MixLines, fn: (points: Line, pd: ParamDef) => Line): MixL
  */
 export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
   const pieces = placed(stretches), kept = pieces.filter(isKept);
-  const { tempos: _tempos, chords: _chords, loop: _loop, ...rest } = s;
+  const { tempos: _tempos, meters: _meters, chords: _chords, loop: _loop, ...rest } = s;
   const tempos = rearrangedChanges<TempoChange>(s.tempos ?? [], kept, beat => ({ beat, bpm: tempoAt(s, beat) }), (a, b) => a?.bpm === b?.bpm)
     .filter((x, i, all) => x.bpm !== all[i - 1]?.bpm);
   const chords = rearrangedChanges<ChordChange>(s.chords ?? [], kept, beat => chordAt(s.chords, beat) ?? { beat, root: 0, kind: 'none' },
     (a, b) => (a?.kind ?? 'none') === (b?.kind ?? 'none') && ((a?.kind ?? 'none') === 'none' || (a!.root === b!.root && a!.bass === b!.bass)));
+  const meters = rearrangedMeters(s, kept);
   const loop = s.loop && rearrangedLoop(s.loop, kept), line = (points: Line, pd: ParamDef) => rearrangedLine(points, pd, pieces);
   // The first tempo is the song's own, from its first beat on
   const [first, ...changes] = tempos;
+  // So is the first bar length
+  const own = meters.find(m => m.beat === 0)?.beatsPerBar ?? s.beatsPerBar, bars = tidyMeters(own, meters);
   const now: Song = {
-    ...rest, bpm: first?.bpm ?? s.bpm, ...(changes.length ? { tempos: changes } : {}), ...(chords.length ? { chords } : {}), ...(loop ? { loop } : {}),
+    ...rest, beatsPerBar: own, ...(bars.length ? { meters: bars } : {}), bpm: first?.bpm ?? s.bpm, ...(changes.length ? { tempos: changes } : {}), ...(chords.length ? { chords } : {}), ...(loop ? { loop } : {}),
     ...(s.auto?.vol ? { auto: { vol: line(s.auto.vol, MASTER_PARAM) } } : {}),
   };
   return {
@@ -165,9 +180,13 @@ export function overLimit(s: Song): string | undefined {
   if ((s.sections?.length ?? 0) > MAX_SECTIONS) return 'The song would have too many sections.';
   if ((s.chords?.length ?? 0) > MAX_CHORDS) return 'The song would have too many chords.';
   if ((s.tempos?.length ?? 0) > MAX_TEMPOS) return 'The song would have too many tempo changes.';
+  if ((s.meters?.length ?? 0) > MAX_METERS) return 'The song would have too many changes of the bar length.';
   const master = masterLine(s), lines = [...(master ? [master] : []), ...s.tracks.flatMap(linesOfTrack)];
   return lines.some(l => l.points.length > MAX_LANE_POINTS) ? 'A line would have too many points.' : undefined;
 }
+
+/** How many beats so many empty bars are that are put in at a bar line: as long as the bars before it. */
+export const emptyBars = (s: Song, at: number, bars: number): number => bars * barAt(s, Math.max(0, at - 1e-3)).length;
 
 /** The song with empty beats put in at a beat, for all tracks together. */
 export const insertBeats = (s: Song, at: number, beats: number): Song => rearranged(s, [{ from: 0, to: at }, { empty: beats }, { from: at, to: Infinity }]);
@@ -176,8 +195,9 @@ export const insertBeats = (s: Song, at: number, beats: number): Song => rearran
 export const deleteBeats = (s: Song, from: number, to: number): Song => rearranged(s, [{ from: 0, to: from }, { from: to, to: Infinity }]);
 
 /** The whole bars nearest to the loop, in beats, or undefined without any. */
-export function loopBars({ loop, beatsPerBar }: Song): { from: number; to: number } | undefined {
+export function loopBars(s: Song): { from: number; to: number } | undefined {
+  const { loop } = s;
   if (!loop) return undefined;
-  const bar = (beat: number) => Math.round(beat / beatsPerBar) * beatsPerBar;
+  const bar = (beat: number) => nearestBar(s, beat);
   return bar(loop.end) > bar(loop.start) ? { from: bar(loop.start), to: bar(loop.end) } : undefined;
 }

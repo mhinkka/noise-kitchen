@@ -1,5 +1,6 @@
 // The assistant's operations that cut, fade and fit clips (part of edit_song): splitting a clip at a place, the fades of a recording, and
 // fitting one to the song's tempo. The rules are in core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
+import { barAt, barOfBeat, beatOfBar } from '../bars';
 import { isAudioClip, MAX_TAKE_SECS } from '../audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, withBpm } from '../audioTime';
 import { splitClips, splitsAt } from '../clipCut';
@@ -21,9 +22,9 @@ export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly stri
 export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields): { song: Song; text: string; made: string[] } {
   const where = `on “${trackName(track)}”`;
   if (op === 'splitClip') {
-    const bar = f.num('bar', 1, 10_000), beat = (bar - 1) * s.beatsPerBar;
+    const bar = f.num('bar', 1, 10_000), beat = beatOfBar(s, bar);
     if (!splitsAt(clip, beat)) {
-      const at = (b: number) => Math.round((b / s.beatsPerBar + 1) * 1000) / 1000;
+      const at = (b: number) => Math.round(barOfBeat(s, b) * 1000) / 1000;
       throw new ToolInputError(`Bar ${bar} is not inside the clip ${clip.id}, which goes from bar ${at(clip.start)} to ${at(clip.start + clip.length)}.`);
     }
     const { song, after } = splitClips(s, [clip.id], beat);
@@ -44,7 +45,7 @@ function fitTempo(s: Song, track: Track, clip: Clip, f: Fields): { song: Song; t
     if (given !== undefined) throw new ToolInputError('fitTempo takes “beats” or “own”, not both.');
     return { song: putClip(s, track.id, withBpm(clip, undefined, s)), text: `Gave a recording ${where} its own speed back`, made: [] };
   }
-  const here = tempoAt(s, shown.from), { beats, bpm } = given === undefined ? guessBeats(shown.secs, here, s.beatsPerBar) : { beats: given, bpm: bpmOf(given, shown.secs) };
+  const here = tempoAt(s, shown.from), { beats, bpm } = given === undefined ? guessBeats(shown.secs, here, barAt(s, shown.from).length) : { beats: given, bpm: bpmOf(given, shown.secs) };
   const speed = speedAt(s, shown.from, bpm), n = Math.round(beats * 100) / 100;
   if (speed < MIN_SPEED || speed > MAX_SPEED) {
     throw new ToolInputError(`${n} beats would make it ${Math.round(bpm)} bpm, too far from the song’s ${Math.round(here)}: a recording can go from half to double its speed.`);

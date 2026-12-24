@@ -46,11 +46,11 @@ export function frozenPart(s: Song, t: Track): FrozenPart | null {
   // To the end of the whole song: a sequencer or a drone plays on where the track has no clips
   const to = lastBarEnd(s);
   if (!to || secondsBetween(s, 0, to) > MOST_FROZEN) return null;
-  const { bpm, beatsPerBar, tempos, swing, key, chords } = s;
+  const { bpm, beatsPerBar, meters, tempos, swing, key, chords } = s;
   return {
     to,
     song: {
-      bpm, beatsPerBar, ...(tempos ? { tempos } : {}), ...(swing ? { swing } : {}), ...(key ? { key } : {}), ...(chords ? { chords } : {}),
+      bpm, beatsPerBar, ...(meters ? { meters } : {}), ...(tempos ? { tempos } : {}), ...(swing ? { swing } : {}), ...(key ? { key } : {}), ...(chords ? { chords } : {}),
       tracks: [{ id: 'frozen', color: '#000000', instrument: t.instrument, clips: t.clips.filter(c => c.kind === 'notes').map(playedClip), vol: 1, pan: 0 }],
     },
   };

@@ -58,6 +58,7 @@ import turing from './turing';
 import vca from './vca';
 import vcf from './vcf';
 import vco from './vco';
+import vocoder from './vocoder';
 import ScriptedPanel from './scripted';
 
 /** NEW ROW has nothing under its header: the frame in ui/Panel.tsx draws all of it. */
@@ -66,7 +67,7 @@ const NoPanel = () => null;
 /** Every built-in module's panel, keyed by type. Each reads its module through usePanel(). */
 const PANELS: Record<BuiltinType, ComponentType> = {
   keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, multi: MultiPanel, kick: drums, snare: drums, hat: drums, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, plate, scope, spectrum, audio, newrow: NoPanel, sub, missing,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, plate, scope, spectrum, audio, newrow: NoPanel, sub, missing,
 };
 
 /** The panel of a module type: a built-in one's own, or the one all modules from libraries share. */

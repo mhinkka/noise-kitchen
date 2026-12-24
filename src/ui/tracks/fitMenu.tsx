@@ -5,6 +5,7 @@ import { fittedTakes } from '../../audio/fittedTakes';
 import { sampleName } from '../../audio/samples';
 import { isAudioClip, type AudioTake } from '../../core/audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, withBpm } from '../../core/audioTime';
+import { barAt } from '../../core/bars';
 import { bpmOf, guessBeats } from '../../core/loopTempo';
 import { putClip, type Song } from '../../core/song';
 import { tempoAt } from '../../core/songTime';
@@ -29,7 +30,7 @@ export function FitMenu({ x, y, clipId, song, selected, edits, onClose }: {
   const field = useRef<HTMLInputElement>(null);
   const [guess] = useState(() => {
     if (!take || !shown) return { beats: 1, bpm: song.bpm };
-    return take.bpm ? { beats: (shown.secs * take.bpm) / 60, bpm: take.bpm } : guessBeats(shown.secs, tempoAt(song, shown.from), song.beatsPerBar, sampleName(take.sample));
+    return take.bpm ? { beats: (shown.secs * take.bpm) / 60, bpm: take.bpm } : guessBeats(shown.secs, tempoAt(song, shown.from), barAt(song, shown.from).length, sampleName(take.sample));
   });
   const [text, setText] = useState(short(guess.beats));
   useEffect(() => {

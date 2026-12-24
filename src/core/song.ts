@@ -2,6 +2,7 @@
 // plays. Pure rules only: making, changing and checking a song, and the one patch the audio engine plays
 // for all its tracks. Every change returns a new song and leaves the old one untouched, so undo can keep
 // snapshots. See docs/daw-plan.md.
+import { barAt, barLineFrom, barOf, tidyMeters } from './bars';
 import { enginePatch } from './bypass';
 import { CABLE_COLORS } from './cableColors';
 import { tidySongCategory } from './categories';
@@ -84,6 +85,9 @@ export interface SongLoop { start: number; end: number; off?: boolean }
 /** Another tempo from a beat on, until the next change. */
 export interface TempoChange { beat: number; bpm: number }
 
+/** Bars of another length from a beat on, until the next change. That beat starts a new bar, wherever it is. */
+export interface MeterChange { beat: number; beatsPerBar: number }
+
 /** A named part of the song, such as Verse. length: in beats. Each starts where the one before it ends, the first at the start of the song.
  * color: its own, as #rrggbb; without it, its name gives it one. */
 export interface SongSection { name: string; length: number; color?: string }
@@ -95,8 +99,10 @@ export interface Song {
   bpm: number;
   /** Changes of tempo after that, in order, each on a beat of its own; missing means none. core/tempo.ts makes them. */
   tempos?: TempoChange[];
-  /** The length of a bar in quarter notes. It need not be whole: a bar of 7/8 is 3.5. */
+  /** The length of the bars it starts with, in quarter notes. It need not be whole: a bar of 7/8 is 3.5. To count bars, ask core/bars.ts. */
   beatsPerBar: number;
+  /** Changes of the bar length after that, in order; missing means none. core/meterEdits.ts makes them. */
+  meters?: MeterChange[];
   /** How it swings when it plays; missing means straight. The notes stay where they are written. */
   swing?: Swing;
   /** The key it is in, which marks and suggests notes and never changes what plays; missing means none is chosen (see core/songKey.ts). */
@@ -123,6 +129,8 @@ export const MIN_BPM = 30, MAX_BPM = 300;
 export const MAX_BEATS_PER_BAR = 16, BAR_PARTS = 4;
 /** The most tempo changes a song keeps. */
 export const MAX_TEMPOS = 5000;
+/** The most changes of the bar length in a song. */
+export const MAX_METERS = 2000;
 /** The most sections a song keeps, and the longest name of one. */
 export const MAX_SECTIONS = 200, MAX_SECTION_NAME = 40;
 /** The loudest a track's volume, and the master volume, goes, as a gain. */
@@ -326,7 +334,7 @@ export function loopSong(s: Song, start: number, end: number): Song {
  * one loops as a whole, in full bars, or over its first four bars while it has no clips.
  */
 export function toggleLoop(s: Song): Song {
-  if (!s.loop) return loopSong(s, 0, lastBarEnd(s) ?? 4 * s.beatsPerBar);
+  if (!s.loop) return loopSong(s, 0, lastBarEnd(s) ?? barOf(s, 3).end);
   const { off, ...range } = s.loop;
   return { ...s, loop: off ? range : { ...range, off: true } };
 }
@@ -344,11 +352,13 @@ export const songEnd = (s: Song) => s.tracks.reduce((end, t) => t.clips.reduce((
 export const sectionsEnd = (s: Pick<Song, 'sections'>) => (s.sections ?? []).reduce((end, x) => end + x.length, 0);
 
 /** How many bars the song has, to the end of the one its last clip ends in; 0 without clips. */
-export const barCount = (s: Song) => Math.max(0, Math.ceil(songEnd(s) / s.beatsPerBar - 1e-9));
+export function barCount(s: Song): number {
+  const end = songEnd(s), { index, start } = barAt(s, end);
+  return end - start > 1e-6 ? index + 1 : index;
+}
 
 /** Where the song's last bar ends, in beats: that of the bar its last clip ends in. undefined without clips. */
-export const lastBarEnd = (s: Song): number | undefined =>
-  barCount(s) * s.beatsPerBar || undefined;
+export const lastBarEnd = (s: Song): number | undefined => barLineFrom(s, songEnd(s)) || undefined;
 
 /** A new clip. */
 export const makeClip = (start: number, length: number, notes: Note[] = []): Clip =>
@@ -506,6 +516,13 @@ function sanitizeTempos(x: unknown, bpm: number): TempoChange[] {
   return all.filter((t, i) => t.bpm !== (all[i - 1]?.bpm ?? bpm)).slice(0, MAX_TEMPOS);
 }
 
+/** A bar length a song can have. */
+const tidyBar = (beats: number) => Math.round(beats * BAR_PARTS) / BAR_PARTS;
+
+/** Changes of the bar length in order, without those that change nothing. */
+const sanitizeMeters = (x: unknown, own: number): MeterChange[] =>
+  tidyMeters(own, raws(x).flatMap(m => (isNumber(m.beat) && m.beat > 0 && m.beat <= MAX_BEAT && isNumber(m.beatsPerBar) ? [{ beat: m.beat, beatsPerBar: tidyBar(clamp(m.beatsPerBar, 1, MAX_BEATS_PER_BAR)) }] : []))).slice(0, MAX_METERS);
+
 /** Whether something is a colour as #rrggbb. */
 const isColor = (x: unknown): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x);
 
@@ -563,10 +580,12 @@ export function sanitizeSong(x: unknown): Song | null {
   const out: Song = {
     tracks: [...gathered(tracks)],
     bpm: number(x.bpm, MIN_BPM, MAX_BPM, DEFAULT_BPM),
-    beatsPerBar: Math.round(number(x.beatsPerBar, 1, MAX_BEATS_PER_BAR, DEFAULT_BEATS_PER_BAR) * BAR_PARTS) / BAR_PARTS,
+    beatsPerBar: tidyBar(number(x.beatsPerBar, 1, MAX_BEATS_PER_BAR, DEFAULT_BEATS_PER_BAR)),
   };
   const tempos = sanitizeTempos(x.tempos, out.bpm);
   if (tempos.length) out.tempos = tempos;
+  const meters = sanitizeMeters(x.meters, out.beatsPerBar);
+  if (meters.length) out.meters = meters;
   const swing = sanitizeSwing(x.swing);
   if (swing) out.swing = swing;
   const key = sanitizeKey(x.key);

@@ -1662,3 +1662,29 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **Not in the claude.ai artifact**, which can have no service worker (`HAS_WORKER` in `buildInfo.ts`).
 - **The policy allows workers from the app's own site** (`worker-src 'self'`), as a browser takes a service worker only from a file. Decision 1 stands: the page is one file and works without the others.
 - **Installing is offered in Settings only.** An installed app asks the browser to keep its songs when room runs out (`navigator.storage.persist`).
+
+## 106. VOCODER is a row of filters, not a spectrum taken apart
+
+**Decision.** VOCODER (`audio/vocoderDsp.ts`) splits the voice and the carrier into the same 4 to 24 bands with band-pass filters, three in a row for each, and plays each band of the carrier as loud as that band of the voice.
+
+**Why.** It answers at once, sounds like the machines of the records, and its knobs are what one hears. A vocoder that works on whole spectra (FFT) is late by the length of its window, which a singer hears.
+
+- **Three filters in a row** for each band. With two, a voice in one band opened its neighbours too, and vowels ran into each other. It takes about 0.9% of the sound's time with 16 bands, against 0.5% with two.
+- **One voice, also for chords.** It comes after the mix of the voices, as an effect does, so it is never computed eight times over.
+- **Consonants are the top of the voice itself**, passed through, as few carriers have anything up there.
+- **Without a carrier it whispers**: noise takes its place, so that the module does something from the first cable on.
+- **Higher bands are raised**, as voices and synths are both weaker there and are multiplied.
+
+## 107. The bar length changes along the song by a list, and a change starts a bar
+
+**Decision.** `Song.beatsPerBar` is the bar length at the start and `Song.meters` the changes after it, as `bpm` and `tempos` are. `core/bars.ts` alone says where bars are. A change starts a new bar wherever it lies, so the bar before it may be cut short.
+
+**Why.** A song without changes stays as it was, in files, links and code, and older songs need nothing done to them. MIDI files keep their changes in the same way.
+
+- **By beat, not by bar number.** Notes, clips and chords have their places in beats. Changing the length of early bars then moves no later change away from its music, though it may cut a bar short before it.
+- **Notes never move.** Only the lines do, as with the length of all bars before. To put a bar of another length in, insert a bar and then change it.
+- **A change that makes no difference is dropped** (`tidyMeters`): the same length again, where a bar starts anyway.
+- **Every grid starts afresh at a change** (`Grid` in `core/timeline.ts`). After a bar of 7/8, beats and triplets would otherwise lie off the bar lines.
+- **Rearranging takes the bar lengths along**, as it does tempo changes. Empty bars put in are as long as the bar before them.
+- **The assistant names bars, never beats** (`barLength`, with `bars` for only so many), so one bar of 2/4 is one operation.
+- **MIDI files keep the first length wherever it says so**: before it the bars are 4/4, as the format has it.

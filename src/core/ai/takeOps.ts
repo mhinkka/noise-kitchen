@@ -1,5 +1,6 @@
 // The assistant's operations for the takes of recordings (part of edit_song): picking which take plays in some bars, laying a recording over those
 // under it as takes, and letting go of the takes that do not play. The rules are in core/takePicking.ts and core/takeChoices.ts.
+import { beatOfBar } from '../bars';
 import { isAudioClip } from '../audioClips';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
 import { choiceCount, withoutSpares } from '../takeChoices';
@@ -36,7 +37,7 @@ export function applyTakeOp(s: Song, op: TakeOp, f: Fields, clipIn: (id: string)
 /** Has a take play in some bars of a track, or wherever there is one. */
 function pick(s: Song, f: Fields): TakeOpDone {
   const t = trackIn(s, f.str('track')), take = f.whole('take', 1, 100_000), first = f.optNum('fromBar', 1, 10_000), last = f.optNum('toBar', 1, 10_001);
-  const from = ((first ?? 1) - 1) * s.beatsPerBar, to = last === undefined ? Infinity : (last - 1) * s.beatsPerBar;
+  const from = beatOfBar(s, first ?? 1), to = last === undefined ? Infinity : beatOfBar(s, last);
   if (to <= from) throw new ToolInputError('pickTake: “toBar” must be after “fromBar”. To pick bar 3 alone, give fromBar 3 and toBar 4.');
   const most = t.clips.reduce((n, c) => (isAudioClip(c) && c.start < to && c.start + c.length > from ? Math.max(n, choiceCount(c.audio)) : n), 0);
   if (most < 2) throw new ToolInputError(`${quote(t)} has no takes to choose from there. read_song with the track tells which clips have.`);

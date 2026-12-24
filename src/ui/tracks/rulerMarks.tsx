@@ -1,7 +1,7 @@
-// Strips of the ruler, where a press on a beat opens something, and marks on them, each at a beat of the song: tempo changes and chords. A mark can be dragged along the song, and a
+// Strips of the ruler, where a press on a beat opens something, and marks on them, each at a beat of the song: tempo changes, bar lengths and chords. A mark can be dragged along the song, and a
 // click, a right-click, a finger held on it or Enter opens it.
 import type { Song } from '../../core/song';
-import { snapTo } from '../../core/timeline';
+import { snapTo, type Grid } from '../../core/timeline';
 import { pressDrag } from './pressDrag';
 import type { Draft } from './songEdits';
 import type { TimelineView } from './useClips';
@@ -10,7 +10,7 @@ import type { TimelineView } from './useClips';
 export interface RulerMark { beat: number; text: string; name: string; tip: string; fixed?: boolean }
 
 /** What all strips need to place their marks and drag them. */
-export interface StripView { zoom: number; grid: number; view: TimelineView; draft: Draft }
+export interface StripView { zoom: number; grid: Grid; view: TimelineView; draft: Draft }
 
 /** A strip that can be pressed anywhere: a click, a right-click or a finger held on it opens what is at that beat, and Enter what is at the playhead. */
 export function Strip({ className, label, title, view, position, onOpen, children }: {

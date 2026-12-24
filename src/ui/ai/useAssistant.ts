@@ -86,18 +86,18 @@ const RECENT = 5;
 
 /** The state of the UI, from what the app gives. recentMessages: the messages shown lately, newest first. */
 export function snapshot(a: AppView, recentMessages: readonly string[]): UiState {
-  const s = getSettings(), t = a.engine.transport, bar = a.song.beatsPerBar;
+  const s = getSettings(), t = a.engine.transport, bars = a.song;
   const track = a.song.tracks.find(x => x.id === a.trackId) ?? a.song.tracks[0];
   const armed = a.armed ? a.song.tracks.find(x => x.id === a.armed) : undefined;
   const rollOf = a.roll ? a.song.tracks.map(tr => ({ tr, c: tr.clips.find(c => c.id === a.roll) })).find(x => x.c) : undefined;
-  const loop = a.song.loop && !a.song.loop.off ? `${barBeat(a.song.loop.start, bar)} to ${barBeat(a.song.loop.end, bar)}` : null;
+  const loop = a.song.loop && !a.song.loop.off ? `${barBeat(a.song.loop.start, bars)} to ${barBeat(a.song.loop.end, bars)}` : null;
   return {
-    song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: barCount(a.song), bpm: Math.round(t.bpm), beatsPerBar: bar },
-    transport: { playing: t.playing, position: barBeat(t.position(), bar), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0), recording: a.engine.recorder.state().recording },
+    song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: barCount(a.song), bpm: Math.round(t.bpm), beatsPerBar: a.song.beatsPerBar, barChanges: a.song.meters?.length ?? 0 },
+    transport: { playing: t.playing, position: barBeat(t.position(), bars), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0), recording: a.engine.recorder.state().recording },
     view: { shown: s.view, mixer: s.mixer },
     track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },
     selectedModules: (a.here.in(a.root)?.modules ?? []).filter(m => a.selected.includes(m.id)).map(m => ({ id: m.id, name: moduleLabel(m) })),
-    pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bar) } : null,
+    pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bars) } : null,
     dialog: a.dialog,
     palettes: { modules: s.showModules, instruments: s.showInstruments },
     audio: a.audio,

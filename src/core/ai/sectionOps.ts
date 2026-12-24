@@ -1,6 +1,7 @@
 // The assistant's operations on the sections of a song and on its bars (part of edit_song): naming the parts, moving, copying and deleting
 // them with all that is in them, and putting bars in or taking them out. The rules are in core/sections.ts.
-import { overLimit } from '../rearrange';
+import { barAt, beatOfBar } from '../bars';
+import { emptyBars, overLimit } from '../rearrange';
 import { colorSection, copySection, deleteSection, deleteTime, insertTime, moveSection, placedSections, sectionsFrom, type PlacedSection } from '../sections';
 import { barCount, lastBarEnd, MAX_SECTION_NAME, MAX_SECTIONS, type Song } from '../song';
 import { Fields } from './opFields';
@@ -37,11 +38,11 @@ function sectionsGiven(s: Song, list: unknown[]) {
     f.done();
     if (color && !/^#[0-9a-f]{6}$/.test(color)) throw new ToolInputError(`setSections, section ${i + 1}: “color” must be a colour as #rrggbb.`);
     if (!name || name.length > MAX_SECTION_NAME) throw new ToolInputError(`setSections, section ${i + 1}: “name” must have 1 to ${MAX_SECTION_NAME} characters.`);
-    return { name, start: (bar - 1) * s.beatsPerBar, color };
+    return { name, start: beatOfBar(s, bar), color };
   });
   if (new Set(starts.map(x => x.start)).size < starts.length) throw new ToolInputError('setSections: two sections cannot start at the same bar.');
   const own = new Map(placedSections(s).map(x => [x.name.toLowerCase(), x.color]));
-  const made: Song = { ...s, sections: sectionsFrom(starts, lastBarEnd(s) ?? 0, s.beatsPerBar) };
+  const made: Song = { ...s, sections: sectionsFrom(starts, Math.max(lastBarEnd(s) ?? 0, ...starts.map(x => barAt(s, x.start).end))) };
   // A section keeps the colour the user gave it, by its name, unless another is given
   return placedSections(made).reduce((x, p) => colorSection(x, p.index, starts.find(g => g.start === p.start)?.color ?? own.get(p.name.toLowerCase())), made).sections ?? [];
 }
@@ -82,12 +83,12 @@ function run(s: Song, op: SectionOp, f: Fields): { song: Song; text: string } {
     case 'insertBars': {
       const bar = f.whole('bar', 1, MAX_BAR), bars = f.whole('bars', 1, MOST_BARS), last = barCount(s);
       if (bar > last) throw new ToolInputError(`The song ends at bar ${last}, so there is nothing to move later: clips can be added after it as it is.`);
-      return { song: insertTime(s, (bar - 1) * s.beatsPerBar, bars * s.beatsPerBar), text: `Inserted ${bars === 1 ? 'an empty bar' : `${bars} empty bars`} before bar ${bar}` };
+      return { song: insertTime(s, beatOfBar(s, bar), emptyBars(s, beatOfBar(s, bar), bars)), text: `Inserted ${bars === 1 ? 'an empty bar' : `${bars} empty bars`} before bar ${bar}` };
     }
     case 'deleteBars': {
       const bar = f.whole('bar', 1, MAX_BAR), bars = f.whole('bars', 1, MAX_BAR), last = barCount(s);
       if (bar + bars - 1 > last) throw new ToolInputError(`The song has bars 1 to ${last}.`);
-      return { song: deleteTime(s, (bar - 1) * s.beatsPerBar, (bar - 1 + bars) * s.beatsPerBar), text: `Deleted ${barsText(bars)} from bar ${bar} on` };
+      return { song: deleteTime(s, beatOfBar(s, bar), beatOfBar(s, bar + bars)), text: `Deleted ${barsText(bars)} from bar ${bar} on` };
     }
   }
 }

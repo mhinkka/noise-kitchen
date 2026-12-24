@@ -56,7 +56,7 @@ function silenced(s: Song, t: Track): boolean {
 }
 
 /** What sets the time of a song, as text to compare. */
-const timeOf = (s: Song) => JSON.stringify([s.bpm, s.tempos ?? [], s.beatsPerBar, s.swing ?? 0]);
+const timeOf = (s: Song) => JSON.stringify([s.bpm, s.tempos ?? [], s.beatsPerBar, s.meters ?? [], s.swing ?? 0]);
 
 /** The line for the description of a song the assistant worked on. It says modified, as whether that is better is for the listener. wish: the user's words on it, shown as they are, not as Markdown. */
 export const modifiedLine = (wish: string) =>

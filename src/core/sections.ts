@@ -1,10 +1,10 @@
 // The sections of a song, such as Verse and Chorus: named parts that lie end to end from its first beat, so each is only a name and a length.
 // Naming them and moving their edges changes no music; moving, copying and deleting them takes along all that is in them, on all tracks.
 // Their edges are on bar lines. See decisions 64 and 65.
+import { barAt, nearestBar } from './bars';
 import { SECTION_COLORS } from './cableColors';
 import { deleteBeats, insertBeats, rearranged } from './rearrange';
 import { lastBarEnd, MAX_SECTION_NAME, MAX_SECTIONS, sectionsEnd, type Song, type SongSection } from './song';
-import { snapDown } from './timeline';
 
 /** The names on offer, in the order a song often has them. */
 export const SECTION_NAMES = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Break', 'Solo', 'Outro'] as const;
@@ -59,11 +59,11 @@ export function freeName(s: Pick<Song, 'sections'>, name: string, except?: numbe
  * Sections from where they start, in beats, with one to a start: each goes on to the next, and the last to `end`, for `least` beats at the least.
  * If the first starts later than the song, an Intro comes before it. Names that repeat are numbered.
  */
-export function sectionsFrom(starts: readonly { start: number; name: string }[], end: number, least = 0): SongSection[] {
+export function sectionsFrom(starts: readonly { start: number; name: string }[], end: number): SongSection[] {
   const inOrder = [...starts].sort((a, b) => a.start - b.start);
   if (inOrder.length && inOrder[0].start > 0) inOrder.unshift({ start: 0, name: 'Intro' });
   return inOrder.slice(0, MAX_SECTIONS).reduce<SongSection[]>((sections, { start, name }, i) =>
-    [...sections, { name: freeName({ sections }, name.trim().slice(0, MAX_SECTION_NAME)), length: Math.max(least, (inOrder[i + 1]?.start ?? end) - start) }], []);
+    [...sections, { name: freeName({ sections }, name.trim().slice(0, MAX_SECTION_NAME)), length: Math.max(0, (inOrder[i + 1]?.start ?? end) - start) }], []);
 }
 
 /**
@@ -71,14 +71,14 @@ export function sectionsFrom(starts: readonly { start: number; name: string }[],
  * The one before it goes on to where it starts; without one, the start of the song becomes an Intro. Where a section starts already, that one gets the name.
  */
 export function startSection(s: Song, beat: number, name: string): Song {
-  const at = snapDown(beat, s.beatsPerBar), here = sectionAt(s, at), sections = [...s.sections ?? []];
+  const at = barAt(s, beat).start, here = sectionAt(s, at), sections = [...s.sections ?? []];
   if (here && at === here.start) return renameSection(s, here.index, name);
   if (here) sections.splice(here.index, 1, { ...unplaced(here), length: at - here.start }, { name, length: here.end - at });
   else {
     const gap = at - sectionsEnd(s), last = sections.pop();
     if (last) sections.push({ ...last, length: last.length + gap });
     else if (gap > 0) sections.push({ name: freeName({ ...s, sections: [{ name, length: 1 }] }, 'Intro'), length: gap });
-    sections.push({ name, length: Math.max(s.beatsPerBar, (lastBarEnd(s) ?? 0) - at) });
+    sections.push({ name, length: Math.max(barAt(s, at).end, lastBarEnd(s) ?? 0) - at });
   }
   return withSections(s, sections);
 }
@@ -102,10 +102,10 @@ export function removeSection(s: Song, index: number): Song {
 
 /** The song with the end of a section on another beat, on a bar line. The section after it starts there; each keeps a bar at least. The music stays. */
 export function moveSectionEnd(s: Song, index: number, beat: number): Song {
-  const all = placedSections(s), it = all[index], next = all[index + 1], bar = s.beatsPerBar;
+  const all = placedSections(s), it = all[index], next = all[index + 1];
   if (!it) return s;
-  const low = it.start + Math.min(bar, it.length), high = next ? next.end - Math.min(bar, next.length) : Infinity;
-  const end = Math.max(low, Math.min(high, Math.round(beat / bar) * bar));
+  const low = Math.min(barAt(s, it.start).end, it.end), high = next ? Math.max(barAt(s, next.end - 1e-3).start, next.start) : Infinity;
+  const end = Math.max(low, Math.min(high, nearestBar(s, beat)));
   if (Math.abs(end - it.end) < 1e-6) return s;
   return withSections(s, s.sections!.map((x, i) => (i === index ? { ...x, length: end - it.start } : i === index + 1 ? { ...x, length: next.end - end } : x)));
 }

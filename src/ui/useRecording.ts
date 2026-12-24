@@ -12,6 +12,7 @@ import { micErrorText } from '../audio/microphone';
 import { keepTake } from './tracks/audioTakes';
 import { localId, trackName, type Song, type Track } from '../core/song';
 import { noteRoute } from '../core/songPlayback';
+import { barAt } from '../core/bars';
 import { gridOf } from '../core/timeline';
 import { useLatest } from './hooks';
 import { getSettings, useSettings } from './settings';
@@ -39,7 +40,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   const { armed, recording } = useSyncExternalStore(recorder.subscribe, recorder.state);
   const { recordSnap, metronome, recordKnobs, takeShift } = useSettings();
   useEffect(() => engine.setTakeShift(takeShift / 1000), [engine, takeShift]);
-  useEffect(() => recorder.setGrid(gridOf(recordSnap, song.beatsPerBar)), [recorder, recordSnap, song.beatsPerBar]);
+  const { beatsPerBar, meters } = song;
+  useEffect(() => recorder.setGrid(gridOf(recordSnap, { beatsPerBar, meters })), [recorder, recordSnap, beatsPerBar, meters]);
   useEffect(() => engine.setMetronome(metronome), [engine, metronome]);
 
   useEffect(() => engine.knobs.setOn(recordKnobs), [engine, recordKnobs]);
@@ -115,8 +117,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       soundOn(engine);
       return true;
     },
-    /** How many beats are counted in. */
-    countIn: () => (getSettings().metronome ? latest.current.song.beatsPerBar : 0),
+    /** How many beats are counted in: a bar as long as the one where the recording starts. */
+    countIn: () => (getSettings().metronome ? barAt(latest.current.song, engine.transport.position()).length : 0),
   }), [engine, recorder, latest]);
 
   return useMemo(() => ({

@@ -191,12 +191,12 @@ export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: Mid
   const channels = byChannel(chosen), loudest = chosen.reduce((v, c) => Math.max(v, c.track.vol), 0);
   const down = Math.min(1, MOST_GAIN / (loudest || 1)); // together, so that they stay in balance
   const written = new Map([...channels].flatMap(([channel, g]) => [...channelTracks(s, channel, g, down)]));
-  const tempos = [{ beat: 0, bpm: s.bpm }, ...(s.tempos ?? [])];
+  const tempos = [{ beat: 0, bpm: s.bpm }, ...(s.tempos ?? [])], meters = [{ beat: 0, beatsPerBar: s.beatsPerBar }, ...(s.meters ?? [])];
   // The bar lines of a file do not swing, and neither do the sections, which start on them
   const texts = [...sectionTexts(s, tickOf), ...chordTexts(s, beat => tickOf(swung(beat, s.swing)))].sort((a, b) => a.tick - b.tick);
   const head: MidiTrack = {
     name: songName(s), end: tickOf(lastBarEnd(s) ?? 0), ...(texts.length ? { texts } : {}),
-    events: [{ tick: 0, kind: 'meter', ...meterOf(s.beatsPerBar) }, ...tempos.map((t): MidiEvent => ({ tick: tickOf(t.beat), kind: 'tempo', bpm: t.bpm }))],
+    events: [...meters.map((m): MidiEvent => ({ tick: tickOf(m.beat), kind: 'meter', ...meterOf(m.beatsPerBar) })), ...tempos.map((t): MidiEvent => ({ tick: tickOf(t.beat), kind: 'tempo', bpm: t.bpm }))].sort((a, b) => a.tick - b.tick),
   };
   return {
     file: { ticksPerBeat: TICKS, tracks: [head, ...chosen.map(c => written.get(c.track)!)], damaged: false, ...(s.key ? { key: signatureOf(s.key) } : {}) },

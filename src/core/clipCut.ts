@@ -6,7 +6,7 @@ import { withFades } from './clipFades';
 import { uid } from './patch';
 import { MIN_LENGTH, type Clip, type Note, type Song, type Track } from './song';
 import { harmonyOf, playsDrums } from './songPlayback';
-import { resizeClip, snapTo } from './timeline';
+import { resizeClip, snapTo, stepAt, type Grid } from './timeline';
 
 /** Slack for comparing beats, which adding and taking away leaves crumbs on. */
 const HAIR = 1e-6;
@@ -70,8 +70,9 @@ export const splitsAt = (c: Clip, beat: number) => beat - c.start >= MIN_LENGTH 
 const FINER = [1, 0.25, 0];
 
 /** The place nearest to a beat where some clip can be split: on the grid if that is inside it, or on a finer one. */
-export function splitPlace(clips: readonly Clip[], beat: number, grid: number): number | undefined {
-  return (grid ? [grid, ...FINER.filter(g => g < grid)] : [0]).map(g => snapTo(beat, g)).find(b => clips.some(c => splitsAt(c, b)));
+export function splitPlace(clips: readonly Clip[], beat: number, grid: Grid): number | undefined {
+  const step = stepAt(beat, grid);
+  return (grid ? [grid, ...FINER.filter(g => g < step)] : [0]).map(g => snapTo(beat, g)).find(b => clips.some(c => splitsAt(c, b)));
 }
 
 /**

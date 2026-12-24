@@ -45,7 +45,7 @@ export function ChordRow({ song, engine, shownId, edits, write, ...strip }: Stri
       {spans.map(c => c.kind !== 'none' && <i key={c.beat} style={{ left: c.beat * zoom, width: (c.end - c.beat) * zoom }} />)}
       <RulerMarks {...strip} className="tl-chord" move={shiftChord} moved="Moved a chord" onOpen={(x, y, beat) => setOpen({ x, y, beat })} onRemove={remove}
         marks={spans.map(c => ({
-          beat: c.beat, text: c.kind === 'none' ? '–' : chordName(c, key), name: `${c.kind === 'none' ? 'No chord' : chordName(c, key)} from ${barBeat(c.beat, shown.beatsPerBar)}`,
+          beat: c.beat, text: c.kind === 'none' ? '–' : chordName(c, key), name: `${c.kind === 'none' ? 'No chord' : chordName(c, key)} from ${barBeat(c.beat, shown)}`,
           tip: `${c.kind === 'none' ? 'No chord' : `${chordName(c, key)} (${CHORDS[c.kind].label.toLowerCase()})`} from here on. Click to change it; drag to move it.`,
         }))} />
     </Strip>
@@ -76,7 +76,7 @@ function ChordBox({ x, y, beat, song, copied, write, onPut, onRemove, onCopy, on
     else onRemove();
   };
   return (
-    <ModuleMenu x={x} y={y} title={`Chord from ${barBeat(beat, song.beatsPerBar)} on`} onClose={onClose} onPick={pick}
+    <ModuleMenu x={x} y={y} title={`Chord from ${barBeat(beat, song)} on`} onClose={onClose} onPick={pick}
       items={[
         { act: 'start', label: 'Start from a progression…', sep: true },
         ...(set ? [{ act: 'copy', label: 'Copy the chord' }] : []),
@@ -111,7 +111,7 @@ function ProgressionMenu({ x, y, beat, song, edits, onClose }: At & { song: Song
   // Chords further on are the user's own: they are only overwritten when asked to
   const [toEnd, setToEnd] = useState(longer && !song.chords?.some(c => c.beat > beat));
   return (
-    <ModuleMenu x={x} y={y} title={`Progressions in ${keyName(key)}, from ${barBeat(beat, song.beatsPerBar)}`} items={[]} onPick={() => {}} onClose={onClose}>
+    <ModuleMenu x={x} y={y} title={`Progressions in ${keyName(key)}, from ${barBeat(beat, song)}`} items={[]} onPick={() => {}} onClose={onClose}>
       {longer && <label className="tl-chordend"><input type="checkbox" checked={toEnd} onChange={e => setToEnd(e.target.checked)} />Repeat to the end of the song</label>}
       <div className="tl-progs">
         {progressionsOf(key).map(p => (

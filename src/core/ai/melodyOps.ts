@@ -1,5 +1,6 @@
 // The melody of a recording for the assistant: what analyze_sound tells of it, and the operation of edit_song that writes it as notes, so that Claude
 // need not copy them one by one. The melody is found by core/analysis/melody.ts and put on the beats by core/melodyBeats.ts. See decision 99.
+import { barAt, barLineFrom, beatOfBar } from '../bars';
 import type { Melody, MelodyNote } from '../analysis/melody';
 import { MOST_HEARD } from '../analysis/melody';
 import { melodyNotes, melodyTempo } from '../melodyBeats';
@@ -42,9 +43,9 @@ export function applyMelodyOp(s: Song, t: Track, f: Fields, sample: KnownSample,
   if (grid && grid < 1 / 8 - 1e-6) throw new ToolInputError('“snap” must be 0, or from 0.125 to 4 beats.');
   const heard = melody.notes.filter(n => n.at >= from && n.at < to);
   if (!heard.length) throw new ToolInputError(`No note of the melody starts from ${from} s to ${to === Infinity ? 'its end' : `${to} s`}.`);
-  const bpm = given ?? melodyTempo(heard), at = (bar - 1) * s.beatsPerBar, start = Math.floor(at / s.beatsPerBar + 1e-9) * s.beatsPerBar;
+  const bpm = given ?? melodyTempo(heard), at = beatOfBar(s, bar), start = barAt(s, at).start;
   const notes = melodyNotes(heard, { bpm, grid, up }).map(n => ({ ...n, start: n.start + at - start }));
   if (!notes.length) throw new ToolInputError('Moved so far, no note is left in range.');
-  const end = Math.max(...notes.map(n => n.start + n.length)), clip = makeClip(start, Math.max(1, Math.ceil(end / s.beatsPerBar - 1e-6)) * s.beatsPerBar, notes);
+  const end = Math.max(...notes.map(n => n.start + n.length)), clip = makeClip(start, Math.max(barAt(s, start).end, barLineFrom(s, start + end)) - start, notes);
   return { song: putClip(s, t.id, clip), text: `Wrote the melody of “${sample.name}” to “${trackName(t)}” at bar ${bar}: ${notes.length} notes, as sung at ${Math.round(bpm)} bpm`, clip: clip.id, bar };
 }

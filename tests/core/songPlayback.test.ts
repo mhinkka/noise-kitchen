@@ -66,7 +66,7 @@ describe('tempo changes', () => {
 describe('barBeatsIn', () => {
   it('counts the beats from the start of each bar, also when bars are not whole', () => {
     const { spans } = nextSpans(start(), 17, at(60));
-    expect(barBeatsIn(spans[0], 3.5).map(b => [b.t - 10, b.first])).toEqual([[0, true], [1, false], [2, false], [3, false], [3.5, true], [4.5, false], [5.5, false], [6.5, false]]);
+    expect(barBeatsIn(spans[0], { beatsPerBar: 3.5 }).map(b => [b.t - 10, b.first])).toEqual([[0, true], [1, false], [2, false], [3, false], [3.5, true], [4.5, false], [5.5, false], [6.5, false]]);
   });
 });
 
@@ -80,14 +80,14 @@ describe('beatAt', () => {
 
 describe('barBeat', () => {
   it('counts bars and beats from 1', () => {
-    expect([0, 3.99, 4, 9.5].map(b => barBeat(b, 4))).toEqual(['1.1', '1.4', '2.1', '3.2']);
-    expect(barBeat(4, 3)).toBe('2.2');
-    expect([3, 3.5, 7].map(b => barBeat(b, 3.5))).toEqual(['1.4', '2.1', '3.1']); // bars of 7/8
+    expect([0, 3.99, 4, 9.5].map(b => barBeat(b, { beatsPerBar: 4 }))).toEqual(['1.1', '1.4', '2.1', '3.2']);
+    expect(barBeat(4, { beatsPerBar: 3 })).toBe('2.2');
+    expect([3, 3.5, 7].map(b => barBeat(b, { beatsPerBar: 3.5 }))).toEqual(['1.4', '2.1', '3.1']); // bars of 7/8
   });
 
   it('is the last beat of a song that has ended, not a bar after it', () => {
-    expect([7.9, 8, 9].map(b => placeInSong(b, 4, 8))).toEqual(['2.4', '2.4', '3.2']);
-    expect([placeInSong(7, 3.5, 7), placeInSong(8, 4), placeInSong(0, 4, 0)]).toEqual(['2.4', '3.1', '1.1']);
+    expect([7.9, 8, 9].map(b => placeInSong(b, { beatsPerBar: 4 }, 8))).toEqual(['2.4', '2.4', '3.2']);
+    expect([placeInSong(7, { beatsPerBar: 3.5 }, 7), placeInSong(8, { beatsPerBar: 4 }), placeInSong(0, { beatsPerBar: 4 }, 0)]).toEqual(['2.4', '3.1', '1.1']);
   });
 });
 

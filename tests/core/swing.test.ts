@@ -5,7 +5,7 @@ import { sanitizeSong, songFromPatch } from '../../src/core/song';
 import { compactSong, expandSong } from '../../src/core/songShare';
 import { nextSpans, playTimeOf, stepsIn, timeOf } from '../../src/core/songTime';
 import { isTripletGrid, sanitizeSwing, SWINGS, swung, unswung } from '../../src/core/swing';
-import { gridOf, SNAPS } from '../../src/core/timeline';
+import { gridStep, SNAPS } from '../../src/core/timeline';
 import { voicePatch } from '../fixtures';
 
 const sixteenths = { unit: 0.25, share: 0.6 }, eighths = { unit: 0.5, share: 2 / 3 };
@@ -20,7 +20,7 @@ describe('swung', () => {
 
   it('leaves triplets alone, also when their places were rounded', () => {
     for (const b of [1 / 3, 2 / 3, 1 / 6, 0.3333, 5.6667]) expect(swung(b, eighths)).toBe(b);
-    expect(['third', 'sixth', 'quarter', 'bar'].map(s => isTripletGrid(gridOf(s as 'third', 3.5)))).toEqual([true, true, false, false]);
+    expect(['third', 'sixth', 'quarter', 'bar'].map(s => isTripletGrid(gridStep(s as 'third', 3.5)))).toEqual([true, true, false, false]);
   });
 
   it('keeps the order of notes, and can be taken out again', () => {
@@ -68,6 +68,6 @@ describe('bars and grids', () => {
   });
 
   it('has a size for every grid', () => {
-    for (const s of SNAPS) expect(gridOf(s.id, 4) > 0).toBe(s.id !== 'off');
+    for (const s of SNAPS) expect(gridStep(s.id, 4) > 0).toBe(s.id !== 'off');
   });
 });

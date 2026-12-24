@@ -5,6 +5,7 @@ import { bufferOf } from '../../audio/zoneSounds';
 import { renderSong } from '../../audio/offline';
 import { soundAnalysis, type Pictured } from '../../audio/soundAnalysis';
 import { pieceOf, stretchesOf, type SongPiece } from '../../core/analysis/songParts';
+import { barEarlier, barNumberAt, barsBetween } from '../../core/bars';
 import { barsText } from '../../core/ai/measureTool';
 import { isEffectTrack } from '../../core/sends';
 import { trackName, type Song } from '../../core/song';
@@ -23,7 +24,7 @@ type Progress = { done: number } | { rendered: Rendered } | { failed: string };
 async function render(s: Song, piece: SongPiece, { from, to }: BeatStretch, rate: number, cancelled: () => boolean, onProgress: (done: number) => void): Promise<Rendered | null> {
   const song = pieceOf(s, piece);
   if (!song) return null;
-  const early = Math.max(0, from - s.beatsPerBar), all = await renderSong(song, { from: early, to, tail: 0 }, { sampleRate: rate, cancelled, onProgress });
+  const early = barEarlier(s, from), all = await renderSong(song, { from: early, to, tail: 0 }, { sampleRate: rate, cancelled, onProgress });
   const skip = Math.round(secondsBetween(s, early, from) * rate);
   const sound = bufferOf(Array.from({ length: all.numberOfChannels }, (_, c) => all.getChannelData(c).slice(Math.min(skip, all.length - 1))), rate);
   return { sound, found: await soundAnalysis.pictureOf(sound) };
@@ -57,9 +58,8 @@ export function SongAnalysis({ song, track, seen, rate }: { song: Song; track: s
   }, [missingKey, song, rate]);
 
   const marks = useMemo(() => {
-    const out: TimeMark[] = [];
-    for (let beat = at.from; beat <= at.to + 1e-6; beat += song.beatsPerBar) out.push({ at: secondsBetween(song, at.from, beat), text: `${Math.round(beat / song.beatsPerBar) + 1}` });
-    return out;
+    const mark = (beat: number): TimeMark => ({ at: secondsBetween(song, at.from, beat), text: `${barNumberAt(song, beat)}` });
+    return [...barsBetween(song, at.from, at.to).map(b => mark(b.start)), mark(at.to)];
   }, [song, at]);
   const main = all.get(keyOf(piece, at)), over = other && all.get(keyOf(other, at));
   const pct = (p?: Progress | null) => `${Math.round((p && 'done' in p ? p.done : 0) * 100)}%`;
@@ -83,7 +83,7 @@ export function SongAnalysis({ song, track, seen, rate }: { song: Song; track: s
     </div>
     {main && 'rendered' in main
       ? <AnalysisView key={keyOf(piece, at)} name={nameOf(piece)} sound={main.rendered.sound} found={main.rendered.found} over={shownOver} marks={marks}
-        barAt={secs => `bar ${barBeat(at.from + beatsIn(song, at.from, secs), song.beatsPerBar)}`}>
+        barAt={secs => `bar ${barBeat(at.from + beatsIn(song, at.from, secs), song)}`}>
         <FactRow facts={main.rendered.found.facts} song />
       </AnalysisView>
       : <p className="ana-wait" role="status">{main && 'failed' in main ? main.failed : `Playing these bars silently… ${pct(main)}`}</p>}

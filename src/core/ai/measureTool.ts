@@ -1,6 +1,7 @@
 // The assistant's tool that measures the song, as it cannot hear it: how loud each track and the whole are over a few bars, and how heavy the
 // song is for this computer. Here are the tool, the bars chosen, and the words for what was measured; ai/songMeasurer.ts does the
 // measuring. See decision 71.
+import { barAt, barNumberAt, barOf, barsBetween, beatOfBar } from '../bars';
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { dbText } from '../levels';
 import { HIGH_START, LOW_END, type Tone } from '../loudness';
@@ -33,7 +34,7 @@ export interface Stretch { from: number; to: number }
 
 /** The stretch as bars, for the assistant. */
 export function barsText(s: Song, { from, to }: Stretch): string {
-  const first = Math.round(from / s.beatsPerBar) + 1, last = Math.round(to / s.beatsPerBar);
+  const first = barNumberAt(s, from), last = barNumberAt(s, to) - 1;
   return last > first ? `bars ${first} to ${last}` : `bar ${first}`;
 }
 
@@ -42,8 +43,8 @@ export function busiest(s: Song, tracks: readonly Track[], bars: number): Stretc
   const count = Math.max(1, barCount(s) - bars + 1), playing = new Array<number>(count).fill(0), played = new Array<number>(count).fill(0);
   for (const t of tracks) {
     const perBar = new Map<number, number>();
-    for (const n of trackNotes(s, t)) { const bar = Math.floor(n.start / s.beatsPerBar); perBar.set(bar, (perBar.get(bar) ?? 0) + n.vel); }
-    for (const c of t.clips) if (c.kind === 'audio') for (let b = Math.floor(c.start / s.beatsPerBar); b * s.beatsPerBar < c.start + c.length; b++) perBar.set(b, (perBar.get(b) ?? 0) + 1);
+    for (const n of trackNotes(s, t)) { const bar = barAt(s, n.start).index; perBar.set(bar, (perBar.get(bar) ?? 0) + n.vel); }
+    for (const c of t.clips) if (c.kind === 'audio') for (const { index: b } of barsBetween(s, c.start, c.start + c.length)) perBar.set(b, (perBar.get(b) ?? 0) + 1);
     if (!perBar.size) continue;
     for (let at = 0; at < count; at++) {
       let sum = 0;
@@ -53,7 +54,7 @@ export function busiest(s: Song, tracks: readonly Track[], bars: number): Stretc
   }
   let best = 0;
   for (let at = 1; at < count; at++) if (playing[at] > playing[best] || (playing[at] === playing[best] && played[at] > played[best])) best = at;
-  return { from: best * s.beatsPerBar, to: (best + bars) * s.beatsPerBar };
+  return { from: barOf(s, best).start, to: barOf(s, best + bars).start };
 }
 
 /** Whether a track starts anything in a stretch; one with nothing in its clips makes its own music, always. */
@@ -69,9 +70,9 @@ export function measurePlan(s: Song, input: unknown): MeasurePlan {
   const f = new Fields(input as Record<string, unknown>, 'measure_song'), last = Math.max(1, barCount(s));
   const bar = f.has('bar') ? f.whole('bar', 1, last) : undefined, named = f.has('bars') ? f.whole('bars', 1, last - (bar ?? 1) + 1) : undefined;
   f.done();
-  const start = ((bar ?? 1) - 1) * s.beatsPerBar, around = secondsBetween(s, start, start + s.beatsPerBar);
+  const start = beatOfBar(s, bar ?? 1), around = secondsBetween(s, start, barAt(s, start).end);
   const bars = named ?? Math.max(1, Math.min(MOST_BARS, last - (bar ?? 1) + 1, Math.round(SECONDS / around)));
-  const whole = bar === undefined ? busiest(s, s.tracks.filter(t => !t.off && !t.mute), bars) : { from: start, to: start + bars * s.beatsPerBar };
+  const whole = bar === undefined ? busiest(s, s.tracks.filter(t => !t.off && !t.mute), bars) : { from: start, to: beatOfBar(s, bar + bars) };
   if (named !== undefined && secondsBetween(s, whole.from, whole.to) > MOST_SECONDS) throw new ToolInputError(`${named} bars are more than ${MOST_SECONDS} seconds of this song. Measure fewer at a time.`);
   return { whole, of: t => (bar !== undefined || isEffectTrack(t) || playsIn(s, t, whole) ? whole : busiest(s, [t], bars)) };
 }

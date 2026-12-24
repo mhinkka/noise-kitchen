@@ -1,4 +1,5 @@
 // The Export audio dialog for a song: renders all of it, its loop, or its first bars, with every track as it is mixed.
+import { barOfBeat } from '../core/bars';
 import { useState } from 'react';
 import { renderSong } from '../audio/offline';
 import { activeLoop, type Song } from '../core/song';
@@ -19,7 +20,7 @@ export function SongExportDialog({ song, sampleRate, onClose }: { song: Song; sa
   const range = partOf(song, part, bars);
   const played = range ? secondsBetween(song, range.from, range.to) : 0;
   const tooLong = played + tail > MAX_SECONDS;
-  const inBars = (beats: number) => { const n = Math.round(beats / song.beatsPerBar * 100) / 100; return `${n} bar${n === 1 ? '' : 's'}`; };
+  const inBars = (from: number, to: number) => { const n = Math.round((barOfBeat(song, to) - barOfBeat(song, from)) * 100) / 100; return `${n} bar${n === 1 ? '' : 's'}`; };
 
   return (
     <RenderDialog title="Export song" noun="song" name={songName(song)} sampleRate={sampleRate} onClose={onClose} seconds={tooLong ? 0 : played}
@@ -29,8 +30,8 @@ export function SongExportDialog({ song, sampleRate, onClose }: { song: Song; sa
       length={busy => (
         <>
           <label>Part <select value={part} disabled={busy} onChange={e => choose({ part: e.target.value as SongPart })}>
-            <option value="song" disabled={!whole}>{whole ? `Whole song (${inBars(whole.to)})` : 'Whole song (no clips yet)'}</option>
-            <option value="loop" disabled={!loop}>{loop ? `The loop (${inBars(loop.end - loop.start)})` : 'The loop (off)'}</option>
+            <option value="song" disabled={!whole}>{whole ? `Whole song (${inBars(0, whole.to)})` : 'Whole song (no clips yet)'}</option>
+            <option value="loop" disabled={!loop}>{loop ? `The loop (${inBars(loop.start, loop.end)})` : 'The loop (off)'}</option>
             <option value="bars">From the start</option>
           </select></label>
           {part === 'bars' && <label>Length <input type="number" min={1} max={MAX_BARS} value={bars || ''} disabled={busy}

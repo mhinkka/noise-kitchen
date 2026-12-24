@@ -1,22 +1,24 @@
 // The rules for recording notes into a song: where a played note lands, and in which clip; and the moves of a keyboard's wheels into its lanes.
 import { isAudioClip } from './audioClips';
 import { followNotes, settled } from './chordFollow';
+import { barAt, barLineFrom } from './bars';
 import { chordAt } from './chords';
 import { harmonyOf } from './songPlayback';
 import { withLane, type LaneKind, type LanePoint } from './lanes';
 import { putClip, type Clip, type Note, type Song, type SongLoop, type Track } from './song';
+import { snapTo, type Grid } from './timeline';
 
-/** Slack for a note that ends a hair into a bar: it does not need that bar. */
-const HAIR = 1e-3;
+/** Slack for a note that ends a hair into a bar: it does not need that bar. In bars. */
+const SLACK = 1e-3;
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 
 /**
  * The nearest line of a grid to a beat played, or the beat itself without a grid. In a loop, a note played just
  * ahead of the loop's end was meant for its start, and goes there.
  */
-export function quantizeBeat(beat: number, grid: number, loop?: SongLoop): number {
-  if (grid <= 0) return beat;
-  const at = Math.max(0, Math.round(beat / grid) * grid);
+export function quantizeBeat(beat: number, grid: Grid, loop?: SongLoop): number {
+  if (!grid) return beat;
+  const at = snapTo(beat, grid);
   return loop && beat < loop.end && at >= loop.end ? loop.start : at;
 }
 
@@ -29,8 +31,8 @@ interface Place { clip: Clip; at: number }
  * bars as far as other clips leave room. Recordings are left alone: nothing is recorded into them.
  */
 function placeOf(s: Song, track: Track, start: number, length: number, own: readonly string[], newId: string, into?: string): Place {
-  const bar = s.beatsPerBar, clips = track.clips.filter(c => !isAudioClip(c));
-  const barEnd = Math.max(Math.floor(start / bar) + 1, Math.ceil((start + length) / bar - HAIR)) * bar;
+  const clips = track.clips.filter(c => !isAudioClip(c));
+  const bar = barAt(s, start), barEnd = Math.max(bar.end, barLineFrom(s, start + length - SLACK * bar.length));
   const end = Math.min(barEnd, ...track.clips.filter(c => c.start > start).map(c => c.start));
 
   // The clip asked for, or else the one drawn on top, if several lie here
@@ -43,7 +45,7 @@ function placeOf(s: Song, track: Track, start: number, length: number, own: read
     const longer = own.includes(clip.id) && !clip.loop ? Math.max(clip.length, end - clip.start) : clip.length;
     return { clip: { ...clip, length: longer }, at: tidy(clip.loop ? at % clip.loop : at) };
   }
-  const from = Math.max(Math.floor(start / bar) * bar, before ? before.start + before.length : 0);
+  const from = Math.max(bar.start, before ? before.start + before.length : 0);
   return { clip: { id: newId, kind: 'notes', start: from, length: end - from, notes: [] }, at: tidy(start - from) };
 }
 

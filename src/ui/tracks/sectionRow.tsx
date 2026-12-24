@@ -7,7 +7,7 @@ import { cableColorName, textOn } from '../../core/cableOps';
 import { colorOfName, colorSection, copySection, deleteSection, dropPlace, freeName, moveSection, moveSectionEnd, placeAfterMove, placedSections, removeSection, renameSection, SECTION_NAMES, sectionAt, sectionColor, startSection, type PlacedSection } from '../../core/sections';
 import { loopSong, MAX_SECTION_NAME, MAX_SECTIONS, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
-import { snapDown } from '../../core/timeline';
+import { barAt } from '../../core/bars';
 import { quoted } from '../../core/undoLabels';
 import { ModuleMenu } from '../moduleMenu';
 import { playSong } from '../playSong';
@@ -51,12 +51,12 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
   const closeInserting = useCallback(() => setInserting(null), []);
   /** Which of the sections shown is being dragged. */
   const [lifted, setLifted] = useState<number | null>(null);
-  const { shown } = draft, sections = placedSections(shown), bar = song.beatsPerBar, palette = useSettings().sectionPalette;
+  const { shown } = draft, sections = placedSections(shown), palette = useSettings().sectionPalette;
   const look = (x: PlacedSection) => { const color = sectionColor(x, palette); return { left: x.start * zoom, width: x.length * zoom, color: textOn(color), '--sec': color } as React.CSSProperties; };
 
   /** A press on a beat: the menu of the section there, or the box that starts one. */
   const openAt = (x: number, y: number, on: number) => {
-    const it = sectionAt(song, on), beat = snapDown(on, bar);
+    const it = sectionAt(song, on), beat = barAt(song, on).start;
     // Edges are off the bar lines once the length of a bar was changed: stay in the section pressed
     if (it) setMenu({ x, y, beat: Math.max(beat, it.start) }); else setNaming({ x, y, beat });
   };
@@ -101,11 +101,11 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
     });
   };
   const edgeKey = (e: React.KeyboardEvent, x: PlacedSection) => {
-    const by = { ArrowLeft: -bar, ArrowRight: bar }[e.key];
-    if (!by) return;
+    const to = e.key === 'ArrowLeft' ? barAt(song, x.end - 1e-3).start : e.key === 'ArrowRight' ? barAt(song, x.end).end : undefined;
+    if (to === undefined) return;
     e.preventDefault();
     e.stopPropagation();
-    edits.change(s => moveSectionEnd(s, x.index, x.end + by), resized(x));
+    edits.change(s => moveSectionEnd(s, x.index, to), resized(x));
   };
   const key = (e: React.KeyboardEvent, x: PlacedSection) => {
     const { left, bottom } = e.currentTarget.getBoundingClientRect();
@@ -134,7 +134,7 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
           onPointerDown={e => sectionDown(e, x)} onKeyDown={e => key(e, x)}><span>{x.name}</span></button>
       ))}
       {sections.map(x => (
-        <button key={x.index} className="tl-sectionend" style={{ left: x.end * zoom }} aria-label={`End of ${x.name}, ${barBeat(x.end, bar)}`} title={`Drag to move the end of ${x.name}. The music stays where it is.`}
+        <button key={x.index} className="tl-sectionend" style={{ left: x.end * zoom }} aria-label={`End of ${x.name}, ${barBeat(x.end, shown)}`} title={`Drag to move the end of ${x.name}. The music stays where it is.`}
           onPointerDown={e => edgeDown(e, x)} onKeyDown={e => edgeKey(e, x)} />
       ))}
       {!sections.length && <p>Click a bar to start a section there</p>}

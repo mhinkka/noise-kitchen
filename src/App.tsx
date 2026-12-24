@@ -623,7 +623,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, [changeRoot, flash, rootRef]);
 
   const songRef = useLatest(song);
-  const lines = useLines({ engine, songRef, rootRef, trackRef, hereRef, beatsPerBar: song.beatsPerBar, change, changeSong: history.change, flash });
+  const lines = useLines({ engine, songRef, rootRef, trackRef, hereRef, change, changeSong: history.change, flash });
   const { automate, removeLine } = lines;
   const knobs = useKnobTurns({ engine, rootRef, trackRef, begin, setRoot });
 

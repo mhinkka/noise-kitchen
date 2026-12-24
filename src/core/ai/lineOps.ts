@@ -1,5 +1,6 @@
 // The assistant's operation that draws the line a knob follows along the song (part of edit_song): a filter that opens slowly, an echo that
 // swells, a fade of a track or of the whole song. The rules of lines are in core/automation.ts, and where they are kept in trackLines.ts.
+import { beatOfBar } from '../bars';
 import { canAutomate, type Line } from '../automation';
 import type { LanePoint } from '../lanes';
 import { MASTER, MIX } from '../mixLines';
@@ -51,7 +52,7 @@ function pointsOf(s: Song, target: Target, list: unknown[]): Line {
   if (list.length > MOST_POINTS) throw new ToolInputError(`setLine takes at most ${MOST_POINTS} points: it moves straight from one to the next, so few are needed.`);
   return list.map((x, i): LanePoint => {
     const f = new Fields((x && typeof x === 'object' && !Array.isArray(x) ? x : {}) as Record<string, unknown>, `setLine, point ${i + 1}`);
-    const at = (f.num('bar', 1, MAX_BAR) - 1) * s.beatsPerBar, value = target.value(f);
+    const at = beatOfBar(s, f.num('bar', 1, MAX_BAR)), value = target.value(f);
     f.done();
     return [at, value];
   });

@@ -1,4 +1,5 @@
 // The sections of a song in a MIDI file: each is a marker where it starts, as most programs write the parts of a song.
+import { nearestBar, type Bars } from './bars';
 import type { MidiFile, MidiText } from './midiFile';
 import { placedSections, sectionsFrom } from './sections';
 import type { Song, SongSection } from './song';
@@ -16,11 +17,11 @@ export const sectionTexts = (s: Song, tickOf: (beat: number) => number): MidiTex
  * The sections a file marks, and the file without those markers. Only markers on bar lines count, the first of each bar, and only where one
  * comes after the start, as a mark on the whole piece is not a part of it. end: where the music ends, in beats.
  */
-export function sectionsOfFile(file: MidiFile, beatOf: (tick: number) => number, beatsPerBar: number, end: number): { sections: SongSection[]; rest: MidiFile } {
+export function sectionsOfFile(file: MidiFile, beatOf: (tick: number) => number, bars: Bars, end: number): { sections: SongSection[]; rest: MidiFile } {
   const byStart = new Map<number, MidiText>();
   const markers = file.tracks.flatMap(t => t.texts ?? []).filter(t => t.kind === 'marker' && !LOOP_MARK.test(t.text)).sort((a, b) => a.tick - b.tick);
   for (const t of markers) {
-    const beat = beatOf(t.tick), start = Math.round(beat / beatsPerBar) * beatsPerBar;
+    const beat = beatOf(t.tick), start = nearestBar(bars, beat);
     if (Math.abs(beat - start) <= NEAR && start < end && !byStart.has(start)) byStart.set(start, t);
   }
   if (![...byStart.keys()].some(start => start > 0)) return { sections: [], rest: file };

@@ -1,5 +1,7 @@
 // Makes a song of a MIDI file: its parts (see MidiPart), and then tracks for those that were chosen, played by the
 // instruments chosen for them. Pure rules; ui/midiImport shows them, and knows the instruments.
+import type { Meter } from './meter';
+import { barAt, barLineFrom, barNumberAt, barOf, barsOf, tidyMeters, type Bars } from './bars';
 import { keyOfSignature, likelyKeys, type SongKey } from './scales';
 import { CABLE_COLORS } from './cableColors';
 import { GM_DRUMS, gmName, type GmProgram } from './generalMidi';
@@ -12,7 +14,7 @@ import { readMidiFile, type MidiEvent, type MidiFile } from './midiFile';
 import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
 import { clamp } from './params';
 import { freshIds, uid } from './patch';
-import { makeClip, MAX_BEAT, MAX_BEATS_PER_BAR, MAX_BPM, MAX_TEMPOS, MAX_TRACK_VOL, MIN_BPM, MIN_LENGTH, BAR_PARTS, type Clip, type Note, type Song, type SongSection, type TempoChange, type Track } from './song';
+import { makeClip, MAX_BEAT, MAX_BEATS_PER_BAR, MAX_METERS, type MeterChange, MAX_BPM, MAX_TEMPOS, MAX_TRACK_VOL, MIN_BPM, MIN_LENGTH, BAR_PARTS, type Clip, type Note, type Song, type SongSection, type TempoChange, type Track } from './song';
 import type { Patch } from './types';
 
 /** The most notes a file may have: more would not fit in the browser's storage. */
@@ -21,8 +23,8 @@ export const MAX_MIDI_NOTES = 50_000;
 /** What one program plays on one channel of one track: what becomes a track of the song. Its notes and lanes are in beats from the start of the song. */
 export interface MidiPart { name: string; gm: GmProgram; notes: Note[]; vol: number; pan: number; lanes?: Lanes }
 
-/** What a file comes to: its parts in order, its tempo with the changes of it, its bar, what of it a song cannot hold, in words for the user, and what it says about itself, as Markdown. */
-export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; parts: MidiPart[]; remarks: string[]; about?: string; key?: SongKey; chords?: ChordChange[]; sections?: SongSection[] }
+/** What a file comes to: its parts in order, its tempo and the length of its bars with the changes of them, what of it a song cannot hold, in words for the user, and what it says about itself, as Markdown. */
+export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; meters?: MeterChange[]; parts: MidiPart[]; remarks: string[]; about?: string; key?: SongKey; chords?: ChordChange[]; sections?: SongSection[] }
 
 const { modulation: MODULATION, data: DATA, volume: VOLUME, pan: PAN, expression: EXPRESSION, dataFine: DATA_FINE, sustain: SUSTAIN, otherFine: OTHER_FINE, other: OTHER, settingFine: SETTING_FINE, setting: SETTING } = MIDI;
 /** How far a channel's wheel bends to begin with, in semitones. */
@@ -40,7 +42,6 @@ const gainOf = (volume: number, expression: number) => clamp((volume * expressio
 const panOf = (pan: number) => clamp((pan - MIDDLE) / (FULL - MIDDLE), -1, 1);
 /** Beats without the crumbs that dividing leaves, which would only make the saved song longer. */
 export const tidy = (beats: number) => Math.round(beats * 1e6) / 1e6;
-const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
 
 /** A part while it is put together. */
 interface Draft { track: number; channel: number; gm: GmProgram; notes: Note[]; vol: number; pan: number }
@@ -69,6 +70,18 @@ function tempoMap(changes: readonly TempoChange[]): Pick<MidiSong, 'bpm' | 'temp
   return { bpm: all[0].bpm, ...(tempos.length ? { tempos } : {}) };
 }
 
+/** How near to the start the first bar length of a file still is the one the song starts with, in beats. */
+const AT_START = 0.05;
+
+/** The bars of a file, which are 4/4 until it says otherwise. odd: the first bar length that a song cannot have, and the one it gets instead. */
+function barsOfFile(meters: readonly (Meter & { beat: number })[]): { bars: Bars; odd?: Meter & { length: number } } {
+  const fitted = meters.map(({ beats, unit, beat }) => ({ beats, unit, beat, quarters: beats * 4 / unit, length: clamp(Math.ceil(beats * 4 / unit * BAR_PARTS) / BAR_PARTS, 1, MAX_BEATS_PER_BAR) }));
+  const own = fitted.filter(m => m.beat <= AT_START).pop()?.length ?? 4;
+  const changes = tidyMeters(own, fitted.filter(m => m.beat > AT_START && m.beat < MAX_BEAT).map(m => ({ beat: m.beat, beatsPerBar: m.length }))).slice(0, MAX_METERS);
+  const odd = fitted.find(m => m.length !== m.quarters);
+  return { bars: { beatsPerBar: own, ...(changes.length ? { meters: changes } : {}) }, ...(odd ? { odd } : {}) };
+}
+
 /** Works out the parts of a file, or why there is nothing to open. */
 export function midiSong(file: MidiFile): MidiSong | { error: string } {
   const events = inOrder(file), count = events.filter(x => x.e.kind === 'on').length;
@@ -78,7 +91,7 @@ export function midiSong(file: MidiFile): MidiSong | { error: string } {
   const beat = (tick: number) => Math.min(tick / file.ticksPerBeat, MAX_BEAT);
   const end = file.tracks.reduce((e, t) => Math.max(e, t.end), 0);
   const channels = new Map<number, Channel>(), drafts = new Map<string, Draft>();
-  const tempos: TempoChange[] = [], meters: { beats: number; unit: number }[] = [];
+  const tempos: TempoChange[] = [], meters: (Meter & { tick: number })[] = [];
   const channelOf = (n: number) => {
     let c = channels.get(n);
     if (!c) channels.set(n, (c = { program: 0, volume: USUAL_VOLUME, expression: FULL, pan: MIDDLE, pedal: false, on: new Map(), wheel: 0, range: USUAL_BEND, setting: [FULL, FULL],
@@ -96,7 +109,7 @@ export function midiSong(file: MidiFile): MidiSong | { error: string } {
 
   for (const { e, track } of events) {
     if (e.kind === 'tempo') { tempos.push({ beat: tidy(beat(e.tick)), bpm: e.bpm }); continue; }
-    if (e.kind === 'meter') { const was = meters[meters.length - 1]; if (was?.beats !== e.beats || was.unit !== e.unit) meters.push(e); continue; }
+    if (e.kind === 'meter') { const was = meters[meters.length - 1]; if (was?.beats !== e.beats || was.unit !== e.unit) meters.push({ beats: e.beats, unit: e.unit, tick: e.tick }); continue; }
     const c = channelOf(e.channel), drums = e.channel % 16 === DRUM_CHANNEL;
     if (e.kind === 'program') c.program = e.program;
     else if (e.kind === 'bend') { c.wheel = e.value; bend(c, e.tick); }
@@ -138,12 +151,10 @@ export function midiSong(file: MidiFile): MidiSong | { error: string } {
   }
   for (const c of channels.values()) for (const list of c.on.values()) for (const s of list) finish(s, end);
 
-  const meter = meters[0] ?? { beats: 4, unit: 4 }, quarters = meter.beats * 4 / meter.unit;
-  const beatsPerBar = clamp(Math.ceil(quarters * BAR_PARTS) / BAR_PARTS, 1, MAX_BEATS_PER_BAR);
+  const { bars, odd } = barsOfFile(meters.map(m => ({ ...m, beat: tidy(beat(m.tick)) })));
   const remarks: string[] = [];
   if (file.damaged) remarks.push('The file is damaged or cut short. What could be read is here.');
-  if (beatsPerBar !== quarters) remarks.push(`Bars of ${meter.beats}/${meter.unit} do not fit a song, so it counts ${beatsPerBar} beats to a bar. The notes play right, but do not line up with the bars.`);
-  if (meters.length > 1) remarks.push(`The bar length changes ${times(meters.length - 1)}. The song keeps the first one, so later notes may not line up with the bars.`);
+  if (odd) remarks.push(`Bars of ${odd.beats}/${odd.unit} do not fit a song, so it counts ${odd.length} beats to such a bar. The notes play right, but do not line up with the bars.`);
 
   // A track's name belongs to its part, unless it has several: then each goes by its sound
   const drawn = [...drafts.values()].sort((a, b) => a.track - b.track || a.channel - b.channel);
@@ -152,10 +163,10 @@ export function midiSong(file: MidiFile): MidiSong | { error: string } {
     return { name: ((alone && own) || (d.gm === 'drums' ? GM_DRUMS : gmName(d.gm))).slice(0, MAX_NAME), gm: d.gm, notes: d.notes, ...movement(d, channelOf(d.channel).moves) };
   });
   const { chords, rest: noChords } = chordsOfFile(file, tick => tidy(beat(tick)));
-  const music = parts.reduce((e, p) => p.notes.reduce((a, n) => Math.max(a, n.start + n.length), e), 0), lastBar = Math.ceil(music / beatsPerBar - 1e-6) * beatsPerBar;
-  const { sections, rest } = sectionsOfFile(noChords, beat, beatsPerBar, lastBar);
+  const music = parts.reduce((e, p) => p.notes.reduce((a, n) => Math.max(a, n.start + n.length), e), 0), lastBar = barLineFrom(bars, music);
+  const { sections, rest } = sectionsOfFile(noChords, beat, bars, lastBar);
   const about = aboutMidi(rest, parts.map(p => p.name)), key = keyOf(file, parts);
-  return { ...tempoMap(tempos), beatsPerBar, parts, remarks, ...(about ? { about } : {}), ...(key ? { key } : {}), ...(chords.length ? { chords } : {}), ...(sections.length ? { sections } : {}) };
+  return { ...tempoMap(tempos), ...bars, parts, remarks, ...(about ? { about } : {}), ...(key ? { key } : {}), ...(chords.length ? { chords } : {}), ...(sections.length ? { sections } : {}) };
 }
 
 /** The key a file says it is in. Many programs write C major into every file, so that is only believed if the notes fit it. */
@@ -208,16 +219,16 @@ export function cutClip(notes: readonly Note[], lanes: Lanes, start: number, end
 }
 
 /** Notes in order as clips, with the lanes that move over them: a new one after every long rest. Clips start and end on bars. */
-export function clipsOf(notes: readonly Note[], beatsPerBar: number, lanes: Lanes = {}): Clip[] {
+export function clipsOf(notes: readonly Note[], bars: Bars, lanes: Lanes = {}): Clip[] {
   const out: Clip[] = [];
   let group: Note[] = [], from = 0, to = 0; // the clip being filled, in bars
   const close = () => {
-    const start = from * beatsPerBar, end = to * beatsPerBar;
+    const start = barOf(bars, from).start, end = barOf(bars, to).start;
     if (!group.length) return;
     out.push(cutClip(group, lanes, start, end));
   };
   for (const n of notes) {
-    const bar = Math.floor(n.start / beatsPerBar + 1e-6), last = Math.max(bar + 1, Math.ceil((n.start + n.length) / beatsPerBar - 1e-6));
+    const bar = barAt(bars, n.start).index, last = Math.max(bar + 1, barNumberAt(bars, barLineFrom(bars, n.start + n.length)) - 1);
     if (!group.length || bar - to >= REST_BARS) { close(); group = []; from = bar; to = last; }
     group.push(n);
     to = Math.max(to, last);
@@ -274,21 +285,21 @@ export function voicesAtOnce(parts: readonly Pick<MidiPart, 'gm' | 'notes'>[]): 
 export interface PlayedPart { part: MidiPart; instrument: Patch }
 
 /** Tracks for some parts, coloured in turn from a place in the palette. */
-function tracksOf(played: readonly PlayedPart[], beatsPerBar: number, palette: readonly string[], firstColor: number): Track[] {
+function tracksOf(played: readonly PlayedPart[], bars: Bars, palette: readonly string[], firstColor: number): Track[] {
   const down = headroom(played.map(p => p.part));
   return played.map(({ part, instrument }, i) => ({
     id: uid('track'), name: part.name, color: palette[(firstColor + i) % palette.length], instrument: freshIds(instrument),
-    clips: clipsOf(part.notes, beatsPerBar, part.lanes), vol: Math.round(part.vol * down * 100) / 100, pan: Math.round(part.pan * 100) / 100,
+    clips: clipsOf(part.notes, bars, part.lanes), vol: Math.round(part.vol * down * 100) / 100, pan: Math.round(part.pan * 100) / 100,
   }));
 }
 
 /** A new song of some of a file's parts, at least one, described by what the file says of itself. palette: the colours tracks take in turn. */
 export const songOfParts = (m: MidiSong, name: string, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
-  ({ name, ...(m.about ? { desc: m.about } : {}), bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), beatsPerBar: m.beatsPerBar, ...(m.key ? { key: m.key } : {}), ...(m.chords ? { chords: m.chords } : {}), ...(m.sections ? { sections: m.sections } : {}), tracks: tracksOf(played, m.beatsPerBar, palette, 0) });
+  ({ name, ...(m.about ? { desc: m.about } : {}), bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), ...barsOf(m), ...(m.key ? { key: m.key } : {}), ...(m.chords ? { chords: m.chords } : {}), ...(m.sections ? { sections: m.sections } : {}), tracks: tracksOf(played, m, palette, 0) });
 
 /** A song with some of a file's parts as further tracks. It keeps its own tempo and bars. */
 export const addParts = (s: Song, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
-  ({ ...s, tracks: [...s.tracks, ...tracksOf(played, s.beatsPerBar, palette, s.tracks.length)] });
+  ({ ...s, tracks: [...s.tracks, ...tracksOf(played, s, palette, s.tracks.length)] });
 
 /** The song in a MIDI file's bytes, or why there is none. Damaged bytes are reported, never thrown. */
 export function midiSongOfBytes(bytes: Uint8Array): MidiSong | { error: string } {

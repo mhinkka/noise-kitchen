@@ -15,7 +15,7 @@ const song: Song = {
 };
 
 const UI: UiState = {
-  song: { name: 'Tune', tracks: 1, bars: 2, bpm: 120, beatsPerBar: 4 },
+  song: { name: 'Tune', tracks: 1, bars: 2, bpm: 120, beatsPerBar: 4, barChanges: 0 },
   transport: { playing: false, position: '1.1', loop: null, armed: null, countingIn: false },
   view: { shown: 'split', mixer: false }, track: { id: song.tracks[0].id, name: 'Bass', instrument: 'Bass', subPatch: [] },
   selectedModules: [{ id: 'vcf1', name: 'VCF' }], pianoRoll: null, dialog: null, palettes: { modules: true, instruments: false },

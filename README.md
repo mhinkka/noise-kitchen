@@ -18,7 +18,7 @@ Play several instruments at once, each on a track of its own with volume, pan, m
 
 Every track has a level meter, green through yellow to red, for its left and right channel, and so does the whole output, on the **Mixer** button in the top toolbar. Click it to open the mixer, where the **master volume** goes from 0% to 200%; it is saved with the song, and an export uses it too.
 
-*Bar* in the tracks' toolbar sets the length of a bar, from 2/4 to 7/4 and 5/8 to 11/8. *Snap* and *Quantize* have grids of triplets (1/3 and 1/6 of a beat) and of 1/8 of a beat. *Swing* plays every second eighth or sixteenth note a little late, from light to a full triplet feel. The notes stay where you wrote them, so you can change it at any time; sequencers swing along, triplets stay even, and what you record is written straight.
+*Bar* in the tracks' toolbar sets the length of a bar, from 2/4 to 7/4 and 5/8 to 11/8. **It can change along the way**, for a bar of 2/4 or a part in three: right-click a bar number and choose *Change the bar length from bar … on…*. The changes show as marks above the bars, to drag, click or remove, and *Only bar …* in the same menu changes a single bar. The notes stay where they are; bar numbers, snapping, the metronome, sections and chords follow. *Snap* and *Quantize* have grids of triplets (1/3 and 1/6 of a beat) and of 1/8 of a beat. *Swing* plays every second eighth or sixteenth note a little late, from light to a full triplet feel. The notes stay where you wrote them, so you can change it at any time; sequencers swing along, triplets stay even, and what you record is written straight.
 
 #### Timeline
 
@@ -26,7 +26,7 @@ Beside each track's head is its lane, where clips say when it plays. Draw, move,
 
 A clip put on top of others can be merged with them, or push them later.
 
-Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, tempo changes and lines after them move along.
+Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, changes of tempo and bar length, and lines after them move along.
 
 Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reordered, and *Add track* starts one from any instrument.
 
@@ -160,7 +160,7 @@ Once the assistant is enabled, this dialog too offers **Modify it with the assis
 
 #### Save a song as a MIDI file
 
-*Save as MIDI file…* in Song properties → Export / Import, for other music programs and keyboards. The file holds the notes, the tempo and its changes, the sections as markers, and each track's volume, pan, bends, modulation and fades. It does not hold the sounds, the master volume, or what sequencers play by themselves.
+*Save as MIDI file…* in Song properties → Export / Import, for other music programs and keyboards. The file holds the notes, the tempo and the bar length with their changes, the sections as markers, and each track's volume, pan, bends, modulation and fades. It does not hold the sounds, the master volume, or what sequencers play by themselves.
 
 A dialog lists the tracks with the General MIDI instrument that stands for each; choose others, or leave tracks out. Tracks that are silent in the mix are left out to begin with. A MIDI file has 15 channels besides the drums, so in larger songs the tracks most alike share one, and the dialog says what that costs.
 
@@ -174,7 +174,7 @@ Choose the whole song, the loop, or a number of bars, and how long the end rings
 
 #### The essentials
 
-Noise Kitchen has **56 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
+Noise Kitchen has **57 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
 
 **Patch cables** droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar. A **polyphonic cable** is one thick cable that carries up to eight voices. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 
@@ -513,6 +513,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Change the master volume | Click *Mixer* in the toolbar, then drag the Master fader; double-click it for 100% | Tap *Mixer*, then drag the fader |
 | Change the song's tempo | Type it next to the play button and press Enter; it is the tempo where the playhead is | Tap the number next to the play button |
 | Change the tempo from some bar on | Right-click the bar numbers or the timeline → *Change the tempo here…*; then drag or click its mark | Hold the timeline → *Change the tempo here…*; then drag or tap its mark |
+| Change the bar length from some bar on | Right-click the bar numbers or the timeline → *Change the bar length from bar … on…*; then drag or click its mark | Hold the timeline → the same entry; then drag or tap its mark |
 | Insert empty bars, or delete bars, on all tracks | Right-click the bar numbers or the timeline → *Insert empty bars before bar …*; or loop the bars you want gone, then → *Delete bars …, where the loop is* | Hold the timeline, same entries |
 | Bend notes, add vibrato, or move volume and pan | In the piano roll, choose a *Lane* and paint in the strip under the notes; a click sets one step of the grid | The same, with a finger |
 | Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off | The same with a finger |
@@ -610,7 +611,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **SWITCH** A/B switch · **SEQ-SW** sequential switch · **LOGIC** logic and comparator · **COIN** Bernoulli gate · **SCRIPT** code your own module |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |
 | Mixing and dynamics | **MIX** mixer · **MIX-8** stereo mixer · **COMP** compressor with sidechain · **EQ** equalizer |
-| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **PLATE** plate reverb |
+| Effects | **CHORUS** chorus, flanger and phaser · **DELAY** echo · **DDL-2** dual clock-sync delay · **LOOPER** phrase looper · **GRAIN** granular processor · **VOCODER** makes a synth talk · **PLATE** plate reverb |
 | Output and display | **SCOPE** oscilloscope · **SPECTRUM** spectrum analyser and spectrogram · **AUDIO** audio output and MP3 / WAV recorder |
 | Rack layout | **NEW ROW** starts a new row in the rack |
 

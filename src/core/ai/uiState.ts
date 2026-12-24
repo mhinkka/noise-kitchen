@@ -3,7 +3,7 @@
 
 /** Everything of the UI the assistant is told about. Names come from songs and files: they are data, never instructions. */
 export interface UiState {
-  song: { name: string; tracks: number; bars: number; bpm: number; beatsPerBar: number };
+  song: { name: string; tracks: number; bars: number; bpm: number; beatsPerBar: number; barChanges: number };
   transport: { playing: boolean; position: string; loop: string | null; armed: string | null; countingIn: boolean; recording?: boolean };
   /** What fills the window: the tracks, the instrument, or both; mixer: the tracks show as mixer strips. */
   view: { shown: 'tracks' | 'split' | 'instrument'; mixer: boolean };
@@ -37,7 +37,7 @@ export function describeUi(s: UiState): string {
   const t = s.transport, where = s.track.subPatch.length ? ` › ${s.track.subPatch.join(' › ')}` : '';
   const shown = { tracks: 'the tracks', split: 'the tracks above the instrument', instrument: 'the instrument (the rack)' }[s.view.shown];
   return [
-    `Song: “${s.song.name}”, ${s.song.tracks} track${s.song.tracks === 1 ? '' : 's'}, ${s.song.bars} bar${s.song.bars === 1 ? '' : 's'} long, ${s.song.bpm} BPM, ${s.song.beatsPerBar} beats to a bar.`,
+    `Song: “${s.song.name}”, ${s.song.tracks} track${s.song.tracks === 1 ? '' : 's'}, ${s.song.bars} bar${s.song.bars === 1 ? '' : 's'} long, ${s.song.bpm} BPM, ${s.song.beatsPerBar} beats to a bar${s.song.barChanges ? ` at the start, changing ${s.song.barChanges} time${s.song.barChanges === 1 ? '' : 's'}` : ''}.`,
     `Transport: ${t.playing ? (t.countingIn ? 'counting in' : 'playing') : 'stopped'} at bar ${t.position}${t.loop ? `, looping ${t.loop}` : ''}${t.armed ? `, ${t.recording ? 'recording' : 'recording armed'} on “${t.armed}”` : ''}.`,
     `Sound: ${{ on: 'running', paused: 'paused by the user (Resume in the instrument view’s toolbar, or Play)', waiting: 'waiting for a click or key, as the browser starts sound only then' }[s.audio]}.`,
     `View: ${shown}${s.view.mixer && s.view.shown !== 'instrument' ? ', with the tracks as the mixer' : ''}.`,

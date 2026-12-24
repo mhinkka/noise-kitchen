@@ -19,7 +19,7 @@ const timeText = (at: number, length: number) =>
 /** The room around the texts, in pixels: the padding at both sides and the gap between them (see .tport-at). */
 const AROUND = 21;
 /** The least width of the box: that of the last place in the song, so that the toolbar stays still while it plays. The slash and its space take a digit's room. */
-const widest = (bars: number, beatsPerBar: number) => `calc(${placeInSong(bars * beatsPerBar, beatsPerBar, bars * beatsPerBar).length + `${bars}`.length + 1}ch + ${AROUND}px)`;
+const widest = (song: Song, bars: number, end: number) => `calc(${placeInSong(end, song, end).length + `${bars}`.length + 1}ch + ${AROUND}px)`;
 
 /** The marks at the ends of the part of the song that the tracks view shows. Nothing while it shows no timeline. */
 function ShownPart({ length }: { length: number }) {
@@ -31,14 +31,14 @@ function ShownPart({ length }: { length: number }) {
 
 /** The place in the song, its length and the progress. A song without clips has no end, so only the place shows. */
 export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
-  const { transport } = engine, bars = barCount(song);
-  const length = useMemo(() => secondsBetween(song, 0, lastBarEnd(song) ?? 0), [song]);
+  const { transport } = engine, bars = barCount(song), end = lastBarEnd(song) ?? 0;
+  const length = useMemo(() => secondsBetween(song, 0, end), [song, end]);
   const box = useRef<HTMLSpanElement>(null), place = useRef<HTMLSpanElement>(null), fill = useRef<HTMLSpanElement>(null);
   const { followPlayhead } = useSettings(), moves = useTimelineWindow() !== null && !!bars;
   /** Brings the place under the pointer to the middle of the tracks view. */
   const moveTo = (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    timelineWindow.centre(clamp((e.clientX - r.left) / r.width, 0, 1) * bars * song.beatsPerBar);
+    timelineWindow.centre(clamp((e.clientX - r.left) / r.width, 0, 1) * end);
   };
   const press = moves ? {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button !== 0 || !e.isPrimary) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); if (followPlayhead) setSettings({ followPlayhead: false }); moveTo(e); },
@@ -49,9 +49,9 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   useEffect(() => { shown.current.beat = -1; }, [song]); // the same beat may be at another time now
   useRaf(() => {
     const left = transport.countdown(), at = transport.position(); // left: of the count-in before a recording
-    const text = left ? `−${left}` : placeInSong(at, transport.beatsPerBar, bars * song.beatsPerBar);
+    const text = left ? `−${left}` : placeInSong(at, transport.bars, end);
     if (text !== shown.current.text && place.current) place.current.textContent = shown.current.text = text;
-    const scale = `scaleX(${bars ? clamp(at / (bars * song.beatsPerBar), 0, 1).toFixed(3) : 0})`;
+    const scale = `scaleX(${bars ? clamp(at / end, 0, 1).toFixed(3) : 0})`;
     if (scale !== shown.current.scale && fill.current) fill.current.style.transform = shown.current.scale = scale;
     if (at !== shown.current.beat && box.current) {
       shown.current.beat = at;
@@ -60,11 +60,11 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   }, true);
 
   return (
-    <span ref={box} {...press} className={'tport-at' + (bars ? ' long' : '') + (moves ? ' moves' : '')} style={bars ? { minWidth: widest(bars, song.beatsPerBar) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
+    <span ref={box} {...press} className={'tport-at' + (bars ? ' long' : '') + (moves ? ' moves' : '')} style={bars ? { minWidth: widest(song, bars, end) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
       data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on, and the two marks in it show which part of the song you see in the tracks view.${moves ? ` Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : ''}`
         : 'Bar and beat. The length of the song shows once it has clips.'}>
       <span className="tport-fill" ref={fill} aria-hidden="true" />
-      {!!bars && <ShownPart length={bars * song.beatsPerBar} />}
+      {!!bars && <ShownPart length={end} />}
       <span className="tport-now" ref={place} />
       {!!bars && <span className="tport-len">/ {bars}</span>}
     </span>

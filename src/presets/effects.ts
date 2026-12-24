@@ -102,6 +102,46 @@ export const EFFECTS: Preset[] = [
        ring.out>scope.ch1 smp.out>scope.ch2`),
   },
   {
+    name: 'Talking synth', category: 'Effects & textures',
+    desc: 'You speak and the synth says it: a vocoder, as on many robot songs. VOCODER takes the words from the microphone and the notes from two saw oscillators, which play chords.\n\n' +
+      '**Play:**\n1. Put on headphones, press **On** on INPUT and allow the microphone.\n2. Hold a few keys and speak slowly.\n\n' +
+      '**Try:**\n- Turn **Shift** for a mouse or a giant.\n- Press **Hold** in the middle of an “aah”, and play a pad with it.\n- Turn **Consonants** up if the words are hard to understand.',
+    patch: build(
+      [KEYS, ['mic', 'input', { on: 0, gain: 2 }], ['vco1', 'vco', { freq: -12, fine: -0.06 }], ['vco2', 'vco', { fine: 0.06 }], ['env', 'adsr', { a: 0.01, d: 0.1, s: 1, r: 0.2 }], ['vca', 'vca', { level: 0.5 }],
+        ['voc', 'vocoder', { bands: 18, hiss: 0.45 }], ['plate', 'plate', { dry: 0.9, wet: 0.2, size: 0.5 }], OUT, SCOPE],
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>vca.in vco2.saw>vca.in keys.pg>env.gate env.env>vca.cv vca.out>voc.carrier mic.l>voc.voice
+       voc.out>plate.l plate.l>out.l plate.r>out.r mic.l>scope.ch1 voc.out>scope.ch2`),
+  },
+  {
+    name: 'Singing robot', category: 'Effects & textures',
+    desc: 'A robot that sings your chords in a language of its own, with **no microphone**: VOCODER gets its words from other modules.\n\n' +
+      'SEQ-3x8 speaks eight syllables. Its first row picks the vowel of MACRO, from A over E, I and O to U, and SLEW lets one glide into the next. The second row says how long the consonant before it hisses, from a short *t* to a long *sh*. ' +
+      'The saw oscillators sing your notes, with a little noise among them so that the consonants can be heard.\n\n' +
+      '**Play:** hold a chord. The phrase starts again with the first key.\n\n' +
+      '**Try:**\n- Turn the knobs of the first two rows for other words, and switch steps off for pauses.\n- Turn **Shift** on VOCODER for a small robot or a giant.\n- Turn CLOCK **Tempo** down for a slow choir. While a song plays, it speaks in eighth notes of the song.',
+    patch: build(
+      [KEYS, ['clk', 'clock', { run: 1, bpm: 105 }], ['seq', 'seq3', { run: 1, range: 0, snap: 0, a0: 0.25, a1: 0.78, a2: 0.78, a3: 0.5, a4: 0, a5: 0.72, a6: 0.05, a7: 0.05, b0: 0.28, b1: 0, b2: 0, b3: 0.05, b4: 0.3, b5: 0, b6: 0.12, b7: 0, t2: 0, t7: 0 }],
+        ['slew', 'slew', { rise1: 0.05, fall1: 0.05 }], ['mouth', 'macro', { model: 7, freq: -12, harm: 0.5, timbre: 0, tcv: 1, morph: 0.05, decay: 0.45, color: 0.3 }],
+        ['noise', 'noise', { level: 0.5 }], ['cons', 'adsr', { a: 0.003, d: 0.02, s: 0, r: 0.03 }], ['hiss', 'vca', { level: 2 }],
+        ['vco1', 'vco', { freq: -12, fine: -0.06 }], ['vco2', 'vco', { fine: 0.06 }], ['env', 'adsr', { a: 0.01, d: 0.1, s: 1, r: 0.25 }], ['vca', 'vca', { level: 0.5 }],
+        ['voc', 'vocoder', { bands: 20, hiss: 0, rel: 0.04, level: 0.5 }], ['dly', 'delay', { time: 0.286, fb: 0.25, mix: 0.15 }], OUT, SCOPE],
+      `keys.gate>clk.reset clk.reset>seq.reset clk.x2>seq.clk seq.cv1>slew.in1 slew.out1>mouth.timbre seq.trig>mouth.trig seq.trig>cons.gate seq.cv2>cons.dcv cons.env>hiss.cv noise.white>hiss.in
+       mouth.out>voc.voice hiss.out>voc.voice keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>vca.in vco2.saw>vca.in noise.white>vca.in keys.pg>env.gate env.env>vca.cv
+       vca.out>voc.carrier voc.out>dly.in dly.out>out.l voc.out>scope.ch1 mouth.out>scope.ch2`),
+  },
+  {
+    name: 'Drums play chords', category: 'Effects & textures',
+    desc: 'A drum loop makes your chords dance: VOCODER gives two saw oscillators the changing tone of the drums, so the bass drum brings out the low notes and the hi-hat the brightest edge.\n\n' +
+      '**Play:** hold a chord. The loop starts with the first key.\n\n' +
+      '**Try:**\n- Turn **Mix** down to hear the drums too.\n- Turn **Release** up for a pulsing pad.\n- Turn **Bands** down to 4 for a rough, old sound.',
+    patch: build(
+      [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.03, level: 0.9 }, 'builtin:drums'], ['vco1', 'vco', { freq: -12, fine: -0.06 }], ['vco2', 'vco', { fine: 0.06 }],
+        ['env', 'adsr', { a: 0.01, d: 0.1, s: 1, r: 0.3 }], ['vca', 'vca', { level: 0.5 }], ['voc', 'vocoder', { rel: 0.09, hiss: 0.2, mix: 0.85, level: 2 }],
+        ['dly', 'delay', { time: 0.375, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+      `keys.gate>smp.gate smp.out>voc.voice keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>vca.in vco2.saw>vca.in keys.pg>env.gate env.env>vca.cv
+       vca.out>voc.carrier voc.out>dly.in dly.out>out.l smp.out>scope.ch1 voc.out>scope.ch2`),
+  },
+  {
     name: 'Reverse swell', category: 'Effects & textures',
     desc: 'The piano sample played backwards, so each note swells up and stops, with a deep echo.\n\n' +
       '**Try:** the kalimba sample too.',

@@ -24,7 +24,7 @@ export const MODULE_GROUPS: ModuleGroup[] = [
   { id: 'util', label: 'Utilities', hue: 220, sat: 18, light: 62, types: ['quant', 'atten', 'mult', 'switch', 'seqsw', 'logic', 'coin', 'script'] },
   { id: 'filter', label: 'Filters and shaping', hue: 212, sat: 85, light: 60, types: ['vcf', 'svf', 'fold', 'ring', 'vca'] },
   { id: 'mix', label: 'Mixing and dynamics', hue: 82, sat: 55, light: 52, types: ['mix', 'mix8', 'comp', 'eq'] },
-  { id: 'fx', label: 'Effects', hue: 150, sat: 62, light: 52, types: ['chorus', 'delay', 'ddl', 'looper', 'grain', 'plate'] },
+  { id: 'fx', label: 'Effects', hue: 150, sat: 62, light: 52, types: ['chorus', 'delay', 'ddl', 'looper', 'grain', 'vocoder', 'plate'] },
   { id: 'out', label: 'Output and display', hue: 195, sat: 8, light: 78, types: ['scope', 'spectrum', 'audio'] },
   { id: 'layout', label: 'Rack layout', hue: 220, sat: 6, light: 55, types: ['newrow'] },
 ];

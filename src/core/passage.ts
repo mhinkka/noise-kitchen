@@ -1,7 +1,7 @@
 // The part of a clip that the piano roll plays and records by itself: the beats chosen on its ruler, or the whole clip.
 import { playedBeats } from './notes';
 import { MIN_LENGTH, type Clip, type Note } from './song';
-import { snapDown } from './timeline';
+import { snapDown, stepEnd, type Grid } from './timeline';
 
 /** A stretch of a clip, in beats from the clip's start. */
 export interface BeatRange { from: number; to: number }
@@ -20,14 +20,15 @@ export function fitRange(r: BeatRange | undefined, clip: Clip): BeatRange | unde
 }
 
 /** The range from one beat of the clip to another, in either order, made wider to the lines of the song's grid, if there is one. */
-export function rangeBetween(clip: Clip, a: number, b: number, grid: number): BeatRange | undefined {
+export function rangeBetween(clip: Clip, a: number, b: number, grid: Grid): BeatRange | undefined {
   const low = clip.start + Math.min(a, b), high = clip.start + Math.max(a, b), from = snapDown(low, grid);
-  const to = grid > 0 ? Math.max(from + grid, Math.ceil(high / grid - 1e-6) * grid) : high;
+  // A line that the end lies on is the end; at least one step is chosen
+  const to = grid ? Math.max(stepEnd(low, grid), stepEnd(Math.max(low, high - 1e-5), grid)) : high;
   return fitRange({ from: from - clip.start, to: to - clip.start }, clip);
 }
 
 /** The range that some notes take up, to the lines of the grid; undefined without notes. */
-export const rangeOfNotes = (clip: Clip, notes: readonly Note[], grid: number): BeatRange | undefined =>
+export const rangeOfNotes = (clip: Clip, notes: readonly Note[], grid: Grid): BeatRange | undefined =>
   (notes.length ? rangeBetween(clip, Math.min(...notes.map(n => n.start)), Math.max(...notes.map(n => n.start + n.length)), grid) : undefined);
 
 /** The stretch of the song that a range of a clip is, or the whole clip, in its first round if it repeats. */

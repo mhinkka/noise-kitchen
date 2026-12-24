@@ -4,10 +4,11 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { isAudioClip, type AudioClip } from '../../core/audioClips';
 import { trackName, type Clip, type Track } from '../../core/song';
+import type { Bars } from '../../core/bars';
 import { barBeat, type Tempo } from '../../core/songTime';
 import { choiceCount, choiceNow, isPart, withChoice } from '../../core/takeChoices';
 import { pickTake } from '../../core/takePicking';
-import { snapDown } from '../../core/timeline';
+import { snapDown, stepEnd, type Grid } from '../../core/timeline';
 import { keptTexts, useLeft } from '../viewMemory';
 import { ClipWave } from './clipWave';
 import { pressDrag } from './pressDrag';
@@ -38,8 +39,8 @@ const Piece = memo(function Piece({ clip, k, zoom, tempo }: { clip: AudioClip; k
 });
 
 /** The rows. track: as it is shown, with a drag's change; grid: what a drag snaps to, in beats, unless Alt is held. */
-export function TakeRows({ track, zoom, grid, beatsPerBar, tempo, view, draft, edits, onClose }: {
-  track: Track; zoom: number; grid: number; beatsPerBar: number; tempo: Tempo; view: TimelineView; draft: Draft; edits: SongEdits; onClose(): void;
+export function TakeRows({ track, zoom, grid, bars, tempo, view, draft, edits, onClose }: {
+  track: Track; zoom: number; grid: Grid; bars: Bars; tempo: Tempo; view: TimelineView; draft: Draft; edits: SongEdits; onClose(): void;
 }) {
   // Those with nothing to choose stay out of the rows, as they would look like a part of take 1
   const clips = track.clips.filter(isAudioClip).filter(c => choiceCount(c.audio) > 1), name = trackName(track);
@@ -53,7 +54,7 @@ export function TakeRows({ track, zoom, grid, beatsPerBar, tempo, view, draft, e
       move: p => {
         // Every step of the grid that was touched, whole
         const now = view.beatAt(p.clientX), step = p.altKey ? 0 : grid, a = Math.max(0, Math.min(first, now)), b = Math.max(0, first, now);
-        const from = snapDown(a, step), to = step ? snapDown(b, step) + step : b;
+        const from = snapDown(a, step), to = stepEnd(b, step);
         draft.preview(s => pickTake(s, track.id, k, { from, to }));
       },
       drop: () => draft.commit(`Picked take ${k + 1} for a part of “${name}”`),
@@ -80,7 +81,7 @@ export function TakeRows({ track, zoom, grid, beatsPerBar, tempo, view, draft, e
                 const on = choiceNow(c.audio) === k;
                 return (
                   <div key={c.id} className={'tk-piece' + (on ? ' on' : '')} role="button" tabIndex={0} aria-pressed={on} style={{ left: c.start * zoom, width: c.length * zoom }}
-                    aria-label={`${takeText(c, k)} at ${barBeat(c.start, beatsPerBar)}, ${+c.length.toFixed(2)} beats`}
+                    aria-label={`${takeText(c, k)} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats`}
                     onKeyDown={e => {
                       if (e.key !== 'Enter' && e.key !== ' ') return;
                       e.preventDefault();

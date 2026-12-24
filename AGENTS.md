@@ -20,7 +20,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
-| `npm test` | Vitest, about 1730 tests, ten seconds |
+| `npm test` | Vitest, about 1760 tests, ten seconds |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -131,6 +131,7 @@ properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the
 
 **Tempo and lanes:** a song's tempo is a map (`Song.bpm` and `Song.tempos`). Never multiply beats by `bpm`: ask `core/songTime.ts` (`secondsBetween`,
 `beatsIn`, `beatsBack`, `tempoAt`), or use the time and speed of the `Span` at hand. `core/tempo.ts` holds the edits, `ui/tracks/tempoMarks.tsx` the marks.
+A song's bars can change their length along the way (`Song.beatsPerBar` at the start, then `Song.meters`). Never count bars by `beatsPerBar`: ask `core/bars.ts` (`barAt`, `barOf`, `beatOfBar`, `nearestBar`, `barsBetween`), which takes the song itself. `core/meterEdits.ts` holds the edits, `ui/tracks/meterMarks.tsx` the marks, `ui/tracks/barLines.ts` draws the lines. A grid to snap to is a `Grid` (`gridOf` in `core/timeline.ts`), a number only where the bars never change: use `snapTo`, `snapDown`, `stepEnd` and `stepAt`, and no arithmetic with it. See decision 107.
 A song's `swing` (`core/swing.ts`) changes only when things play: `playTimeOf` for notes and lanes, `timeOf` for the playhead and for counting. See decision 34.
 A song's `key` (`core/scales.ts`, `core/songKey.ts`) marks notes in the piano roll and changes nothing that plays, except in clips that follow the chords. Name a pitch with `pitchName(pitch, key)` where the key is at hand, and ask `playsDrums` before treating notes as pitches. See decision 57.
 A song's `chords` (`core/chords.ts` what they are, `core/chordTrack.ts` where they are) show in `ui/tracks/chordRow.tsx`, a strip of the ruler; they are heard only when written as notes, or through clips that follow them. Marks on the ruler that can be dragged are `RulerMarks` (`ui/tracks/rulerMarks.tsx`). See decision 58.

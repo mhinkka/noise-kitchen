@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
+import { barAt, barsBetween } from '../../core/bars';
 import { STAMPS, type Stamp } from '../../core/chordStamp';
 import { hitLength } from '../../core/drumHits';
 import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
@@ -14,7 +15,7 @@ import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
-import { barStep, beatLine, gridOf, placedClips, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
+import { barStep, beatLine, gridOf, gridStep, placedClips, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
@@ -22,6 +23,7 @@ import { humanTargets } from '../../core/humanize';
 import { FollowNote } from './followNote';
 import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
+import { barLines } from '../tracks/barLines';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import type { Recording } from '../useRecording';
@@ -57,7 +59,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
 }) {
   const { transport } = engine;
   const { rollZoom: zoom, rollSnap: snap, rollLane: lane, rollScale, rollDrums, rollStamp } = useSettings();
-  const { beatsPerBar } = song, grid = gridOf(snap, beatsPerBar);
+  const grid = gridOf(snap, song);
   const draft = useDraft(song, edits);
   const { trackId, clip: written } = placedClips(song, [clipId])[0];
   const track = song.tracks.find(t => t.id === trackId)!;
@@ -87,7 +89,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     ro.observe(scroller.current!);
     return () => ro.disconnect();
   }, []);
-  const range = rollRange(shown, beatsPerBar), { from } = range;
+  const range = rollRange(shown, barAt(song, clip.start + playedBeats(shown)).length), { from } = range;
   const beats = Math.max(range.to - from, (width - KEYS) / zoom), end = playedBeats(shown);
 
   const view: RollView = {
@@ -129,11 +131,11 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
   useKeptScroll(scroller, drumView ? 'drums' : 'notes', clipId);
   useDrumInSight(scroller, area, drumRows, row, drumView);
   // The place of step input stays in sight as it moves on
-  const { on: stepOn, at: stepAt } = steps;
+  const { on: stepOn, at: stepPlace } = steps;
   useEffect(() => {
-    const s = scroller.current!, x = (stepAt - from) * zoom;
+    const s = scroller.current!, x = (stepPlace - from) * zoom;
     if (stepOn && (x < s.scrollLeft || x > s.scrollLeft + s.clientWidth - KEYS - zoom)) s.scrollLeft = x - (s.clientWidth - KEYS) / 3;
-  }, [stepOn, stepAt, from, zoom, KEYS]);
+  }, [stepOn, stepPlace, from, zoom, KEYS]);
 
   const zoomBy = useZoomSteps(scroller, zoom, KEYS, z => setSettings({ rollZoom: z }));
   /** Where the playhead is among the clip's notes, in pixels, or null while it is not in the clip. */
@@ -148,11 +150,10 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     if (head.current && headAt.current !== to) head.current.style.transform = headAt.current = to;
   }, true);
 
-  const bar = beatsPerBar * zoom, line = (grid || beatLine(beatsPerBar)) * zoom;
-  /** Where the first line of a grid of some pixels is, as the clip may start between its lines. */
-  const offset = (size: number) => `${-(((clip.start + from) * zoom) % size)}px 0`;
-  const bars = barStep(bar), firstBar = Math.ceil((clip.start + from) / beatsPerBar - 1e-6);
-  const numbers = Array.from({ length: Math.ceil(beats / beatsPerBar) + 1 }, (_, i) => firstBar + i).filter(n => n >= 0 && n % bars === 0);
+  // The lines and numbers are those of the song, which the clip may start between
+  const inSong = Math.max(0, clip.start + from), lines = { until: clip.start + from + beats, zoom, left: -(clip.start + from) * zoom };
+  const barsShown = barsBetween(song, inSong, lines.until), every = barStep(Math.min(...barsShown.map(b => b.length)) * zoom);
+  const numbers = barsShown.filter(b => b.index % every === 0 && b.start >= inSong - 1e-6).map(b => ({ bar: b.index + 1, beat: b.start - clip.start }));
 
   const fresh = useRef(true);
   const setVel = (vel: number) => {
@@ -163,7 +164,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
     notes.rememberVel(vel);
   };
   const again = () => { fresh.current = true; };
-  const says = steps.on ? (steps.full ? 'Step: end of the clip' : `Step at ${barBeat(clip.start + steps.at, beatsPerBar)}`) : selected.length === 1 ? `${nameOf(selected[0].pitch)} at ${barBeat(clip.start + selected[0].start, beatsPerBar)}`
+  const says = steps.on ? (steps.full ? 'Step: end of the clip' : `Step at ${barBeat(clip.start + steps.at, song)}`) : selected.length === 1 ? `${nameOf(selected[0].pitch)} at ${barBeat(clip.start + selected[0].start, song)}`
     : selected.length ? `${selected.length} notes` : '';
   /** Opens Humanize at a place, for the selected notes or all. */
   const humanize = (x: number, y: number) => setHuman({ x, y, targets: humanTargets(song, [clipId], selected) });
@@ -182,8 +183,8 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
       onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
       <Toolbar id="roll" className="viewbar" nodes={{
         close: <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button>,
-        clip: <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, beatsPerBar)}</span>,
-        play: <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, beatsPerBar)}`} />,
+        clip: <span className="roll-title"><i />{trackName(track)} · {barBeat(clip.start, song)}</span>,
+        play: <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, song)}`} />,
         others: <OthersButton passage={passage} />,
         step: (<span className="tgroup">
           <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen?.from ?? 0)}
@@ -246,7 +247,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
       <div className="roll-scroll" ref={scroller} tabIndex={0} role="group"
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
         <div className="roll-body" style={{ width: KEYS + beats * zoom }}>
-          <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} beatsPerBar={beatsPerBar} zoom={zoom} left={beat => (beat - from) * zoom}
+          <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => (beat - from) * zoom}
             range={chosen} onChoose={passage.choose}
             corner={drumView && <button className={'tl-metro' + (allDrums ? ' on' : '')} aria-pressed={allDrums} onClick={() => setAllDrums(!allDrums)}
               title={allDrums ? 'All drums: every drum of the kit has a row. Click here for only the common drums and those used or played here.' : 'All drums: click to show a row for every drum of the kit, not only for the common ones and those used or played here'}><i className="swled" />All drums</button>} />
@@ -255,9 +256,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
             <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
               style={{
                 height: rows.pitches.length * row,
-                backgroundImage: `linear-gradient(90deg,#6b6d76 1px,#0000 1px),linear-gradient(90deg,#34353b 1px,#0000 1px),${painted}`,
-                backgroundPosition: `${offset(bar)},${offset(line)},0 0`,
-                backgroundSize: `${bar}px 100%,${line}px 100%,100% calc(${drumView ? 1 : 12}*var(--row))`,
+                background: `${barLines(song, lines, '#6b6d76', bar => bar)},${barLines(song, lines, '#34353b', bar => gridStep(snap, bar) || beatLine(bar))},${painted} 0 0/100% calc(${drumView ? 1 : 12}*var(--row))`,
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
@@ -265,7 +264,7 @@ export function PianoRoll({ engine, song, clipId, edits, recording, onClose }: {
               {steps.on && <div className={'roll-step' + (steps.full ? ' full' : '')} style={{ left: (steps.at - from) * zoom, width: steps.full ? 3 : steps.step * zoom }} />}
               {shown.notes.map((n, i) => (
                 <div key={i} className={'rn' + (selected.includes(n) ? ' sel' : '') + (isPlayed(shown, n) ? '' : ' unplayed')}
-                  style={{ left: (n.start - from) * zoom, width: (drumView ? hitLength(grid) : n.length) * zoom, top: rows.rowOf(n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
+                  style={{ left: (n.start - from) * zoom, width: (drumView ? hitLength(stepAt(clip.start + n.start, grid)) : n.length) * zoom, top: rows.rowOf(n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
                   title={`${nameOf(n.pitch)}, velocity ${Math.round(n.vel * 100)}%`}
                   onPointerDown={e => notes.noteDown(e, n, (e.target as HTMLElement).dataset.edge as 'start' | 'end' | undefined)}
                   onDoubleClick={() => notes.noteDouble(n)}
