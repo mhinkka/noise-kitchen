@@ -1,7 +1,6 @@
 // Example song: an electronic piece in D minor made for the grid of clips to launch. Every clip goes over the same four chords, so that any of them
 // fits with any other. The timeline holds one way to play it: the scenes laid out one after another, as core/performed.ts puts a performance there.
 import { putTimedChords } from '../core/chordTrack';
-import { usualDuck } from '../core/ducking';
 import { arrangeScenes } from '../core/performed';
 import type { Song } from '../core/song';
 import { bars, detached, example, makeSong, melody, progression, swell, withScenes } from './songKit';
@@ -53,16 +52,14 @@ const SHOW: readonly (readonly [scene: string, rounds: number])[] = [['Intro', 2
 export function stageLights(name: string): Song {
   const plain = makeSong(name, 118, [
     { name: 'Drums', instrument: example('GM drum kit'), clips: [], vol: 0.78 },
-    { name: 'Bass', instrument: example('Fat bass'), clips: [], vol: 0.42 },
+    { name: 'Bass', instrument: example('Fat bass'), clips: [], vol: 0.42, duck: { under: 'Drums', depth: 5 } }, // it and the pad make room for the kick drum
     { name: 'Keys', instrument: example('House stabs'), clips: [], vol: 0.5, pan: -0.2 },
     { name: 'Arpeggio', instrument: example('Macro pluck'), clips: [], vol: 0.26, pan: 0.3 },
-    { name: 'Pad', instrument: example('Poly PWM strings'), clips: [], vol: 0.3 },
+    { name: 'Pad', instrument: example('Poly PWM strings'), clips: [], vol: 0.3, duck: { under: 'Drums', depth: 8 } },
     { name: 'Lead', instrument: example('Square lead'), clips: [], vol: 0.6, pan: 0.05 },
   ], { key: { root: 2, scale: 'minor' }, swing: { unit: 1 / 4, share: 0.54 } });
-  // The bass and the pad make room for the kick drum
-  const drums = plain.tracks[0], ducked: Song = { ...plain, tracks: plain.tracks.map(t => (t.name === 'Bass' || t.name === 'Pad' ? { ...t, duck: { ...usualDuck(drums), depth: t.name === 'Pad' ? 8 : 5 } } : t)) };
   const hats = bars(0, 1, DRUMS.hats), four = bars(0, 1, DRUMS.four), walk = bars(0, 4, BASS.walk), keys = bars(0, 4, KEYS), pad = bars(0, 4, PAD), drops = bars(0, 4, ARP.drops);
-  const grid = withScenes(ducked, [
+  const grid = withScenes(plain, [
     { name: 'Intro', rounds: 2, clips: { Drums: hats, Arpeggio: drops, Pad: pad } },
     { name: 'Groove', rounds: 2, clips: { Drums: four, Bass: walk, Keys: keys } },
     { name: 'Verse', rounds: 2, clips: { Drums: four, Bass: walk, Keys: keys, Arpeggio: drops, Lead: bars(0, 4, LEAD.call) } },

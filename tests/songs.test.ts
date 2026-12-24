@@ -159,6 +159,13 @@ describe('Waltz in the middle', () => {
   });
 });
 
+describe('House arrangement', () => {
+  it('pumps: its bass, stabs and pad duck under the kick', () => {
+    const { tracks } = song('House arrangement'), kick = tracks.find(t => t.name === 'Kick')!.id;
+    expect(tracks.filter(t => t.duck).map(t => [t.name, t.duck!.by])).toEqual([['Bass', kick], ['Stabs', kick], ['Pad', kick]]);
+  });
+});
+
 describe('Stage lights', () => {
   const s = song('Stage lights'), slots = (t: Song['tracks'][number]) => Object.values(t.slots ?? {});
   it('has scenes of whole rounds of the same four chords, with nothing outside them', () => {

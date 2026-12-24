@@ -5,6 +5,7 @@ import { sanitizeFollow, type FollowWay } from '../core/chordFollow';
 import { parseChord, transposeChord, type Chord } from '../core/chords';
 import { putTimedChords, type TimedChord } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
+import { usualDuck } from '../core/ducking';
 import { withInfo } from '../core/instrumentInfo';
 import { addScene, changeScene, putSlot } from '../core/launchGrid';
 import { uid } from '../core/patch';
@@ -166,6 +167,8 @@ interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: numb
   hall?: number;
   /** Knobs that follow a line, by "module.knob", with points in bars. */
   lines?: Record<string, Line>;
+  /** The name of the track it ducks under, how much, in dB, and how long it takes to come back, in seconds, if not as usual. */
+  duck?: { under: string; depth: number; release?: number };
 }
 
 /** An instrument with lines for its knobs, from points in bars. */
@@ -224,13 +227,20 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
     name, bpm, beatsPerBar, ...(meters.length ? { meters: meters.map(([bar, length]) => ({ beat: beatOf(bar), beatsPerBar: length })) } : {}),
     ...(keys.length ? { keys: keys.map(([bar, k]) => ({ ...k, beat: beatOf(bar) })) } : {}), ...(key ? { key } : {}), ...(swing ? { swing } : {}), ...(tempos ? { tempos } : {}),
     tracks: [
-      ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, ...t }, i): Track => ({
+      ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, duck: _duck, ...t }, i): Track => ({
         id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatOf), vol, pan,
         ...(room && send ? { sends: { [room.id]: send } } : {}),
       })),
       ...(room ? [room] : []),
     ],
   };
+  // Once every track has its id
+  for (const { name: ducks, duck } of tracks) {
+    if (!duck) continue;
+    const { under, ...how } = duck, by = song.tracks.find(t => t.name === under);
+    if (!by) throw new Error(`No track to duck under: ${under}`);
+    song.tracks = song.tracks.map(t => (t.name === ducks ? { ...t, duck: { ...usualDuck(by), ...how } } : t));
+  }
   const parts = sectionsFrom(sections.map(([title, bar]) => ({ name: title, start: beatOf(bar) })), lastBarEnd(song) ?? 0);
   if (parts.length) song.sections = parts;
   return chords ? putTimedChords(song, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : song;
