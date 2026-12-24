@@ -1,19 +1,18 @@
 // The timeline's ruler: bar numbers, where a press moves the playhead, and above them the strip for the
-// stretch that loops. With it, the playhead's line.
+// stretch that loops (loopStrip.tsx). With it, the playhead's line.
 import { useRef } from 'react';
 import { barAt, barEarlier, barOf } from '../../core/bars';
 import type { Transport } from '../../audio/transport';
-import { loopSong, MIN_LENGTH, toggleLoop, type Song } from '../../core/song';
+import type { Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
-import { barStep, snapDown, snapTo, stepAt, stepEnd, type Grid } from '../../core/timeline';
+import { barStep, snapTo, type Grid } from '../../core/timeline';
 import { useRaf } from '../hooks';
-import { useSettings } from '../settings';
+import { LoopStrip } from './loopStrip';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
 import { MeterMarks } from './meterMarks';
 import { TempoMarks } from './tempoMarks';
 import type { TimelineView } from './useClips';
-import { loopToggled } from '../../core/undoLabels';
 
 /** An element kept at the playhead. left: where beat 0 is, in pixels. */
 export function AtPlayhead({ transport, zoom, left = 0, className }: { transport: Transport; zoom: number; left?: number; className: string }) {
@@ -31,8 +30,8 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
   transport: Transport; view: TimelineView; draft: Draft; edits: SongEdits; sections?: React.ReactNode; chords?: React.ReactNode;
   onMenu(e: React.MouseEvent, beat: number): void; onTempo(x: number, y: number, beat: number): void; onMeter(x: number, y: number, beat: number): void;
 }) {
-  const { beatsPerBar, meters, loop } = song;
-  const { beatAt, scroller, inset } = view, { punchIn } = useSettings();
+  const { beatsPerBar, meters } = song;
+  const { beatAt, scroller, inset } = view;
   // As far apart as the shortest bars need
   const step = barStep(Math.min(beatsPerBar, ...(meters ?? []).map(m => m.beatsPerBar)) * zoom);
   const numbers = Array.from({ length: Math.ceil((barAt(song, beats - 1e-3).index + 1) / step) }, (_, i) => i * step);
@@ -57,29 +56,6 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
     e.preventDefault();
   };
 
-  /** A press on the loop strip: draws a new loop, or moves or resizes the one there. A click on it switches it on or off. */
-  const loopDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    const part = (e.target as HTMLElement).dataset.part, beat0 = beatAt(e.clientX);
-    pressDrag(e, {
-      scroller, inset,
-      click: () => { if (part) edits.change(toggleLoop, loopToggled(song)); },
-      move: p => {
-        const g = p.altKey ? 0 : grid, by = beatAt(p.clientX) - beat0;
-        let a: number, b: number;
-        if (!loop || !part) {
-          const first = Math.max(0, Math.min(beat0, beat0 + by)), last = Math.max(0, beat0, beat0 + by);
-          [a, b] = [snapDown(first, g), stepEnd(last, g)];
-        } else if (part === 'start') [a, b] = [Math.min(snapTo(loop.start + by, g), Math.max(0, loop.end - (stepAt(loop.end - 1e-3, g) || MIN_LENGTH))), loop.end];
-        else if (part === 'end') [a, b] = [loop.start, Math.max(snapTo(loop.end + by, g), loop.start + (stepAt(loop.start, g) || MIN_LENGTH))];
-        else { a = snapTo(loop.start + by, g); b = a + loop.end - loop.start; }
-        draft.preview(s => loopSong(s, a, b));
-      },
-      drop: () => draft.commit(!loop || !part ? 'Drew a loop' : part === 'start' || part === 'end' ? 'Resized the loop' : 'Moved the loop'),
-      cancel: () => draft.preview(null),
-    });
-  };
-
   const place = useRef<HTMLDivElement>(null), said = useRef('');
   useRaf(() => {
     const text = `Bar and beat ${barBeat(transport.position(), song)}`;
@@ -91,14 +67,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
       <div className="tl-corner" />
       <div className="tl-rulerlane">
         {sections}
-        <div className="tl-loops" onPointerDown={loopDown} title="Drag here to choose a part of the song to play over and over">
-          {loop && (
-            <div className={'tl-loop' + (loop.off ? ' off' : '') + (punchIn ? ' punch' : '')} data-part="all" style={{ left: loop.start * zoom, width: (loop.end - loop.start) * zoom }}
-              title={(punchIn ? 'Only this part is recorded (Punch in, in the menu beside Record). ' : '') + (loop.off ? 'The loop is off. Click to switch it on; drag to move it.' : 'The song loops here. Click to switch it off; drag it or its ends to move it.')}>
-              <i data-part="start" /><i data-part="end" />
-            </div>
-          )}
-        </div>
+        <LoopStrip song={song} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />
         {song.tempos && <TempoMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onTempo} />}
         {meters && <MeterMarks song={song} zoom={zoom} grid={grid} view={view} draft={draft} onOpen={onMeter} />}
         {chords}

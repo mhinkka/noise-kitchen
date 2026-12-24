@@ -339,6 +339,13 @@ export function toggleLoop(s: Song): Song {
   return { ...s, loop: off ? range : { ...range, off: true } };
 }
 
+/** The song with no stretch marked for a loop; the song itself if it has none. */
+export function removeLoop(s: Song): Song {
+  if (!s.loop) return s;
+  const { loop: _gone, ...rest } = s;
+  return rest;
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Changing clips
 

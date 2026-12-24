@@ -5,7 +5,7 @@ import { enginePatch } from '../../src/core/bypass';
 import { freshIds } from '../../src/core/patch';
 import {
   activeLoop, addTrack, barCount, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
-  removeClips, removeTrack, renameTrack, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
+  removeClips, removeLoop, removeTrack, renameTrack, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
   updateInstrument, updateInstruments, type Song,
 } from '../../src/core/song';
 import { makeSub } from '../../src/core/subpatch';
@@ -208,6 +208,12 @@ describe('the loop of the song', () => {
     expect([activeLoop(s), activeLoop(off), off.loop]).toEqual([{ start: 4, end: 8 }, undefined, { start: 4, end: 8, off: true }]);
     expect(toggleLoop(off).loop).toEqual({ start: 4, end: 8 });
     expect(sanitizeSong(stored(off))).toEqual(off);
+  });
+
+  it('can be taken away', () => {
+    const s = three();
+    expect(removeLoop(loopSong(s, 4, 8))).toEqual(s);
+    expect(removeLoop(s)).toBe(s);
   });
 
   it('starts as the whole song in full bars, or four bars when it is empty', () => {

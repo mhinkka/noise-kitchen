@@ -520,6 +520,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Insert empty bars, or delete bars, on all tracks | Right-click the bar numbers or the timeline → *Insert empty bars before bar …*; or loop the bars you want gone, then → *Delete bars …, where the loop is* | Hold the timeline, same entries |
 | Bend notes, add vibrato, or move volume and pan | In the piano roll, choose a *Lane* and paint in the strip under the notes; a click sets one step of the grid | The same, with a finger |
 | Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off | The same with a finger |
+| Remove the loop, or delete the bars it covers | Click the loop on the strip and press Del, which takes away only the mark; right-click it → *Remove the loop*, or *Delete bars …* on all tracks | Hold a finger on it |
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
 | Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar | Hold a finger on the lane, New clip here |
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
