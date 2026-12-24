@@ -44,7 +44,7 @@ There are other ways to write them:
 
 **Humanize…** makes notes sound less mechanical: the selected ones, or all, come a little early or late and a little softer or louder, as when a person plays. Two sliders say how much, *Try again* rolls the dice again, and if the song is playing you hear every change at once. Notes that start together stay nearly together. In a repeating clip every repeat gets changes of its own, so its repeats are written out as notes. For whole clips it is in their right-click menu.
 
-Under *Lane* you see and paint how hard each note is played (*Velocity*), or what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
+Under *Lane* you see and paint how hard each note is played (*Velocity*), or what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. The letters on them, the same as on KEYS, are the keys of the computer keyboard that play them now; Z and X move them by an octave. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
 
 It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *Other tracks* chooses whether the rest of the song plays along.
 
@@ -268,6 +268,8 @@ It can also show what happens in the app: switch on *Settings → Devices → Sh
 
 Open *Instrument properties* from the Instrument menu to give the instrument a name, a description, a category and a MIDI program, to see the modules it uses, save it in this browser (or press Ctrl+S), share it as a link, export its audio, and import or export it as JSON. The instruments saved in this browser are listed under *Saved in this browser*, which opens with a click.
 
+*Reload instrument*, in the Instrument menu and in a track’s ⋯ menu, puts one track’s instrument back to how it was, while its clips, mix, group and lines stay. That is how you last saved it, in the song or by itself, or else how it came with the app. An **orange mark** on a knob shows where it was there, so you can see what has been changed, such as by the knobs of a MIDI controller. Undo brings your changes back.
+
 The description can use Markdown (**bold**, *italic*, headings, lists, quotes, `code` and links); **Preview** beside it shows the result. A long description scrolls, and its icon button opens it whole in a separate dialog, in Instrument properties and in the menus' tooltips (move the pointer onto the tooltip to scroll it or press the button).
 
 Name and description apply as you type, and Undo takes them back; they travel in saved instruments, files and share links.
@@ -477,6 +479,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Hide or show all cables | Click *Cables* over the rack | Tap *Cables* over the rack |
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
 | Reset a knob | Double-click | – |
+| Put a knob back to where it was in the original instrument (the orange mark) | Right-click, then *Original* | Hold a finger on it, then *Original* |
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Make a knob follow a line along the song | Right-click the knob or switch, Automate | Hold it, Automate |
 | Make a track's volume or pan, or the master volume, follow a line | Right-click the slider, Automate | Hold the slider, Automate |

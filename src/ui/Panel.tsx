@@ -12,10 +12,12 @@ import { panelOf } from './panels';
 const HP_PX = 15;
 
 /** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
-export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn, ports }: {
+export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn, ports, was }: {
   mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; selected: boolean; lift: Lift | null; learn: string | null;
   /** Inside a sub-patch: which of its jacks are the sub-patch's own (see PanelCtx). */
   ports?: Record<string, string>;
+  /** The module as it was in the original instrument (see PanelCtx). */
+  was?: ModuleState;
 }) {
   const spec = specOf(mod), { def, doc } = spec, Body = panelOf(def.type);
   const el = useLift<HTMLElement>(lift);
@@ -31,7 +33,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
     <i className="rowbreak-end" />
   </>;
   return (
-    <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports }}>
+    <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was }}>
       <section ref={el} className={cls} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onDoubleClick={mod.sub ? () => a.openSub(mod.id) : undefined}

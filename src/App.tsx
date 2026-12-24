@@ -41,6 +41,8 @@ import { polyLayout, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
 import { instrumentStore } from './ui/library';
 import { savedSongs } from './ui/songLibrary';
+import { backToOriginal, useOriginals } from './ui/originals';
+import { counterpartsAt } from './core/originalInstrument';
 import { SongDialog } from './ui/songDialog';
 import { SongExportDialog } from './ui/exportSong';
 import { MidiExportDialog } from './ui/midiExport/midiExportDialog';
@@ -185,6 +187,12 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const [subEdit, setSubEdit] = useState<{ id: string; isNew: boolean; at: SubPath } | null>(null);
   /** The instrument's name, kept in the rack so Undo covers it; Untitled when it has none. */
   const name = instrumentName(root);
+  /** The modules of the level shown as they were in the original instrument, for the marks on the knobs. */
+  const originals = useOriginals();
+  const wasModules = useMemo(() => {
+    const from = originals.of(song, track);
+    return from && counterpartsAt(root, from.patch, here);
+  }, [originals, song, track, root, here]);
   /**
    * Changes the instrument's name or description from the Instrument properties dialog. fresh starts a
    * new undo step (the first change after a field gets focus), so a burst of typing undoes in one step.
@@ -465,7 +473,18 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     if (!next.tracks.some(t => t.id === track.id)) showTrack(next.tracks[Math.min(i, next.tracks.length - 1)].id);
     flash(`${done} the ${what}${inside ? ` and the ${inside === 1 ? 'track' : `${inside} tracks`} in it` : ''}.${song.tracks.length === inside + 1 ? ' An empty track took its place.' : ''} Undo brings it back.`);
   };
+  /** What puts a track's instrument back to its original, as one undoable step, or undefined if it has none. */
+  const reloading = (id: string) => {
+    const t = song.tracks.find(x => x.id === id), from = t && originals.of(song, t);
+    return from && (() => {
+      const n = instrumentName(t.instrument);
+      changeSong(s => updateInstrument(s, id, p => backToOriginal(p, from)), `Reloaded the instrument “${n}”`);
+      if (id === track.id) view.go(SubPath.ROOT);
+      flash(`Reloaded “${n}”. Undo brings back your changes.`);
+    });
+  };
   const trackActions: TrackActions = {
+    reloading,
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
@@ -1264,7 +1283,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           {roll && <PianoRoll key={roll} engine={engine} song={song} clipId={roll} edits={history} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
-              menu={<InstrumentMenu name={name} patch={root} onLoad={load} onAction={menuAction} inRack={rackCounts} />} />
+              menu={<InstrumentMenu name={name} patch={root} onLoad={load} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} />} />
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
@@ -1277,7 +1296,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
               {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
               {shownModules.map(m => <Panel key={`${track.id}:${m.id}`} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
                 selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
-                ports={view.boundary.get(m.id)} />)}
+                ports={view.boundary.get(m.id)} was={wasModules?.get(m.id)} />)}
               <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
                 onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
                 onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)), 'Changed a cable’s colour')}

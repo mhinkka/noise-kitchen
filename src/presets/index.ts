@@ -56,6 +56,9 @@ export const PRESETS: Preset[] = [
 /** The built-in instruments by name, ignoring case. */
 const presetsByName = new Map(PRESETS.map(p => [p.name.trim().toLowerCase(), p]));
 
+/** The built-in instrument of that name, ignoring case. */
+export const presetNamed = (name: string): Preset | undefined => presetsByName.get(name.trim().toLowerCase());
+
 /**
  * Whether a name is a built-in instrument's. A rack under such a name is that instrument, which
  * cannot be changed for good: it can be saved, or its description edited, only once it is renamed.

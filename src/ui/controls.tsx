@@ -63,10 +63,10 @@ const KNOB_HOLD = 500;
  * A rotary knob for one parameter: drag, wheel, arrow keys, double-click to reset. Right-click, Enter,
  * or holding a finger still on it calls onEdit, to type a value. midi: the hardware control mapped to it;
  * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing. heard: where something else than its own
- * value may hold it now, and it turns with that; lined: it follows a line along the song. onGrab: a hand takes hold of it, or lets it go.
+ * value may hold it now, and it turns with that; lined: it follows a line along the song. was: its value in the original instrument, where that differs, which a tick marks. onGrab: a hand takes hold of it, or lets it go.
  */
-export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onGrab, onEdit, midi, learning, locked, heard, lined }: {
-  pd: ParamDef; value: number; size: Size; color: string; tip?: string; tipTitle?: string;
+export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onGrab, onEdit, midi, learning, locked, heard, lined, was }: {
+  pd: ParamDef; value: number; was?: number; size: Size; color: string; tip?: string; tipTitle?: string;
   onBegin(): void; onChange(v: number): void; onGrab?(held: boolean): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean; heard?: Heard; lined?: boolean;
 }) {
   const [active, setActive] = useState(false);
@@ -124,7 +124,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       aria-valuemax={pd.max}
       aria-valuetext={pd.fmt?.(value)}
       aria-description={tip}
-      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : []), ...(lined ? [FOLLOWS] : [])].join(' ')}
+      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : []), ...(was !== undefined ? [`The orange mark shows where it was: ${text(was)}.`] : []), ...(lined ? [FOLLOWS] : [])].join(' ')}
       data-tip-title={tipTitle ?? pd.label}
       onContextMenu={e => { e.preventDefault(); edit(); }}
       onPointerDown={e => {
@@ -166,6 +166,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
         {Array.from({ length: 11 }, (_, i) => (
           <line key={i} y1={-51} y2={-58} stroke="#3a3a3a" strokeWidth={i % 5 ? 2 : 4} transform={`rotate(${-135 + i * 27})`} />
         ))}
+        {was !== undefined && <line className="kwas" y1={-47} y2={-59} transform={turned(was)} />}
         <circle r={47} fill="url(#kSkirt)" />
         <circle r={47} fill="none" stroke="#000" strokeOpacity=".5" />
         <circle r={36} fill="url(#kCap)" />
@@ -202,13 +203,17 @@ function useLine(pd: ParamDef) {
   return { can, lined, heard: () => automation.heard(id, at.param) };
 }
 
+/** How far apart two values of a knob may be and still count as the same, in knob travel (0–1). */
+const SAME = 1e-3;
+
 /** The definition, current value and tooltip of a parameter of the module being rendered. */
 function useParam(p: string) {
-  const { mod, spec, a } = usePanel();
+  const { mod, spec, a, was } = usePanel();
   const pd = spec.def.params.find(x => x.id === p);
   if (!pd) throw new Error(`${spec.def.name} has no parameter "${p}"`);
+  const value = mod.params[p] ?? pd.def, first = was ? was.params[p] ?? pd.def : value;
   return {
-    pd, value: mod.params[p] ?? pd.def, tip: spec.doc.params[p], title: `${spec.def.name} ${pd.label}`,
+    pd, value, /** Its value in the original instrument, if that is another. */ was: Math.abs(toNorm(pd, first) - toNorm(pd, value)) > SAME ? first : undefined, tip: spec.doc.params[p], title: `${spec.def.name} ${pd.label}`,
     /** Sets it by hand, in one movement. */
     set: (v: number) => { a.touchKnob(); a.turnKnob(mod.id, p, v); },
   };
@@ -225,16 +230,16 @@ const nothing = () => { /* a locked knob does nothing */ };
  */
 export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: KnobLock }) {
   const { mod, spec, a, learn } = usePanel();
-  const { pd, value, tip, title, set } = useParam(p);
+  const { pd, value, was, tip, title, set } = useParam(p);
   const [editAt, setEditAt] = useState<DOMRect | null>(null);
   const midi = mod.midi?.[p], { can, lined, heard } = useLine(pd);
   if (lock) {
     return <Knob pd={pd} value={lock.value} size={size} color={spec.def.color} tip={lock.tip} tipTitle={title} onBegin={nothing} onChange={nothing} locked />;
   }
   return <>
-    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard} lined={lined}
+    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard} lined={lined} was={was}
       tip={tip} tipTitle={title} onBegin={a.touchKnob} onChange={v => a.turnKnob(mod.id, p, v)} onGrab={held => a.grabKnob(mod.id, p, held)} onEdit={setEditAt} />
-    {editAt && <KnobEditor at={editAt} pd={pd} value={heard?.() ?? value} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
+    {editAt && <KnobEditor at={editAt} pd={pd} value={heard?.() ?? value} was={was} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
       onSet={set}
       onLearn={() => a.midiLearn(mod.id, p)} onUnmap={() => a.midiUnmap(mod.id, p)}
       line={can ? lined : undefined} onAutomate={() => a.automate(mod.id, p)} onRemoveLine={() => a.removeLine(mod.id, p)} />}
@@ -245,8 +250,10 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
  * The box for typing a knob's value, opened under the knob at screen rectangle `at`. It also resets the
  * knob, maps it to a MIDI controller and gives it a line to follow along the song. Enter applies, Esc or a press outside closes it.
  */
-export function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
+export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
   at: DOMRect; pd: ParamDef; value: number; title: string; midi?: MidiMap;
+  /** Its value in the original instrument, if that is another. */
+  was?: number;
   /** The knob of a known controller the user gave it, from 1, or 0 for none. */
   knob?: number; onKnob?(n: number): void;
   onSet(v: number): void;
@@ -301,6 +308,7 @@ export function KnobEditor({ at, pd, value, title, midi, knob, onKnob, onSet, on
       </div>
       <div className="kedit-row">
         <button type="button" onClick={() => { onSet(pd.def); onClose(); }}>Default</button>
+        {was !== undefined && <button type="button" onClick={() => { onSet(was); onClose(); }} title={`Back to ${fmt(was)}, as in the original instrument`}>Original</button>}
         {!onLearn ? null : midi
           ? <button type="button" onClick={() => { onUnmap?.(); onClose(); }} title={`Played by CC ${midi.cc}, channel ${midi.ch}`}>Forget MIDI CC {midi.cc}</button>
           : <button type="button" disabled={!midiSupported()} title={midiSupported() ? 'Then move a knob or slider on your MIDI controller' : 'This browser has no Web MIDI'}

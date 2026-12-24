@@ -15,8 +15,8 @@ import type { Cable, ModType, ModuleState, Patch } from './types';
 /** The default cable colours, kept in cableColors.ts; re-exported for the code that has always found them here. */
 export { CABLE_COLORS };
 
-/** A short random id with a readable prefix, e.g. "vco-k3j9a". */
-export const uid = (prefix: string) => prefix + '-' + Math.random().toString(36).slice(2, 7);
+/** A random id with a readable prefix, e.g. "vco-k3j9a2xq". Long enough that a song with hundreds of clips does not get the same one twice: with five characters, some did. */
+export const uid = (prefix: string) => prefix + '-' + Math.random().toString(36).slice(2, 10);
 
 /** A new module of the given type with default settings, overridden by `over`. */
 export function makeModule(type: ModType, id = uid(type), over: Record<string, number> = {}): ModuleState {

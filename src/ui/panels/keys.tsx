@@ -6,6 +6,8 @@ import { useMidiInput } from '../midi';
 import { clamp, noteName } from '../../core/params';
 import { usePanel, useAudio } from '../context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../controls';
+import { useKeyboardThere } from '../keyboardThere';
+import { KeyCap } from '../keyCap';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
 import { useSoundingPitches } from '../soundingPitches';
@@ -28,7 +30,7 @@ const { whites: WHITES, blacks: BLACKS } = layout();
 /** The panel of KEYS. */
 export default function KeysPanel() {
   const { mod, spec, a } = usePanel();
-  const audio = useAudio<KeysAudio>();
+  const audio = useAudio<KeysAudio>(), keyboard = useKeyboardThere();
   const player = useLiveNotes(audio, ['keys', 'midi']);
   const [down, setDown] = useState<Set<number>>(new Set());
   const base = MIDI_C4 + mod.params.oct * 12;
@@ -63,18 +65,18 @@ export default function KeysPanel() {
     <div className="kb" role="group" aria-label="Keyboard" data-tip={spec.doc.usage[1]} data-tip-title="Keyboard">
       {WHITES.map(s => (
         <div key={s} className={'wk' + (isDown(base + s) ? ' dn' : '')} {...key(s)}>
-          <i>{keyLabel(s)}</i>{s % 12 === 0 && <b>{noteName(base + s - MIDI_C4)}</b>}
+          <KeyCap letter={keyLabel(s)} />{s % 12 === 0 && <b>{noteName(base + s - MIDI_C4)}</b>}
         </div>
       ))}
       {BLACKS.map(([s, i]) => (
         <div key={s} className={'bk' + (isDown(base + s) ? ' dn' : '')} style={{ left: `calc(${((i + 1) / WHITES.length) * 100}% - 3.4%)` }} {...key(s)}>
-          <i>{keyLabel(s)}</i>
+          <KeyCap letter={keyLabel(s)} />
         </div>
       ))}
       {beyond(n => n < base) && <span className="kb-past" aria-label="Notes sound below these keys" />}
       {beyond(n => n > base + OCTAVES * 12) && <span className="kb-past up" aria-label="Notes sound above these keys" />}
     </div>
-    <p className="hint">Keys A–' play, W E T Y U O P are sharps, Z / X shift octave. {midi}</p>
+    <p className="hint">{keyboard && 'Keys A–\' play, W E T Y U O P are sharps, Z / X shift octave. '}{midi}</p>
     <Grow />
     <Outs cols={14}>
       <J p="pv" out /><J p="pg" out /><J p="pvel" out />

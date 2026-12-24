@@ -17,6 +17,9 @@ import { moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
 import { gmMenu } from './gmMenu';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 
+/** What Reload instrument does. */
+const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
+
 /** The Instrument menu's quick actions. */
 export type MenuAction = 'manage' | 'new' | 'clear';
 
@@ -67,10 +70,12 @@ export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Ch
  * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
  * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
  */
-export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
+export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack }: {
   /** The rack's instrument, whose name, description and modules the menu button's tooltip shows. */
   name: string; patch: Patch;
   onLoad: LoadInstrument;
+  /** Puts the instrument back to its original; undefined if it has none. */
+  onReload?(): void;
   onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
 }) {
   // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
@@ -89,7 +94,8 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, inRack }: {
     };
     return [
       { key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: () => onAction('manage') },
-      { key: 'new', label: 'New empty rack', onSelect: () => onAction('new') },
+      ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
+      { key: 'new', label: 'New instrument', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       all.saved(),
       {

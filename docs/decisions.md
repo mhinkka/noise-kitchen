@@ -1760,3 +1760,13 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **Only what is temporary is sent**: nothing that writes a preset. The lamps used keep their colour when the bank changes, until the device is unplugged, so switching the option off leaves them lit.
 - **The MiniLab gives a pad its own colour back when it is struck** (seen on the user's unit), so all are sent again shortly after (`MidiDevice.relights`). The same when Shift is let go, as the mode may have changed.
 - **Pads flash by when a note starts** (`PlayedNotes.struck`), not by how long it is: drum notes are often too short to see, or run into each other.
+
+## 113. The original of an instrument is found by names and dates, not remembered
+
+**Decision.** *Reload instrument*, and the orange marks on knobs, compare a track's instrument with its original: the copy in the saved or example song of this name, or the instrument of this name saved in the browser, whichever was saved last, and else the built-in one. Nothing of this is kept in the song.
+
+**Why.** Songs and instruments are saved and known by their names everywhere else (Ctrl+S, the menus). The song's copy goes first because it may differ on purpose: the example songs bypass the reverbs of their instruments. But one who saves an instrument by itself after the song means that one.
+
+- **An instrument loaded since has other module ids** than the song's copy, by which `originalInSong` knows that it is not the same any more. So Reload keeps the ids of the song's copy, and gives new ones to an original from anywhere else.
+- **Lines stay as they are**, as they belong to the song (decision 36).
+- **What is saved is read once** for each change of it (`useSavedVersion`), as the marks are worked out at every turn of a knob.

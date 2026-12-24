@@ -48,6 +48,8 @@ export interface TrackActions {
   /** The name on a track was clicked: its instrument is asked for. */
   onInstrument(id: string): void;
   onDuplicate(id: string): void;
+  /** What puts a track's instrument back to its original, or undefined if it has none. */
+  reloading(id: string): (() => void) | undefined;
   /** Copies a track to the clipboard; onCut also deletes it. */
   onCopy(id: string): void;
   onCut(id: string): void;
@@ -95,6 +97,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
   const pick = (act: string) => {
     if (act === 'rename') setRenaming(true);
     else if (act === 'dup') actions.onDuplicate(t.id);
+    else if (act === 'reload') actions.reloading(t.id)?.();
     else if (act === 'copy') actions.onCopy(t.id);
     else if (act === 'cut') actions.onCut(t.id);
     else if (act === 'paste') actions.onPaste(t.id);
@@ -153,6 +156,7 @@ export function TrackHeader({ track: t, engine, lineActions, effects, shown, arm
         <ModuleMenu x={menu.x} y={menu.y} title={name} color={t.color} onClose={() => setMenu(null)} onPick={pick}
           items={[
             { act: 'rename', label: 'Rename…', keys: 'Double-click' },
+            ...(actions.reloading(t.id) ? [{ act: 'reload', label: 'Reload instrument' }] : []),
             { act: 'copy', label: `Copy ${what}`, keys: 'Ctrl+C', sep: true },
             { act: 'cut', label: `Cut ${what}`, keys: 'Ctrl+X' },
             { act: 'paste', label: 'Paste track below', keys: 'Ctrl+V', disabled: trackClipboard.read()?.kind !== 'track' },

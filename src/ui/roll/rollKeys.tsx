@@ -10,6 +10,7 @@ import { MAX_PITCH, pitchName, type SongKey } from '../../core/scales';
 import { drumTip } from '../drumTip';
 import { useKeyLabels } from '../computerKeys';
 import { useKeyboardThere } from '../keyboardThere';
+import { KeyCap } from '../keyCap';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
 import { usePressedKeys } from './pressedKeys';
@@ -39,7 +40,9 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
   });
   return (
     <div className="roll-keys" aria-hidden="true">
-      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>{drums ? <><span>{drumName(p)}</span>{keyboard && letters.has(p) && <kbd>{letters.get(p)}</kbd>}</> : named(p, song) && pitchName(p, song)}</div>)}
+      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>
+        {drums ? <span>{drumName(p)}</span> : named(p, song) && pitchName(p, song)}<KeyCap letter={letters.get(p)} />
+      </div>)}
     </div>
   );
 });

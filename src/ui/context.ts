@@ -93,6 +93,8 @@ export interface PanelCtx {
   mod: ModuleState; spec: ModuleSpec; a: Actions; dragDir: 'i' | 'o' | null; learn: string | null;
   /** Inside a sub-patch: this module's jacks that are the sub-patch's own, keyed "port:i" or "port:o", with their labels. */
   ports?: Record<string, string>;
+  /** The module as it was in the instrument's original, if it has one (core/originalInstrument.ts). */
+  was?: ModuleState;
 }
 
 /** Provides PanelCtx to the controls of one module panel. */
