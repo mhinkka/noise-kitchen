@@ -64,7 +64,7 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     [{ act: 'launch', label: is === 'plays' ? 'Stop it' : 'Launch it', keys: 'Enter' }],
     [
       ...(take ? [
-        { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN }, { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
+        { act: 'edit', label: 'Edit the recording', keys: 'Double-click', disabled: some }, { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN }, { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
         { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled: some }, { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
       ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }, BOUNCE_ITEM]),
       { act: 'length', label: 'Length', child: lengths },

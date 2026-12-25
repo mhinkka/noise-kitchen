@@ -451,6 +451,7 @@ answer are one undo step.
 - A merged clip holds what is heard: repeats are written out, and notes outside their clip are left out, as the new one may reach there.
 - Clips moved with the arrow keys are asked about only when they reach a clip they were not over before, or they could never pass one.
 - Drawing or stretching a clip over another does not ask.
+- **The first answer changes their order**, where a clip was dragged over others of its row, which touch without gaps (`swappedOnto` in `core/clipOrder.ts`). It is what the recording editor does during the drag (decision 126), but for clips of any kind. The timeline asks, as there a clip is as often laid over others on purpose. A clip pushed only a little over its neighbour, with the pointer still over itself, goes past it too. Copies, and clips from another track, have no place to leave, so they are not offered it.
 
 ## 32. A MIDI file is written as what the reader reads
 
@@ -1236,7 +1237,7 @@ localStorage, with room for about 1 MB. On the plan, the page's runtime takes pi
 - **Our own stretcher, no library.** It copies the sound as it is for as long as it can, and then goes on from a place nearby where the waves are alike. Attacks are found first (`core/onsets.ts`), in three bands, and lie exactly where the map puts them, each once.
   The user compared it with the same music played anew at 80 to 125 % and found it good enough. Signalsmith Stretch would need WebAssembly allowed in the page's policy (decision 46).
 - **The user says how many beats the clip holds**, and the app guesses: a tempo in the name wins, or else the whole bars that need the least stretching. *It is in time now* takes the song's tempo there, for what was recorded along with the song.
-- **From half to double speed** is what the box and the assistant offer. A later change of the song's tempo may go beyond: it then plays, but sounds worse.
+- **From half to eight times the speed** is what the box, the grips and the assistant offer (`MIN_SPEED`, `MAX_SPEED`). It was double at first; the user would rather have rough sound than a limit when making a recording shorter. Pitch and loudness hold at that speed, but parts of the sound are left out. A later change of the song's tempo may go beyond: it then plays, but sounds worse.
 - Nothing is fitted unasked: a dropped file only gets a hint.
 
 *Consequences.*
@@ -1899,3 +1900,29 @@ The themes that are more than light or dark have colours of their own for what t
 - **Samples are 16 bits**, one channel where both sides are the same. One that goes over full scale, which an instrument may before the mix, is stored softer, and its clip has the gain that makes up for it.
 - **Nothing is kept until all is rendered**, so that Cancel leaves no samples behind. After Undo they stay in the samples window, as takes do.
 - **The assistant has a tool of its own for it**, `record_sound`, since the operations of `edit_song` are pure functions and this one has to wait for the sound. It is refused while a file just opened is modified, which is about the notes.
+
+## 126. The recording editor shows a track's clips, not a list of pieces
+
+Double-clicking a recording opens it large in the place of the piano roll (`ui/recording/`), with the other recordings of its track beside it along the song.
+
+- **A piece is an ordinary clip.** Splitting here is splitting on the timeline, by the same hook (`useClips`), so both views agree by themselves, and the player, exports and the assistant need nothing new. A list of pieces inside a clip would need a second form of every rule. The price is many small clips on the timeline, and that a clip of the grid, which has its place to itself, cannot be split.
+- **It is open on the track, not on one clip.** `App.tsx` remembers the clip and its track (`Opened`), and `stillOpen` finds another recording when that clip is removed, or undone. A clip of the grid is alone, and the editor closes with it.
+- **What is selected is one list, kept in `App.tsx`** (`ClipPicks`), for the timeline and the editor alike. The editor counts only the recordings of its track among them, so that Delete there never removes a clip out of its sight.
+- **A piece dragged over another of its row goes past it**, after it to the right and before it to the left, and those between close up (`droppedOnto`), as the user asked: pieces cut from one recording are mostly tried in another order. A row is pieces that touch. What the pointer is over is told from where the pieces were as the drag began, so that nothing flickers as they move aside. The dragged piece itself stays under the pointer, over the others (`lifted`), and goes into the room they made as it is dropped. Alt, copies, and drags over a gap or another row are moves as on the timeline, which asks about overlaps.
+- **_Close the gaps between them_ is in the menu of a clip, here and on the timeline, only while those selected have gaps between them** (`gapsClosedIn`). Pieces between them that are not selected move along, or gaps would be left beside them; what comes after the last stays, so that the rest of the song keeps its place.
+- **Snap is one setting for both views** (`timelineSnap`), and the place of the mouse in either shows on the timeline (`timelineCursor`), as the user asked. The piano roll shows it too, at the start of the step a note put there would take, and each view shows that of the other (`CursorLine`). Auto-scroll means that the play position is kept in view, in all of them; only with it off do they scroll to the mouse's place in the other view.
+- **All waves are on one canvas**, between the backs of the pieces and their handles. It lies in the page that scrolls, three views wide, and moves on only near its edge, so that it does not lag behind the pieces as a canvas standing still would.
+- **Nothing is kept for looking near.** From afar the wave comes from the bins the timeline uses. Where a column is shorter than two bins it is read from the decoded sound, for what is on the canvas only, which is so little that a recording of 25 minutes scrolls and changes in a frame.
+- **The zoom is the editor's own, and not a setting**: it opens where the recording fits. How near it goes depends on the length of the song, as browsers cannot scroll pages of any width.
+- **Playing without beats chosen plays the pieces selected**, or all, as one wants to hear what was just changed.
+- **Half and double speed** are the fitting to the tempo of record 78, with the tempo that makes it so. The piece follows the song from then on.
+- **Dragging an edge with Shift held stretches a recording** (`stretchedTo` in `core/audioTime.ts`), on the timeline too. It is the same fitting again, with the tempo at which the clip ends where the edge is, so it stops where that does, and there is no second way of stretching to keep in step. Shift may be pressed or let go during the drag. Notes are resized as always.
+- **Grips at the bottom corners stretch too** (`ui/tracks/clipEdges.tsx`), with the slanted lines of a dialog's grip, as a tablet has no Shift; the user chose them over a button that switches the edges, which would be a mode to forget. In a lane, on touch, they stand beside the edge, not on it, as fades and stretching together would leave no edge to trim by, and a clip too short for them has none until it is zoomed in.
+
+## 127. Copying, pasting and removing come first in every context menu
+
+Copy, Cut, Paste, Duplicate and Remove are the first group of each context menu, in this order, with a line under them, as the user asked.
+
+- **`ModuleMenu` does it, not each menu** (`editsFirst` in `ui/menuOrder.ts`), by the names of the entries, so that a new menu cannot forget it. The other entries keep their groups.
+- **Variants stand beside what they vary**, such as *Duplicate linked*, and removing includes deleting a track, a scene or a section. What removes something else than the menu is for, such as *Remove the fades* or the bars under a loop, stays in its own group.
+- **They come before the colours and fields** that some menus have on top.

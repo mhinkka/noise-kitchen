@@ -47,6 +47,8 @@
 .roll-box{position:absolute;z-index:2;border:1px solid var(--strong);background:color-mix(in srgb,var(--strong) 13.3%,transparent);pointer-events:none}
 .roll-hint{position:sticky;left:calc(var(--keys) + 16px);top:60px;display:inline-block;margin:0 16px;color:var(--mute);font-size:13px;pointer-events:none}
 .roll-head{position:absolute;left:0;top:0;bottom:0;z-index:2;width:1px;background:var(--on-text);pointer-events:none}
+/* Where the mouse is, on the grid, here or on the timeline */
+.roll-cursor{background:var(--warn);opacity:.8}
 /* The strip under the notes where a lane is painted */
 .roll-lane{position:sticky;bottom:0;z-index:4;display:flex;border-top:1px solid var(--gap);background:var(--lane)}
 .roll-lanehead{position:sticky;left:0;z-index:1;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:3px;width:var(--keys);box-sizing:border-box;padding:4px 3px;background:var(--bar);border-right:1px solid var(--gap)}

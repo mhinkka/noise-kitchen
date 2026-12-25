@@ -81,6 +81,18 @@ export const TOOLBARS = {
     { id: 'humanize', name: 'Humanize', rank: 52, group: 'grid', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 75, group: 'zoom', end: true },
   ] },
+  recording: { label: 'Recording editor', items: [
+    { id: 'close', name: 'Back to the instrument', rank: 100, group: 'clip', named: true },
+    { id: 'clip', name: 'Name of the recording', rank: 40, group: 'clip', named: true },
+    { id: 'play', name: 'Play', rank: 95, group: 'play' },
+    { id: 'others', name: 'Other tracks', rank: 50, group: 'play', named: true },
+    { id: 'split', name: 'Split', rank: 90, group: 'cut', named: true },
+    { id: 'says', name: 'Selected pieces', rank: 30, group: 'says', named: true },
+    { id: 'volume', name: 'Volume', rank: 70, group: 'piece', named: true, end: true },
+    { id: 'tempo', name: 'Tempo', rank: 60, group: 'piece', named: true, end: true },
+    { id: 'snap', name: 'Snap', rank: 80, group: 'grid', named: true, end: true },
+    { id: 'zoom', name: 'Zoom', rank: 85, group: 'zoom', end: true },
+  ] },
 } as const satisfies Record<string, ToolbarDef>;
 
 /** The id of a toolbar, and of an item in one. */

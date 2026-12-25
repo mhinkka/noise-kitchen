@@ -102,7 +102,7 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
     view: { shown: s.view, mixer: s.mixer, launch: s.launch }, launched: launchedText(t.launcher.state(), a.song) || undefined,
     track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },
     selectedModules: (a.here.in(a.root)?.modules ?? []).filter(m => a.selected.includes(m.id)).map(m => ({ id: m.id, name: moduleLabel(m) })),
-    pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bars) } : null,
+    pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bars), ...(rollOf.c.kind === 'audio' ? { recording: true } : {}) } : null,
     dialog: a.dialog,
     palettes: { modules: s.showModules, instruments: s.showInstruments },
     audio: a.audio,
@@ -236,7 +236,7 @@ class AppBridge {
           : name === ANALYSIS_TOOL.name ? this.analyst.run(this.view.song, input, signal)
             : runReadTool(this.reader, name, input));
 
-  /** Shows in the app what a change names: its clip in the piano roll, or its module on the rack, or its track. A change undone since shows nothing. */
+  /** Shows in the app what a change names: its clip in the piano roll or the recording editor, or its module on the rack, or its track. A change undone since shows nothing. */
   show = (c: Change) => {
     const input = c.clip && this.view.song.tracks.some(t => allClips(t).some(x => x.id === c.clip)) ? { pianoRoll: c.clip }
       : c.module ? { track: c.track, subPatch: c.path ?? [], showModule: c.module } : { track: c.track, view: getSettings().view === 'instrument' ? 'split' : undefined };

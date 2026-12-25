@@ -1,12 +1,13 @@
-// Asks what to do with clips that were put on top of others: make them one, move the others, fade recordings into each other, or leave them.
+// Asks what to do with clips that were put on top of others: change their order, make them one, move the others, fade recordings into each other, or leave them.
 import { useCallback, useEffect, useRef } from 'react';
 import type { OverlapWays } from '../../core/clipOverlap';
 import { SmallDialog } from '../smallDialog';
 
 /** What can be done with them. */
-export type OverlapChoice = 'merge' | 'takes' | 'crossfade' | 'later' | 'keep';
+export type OverlapChoice = 'swap' | 'merge' | 'takes' | 'crossfade' | 'later' | 'keep';
 
 const CHOICES: { id: OverlapChoice; label: string; about: string }[] = [
+  { id: 'swap', label: 'Change their order', about: 'What you dragged goes past the clips it was dropped on, and they close up behind it, so that none overlap.' },
   { id: 'merge', label: 'Merge them', about: 'The clips that overlap become one clip with the notes of all.' },
   { id: 'takes', label: 'Stack them as takes', about: 'Recordings that overlap become takes of one clip. The one you placed plays, and you can pick the best parts of each.' },
   { id: 'crossfade', label: 'Crossfade the recordings', about: 'Where two recordings overlap, the earlier fades out while the later fades in.' },
@@ -15,7 +16,7 @@ const CHOICES: { id: OverlapChoice; label: string; about: string }[] = [
 ];
 
 /** The question. under: how many clips are underneath; ways: which answers there are for these clips, besides moving and leaving them. onChoose gets the answer, or null to put things back. */
-export function OverlapDialog({ under, ways, onChoose }: { under: number; ways: OverlapWays; onChoose(c: OverlapChoice | null): void }) {
+export function OverlapDialog({ under, ways, onChoose }: { under: number; ways: OverlapWays & { swap: boolean }; onChoose(c: OverlapChoice | null): void }) {
   const first = useRef<HTMLButtonElement>(null);
   const cancel = useCallback(() => onChoose(null), [onChoose]);
   useEffect(() => { first.current?.focus(); }, []);

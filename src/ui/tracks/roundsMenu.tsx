@@ -20,9 +20,9 @@ export function RoundBadge({ now, count, onOpen }: { now: number; count: number;
   );
 }
 
-/** The menu, for the clip with this id, or for all selected if it is one of them. open: whether the takes of its track show already. */
-export function RoundsMenu({ x, y, clipId, song, selected, edits, open, onRows, onClose }: {
-  x: number; y: number; clipId: string; song: Song; selected: readonly string[]; edits: SongEdits; open: boolean; onRows(): void; onClose(): void;
+/** The menu, for the clip with this id, or for all selected if it is one of them. rows: whether the takes of its track show under each other, where they can. */
+export function RoundsMenu({ x, y, clipId, song, selected, edits, rows, onClose }: {
+  x: number; y: number; clipId: string; song: Song; selected: readonly string[]; edits: SongEdits; rows?: { open: boolean; toggle(): void }; onClose(): void;
 }) {
   const now = useRef<HTMLButtonElement>(null), begun = useRef(false);
   useEffect(() => {
@@ -44,7 +44,7 @@ export function RoundsMenu({ x, y, clipId, song, selected, edits, open, onRows, 
     edits.set(s => placedClips(s, ids).reduce((z, p) => putClip(z, p.trackId, withChoice(p.clip, k)), s));
   };
   return (
-    <ModuleMenu x={x} y={y} title="Which take plays" items={[{ act: 'rows', label: open ? 'Hide the takes under the track' : 'Pick parts: show the takes under each other' }]} onPick={onRows} onClose={onClose}>
+    <ModuleMenu x={x} y={y} title="Which take plays" items={rows ? [{ act: 'rows', label: rows.open ? 'Hide the takes under the track' : 'Pick parts: show the takes under each other' }] : []} onPick={() => rows?.toggle()} onClose={onClose}>
       <div className="tl-roundlist">
         {Array.from({ length: count }, (_, k) => (
           <button key={k} ref={k === at ? now : undefined} role="menuitemradio" aria-checked={k === at} onClick={() => choose(k)}>

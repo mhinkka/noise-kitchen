@@ -83,6 +83,8 @@
 .tl-numberfield input{width:76px}
 .tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid transparent;border-top-color:var(--on-text);border-bottom-width:0;pointer-events:none}
 .tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:var(--on-text);pointer-events:none}
+/* Where the mouse is, on the grid */
+.tl-cursor{background:var(--warn);opacity:.8}
 
 .trk-list{list-style:none;margin:0;padding:0}
 .trk-row{border-bottom:1px solid var(--gap)}
@@ -191,6 +193,20 @@
 .tl-edge-start{left:0}
 .tl-edge-end{right:0}
 .tl-clip:is(:hover,.sel) .tl-edge{background:color-mix(in srgb,var(--clip-ink) 20%,transparent)}
+/* The grips that stretch a recording (ui/tracks/clipEdges.tsx), at the bottom corners, with the lines of a dialog's grip, dark below so that they show over the wave. The marks that stand there make room for them */
+.tl-stretch{--grip:var(--strong);--under:color-mix(in srgb,var(--shade) 80%,transparent);position:absolute;bottom:0;width:15px;height:15px;cursor:ew-resize;opacity:0;touch-action:none}
+.tl-stretch-start{--slant:225deg;left:0}
+.tl-stretch-end{right:0}
+.tl-stretch:is(:hover,:active){--grip:var(--accent-ink)}
+.tl-clip:is(:hover,.sel) .tl-stretch{opacity:1}
+.tl-stretch b{display:none;position:absolute;bottom:-2px;z-index:1;padding:1px 4px;border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/13px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-stretch-start b{left:calc(100% + 3px)}
+.tl-stretch-end b{right:calc(100% + 3px)}
+.tl-stretch:active b{display:block}
+.tl-stretch~.tl-fit{right:17px;max-width:calc(100% - 34px);box-sizing:border-box;overflow:hidden}
+.tl-stretch.tight~.tl-fit{right:3px;bottom:17px;max-width:calc(100% - 6px)}
+.trk-pane .tl-stretch~.tl-round{left:17px}
+.tl-clip:has(.tl-stretch-end:active) .tl-fit,.tl-clip:has(.tl-stretch-start:active) .tl-round{visibility:hidden}
 /* The round of a recording made over a loop (ui/tracks/roundsMenu.tsx) */
 .trk-pane .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 5px;border:1px solid color-mix(in srgb,var(--shade) 40%,transparent);border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--accent-ink);font:600 12px/15px var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
 .trk-pane .tl-round:hover{background:var(--shade)}
@@ -221,6 +237,17 @@
   .trk-pane .tl-round{padding:0 9px;font-size:14px;line-height:24px}
   .tl-fade{opacity:1;width:14px;height:14px}
   .tl-fade::after{content:'';position:absolute;inset:-9px}
+  /* Only on a selected clip, as its ends. Beside the end, whose lower half is all a finger has for trimming */
+  .tl-stretch{width:20px;height:20px;pointer-events:none}
+  .tl-clip.sel .tl-stretch{pointer-events:auto}
+  .tl-stretch::after{content:'';position:absolute;inset:-6px -12px -3px -4px}
+  .tl-stretch-end::after{inset:-6px -4px -3px -12px}
+  .tl-stretch-start{left:18px}
+  .tl-stretch-end{right:18px}
+  .tl-stretch.tight{display:none}
+  .tl-stretch.tight~.tl-fit{bottom:3px}
+  .tl-clip.sel .tl-stretch:not(.tight)~.tl-fit{right:3px;bottom:23px}
+  .trk-pane .tl-clip.sel .tl-stretch:not(.tight)~.tl-round{left:42px}
   /* A wide clear rim, for a finger to take hold of */
   .ln-pt{width:13px;height:13px;margin:-7.5px 0 0 -7.5px}
   .ln-pt::after{content:'';position:absolute;inset:-13px}

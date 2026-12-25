@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { planTransport, planUi, transportText, uiStepsText, uiTools, type SettingRule, type UiWorld } from '../../../src/core/ai/uiTools';
 import { makeModule } from '../../../src/core/patch';
-import { addTrack, songFromPatch, type Song } from '../../../src/core/song';
+import { addTrack, makeClip, putClip, songFromPatch, type Song } from '../../../src/core/song';
 import { makeSub } from '../../../src/core/subpatch';
 import { SubPath } from '../../../src/core/subPath';
 import type { ModType, Patch } from '../../../src/core/types';
@@ -62,6 +62,8 @@ describe('set_ui', () => {
   it('opens a notes clip in the piano roll, and closes it', () => {
     expect(plan({ pianoRoll: 'k1' })).toEqual([{ do: 'roll', clip: 'k1' }]);
     expect(plan({ pianoRoll: 'close' })).toEqual([{ do: 'roll', clip: null }]);
+    const rec = { ...makeClip(0, 4), id: 'r1', kind: 'audio' as const, audio: { sample: 'smp-a', at: 0, secs: 2 } }, w = { song: putClip(song, song.tracks[0].id, rec) };
+    expect(plan({ pianoRoll: 'r1' }, w)).toEqual([{ do: 'roll', clip: 'r1', recording: true }]);
     fails({ pianoRoll: 'k9' }, /no clip “k9”/);
   });
 

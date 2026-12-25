@@ -1,15 +1,19 @@
 // The entries of a clip's menu, in groups of what belongs together with a line between them: how loud it is, what of it plays and when,
-// cutting and looping at its place, its sample, copies, and removing it last. trackList.tsx shows them and carries them out.
+// cutting and looping at its place, and its sample. Copying and removing come first, as in every menu (../menuOrder.ts). trackList.tsx shows them and carries them out.
 import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioClips';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import type { MenuChild, ModMenuItem } from '../moduleMenu';
 
 /** What the menu needs to know of the clips it is for. */
 export interface ClipMenuFacts {
+  /** Where the menu is, if not on the timeline: in the recording editor, or there for a clip of the grid to launch, which holds one clip in a place. */
+  where?: 'editor' | 'slot';
   /** The recording of the clip pressed; undefined for notes. */
   take?: AudioTake;
   /** Whether the clips selected repeat, whether some overlap so that they can crossfade, and whether some lie over others that can become takes with them. */
   repeats: boolean; crossfades: boolean; stacks: boolean;
+  /** Whether there are gaps between the clips selected, which can be closed. */
+  gaps: boolean;
   /** Where the clip would be split, as bar and beat; undefined where it cannot be. */
   splitAt?: string;
   /** The ways of following the chords, for notes (followMenu.ts). */
@@ -33,8 +37,9 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, repeats, crossfades, stacks, gaps, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
+    where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume and tempo.' }],
     [
       { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
       { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
@@ -61,18 +66,19 @@ export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, 
   ];
   return inGroups([
     ...own,
-    [
+    where === 'slot' ? [] : [
       { act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt },
+      ...(gaps ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
       { act: 'loop', label: 'Loop the song here' },
     ],
     take ? [{ act: 'melody', label: 'Make notes from its melody' }, { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' }] : [],
-    [
+    where === 'slot' ? [] : [
       { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
       { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
       ...(take ? [] : [{ act: 'duplinked', label: 'Duplicate linked', keys: 'Ctrl+Shift+D', tip: LINKED_TIP }]),
     ],
-    [
+    where === 'slot' ? [] : [
       { act: 'grid', label: 'Put into the grid, to launch', child: grid(false) },
       ...(take ? [] : [{ act: 'gridlinked', label: 'Put into the grid, linked', tip: LINKED_TIP, child: grid(true) }]),
     ],

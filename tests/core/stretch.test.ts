@@ -5,6 +5,8 @@ import { evenMap, stretch, type TimeMap } from '../../src/core/stretch';
 
 const SR = 48000;
 const SPEEDS = [0.5, 0.8, 0.9, 1.1, 1.25, 2];
+/** Speeds at which the sound is rough, but still has its pitch, loudness and length. */
+const ROUGH = [4, 8];
 const make = (secs: number, f: (t: number) => number) => Float32Array.from({ length: Math.round(secs * SR) }, (_, i) => f(i / SR));
 const tone = (hz: number, secs = 2) => make(secs, t => 0.5 * Math.sin(2 * Math.PI * hz * t));
 const at = (x: Float32Array, speed: number) => stretch([x], SR, evenMap(x.length / SR, speed), x.length / SR / speed)[0];
@@ -29,7 +31,7 @@ describe('stretching', () => {
   it('gives back the same samples at the same speed, and is as long as asked to the frame', () => {
     const x = knocks(1, [0.1, 0.5]);
     expect(at(x, 1)).toEqual(x);
-    for (const speed of SPEEDS) expect(at(x, speed)).toHaveLength(Math.round(SR / speed));
+    for (const speed of [...SPEEDS, ...ROUGH]) expect(at(x, speed)).toHaveLength(Math.round(SR / speed));
   });
 
   it('keeps the pitch and the loudness of a note, from a low bass up', () => {
@@ -43,10 +45,22 @@ describe('stretching', () => {
     }
   });
 
+  it('keeps the pitch and the loudness when it is made much shorter', () => {
+    for (const hz of [110, 440]) for (const speed of ROUGH) {
+      const y = at(tone(hz, 4), speed), inner = y.subarray(2400, y.length - 2400);
+      expect(rms(inner)).toBeCloseTo(0.5 * Math.SQRT1_2, 1);
+      const ups = inner.reduce((n, v, i) => n + (i && inner[i - 1] <= 0 && v > 0 ? 1 : 0), 0);
+      expect(Math.abs(ups / (inner.length / SR) / hz - 1)).toBeLessThan(0.03);
+    }
+  });
+
   it('plays every attack once, where it belongs', () => {
     const times = [0.1, 0.35, 0.6, 0.85, 0.975, 1.1, 1.6], x = knocks(2, times);
     near(findOnsets(x, SR), times);
     for (const speed of SPEEDS) near(findOnsets(at(x, speed), SR), times.map(t => t / speed));
+    // Faster, those that are far enough apart to be told from each other
+    const apart = [0.2, 0.7, 1.2, 1.7];
+    near(findOnsets(at(knocks(2, apart), 4), SR), apart.map(t => t / 4));
   });
 
   it('follows a tempo that changes on the way', () => {

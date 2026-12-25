@@ -73,9 +73,10 @@
 /* Resizable dialogs (ui/dialogResize.tsx): the grip in the bottom-right corner */
 .lib:has(>.resize-grip){position:relative}
 .lib:has(>.resize-grip)>.lib-one{flex:1 1 auto;min-height:0}
-.resize-grip{position:absolute;right:0;bottom:0;z-index:2;width:18px;height:18px;cursor:nwse-resize;touch-action:none;
-  background:linear-gradient(135deg,transparent 0 45%,var(--ghost) 45% 52%,transparent 52% 64%,var(--ghost) 64% 71%,transparent 71% 83%,var(--ghost) 83% 90%,transparent 90%)}
-.resize-grip:hover{background:linear-gradient(135deg,transparent 0 45%,var(--accent-ink) 45% 52%,transparent 52% 64%,var(--accent-ink) 64% 71%,transparent 71% 83%,var(--accent-ink) 83% 90%,transparent 90%)}
+/* The slanted lines of a grip, shared with the grips that stretch recordings (ui/tracks/clipEdges.tsx). --slant: towards its corner; --grip: the colour of the lines; --under: what lies below them */
+.resize-grip,.tl-stretch{background:linear-gradient(var(--slant,135deg),transparent 0 38%,var(--under,transparent) 38% 45%,var(--grip) 45% 52%,var(--under,transparent) 52% 64%,var(--grip) 64% 71%,var(--under,transparent) 71% 83%,var(--grip) 83% 90%,var(--under,transparent) 90%)}
+.resize-grip{--grip:var(--ghost);position:absolute;right:0;bottom:0;z-index:2;width:18px;height:18px;cursor:nwse-resize;touch-action:none}
+.resize-grip:hover{--grip:var(--accent-ink)}
 @media (pointer:coarse){.resize-grip{width:28px;height:28px}}
 .lib .instform .catpick{display:block;margin-bottom:10px}
 .lib .catpick .catrow{display:flex;gap:8px;align-items:center}

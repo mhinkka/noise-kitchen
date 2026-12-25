@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLatest } from './hooks';
+import { editsFirst } from './menuOrder';
 import { flyoutStyle, MenuLists, NARROW, type MenuContent } from './menuLists';
 
 /** One menu entry. */
@@ -20,7 +21,7 @@ export interface ModMenuItem {
   tip?: string;
   /** A menu that the entry opens beside it, in place of doing something: its entries do. */
   child?: MenuChild;
-  /** What the entry does, passed to onPick. */
+  /** What the entry does, passed to onPick. Those named as in menuOrder.ts, such as copy and remove, come first in every menu. */
   act: string;
 }
 
@@ -48,7 +49,7 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
   /** What the module is for, as the title's tooltip; left out for several modules. */
   purpose?: string;
   items: ModMenuItem[]; onPick(act: string): void; onClose(): void;
-  /** Extra content between the title and the entries. */
+  /** Extra content before the entries, but after those that copy, paste, duplicate and remove. */
   children?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -82,35 +83,40 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
 
   useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, []);
 
+  const { edits, rest } = editsFirst(items);
+  const entry = (it: ModMenuItem) => (
+    <Fragment key={it.label}>
+      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.checked} className={it.sep ? 'sep' : undefined} disabled={it.disabled}
+        data-tip={it.tip} data-tip-title={it.tip && it.label} data-tip-side="right"
+        {...(it.child ? { 'aria-haspopup': 'menu', 'aria-expanded': open?.act === it.act } : {})}
+        onPointerEnter={e => { if (e.pointerType === 'mouse') { if (it.child) openChild(it.act, e.currentTarget); else setOpen(null); } }}
+        onKeyDown={e => { if (it.child && e.key === 'ArrowRight') openChild(it.act, e.currentTarget); }}
+        onClick={e => {
+          if (!it.child) { onClose(); onPick(it.act); return; }
+          // On a narrow screen it folds out under the entry, and in again
+          if (open?.act === it.act && matchMedia(NARROW).matches) setOpen(null); else openChild(it.act, e.currentTarget);
+        }}>
+        <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{it.keys && <kbd>{it.keys}</kbd>}{it.child && <span className="pm-arrow">▸</span>}
+      </button>
+      {it.child && open?.act === it.act && (
+        <div className="modmenu-childbox" onKeyDown={e => {
+          // From the first list, Left goes back to the entry; in the search box it moves the cursor
+          const at = e.target as HTMLElement;
+          if (e.key !== 'ArrowLeft' || at.matches('input') || at.closest('[role=menu]') !== e.currentTarget.querySelector('[role=menu]') || at.getAttribute('aria-expanded') === 'true') return;
+          setOpen(null);
+          (e.currentTarget.previousElementSibling as HTMLElement).focus();
+        }}><ChildMenu child={it.child} label={it.label} rect={open.rect} onClose={onClose} /></div>
+      )}
+    </Fragment>
+  );
+
   return createPortal(
     <div className={'modmenu' + (open ? ' childopen' : '')} ref={ref} role="menu" aria-label={title} style={pos} onContextMenu={e => e.preventDefault()}>
       <div className="modmenu-title" data-tip={purpose} data-tip-title={purpose && title} data-tip-side="right">{color && <i className="pm-bar" style={{ background: color }} />}{title}</div>
+      {edits.map(entry)}
+      {edits.length > 0 && (children || rest.length > 0) && <hr />}
       {children}
-      {items.map(it => (
-        <Fragment key={it.label}>
-        <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.checked} className={it.sep ? 'sep' : undefined} disabled={it.disabled}
-          data-tip={it.tip} data-tip-title={it.tip && it.label} data-tip-side="right"
-          {...(it.child ? { 'aria-haspopup': 'menu', 'aria-expanded': open?.act === it.act } : {})}
-          onPointerEnter={e => { if (e.pointerType === 'mouse') { if (it.child) openChild(it.act, e.currentTarget); else setOpen(null); } }}
-          onKeyDown={e => { if (it.child && e.key === 'ArrowRight') openChild(it.act, e.currentTarget); }}
-          onClick={e => {
-            if (!it.child) { onClose(); onPick(it.act); return; }
-            // On a narrow screen it folds out under the entry, and in again
-            if (open?.act === it.act && matchMedia(NARROW).matches) setOpen(null); else openChild(it.act, e.currentTarget);
-          }}>
-          <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{it.keys && <kbd>{it.keys}</kbd>}{it.child && <span className="pm-arrow">▸</span>}
-        </button>
-        {it.child && open?.act === it.act && (
-          <div className="modmenu-childbox" onKeyDown={e => {
-            // From the first list, Left goes back to the entry; in the search box it moves the cursor
-            const at = e.target as HTMLElement;
-            if (e.key !== 'ArrowLeft' || at.matches('input') || at.closest('[role=menu]') !== e.currentTarget.querySelector('[role=menu]') || at.getAttribute('aria-expanded') === 'true') return;
-            setOpen(null);
-            (e.currentTarget.previousElementSibling as HTMLElement).focus();
-          }}><ChildMenu child={it.child} label={it.label} rect={open.rect} onClose={onClose} /></div>
-        )}
-        </Fragment>
-      ))}
+      {rest.map((it, i) => entry(i || children || !edits.length ? it : { ...it, sep: false }))}
     </div>,
     document.body,
   );

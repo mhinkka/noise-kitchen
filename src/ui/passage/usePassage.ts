@@ -1,4 +1,4 @@
-// Playing and recording the part of a clip chosen in the piano roll, apart from the song that the toolbar plays.
+// Playing and recording the part of a clip chosen in the piano roll or the recording editor, apart from the song that the toolbar plays.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { fitRange, passageOf, type BeatRange } from '../../core/passage';
@@ -28,14 +28,14 @@ export interface PassageControls {
   setLoop(on: boolean): void;
 }
 
-/** The passage of the clip open in the piano roll. It stops when the roll closes. */
-export function usePassage(engine: Engine, clip: Clip, trackId: string, recording: Recording): PassageControls {
+/** The passage of the clip open in an editor. It stops when that closes. whole: what plays while no beats are chosen, if not the whole clip. */
+export function usePassage(engine: Engine, clip: Clip, trackId: string, recording: Recording, whole?: BeatRange): PassageControls {
   const { transport } = engine;
   const { rollOthers: others, rollLoop: loop } = useSettings();
   const playing = !!useSyncExternalStore(transport.subscribe, () => transport.passage);
   const [chosen, choose] = useState<BeatRange>();
   const range = fitRange(chosen, clip); // the clip may have become shorter since
-  const latest = useLatest({ clip, range, recording });
+  const latest = useLatest({ clip, range: range ?? whole, recording });
   useEffect(() => () => { if (transport.passage) transport.stop(); }, [transport]);
 
   const actions = useMemo(() => {

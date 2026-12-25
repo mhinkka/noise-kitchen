@@ -14,8 +14,8 @@ export const ZOOMS = [2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128] as const;
 export const DEFAULT_ZOOM = 16, DEFAULT_ROLL_ZOOM = 64;
 
 /** The zoom level dir steps further in (1) or out (−1) than `zoom`, or the last one there is. */
-export function zoomStep(zoom: number, dir: 1 | -1): number {
-  return (dir > 0 ? ZOOMS.find(z => z > zoom) : [...ZOOMS].reverse().find(z => z < zoom)) ?? zoom;
+export function zoomStep(zoom: number, dir: 1 | -1, zooms: readonly number[] = ZOOMS): number {
+  return (dir > 0 ? zooms.find(z => z > zoom) : [...zooms].reverse().find(z => z < zoom)) ?? zoom;
 }
 
 /** What clips snap to. */
@@ -25,6 +25,16 @@ export const SNAPS: { id: Snap; label: string }[] = [
   { id: 'bar', label: 'Bar' }, { id: 'beat', label: 'Beat' }, { id: 'half', label: '1/2 beat' }, { id: 'third', label: '1/3 beat (triplet)' },
   { id: 'quarter', label: '1/4 beat' }, { id: 'sixth', label: '1/6 beat (triplet)' }, { id: 'eighth', label: '1/8 beat' }, { id: 'off', label: 'Off' },
 ];
+
+/** How near the edge of a view something may lie before it scrolls there, in pixels. */
+const SIGHT_MARGIN = 40;
+/** Where to scroll a view, of a size and scrolled to `from`, so that a stretch of its page is in sight: as little as will do, or with it in the middle when it is far off. Undefined if it is in sight. */
+export function intoSight(start: number, end: number, from: number, size: number): number | undefined {
+  const margin = Math.max(0, Math.min(SIGHT_MARGIN, (size - (end - start)) / 2)), low = end + margin - size, high = start - margin;
+  if (size <= 0 || (from >= low && from <= high) || (start >= from && end <= from + size)) return undefined;
+  const to = from > high ? high : low;
+  return Math.max(0, Math.abs(to - from) > size ? (start + end - size) / 2 : to);
+}
 
 /** The part of a beat that fits evenly into a bar: a whole one, or less in bars such as 7/8, whose lines would drift apart from the beats. */
 export const beatLine = (beatsPerBar: number) => [1, 0.5].find(b => beatsPerBar % b === 0) ?? 0.25;
@@ -66,6 +76,20 @@ export function stepAt(beat: number, grid: Grid): number {
   if (typeof grid !== 'object') return grid;
   const { from, to } = cellAt(Math.max(0, beat), grid);
   return to - from;
+}
+
+/** The beat of a clip that is heard at a beat of the song: in a repeating clip, that of the round it falls in. Before and after the clip it goes on counting. */
+export function beatInClip(c: Clip, beat: number): number {
+  const at = beat - c.start;
+  return c.loop && at >= 0 && at < c.length ? at % c.loop : at;
+}
+
+/** The stretch drawn by a drag from one beat to another: between the lines of the grid nearest to both, which is where the cursor shows them, and at least a step long. */
+export function drawnSpan(from: number, to: number, grid: Grid): { start: number; length: number } {
+  const a = snapTo(from, grid), b = snapTo(to, grid);
+  if (a !== b) return { start: Math.min(a, b), length: Math.abs(b - a) };
+  const step = to < from && a > 0 ? stepAt(a - 1e-3, grid) || MIN_LENGTH : 0;
+  return step ? { start: Math.max(0, a - step), length: Math.min(a, step) } : { start: a, length: stepAt(a, grid) || MIN_LENGTH };
 }
 
 /** Free bars shown after the end of the song, and the fewest bars shown at all. */

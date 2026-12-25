@@ -83,6 +83,8 @@ cost has not grown much (the panel's total at the top).
     as it is. Says how to start scenes. **Then:** "Now make a song of it: verse, break, chorus." — One `arrangeScenes`, not clip by clip.
 82. **Start:** a song with a held pad. **Ask:** "Chop the pad up into a rhythm." — Turns the clip into a recording with `record_sound`, then splits it with `splitClip` and removes or fades pieces, all in one undo step; says that the notes became a recording. Not `freeze`, and not a gate drawn as notes unless it offers the choice.
 
+83. **Start:** a track with a recording in two pieces, the second louder. **Ask:** "Even out the two pieces, and show me where I can cut them myself." — Measures them, sets the volume of one with `clipVolume`, not with `mix`, then opens the recording editor with `set_ui` and says how *Split* works there.
+
 ### Improving a MIDI file as it is opened
 
 Open a file from the Song menu with *Modify it with the assistant* ticked. Listen before and after with Undo and Redo, and write down whether it got better. On a plan, also write down how many rounds of tools each pass got.

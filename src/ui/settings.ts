@@ -60,7 +60,7 @@ export interface Settings {
   splitAt: number;
   /** The timeline's zoom, in pixels per beat: one of ZOOMS. */
   timelineZoom: number;
-  /** What the timeline's clips snap to. */
+  /** What clips snap to, on the timeline and in the recording editor. */
   timelineSnap: Snap;
   /** Whether the row of chords shows. */
   chordRow: RowShown;
@@ -79,11 +79,11 @@ export interface Settings {
   rollStamp: Stamp;
   /** How much Humanize varies notes, as chosen last (core/humanize.ts). */
   human: Humanizing;
-  /** Whether the other tracks are heard when the piano roll plays its clip. */
+  /** Whether the other tracks are heard when the piano roll plays its clip, or the recording editor its passage. */
   rollOthers: boolean;
-  /** Whether the piano roll plays its passage over and over. */
+  /** Whether the piano roll and the recording editor play their passage over and over. */
   rollLoop: boolean;
-  /** Whether the timeline scrolls along with the playhead. */
+  /** Auto-scroll: whether the timeline, the piano roll and the recording editor keep the play position in view. Without it they show the place under the mouse (ui/tracks/timelineCursor.tsx). */
   followPlayhead: boolean;
   /** Whether the tracks pane shows the mixer, a strip for each track, in place of the timeline. */
   mixer: boolean;

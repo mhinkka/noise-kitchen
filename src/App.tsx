@@ -98,6 +98,8 @@ import { SongPlace } from './ui/songPlace';
 import { Toolbar } from './ui/toolbar';
 import { TrackList, type GivenTrackActions } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
+import { RecordingEditor } from './ui/recording/recordingEditor';
+import { stillOpen, type Opened } from './core/recordingPieces';
 import { ArmedInput } from './ui/armedInput';
 import { MidiKeysInput } from './ui/midiKeysInput';
 import { useMidiSound } from './ui/midiSound';
@@ -374,12 +376,15 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const recording = useRecording({ engine, song, track, edits: history, show: showTrack, flash });
 
   // The clip whose notes cover the instrument, unless it is gone, as after an undo
-  const [openClip, setOpenClip] = useState<string | null>(() => keptText('notes') ?? null);
-  useLeft('notes', openClip);
+  const [opened, setOpened] = useState<Opened | null>(() => { const [clip, track] = keptText('notes')?.split('\n') ?? []; return clip ? { clip, ...(track ? { track } : {}) } : null; });
+  useLeft('notes', opened && [opened.clip, ...(opened.track ? [opened.track] : [])].join('\n'));
+  // The clips selected, on the timeline and in the recording editor alike
+  const picks = useState<readonly string[]>(() => (opened ? [opened.clip] : [])), [, pickClips] = picks;
+  const openClip = useMemo(() => opened && stillOpen(song, opened), [song, opened]);
   // A clip of the grid is edited in a song of its own
   const home = useClipHome(song, history, openClip);
-  const roll = openClip && settings.view !== 'instrument' && placedClips(home.song, [openClip]).length ? openClip : null;
-  const closeRoll = useCallback(() => setOpenClip(null), []);
+  const large = openClip && settings.view !== 'instrument' ? placedClips(home.song, [openClip])[0]?.clip : undefined, roll = large?.id ?? null, notesOpen = !!large && !isAudioClip(large);
+  const closeRoll = useCallback(() => setOpened(null), []);
 
   // The engine plays every track, with bypassed modules taken out (see songEnginePatch), and frozen ones as recordings. One that is armed or has
   // its notes open is played by hand, for which its instrument is needed
@@ -397,13 +402,18 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     changeSong(s => freezeTrack(s, id, on), `${on ? 'Froze' : 'Unfroze'} “${trackName(t)}”`);
     flash(on ? `Froze “${trackName(t)}”. Once recorded, it plays as a recording of itself, and its instrument rests.` : `Unfroze “${trackName(t)}”: its instrument plays again.`);
   };
-  /** Shows a clip's notes, under the tracks. */
-  const editNotes = (id: string) => {
-    const placed = placedClips(song, [id])[0] ?? slotPlace(song, id);
-    if (placed && isAudioClip(placed.clip)) { flash('This clip is a recording: drag its edges to trim it, or right-click it for more.'); return; }
-    if (!placed) return;
-    setOpenClip(id);
+  /** Opens a clip, its notes in the piano roll or its recording in the editor of those, and its track. Returns whether it is there. */
+  const openLarge = (id: string): boolean => {
+    const onTimeline = placedClips(song, [id])[0], placed = onTimeline ?? slotPlace(song, id);
+    if (!placed) return false;
+    setOpened({ clip: id, ...(onTimeline && isAudioClip(onTimeline.clip) ? { track: onTimeline.trackId } : {}) });
+    if (!onTimeline) pickClips([id]); // the timeline has selected its own already
     showTrack(placed.trackId);
+    return true;
+  };
+  /** Shows a clip large under the tracks. */
+  const editNotes = (id: string) => {
+    if (!openLarge(id)) return;
     if (settings.view === 'tracks') showView('split');
   };
 
@@ -544,7 +554,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     // What the assistant may do to the UI: what the user's own clicks do (called while it answers, after this render)
     engine, showTrack, zoomTo, select: setSelected, reveal: id => reveal([id]),
     goTo: path => { view.go(path); setSelected([]); },
-    openRoll: id => { setOpenClip(id); const placed = id ? placedClips(song, [id])[0] : undefined; if (placed) showTrack(placed.trackId); },
+    openRoll: id => { if (id) { pickClips([id]); openLarge(id); } else closeRoll(); },
     changeSong: (fn, label) => history.change(fn, label),
     openTransaction: history.openTransaction, commit: history.commit, record: recordDeed, loadSong, recording: () => recording,
     openDialog: (d, module) => {
@@ -1285,10 +1295,12 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={settings.view} at={settings.splitAt}
-          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
+          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
-          {roll && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
+          {roll && !notesOpen && <RecordingEditor key={home.slot ? roll : opened!.track} engine={engine} song={home.song} clipId={roll} opened={opened!} picks={picks} edits={home.edits} grid={home.slot ? { song, launch: recording.launch } : undefined} recording={recording}
+            flash={flash} onOpen={editNotes} onSampleInfo={showSample} onAnalyse={analyse} onClose={closeRoll} />}
+          {roll && notesOpen && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
               menu={<InstrumentMenu name={name} patch={root} onLoad={load} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} />} />
@@ -1319,8 +1331,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           </div>
           )} />
         {/* With the piano roll open, its track is played from the keyboards too */}
-        {(recording.armed || roll) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
-        <MidiKeysInput engine={engine} trackId={recording.armed ?? track.id} ask={!!(recording.armed || roll)} />
+        {(recording.armed || notesOpen) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
+        <MidiKeysInput engine={engine} trackId={recording.armed ?? track.id} ask={!!(recording.armed || notesOpen)} />
         <LaunchPads engine={engine} song={song} shown={track.id} launch={recording.launch} />
         <PadInput engine={engine} song={song} shown={track.id} />
         <ControllerInput engine={engine} song={song} track={track} edits={history} recording={recording} view={controllerView} learning={!!learn}

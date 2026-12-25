@@ -1,0 +1,252 @@
+// The recording editor: the recordings of one track drawn large along the song, in the place of the piano roll, to split them and move, trim, fade
+// and mix the pieces with an eye on the wave. This file lays it out; usePieces.ts holds what is done to the pieces, pieceWaves.tsx draws
+// them, and the rules are in core/recordingPieces.ts. See decision 126.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { sampleName } from '../../audio/samples';
+import { isAudioClip } from '../../core/audioClips';
+import { withBpm } from '../../core/audioTime';
+import { barsBetween, barsOf } from '../../core/bars';
+import { splitPlace } from '../../core/clipCut';
+import { droppedOnto } from '../../core/clipOrder';
+import { overlapWays } from '../../core/clipOverlap';
+import { dbText } from '../../core/levels';
+import { lineOfGain, recordingsOn, recordingZooms, zoomToFit, type Opened } from '../../core/recordingPieces';
+import { trackName, type Clip, type Song } from '../../core/song';
+import { barBeat } from '../../core/songTime';
+import { choiceCount, choiceNow } from '../../core/takeChoices';
+import { canStack } from '../../core/takePicking';
+import { barStep, gridOf, placedClips, snapTo, spanOf, timelineBeats } from '../../core/timeline';
+import type { AnalyseSubject } from '../analysis/subject';
+import { useLatest, useRaf } from '../hooks';
+import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
+import { scenesMenu } from '../launch/scenesMenu';
+import { ModuleMenu } from '../moduleMenu';
+import { OthersButton, PassageBar } from '../passage/passageBar';
+import { PassageRuler } from '../passage/passageRuler';
+import { usePassage } from '../passage/usePassage';
+import { useSettings } from '../settings';
+import { Toolbar } from '../toolbar';
+import { ClipEdges } from '../tracks/clipEdges';
+import { ClipFades } from '../tracks/clipFades';
+import { clipItems } from '../tracks/clipMenu';
+import { FitMark } from '../tracks/fitMenu';
+import { ClipNotes } from '../tracks/lane';
+import { OverlapDialog } from '../tracks/overlapDialog';
+import { RoundBadge } from '../tracks/roundsMenu';
+import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
+import { useDraft, type SongEdits } from '../tracks/songEdits';
+import { SnapChoice } from '../tracks/snapChoice';
+import { takePeaks } from '../tracks/takePeaks';
+import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
+import { trackClipboard } from '../tracks/trackClipboard';
+import { useClipActs } from '../tracks/useClipActs';
+import { useClips, type ClipPicks, type TimelineView } from '../tracks/useClips';
+import { useFades } from '../tracks/useFades';
+import type { Recording } from '../useRecording';
+import { keptText, useKeptScroll, useLeft } from '../viewMemory';
+import { PieceTempo, PieceVolume } from './pieceControls';
+import { PieceWaves } from './pieceWaves';
+import { ALONE, usePieces } from './usePieces';
+
+/** How far past the end of a row of pieces one may be dragged to go there, in pixels. */
+const NEAR_END = 10;
+/** The height of the ruler, in pixels. */
+const RULER = 20;
+const nothing = () => {};
+
+/** The editor. clipId: the recording to show, whose track is shown; opened: what was asked for, a new object each time, as when the same one is clicked again. picks: the clips selected, here and on the timeline. edits: the song's. */
+export function RecordingEditor({ engine, song, clipId, opened, picks, edits, grid: inGrid, recording, flash, onOpen, onSampleInfo, onAnalyse, onClose }: {
+  engine: Engine; song: Song; clipId: string; opened: Opened; picks: ClipPicks; edits: SongEdits; recording: Recording; flash(text: string): void;
+  /** For a clip of the grid to launch, which `song` holds alone (ui/launch/slotEdits.ts): the song it is really in, and what launches it. */
+  grid?: { song: Song; launch(trackId: string, sceneId: string): void };
+  onOpen(clipId: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void; onClose(): void;
+}) {
+  const { transport } = engine, { timelineSnap: snap, followPlayhead } = useSettings();
+  const alone = !!inGrid, grid = gridOf(snap, song), draft = useDraft(song, edits), { shown } = draft;
+  const { trackId, clip: first } = placedClips(song, [clipId])[0], track = song.tracks.find(t => t.id === trackId)!;
+  const pieces = useMemo(() => recordingsOn(shown.tracks.find(t => t.id === trackId)), [shown, trackId]);
+  const others = (shown.tracks.find(t => t.id === trackId)?.clips ?? []).filter(c => !isAudioClip(c));
+  const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; clipId: string; beat: number } | null>(null);
+
+  // Opens as near as fits the recording, or as near as before the page was loaded again
+  const [size, setSize] = useState({ w: 0, h: 0 }), [near, setZoom] = useState<number | null>(() => Number(keptText('recording zoom')) || null);
+  const beats = Math.max(alone ? Math.ceil(first.length) + song.beatsPerBar : timelineBeats(shown), near ? size.w / near : 0), zooms = recordingZooms(beats), zoom = near ?? zooms[0];
+  useLeft('recording zoom', near === null ? null : String(near));
+  const fit = useLatest((width: number) => zoomToFit(first.length, width, zooms));
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.floor(e.contentRect.width), h = Math.floor(e.contentRect.height);
+      setSize({ w, h });
+      if (w) setZoom(z => z ?? fit.current(w));
+    });
+    ro.observe(scroller.current!);
+    return () => ro.disconnect();
+  }, [fit]);
+  const height = Math.max(0, size.h - RULER);
+
+  const view: TimelineView = {
+    beatAt: x => (x - area.current!.getBoundingClientRect().left) / zoom,
+    rowAt: () => 0,
+    get scroller() { return scroller.current; },
+    inset: 0,
+    focus: id => requestAnimationFrame(() => (id ? area.current?.querySelector<HTMLElement>(`[data-clip="${id}"]`) : scroller.current)?.focus({ preventScroll: true })),
+  };
+  const launched = useLaunchedClip(engine, inGrid?.song ?? song, clipId, inGrid?.launch);
+  const clips = useClips({ song, picks, rowIds: [trackId], only: isAudioClip, edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: nothing,
+    onto: (ids, held, beat, by) => {
+      const to = droppedOnto(recordingsOn(track), ids, held, beat, by, NEAR_END / zoom), on = (cs: readonly Clip[]) => cs.map(clip => ({ trackId, clip }));
+      return to && { settled: on(to.settled), lifted: on(to.lifted) };
+    }, onClick: nothing, onOpen: nothing,
+    onMenu: (x, y, at) => { if ('clipId' in at) setMenu({ x, y, ...at }); } });
+  const { selected, lifted } = clips, chosen = placedClips(song, selected).map(p => p.clip).filter(isAudioClip), lead = chosen[0];
+  // Looked at so closely that what is asked for next would not fit, it opens anew
+  const [was, setWas] = useState<Opened | null>(null);
+  if (was !== opened) {
+    setWas(opened);
+    if (was && near && first.length * near > size.w) setZoom(zoomToFit(first.length, size.w, zooms));
+  }
+  const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onSampleInfo, onAnalyse });
+  const does = usePieces({ clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: (x, y, id, beat) => setMenu({ x, y, clipId: id, beat }) }), { splitting } = does;
+  const fades = useFades({ tempo: song, edits, draft, view, selected, select: clips.select });
+
+  // The passage is a part of the song: the beats chosen on the ruler, or else the pieces selected, or all
+  const all = useMemo((): Clip => ({ id: clipId, kind: 'notes', start: 0, length: beats, notes: [] }), [clipId, beats]);
+  const span = spanOf((chosen.length ? chosen : pieces).map(clip => ({ trackId, clip })));
+  const passage = usePassage(engine, all, trackId, recording, span && { from: span.start, to: span.end }), { range } = passage;
+
+  // In sight as it opens, in the middle; and when it is asked for again, if it is not
+  const target = useLatest({ first, zoom, pieces });
+  const ready = near !== null && size.w > 0;
+  useLayoutEffect(() => {
+    const s = scroller.current!, { first: c, zoom: z } = target.current, left = c.start * z, right = left + c.length * z;
+    if (!ready || (left >= s.scrollLeft - 1 && right <= s.scrollLeft + s.clientWidth + 1 && s.scrollLeft > 0)) return;
+    s.scrollLeft = Math.min(left - 24, left - (s.clientWidth - c.length * z) / 2);
+  }, [opened, ready, target]);
+  // Once what was asked for is gone, as after an undo, and nothing else is in sight, goes to what is left
+  useLayoutEffect(() => {
+    const s = scroller.current!, { first: c, zoom: z, pieces: all } = target.current;
+    if (all.some(p => p.start * z < s.scrollLeft + s.clientWidth && (p.start + p.length) * z > s.scrollLeft)) return;
+    s.scrollLeft = c.start * z - 24;
+  }, [clipId, target]);
+  useEffect(() => { scroller.current!.focus({ preventScroll: true }); }, []);
+  useKeptScroll(scroller, 'recording', alone ? clipId : trackId, ready);
+  const zoomBy = useZoomSteps(scroller, zoom, 0, setZoom, zooms);
+
+  /** Where the playhead is, in pixels, or null while a clip of the grid does not play. */
+  const playheadX = () => {
+    const beat = inGrid ? launched.phase() : transport.position();
+    return beat === undefined ? null : beat * zoom;
+  };
+  useFollowPlayhead(scroller, transport, 0, playheadX, followPlayhead);
+  const head = useRef<HTMLElement>(null), headAt = useRef('');
+  useRaf(() => {
+    const x = playheadX(), to = x === null ? 'translateX(-9px)' : `translateX(${x.toFixed(1)}px)`;
+    if (head.current && headAt.current !== to) head.current.style.transform = headAt.current = to;
+  }, true);
+
+  /** Where the mouse is, as a beat, for pasting there. */
+  const mouse = useRef<number | null>(null);
+  // The line where the mouse is, or with Split on where the cut would come, which the timeline shows too
+  const cursor = useTellCursor((x, free) => {
+    const at = view.beatAt(x), over = splitting ? [...pieces].reverse().find(c => at >= c.start && at < c.start + c.length) : undefined;
+    const beat = splitting ? over && does.cutAt(over, x, free) : Math.max(0, free ? at : snapTo(at, grid));
+    return beat === undefined ? null : { trackId, beat, apart: alone };
+  });
+  /** Where a place in the song is here, in pixels; a clip of the grid has none of the timeline's. */
+  const cursorX = (at: CursorAt) => (alone && !at.apart ? null : at.beat * zoom);
+  useCursorFollowed(scroller, cursorX, 0, !followPlayhead);
+  const moved = (e: React.PointerEvent) => { mouse.current = e.pointerType === 'mouse' ? view.beatAt(e.clientX) : null; };
+  const left = () => { mouse.current = null; };
+  const paste = (linked: boolean) => {
+    const copied = trackClipboard.read();
+    if (copied?.kind !== 'clips') { flash('Nothing to paste yet: copy a clip first.'); return; }
+    clips.paste(copied.rows, trackId, snapTo(mouse.current ?? transport.position(), grid), linked);
+  };
+  const onKey = (e: React.KeyboardEvent): boolean => {
+    const field = !!(e.target as HTMLElement).closest('input,select,textarea,[role=menu],[role=dialog]'), k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    if (field) return false;
+    if (e.shiftKey && !ctrl && e.code === 'Space') { if (!e.repeat) (inGrid ? launched.toggle : passage.play)(); return true; }
+    if (k === 'escape') { if (splitting) does.setSplitting(false); else onClose(); return true; }
+    if (does.refused(e)) return true;
+    if (ctrl && !e.altKey && k === 'v') { paste(e.shiftKey); return true; }
+    if (ctrl && !e.altKey && !e.shiftKey && (k === 'c' || k === 'x') && selected.length) { acts.copy(k === 'x'); return true; }
+    return clips.key(e);
+  };
+
+  const every = barStep(song.beatsPerBar * zoom), bars = useMemo(() => barsOf({ beatsPerBar: song.beatsPerBar, meters: song.meters }), [song.beatsPerBar, song.meters]);
+  const numbers = useMemo(() => barsBetween(bars, 0, beats).filter(b => b.index % every === 0).map(b => ({ bar: b.index + 1, beat: b.start })), [bars, beats, every]);
+  const menuClip = menu ? pieces.find(c => c.id === menu.clipId) : undefined, splitBeat = menu && menuClip ? splitPlace([menuClip], menu.beat, grid) : undefined;
+  const text = (n: number) => `${+n.toFixed(2)} ${n === 1 ? 'beat' : 'beats'}`;
+  const says = splitting ? 'Click where to split' : chosen.length > 1 ? `${chosen.length} pieces` : lead ? `${text(lead.length)} at ${barBeat(lead.start, bars)}` : '';
+  const place = range ? `${text(range.to - range.from)} from ${barBeat(range.from, bars)}` : chosen.length ? (chosen.length > 1 ? 'the selected pieces' : 'the selected piece') : 'all recordings of the track';
+
+  return (
+    <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (lifted.length ? ' lifting' : '')} aria-label="Recording editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
+      onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
+      <Toolbar id="recording" className="viewbar" nodes={{
+        close: <button onClick={onClose} title="Close the recording editor and show the instrument (Esc)">← Instrument</button>,
+        clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'}</span>,
+        play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} of="recording" noRecord />,
+        others: !inGrid && <OthersButton passage={passage} />,
+        split: (
+          <button className={'tl-metro' + (splitting ? ' on' : '')} aria-pressed={splitting} disabled={alone} onClick={() => does.setSplitting(!splitting)}
+            title={alone ? ALONE : splitting ? 'Split: click a piece to split it there. It snaps to the grid chosen in Snap, unless you hold Alt. Esc or a click here ends it.' : 'Split: click here, and then a piece wherever to split it. Ctrl+E splits the selected pieces at the playhead.'}><i className="swled" />Split</button>
+        ),
+        says: <span className="roll-says" role="status">{says}</span>,
+        volume: <PieceVolume clip={lead} change={does.louderBy} edits={edits} label={does.gainLabel} />,
+        tempo: <PieceTempo clip={lead} song={song} selected={selected} edits={edits} onFit={(x, y) => { if (lead) acts.openFit(x, y, lead.id); }}
+          change={() => acts.change(c => withBpm(c, undefined, song), chosen.length > 1 ? 'Gave recordings their own speed back' : 'Gave a recording its own speed back')} />,
+        snap: <SnapChoice title="What pieces, their edges and cuts snap to, here and on the timeline. Hold Alt to place them freely." />,
+        zoom: (
+          <span className="tgroup">
+            <button className="icon" aria-label="Zoom the recording out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= zooms[0]} onClick={() => zoomBy(-1, size.w / 2)}>−</button>
+            <button className="icon" aria-label="Zoom the recording in" title="Zoom in (Ctrl + mouse wheel), until you see the wave itself" disabled={zoom >= zooms[zooms.length - 1]} onClick={() => zoomBy(1, size.w / 2)}>+</button>
+          </span>
+        ),
+      }} />
+      <div className="roll-scroll" ref={scroller} onScroll={cursor.scrolled} tabIndex={0} role="group" aria-label="Recordings of the track. Tab goes to a piece. Then the left and right arrows move it, Shift with them changes its length, and Delete removes it.">
+        <div className="roll-body" {...cursor.body} style={{ width: Math.max(size.w, beats * zoom) }}>
+          <PassageRuler clip={all} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => beat * zoom} range={range} onChoose={inGrid ? undefined : passage.choose} />
+          <div className="rec-area" ref={area} style={{ height }} onPointerDown={does.emptyDown} onPointerMove={moved} onPointerLeave={left} onContextMenu={e => e.preventDefault()}>
+            {others.map(c => <div key={c.id} className="rec-notes" title="A clip of notes on the same track" style={{ left: c.start * zoom, width: c.length * zoom }}><ClipNotes clip={c} /></div>)}
+            {/* Those being dragged lie over the others */}
+            {[...pieces.filter(c => !lifted.includes(c.id)), ...pieces.filter(c => lifted.includes(c.id))].map(c => <div key={c.id} className={'rec-back' + (selected.includes(c.id) ? ' sel' : '')} style={{ left: c.start * zoom, width: c.length * zoom }} />)}
+            {range && <div className="roll-part" style={{ left: range.from * zoom, width: (range.to - range.from) * zoom }} />}
+            {ready && <PieceWaves clips={pieces} lifted={lifted} song={shown} zoom={zoom} snap={snap} width={size.w} height={height} scroller={scroller} />}
+            {pieces.map(c => {
+              const sel = selected.includes(c.id), gain = c.audio.gain ?? 1;
+              return (
+                <div key={c.id} data-clip={c.id} className={'tl-clip tl-audio rec-piece' + (sel ? ' sel' : '')} tabIndex={0} role="button" aria-pressed={sel}
+                  aria-label={`Recording at ${barBeat(c.start, bars)}, ${text(c.length)}, ${dbText(gain)} dB`}
+                  style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
+                  onPointerDown={e => does.pieceDown(e, trackId, c)}
+                  onContextMenu={e => { e.preventDefault(); e.stopPropagation(); if (!sel) clips.select([c.id]); setMenu({ x: e.clientX, y: e.clientY, clipId: c.id, beat: Math.max(0, view.beatAt(e.clientX)) }); }}>
+                  {takePeaks.get(c.audio.sample) === 'missing' && <span className="tl-missing">This recording is not in this browser: open the song’s file to bring it back.</span>}
+                  {c.loop && <span className="tl-rounds" />}
+                  <ClipEdges clip={c} width={c.length * zoom} onDown={(e, edge, stretch) => clips.edgeDown(e, trackId, c, edge, stretch)} />
+                  <i className="rec-gain" role="slider" tabIndex={sel ? 0 : -1} aria-label="Volume of the piece" aria-valuenow={Math.round(gain * 100) / 100} aria-valuemin={0} aria-valuetext={`${dbText(gain)} dB`} style={{ top: `${lineOfGain(gain) * 100}%` }}
+                    onPointerDown={e => does.gainDown(e, c)} onKeyDown={e => does.gainKey(e, c)}><b>{dbText(gain)} dB</b></i>
+                  <ClipFades clip={c} trackId={trackId} tempo={shown} selected={sel} on={fades} />
+                  {choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => acts.openRounds(x, y, c.id)} />}
+                  {c.audio.bpm && <FitMark take={c.audio} />}
+                </div>
+              );
+            })}
+            <CursorLine className="roll-head roll-cursor" xOf={cursorX} />
+            <i className="roll-head" ref={head} aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+      {menu && menuClip && (
+        <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
+          onPick={act => acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat })}
+          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: [], notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
+      )}
+      {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
+      {acts.boxes}
+    </section>
+  );
+}

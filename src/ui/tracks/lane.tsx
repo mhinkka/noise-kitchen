@@ -9,6 +9,7 @@ import { isAudioClip } from '../../core/audioClips';
 import type { Bars } from '../../core/bars';
 import { barBeat, type Tempo } from '../../core/songTime';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
+import { ClipEdges } from './clipEdges';
 import { ClipFades, type FadeHandlers } from './clipFades';
 import { ClipWave } from './clipWave';
 import { FitMark } from './fitMenu';
@@ -35,7 +36,7 @@ export const ClipNotes = memo(function ClipNotes({ clip, harmony }: { clip: Clip
 export interface LaneHandlers extends FadeHandlers {
   laneDown(e: React.PointerEvent, trackId: string): void;
   clipDown(e: React.PointerEvent, trackId: string, clip: Clip): void;
-  edgeDown(e: React.PointerEvent, trackId: string, clip: Clip, edge: 'start' | 'end'): void;
+  edgeDown(e: React.PointerEvent, trackId: string, clip: Clip, edge: 'start' | 'end', stretch: boolean): void;
   /** A double click on an empty place, at screen x. */
   onAdd(trackId: string, x: number): void;
   /** A double click on a clip. */
@@ -69,8 +70,7 @@ export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, 
             {c.follow && <i className="tl-follow" aria-hidden="true" data-tip-title="Follows the chords" data-tip={`This clip ${followText(c.follow.way)}: change a chord, and its notes move along. Right-click it to choose how, or to stop.`}>♪</i>}
             {c.link && <i className="tl-link" aria-hidden="true" data-tip-title="Linked" data-tip="This clip and those linked to it stay the same: change one, and the others change too. Select it to see them, and right-click it to unlink it.">⧉</i>}
             {c.loop && <span className="tl-rounds" />}
-            <i className="tl-edge tl-edge-start" onPointerDown={e => on.edgeDown(e, track.id, c, 'start')} />
-            <i className="tl-edge tl-edge-end" onPointerDown={e => on.edgeDown(e, track.id, c, 'end')} />
+            <ClipEdges clip={c} width={c.length * zoom} onDown={(e, edge, stretch) => on.edgeDown(e, track.id, c, edge, stretch)} />
             {audio && choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
             {audio && c.audio.bpm && <FitMark take={c.audio} />}
             {audio && <ClipFades clip={c} trackId={track.id} tempo={tempo} selected={sel} on={on} />}

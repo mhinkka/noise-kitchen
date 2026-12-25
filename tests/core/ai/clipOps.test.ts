@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { editSong, type EditWorld } from '../../../src/core/ai/operations';
 import { describeClip } from '../../../src/core/ai/songReader';
-import { makeClip, putClip, songFromPatch, type Clip } from '../../../src/core/song';
+import { makeClip, putClip, songFromPatch, type Clip, type Song } from '../../../src/core/song';
 import { voicePatch } from '../../fixtures';
 
 const world: EditWorld = { instrument: () => undefined, moduleType: () => undefined, sample: () => undefined, trackPalette: [], cablePalette: [] };
@@ -40,6 +40,25 @@ describe('the assistant’s clip operations', () => {
     fails(song, { op: 'stackTakes', clip: 'clip-notes' }, /holds notes/);
   });
 
+  it('close the gaps between clips of a track', () => {
+    const cut = editSong(song, [{ op: 'splitClip', clip: 'clip-rec', bar: 2.5 }], world), rest = Object.values(cut.made)[0];
+    const apart = editSong(cut.song, [{ op: 'moveClip', clip: rest, bar: 4 }], world).song, starts = (s: Song) => s.tracks[0].clips.map(c => `${c.id === rest ? 'rest' : c.id} ${c.start}`).sort();
+    expect(starts(editSong(apart, [{ op: 'closeGaps', clip: 'clip-rec', to: rest }], world).song)).toEqual(['clip-notes 16', 'clip-rec 4', 'rest 6']);
+    expect(() => editSong(apart, [{ op: 'closeGaps', clip: 'clip-rec', to: 'gone' }], world)).toThrow(/another clip/);
+  });
+
+  it('put a piece of a recording elsewhere in its row, and nowhere else', () => {
+    const cut = editSong(song, [{ op: 'splitClip', clip: 'clip-rec', bar: 2.5 }], world), rest = Object.values(cut.made)[0];
+    const s = editSong(cut.song, [{ op: 'movePiece', clip: 'clip-rec', before: 'end' }], world).song, at = (x: string) => s.tracks[0].clips.find(c => c.id === x)!;
+    expect([at(rest).start, at('clip-rec').start, at('clip-notes').start]).toEqual([4, 10, 16]);
+    expect(editSong(s, [{ op: 'movePiece', clip: 'clip-rec', before: rest }], world).song.tracks[0].clips.find(c => c.id === rest)!.start).toBe(6);
+    expect(() => editSong(cut.song, [{ op: 'movePiece', clip: rest, before: 'clip-notes' }], world)).toThrow(/same row/);
+    expect(() => editSong(song, [{ op: 'movePiece', clip: 'clip-rec', before: 'end' }], world)).not.toThrow();
+    // Clips of notes change places as well
+    const row = { ...song, tracks: song.tracks.map((t, i) => (i ? t : { ...t, clips: [{ ...makeClip(0, 4), id: 'n1' }, { ...makeClip(4, 2), id: 'n2' }] })) };
+    expect(editSong(row, [{ op: 'movePiece', clip: 'n2', before: 'n1' }], world).song.tracks[0].clips.map(c => `${c.id} ${c.start}`).sort()).toEqual(['n1 2', 'n2 0']);
+  });
+
   it('fade a recording, which is then read with its fades, and no clip of notes', () => {
     const r = editSong(song, [{ op: 'setFades', clip: 'clip-rec', in: 0.5, out: 2 }, { op: 'setFades', clip: 'clip-rec', in: 0 }], world);
     const clip = r.song.tracks[0].clips.find(c => c.id === 'clip-rec')!;
@@ -47,6 +66,14 @@ describe('the assistant’s clip operations', () => {
     expect(describeClip(clip, r.song)).toMatchObject({ fadesOut: '2 seconds' });
     expect(() => editSong(song, [{ op: 'setFades', clip: 'clip-notes', in: 1 }], world)).toThrow(/holds notes/);
     expect(() => editSong(song, [{ op: 'setFades', clip: 'clip-rec' }], world)).toThrow(/needs/);
+  });
+
+  it('set the volume of a recording, which is then read, and of no clip of notes', () => {
+    const s = editSong(song, [{ op: 'clipVolume', clip: 'clip-rec', volume: -6 }], world).song, clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(describeClip(clip, s)).toMatchObject({ volume: '-6 dB' });
+    expect(describeClip(rec, s)).not.toHaveProperty('volume');
+    expect(() => editSong(song, [{ op: 'clipVolume', clip: 'clip-notes', volume: -6 }], world)).toThrow(/holds notes/);
+    expect(() => editSong(song, [{ op: 'clipVolume', clip: 'clip-rec', volume: 20 }], world)).toThrow(/volume/);
   });
 
   it('fit a recording to the tempo, as guessed or told, and back', () => {
@@ -58,7 +85,7 @@ describe('the assistant’s clip operations', () => {
     expect(describeClip(told, { ...song, bpm: 90 })).toMatchObject({ fittedToTempo: 'played at 67.5 bpm' });
     expect(clip(at([{ op: 'fitTempo', clip: 'clip-rec' }])).length).toBeCloseTo(8);
     expect(clip(at([{ op: 'fitTempo', clip: 'clip-rec', beats: 6 }, { op: 'fitTempo', clip: 'clip-rec', own: true }]))).toEqual(rec);
-    expect(() => at([{ op: 'fitTempo', clip: 'clip-rec', beats: 40 }])).toThrow(/half to double/);
+    expect(() => at([{ op: 'fitTempo', clip: 'clip-rec', beats: 40 }])).toThrow(/half to eight times/);
     expect(() => at([{ op: 'fitTempo', clip: 'clip-notes' }])).toThrow(/no recording/);
   });
 });

@@ -1,11 +1,12 @@
-// The assistant's operations that copy, cut, fade and fit clips (part of edit_song): copies of a clip, linked or not, splitting a clip at a
-// place, the fades of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
+// The assistant's operations that copy, cut, mix, fade and fit clips (part of edit_song): copies of a clip, linked or not, splitting a clip at a
+// place, the order of the pieces of a recording, the volume and fades of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
 import { barAt, barOfBeat, beatOfBar } from '../bars';
-import { isAudioClip, MAX_TAKE_SECS } from '../audioClips';
-import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, withBpm } from '../audioTime';
+import { isAudioClip, MAX_GAIN_DB, MAX_TAKE_SECS, MIN_GAIN_DB, withGainDb } from '../audioClips';
+import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, SPEEDS_TEXT, withBpm } from '../audioTime';
 import { splitClips, splitsAt } from '../clipCut';
 import { withFades } from '../clipFades';
 import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
+import { gapsClosedIn, putBefore, runOf } from '../clipOrder';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
@@ -14,7 +15,7 @@ import type { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'setFades', 'fitTempo'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
@@ -37,7 +38,25 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     const { song, after } = splitClips(s, [clip.id], beat);
     return { song, text: `Split a clip ${where} at bar ${bar}`, made: after };
   }
+  if (op === 'movePiece') {
+    const run = runOf([...track.clips].sort((a, b) => a.start - b.start), clip.id), before = f.str('before');
+    if (before === clip.id || (before !== 'end' && !run.some(c => c.id === before))) {
+      throw new ToolInputError(`“before” must be another clip in the same row without gaps, or "end". ${run.length > 1 ? `The row: ${run.map(c => c.id).join(', ')}.` : 'No other clip touches this one: use moveClip.'}`);
+    }
+    const moved = putBefore(run, [clip.id], before === 'end' ? null : before);
+    return { song: moved.reduce((x, c) => putClip(x, track.id, c), s), text: `Changed the order of clips ${where}`, made: [] };
+  }
+  if (op === 'closeGaps') {
+    const to = f.str('to');
+    if (to === clip.id || !track.clips.some(c => c.id === to)) throw new ToolInputError(`“to” must be another clip ${where}.`);
+    return { song: gapsClosedIn(s, [clip.id, to]).reduce((x, p) => putClip(x, p.trackId, p.clip), s), text: `Closed the gaps between clips ${where}`, made: [] };
+  }
   if (op === 'fitTempo') return fitTempo(s, track, clip, f);
+  if (op === 'clipVolume') {
+    if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have a volume of their own. For notes, change their velocity with changeNotes, or the track with mix.`);
+    const db = f.num('volume', MIN_GAIN_DB, MAX_GAIN_DB);
+    return { song: putClip(s, track.id, withGainDb(clip, db)), text: `Set a recording ${where} to ${db} dB`, made: [] };
+  }
   if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings fade. For notes, draw a line for the volume of the track with setLine.`);
   const fadeIn = f.optNum('in', 0, MAX_TAKE_SECS), fadeOut = f.optNum('out', 0, MAX_TAKE_SECS);
   if (fadeIn === undefined && fadeOut === undefined) throw new ToolInputError('setFades needs “in” or “out”, in seconds.');
@@ -72,7 +91,7 @@ function fitTempo(s: Song, track: Track, clip: Clip, f: Fields): { song: Song; t
   const here = tempoAt(s, shown.from), { beats, bpm } = given === undefined ? guessBeats(shown.secs, here, barAt(s, shown.from).length) : { beats: given, bpm: bpmOf(given, shown.secs) };
   const speed = speedAt(s, shown.from, bpm), n = Math.round(beats * 100) / 100;
   if (speed < MIN_SPEED || speed > MAX_SPEED) {
-    throw new ToolInputError(`${n} beats would make it ${Math.round(bpm)} bpm, too far from the song’s ${Math.round(here)}: a recording can go from half to double its speed.`);
+    throw new ToolInputError(`${n} beats would make it ${Math.round(bpm)} bpm, too far from the song’s ${Math.round(here)}: a recording can go ${SPEEDS_TEXT}.`);
   }
   return { song: putClip(s, track.id, withBpm(clip, bpm, s)), text: `Fitted a recording ${where} to the tempo, as ${n} beats`, made: [] };
 }

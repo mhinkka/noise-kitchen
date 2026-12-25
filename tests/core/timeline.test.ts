@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addTrack, loopSong, makeClip, putClip, songFromPatch, type Clip } from '../../src/core/song';
 import { notesStarting } from '../../src/core/songPlayback';
-import { clipsBetween, barStep, duplicateClips, gridOf, landingPlace, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
+import { beatInClip, clipsBetween, barStep, drawnSpan, duplicateClips, gridOf, intoSight, landingPlace, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
 import { voicePatch } from '../fixtures';
 
 const note = (pitch: number, start: number) => ({ pitch, start, length: 0.5, vel: 1 });
@@ -45,6 +45,43 @@ describe('zoom and grid', () => {
 
   it('numbers as many bars as there is room for', () => {
     expect([barStep(64), barStep(32), barStep(8)]).toEqual([1, 2, 8]);
+  });
+});
+
+describe('the beat of a clip', () => {
+  it('is that of the round in a repeating one, and goes on counting outside', () => {
+    const c = { ...makeClip(8, 12), loop: 4 };
+    expect([8, 11, 13, 19, 20, 6].map(b => beatInClip(c, b))).toEqual([0, 3, 1, 3, 12, -2]);
+    expect(beatInClip(makeClip(8, 12), 13)).toBe(5);
+  });
+});
+
+describe('drawing a clip', () => {
+  it('starts at the line nearest to the press, where the cursor is, and ends at the one nearest to the pointer', () => {
+    expect(drawnSpan(2.7, 5.2, 1)).toEqual({ start: 3, length: 2 });
+    expect(drawnSpan(2.3, 5.8, 1)).toEqual({ start: 2, length: 4 });
+    // To the left it ends there
+    expect(drawnSpan(5.2, 2.7, 1)).toEqual({ start: 3, length: 2 });
+    expect(drawnSpan(2.3, 5.8, 0).start).toBe(2.3);
+  });
+  it('is a step long at least, to the side of the drag', () => {
+    expect(drawnSpan(2.7, 2.9, 1)).toEqual({ start: 3, length: 1 });
+    expect(drawnSpan(2.9, 2.7, 1)).toEqual({ start: 2, length: 1 });
+    expect(drawnSpan(0.3, 0.1, 1)).toEqual({ start: 0, length: 1 });
+  });
+});
+
+describe('scrolling into sight', () => {
+  it('goes no further than needed, to the middle when far off, and stays while in sight', () => {
+    expect(intoSight(300, 300, 0, 500)).toBeUndefined();
+    expect(intoSight(499, 499, 0, 500)).toBeUndefined();
+    expect(intoSight(510, 510, 0, 500)).toBe(50);
+    expect(intoSight(990, 990, 1000, 500)).toBe(950);
+    expect(intoSight(10, 10, 100, 500)).toBe(0);
+    expect(intoSight(5000, 5000, 0, 500)).toBe(4750);
+    // A row that is taller than the view shows its beginning or end
+    expect(intoSight(100, 160, 0, 120)).toBe(70);
+    expect(intoSight(100, 160, 0, 0)).toBeUndefined();
   });
 });
 

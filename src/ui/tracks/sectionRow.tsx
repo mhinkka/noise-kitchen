@@ -158,7 +158,7 @@ function SectionMenu({ x, y, beat, song, engine, edits, onRemove, onRearrange, o
     else if (act === 'rename') onName(it.index);
     else if (act === 'plaincolor') edits.change(s => colorSection(s, it.index), `Took the colour of ${quoted(it.name)} from its name`);
     else if (act === 'start') onName();
-    else if (act === 'duplicate') onRearrange(duplicating(all, it));
+    else if (act === 'dup') onRearrange(duplicating(all, it));
     else if (act === 'earlier') onRearrange(earlier);
     else if (act === 'later') onRearrange(later);
     else if (act === 'insert') onInsert(it.start);
@@ -173,7 +173,7 @@ function SectionMenu({ x, y, beat, song, engine, edits, onRemove, onRearrange, o
         { act: 'rename', label: 'Rename…', sep: true },
         ...(it.color ? [{ act: 'plaincolor', label: 'Colour by its name', tip: 'Takes away its own colour, so that it looks like others of its name again.' }] : []),
         ...(beat > it.start ? [{ act: 'start', label: `Start another section at bar ${barNumber(song, beat)}…`, disabled: (song.sections?.length ?? 0) >= MAX_SECTIONS }] : []),
-        { act: 'duplicate', label: 'Duplicate', keys: 'Ctrl+D', sep: true, tip: 'Puts a copy of it, with all that is in it, right after it.' },
+        { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', sep: true, tip: 'Puts a copy of it, with all that is in it, right after it.' },
         { act: 'earlier', label: 'Move earlier', keys: 'Alt+←', disabled: !earlier },
         { act: 'later', label: 'Move later', keys: 'Alt+→', disabled: !later },
         { act: 'insert', label: 'Insert empty bars before it…' },

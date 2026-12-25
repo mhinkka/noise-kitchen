@@ -13,28 +13,24 @@ import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
 import { ducksOf } from '../../core/ducking';
 import { effectTracks, isEffectTrack } from '../../core/sends';
 import { dbText } from '../../core/levels';
-import { audioClip, GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
+import { audioClip, isAudioClip } from '../../core/audioClips';
 import { splitPlace } from '../../core/clipCut';
-import { withFades } from '../../core/clipFades';
-import { withoutSpares } from '../../core/takeChoices';
-import { canStack, stackTakes } from '../../core/takePicking';
-import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
+import { canStack } from '../../core/takePicking';
+import { overlapWays } from '../../core/clipOverlap';
 import type { SlotAt } from '../../core/launchCopy';
-import { copyOfClips } from '../../core/trackCopy';
-import type { MenuChild } from '../moduleMenu';
 import type { BounceWhat } from '../../core/bounce';
 import { allClips } from '../../core/slots';
-import { addedTrack, loopSong, masterVol, MAX_SCENES, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
+import { addedTrack, masterVol, trackName, type Song, type Track } from '../../core/song';
 import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
 import { canGroupOnto, groupOnto } from '../../core/groupTrack';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
 import { flatten } from '../../core/subpatch';
-import { beatLine, gridOf, landingPlace, placedClips, snapDown, snapTo, spanOf, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { beatLine, gridOf, landingPlace, placedClips, snapTo, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { barBeat } from '../../core/songTime';
-import { copyOfSlots, pasteSlots } from '../../core/launchCopy';
-import { addScene, putSlot, sceneColor, sceneName, scenesOf, slotPlace } from '../../core/launchGrid';
-import { clipsLabel, quoted } from '../../core/undoLabels';
+import { copyOfSlots } from '../../core/launchCopy';
+import { addScene, putSlot, scenesOf, slotPlace } from '../../core/launchGrid';
+import { quoted } from '../../core/undoLabels';
 import type { AnalyseSubject } from '../analysis/subject';
 import { ModuleMenu } from '../moduleMenu';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
@@ -47,7 +43,7 @@ import type { LoadInstrument } from '../presetMenu';
 import { getSettings, setSettings, useSettings } from '../settings';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
-import { AUDIO_FILES, isAudioFile, keepAudioFile, placeAudioFile, sampleTake, saveTakeFile, type DropPlace, type KeptTake } from './audioTakes';
+import { AUDIO_FILES, isAudioFile, keepAudioFile, placeAudioFile, sampleTake, type DropPlace, type KeptTake } from './audioTakes';
 import { chooseFiles } from '../chooseFiles';
 import { clipItems, LINKED_TIP } from './clipMenu';
 import { Mixer } from './mixer';
@@ -64,18 +60,16 @@ import { BounceDialog } from './bounceDialog';
 import { MeterMenu } from './meterMarks';
 import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
-import { melodyFromTake } from './melodyFromTake';
-import { NumberMenu } from './numberMenu';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
-import { FitMenu } from './fitMenu';
-import { RoundsMenu } from './roundsMenu';
 import { mostTakes, TakeRows, useOpenTakes } from './takeRows';
 import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { sampleMenu } from '../samples/sampleMenu';
 import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
+import { SnapChoice } from './snapChoice';
+import { CursorLine, useCursorInSight, useTellCursor } from './timelineCursor';
 import { useTellWindow } from './timelineWindow';
 import { useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
@@ -86,7 +80,7 @@ import { trackKey } from './trackKeys';
 import { GroupClips, joinText, tracksInSight, useGroupFolds } from './groupView';
 import { TrackRow } from './trackRow';
 import { TempoMenu } from './tempoMarks';
-import { useClips, type TimelineView } from './useClips';
+import { useClips, type ClipPicks, type TimelineView } from './useClips';
 import { LaunchBar, sectionsToScenes } from '../launch/launchBar';
 import { LaunchButton } from '../launch/launchButton';
 import { SceneHeads } from '../launch/sceneHeads';
@@ -94,6 +88,8 @@ import { SlotMenu } from '../launch/slotMenu';
 import { BACKS, CELL, SlotRow } from '../launch/slotRow';
 import { useLaunchState } from '../launch/useLaunch';
 import { useSlots } from '../launch/useSlots';
+import { scenesMenu } from '../launch/scenesMenu';
+import { useClipActs } from './useClipActs';
 import { useFades } from './useFades';
 import { headLayout } from './headLayout';
 import { useMouseLane } from './useMouseLane';
@@ -117,9 +113,9 @@ const noTrack = () => {};
 /** What the app does for the heads of the tracks; the rest is done here. */
 export type GivenTrackActions = Omit<TrackActions, 'onBounce'>;
 
-/** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
-  engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: GivenTrackActions; songActions: SongActions;
+/** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses; picks: the clips selected. onAdd adds a track with an instrument, or an empty rack for null. */
+export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
+  engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; picks: ClipPicks; edits: SongEdits; actions: GivenTrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   /** A press on a place of the grid of clips to launch, and where a clip is being recorded there. */
   onLaunch(trackId: string, sceneId: string): void;
@@ -139,7 +135,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
 }) {
   const { transport } = engine;
   const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, launch, chordRow, sectionRow } = useSettings();
-  const { sectionPalette } = useSettings();
   /** Whether the timeline shows, rather than the mixer or the grid of clips to launch. */
   const timeline = !mixer && !launch, state = useLaunchState(engine), scenes = scenesOf(song);
   const grid = gridOf(snap, song), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections);
@@ -169,16 +164,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   /** Where empty bars are to go, while it is asked how many. */
   const [bars, setBars] = useState<{ x: number; y: number; beat: number } | null>(null);
 
-  /** The sample whose properties are shown. */
-  /** Where the box that fits a recording to the tempo is open, and for which clip. */
-  const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
-  /** The clip whose take is being chosen, and where the menu is. */
-  const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
-  /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
   const [human, setHuman] = useState<HumanizeAt | null>(null);
   /** What is being turned into recordings. */
   const [bouncing, setBouncing] = useState<BounceWhat | null>(null), endBounce = useCallback(() => setBouncing(null), [setBouncing]);
-  const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
 
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -214,7 +202,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     inset: head,
     focus: id => requestAnimationFrame(() => (id ? body.current?.querySelector<HTMLElement>(`[data-clip="${id}"]`) : scrollerRef.current)?.focus({ preventScroll: true })),
   };
-  const clips = useClips({ song, rowIds: inSightNow.map(t => t.id), edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: actions.onShow, onOpen,
+  const clips = useClips({ song, picks, rowIds: inSightNow.map(t => t.id), edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: actions.onShow, onOpen,
     // With the notes of one clip on show, choosing another shows its notes
     onClick: id => { if (open) onOpen(id); }, onMenu: (x, y, at) => setMenu({ x, y, ...at }) });
   /** Puts a stored sample on a track, once it is decoded: by then the song may be another than when it was chosen. */
@@ -250,28 +238,11 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     setSettings({ launch: false });
     clips.paste(copied.rows, first.id, snapTo(transport.position(), grid), linked);
   };
-  /** The menu of scenes to put the selected clips of the timeline into. */
-  const scenesFor = (linked: boolean): MenuChild => ({
-    read: () => {
-      const rows = copyOfClips(song, clips.selected), first = placedClips(song, clips.selected)[0]?.trackId;
-      const put = (sceneId: string, s: Song = song) => {
-        if (rows?.kind !== 'clips' || !first) return;
-        const { song: next, ids, lost } = pasteSlots(s, rows.rows, first, sceneId, linked);
-        if (!ids.length) { flash('There is no room for the clips in the grid.'); return; }
-        edits.change(() => next, `${clipsLabel('Put', ids.length)} into the grid`);
-        flash(`${ids.length === 1 ? 'The clip is' : `${ids.length} clips are`} in the grid now too: press Launch over the tracks to see ${ids.length === 1 ? 'it' : 'them'}.${lost ? ` ${lost} found no place.` : ''}`);
-      };
-      return { entries: [
-        ...scenes.map(x => ({ key: x.id, label: sceneName(song, x.id), color: sceneColor(song, x, sectionPalette), onSelect: () => put(x.id) })),
-        ...(scenes.length < MAX_SCENES ? [{ key: 'new', label: 'A new scene', sep: scenes.length > 0, onSelect: () => { const more = addScene(song); put(scenesOf(more)[scenes.length].id, more); } }] : []),
-      ] };
-    },
-    onChange: () => () => {},
-  });
+  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onSampleInfo, onAnalyse });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
   const lane: LaneHandlers = {
     ...clips, ...fades, onOpen,
-    onRounds: (x, y, clipId) => setRounds({ x, y, clipId }),
+    onRounds: acts.openRounds,
     onAdd: (trackId, x) => clips.addAt(trackId, view.beatAt(x)),
     onMenu: (e, trackId, clip) => {
       e.preventDefault();
@@ -331,6 +302,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   }, [launch]);
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow && !launch);
   useTellWindow(scrollerRef, zoom, width - head, timeline && shownView !== 'instrument');
+  useCursorInSight(scrollerRef, zoom, head, timeline && !follow);
+  const cursor = useTellCursor((x, free) => ({ beat: Math.max(0, free ? view.beatAt(x) : snapTo(view.beatAt(x), grid)) }));
 
   // An audio file goes on the track it is dropped on; a MIDI or tracker file opens as a song
   const drop = useFileDrop((f, at) => {
@@ -341,9 +314,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       if (scene) void fileInSlot(f, { trackId: track.id, sceneId: scene }); else flash('Drop the file on a place of the grid.');
       return;
     }
-    void placeAudioFile(engine.ctx, f, { trackId: track.id, beat: snapDown(Math.max(0, view.beatAt(at.x)), grid) }, edits, flash);
+    void placeAudioFile(engine.ctx, f, { trackId: track.id, beat: snapTo(view.beatAt(at.x), grid) }, edits, flash);
   });
-  const span = spanOf(placedClips(song, clips.selected));
   /** Writes the song's chords on a track, as a clip of notes. undefined for a track that cannot play them, as one of drums. */
   const chordWriter = (trackId?: string) => {
     const track = song.tracks.find(t => t.id === trackId);
@@ -351,12 +323,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       label: `Write the chords as notes on ${quoted(trackName(track))}${playsSeveral(track.instrument) ? '' : ', which plays one at a time'}`,
       run: () => { const clip = clipOfChords(song); if (clip) clips.add(track.id, clip, `Wrote the chords on ${quoted(trackName(track))}`); },
     } : undefined;
-  };
-  /** Copies the selected clips, and takes them away for a cut. */
-  const copyClips = (cut: boolean) => {
-    const n = clips.copy();
-    if (cut) clips.remove();
-    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.`);
   };
   /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead, which then moves past them for the next paste. */
   const paste = (trackId: string, beat?: number, linked = false) => {
@@ -372,29 +338,18 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   /** A paste with the keys: copied clips go where the mouse is, if it is over a lane. */
   const pasteByKey = (trackId: string, linked = false) => {
     const at = copiedKind() === 'clips' ? mouseLane() : undefined;
-    if (at) paste(at.trackId, snapDown(Math.max(0, view.beatAt(at.x)), grid), linked); else paste(trackId, undefined, linked);
+    if (at) paste(at.trackId, snapTo(view.beatAt(at.x), grid), linked); else paste(trackId, undefined, linked);
   };
   /** The links of the selected clips, whose others are marked. */
   const links = [...new Set(placedClips(song, clips.selected).flatMap(p => (p.clip.link ? [p.clip.link] : [])))];
-  const key = (e: React.KeyboardEvent) => (launch && slots.key(e)) || trackKey(e, { shownId, clipsSelected: !launch && clips.selected.length > 0, actions, copyClips, paste: pasteByKey }) || (!launch && clips.key(e));
+  const key = (e: React.KeyboardEvent) => (launch && slots.key(e)) || trackKey(e, { shownId, clipsSelected: !launch && clips.selected.length > 0, actions, copyClips: acts.copy, paste: pasteByKey }) || (!launch && clips.key(e));
   /** The recording of the clip the menu is for, if it is an audio clip. */
   const menuClip = menu?.clipId ? placedClips(song, [menu.clipId])[0]?.clip : undefined;
   const menuTake = menuClip && isAudioClip(menuClip) ? menuClip.audio : undefined;
-  /** Changes the selected recordings, in one undo step; clips of notes stay as they are. */
-  const changeTakes = (fn: (c: Clip) => Clip, label: string) =>
-    edits.change(s => placedClips(s, clips.selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s), label);
-  const songNow = useLatest(song);
-  // Notes just written from a melody are opened once the song here has them
-  const written = useRef<string | null>(null);
-  useEffect(() => {
-    const id = written.current;
-    if (!id || !placedClips(song, [id]).length) return;
-    written.current = null;
-    onOpen(id);
-  }, [song, onOpen]);
   const slotLinks = [...new Set(slots.selected.flatMap(id => slotPlace(song, id)?.clip.link ?? []))];
   const pick = (act: string) => {
     if (act === 'edit') onOpen(menu!.clipId!);
+    else if (menu!.clipId && acts.pick(act, { x: menu!.x, y: menu!.y, clipId: menu!.clipId, splitBeat })) return;
     else if (act === 'meter') setMeter({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
     else if (act === 'key') setKeyMenu({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
@@ -403,31 +358,10 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     else if (act === 'play') transport.seek(menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid));
     else if (act === 'insertbars') setBars({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
     else if (act === 'deletebars') deleteLoopBars(song, edits);
-    else if (act === 'split') clips.split(splitBeat!);
-    else if (act === 'dup' || act === 'duplinked') clips.duplicate(act === 'duplinked');
-    else if (act === 'unlink') clips.unlink();
-    else if (act === 'selectlinked') clips.selectLinked();
-    else if (act === 'copy' || act === 'cut') copyClips(act === 'cut');
-    else if (act === 'paste' || act === 'pastelinked') paste(menu!.trackId!, snapDown(menu!.beat!, grid), act === 'pastelinked');
-    else if (act === 'repeat') clips.toggleRepeat();
-    else if (act === 'loop') edits.change(s => loopSong(s, span!.start, span!.end), 'Looped the song over a clip');
-    else if (act === 'remove') clips.remove();
-    else if (act === 'louder' || act === 'quieter') changeTakes(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${clips.selected.length === 1 ? 'a recording' : 'recordings'} ${act}`);
-    else if (act === 'level') setLevel({ x: menu!.x, y: menu!.y, db: Math.round(gainDb(menuTake!) * 10) / 10 });
-    else if (act === 'round') setRounds({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
-    else if (act === 'fit') setFitting({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
+    else if (act === 'paste' || act === 'pastelinked') paste(menu!.trackId!, snapTo(menu!.beat!, grid), act === 'pastelinked');
     else if (act === 'humanize') setHuman({ x: menu!.x, y: menu!.y, targets: humanTargets(song, clips.selected) });
     else if (act === 'bounce') setBouncing({ clips: placedClips(song, clips.selected).filter(p => !isAudioClip(p.clip)).map(p => p.clip.id) });
-    else if (act === 'stack') edits.change(s => stackTakes(s, [menu!.clipId!]), 'Stacked recordings as takes');
-    else if (act === 'onetake') changeTakes(withoutSpares, 'Kept only the take that plays');
-    else if (act === 'nofades') changeTakes(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
-    else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, clips.selected), 'Crossfaded recordings');
-    else if (act === 'whole') changeTakes(c => wholeTake(c, speed), clips.selected.length === 1 ? 'Showed the whole recording' : 'Showed the whole recordings');
     else if (pickFollow(act, clips.selected, edits)) return;
-    else if (act === 'analyse') onAnalyse({ sample: menuTake!.sample });
-    else if (act === 'melody') void melodyFromTake(engine.ctx, { clipId: menu!.clipId!, sample: menuTake!.sample }, () => songNow.current, edits, flash, id => { written.current = id; });
-    else if (act === 'sampleinfo') onSampleInfo(menuTake!.sample);
-    else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
   };
   /** Selects the recordings just made, or shows the track they are on. */
   const bounced = (next: Song) => {
@@ -437,8 +371,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   };
   /** Where the clip the menu is for would be split: near where the menu was opened. */
   const splitBeat = menuClip && menu?.beat !== undefined ? splitPlace([menuClip], menu.beat, grid) : undefined;
-  /** The track of the clip whose take is being chosen. */
-  const roundsOn = (rounds && placedClips(song, [rounds.clipId])[0]?.trackId) ?? '';
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
@@ -452,7 +384,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
         launch: <LaunchButton engine={engine} />,
         autoscroll: timeline && (
           <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
-            title={follow ? 'Auto-scroll: while the song plays, the timeline scrolls along with the playhead. Click to scroll freely.' : 'Auto-scroll is off: the timeline stays where you scroll it. Click to go to the playhead, and keep it in view while the song plays.'}><i className="swled" />Auto-scroll</button>
+            title={follow ? 'Auto-scroll is on: while the song plays, the tracks and the editor under them scroll by themselves to keep the play position in view. Click to switch it off: then they stay where you scroll them, and go only to the line under the mouse.' : 'Auto-scroll is off: the tracks and the editor under them stay where you scroll them, except that pointing at a place in one brings it into view in the other. Click to go to the play position, and keep it in view while the song plays.'}><i className="swled" />Auto-scroll</button>
         ),
         bar: (
           <label className="tl-snap" title={`The length of a bar of the song${song.meters ? ' at its start. It changes later: the marks on the ruler show where' : '. To change it from some bar on, right-click that bar on the ruler'}. The notes stay where they are; the bar lines move.`}>Bar
@@ -478,13 +410,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
             </select>
           </label>
         ),
-        snap: timeline && (
-          <label className="tl-snap" title="What clips and the playhead snap to. Hold Alt while dragging to place them freely.">Snap
-            <select value={snap} onChange={e => setSettings({ timelineSnap: e.target.value as Snap })}>
-              {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </label>
-        ),
+        snap: timeline && <SnapChoice title="What clips, the playhead and the line under the mouse snap to, here and in the recording editor. Hold Alt while dragging to place them freely." />,
         zoom: timeline && (
           <span className="tgroup">
             <button className="icon" aria-label="Zoom the timeline out" title="Zoom the timeline out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
@@ -495,8 +421,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       {launch && !mixer && <LaunchBar engine={engine} song={song} edits={edits} flash={flash} />}
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} ducks={ducks} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
-      <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
-        <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : ''))} ref={body} style={{
+      <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer} onScroll={launch ? undefined : cursor.scrolled}>
+        <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : ''))} ref={body} {...(launch ? {} : cursor.body)} style={{
           width: launch ? Math.max(width, head + BACKS + (scenes.length + 1) * CELL) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
           '--lines-ruler': barLines(barsShown, { until: beats, zoom }, 'var(--groove)', b => b), '--lines-bar': barLines(barsShown, { until: beats, zoom }, 'var(--edge)', b => b),
           '--lines-beat': zoom < 8 ? 'none' : barLines(barsShown, { until: beats, zoom }, 'var(--grid-beat)', beatLine),
@@ -542,16 +468,17 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
             </div>
           )}
           {!launch && <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />}
+          {!launch && <CursorLine className="tl-head tl-cursor" xOf={at => (at.apart ? null : head + at.beat * zoom)} />}
         </div>
       </div>
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={clipItems({ take: menuTake, repeats: clips.repeats, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
-            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, linked: links.length > 0, grid: scenesFor })} />
+          items={clipItems({ take: menuTake, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
-            { act: 'sample', label: `Add a sample at ${barBeat(snapDown(menu.beat ?? 0, grid), song)}`, child: samplesFor({ trackId: menu.trackId, beat: snapDown(menu.beat ?? 0, grid) }) },
+            { act: 'sample', label: `Add a sample at ${barBeat(snapTo(menu.beat ?? 0, grid), song)}`, child: samplesFor({ trackId: menu.trackId, beat: snapTo(menu.beat ?? 0, grid) }) },
             ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
             { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind(), sep: true },
             ...(copiedKind() === 'clips' ? [{ act: 'pastelinked', label: 'Paste linked clips here', keys: 'Ctrl+Shift+V', tip: LINKED_TIP }] : [])] : []),
@@ -562,10 +489,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       {bouncing && <BounceDialog engine={engine} song={song} what={bouncing} edits={edits} flash={flash} onDone={bounced} onClose={endBounce} />}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
-      {fitting && <FitMenu {...fitting} song={song} selected={clips.selected} edits={edits} onClose={() => setFitting(null)} />}
-      {rounds && <RoundsMenu {...rounds} song={song} selected={clips.selected} edits={edits} open={takes.has(roundsOn)} onRows={() => takes.toggle(roundsOn)} onClose={() => setRounds(null)} />}
-      {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
-        onNumber={db => changeTakes(c => withGainDb(c, db), clips.selected.length === 1 ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
+      {acts.boxes}
       {human && <HumanizeMenu {...human} edits={edits} onClose={() => setHuman(null)} />}
       {tempo && <TempoMenu key={tempo.beat} {...tempo} song={song} edits={edits} onClose={() => setTempo(null)} />}
       {meter && <MeterMenu key={`at ${meter.beat}`} {...meter} song={song} edits={edits} onClose={() => setMeter(null)} />}

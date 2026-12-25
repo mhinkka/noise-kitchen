@@ -1,14 +1,16 @@
-// The bar numbers over the piano roll. Dragging along them chooses the bars and beats to play and record.
+// The bar numbers over the piano roll and the recording editor. Dragging along them chooses the bars and beats to play and record.
 import type { ReactNode } from 'react';
 import { rangeBetween, type BeatRange } from '../../core/passage';
 import type { Clip } from '../../core/song';
 import { snapTo, type Grid } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
-import type { RollView } from './useNotes';
+
+/** What the ruler needs of the view under it: the beat at a screen x, what scrolls, and the width of what covers its left side. */
+export interface RulerView { beatAt(x: number): number; scroller: HTMLElement | null; inset: number }
 
 /** The ruler. numbers: the bars to number, counted from 1, and the beat of the clip each starts at; left: where a beat of the clip is, in pixels; corner: what stands over the keys. */
-export function RollRuler({ clip, view, grid, numbers, zoom, left, range, corner, onChoose }: {
-  clip: Clip; view: RollView; grid: Grid; numbers: readonly { bar: number; beat: number }[]; zoom: number;
+export function PassageRuler({ clip, view, grid, numbers, zoom, left, range, corner, onChoose }: {
+  clip: Clip; view: RulerView; grid: Grid; numbers: readonly { bar: number; beat: number }[]; zoom: number;
   left(beat: number): number; range?: BeatRange; corner?: ReactNode;
   /** Left out where no part can be chosen, as in a clip of the grid to launch, which plays as a whole. */
   onChoose?(range?: BeatRange): void;

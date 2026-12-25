@@ -15,7 +15,7 @@ import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
-import { barStep, beatLine, gridOf, gridStep, placedClips, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
+import { barStep, beatInClip, beatLine, gridOf, gridStep, placedClips, snapDown, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
@@ -27,15 +27,16 @@ import { useKeptScroll } from '../viewMemory';
 import { barLines } from '../tracks/barLines';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
+import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
-import { OthersButton, PassageBar } from './passageBar';
+import { OthersButton, PassageBar } from '../passage/passageBar';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
-import { RollRuler } from './rollRuler';
+import { PassageRuler } from '../passage/passageRuler';
 import { useDrumInSight, useDrumRows } from './useDrumRows';
-import { usePassage } from './usePassage';
+import { usePassage } from '../passage/usePassage';
 import { useNotes, type RollView } from './useNotes';
 import { useStepInput, useStepPlace } from './useStepInput';
 import { VelocityStrip } from './velocityStrip';
@@ -62,7 +63,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   grid?: { song: Song; edits: SongEdits; launch(trackId: string, sceneId: string): void };
 }) {
   const { transport } = engine;
-  const { rollZoom: zoom, rollSnap: snap, rollLane: lane, rollScale, rollDrums, rollStamp } = useSettings();
+  const { rollZoom: zoom, rollSnap: snap, rollLane: lane, rollScale, rollDrums, rollStamp, followPlayhead } = useSettings();
   const grid = gridOf(snap, song);
   const draft = useDraft(song, edits);
   const { trackId, clip: written } = placedClips(song, [clipId])[0];
@@ -149,15 +150,28 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const playheadX = () => {
     const round = inGrid && launched.phase();
     if (inGrid) return round === undefined ? null : (round - from) * zoom;
-    const at = transport.position() - clip.start;
-    return at < 0 || at >= clip.length ? null : ((clip.loop ? at % clip.loop : at) - from) * zoom;
+    const at = transport.position();
+    return at < clip.start || at >= clip.start + clip.length ? null : (beatInClip(clip, at) - from) * zoom;
   };
-  useFollowPlayhead(scroller, transport, KEYS, playheadX);
+  useFollowPlayhead(scroller, transport, KEYS, playheadX, followPlayhead);
   const head = useRef<HTMLElement>(null), headAt = useRef('');
   useRaf(() => {
     const x = playheadX(), to = x === null ? 'translateX(-9px)' : `translateX(${x.toFixed(1)}px)`;
     if (head.current && headAt.current !== to) head.current.style.transform = headAt.current = to;
   }, true);
+
+  // The line where the mouse is, at the start of the step a note put there would take. The timeline shows it too, and the other way round
+  const cursor = useTellCursor((x, free) => {
+    const at = clip.start + view.beatAt(x);
+    return { trackId, beat: Math.max(0, free ? at : snapDown(Math.max(0, at), grid)), apart: !!inGrid };
+  });
+  /** Where a place in the song is among the clip's notes, in pixels, or null if it is not on show here. */
+  const cursorX = (at: CursorAt) => {
+    if (!!at.apart !== !!inGrid) return null;
+    const x = ((at.trackId === undefined ? beatInClip(clip, at.beat) : at.beat - clip.start) - from) * zoom;
+    return x < 0 || x > beats * zoom ? null : x;
+  };
+  useCursorFollowed(scroller, cursorX, KEYS, !followPlayhead);
 
   // The lines and numbers are those of the song, which the clip may start between
   const inSong = Math.max(0, clip.start + from), lines = { until: clip.start + from + beats, zoom, left: -(clip.start + from) * zoom };
@@ -261,10 +275,10 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
           </span>
         ),
       }} />
-      <div className="roll-scroll" ref={scroller} tabIndex={0} role="group"
+      <div className="roll-scroll" ref={scroller} tabIndex={0} role="group" onScroll={cursor.scrolled}
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
-        <div className="roll-body" style={{ width: KEYS + beats * zoom }}>
-          <RollRuler clip={clip} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => (beat - from) * zoom}
+        <div className="roll-body" {...cursor.body} style={{ width: KEYS + beats * zoom }}>
+          <PassageRuler clip={clip} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => (beat - from) * zoom}
             range={chosen} onChoose={inGrid ? undefined : passage.choose}
             corner={drumView && <button className={'tl-metro' + (allDrums ? ' on' : '')} aria-pressed={allDrums} onClick={() => setAllDrums(!allDrums)}
               title={allDrums ? 'All drums: every drum of the kit has a row. Click here for only the common drums and those used or played here.' : 'All drums: click to show a row for every drum of the kit, not only for the common ones and those used or played here'}><i className="swled" />All drums</button>} />
@@ -296,6 +310,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
                   top: rows.rowOf(notes.box.high) * row, height: (rows.rowOf(notes.box.low) - rows.rowOf(notes.box.high) + 1) * row,
                 }} />
               )}
+              <CursorLine className="roll-head roll-cursor" xOf={cursorX} />
               <i className="roll-head" ref={head} aria-hidden="true" />
             </div>
           </div>

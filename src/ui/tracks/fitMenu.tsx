@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fittedTakes } from '../../audio/fittedTakes';
 import { sampleName } from '../../audio/samples';
 import { isAudioClip, type AudioTake } from '../../core/audioClips';
-import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, withBpm } from '../../core/audioTime';
+import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, SPEEDS_TEXT, withBpm } from '../../core/audioTime';
 import { barAt } from '../../core/bars';
 import { bpmOf, guessBeats } from '../../core/loopTempo';
 import { putClip, type Song } from '../../core/song';
@@ -62,7 +62,7 @@ export function FitMenu({ x, y, clipId, song, selected, edits, onClose }: {
       <p id="tl-fit-about" className={'tl-fitabout' + (right ? '' : ' wrong')} role="status">
         {!(beats > 0) ? 'How many beats does the clip hold?'
           : right ? `Played at ${short(bpm)} bpm, it goes at ${Math.round(speed * 100)} % of its speed here.`
-            : `That makes ${short(bpm)} bpm, which is too far from ${short(here)}: a recording can go from half to double its speed.`}
+            : `That makes ${short(bpm)} bpm, which is too far from ${short(here)}: a recording can go ${SPEEDS_TEXT}.`}
       </p>
     </ModuleMenu>
   );

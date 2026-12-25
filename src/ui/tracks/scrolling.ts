@@ -11,15 +11,15 @@ const WHEEL_STEP = 60;
 
 /**
  * Zooming a scroller, with Ctrl or ⌘ and the wheel too. zoom: pixels per beat; inset: the width of what covers its
- * left side; onZoom: keeps a new zoom. Returns a function that zooms a step in (1) or out (−1), keeping the beat at
+ * left side; onZoom: keeps a new zoom; zooms: the steps, if not those of the timeline. Returns a function that zooms a step in (1) or out (−1), keeping the beat at
  * `at` pixels from the left in place.
  */
-export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, inset: number, onZoom: (zoom: number) => void) {
+export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, inset: number, onZoom: (zoom: number) => void, zooms?: readonly number[]) {
   const keep = useRef<{ beat: number; x: number } | null>(null);
   const onZoomRef = useLatest(onZoom);
   const zoomBy = (dir: 1 | -1, at = 0) => {
     keep.current = { beat: (scroller.current!.scrollLeft + at) / zoom, x: at };
-    onZoomRef.current(zoomStep(zoom, dir));
+    onZoomRef.current(zoomStep(zoom, dir, zooms));
   };
   useLayoutEffect(() => {
     const k = keep.current;

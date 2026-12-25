@@ -24,7 +24,7 @@ Every track has a level meter, green through yellow to red, for its left and rig
 
 Beside each track's head is its lane, where clips say when it plays. Draw, move, resize, copy, paste and repeat clips, let them snap to the grid, zoom, and loop a part of the song on the strip above the bar numbers. Each track's head also shows which modules play its notes and how much of the computer its sound takes.
 
-A clip put on top of others can be merged with them, or push them later.
+A clip put on top of others can change places with them (if they follow each other without gaps), be merged with them, or push them later.
 
 **Linked clips** stay the same: change the notes of one, and all of them change, on whatever track they are. Make them with *Duplicate linked* or *Paste linked clips here* in the menu, for a beat or a riff that comes back through the song. Each has a ⧉ and its own place and length, and selecting one outlines the others. *Unlink* lets a clip go its own way; so does trimming its start, or splitting it, for the part after the split. Plain copies are linked to each other as the clips were, but not to those. Recordings cannot be linked.
 
@@ -68,11 +68,13 @@ Switch on **Mic** on a track, arm it with *R* and press record: what the microph
 
 **Pick the best of each take:** click the number on the clip and choose *Pick parts: show the takes under each other*. Every take gets a row under the track, and what plays is lit. Drag along a take to use it for that stretch, click a piece to use all of it, or press *All* to play one take from beginning to end. Do it while the song plays, to hear the difference. The parts go on into each other without a gap, and you can pick again at any time. Recordings made elsewhere become takes too: drop one on another and choose *Stack them as takes*.
 
+**Edit a recording up close:** double-click it, and it opens large under the tracks, with the other recordings of its track beside it. Zoom in (Ctrl + mouse wheel) until you see the wave itself. Switch on *Split* and click wherever to cut; then drag the pieces (dragged past others in the same row, a piece takes its place there and the ones between close up), close the gaps between those selected (in the right-click menu), trim their edges, stretch them at the same pitch with the grips at the bottom corners, fade them with the round handles, and drag the line across a piece for its volume. The bar over it has the volume in dB, the speed (*Own speed*, *Follow the song*, *Half speed*, *Double speed*) and a play button for the pieces selected or the beats chosen on the ruler. A line over the tracks above shows where the mouse is, or where the cut would come. *Snap* is one setting for both views. What you do there shows on the timeline too, as the pieces are clips like any other, and those you select in one are selected in the other. A recording in the grid of clips to launch opens there as well, but cannot be split.
+
 **Clean up a take** by splitting it where the playhead is (Ctrl+E) and removing or moving the parts; parts that still follow each other play on without a gap. The round handles at the top corners of a recording fade it in and out, and where two recordings overlap they can crossfade. The recording itself is never changed, so *Show the whole recording* brings everything back.
 
 **Turn notes into a recording** (other programs call it bouncing) to do with them what only a recording can do: chop up a pad, fade it, stretch it. Right-click a clip and choose *Turn into a recording*, and its sound takes the place of its notes, with what rings on after them. It sounds the same as before, since the volume, pan and effects of the track still work on it, and it follows the song’s tempo. In the grid of clips to launch, the end of a round rings over the start of the next. For a whole track choose *Turn into recordings on a new track* in its ⋯ menu: the recordings go on a track below, a clip for each part that sounds, and the track itself stays with its notes, switched off. The recordings are among your samples, so SAMPLER and MULTI can play them too.
 
-**Fit a loop to the song’s tempo:** right-click a recording and choose *Fit to the song’s tempo…*. The app guesses how many beats it holds, from its length or from a tempo in its name such as *98 bpm*; correct the number if it is wrong. From then on the recording follows the tempo, also where it changes, and keeps its pitch. It can go from half to double its speed. Drums, bass and single voices take it best; whole mixes get rougher the further they are stretched. For what you recorded along with the song, choose *It is in time now* instead: it stays as it is, and follows the tempo from then on. After a change of tempo the clip says *Fitting…* and is silent for a moment, until its new sound is ready.
+**Fit a loop to the song’s tempo:** right-click a recording and choose *Fit to the song’s tempo…*. The app guesses how many beats it holds, from its length or from a tempo in its name such as *98 bpm*; correct the number if it is wrong. From then on the recording follows the tempo, also where it changes, and keeps its pitch. It can go from half to eight times its speed. Drums, bass and single voices take it best; whole mixes get rougher the further they are stretched, and anything does past double. For what you recorded along with the song, choose *It is in time now* instead: it stays as it is, and follows the tempo from then on. After a change of tempo the clip says *Fitting…* and is silent for a moment, until its new sound is ready.
 
 Recordings are drawn as waveforms; drag them, trim them at their edges, or make them repeat as other clips. Unless fitted, they keep their own speed whatever the tempo. They play through the track's volume, pan and sends, and are kept in this browser, whose room is limited: the app says when it runs short. Song files carry the recordings; share links cannot.
 
@@ -107,7 +109,7 @@ Sections are saved with the song, in files and links too, and go into MIDI files
 - **▶ on a scene** starts all its clips together at the next bar, and they go round until you start another. Tracks without a clip there fall silent. ▶ on one clip starts only that, and the other tracks play on.
 - **What waits blinks.** Press it again to take it back. ■ stops a clip, and **↩** gives a track back to its timeline. *Start* sets when things start: at the next bar, 2 or 4 bars, the next beat, or at once.
 - **Make scenes from the sections** fills the grid from a song that has sections. Or double-click an empty place for a new clip, drop an audio file or paste clips there, or use *Put into the grid, to launch* in the menu of a clip on the timeline.
-- **Clips** move by dragging, also to other tracks, and open in the piano roll with a double-click. Their menu sets their length, humanizes them, or puts them on the timeline.
+- **Clips** move by dragging, also to other tracks, and open with a double-click, notes in the piano roll and recordings in their editor. Their menu sets their length, humanizes them, or puts them on the timeline.
 - **A scene can go on by itself:** *Go on to the next by itself…* in its menu sets after how many rounds. Its head then shows, for example, *×2 →*.
 - **Record into the grid:** arm a track with **R** and press **●** in an empty place. Recording begins at the next bar, or after a count-in if nothing plays. Press ● again, and what you played goes round. **Record** adds to a clip while it plays.
 - **Put into the song…** makes ordinary clips of what you launched, after the last bar or over the bars it was played in, with the scenes as sections.
@@ -385,7 +387,7 @@ You can **attach files** for it to read: texts, songs, instruments, MIDI and tra
 
 Attaching opens nothing in the app; what you attach is sent to Anthropic with your question, and stays in this browser until you clear the conversation. Pictures are made smaller first, which also removes where they were taken. With a key, the assistant goes on seeing them through the conversation, and each request reads them again; on your Claude plan it sees a picture only with the question it came with. Recordings cannot be attached.
 
-To show you where things are, it can also change what you see (the view, the mixer, the track on show, a sub-patch, the piano roll, dialogs, palettes, the rack's zoom and some settings, such as the theme, snapping or tooltips; ask it to “make it easier on my eyes”) and play, stop, move or loop the song.
+To show you where things are, it can also change what you see (the view, the mixer, the track on show, a sub-patch, the piano roll or the recording editor, dialogs, palettes, the rack's zoom and some settings, such as the theme, snapping or tooltips; ask it to “make it easier on my eyes”) and play, stop, move or loop the song.
 
 When you ask, it saves the song or an instrument in this browser, opens a saved or example song, or deletes saved ones, all within the same one undo step (Undo brings back what it saved over or deleted), and records what you play on a track. Before anything that cannot be undone, such as recording from the microphone, it asks on a card in its answer: **Allow** or **Don't**.
 
@@ -528,6 +530,11 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | – |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
+| Edit a recording up close | Double-click it, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on it, *Edit the recording* |
+| Cut a recording there | *Split*, then click where; Alt ignores the grid; Esc ends it | *Split*, then tap where |
+| Put a piece elsewhere in a row of pieces that touch | Drag it over another: it goes after that when dragged to the right, and before it when dragged to the left; Alt moves it freely | Tap it, then drag it over another |
+| Set the volume of pieces there | Drag the line across a piece, or type it in *Volume*; all selected change by as much | Tap a piece, then drag its line |
+| Play the selected pieces there | Shift+Space, or the play button over them | The play button |
 | Turn clips of notes into recordings | Right-click a clip → *Turn into a recording*; with several selected, all of them | Hold the clip, same entry |
 | Make a recording of a whole track | The track’s ⋯ menu → *Turn into recordings on a new track* | The same |
 | Choose which take of a recording plays | Click the number on the clip, such as *3/5*, or right-click it → *Choose the take…*; with several parts selected, for all of them | Tap the number |
@@ -535,6 +542,9 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Turn a hummed melody into notes | Right-click the recording → *Make notes from its melody* | Hold a finger on the recording, same entry |
 | Fit a loop to the song’s tempo, or give it its own speed back | Right-click the recording → *Fit to the song’s tempo…* | Hold the recording, same entry |
 | Fade a recording in or out | Drag the round handle at its top corner; with the handle in focus, arrow keys, with Shift for more | Tap the recording, then drag the handle |
+| Make a recording last longer or shorter at the same pitch | Drag the grip with slanted lines at its bottom corner, or its edge with Shift held (Alt: without the grid), from an eighth to twice as long | Tap the recording, then drag the grip with slanted lines at its bottom corner; zoom in if a short one shows none. Or hold it → *Fit to the song’s tempo…*, and type how many beats it is to last |
+| Close the gaps between clips, or between pieces of a recording | Select them (Shift- or Ctrl-click), then right-click one → *Close the gaps between them* | Hold a finger on one of those selected, same entry |
+| Swap clips that follow each other without gaps | Drag one over another → *Change their order* | Tap the clip, drag it over another → *Change their order* |
 | Crossfade two recordings | Drop one over the end of the other → *Crossfade the recordings*; or right-click one where they overlap already | Hold one that overlaps → *Crossfade where it overlaps* |
 | Make a recording louder or quieter, set its volume in dB, get back what was trimmed, or save it as a WAV file | Right-click the recording | Hold the recording |
 | Record the microphone onto a track | Switch on **Mic** on the track, arm it with **R**, and press record | Tap the same |
@@ -567,7 +577,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off | The same with a finger |
 | Remove the loop, or delete the bars it covers | Click the loop on the strip and press Del, which takes away only the mark; right-click it → *Remove the loop*, or *Delete bars …* on all tracks | Hold a finger on it |
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
-| Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar | Hold a finger on the lane, New clip here |
+| Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar; it starts at the line under the mouse | Hold a finger on the lane, New clip here |
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
 | Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …* → a category; or type to find one, Enter takes the first | Hold a finger on the lane, same entry |
 | Hear, rename, sort and delete samples | *Settings → General → Samples…*; Ctrl or Shift chooses several, Delete deletes them, drag them to a category | Same window; the boxes choose several |
@@ -582,7 +592,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Copy, cut and paste a whole track | Click its name, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |
 | Delete a track | The bin on the track, or Delete after clicking its name. After the last one, an empty track is left | The bin on the track |
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
-| Scroll freely while the song plays | Switch off *Auto-scroll* over the tracks; switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
+| See the place under the mouse | Move it over the tracks, the piano roll or the recording editor: a line shows it in both views, on the grid of *Snap*; Alt goes without the grid. With *Auto-scroll* off, the other view scrolls to it | – |
+| Keep the play position in view, or scroll freely | *Auto-scroll* over the tracks: on, the tracks, the piano roll and the recording editor scroll along with the play position; off, they stay where you scroll them, and show the place under the mouse. Switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
 | Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | The − / + buttons |
 | Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
 | Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |

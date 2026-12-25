@@ -85,7 +85,7 @@ The stretcher is behind an interface, so that the library can take its place if 
 *Fit to the song's tempo* in the clip's menu opens a small box: *This is [8] beats*, with the tempo that makes. The guess is the number of whole bars that puts the recording nearest the song's tempo, between 60 and 200 bpm. A number followed by *bpm* in the file's name wins over it.
 
 - Dropping a file still changes nothing by itself: a message says that it can be fitted.
-- The speed can go from half to double. Beyond that the box says so and does nothing.
+- The speed can go from half to double (to eight times since, see decision 78). Beyond that the box says so and does nothing.
 - A fitted recording lasts the same number of beats at any tempo, so its place in the song is counted in beats, not seconds. It does not swing.
 
 ### 7. Splitting works on every clip

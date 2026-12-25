@@ -8,9 +8,11 @@ import { startingAt } from './takeChoices';
 import type { TimeMap } from './stretch';
 
 /** The tempos a recording can be fitted from, in beats a minute. */
-export const MIN_TAKE_BPM = 10, MAX_TAKE_BPM = 1000;
-/** How much slower and faster than it was played a recording can be fitted: further it no longer sounds like itself. */
-export const MIN_SPEED = 0.5, MAX_SPEED = 2;
+export const MIN_TAKE_BPM = 3, MAX_TAKE_BPM = 1000;
+/** How much slower and faster than it was played a recording can be fitted. Slower than half it falls apart; made shorter it gets rough, which the user accepts. */
+export const MIN_SPEED = 0.5, MAX_SPEED = 8;
+/** The same in words. */
+export const SPEEDS_TEXT = 'from half to eight times its speed';
 
 /** The tempo that beats are turned into seconds of the recording by: the song's, or its own if it is fitted. */
 export const paceOf = (t: Tempo, take: Pick<AudioTake, 'bpm'>): Tempo => (take.bpm ? { bpm: take.bpm } : t);
@@ -62,4 +64,20 @@ export function withBpm(c: Clip, bpm: number | undefined, t: Tempo): Clip {
   if (!c.loop) return { ...next, length: place(c.length) };
   const loop = place(c.loop);
   return { ...next, loop, length: tidy(loop * (c.length / c.loop)) };
+}
+
+/**
+ * A recording stretched so that its start or end comes to a beat, at the pitch it has: it shows the same of the recording as before, and follows the
+ * song's tempo from now on. The other end stays. It goes only from MIN_SPEED to MAX_SPEED, and is at least `min` beats long.
+ */
+export function stretchedTo(c: Clip, edge: 'start' | 'end', beat: number, t: Tempo, min: number): Clip {
+  if (!c.audio) return c;
+  const end = c.start + c.length, length = Math.max(min, edge === 'end' ? beat - c.start : end - Math.max(0, beat));
+  // Only the sound is stretched, not the silence before it; of a repeating clip, one round
+  const round = c.loop ?? c.length, head = Math.max(0, c.audio.at), begins = c.start + head, secs = secondsBetween(paceOf(t, c.audio), begins, c.start + round);
+  if (secs <= 0 || Math.abs(length - c.length) < 1e-6) return c;
+  const here = tempoAt(t, edge === 'end' ? begins : end - length + head), beats = round * (length / c.length) - head;
+  const bpm = Math.min(MAX_TAKE_BPM, here / MIN_SPEED, Math.max(MIN_TAKE_BPM, here / MAX_SPEED, (beats * 60) / secs));
+  const next = withBpm(c, bpm, t);
+  return edge === 'end' ? next : { ...next, start: Math.max(0, tidy(end - next.length)) };
 }

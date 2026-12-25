@@ -1,0 +1,104 @@
+// What the entries of a clip's menu do (clipMenu.ts), with the boxes some of them open: how loud, how many beats, which take. The timeline and the
+// recording editor show the same menu, and both carry it out here.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Engine } from '../../audio/Engine';
+import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
+import { withFades } from '../../core/clipFades';
+import { crossfadeOverlaps } from '../../core/clipOverlap';
+import { loopSong, putClip, type Clip, type Song } from '../../core/song';
+import { stackTakes } from '../../core/takePicking';
+import { withoutSpares } from '../../core/takeChoices';
+import { placedClips, spanOf } from '../../core/timeline';
+import type { AnalyseSubject } from '../analysis/subject';
+import { useLatest } from '../hooks';
+import { saveTakeFile } from './audioTakes';
+import { FitMenu } from './fitMenu';
+import { melodyFromTake } from './melodyFromTake';
+import { NumberMenu } from './numberMenu';
+import { RoundsMenu } from './roundsMenu';
+import type { SongEdits } from './songEdits';
+import type { useClips } from './useClips';
+
+/** What the menu is for: the clip pressed, where on the screen, and the beat it could be split at. */
+export interface ClipMenuAt { x: number; y: number; clipId: string; splitBeat?: number }
+
+/** What carries the entries out, and opens the boxes from elsewhere. */
+export interface ClipActs {
+  /** Carries out an entry. Returns whether it is one of these. */
+  pick(act: string, at: ClipMenuAt): boolean;
+  /** Copies the selected clips, and takes them away for a cut. */
+  copy(cut: boolean): void;
+  /** Changes the selected recordings, in one undo step; clips of notes stay as they are. */
+  change(fn: (c: Clip) => Clip, label: string): void;
+  openFit(x: number, y: number, clipId: string): void;
+  openRounds(x: number, y: number, clipId: string): void;
+  /** The box that is open, to be drawn. */
+  boxes: ReactNode;
+}
+
+/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onSampleInfo tells about a sample. */
+export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onSampleInfo, onAnalyse }: {
+  engine: Engine; song: Song; clips: ReturnType<typeof useClips>; edits: SongEdits; takes?: { has(trackId: string): boolean; toggle(trackId: string): void };
+  flash(text: string): void; onOpen(clipId: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void;
+}): ClipActs {
+  const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
+  const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
+  /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
+  const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
+  const { selected } = clips, one = selected.length === 1, songNow = useLatest(song);
+  // Notes just written from a melody are opened once the song here has them
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    const id = written.current;
+    if (!id || !placedClips(song, [id]).length) return;
+    written.current = null;
+    onOpen(id);
+  }, [song, onOpen]);
+
+  const change: ClipActs['change'] = (fn, label) =>
+    edits.change(s => placedClips(s, selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s), label);
+  const copy = (cut: boolean) => {
+    const n = clips.copy();
+    if (cut) clips.remove();
+    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.`);
+  };
+  const pick = (act: string, { x, y, clipId, splitBeat }: ClipMenuAt): boolean => {
+    const clip = placedClips(song, [clipId])[0]?.clip, take = clip && isAudioClip(clip) ? clip.audio : undefined, span = spanOf(placedClips(song, selected));
+    if (act === 'split') { if (splitBeat !== undefined) clips.split(splitBeat); }
+    else if (act === 'gaps') clips.closeGaps();
+    else if (act === 'dup' || act === 'duplinked') clips.duplicate(act === 'duplinked');
+    else if (act === 'unlink') clips.unlink();
+    else if (act === 'selectlinked') clips.selectLinked();
+    else if (act === 'copy' || act === 'cut') copy(act === 'cut');
+    else if (act === 'repeat') clips.toggleRepeat();
+    else if (act === 'loop') { if (span) edits.change(s => loopSong(s, span.start, span.end), 'Looped the song over a clip'); }
+    else if (act === 'remove') clips.remove();
+    else if (!take) return false;
+    else if (act === 'louder' || act === 'quieter') change(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${one ? 'a recording' : 'recordings'} ${act}`);
+    else if (act === 'level') setLevel({ x, y, db: Math.round(gainDb(take) * 10) / 10 });
+    else if (act === 'round') setRounds({ x, y, clipId });
+    else if (act === 'fit') setFitting({ x, y, clipId });
+    else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Stacked recordings as takes');
+    else if (act === 'onetake') change(withoutSpares, 'Kept only the take that plays');
+    else if (act === 'nofades') change(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
+    else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, selected), 'Crossfaded recordings');
+    else if (act === 'whole') change(c => wholeTake(c, song), one ? 'Showed the whole recording' : 'Showed the whole recordings');
+    else if (act === 'analyse') onAnalyse({ sample: take.sample });
+    else if (act === 'melody') void melodyFromTake(engine.ctx, { clipId, sample: take.sample }, () => songNow.current, edits, flash, id => { written.current = id; });
+    else if (act === 'sampleinfo') onSampleInfo(take.sample);
+    else if (act === 'save') void saveTakeFile(engine.ctx, take.sample, flash);
+    else return false;
+    return true;
+  };
+  /** The track of the clip whose take is being chosen. */
+  const roundsOn = (rounds && placedClips(song, [rounds.clipId])[0]?.trackId) ?? '';
+  return {
+    pick, copy, change, openFit: (x, y, clipId) => setFitting({ x, y, clipId }), openRounds: (x, y, clipId) => setRounds({ x, y, clipId }),
+    boxes: <>
+      {fitting && <FitMenu {...fitting} song={song} selected={selected} edits={edits} onClose={() => setFitting(null)} />}
+      {rounds && <RoundsMenu {...rounds} song={song} selected={selected} edits={edits} rows={takes && { open: takes.has(roundsOn), toggle: () => takes.toggle(roundsOn) }} onClose={() => setRounds(null)} />}
+      {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
+        onNumber={db => change(c => withGainDb(c, db), one ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
+    </>,
+  };
+}

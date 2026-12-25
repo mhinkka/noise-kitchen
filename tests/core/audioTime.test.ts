@@ -1,7 +1,7 @@
 // Recordings fitted to the song's tempo: how they are stretched, where their clips go, and the guess of how many beats they have.
 import { describe, expect, it } from 'vitest';
 import { audioClip, audioStarting, isAudioClip, sanitizeTake, songFitted, wholeTake, type AudioClip } from '../../src/core/audioClips';
-import { fittedAt, shownOf, withBpm } from '../../src/core/audioTime';
+import { fittedAt, shownOf, stretchedTo, withBpm } from '../../src/core/audioTime';
 import { splitClips } from '../../src/core/clipCut';
 import { guessBeats } from '../../src/core/loopTempo';
 import { deleteTime } from '../../src/core/sections';
@@ -76,6 +76,43 @@ describe('a recording fitted to the tempo', () => {
     expect(sanitizeTake(audio)).toEqual(audio);
     for (const bpm of [0, -5, 1e9, 'x', NaN]) expect(sanitizeTake({ ...audio, bpm })).not.toHaveProperty('bpm');
     expect(isAudioClip(withBpm(loop(), 97.5, T))).toBe(true);
+  });
+});
+
+describe('a recording stretched by its edge', () => {
+  const secs = (c: Clip) => shownOf(c, T)!.secs;
+
+  it('ends where its end is dragged, with the same of the recording', () => {
+    const c = loop(), longer = stretchedTo(c, 'end', 20, T, 0.25), shorter = stretchedTo(longer, 'end', 14, T, 0.25);
+    expect([longer.start, longer.length, longer.audio!.bpm]).toEqual([8, 12, 180]);
+    expect([shorter.start, shorter.length]).toEqual([8, 6]);
+    for (const x of [longer, shorter]) expect(secs(x)).toBeCloseTo(4);
+  });
+  it('begins where its start is dragged, and ends where it did', () => {
+    const c = stretchedTo(loop(), 'start', 4, T, 0.25);
+    expect([c.start, c.length]).toEqual([4, 12]);
+    expect(secs(c)).toBeCloseTo(4);
+  });
+  it('goes from half to eight times its speed and no further, nor before the song', () => {
+    expect(stretchedTo(loop(), 'end', 99, T, 0.25).length).toBe(16);
+    expect(stretchedTo(loop(), 'end', 8.1, T, 0.25).length).toBe(1);
+    expect(stretchedTo(loop(), 'end', 8.1, { bpm: 30 }, 0.25).audio!.bpm).toBe(3.75); // the slowest song, too
+    expect(stretchedTo(loop(4), 'start', -3, T, 0.25)).toMatchObject({ start: 0, length: 12 });
+  });
+  it('stretches a trimmed piece by what it shows, a repeating one by its round, and no silence', () => {
+    const [, piece] = splitClips(songOf([loop()]), [loop().id], 12).song.tracks[0].clips, cut = piece ?? loop();
+    const long = stretchedTo(cut, 'end', cut.start + cut.length * 1.5, T, 0.25);
+    expect(long.length).toBeCloseTo(cut.length * 1.5);
+    expect(secs(long)).toBeCloseTo(secs(cut));
+    expect(stretchedTo({ ...loop(), loop: 8, length: 16 }, 'end', 32, T, 0.25)).toMatchObject({ loop: 12, length: 24 });
+    const late = { ...loop(), length: 10, audio: { ...loop().audio, at: 2 } };
+    expect(stretchedTo(late, 'end', 22, T, 0.25)).toMatchObject({ length: 14, audio: { at: 2, bpm: 180 } });
+  });
+  it('is what it was when put back, and leaves notes alone', () => {
+    const c = loop();
+    expect(stretchedTo(c, 'end', 16, T, 0.25)).toBe(c);
+    const notes: Clip = { id: 'n', kind: 'notes', start: 0, length: 4, notes: [] };
+    expect(stretchedTo(notes, 'end', 8, T, 0.25)).toBe(notes);
   });
 });
 

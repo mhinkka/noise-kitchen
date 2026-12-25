@@ -31,7 +31,7 @@ export interface AppActions {
   select(ids: string[]): void;
   /** Scrolls a module of the patch on the rack into sight. */
   reveal(id: string): void;
-  /** Opens a clip's notes in the piano roll, or closes it. */
+  /** Opens a clip's notes in the piano roll or its recording in the recording editor, or closes that. */
   openRoll(clip: string | null): void;
   /** Opens a dialog (module: for help), or closes every dialog with null. */
   openDialog(d: DialogName | null, module?: ModType): void;
@@ -62,19 +62,19 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   showCpu: { kind: 'bool', about: 'the CPU meter in the toolbar' },
   uiRate: { kind: 'choice', values: UI_RATES.map(o => o.id), about: 'how often live displays redraw ("full", or times a second; 0 stops them)' },
   splitAt: { kind: 'range', min: SPLIT.min, max: SPLIT.max, about: 'the share of the height the tracks take in the split view' },
-  followPlayhead: { kind: 'bool', about: 'scroll the timeline along with the playhead' },
+  followPlayhead: { kind: 'bool', about: 'Auto-scroll: keep the play position in view, in the timeline and the editors under it; off, they show the place under the mouse instead' },
   metronome: { kind: 'bool', about: 'the click while recording' },
   recordKnobs: { kind: 'bool', about: 'a recording also writes knobs turned as lines (Knobs in the menu beside Record)' },
   punchIn: { kind: 'bool', about: 'a recording keeps to the part marked for the loop, on or off, and replaces the notes there (Punch in, in the menu beside Record)' },
   recordSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what recorded notes snap to' },
-  timelineSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what clips snap to in the timeline' },
+  timelineSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what clips snap to in the timeline, and pieces and cuts in the recording editor' },
   timelineZoom: { kind: 'choice', values: [...ZOOMS], about: 'the timeline’s zoom in pixels per beat' },
   rollSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what notes snap to in the piano roll' },
   rollZoom: { kind: 'choice', values: [...ZOOMS], about: 'the piano roll’s zoom in pixels per beat' },
   rollLane: { kind: 'choice', values: [...ROLL_LANES], about: 'the strip under the piano roll: velocities (vel) or a lane' },
   rollDrums: { kind: 'bool', about: 'show a drum kit’s notes as a grid of drums in the piano roll' },
   rollStamp: { kind: 'choice', values: STAMPS.map(o => o.id), about: 'what a click in the piano roll writes: one note (off), the key’s chord (key) or a kind of chord' },
-  rollOthers: { kind: 'bool', about: 'show other clips’ notes faintly in the piano roll' },
+  rollOthers: { kind: 'bool', about: 'let the other tracks play along with the piano roll’s or the recording editor’s own play button' },
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
   sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },
   rollScale: { kind: 'bool', about: 'keep new and moved notes in the song’s key in the piano roll (the Scale button)' },
