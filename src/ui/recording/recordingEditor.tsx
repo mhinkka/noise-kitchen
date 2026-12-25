@@ -45,8 +45,10 @@ import { useClips, type ClipPicks, type TimelineView } from '../tracks/useClips'
 import { useFades } from '../tracks/useFades';
 import type { Recording } from '../useRecording';
 import { keptText, useKeptScroll, useLeft } from '../viewMemory';
-import { PieceBack, PieceTempo, PieceTranspose, PieceVolume } from './pieceControls';
+import { PieceHits } from './pieceHits';
+import { PieceBack, PieceHitsButton, PieceTempo, PieceTranspose, PieceVolume } from './pieceControls';
 import { PieceWaves } from './pieceWaves';
+import { useHits } from './useHits';
 import { ALONE, usePieces } from './usePieces';
 
 /** How far past the end of a row of pieces one may be dragged to go there, in pixels. */
@@ -109,6 +111,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   }
   const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onSampleInfo, onAnalyse });
   const does = usePieces({ clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: (x, y, id, beat) => setMenu({ x, y, clipId: id, beat }) }), { splitting } = does;
+  const hits = useHits(engine.ctx, pieces, shown, !alone), marked = [...hits.places].reduce((n, [id, at]) => n + (!selected.length || selected.includes(id) ? at.length : 0), 0);
+  const cutHere = useLatest((id: string, beat: number) => clips.split(beat, [id])), [cutHit] = useState(() => (id: string, beat: number) => cutHere.current(id, beat));
   const fades = useFades({ tempo: song, edits, draft, view, selected, select: clips.select });
 
   // The passage is a part of the song: the beats chosen on the ruler, or else the pieces selected, or all
@@ -170,6 +174,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     if (e.shiftKey && !ctrl && e.code === 'Space') { if (!e.repeat) (inGrid ? launched.toggle : passage.play)(); return true; }
     if (k === 'escape') { if (splitting) does.setSplitting(false); else onClose(); return true; }
     if (does.refused(e)) return true;
+    if (k === 'q' && !ctrl && !e.altKey) { if (grid) does.onBeat(pieces.map(c => c.id)); return true; }
     if (ctrl && !e.altKey && k === 'v') { paste(e.shiftKey); return true; }
     if (ctrl && !e.altKey && !e.shiftKey && (k === 'c' || k === 'x') && selected.length) { acts.copy(k === 'x'); return true; }
     return clips.key(e);
@@ -179,7 +184,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const numbers = useMemo(() => barsBetween(bars, 0, beats).filter(b => b.index % every === 0).map(b => ({ bar: b.index + 1, beat: b.start })), [bars, beats, every]);
   const menuClip = menu ? pieces.find(c => c.id === menu.clipId) : undefined, splitBeat = menu && menuClip ? splitPlace([menuClip], menu.beat, grid) : undefined;
   const text = (n: number) => `${+n.toFixed(2)} ${n === 1 ? 'beat' : 'beats'}`;
-  const says = splitting ? 'Click where to split' : chosen.length > 1 ? `${chosen.length} pieces` : lead ? `${text(lead.length)} at ${barBeat(lead.start, bars)}` : '';
+  const says = splitting ? 'Click where to split' : hits.busy ? 'Listening for hits…' : hits.on ? `${marked} ${marked === 1 ? 'hit' : 'hits'}${chosen.length ? ' in what is selected' : ''}` : chosen.length > 1 ? `${chosen.length} pieces` : lead ? `${text(lead.length)} at ${barBeat(lead.start, bars)}` : '';
   const place = range ? `${text(range.to - range.from)} from ${barBeat(range.from, bars)}` : chosen.length ? (chosen.length > 1 ? 'the selected pieces' : 'the selected piece') : 'all recordings of the track';
 
   return (
@@ -194,6 +199,10 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
           <button className={'tl-metro' + (splitting ? ' on' : '')} aria-pressed={splitting} disabled={alone} onClick={() => does.setSplitting(!splitting)}
             title={alone ? ALONE : splitting ? 'Split: click a piece to split it there. It snaps to the grid chosen in Snap, unless you hold Alt. Esc or a click here ends it.' : 'Split: click here, and then a piece wherever to split it. Ctrl+E splits the selected pieces at the playhead.'}><i className="swled" />Split</button>
         ),
+        hits: <PieceHitsButton hits={hits} why={alone ? ALONE : undefined} />,
+        cuthits: hits.on && <button disabled={!marked} onClick={() => does.cutAtHits(hits.places)} title="Split the selected pieces, or all of them if none is selected, at every hit that is marked">Split at hits</button>,
+        onbeat: <button disabled={!grid || alone || !pieces.length} onClick={() => does.onBeat(pieces.map(c => c.id))}
+          title={alone ? ALONE : 'Moves the start of each selected piece, or of all if none is selected, to the grid chosen in Snap (Q). Split at the hits first. Nothing is stretched, so a piece that comes later leaves a short gap.'}>Put on the beat</button>,
         says: <span className="roll-says" role="status">{says}</span>,
         volume: <PieceVolume clip={lead} change={does.louderBy} edits={edits} label={does.gainLabel} />,
         transpose: <PieceTranspose clip={lead} change={does.higherBy} edits={edits} label={does.semisLabel} />,
@@ -236,6 +245,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
                 </div>
               );
             })}
+            {ready && hits.on && !lifted.length && <PieceHits places={hits.places} zoom={zoom} width={size.w} scroller={scroller} onCut={cutHit} />}
             <CursorLine className="roll-head roll-cursor" xOf={cursorX} />
             <i className="roll-head" ref={head} aria-hidden="true" />
           </div>

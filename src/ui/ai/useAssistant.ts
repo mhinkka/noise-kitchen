@@ -179,7 +179,7 @@ class AppBridge {
   readonly editor = new SongEditor({
     song: () => this.view.song,
     shownTrack: () => this.view.trackId,
-    world: () => ({ instrument: name => savedHere.instrument(name), moduleType: moduleTypeOf, sample: key => savedHere.sample(key), melody: id => soundAnalysis.melodyKnown(id), trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
+    world: () => ({ instrument: name => savedHere.instrument(name), moduleType: moduleTypeOf, sample: key => savedHere.sample(key), melody: id => soundAnalysis.melodyKnown(id), hits: id => soundAnalysis.hitsKnown(id), trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
     setSong: (s, label) => this.actions.changeSong(() => s, label),
     openTransaction: () => this.actions.openTransaction(),
     commit: label => this.actions.commit(label),

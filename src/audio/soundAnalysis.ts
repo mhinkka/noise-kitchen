@@ -2,6 +2,7 @@
 // sound given. Nothing of it is stored. The rules are in core/analysis/.
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
 import type { Melody } from '../core/analysis/melody';
+import type { Hit } from '../core/onsets';
 import type { Spectrogram } from '../core/analysis/spectrogram';
 import AnalysisWorker from './analysisWorker?worker&inline';
 import { onSampleSounds } from './samples';
@@ -26,6 +27,8 @@ export class SoundAnalysis {
   private readonly singer = new WorkerRunner<MelodyJob, MelodyFound>(() => new AnalysisWorker(), melodyFound);
   /** The melodies found, by sample id: a few kilobytes each. */
   private readonly melodies = new Map<string, Melody | null>();
+  /** The hits of the samples measured, by sample id: less than a kilobyte each. */
+  private readonly struck = new Map<string, readonly Hit[]>();
   /** By sample id, the latest used last. */
   private readonly kept = new Map<string, { picture: boolean; found: Promise<AnalysedSample | null> }>();
 
@@ -61,14 +64,21 @@ export class SoundAnalysis {
   /** The melody of a sample if it was found before. */
   melodyKnown(id: string): Melody | undefined { return this.melodies.get(id) ?? undefined; }
 
+  /** The hits of a sample; null if it is not in this browser. */
+  async hits(ctx: BaseAudioContext, id: string): Promise<readonly Hit[] | null> { return this.struck.get(id) ?? (await this.sample(ctx, id))?.facts.hits ?? null; }
+  /** The hits of a sample if it was measured before. */
+  hitsKnown(id: string): readonly Hit[] | undefined { return this.struck.get(id); }
+
   /** Forgets what was found of some samples. */
-  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); }); }
+  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.struck.delete(id); }); }
 
   private async work(ctx: BaseAudioContext, id: string, picture: boolean): Promise<AnalysedSample | null> {
     const plain = await zoneSounds.sample(ctx, id);
     if (!plain) return null;
     const { buffer, scale } = plain;
-    return { buffer, scale, ...await this.runner.run({ channels: channelsOf(buffer), rate: buffer.sampleRate, picture }) };
+    const found = await this.runner.run({ channels: channelsOf(buffer), rate: buffer.sampleRate, picture });
+    this.struck.set(id, found.facts.hits);
+    return { buffer, scale, ...found };
   }
 }
 

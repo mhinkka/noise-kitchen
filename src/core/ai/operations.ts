@@ -37,6 +37,7 @@ import { Fields, operationsOf } from './opFields';
 import { applyGroupOp, GROUP_OPS, isGroupOp } from './groupOps';
 import { applyLineOp } from './lineOps';
 import type { Melody } from '../analysis/melody';
+import type { Hit } from '../onsets';
 import { applyMelodyOp } from './melodyOps';
 import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
@@ -70,6 +71,8 @@ export interface EditWorld {
   sample: FindSample;
   /** The melody analyze_sound found in a sample, by its id; without this, none is known. */
   melody?(id: string): Melody | undefined;
+  /** The hits analyze_sound found in a sample, by its id; without this, none are known. */
+  hits?(id: string): readonly Hit[] | undefined;
   /** The colours new tracks and cables take in turn. */
   trackPalette: readonly string[];
   cablePalette: readonly string[];
@@ -211,7 +214,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       continue;
     }
     if (isClipOp(op)) {
-      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f);
+      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f, w.hits && (id => w.hits!(id)));
       s = done.song;
       done.made.forEach((id, i) => { made[op === 'copyClip' ? `copy ${i + 1} of ${at.clip.id}` : `part ${i + 2} of ${at.clip.id}`] = id; });
       changes.push({ text: done.text, track: at.track.id, clip: at.clip.id });

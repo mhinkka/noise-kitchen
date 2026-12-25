@@ -1483,7 +1483,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Context.* The samples window, *Sample properties*, the Analyse window and the tracker dialog each opened an audio output of their own and closed it again. Once they played without a sound while the song could be heard. The delay watch and *Restart audio now* (records 3 and 4) only care for the song's output, so nothing noticed or repaired theirs. The cause was not found: it could not be made to happen again.
 
 *Decision.*
-- **`SamplePreview` plays through `engine.liveOutput()`**, past the master volume, but in stereo and through the limiter, as the song does. At first it went straight to the speakers, and in Firefox a mono recording was again silent while the line moved. That could not be made to happen in a Firefox run by a script, where the signal was there at the output, so the cause is a guess: a single channel sent straight out can go to a speaker that is not there. It gets it from `LiveOutputContext`, asked for at each press, as a restart replaces it.
+- **`SamplePreview` plays through `engine.liveOutput()`**, straight to the speakers, past the master volume and the limiter. It gets it from `LiveOutputContext`, asked for at each press, as a restart replaces it.
 - **Only while the app's sound is paused** does it open an output of its own, as the song's is held then.
 
 *Consequences.*
@@ -1938,3 +1938,15 @@ A recording can sound up to 12 semitones higher or lower, and play from its end 
 - **Rounds of a take over a loop are dropped but the one that plays**, as their times count from the front. Other takes stay.
 - **Of a long recording only the part needed is made** (`partFor`), in steps of 15 seconds, since each such sound is a whole buffer. Below a minute, or in a loop, all of it is.
 - **Whatever reads the sound asks how it plays**: waves are drawn turned round, *Make notes from its melody* writes what is heard, and pieces go on into each other only where these settings are the same.
+
+## 129. Hits are marks to cut at, and what is put on the beat is not stretched
+
+The recording editor marks the hits of recordings, cuts at them, and puts the pieces on the grid (`core/hits.ts`).
+
+- **Marks, not cuts.** They are worked out from the sample whenever they are wanted, and nothing of them is in the song. They follow the clip however it is trimmed, fitted, repeated or turned round.
+- **The hits are those the stretcher keeps** (`core/onsets.ts`), now with how far the level rises at each. The slider goes by that, measured against the strongest of the whole recording. The stretcher goes on using all.
+- **A cut lies one edge (4 ms) before the hit**, so that the short fade of a cut (`EDGE`) does not take away its attack.
+- **Putting on the beat moves pieces and shortens them, but never lengthens them.** The plan was to let a piece play on into a gap after it. What follows it in its recording, though, is the hit of the next piece, which would be heard early and then again. A short gap after a drum is hardly heard; for sustained sounds, stretching between the hits would be the answer, and is left for later.
+- **Their order never changes.** Of two pieces nearest to the same line, the later keeps its distance to the one before, and none goes past a piece that is not to move.
+- **At most 400 cuts at once**, as a long take has thousands of hits, and each piece is a clip to draw.
+- **The assistant must call `analyze_sound` first**, as operations are pure and cannot listen, just as `addMelody` does.

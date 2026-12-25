@@ -8,6 +8,7 @@ import { splitClips, splitsAt } from '../clipCut';
 import { withFades } from '../clipFades';
 import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
 import { gapsClosedIn, putBefore, runOf } from '../clipOrder';
+import { cutAtAll, hitPlaces, MOST_CUTS, putOnBeat, strongest, type Hit } from '../hits';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
@@ -16,14 +17,14 @@ import type { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
 export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly string[]).includes(op);
 
-/** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. */
-export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields): { song: Song; text: string; made: string[] } {
+/** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. hits: those known of a sample. */
+export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined): { song: Song; text: string; made: string[] } {
   const where = `on “${trackName(track)}”`;
   if (op === 'copyClip') return copyClip(s, track, clip, f);
   if (op === 'unlinkClip') {
@@ -62,6 +63,8 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     const semis = f.num('semitones', -MAX_SEMIS, MAX_SEMIS);
     return { song: putClip(s, track.id, withSemis(clip, semis)), text: `Transposed a recording ${where} by ${semisText(semis)} semitones`, made: [] };
   }
+  if (op === 'splitAtHits') return splitAtHits(s, track, clip, f, hits);
+  if (op === 'putOnBeat') return onTheBeat(s, track, clip, f);
   if (op === 'clipVolume') {
     if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have a volume of their own. For notes, change their velocity with changeNotes, or the track with mix.`);
     const db = f.num('volume', MIN_GAIN_DB, MAX_GAIN_DB);
@@ -71,6 +74,26 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
   const fadeIn = f.optNum('in', 0, MAX_TAKE_SECS), fadeOut = f.optNum('out', 0, MAX_TAKE_SECS);
   if (fadeIn === undefined && fadeOut === undefined) throw new ToolInputError('setFades needs “in” or “out”, in seconds.');
   return { song: putClip(s, track.id, withFades(clip, { in: fadeIn, out: fadeOut })), text: `Changed the fades of a recording ${where}`, made: [] };
+}
+
+/** Splits a recording at its hits, all or the strongest. */
+function splitAtHits(s: Song, track: Track, clip: Clip, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined) {
+  if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have hits.`);
+  const most = f.optNum('most', 1, MOST_CUTS) ?? MOST_CUTS, known = hits?.(clip.audio.sample);
+  if (!known) throw new ToolInputError(`The hits of ${clip.id} are not known yet: call analyze_sound with its sample “${clip.audio.sample}” first.`);
+  const beats = strongest(hitPlaces(clip, s, known), Math.floor(most)).map(p => p.beat);
+  if (!beats.length) throw new ToolInputError(`No hit was found inside the clip ${clip.id}. Split it at bars with splitClip instead.`);
+  const { song, parts } = cutAtAll(s, [{ id: clip.id, beats }]);
+  return { song, text: `Split a recording on “${trackName(track)}” at ${beats.length === 1 ? 'a hit' : `${beats.length} hits`}`, made: parts };
+}
+
+/** Puts a recording on the grid, or all from it to another. */
+function onTheBeat(s: Song, track: Track, clip: Clip, f: Fields) {
+  const grid = f.num('grid', 1 / 8 - 1e-3, 16), to = f.has('to') ? f.str('to') : clip.id, last = track.clips.find(c => c.id === to);
+  if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes: quantize them with changeNotes.`);
+  if (!last || last.start < clip.start) throw new ToolInputError(`“to” must be a later clip on “${trackName(track)}”.`);
+  const ids = track.clips.filter(c => isAudioClip(c) && c.start >= clip.start && c.start <= last.start).map(c => c.id);
+  return { song: putOnBeat(s, ids, grid), text: `Put ${ids.length === 1 ? 'a recording' : `${ids.length} recordings`} on “${trackName(track)}” on the beat`, made: [] };
 }
 
 /** The most copies made at once. */

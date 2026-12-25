@@ -8,6 +8,7 @@ import { putClip, type Song } from '../../core/song';
 import { placedClips } from '../../core/timeline';
 import { SEMIS_TIP } from '../tracks/clipMenu';
 import type { SongEdits } from '../tracks/songEdits';
+import type { Hits } from './useHits';
 
 /** A number of the first piece selected, to type. Changing it changes all by the same amount; a burst of typing is one undo step. value: undefined where nothing is selected; tidy: brings what is typed within its limits. */
 function PieceNumber({ name, unit, about, title, value, min, max, step, tidy, change, edits, label }: {
@@ -51,6 +52,17 @@ export const PieceTranspose = ({ clip, ...how }: { clip?: AudioClip; change(s: S
 export function PieceBack({ clip, onBack }: { clip?: AudioClip; onBack(back: boolean): void }) {
   const on = !!clip?.audio.back;
   return <button className={'tl-metro' + (on ? ' on' : '')} aria-pressed={on} disabled={!clip} onClick={() => onBack(!on)} title={`Backwards: each selected piece plays the same sound in its place, from the end to the start.${clip?.audio.rounds ? ' Only the round that plays is kept; undo brings the others back.' : ''}`}><i className="swled" />Backwards</button>;
+}
+
+/** Shows the hits, with how many of them. why: why they cannot be cut at here. */
+export function PieceHitsButton({ hits: { on, setOn, share, setShare, busy }, why }: { hits: Hits; why?: string }) {
+  return (
+    <span className="tgroup">
+      <button className={'tl-metro' + (on ? ' on' : '')} aria-pressed={on} disabled={!!why} onClick={() => setOn(!on)}
+        title={why ?? 'Hits: marks where drums, notes or words are struck in the recordings. Click the flag of one to split there, or split at all of them at once.'}><i className="swled" />Hits</button>
+      {on && <input type="range" className="rec-hits" min={0} max={100} value={Math.round(share * 100)} disabled={busy} onChange={e => setShare(Number(e.target.value) / 100)} aria-label="How many hits" title="How many hits are marked: at the left only the strongest, at the right all" />}
+    </span>
+  );
 }
 
 /** How the selected pieces go: at their own speed, with the song, or that at half or double speed. onFit: asks how many beats the first one has, at a place of the screen. */

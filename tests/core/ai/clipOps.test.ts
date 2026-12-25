@@ -78,6 +78,19 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(song, [{ op: 'reverseRecording', clip: 'clip-notes' }], world)).toThrow(/holds notes/);
   });
 
+  it('split a recording at the hits that were found in it, and put the pieces on the beat', () => {
+    const hits = [{ at: 0, strength: 1 }, { at: 0.95, strength: 0.9 }, { at: 1.55, strength: 0.2 }, { at: 2.1, strength: 0.8 }], heard = { ...world, hits: (id: string) => (id === 'smp-a' ? hits : undefined) };
+    expect(() => editSong(song, [{ op: 'splitAtHits', clip: 'clip-rec' }], world)).toThrow(/analyze_sound/);
+    expect(() => editSong(song, [{ op: 'splitAtHits', clip: 'clip-notes' }], heard)).toThrow(/holds notes/);
+    const cut = editSong(song, [{ op: 'splitAtHits', clip: 'clip-rec', most: 2 }], heard), parts = Object.values(cut.made), was = song.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(parts).toHaveLength(2);
+    expect(Object.keys(editSong(song, [{ op: 'splitAtHits', clip: 'clip-rec' }], heard).made)).toHaveLength(3);
+    const on = editSong(cut.song, [{ op: 'putOnBeat', clip: 'clip-rec', to: parts[1], grid: 1 }], heard).song.tracks[0].clips;
+    expect(parts.map(id => on.find(c => c.id === id)!.start % 1)).toEqual([0, 0]);
+    expect(on.find(c => c.id === 'clip-rec')!.start).toBe(Math.round(was.start));
+    expect(() => editSong(cut.song, [{ op: 'putOnBeat', clip: parts[1], to: 'clip-rec', grid: 1 }], heard)).toThrow(/later clip/);
+  });
+
   it('set the volume of a recording, which is then read, and of no clip of notes', () => {
     const s = editSong(song, [{ op: 'clipVolume', clip: 'clip-rec', volume: -6 }], world).song, clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
     expect(describeClip(clip, s)).toMatchObject({ volume: '-6 dB' });

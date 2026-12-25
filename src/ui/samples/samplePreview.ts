@@ -1,27 +1,17 @@
 // Hearing a sample in the samples window, its properties or the Analyse window, apart from the song and past its volume. It plays through the audio output of
 // the song, which the app watches and restarts when it fails; only while the app's sound is paused, through one of its own. See decision 95.
 import { createContext, useContext, useEffect, useState } from 'react';
-import { masterLimiter } from '../../audio/limiter';
 import { getBuffer } from '../../audio/samples';
 
-/** An audio output, and the node that leads to the speakers. */
-export interface Output { ctx: AudioContext; into: AudioNode }
-/** Gives the output of the song as it is now, or null while the app's sound is paused. */
-export type LiveOutput = () => Output | null;
-
-/** An output of its own, with the limiter that the song's has. */
-function ownOutput(): Output {
-  const ctx = new AudioContext(), into = masterLimiter(ctx);
-  into.connect(ctx.destination);
-  return { ctx, into };
-}
+/** Gives the audio output of the song as it is now, or null while the app's sound is paused. */
+export type LiveOutput = () => AudioContext | null;
 /** The one of the app, for the dialogs that play samples. */
 export const LiveOutputContext = createContext<LiveOutput>(() => null);
 
 /** Plays one sample at a time. live: the song's output. */
 export class SamplePreview {
   /** Its own output, made when first needed. */
-  private own?: Output;
+  private own?: AudioContext;
   /** What plays now, with the output it plays through. */
   private ctx?: AudioContext;
   private source?: AudioBufferSourceNode;
@@ -36,20 +26,18 @@ export class SamplePreview {
   /** Plays a sample, by its id or as its sound, in place of any playing. onEnd: called when it has ended by itself, or could not be played; start: from where, in seconds. Call it from a click. */
   async play(sample: string | (() => AudioBuffer), onEnd: () => void, start = 0) {
     this.stop();
-    const { asked } = this, { ctx, into } = this.live() ?? (this.own ??= ownOutput());
+    const { asked } = this, ctx = this.live() ?? (this.own ??= new AudioContext());
     void ctx.resume().catch(() => {});
     const buffer = typeof sample === 'string' ? await getBuffer(ctx, sample) : sample();
     if (asked !== this.asked) return;
     if (!buffer) { onEnd(); return; }
     const source = new AudioBufferSourceNode(ctx, { buffer });
-    // Always in stereo, as the song is: a single channel can end up in a speaker that is not there
-    const both = new GainNode(ctx, { channelCount: 2, channelCountMode: 'explicit' });
-    source.connect(both).connect(into);
+    source.connect(ctx.destination);
     const over = () => { if (this.source === source) { this.source = undefined; onEnd(); } };
     // An output that is restarted takes what plays with it, and says so in no other way
     const changed = () => { if (ctx.state === 'closed') over(); };
     ctx.addEventListener('statechange', changed);
-    source.onended = () => { ctx.removeEventListener('statechange', changed); both.disconnect(); over(); };
+    source.onended = () => { ctx.removeEventListener('statechange', changed); over(); };
     this.ctx = ctx;
     this.source = source;
     this.from = ctx.currentTime - start;
@@ -71,7 +59,7 @@ export class SamplePreview {
   /** Stops, and lets go of its own output. */
   close() {
     this.stop();
-    void this.own?.ctx.close().catch(() => {});
+    void this.own?.close().catch(() => {});
     this.own = this.ctx = undefined;
   }
 }

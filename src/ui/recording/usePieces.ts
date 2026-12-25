@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { gainDb, isAudioClip, withGain, type AudioClip } from '../../core/audioClips';
 import { withSemis } from '../../core/audioTurn';
 import { splitPlace } from '../../core/clipCut';
+import { cutAtAll, MOST_CUTS, putOnBeat } from '../../core/hits';
 import { dbOf } from '../../core/levels';
 import { gainOfLine, lineOfGain } from '../../core/recordingPieces';
 import { putClip, type Clip, type Song } from '../../core/song';
@@ -78,14 +79,29 @@ export function usePieces({ clips, song, edits, draft, view, grid, alone, height
     // Holding the key down is one undo step
     if (e.repeat) edits.set(fn); else edits.change(fn, label(ids));
   };
+  /** Cuts pieces at the hits that show, places being where, by their ids: the selected ones, or all if none is. The parts are selected then. */
+  const cutAtHits = (places: ReadonlyMap<string, readonly number[]>) => {
+    const cuts = [...places].filter(([id]) => !selected.length || selected.includes(id)).map(([id, beats]) => ({ id, beats })), count = cuts.reduce((n, c) => n + c.beats.length, 0);
+    if (!count) { flash(selected.length ? 'No hits are marked in the selected pieces.' : 'No hits are marked.'); return; }
+    if (count > MOST_CUTS) { flash(`That would be ${count} cuts, and ${MOST_CUTS} at once is the most: select fewer pieces, or mark fewer hits.`); return; }
+    const { song: next, parts } = cutAtAll(song, cuts);
+    edits.change(s => (s === song ? next : cutAtAll(s, cuts).song), `Split at ${count === 1 ? 'a hit' : `${count} hits`}`);
+    select([...cuts.map(c => c.id), ...parts]);
+  };
+  /** Puts the selected pieces on the grid, or all if none is selected. */
+  const onBeat = (all: readonly string[]) => {
+    const ids = selected.length ? selected : all;
+    if (putOnBeat(song, ids, grid) === song) { flash('They are on the beat already.'); return; }
+    edits.change(s => putOnBeat(s, ids, grid), `Put ${ids.length === 1 ? 'a recording' : 'recordings'} on the beat`);
+  };
   /** Keys that a clip of the grid has no use for. Returns whether this is one. */
   const refused = (e: React.KeyboardEvent) => {
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
     const moves = k.startsWith('arrow') && !e.shiftKey && !(e.target as HTMLElement).closest('[role=slider],input,select');
-    if (!alone || !(ctrl ? ['e', 'd', 'v', 'x'].includes(k) : moves)) return false;
+    if (!alone || !(ctrl ? ['e', 'd', 'v', 'x'].includes(k) : moves || k === 'q')) return false;
     flash(ALONE);
     return true;
   };
-  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
+  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, cutAtHits, onBeat, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
     higherBy: (s: Song, semis: number) => higher(s, selected, semis), semisLabel: () => `Transposed ${selected.length === 1 ? 'a recording' : 'recordings'}` };
 }

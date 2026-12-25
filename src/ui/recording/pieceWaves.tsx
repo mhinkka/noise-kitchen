@@ -11,10 +11,9 @@ import { beatLine, gridStep, type Snap } from '../../core/timeline';
 import { needsSound, waveColumns } from '../../core/waveColumns';
 import { useTheme } from '../themes';
 import { BINS_PER_SECOND, takePeaks } from '../tracks/takePeaks';
+import { useViewPart } from './viewPart';
 import { waveSounds } from './waveSounds';
 
-/** How many views wide the canvas is, and how much of a view lies before the one in sight as it moves on. */
-const VIEWS = 3, BEFORE = 0.5;
 /** Lines nearer than this are left out, in pixels. */
 const NEAREST_LINES = 7;
 /** What is left free over and under the loudest wave, in pixels. */
@@ -75,15 +74,7 @@ export function PieceWaves({ width, height, scroller, ...picture }: Picture & { 
   useEffect(() => takePeaks.subscribe(() => setPeaked(n => n + 1)), []);
   // They are kept while the editor is open only
   useEffect(() => () => waveSounds.forget(), []);
-  const [view, setView] = useState(0);
-  useEffect(() => {
-    const s = scroller.current!;
-    const moved = () => setView(Math.floor(s.scrollLeft / Math.max(1, s.clientWidth)));
-    moved();
-    s.addEventListener('scroll', moved, { passive: true });
-    return () => s.removeEventListener('scroll', moved);
-  }, [scroller, width, zoom]);
-  const x0 = Math.max(0, Math.round((view - BEFORE) * width)), wide = width * VIEWS;
+  const { x0, wide } = useViewPart(scroller, width, zoom);
   useLayoutEffect(() => {
     const el = canvas.current!, g = el.getContext('2d'), density = Math.min(MAX_DENSITY, devicePixelRatio || 1);
     el.width = Math.round(wide * density);

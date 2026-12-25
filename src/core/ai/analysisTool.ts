@@ -94,7 +94,7 @@ const ATTACKS = 12, RHYTHM = 4;
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
 function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
-  const beats = f.onsets.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
+  const beats = f.hits.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
   return {
     sample: name, id,
     length: `${timeText(f.secs)}, ${f.channels > 1 ? `stereo${f.alike === undefined ? '' : f.alike > 0.99 ? ' (both sides the same)' : `, sides alike ${f.alike.toFixed(2)}`}` : 'mono'}${rate ? `, a file at ${rate} Hz, which can hold nothing above ${hzText(rate / 2)}` : ''}`,
@@ -108,7 +108,7 @@ function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody }: Analy
     character: `${characterText(f.noise)} (${f.noise.toFixed(2)})`,
     ...(f.partials.length ? { partials: f.partials.map(p => `${hzText(p.hz)} ${Math.round(p.db)}`).join(', ') } : {}),
     time: `attack ${timeText(f.attack)}, ${f.decay === undefined ? 'never 20 dB quieter than its loudest' : `20 dB quieter ${timeText(f.decay)} after its loudest`}`,
-    ...(f.onsets.length > 1 ? { startsAt: `${f.onsets.slice(0, ATTACKS).map(t => t.toFixed(2)).join(', ')} s${f.onsets.length > ATTACKS ? ` and ${f.onsets.length - ATTACKS} more` : ''}` } : {}),
+    ...(f.hits.length > 1 ? { startsAt: `${f.hits.slice(0, ATTACKS).map(h => h.at.toFixed(2)).join(', ')} s${f.hits.length > ATTACKS ? ` and ${f.hits.length - ATTACKS} more` : ''}` } : {}),
     ...(beats ? { ifItIsALoop: `${+beats.beats.toFixed(2)} beats at ${beats.bpm.toFixed(1)} bpm (a guess)` } : {}),
     course: f.course.map(m => `${m.at.toFixed(2)} s: ${row(m.octaves)}`),
     ...(jump === undefined ? {} : { loop: `its wave jumps by ${Math.round(jump * 100)}% of its peak where the loop goes round${jump > 0.1 ? ', which may click' : ''}` }),

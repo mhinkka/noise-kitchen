@@ -34,7 +34,7 @@ export function AnalysisView({ name, sound, found, over, marks, barAt, loop, chi
   const listening = useSoundListening(sound), { secs } = found.picture;
   const wave = useMemo(() => wavePeaks(oneChannel(channels(sound)), 1600), [sound]);
   const { scene, levels, pixels } = useMemo(() => {
-    const s: Scene = { shown, picture: found.picture, wave, range, over, marks, attacks: found.facts.onsets, loop }, l = levelsOf(s);
+    const s: Scene = { shown, picture: found.picture, wave, range, over, marks, attacks: found.facts.hits.map(h => h.at), loop }, l = levelsOf(s);
     return { scene: s, levels: l, pixels: pictureCanvas(s, l) };
   }, [shown, found, wave, range, over, marks, loop]);
 

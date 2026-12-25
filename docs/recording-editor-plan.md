@@ -1,7 +1,7 @@
 # Plan: an editor for recordings
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 76, 77, 78, 80, 98, 104, 117 and 125.
-Status: **phases 1, the view, and 2, transposing and playing backwards, are built** (decisions 126 and 128). Phases 3 and 4 are not: before them, the user listens to how transposing sounds. The user has agreed to an editor that opens as the piano roll does, but for recordings, and to phase 1 as planned here.
+Status: **phases 1, the view, 2, transposing and playing backwards, and 3, hits, are built** (decisions 126, 128 and 129). Phase 4 is not. The user has agreed to an editor that opens as the piano roll does, but for recordings, and to phase 1 as planned here.
 
 ## What it should do
 
@@ -66,7 +66,7 @@ Two new fields of `AudioTake`, both optional:
 
 A *Hits* button with a light shows thin marks at the hits found, and a slider says how many: only the strongest, or all. Clicking a mark splits there. *Split at all hits* does it for the pieces selected, or the whole recording.
 
-*Put on the beat* then moves each piece so that it starts on the grid. A gap left behind a piece is closed by letting it play on into the sound that followed it, for up to the length of the gap. Nothing is stretched.
+*Put on the beat* then moves each piece so that it starts on the grid. Nothing is stretched. The plan was to close a gap left behind a piece by letting it play on into the sound that followed it, but that sound is the hit of the next piece, which would then be heard twice; so the gap stays (decision 129).
 
 **Later, perhaps:** stretching between the hits instead of moving pieces, so that sustained sounds have no seams.
 
@@ -133,7 +133,7 @@ Each can be used by itself, and ends with tests, the README, a record in decisio
 
 1. **The view** (done). Opening, the waveform at all zooms, selecting, splitting, moving, trimming, fades, volume, tempo, playing a passage, the grid's clips. Nothing new in the sound.
 2. **Transpose and backwards** (done), in the editor, in the clip's menu and by the assistant. Before the rest is built on it, the user listens to a trial of transposing, as was done for stretching.
-3. **Hits.** Marks, splitting at them, putting pieces on the beat.
+3. **Hits** (done). Marks, splitting at them, putting pieces on the beat.
 4. **Join and slice.**
 
 ## Risks
