@@ -1,21 +1,21 @@
 /* Drop-down menus: items, badges, family headings. */
-.tools :is(.pm-list,.pm-sub) button.cur{color:#ffd27a;font-weight:600}
+.tools :is(.pm-list,.pm-sub) button.cur{color:var(--accent-ink);font-weight:600}
 /* A menu without sub-menus may scroll; one with flyouts must not, or it would clip them */
 .pm-list:not(:has(.pm-cat)){max-height:calc(100vh - 70px);overflow-y:auto}
 .tools :is(.pm-list,.pm-sub) li>button>:is(span:first-child,.pm-bar+span){flex:1}
-.pm-mod{display:inline-block;min-width:72px;color:#ffd27a;font-weight:700}
+.pm-mod{display:inline-block;min-width:72px;color:var(--accent-ink);font-weight:700}
 /* How many of a module the rack holds: a pill, unlike the plain grey shortcut hints */
-.pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:9px;background:#34363c;border:1px solid #4a4c53;color:#d8dae0;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:9px;background:var(--hover);border:1px solid var(--edge-strong);color:var(--ink-soft);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 /* A bypassed module: dimmed, with a BYP tag in its header. Its controls still work. */
 .mod.bypassed>:not(.mod-head){opacity:.45;filter:saturate(.3)}
 .mod.bypassed .screw.tl{display:none}
 @container (max-width:130px){.mod.bypassed .mod-head{padding-left:36px}}
-.byp-tag{position:absolute;left:5px;top:5px;z-index:1;padding:0 4px;border-radius:3px;background:#e8a23a;color:#1b1b1d;font:700 9px/14px var(--cond);letter-spacing:.06em}
+.byp-tag{position:absolute;left:5px;top:5px;z-index:1;padding:0 4px;border-radius:3px;background:var(--amber);color:var(--on-accent);font:700 9px/14px var(--cond);letter-spacing:.06em}
 
 /* Family headings in the module menus. They stay pinned at the top while their family scrolls past:
    under the search box where there is one (--pm-head-top). */
-.pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:#1f2024;
-  color:var(--hc,#8a8d96);font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #3a3b40}
+.pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:var(--menu);
+  color:var(--hc,var(--faint));font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid var(--edge)}
 .pm-head:first-child,.pm-searchrow+.pm-head{border-top:0}
 :is(.pm-list,.pm-sub):has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
 /* A menu drawn over the page, from a button in a dialog: over the dialogs, under the tooltip */
@@ -35,6 +35,6 @@
 .undo-btn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .undo-list{max-width:min(420px,calc(100vw - 32px));max-height:min(60vh,480px);overflow-y:auto}
 .modmenu .undo-list button{width:100%;white-space:normal}
-.modmenu .undo-list button.undone{color:#8f929b}
-.modmenu .undo-list button[aria-checked=true]{background:#3c3222}
-.modmenu .undo-list button[aria-checked=true]:is(:hover,:focus-visible){background:#4a3d28}
+.modmenu .undo-list button.undone{color:var(--faint)}
+.modmenu .undo-list button[aria-checked=true]{background:var(--accent-bg)}
+.modmenu .undo-list button[aria-checked=true]:is(:hover,:focus-visible){background:var(--accent-bg)}

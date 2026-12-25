@@ -5,6 +5,7 @@ import { useAudio, usePanel } from '../context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas, T } from '../controls';
 import { useRaf } from '../hooks';
 import { type SpectrumAudio, LONG, SHORT } from '../../modules/spectrum';
+import { colors } from '../themes';
 
 /** The panel of SPECTRUM. */
 export default function SpectrumPanel() {
@@ -17,7 +18,7 @@ export default function SpectrumPanel() {
     if (past) view.drawPicture(g, W, H);
     else {
       drawGrid(g, W, H, 10, 4);
-      view.drawLine(g, W, H, range, a.cableColor(mod.id, 'in', false) ?? '#ffd54a');
+      view.drawLine(g, W, H, range, a.cableColor(mod.id, 'in', false) ?? colors().trace);
     }
   });
   return <>

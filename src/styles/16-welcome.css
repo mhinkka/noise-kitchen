@@ -3,16 +3,16 @@
 .lib.welcome:focus{outline:none}
 .welcome .about-head .empty+.empty{margin-top:8px}
 .welcome-starts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
-.welcome-start{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;border:1px solid #34353a;border-radius:10px;background:#232428}
+.welcome-start{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--header)}
 .lib .welcome-start h4{margin:0;font-size:19px;color:var(--ink)}
-.lib button.welcome-pick:not(.card):not(.close){width:100%;padding:8px 12px;background:#141416;font-size:16px;text-align:left}
-.lib button.welcome-pick:not(.card):not(.close):hover{background:#1b1b1f}
+.lib button.welcome-pick:not(.card):not(.close){width:100%;padding:8px 12px;background:var(--well);font-size:16px;text-align:left}
+.lib button.welcome-pick:not(.card):not(.close):hover{background:var(--bar)}
 .welcome-pick .inst-name{flex:1;max-width:none}
-.welcome-desc{flex:1;font-size:14px;color:#b7b7be}
-.lib.welcome .lib-one>h4{margin:16px 0 6px;font-size:17px;color:#cfcfd6}
-.welcome-steps{margin:0;padding-left:20px;display:grid;gap:5px;font-size:14.5px;line-height:1.45;color:#c3c3ca}
+.welcome-desc{flex:1;font-size:14px;color:var(--ink-dim)}
+.lib.welcome .lib-one>h4{margin:16px 0 6px;font-size:17px;color:var(--ink-soft)}
+.welcome-steps{margin:0;padding-left:20px;display:grid;gap:5px;font-size:14.5px;line-height:1.45;color:var(--ink-dim)}
 .welcome-steps b{color:var(--ink)}
 .welcome-links{display:flex;flex-wrap:wrap;gap:4px 20px;margin:14px 0 0;font-size:14px}
-.welcome a{color:#f2b134}
+.welcome a{color:var(--accent)}
 .welcome .about-bar{align-items:center;gap:12px;justify-content:space-between}
 @media (max-width:520px){.welcome .about-head{flex-direction:column;align-items:flex-start}}

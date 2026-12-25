@@ -12,7 +12,7 @@ function HeldLed({ ch }: { ch: 1 | 2 }) {
   useRaf(() => {
     const el = ref.current, v = audio()?.level(ch) ?? 0;
     if (!el) return;
-    const c = v >= 0 ? '#ff4a3d' : '#5dff6a', x = Math.min(1, Math.abs(v) / 5);
+    const c = v >= 0 ? 'var(--led-down)' : 'var(--led-up)', x = Math.min(1, Math.abs(v) / 5);
     el.style.background = c;
     el.style.boxShadow = `0 0 ${2 + 10 * x}px ${c}`;
     el.style.opacity = String(0.12 + 0.88 * Math.sqrt(x));

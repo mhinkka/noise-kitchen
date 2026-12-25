@@ -14,8 +14,8 @@ function ReturnLight() {
     if (!m) return;
     const x = Math.min(1, (4 * m.level()) / FULL); // sends are mostly quiet: a quarter of full scale lights it fully
     if (led.current) {
-      led.current.style.background = '#5dff6a';
-      led.current.style.boxShadow = `0 0 ${2 + 10 * x}px #5dff6a`;
+      led.current.style.background = 'var(--led-up)';
+      led.current.style.boxShadow = `0 0 ${2 + 10 * x}px var(--led-up)`;
       led.current.style.opacity = String(0.12 + 0.88 * Math.sqrt(x));
     }
     const says = m.inTrack() ? 'From other tracks: by their → sliders, or all of a group’s.' : 'Silent outside a track.';

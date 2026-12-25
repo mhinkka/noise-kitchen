@@ -50,10 +50,10 @@ const isBase = (pitch: number, key?: SongKey) => pitch % 12 === (key?.root ?? 0)
 /** The rows of the top octave as a background, which repeats: black keys darker, or with a key all notes outside it, and a clearer line under each C or root. */
 const rowsOf = (key?: SongKey) => `linear-gradient(${RollRows.every.pitches.slice(0, 12).map((p, i) => {
   const at = (px = 0) => `calc(${i + 1}*var(--row) - ${px}px)`;
-  return `${key ? (inKey(key, p) ? '#232428' : '#0f1012') : isBlackKey(p) ? '#131416' : '#1c1d20'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? '#8a7340' : '#55575e') : '#26272b'} ${at(1)} ${at()}`;
+  return `${key ? (inKey(key, p) ? 'var(--header)' : 'var(--row-out)') : isBlackKey(p) ? 'var(--well)' : 'var(--dialog)'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? 'var(--row-root)' : 'var(--groove)') : 'var(--grid-beat)'} ${at(1)} ${at()}`;
 }).join(',')})`;
 /** The rows of drums as a background: all alike. */
-const DRUM_ROWS = 'linear-gradient(#1c1d20 calc(var(--row) - 1px),#0b0c0d 0)';
+const DRUM_ROWS = 'linear-gradient(var(--dialog) calc(var(--row) - 1px),var(--gap) 0)';
 
 /** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows the instrument again. */
 export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording, onClose }: {
@@ -273,7 +273,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
             <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
               style={{
                 height: rows.pitches.length * row,
-                background: `${barLines(song, lines, '#6b6d76', bar => bar)},${barLines(song, lines, '#34353b', bar => gridStep(snap, bar) || beatLine(bar))},${painted}`,
+                background: `${barLines(song, lines, 'var(--ghost)', bar => bar)},${barLines(song, lines, 'var(--grid-line)', bar => gridStep(snap, bar) || beatLine(bar))},${painted}`,
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />

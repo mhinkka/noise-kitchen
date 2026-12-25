@@ -11,7 +11,7 @@ export default function FuncPanel() {
       <div key={c} className="funcch">
         <span className="utiln">{c}</span>
         <K p={'rise' + c} size="sm" /><K p={'fall' + c} size="sm" /><K p={'curve' + c} size="sm" />
-        <Led color="#ff9a3d" get={() => audio()?.level(c) ?? 0} />
+        <Led color="var(--caution)" get={() => audio()?.level(c) ?? 0} />
         <T p={'cycle' + c} />
       </div>
     ))}

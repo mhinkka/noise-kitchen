@@ -11,6 +11,8 @@ import { SamplePicker } from '../samples/samplePicker';
 import { rackScale } from '../zoom';
 import { changedKnob } from '../../core/undoLabels';
 import type { Status, SamplerAudio } from '../../modules/sampler';
+import { colors } from '../themes';
+import { faded } from '../../core/themes';
 
 // ── Panel ──────────────────────────────────────────────────────────
 
@@ -54,11 +56,11 @@ function Waveform() {
     const c = prepareCanvas(cv.current), m = audio();
     if (!c || !m) return;
     const { g, W, H } = c;
-    g.fillStyle = '#11151a';
+    g.fillStyle = colors().screenSoft;
     g.fillRect(0, 0, W, H);
     const b = m.buffer();
     if (!b) {
-      g.fillStyle = '#8b96a3';
+      g.fillStyle = colors().screenDim;
       g.font = '600 12px "Barlow Condensed", sans-serif';
       g.textAlign = 'center';
       g.fillText(STATUS_TEXT[m.status()], W / 2, H / 2 + 4);
@@ -69,13 +71,13 @@ function Waveform() {
     g.fillStyle = spec.def.color;
     for (let x = 0; x < W; x++) g.fillRect(x, H / 2 - k.hi[x] * (H / 2 - 3), 1, Math.max(1, (k.hi[x] - k.lo[x]) * (H / 2 - 3)));
     const P = mod.params, s = Math.min(P.start, P.end) * W, e = Math.max(P.start, P.end) * W;
-    g.fillStyle = 'rgba(8,10,12,.68)';
+    g.fillStyle = faded(colors().screenShade, .68);
     g.fillRect(0, 0, s, H);
     g.fillRect(e, 0, W - e, H);
     const lit = grab.current ?? hot.current;
     for (const id of ['start', 'end'] as const) {
       const x = Math.round(P[id] * W), on = lit === id;
-      g.fillStyle = on ? '#ffd54a' : '#fff';
+      g.fillStyle = on ? colors().trace : colors().screenBright;
       g.fillRect(x - (on ? 1 : 0.75), 0, on ? 2 : 1.5, H);
       g.beginPath();
       g.moveTo(x - 5, 0); g.lineTo(x + 5, 0); g.lineTo(x, 7);
@@ -84,7 +86,7 @@ function Waveform() {
     drawPlaying(g, voices().flatMap(v => v.playing()), W, H, [s, e]);
     g.font = '600 11px "Barlow Condensed", sans-serif';
     g.textAlign = 'left';
-    g.fillStyle = '#c9d2dc';
+    g.fillStyle = colors().screenInk;
     g.fillText(`${b.duration.toFixed(2)} s${P.loop >= 0.5 ? ' · loop' : ''}${P.rev >= 0.5 ? ' · reversed' : ''}`, 4, 12);
   });
 

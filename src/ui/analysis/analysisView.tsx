@@ -8,9 +8,10 @@ import { exportName } from '../../core/fileName';
 import { clamp } from '../../core/params';
 import { saveFile } from '../download';
 import { useRaf } from '../hooks';
-import { PLAYING_COLOR } from '../playLines';
 import { useSoundListening } from '../samples/samplePreview';
-import { drawScene, FIRST, hzAt, levelsOf, noteAt, pictureCanvas, placesOf, SECOND, shareOf, wavePeaks, type Scene, type Shown, type TimeMark } from './picture';
+import { drawScene, hzAt, levelsOf, noteAt, pictureCanvas, placesOf, shareOf, wavePeaks, type Scene, type Shown, type TimeMark } from './picture';
+import { colors } from '../themes';
+import { faded } from '../../core/themes';
 
 /** Where the reading is taken: shares of the time and of the pitch, from 0 to 1. */
 interface Spot { time: number; pitch: number }
@@ -63,13 +64,13 @@ export function AnalysisView({ name, sound, found, over, marks, barAt, loop, chi
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, size.w, size.h);
     if (spot) {
-      g.fillStyle = 'rgba(255,255,255,.65)';
+      g.fillStyle = faded(colors().screenBright, .65);
       const x = b.x + (across ? spot.pitch : spot.time) * b.w;
       g.fillRect(x, b.y, 1, across ? b.h : (w ? w.y + w.h : b.y + b.h) - b.y);
       if (!across) g.fillRect(b.x, b.y + (1 - spot.pitch) * b.h, b.w, 1);
     }
     const at = listening.place();
-    if (at !== null && !across) { g.fillStyle = PLAYING_COLOR; g.fillRect(b.x + at * b.w - 0.75, b.y, 1.5, (w ? w.y + w.h : b.y + b.h) - b.y); }
+    if (at !== null && !across) { g.fillStyle = colors().on; g.fillRect(b.x + at * b.w - 0.75, b.y, 1.5, (w ? w.y + w.h : b.y + b.h) - b.y); }
   });
 
   const spotAt = (e: React.PointerEvent | React.MouseEvent): Spot => {
@@ -100,9 +101,9 @@ export function AnalysisView({ name, sound, found, over, marks, barAt, loop, chi
     paint(c);
     out.width = c.width; out.height = c.height + head;
     const g = out.getContext('2d')!;
-    g.fillStyle = '#0d0e12';
+    g.fillStyle = colors().screenDeep;
     g.fillRect(0, 0, out.width, out.height);
-    g.fillStyle = '#e8e9ee';
+    g.fillStyle = colors().screenInk;
     g.font = `${Math.round(14 * dpr)}px sans-serif`;
     g.fillText(over ? `${name}, with ${over.name}` : name, 10 * dpr, 18 * dpr, out.width - 20 * dpr);
     g.drawImage(c, 0, head);
@@ -124,8 +125,8 @@ export function AnalysisView({ name, sound, found, over, marks, barAt, loop, chi
       <p id="ana-how" className="ana-hidden">{across ? 'The arrow keys read the level at a pitch.' : 'The arrow keys read the level at a time and a pitch, with Shift in larger steps. Enter plays from there.'}</p>
     </div>
     {over && <p className="ana-legend">{across
-      ? <><i style={{ background: FIRST }} />{name} <i style={{ background: SECOND }} />{over.name}</>
-      : <><i style={{ background: SECOND }} />Blue is where {over.name} is as loud as {name}, or louder, and may cover it.</>}</p>}
+      ? <><i style={{ background: 'var(--screen-wave)' }} />{name} <i style={{ background: 'var(--screen-blue)' }} />{over.name}</>
+      : <><i style={{ background: 'var(--screen-blue)' }} />Blue is where {over.name} is as loud as {name}, or louder, and may cover it.</>}</p>}
     <p className="ana-read" role="status">{reading ?? (note || (across ? 'Point at the picture to read it.' : 'Point at the picture to read it, or press in it to hear from there.'))}</p>
     <div className="ana-bar">
       <span role="group" aria-label="What is shown">

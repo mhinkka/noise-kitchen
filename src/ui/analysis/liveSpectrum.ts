@@ -2,6 +2,8 @@
 // those of the Analyse window.
 import { heat, type LiveLevels, LOW_NOTE, noteOf, noteOfRow, Rows, ROWS, SEMITONES } from '../../core/analysis/scale';
 import { clamp, noteName } from '../../core/params';
+import { colors } from '../themes';
+import { faded } from '../../core/themes';
 
 /** Where the long look, which tells low notes apart, gives way to the short one, which is quicker: over an octave around this frequency, in Hz. */
 const JOIN = 500;
@@ -78,9 +80,9 @@ export class LiveSpectrum {
     for (let n = 24; n <= 120; n += 24) {
       const { x, y } = place(n);
       if (y < 10 || y > H) continue;
-      g.fillStyle = 'rgba(0,0,0,.55)';
+      g.fillStyle = faded(colors().screenShade, .55);
       g.fillRect(x - 2, y - 9, 16, 11);
-      g.fillStyle = '#d6d9e0';
+      g.fillStyle = colors().screenInk;
       g.fillText(noteName(n - 60), x, y);
     }
   }

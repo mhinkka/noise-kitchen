@@ -1834,3 +1834,13 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **What is played into a clip that goes round** lands where the clip was then: beat minus start, within its length (`core/slotRecording.ts`).
 - **Knobs turned meanwhile are not recorded**, as a clip of the grid has no place for lines.
 - **The microphone's take arrives after its end**, so its first round is silent for a moment, and it is heard from there on.
+
+## 120. Every colour has a name, and a theme is a list of them
+
+The styles had some 1100 colours written out, about 330 different ones, so that no other look was possible. Now a colour is named by what it is for (`ColorName`), and a theme is a list of about 190 of them (`core/themes/`). The styles read them as CSS variables, and
+canvases, which cannot, ask `colors()` (`ui/themes.ts`) as they draw. *Mixed* is the app as it was: its colours are also in `styles/00-theme.css`, so that the page is right before a script has run, and a test compares the two.
+
+- **Why so many names.** 45 were planned. But a light and a text of the same green (`on`, `onText`) part ways in a pale theme, as do a bright border and a white text on a red button. Two names with the same colour in Mixed are therefore no mistake.
+- **Colours a shade apart became one.** Everything was compared with the version before, element by element, over all modules and the main views. The differences left are small, such as the grey of a jack's light or the green of a meter.
+- **Black stays written out** where it is a shadow or darkens what is below, and so does white that is let through, for shine. The logo keeps its own colours.
+- **A test refuses a colour written out**, and a name given to something else as well: `--head` was the width of the track heads, so the colour is `header`.

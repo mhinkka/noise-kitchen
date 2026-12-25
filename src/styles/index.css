@@ -1,6 +1,7 @@
 /* All the app's styles, in cascade order. The order matters: where two rules are equally specific, the
    later file wins. New styles go in the file for their feature, or in a new file imported at the end;
    give new components a class prefix of their own, as rules here are global (see AGENTS.md, Known traps). */
+@import './00-theme.css';
 @import './01-base-toolbar.css';
 @import './21-scrollbars.css';
 @import './02-rack-modules.css';

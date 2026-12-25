@@ -107,7 +107,7 @@ const copiedKind = () => trackClipboard.read()?.kind;
 const ownValue = (s: Song, t: Track, l: TrackLine) => (isMixPlace(l) ? mixValue(s, t.id, l) : flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param]) ?? l.pd.def;
 
 /** The colour of the master volume's line. */
-const MASTER_COLOR = '#d8d2c0';
+const MASTER_COLOR = 'var(--cream)';
 /** A row of the master volume's line has no track to show. */
 const noTrack = () => {};
 
@@ -483,8 +483,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer}>
         <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : ''))} ref={body} style={{
           width: launch ? Math.max(width, head + BACKS + (scenes.length + 1) * CELL) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
-          '--lines-ruler': barLines(barsShown, { until: beats, zoom }, '#55575e', b => b), '--lines-bar': barLines(barsShown, { until: beats, zoom }, '#3a3b41', b => b),
-          '--lines-beat': zoom < 8 ? 'none' : barLines(barsShown, { until: beats, zoom }, '#26272b', beatLine),
+          '--lines-ruler': barLines(barsShown, { until: beats, zoom }, 'var(--groove)', b => b), '--lines-bar': barLines(barsShown, { until: beats, zoom }, 'var(--edge)', b => b),
+          '--lines-beat': zoom < 8 ? 'none' : barLines(barsShown, { until: beats, zoom }, 'var(--grid-beat)', beatLine),
         } as React.CSSProperties}>
           {launch ? <SceneHeads song={song} engine={engine} state={state} edits={edits} draft={draft} scroller={() => scrollerRef.current} inset={head} /> : <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
             sections={withSections && <SectionRow song={song} engine={engine} edits={edits} view={view} draft={draft} zoom={zoom} flash={flash} />}

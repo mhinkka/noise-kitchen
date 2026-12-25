@@ -22,33 +22,33 @@ export type CodeLanguage = 'javascript' | 'json';
 
 /** Colours for the code, in the app's dark palette with its amber accent. */
 const colours = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: '#f2b134' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: '#7d8590', fontStyle: 'italic' },
-  { tag: [t.string, t.special(t.string)], color: '#9ad27a' },
-  { tag: [t.number, t.bool, t.null], color: '#e59a6b' },
-  { tag: [t.propertyName], color: '#8cc4ff' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#d7b6ff' },
-  { tag: [t.className, t.typeName], color: '#f7d87c' },
-  { tag: [t.operator, t.punctuation, t.bracket], color: '#c9c9d1' },
-  { tag: t.invalid, color: '#ff8a7a' },
+  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: 'var(--accent)' },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--code-comment)', fontStyle: 'italic' },
+  { tag: [t.string, t.special(t.string)], color: 'var(--code-string)' },
+  { tag: [t.number, t.bool, t.null], color: 'var(--code-number)' },
+  { tag: [t.propertyName], color: 'var(--code-name)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: 'var(--code-call)' },
+  { tag: [t.className, t.typeName], color: 'var(--code-type)' },
+  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--ink-soft)' },
+  { tag: t.invalid, color: 'var(--bad-ink)' },
 ]);
 
 /** The editor's look: dark, matching the dialogs it sits in. */
 const look = EditorView.theme({
-  '&': { color: '#e6e6ea', backgroundColor: '#141416', border: '1px solid #3a3b40', borderRadius: '6px', fontSize: '13px' },
-  '&.cm-focused': { outline: '2px solid #f2b13499', outlineOffset: '1px' },
+  '&': { color: 'var(--ink)', backgroundColor: 'var(--well)', border: '1px solid var(--edge)', borderRadius: '6px', fontSize: '13px' },
+  '&.cm-focused': { outline: '2px solid color-mix(in srgb,var(--accent) 60%,transparent)', outlineOffset: '1px' },
   '.cm-scroller': { fontFamily: 'ui-monospace, Consolas, monospace', lineHeight: '1.45' },
-  '.cm-content': { caretColor: '#f2b134' },
-  '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#f2b134' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: '#f2b13440' },
-  '.cm-gutters': { backgroundColor: '#1a1b1e', color: '#6b6d75', border: 'none', borderRight: '1px solid #2c2d31' },
-  '.cm-activeLine': { backgroundColor: '#ffffff08' },
-  '.cm-activeLineGutter': { backgroundColor: '#ffffff0d', color: '#b7b7be' },
-  '.cm-matchingBracket': { backgroundColor: '#f2b13433', outline: '1px solid #f2b13466' },
-  '.cm-searchMatch': { backgroundColor: '#8cc4ff33' },
-  '.cm-panels': { backgroundColor: '#222327', color: '#e6e6ea' },
-  '.cm-tooltip': { backgroundColor: '#26272b', border: '1px solid #3a3b40' },
-  '.cm-placeholder': { color: '#6b6d75' },
+  '.cm-content': { caretColor: 'var(--accent)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'color-mix(in srgb,var(--accent) 25%,transparent)' },
+  '.cm-gutters': { backgroundColor: 'var(--bar)', color: 'var(--ghost)', border: 'none', borderRight: '1px solid var(--line)' },
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb,var(--strong) 3%,transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb,var(--strong) 5%,transparent)', color: 'var(--ink-dim)' },
+  '.cm-matchingBracket': { backgroundColor: 'color-mix(in srgb,var(--accent) 20%,transparent)', outline: '1px solid color-mix(in srgb,var(--accent) 40%,transparent)' },
+  '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb,var(--code-name) 20%,transparent)' },
+  '.cm-panels': { backgroundColor: 'var(--header)', color: 'var(--ink)' },
+  '.cm-tooltip': { backgroundColor: 'var(--raised)', border: '1px solid var(--edge)' },
+  '.cm-placeholder': { color: 'var(--ghost)' },
 }, { dark: true });
 
 /** Marks JSON mistakes in place; an empty box, waiting for something to be pasted, is not one. */

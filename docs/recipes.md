@@ -197,3 +197,10 @@ in `core/instrumentInfo.ts`.
    `try`/`catch`. Storage can be full or blocked, and old data can be malformed.
 
 `ui/categoryStore.ts` with `core/categories.ts` is a small example.
+
+## Use or add a colour
+
+1. Look in `core/themes/mixed.ts` for a colour by what it is *for*, not by how it looks in Mixed. In the styles it is a CSS variable: `panelTop` is `var(--panel-top)`. Let it through with `color-mix(in srgb,var(--accent) 20%,transparent)`.
+2. Mind where it is. On the app use the names for surfaces, lines and text; on a module's panel those that start with `panel` or `control`; on a display those that start with `screen`; on a clip `clipInk`. What is a light uses `on`, and text or a thin line `onText`.
+3. On a canvas ask `colors()` (`ui/themes.ts`) each time you draw, with `faded` (`core/themes.ts`) to let a colour through. Never keep it in a constant.
+4. Only if none fits, add a name to `core/themes/mixed.ts` and the same line to `styles/00-theme.css`. `tests/themes.test.ts` tells what is missing.

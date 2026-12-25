@@ -1,10 +1,10 @@
 /* The MIDI devices and the monitor in Settings (ui/midiSettings.tsx) */
 .midi-port{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer}
-.lib .midi-port input{flex:none;width:20px;min-height:20px;margin:0;accent-color:#f2b134}
+.lib .midi-port input{flex:none;width:20px;min-height:20px;margin:0;accent-color:var(--accent)}
 .midi-port small{color:var(--mute)}
-.midi-light{flex:none;width:10px;height:10px;border-radius:50%;background:#3a3b40}
-.midi-light.on{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
+.midi-light{flex:none;width:10px;height:10px;border-radius:50%;background:var(--edge)}
+.midi-light.on{background:var(--on);box-shadow:0 0 8px var(--on)}
 .midi-details{margin-top:8px;font-size:13px}
-.midi-details summary{cursor:pointer;color:#9a9aa2}
+.midi-details summary{cursor:pointer;color:var(--mute)}
 /* As tall as it gets, so that the dialog does not grow under the pointer while messages come in */
 .midi-monitor{min-height:176px;margin:8px 0 0;padding:0;list-style:none;font:13px/22px ui-monospace,Consolas,monospace}

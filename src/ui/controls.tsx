@@ -10,6 +10,7 @@ import { usePanel } from './context';
 import { LONG_PRESS, LONG_PRESS_SLOP } from './gestures';
 import { useLatest, useRaf } from './hooks';
 import { ModuleMenu } from './moduleMenu';
+import { colors } from './themes';
 
 const KIND: Record<PortKind, string> = { audio: 'audio', cv: 'CV', gate: 'gate' };
 const SIZES = { lg: 58, md: 42, sm: 32 };
@@ -30,9 +31,9 @@ export function prepareCanvas(c: HTMLCanvasElement | null) {
 
 /** Clears a screen canvas (see the .scope class) and draws its graticule of cols by rows divisions. */
 export function drawGrid(g: CanvasRenderingContext2D, W: number, H: number, cols: number, rows: number) {
-  g.fillStyle = '#0b1210';
+  g.fillStyle = colors().screen;
   g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#1f3a33';
+  g.strokeStyle = colors().screenGrid;
   g.lineWidth = 1;
   for (let i = 1; i < cols; i++) { g.beginPath(); g.moveTo((i * W) / cols, 0); g.lineTo((i * W) / cols, H); g.stroke(); }
   for (let i = 1; i < rows; i++) { g.beginPath(); g.moveTo(0, (i * H) / rows); g.lineTo(W, (i * H) / rows); g.stroke(); }
@@ -164,7 +165,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       <span className="kval" ref={says}>{text(value)}</span>
       <svg viewBox="-60 -60 120 120" width={px} height={px} aria-hidden="true">
         {Array.from({ length: 11 }, (_, i) => (
-          <line key={i} y1={-51} y2={-58} stroke="#3a3a3a" strokeWidth={i % 5 ? 2 : 4} transform={`rotate(${-135 + i * 27})`} />
+          <line key={i} y1={-51} y2={-58} stroke="var(--knob-tick)" strokeWidth={i % 5 ? 2 : 4} transform={`rotate(${-135 + i * 27})`} />
         ))}
         {was !== undefined && <line className="kwas" y1={-47} y2={-59} transform={turned(was)} />}
         <circle r={47} fill="url(#kSkirt)" />
@@ -410,8 +411,8 @@ export function J({ p, out }: { p: string; out?: boolean }) {
         onContextMenu={e => { e.preventDefault(); a.unplugJack(mod.id, p, !!out); }}
       >
         <svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
-          <polygon points="0,-13 11.3,-6.5 11.3,6.5 0,13 -11.3,6.5 -11.3,-6.5" fill="url(#jNut)" stroke="#555" strokeWidth=".6" />
-          <circle r={7.5} fill="#1a1a1a" stroke="#999" strokeWidth="1.2" />
+          <polygon points="0,-13 11.3,-6.5 11.3,6.5 0,13 -11.3,6.5 -11.3,-6.5" fill="url(#jNut)" stroke="var(--jack-edge)" strokeWidth=".6" />
+          <circle r={7.5} fill="var(--jack-hole)" stroke="var(--jack-ring)" strokeWidth="1.2" />
           <circle r={4.2} className="sig" />
         </svg>
       </div>
@@ -428,7 +429,7 @@ export function Led({ get, color }: { get(): number; color: string }) {
 
 /** A light with a caption. row lays them side by side. */
 export function LabeledLed({ label, get, row }: { label: string; get(): number; row?: boolean }) {
-  return <div className={'ledbox' + (row ? ' row' : '')}><Led color="#ffb02e" get={get} /><label>{label}</label></div>;
+  return <div className={'ledbox' + (row ? ' row' : '')}><Led color="var(--warn)" get={get} /><label>{label}</label></div>;
 }
 
 type Kids = { children: React.ReactNode; cols?: number };
@@ -452,21 +453,21 @@ export function Defs() {
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
       <defs>
         <radialGradient id="kSkirt" cx="40%" cy="30%" r="80%">
-          <stop offset="0" stopColor="#5a5a5e" />
-          <stop offset="1" stopColor="#151517" />
+          <stop offset="0" stopColor="var(--knob-skirt)" />
+          <stop offset="1" stopColor="var(--knob-skirt-low)" />
         </radialGradient>
         <radialGradient id="kCap" cx="45%" cy="35%" r="75%">
-          <stop offset="0" stopColor="#3b3b3f" />
-          <stop offset="1" stopColor="#0d0d0e" />
+          <stop offset="0" stopColor="var(--knob-cap)" />
+          <stop offset="1" stopColor="var(--knob-cap-low)" />
         </radialGradient>
         <linearGradient id="kShine" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity=".22" />
-          <stop offset=".5" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--panel-bright)" stopOpacity=".22" />
+          <stop offset=".5" stopColor="var(--panel-bright)" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="jNut" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f4f4f4" />
-          <stop offset=".5" stopColor="#a9a9ad" />
-          <stop offset="1" stopColor="#6d6d72" />
+          <stop offset="0" stopColor="var(--jack-nut)" />
+          <stop offset=".5" stopColor="var(--jack-nut-mid)" />
+          <stop offset="1" stopColor="var(--jack-nut-low)" />
         </linearGradient>
       </defs>
     </svg>

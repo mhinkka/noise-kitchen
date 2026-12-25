@@ -12,8 +12,8 @@
 .tb .tport-at{margin-left:0}
 /* With the gap before it, as wide as MORE in ui/toolbar.tsx */
 .tools .tb-more{box-sizing:border-box;width:36px;padding:0}
-.tools .tb-more.on{background:#34363c}
-.tbm{position:fixed;z-index:59;box-sizing:border-box;width:max-content;min-width:250px;max-width:calc(100vw - 16px);padding:6px;overflow-y:auto;overscroll-behavior:contain;background:#1f2024;border:1px solid #3a3b40;border-radius:8px;box-shadow:0 12px 30px #000a;outline:none}
+.tools .tb-more.on{background:var(--hover)}
+.tbm{position:fixed;z-index:59;box-sizing:border-box;width:max-content;min-width:250px;max-width:calc(100vw - 16px);padding:6px;overflow-y:auto;overscroll-behavior:contain;background:var(--menu);border:1px solid var(--edge);border-radius:8px;box-shadow:0 12px 30px #000a;outline:none}
 .tbm ul{list-style:none;margin:0;padding:0}
 .tbm-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:2px 0 2px 6px}
 .tbm-row.apart{margin-top:9px}
@@ -21,7 +21,7 @@
 .tbm-ctl{display:flex;align-items:center;min-width:0;white-space:nowrap}
 .tbm-row.named .tbm-ctl{flex:1}
 .tbm .tport-at{margin-left:0}
-.tools .tbm-pin{flex:none;display:grid;place-items:center;min-width:32px;padding:0;border-color:#0000;background:none;color:#6f727b}
+.tools .tbm-pin{flex:none;display:grid;place-items:center;min-width:32px;padding:0;border-color:transparent;background:none;color:var(--ghost)}
 .tools .tbm-pin:hover{color:var(--acc)}
 .tools .tbm-lines{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;color:var(--mute);font-size:14px}
 /* The list of loads opens in its row, as the panel would cut it */
@@ -32,11 +32,11 @@
 @media (max-width:400px){.lib .tabs{padding:0 6px}.lib .tabs button[role=tab]{padding-inline:8px}}
 .tbs-about{margin:0 0 14px}
 .tbs-items{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
-.lib .tbs-items button.tbs-pin{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px 4px 8px;border:1px solid #3a3b40;border-radius:18px;background:#26272b;color:var(--mute);font-size:14px;cursor:pointer}
+.lib .tbs-items button.tbs-pin{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px 4px 8px;border:1px solid var(--edge);border-radius:18px;background:var(--raised);color:var(--mute);font-size:14px;cursor:pointer}
 .lib .tbs-items button.tbs-pin.last{margin-right:10px}
-.lib .tbs-items button.tbs-pin:hover{background:#303136}
+.lib .tbs-items button.tbs-pin:hover{background:var(--soft)}
 .lib .tbs-items button.tbs-pin svg{opacity:.45}
-.lib .tbs-items button.tbs-pin.on{border-color:#f2b134;background:#3a3016;color:#ffd27a}
+.lib .tbs-items button.tbs-pin.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
 .lib .tbs-items button.tbs-pin.on svg{opacity:1}
 .tbs-lines{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
-.lib .tbs-lines input{flex:none;width:18px;min-height:18px;accent-color:#f2b134}
+.lib .tbs-lines input{flex:none;width:18px;min-height:18px;accent-color:var(--accent)}

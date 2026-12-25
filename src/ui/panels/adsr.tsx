@@ -5,8 +5,9 @@ import { usePanel, useVoices } from '../context';
 import { drawGrid, Grow, Ins, J, K, Knobs, LabeledLed, Outs, PortRow, prepareCanvas } from '../controls';
 import { useRaf } from '../hooks';
 import type { AdsrAudio } from '../../modules/adsr';
+import { colors } from '../themes';
+import { faded } from '../../core/themes';
 
-const TRACE = '#ffd54a';
 
 /**
  * Lays out the envelope the knobs describe on a time axis: attack, decay, a sustain plateau that
@@ -40,7 +41,7 @@ function EnvelopeView() {
     const env = envelopeShape(A, D, P.s, R);
     const y = (v: number) => H - pad - v * (H - 2 * pad);
     // The shape
-    g.strokeStyle = g.shadowColor = TRACE;
+    g.strokeStyle = g.shadowColor = colors().trace;
     g.lineWidth = 1.6;
     g.shadowBlur = 6;
     g.beginPath();
@@ -48,13 +49,13 @@ function EnvelopeView() {
     g.stroke();
     g.shadowBlur = 0;
     // Where the key is let go
-    g.strokeStyle = '#ffd54a55';
+    g.strokeStyle = faded(colors().trace, .33);
     g.setLineDash([3, 3]);
     g.beginPath(); g.moveTo((env.held + env.plateau) * W, 0); g.lineTo((env.held + env.plateau) * W, H); g.stroke();
     g.setLineDash([]);
     // Each voice's place: the x of its stage, at the level it is actually putting out
-    g.fillStyle = '#fff';
-    g.shadowColor = TRACE;
+    g.fillStyle = colors().screenBright;
+    g.shadowColor = colors().trace;
     g.shadowBlur = 8;
     for (const m of voices()) {
       const pos = m.position();

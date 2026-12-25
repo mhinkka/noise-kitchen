@@ -16,7 +16,7 @@ function Plan() {
     <svg className="scope room-plan" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`A room ${size.toFixed(1)} metres long, seen from above`}>
       <rect x={x} y={y} width={w} height={h} rx="1" fill={color} fillOpacity="0.12" stroke={color} strokeWidth={1 + 3 * damp} />
       {[-0.35, 0.35].map(side => <circle key={side} cx={ear - far} cy={H / 2 + side * far} r="2.2" fill={color} />)}
-      <circle cx={ear} cy={H / 2} r="2.6" fill="none" stroke="#e8e6df" strokeWidth="1.4" />
+      <circle cx={ear} cy={H / 2} r="2.6" fill="none" stroke="var(--screen-bright)" strokeWidth="1.4" />
     </svg>
   );
 }

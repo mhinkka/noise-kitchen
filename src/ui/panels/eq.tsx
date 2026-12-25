@@ -5,6 +5,7 @@ import { usePanel } from '../context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas } from '../controls';
 import { moduleColor } from '../../core/moduleGroups';
 import { RANGE } from '../../modules/eq';
+import { colors } from '../themes';
 
 /** The frequencies at the ends of the drawn curve, in Hz. */
 const LOW = 20, HIGH = 20000;
@@ -24,7 +25,7 @@ function Curve() {
     g.beginPath();
     for (let i = 0; i <= W; i++) g.lineTo(i, y(eqGain(bands, LOW * (HIGH / LOW) ** (i / W))));
     g.stroke();
-    g.fillStyle = '#fff';
+    g.fillStyle = colors().screenBright;
     for (const b of bands.slice(1)) { g.beginPath(); g.arc(x(b.freq), y(eqGain(bands, b.freq)), 2.4, 0, 2 * Math.PI); g.fill(); }
   }, [params]);
   return <canvas ref={cv} className="scope eqcurve" aria-label="How much each frequency is raised or lowered, from low to high" />;

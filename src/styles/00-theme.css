@@ -1,0 +1,40 @@
+/* The colours of Mixed, so that the page is right before any script has run. They are those of core/themes/mixed.ts, which tests/themes.test.ts compares:
+   change them there first. No other style names a colour; see docs/recipes.md. */
+:root{
+/* The app: surfaces, from the deepest to the one under the pointer */
+--bg:#121214;--well:#141416;--lane:#17181a;--bar:#1b1c1f;--dialog:#1c1d20;--menu:#1f2024;--header:#222327;--raised:#26272b;--lifted:#2a2b30;--soft:#2f3035;--hover:#34363c;--tip:#0d0d0f;
+/* The app: lines and borders. gap is the line between regions, groove the track of a slider */
+--line:#2c2d31;--edge:#3a3b40;--edge-strong:#4a4b52;--groove:#5c5d64;--gap:#000000;--grid-line:#34353b;--grid-beat:#26272b;--row-out:#0f1012;--row-root:#8a7340;
+/* The app: text, from the strongest to the faintest. onFill is text on a filled button; shade lies behind small labels over clips */
+--strong:#ffffff;--ink:#ecebe6;--ink-soft:#d2d4da;--ink-dim:#b9b9c0;--mute:#a3a3aa;--faint:#8a8d96;--ghost:#6a6c73;--on-fill:#ffffff;--shade:#000000;
+/* The accent: what is chosen, open or to be done */
+--accent:#f2b134;--accent-ink:#ffd27a;--accent-pale:#ffe2a6;--accent-bg:#3a3016;--accent-bg-soft:#2a2314;--accent-deep:#5a4515;--accent-edge:#8a6a22;--accent-line:#6a5730;--on-accent:#1b1406;--caution:#ffb547;--amber:#e3a340;--sub:#d9b44a;--sub-bg:#2a2618;--sub-ink:#f3e5bf;--sub-soft:#d9c38c;--cream:#d8cdb4;
+/* Meanings: on, playing, good. on is a light, onText the same as text or a thin line on the app */
+--on:#7dff7a;--on-text:#7dff7a;--on-ink:#9dffb0;--on-soft:#9fd4ad;--on-bg:#1f2a22;--on-fill-bg:#1f3a22;--on-mid:#2f6440;--on-edge:#4b8a4f;--on-lit:#0b2b0a;--good:#3fb950;--good-ink:#64d272;--drop:#8fc866;--drop-bg:#2f3b2a;
+/* Meanings: recording, muted, too loud, wrong */
+--rec:#ff3b30;--rec-bg:#5a1a16;--bad:#ff5a4a;--bad-text:#ff5a4a;--bad-ink:#ff928a;--bad-pale:#ffc2b8;--bad-edge:#ff6b5e;--bad-bg:#3a2624;--hot:#e8423f;--danger:#cc3333;--danger-bg:#7a1f1f;
+/* Meanings: warnings, solo, focus and what is selected */
+--warn:#ffb02e;--solo:#ffd54a;--solo-text:#ffd54a;--focus:#3d8bfd;--focus-ink:#7fb2ff;--select:#4ea1ff;--link:#7cc4ff;
+/* Marks on the ruler, sends and frozen tracks */
+--info:#57c7ff;--info-ink:#9fc7ff;--info-pale:#c4eaff;--info-bg:#16303f;--info-mid:#23485c;--info-edge:#2f6580;--info-line:#3b7089;--frost:#9fdcff;--meter:#b48cff;--meter-ink:#dccbff;--key:#6fd08c;--key-ink:#c4f0d0;
+/* The assistant */
+--ai:#d97757;--ai-ink:#ffb89a;--ai-pale:#ffd2bf;--ai-bg:#3a2219;--ai-deep:#2a1912;
+/* Clips: mixed with the colour of their track */
+--clip-base:#1a1b1e;--clip-ink:#ffffff;
+/* Panels of modules */
+--panel-top:#ecebe6;--panel-bottom:#d6d3ca;--panel-bright:#ffffff;--panel-ink:#1b1b1d;--panel-soft:#3a3b40;--panel-mute:#555555;--panel-faint:#9a9ca3;--panel-sel:#1659b8;--frame:#1b1b1d;--outs:#34353a;--outs-low:#222327;--outs-ink:#f2f2f2;--screw:#fafafa;--screw-low:#8d8d92;
+/* Buttons and switches on panels */
+--control:#3a3b40;--control-low:#1e1f22;--control-ink:#ffffff;--pad:#56575c;--pad-low:#2a2b2f;--pad-beat:#6c6d73;--gate-on:#5fe0cf;--gate-on-low:#2a9c8e;--step-on:#ffb07a;--step-on-low:#d9602a;--scene-on:#8fe3ff;--scene-on-low:#2a8fc4;--scene-ink:#08222f;--scene-b:#c77dff;--play:#ff8a5c;--play-dim:#4a2b20;
+/* Lights that are off, and those of voltages above and below zero */
+--lamp-off:#2c5651;--lamp-dark:#111111;--lamp-dim:#5a3a10;--led-up:#5dff6a;--led-down:#ff4a3d;
+/* Knobs and jacks. was marks where a knob stood in the original */
+--knob-skirt:#5a5a5e;--knob-skirt-low:#151517;--knob-cap:#3b3b3f;--knob-cap-low:#0d0d0e;--knob-tick:#3a3a3a;--was:#f05a00;--jack-nut:#f4f4f4;--jack-nut-mid:#a9a9ad;--jack-nut-low:#6d6d72;--jack-hole:#1a1a1a;--jack-edge:#555555;--jack-ring:#999999;
+/* Displays, which are dark in every theme (docs/themes-plan.md, decision 1) */
+--screen:#0b1210;--screen-deep:#0d0e12;--screen-soft:#11151a;--screen-green-bg:#122019;--screen-amber-bg:#21180f;--screen-hover:#1d242c;--screen-on:#2b3a4a;--screen-line:#223333;--screen-grid:#1f3a33;--screen-shade:#080a0c;--screen-bright:#ffffff;--screen-ink:#c9d2dc;--screen-dim:#8b96a3;--screen-green:#7dcf9a;--screen-amber:#e0a565;--screen-gold:#ffd27a;--screen-red:#ff8a80;--screen-blue:#5ab8ff;--screen-wave:#f2b134;--trace:#ffd54a;--trace-b:#43e0ff;--trace-c:#ff6b5a;
+/* Keys, of KEYS and the piano roll alike */
+--key-white:#f7f7f2;--key-white-low:#e3e1d8;--key-black:#2c2c30;--key-black-low:#0b0b0c;--key-line:#9a9a96;--key-mark:#6a6a6a;--key-cap:#33343a;--key-black-ink:#b9b9bf;--key-bed:#111111;--key-black-down:#b37617;--key-black-down-low:#7a4b05;--key-off:#8f918c;--key-off-low:#6d6f6a;--key-now:#5d5f69;--key-now-low:#3a3c44;--key-play:#9fd1ff;--key-play-low:#4a9cff;
+/* The rack */
+--rack:#161618;--rail:#4a4b50;--rail-low:#2d2e32;--rack-hole:#0f0f11;
+/* Code */
+--code-comment:#7d8590;--code-string:#9ad27a;--code-number:#e59a6b;--code-name:#8cc4ff;--code-call:#d7b6ff;--code-type:#f7d87c;
+}

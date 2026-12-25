@@ -83,7 +83,7 @@ function LoopMenu({ x, y, song, edits, onRemove, onClose }: { x: number; y: numb
     else onRemove();
   };
   return (
-    <ModuleMenu x={x} y={y} title="Loop" color="#f2b134" onClose={onClose} onPick={pick}
+    <ModuleMenu x={x} y={y} title="Loop" color="var(--accent)" onClose={onClose} onPick={pick}
       items={[
         { act: 'toggle', label: off ? 'Switch the loop on' : 'Switch the loop off' },
         { act: 'remove', label: 'Remove the loop', keys: 'Del', tip: 'Takes away only the mark on this strip. The music stays.' },

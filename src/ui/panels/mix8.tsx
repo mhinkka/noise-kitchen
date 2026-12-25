@@ -12,7 +12,7 @@ function Meter({ get, bar }: { get(): number; bar?: boolean }) {
     const el = ref.current, v = get();
     if (!el) return;
     if (bar) el.style.height = v * 100 + '%';
-    else { el.style.opacity = String(0.1 + 0.9 * v); el.style.background = v > 0.93 ? '#e8423f' : '#3fb950'; }
+    else { el.style.opacity = String(0.1 + 0.9 * v); el.style.background = v > 0.93 ? 'var(--hot)' : 'var(--good)'; }
   });
   return bar ? <div><span ref={ref} /></div> : <span className="m8led" ref={ref} />;
 }

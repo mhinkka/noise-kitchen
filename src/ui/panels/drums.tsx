@@ -12,7 +12,7 @@ export default function DrumPanel() {
     <Knobs cols={1}><K p="tune" /></Knobs>
     <Knobs cols={2}><K p="decay" size="sm" /><K p="snap" size="sm" /></Knobs>
     <Grow />
-    <div className="drumhit"><Led get={() => audio()?.flash() ?? 0} color="#ffd23f" /></div>
+    <div className="drumhit"><Led get={() => audio()?.flash() ?? 0} color="var(--solo)" /></div>
     <PortRow><Ins cols={2}><J p="trig" /><J p="tune" /></Ins></PortRow>
     <PortRow><Outs cols={1}><J p="out" out /></Outs></PortRow>
   </>;

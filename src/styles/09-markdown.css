@@ -2,19 +2,19 @@
 .md{display:block;overflow-wrap:anywhere}
 .md>*{margin:0 0 6px}
 .md>*:last-child{margin-bottom:0}
-.md :is(h1,h2,h3,h4,h5,h6){margin:10px 0 4px;font:700 16px/1.25 var(--cond);color:#ffd27a;letter-spacing:.02em}
+.md :is(h1,h2,h3,h4,h5,h6){margin:10px 0 4px;font:700 16px/1.25 var(--cond);color:var(--accent-ink);letter-spacing:.02em}
 .md>:is(h1,h2,h3,h4,h5,h6):first-child{margin-top:0}
-.md h1{font-size:18px}.md :is(h3,h4,h5,h6){font-size:15px;color:#e8e6df}
+.md h1{font-size:18px}.md :is(h3,h4,h5,h6){font-size:15px;color:var(--ink)}
 .md :is(ul,ol){padding-left:20px}
 .md li{margin:2px 0}
 .md li>p{margin:0}
-.md strong{font-weight:700;color:#fff}
-.md code{padding:1px 4px;border-radius:4px;background:#ffffff14;font:12.5px var(--mono,ui-monospace,monospace)}
-.md pre{overflow:auto;padding:6px 8px;border-radius:5px;background:#ffffff0d}
+.md strong{font-weight:700;color:var(--strong)}
+.md code{padding:1px 4px;border-radius:4px;background:color-mix(in srgb,var(--strong) 7.8%,transparent);font:12.5px var(--mono,ui-monospace,monospace)}
+.md pre{overflow:auto;padding:6px 8px;border-radius:5px;background:color-mix(in srgb,var(--strong) 5.1%,transparent)}
 .md pre code{padding:0;background:none}
-.md a{color:#7cc4ff;text-decoration:underline}
-.md blockquote{margin-left:0;padding-left:9px;border-left:3px solid #3a3b40;color:#b8b9bf}
-.md hr{border:0;border-top:1px solid #3a3b40}
+.md a{color:var(--link);text-decoration:underline}
+.md blockquote{margin-left:0;padding-left:9px;border-left:3px solid var(--edge);color:var(--ink-dim)}
+.md hr{border:0;border-top:1px solid var(--edge)}
 .md table{border-collapse:collapse}
 /* In a tooltip: the description under the title, a little tighter */
 .tip .tipmd{line-height:1.4}
@@ -22,20 +22,20 @@
 /* Instrument properties: the Description label with its Write / Preview switch, then the text or its preview */
 .lib .saveform .mdhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:4px}
 .lib .saveform .mdhead label{margin:0}
-.lib .saveform .mdtabs{padding:0;gap:0;border-radius:6px;background:#1c1d21;border:1px solid #2c2d31}
+.lib .saveform .mdtabs{padding:0;gap:0;border-radius:6px;background:var(--dialog);border:1px solid var(--line)}
 .lib .saveform .mdtabs button[role=tab]{min-height:28px;padding:4px 12px;border:0;border-radius:5px;margin:0;font-size:13px}
-.lib .saveform .mdtabs button[role=tab].on{background:#2f3035;color:#ffd27a}
+.lib .saveform .mdtabs button[role=tab].on{background:var(--soft);color:var(--accent-ink)}
 .lib .saveform :is(.mdbody,.mdbox,.mdscroll,.md){display:block}
 .lib .saveform .mdbody textarea{width:100%;box-sizing:border-box}
 .lib .saveform .mdpreview{--md-max:260px}
-.lib .saveform .mdpreview .mdscroll{min-height:110px;box-sizing:border-box;padding:8px 10px;border:1px solid #3a3b40;border-radius:6px;background:#0f0f11;font-size:14px;line-height:1.5}
-.lib .saveform p.mdpreview{min-height:110px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid #3a3b40;border-radius:6px;background:#0f0f11}
-.lib .saveform .mdhint{margin:4px 0 0;font-size:12px;color:#8b8d94}
+.lib .saveform .mdpreview .mdscroll{min-height:110px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);font-size:14px;line-height:1.5}
+.lib .saveform p.mdpreview{min-height:110px;box-sizing:border-box;margin:0;padding:8px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--bg)}
+.lib .saveform .mdhint{margin:4px 0 0;font-size:12px;color:var(--faint)}
 
 /* MarkdownBox: text no taller than --md-max, scrolling beyond it, with an icon button to open it in a separate dialog */
 .mdscroll{max-height:var(--md-max,240px);overflow-y:auto;overscroll-behavior:contain}
-.mdopen{display:flex;align-items:center;justify-content:center;width:26px;height:24px;margin:5px 0 0 auto;padding:0;border:1px solid #3a3b40;border-radius:5px;background:#1c1d21;color:#c8cad0;cursor:pointer}
-.mdopen:hover,.mdopen:focus-visible{background:#2f3035;color:#ffd27a}
+.mdopen{display:flex;align-items:center;justify-content:center;width:26px;height:24px;margin:5px 0 0 auto;padding:0;border:1px solid var(--edge);border-radius:5px;background:var(--dialog);color:var(--ink-soft);cursor:pointer}
+.mdopen:hover,.mdopen:focus-visible{background:var(--soft);color:var(--accent-ink)}
 .mdopen svg{flex:none}
 .lib .saveform button.mdopen{display:flex;min-height:0;width:26px;height:24px;padding:0}
 /* A tooltip with a description takes the pointer, so its text can scroll and its button be pressed */
@@ -48,9 +48,9 @@
 /* A song's instruments in its tooltip (ui/instrumentChips.tsx): chips in the tracks' colours, each opening its instrument's tooltip */
 .tip .instchip{cursor:help;text-transform:none}
 .tip .instchip small{font-weight:600}
-.tip .instchips .instchip:hover{background:color-mix(in srgb,var(--mc) 34%,#1a1b1e)}
+.tip .instchips .instchip:hover{background:color-mix(in srgb,var(--mc) 34%,var(--bar))}
 /* The tooltip of a chip inside a tooltip: over the first, and with its description cut to a few lines, as it cannot scroll */
-.tip.tipinner{z-index:211;border-color:#4a4b52}
+.tip.tipinner{z-index:211;border-color:var(--edge-strong)}
 .tip.tipinner:has(.tipmods){max-width:min(360px,calc(100vw - 16px))}
 .tip .tipinner-md{max-height:min(160px,30vh);overflow:hidden}
 .tip .tipinner-md.cut{-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}

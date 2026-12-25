@@ -27,7 +27,7 @@ export function RecordSettings({ sampleRate, recording, onClose }: { sampleRate:
 
   return createPortal(
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="help recset" role="dialog" aria-modal="true" aria-labelledby="recset-title" style={{ '--acc': '#ff6b5e' } as React.CSSProperties}>
+      <div className="help recset" role="dialog" aria-modal="true" aria-labelledby="recset-title" style={{ '--acc': 'var(--bad-edge)' } as React.CSSProperties}>
         <header>
           <div>
             <h2 id="recset-title">Recording settings</h2>

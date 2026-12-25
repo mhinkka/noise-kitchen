@@ -14,7 +14,7 @@ function InputState() {
     if (!m) return;
     const v = m.level(), x = Math.min(1, v / FULL), hot = v > FULL * 0.98;
     if (led.current) {
-      const c = hot ? '#ff4a3d' : '#5dff6a';
+      const c = hot ? 'var(--led-down)' : 'var(--led-up)';
       led.current.style.background = c;
       led.current.style.boxShadow = `0 0 ${2 + 10 * x}px ${c}`;
       led.current.style.opacity = String(m.isLive() ? 0.15 + 0.85 * Math.sqrt(x) : 0.1);

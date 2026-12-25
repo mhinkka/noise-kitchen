@@ -4,6 +4,7 @@ import { useAudio } from '../context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas, T } from '../controls';
 import { useRaf } from '../hooks';
 import type { GrainAudio } from '../../modules/grain';
+import { colors } from '../themes';
 
 /**
  * The buffer display: time runs from the oldest sound (left) to the newest (right), and each live grain
@@ -19,7 +20,7 @@ function GrainDisplay() {
     drawGrid(g, W, H, 4, 1);
     const v = audio()?.view;
     if (!v) return;
-    const col = v.frozen ? '#5ab4ff' : '#9dffb0';
+    const col = v.frozen ? colors().screenBlue : colors().screenGreen;
     g.fillStyle = col;
     g.fillRect(W - 2, 0, 2, H); // the write head
     for (let i = 0; i < v.g.length; i += 2) {

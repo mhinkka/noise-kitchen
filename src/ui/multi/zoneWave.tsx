@@ -8,6 +8,8 @@ import { prepareCanvas } from '../controls';
 import { useRaf } from '../hooks';
 import { drawPlaying } from '../playLines';
 import type { Loop } from '../../core/wavFile';
+import { colors } from '../themes';
+import { faded } from '../../core/themes';
 
 type Mark = 'from' | 'to';
 /** The lowest and highest value in each column of the picture, of the sample as it is. */
@@ -37,11 +39,11 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
     const c = prepareCanvas(cv.current);
     if (!c) return;
     const { g, W, H } = c;
-    g.fillStyle = '#11151a';
+    g.fillStyle = colors().screenSoft;
     g.fillRect(0, 0, W, H);
     g.font = '600 12px "Barlow Condensed", sans-serif';
     if (!wave) {
-      g.fillStyle = '#8b96a3';
+      g.fillStyle = colors().screenDim;
       g.textAlign = 'center';
       g.fillText(note, W / 2, H / 2 + 4);
       return;
@@ -53,14 +55,14 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
     const { loop } = zone, span = loop && ([loop.from, Math.min(loop.to, wave.frames)].map(f => (f / wave.frames) * W) as [number, number]);
     if (span) {
       const [from, to] = span, lit = grab.current ?? hot.current;
-      g.fillStyle = 'rgba(125,200,255,.16)';
+      g.fillStyle = faded(colors().info, .16);
       g.fillRect(from, 0, to - from, H);
       // What comes after the loop is never heard
-      g.fillStyle = 'rgba(8,10,12,.68)';
+      g.fillStyle = faded(colors().screenShade, .68);
       g.fillRect(to, 0, W - to, H);
       for (const [id, x] of [['from', from], ['to', to]] as const) {
         const on = lit === id;
-        g.fillStyle = on ? '#ffd54a' : '#fff';
+        g.fillStyle = on ? colors().trace : colors().screenBright;
         g.fillRect(Math.round(x) - 0.75, 0, on ? 2 : 1.5, H);
         g.beginPath();
         g.moveTo(x, 0); g.lineTo(x + (id === 'from' ? 7 : -7), 0); g.lineTo(x, 8);
@@ -69,7 +71,7 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
     }
     drawPlaying(g, playing(), W, H, span);
     g.textAlign = 'left';
-    g.fillStyle = '#c9d2dc';
+    g.fillStyle = colors().screenInk;
     g.fillText(`${wave.secs.toFixed(2)} s`, 4, H - 5);
   });
 

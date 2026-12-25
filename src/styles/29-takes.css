@@ -3,15 +3,15 @@
 .narrow .tk-row{height:auto}
 .tk-lane{min-height:34px;cursor:text;touch-action:pan-y}
 .trk-pane .tk-gap{flex:none;width:22px}
-.tk-piece{position:absolute;top:2px;bottom:2px;box-sizing:border-box;border:1px solid #4a4c53;border-radius:4px;background:#26272b;overflow:hidden}
-.tk-piece .tl-wave{fill:#8d9099}
-.tk-piece.on{border-color:#fff9;background:color-mix(in srgb,var(--trk) 70%,#000)}
-.tk-piece.on .tl-wave{fill:#fffd}
-.tk-piece:focus-visible{outline:2px solid #3d8bfd;outline-offset:-1px}
+.tk-piece{position:absolute;top:2px;bottom:2px;box-sizing:border-box;border:1px solid var(--edge-strong);border-radius:4px;background:var(--raised);overflow:hidden}
+.tk-piece .tl-wave{fill:var(--faint)}
+.tk-piece.on{border-color:color-mix(in srgb,var(--strong) 60%,transparent);background:color-mix(in srgb,var(--trk) 70%,#000)}
+.tk-piece.on .tl-wave{fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent)}
+.tk-piece:focus-visible{outline:2px solid var(--focus);outline-offset:-1px}
 .is-off .tk-piece{opacity:.5}
 .trk-pane .trk-head .tk-all{min-height:22px;padding:0 9px;font-size:12px}
-.trk-pane .trk-head .tk-all.on{color:#ffd27a;border-color:#ffd27a88}
-@media (hover:hover){.tk-piece:not(.on):hover{background:#33353b}}
+.trk-pane .trk-head .tk-all.on{color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent-ink) 53.3%,transparent)}
+@media (hover:hover){.tk-piece:not(.on):hover{background:var(--hover)}}
 @media (pointer:coarse){
   .tk-row,.tk-lane{height:auto;min-height:42px}
   .trk-pane .trk-head .tk-all{min-height:34px}

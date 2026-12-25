@@ -2,20 +2,20 @@
 .mix{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--bg)}
 /* The strips share their rows, so that every fader is as high as the others, the master's too, whatever stands above it */
 .mix-row{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:repeat(4,auto) 1fr;gap:6px;min-height:100%;padding:8px;box-sizing:border-box}
-.mix-strip{grid-row:1/-1;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);width:106px;padding:0 6px 8px;border:1px solid #2c2d31;border-top:4px solid var(--trk,#555);border-radius:8px;background:var(--bar);font-size:12px}
+.mix-strip{grid-row:1/-1;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);width:106px;padding:0 6px 8px;border:1px solid var(--line);border-top:4px solid var(--trk,var(--edge-strong));border-radius:8px;background:var(--bar);font-size:12px}
 .mix-strip.off>:not(.mix-togs){opacity:.45}
-.mix-master{border-top-color:#fff;background:#202126}
+.mix-master{border-top-color:var(--strong);background:var(--menu)}
 
 /* Buttons look as in the heads of the rows */
-.mix-strip button{min-height:28px;padding:2px 6px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;color:var(--ink);cursor:pointer}
-.mix-strip button:hover:not(:disabled){background:#34363c}
+.mix-strip button{min-height:28px;padding:2px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--raised);color:var(--ink);cursor:pointer}
+.mix-strip button:hover:not(:disabled){background:var(--hover)}
 .mix-name{margin:6px 0 0;padding:4px 2px;font-weight:600;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mix-strip button.mix-name{border-color:#0000;background:none}
-.mix-strip .mix-name[aria-current=true]{color:#ffd27a}
-.mix-master .mix-name{color:#fff}
+.mix-strip button.mix-name{border-color:transparent;background:none}
+.mix-strip .mix-name[aria-current=true]{color:var(--accent-ink)}
+.mix-master .mix-name{color:var(--strong)}
 .mix-togs{display:flex;flex-wrap:wrap;gap:4px}
 .mix-togs .trk-tog{display:flex;align-items:center;gap:5px;flex:1 1 auto;justify-content:center;font-size:12px;font-weight:600;color:var(--mute)}
-.mix-togs .trk-tog.on{color:#ddd}
+.mix-togs .trk-tog.on{color:var(--ink-soft)}
 .mix-togs .trk-enabled{flex-basis:100%}
 .mix-strip .trk-fx{place-self:start center}
 .mix-name{grid-row:1}
@@ -43,11 +43,11 @@
 .trk-slide.upright input::-webkit-slider-thumb{margin-top:0;margin-left:calc((4px - var(--knob))/2);width:22px;height:12px;border-radius:3px}
 .trk-slide.upright input::-moz-range-thumb{width:22px;height:12px;border-radius:3px}
 .fader output{color:var(--mute);white-space:nowrap}
-.mix-strip .fader-peak{min-width:52px;min-height:22px;padding:1px 6px;background:#111214;color:var(--mute);font-variant-numeric:tabular-nums}
-.mix-strip .fader-peak.over{border-color:#ff3b30;background:#5a1512;color:#fff}
+.mix-strip .fader-peak{min-width:52px;min-height:22px;padding:1px 6px;background:var(--bg);color:var(--mute);font-variant-numeric:tabular-nums}
+.mix-strip .fader-peak.over{border-color:var(--rec);background:var(--rec-bg);color:var(--strong)}
 /* A mark stands where the middle of the knob is at that volume: the knob, 12px high, stays inside the slider at both ends */
 .fader-scale{position:relative;width:24px;color:var(--mute);font-size:11px;line-height:1}
 .fader-scale i{position:absolute;left:0;bottom:calc(6px + var(--at)*(100% - 12px));transform:translateY(50%);padding-left:7px;font-style:normal;white-space:nowrap}
-.fader-scale i::before{content:"";position:absolute;left:0;top:50%;width:4px;height:1px;background:#6b6d74}
+.fader-scale i::before{content:"";position:absolute;left:0;top:50%;width:4px;height:1px;background:var(--ghost)}
 
 @media (pointer:coarse){.mix-strip button{min-height:38px}.mix-strip{width:120px}}

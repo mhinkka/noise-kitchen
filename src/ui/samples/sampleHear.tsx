@@ -1,7 +1,6 @@
 // A sample to hear: a button that plays it, and its wave with a line where it plays. For the samples window and for the properties of a sample.
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { useRaf } from '../hooks';
-import { PLAYING_COLOR } from '../playLines';
 import { outline } from '../tracks/clipWave';
 import { takePeaks } from '../tracks/takePeaks';
 import type { SampleListening } from './samplePreview';
@@ -17,7 +16,7 @@ function PlayLine({ place }: { place(): number | null }) {
     line.current?.setAttribute('visibility', at === null ? 'hidden' : 'visible');
     if (at !== null) line.current?.setAttribute('transform', `translate(${at} 0)`);
   });
-  return <line ref={line} y1={-1} y2={1} stroke={PLAYING_COLOR} strokeWidth={1.5} vectorEffect="non-scaling-stroke" visibility="hidden" />;
+  return <line ref={line} y1={-1} y2={1} stroke="var(--on)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" visibility="hidden" />;
 }
 
 /** The button and the wave. listening: what plays samples there. */

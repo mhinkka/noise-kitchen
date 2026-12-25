@@ -6,9 +6,11 @@ import { Grow, Ins, J, K, Outs, prepareCanvas, T } from '../controls';
 import { useLatest, useRaf } from '../hooks';
 import { TempoK } from '../tempoKnob';
 import { type EuclidAudio, CHANNELS, MAX, isHit } from '../../modules/euclid';
+import { colors } from '../themes';
+import { cssName } from '../../core/themes';
 
 /** Ring colours, outer to inner. */
-const COLORS = ['#ff6b5a', '#ffd23f', '#5ad1ff'];
+const COLORS = ['traceC', 'trace', 'traceB'] as const;
 
 /** Three rings, outer to inner, with a dot per step: hits filled, the current step ringed. */
 function Rings() {
@@ -20,7 +22,7 @@ function Rings() {
     const d = prepareCanvas(cv.current);
     if (!d) return;
     const { g, W, H } = d, m = audio(), cur = m?.current() ?? null, P = modRef.current.params;
-    g.fillStyle = '#0b1210';
+    g.fillStyle = colors().screen;
     g.fillRect(0, 0, W, H);
     CHANNELS.forEach((c, i) => {
       const n = clamp(Math.round(P['len' + c]), 1, MAX), k = clamp(Math.round(P['hits' + c]), 0, n), r = Math.round(P['rot' + c]) % n;
@@ -30,10 +32,10 @@ function Rings() {
         const hit = isHit(s, n, k, r), here = cur?.[i] === s;
         g.beginPath();
         g.arc(x, y, here ? dot + 1.6 : dot, 0, 2 * Math.PI);
-        g.fillStyle = hit ? COLORS[i] : '#24302c';
+        g.fillStyle = hit ? colors()[COLORS[i]] : colors().screenGrid;
         g.globalAlpha = hit && !here ? 0.55 : 1;
         g.fill();
-        if (here) { g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); }
+        if (here) { g.strokeStyle = colors().screenBright; g.lineWidth = 1.2; g.stroke(); }
         g.globalAlpha = 1;
       }
     });
@@ -51,7 +53,7 @@ export default function EuclidPanel() {
     <Grow />
     {CHANNELS.map(c => (
       <div key={c} className="eucch">
-        <span className="utiln" style={{ color: COLORS[c - 1] }}>{c}</span>
+        <span className="utiln" style={{ color: `var(${cssName(COLORS[c - 1])})` }}>{c}</span>
         <K p={'len' + c} size="sm" /><K p={'hits' + c} size="sm" /><K p={'rot' + c} size="sm" />
         <Outs cols={1}><J p={'out' + c} out /></Outs>
       </div>

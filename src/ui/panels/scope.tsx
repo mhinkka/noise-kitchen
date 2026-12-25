@@ -4,9 +4,10 @@ import { usePanel, useAudio } from '../context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas } from '../controls';
 import { useRaf } from '../hooks';
 import { type ScopeAudio, CHANNELS } from '../../modules/scope';
+import { colors } from '../themes';
 
 /** Trace colours for a channel whose cable colour is unknown. */
-const COLORS = ['#ffd54a', '#43e0ff'];
+const COLORS = ['trace', 'traceB'] as const;
 
 /** Draws a trace: a line when there are few samples per pixel, min–max columns when there are many. */
 function trace(g: CanvasRenderingContext2D, b: Float32Array, W: number, H: number, scale: number) {
@@ -39,7 +40,7 @@ export default function ScopePanel() {
     m.traces(Math.round((mod.params.time / 1000) * a.engine.ctx.sampleRate)).forEach((b, ch) => {
       if (!b) return;
       // Each trace takes the colour of the cable feeding its channel, so it is easy to tell apart
-      g.strokeStyle = g.shadowColor = a.cableColor(mod.id, CHANNELS[ch], false) ?? COLORS[ch];
+      g.strokeStyle = g.shadowColor = a.cableColor(mod.id, CHANNELS[ch], false) ?? colors()[COLORS[ch]];
       g.lineWidth = 1.6;
       g.shadowBlur = 6;
       trace(g, b, W, H, sc);

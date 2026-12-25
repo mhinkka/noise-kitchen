@@ -3,6 +3,8 @@
 import { dbOfByte, heat, hzOf, LOW_NOTE, noteOfRow, ROWS, SEMITONES } from '../../core/analysis/scale';
 import type { Spectrogram } from '../../core/analysis/spectrogram';
 import { clamp, noteName } from '../../core/params';
+import { colors } from '../themes';
+import { faded } from '../../core/themes';
 
 /** A part of the canvas, in its own pixels. */
 export interface Box { x: number; y: number; w: number; h: number }
@@ -22,9 +24,6 @@ export interface Scene {
   marks?: readonly TimeMark[]; attacks: readonly number[]; loop?: { from: number; to: number };
 }
 
-const BACK = '#0d0e12', GRID = 'rgba(255,255,255,.13)', TEXT = '#b9bcc6', WAVE = '#f2b134';
-/** The colours of the two lines of the average spectrum, and of where the other sound covers this one. */
-export const FIRST = '#f2b134', SECOND = '#5ab8ff';
 const COVERED: readonly [number, number, number] = [60, 150, 255];
 /** How far below this sound the other may be, in dB, and still count as covering it. */
 const COVERS = 0;
@@ -100,12 +99,12 @@ function line(g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y
 /** The marks of the time under a box. */
 function timeScale(g: CanvasRenderingContext2D, s: Scene, b: Box, y: number) {
   const marks = s.marks ?? secondMarks(s.picture.secs, b.w);
-  g.fillStyle = TEXT;
+  g.fillStyle = colors().screenInk;
   let free = -Infinity;
   for (const { at, text } of marks) {
     const x = b.x + (at / s.picture.secs) * b.w, half = g.measureText(text).width / 2;
     if (x > b.x + b.w + 0.5) break;
-    g.strokeStyle = GRID;
+    g.strokeStyle = faded(colors().screenBright, .13);
     if (x > b.x + 0.5) line(g, x, b.y, x, b.y + b.h);
     if (x - half < free) continue;
     g.textAlign = 'center';
@@ -118,7 +117,7 @@ function timeScale(g: CanvasRenderingContext2D, s: Scene, b: Box, y: number) {
 function levelScale(g: CanvasRenderingContext2D, b: Box, { low, high }: Levels) {
   const x = b.x + b.w + 6, w = 8;
   for (let y = 0; y < b.h; y++) { const [r, gr, bl] = heat(1 - y / b.h); g.fillStyle = `rgb(${r},${gr},${bl})`; g.fillRect(x, b.y + y, w, 1.5); }
-  g.fillStyle = TEXT;
+  g.fillStyle = colors().screenInk;
   g.textAlign = 'left';
   for (let db = high; db >= low; db -= 20) g.fillText(`${db}`.replace('-', '−'), x + w + 3, Math.max(b.y + 9, Math.min(b.y + b.h, b.y + ((high - db) / (high - low)) * b.h + 4)));
 }
@@ -129,9 +128,9 @@ function spectrogramView(g: CanvasRenderingContext2D, s: Scene, b: Box, levels: 
   g.textAlign = 'right';
   for (const n of CS) {
     const y = b.y + b.h * (1 - shareOf(n));
-    g.strokeStyle = GRID;
+    g.strokeStyle = faded(colors().screenBright, .13);
     line(g, b.x, y, b.x + b.w, y);
-    g.fillStyle = TEXT;
+    g.fillStyle = colors().screenInk;
     g.fillText(noteName(n - 60), b.x - 6, y + 4);
   }
   timeScale(g, s, b, b.y + b.h + 13);
@@ -161,43 +160,43 @@ function averageView(g: CanvasRenderingContext2D, s: Scene, b: Box, levels: Leve
   g.textAlign = 'center';
   for (const n of CS) {
     const x = b.x + b.w * shareOf(n);
-    g.strokeStyle = GRID;
+    g.strokeStyle = faded(colors().screenBright, .13);
     line(g, x, b.y, x, b.y + b.h);
-    g.fillStyle = TEXT;
+    g.fillStyle = colors().screenInk;
     g.fillText(noteName(n - 60), Math.max(b.x + 8, x), b.y + b.h + 13);
   }
   g.textAlign = 'right';
   for (let db = levels.high; db >= levels.low; db -= 20) {
     const y = b.y + ((levels.high - db) / (levels.high - levels.low)) * b.h;
-    g.strokeStyle = GRID;
+    g.strokeStyle = faded(colors().screenBright, .13);
     line(g, b.x, y, b.x + b.w, y);
     g.fillText(`${db}`.replace('-', '−'), b.x - 6, Math.min(b.y + b.h, y + 8));
   }
-  if (s.over) curve(g, s.over.picture, b, levels, SECOND, false);
-  curve(g, s.picture, b, levels, FIRST, !s.over);
+  if (s.over) curve(g, s.over.picture, b, levels, colors().screenBlue, false);
+  curve(g, s.picture, b, levels, colors().screenWave, !s.over);
 }
 
 /** The wave, its loop, and lines where things start in it. */
 function waveView(g: CanvasRenderingContext2D, s: Scene, b: Box) {
   const { lo, hi } = s.wave, mid = b.y + b.h / 2, top = Math.max(1e-6, hi.reduce((a, v) => Math.max(a, v), 0), -lo.reduce((a, v) => Math.min(a, v), 0)), x = (secs: number) => b.x + (secs / s.picture.secs) * b.w;
-  g.fillStyle = '#141519';
+  g.fillStyle = colors().screenSoft;
   g.fillRect(b.x, b.y, b.w, b.h);
-  if (s.loop) { g.fillStyle = 'rgba(125,200,255,.2)'; g.fillRect(x(s.loop.from), b.y, x(s.loop.to) - x(s.loop.from), b.h); }
-  g.fillStyle = WAVE;
+  if (s.loop) { g.fillStyle = faded(colors().info, .2); g.fillRect(x(s.loop.from), b.y, x(s.loop.to) - x(s.loop.from), b.h); }
+  g.fillStyle = colors().screenWave;
   for (let i = 0; i < lo.length; i++) {
     const y = mid - (hi[i] / top) * (b.h / 2 - 3);
     g.fillRect(b.x + (i / lo.length) * b.w, y, Math.max(1, b.w / lo.length), Math.max(1, ((hi[i] - lo[i]) / top) * (b.h / 2 - 3)));
   }
   // Where there would be more marks than room, as in bars of a song, they tell nothing
   if (s.attacks.length * MARK_ROOM > b.w) return;
-  g.fillStyle = '#fff';
+  g.fillStyle = colors().screenBright;
   for (const at of s.attacks) { const px = x(at); g.globalAlpha = 0.35; g.fillRect(px, b.y, 1, b.h); g.globalAlpha = 1; g.beginPath(); g.moveTo(px - 3.5, b.y); g.lineTo(px + 4.5, b.y); g.lineTo(px + 0.5, b.y + 5); g.fill(); }
 }
 
 /** Draws it all. pixels: the spectrogram's, from pictureCanvas. */
 export function drawScene(g: CanvasRenderingContext2D, W: number, H: number, s: Scene, pixels: HTMLCanvasElement, levels: Levels) {
   const { picture, wave } = placesOf(W, H, s.shown);
-  g.fillStyle = BACK;
+  g.fillStyle = colors().screenDeep;
   g.fillRect(0, 0, W, H);
   g.font = FONT;
   g.lineWidth = 1;

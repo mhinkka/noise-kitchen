@@ -19,7 +19,7 @@ function Register() {
     [...el.children].forEach((c, i) => {
       const s = (c as HTMLElement).style, on = (r >> i) & 1;
       s.opacity = String(i >= n ? (on ? 0.25 : 0.08) : on ? 1 : 0.15);
-      s.boxShadow = on && i < n ? '0 0 6px #ffb84a' : 'none';
+      s.boxShadow = on && i < n ? '0 0 6px var(--caution)' : 'none';
     });
   });
   return (

@@ -19,7 +19,7 @@ export default function MidiCvPanel() {
       <K p="vib" size="sm" />
     </Knobs>
     <div className="ledrow midileds" aria-label="Voices playing">
-      {VOICES.map(v => <Led key={v} color="#7dff7a" get={() => (audio()?.isOn(v - 1) ? 1 : 0)} />)}
+      {VOICES.map(v => <Led key={v} color="var(--on)" get={() => (audio()?.isOn(v - 1) ? 1 : 0)} />)}
     </div>
     <p className="hint">{status}{mod.params.poly < 0.5 ? ' · Mono: voice 1' : ''}</p>
     <Grow />

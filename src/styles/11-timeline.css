@@ -1,28 +1,28 @@
 /* The Tracks view: the heads of the tracks, the ruler, and the lanes with their clips. */
-.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:#161618}
+.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--rack)}
 .tl-snap{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
 .tools .tl-snap select{padding:3px 4px;color:var(--ink)}
 .tools .tl-key{white-space:nowrap}
 .tl-key span{color:var(--mute)}
 .tl-keypick{display:flex;gap:6px;padding:2px 10px 8px}
-.tl-keypick select{min-height:32px;padding:3px 6px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit}
+.tl-keypick select{min-height:32px;padding:3px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
 .tl-keypick select:last-child{flex:1}
 .tl-transpose{display:flex;align-items:center;gap:10px;margin-top:10px}
-.tl-transpose select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border:1px solid #3a3b40;border-radius:6px;background:#111214;color:inherit;font:inherit}
+.tl-transpose select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
 .tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
-.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:#1b1c1f;border-bottom:1px solid #000}
-.tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:#1b1c1f;border-right:1px solid #000}
+.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:var(--bar);border-bottom:1px solid var(--gap)}
+.tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:var(--bar);border-right:1px solid var(--gap)}
 .narrow .tl-corner{display:none}
 .tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
-.tl-loops{position:relative;height:14px;flex:none;background:#131416;cursor:crosshair}
-.tl-loop{position:absolute;top:2px;bottom:2px;min-width:4px;border-radius:3px;background:#f2b134;cursor:grab}
+.tl-loops{position:relative;height:14px;flex:none;background:var(--well);cursor:crosshair}
+.tl-loop{position:absolute;top:2px;bottom:2px;min-width:4px;border-radius:3px;background:var(--accent);cursor:grab}
 .tl-loops{outline:none}
-.tl-loop.off{background:#5c5d64}
-.tl-loop.punch{box-shadow:inset 0 0 0 2px #e5484d}
+.tl-loop.off{background:var(--groove)}
+.tl-loop.punch{box-shadow:inset 0 0 0 2px var(--hot)}
 /* Selected, by the mouse as well as by the keyboard */
-.tl-loop:focus{outline:2px solid #fff;outline-offset:0}
+.tl-loop:focus{outline:2px solid var(--strong);outline-offset:0}
 .tl-loop i{position:absolute;top:0;bottom:0;width:7px;border-radius:3px;background:#0005;cursor:ew-resize}
 .tl-loop i[data-part=start]{left:0}
 .tl-loop i[data-part=end]{right:0}
@@ -35,41 +35,41 @@
 .with-chords{--chords:24px}
 .with-sections{--sections:24px}
 /* The sections (sectionRow.tsx). A name stays in sight while its section is, so what cuts it must not be a scroller of its own: clip, not hidden */
-.tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid #000;cursor:pointer;background:var(--lines-bar),#17181a}
+.tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid var(--gap);cursor:pointer;background:var(--lines-bar),var(--lane)}
 .tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
-.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid #000;border-radius:4px;overflow:clip;text-align:left;background:var(--sec);font:600 14px/1 var(--cond);cursor:pointer}
+.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid var(--gap);border-radius:4px;overflow:clip;text-align:left;background:var(--sec);font:600 14px/1 var(--cond);cursor:pointer}
 .tl-section span{position:sticky;left:var(--head);display:block;box-sizing:border-box;width:max-content;max-width:100%;padding:0 8px;overflow:hidden;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
 .narrow :is(.tl-section span,.tl-sections p){left:0}
 .tl-section:hover{filter:brightness(1.15)}
-.tl-section.lifted{z-index:1;outline:2px solid #fff;outline-offset:-2px;cursor:grabbing}
+.tl-section.lifted{z-index:1;outline:2px solid var(--strong);outline-offset:-2px;cursor:grabbing}
 .tl-sectionend{position:absolute;top:0;bottom:0;width:10px;margin-left:-6px;padding:0;border:0;background:none;cursor:ew-resize}
-.tl-sectionend:is(:hover,:focus-visible){background:linear-gradient(90deg,#0000 4px,#fff 4px 7px,#0000 7px);outline:none}
+.tl-sectionend:is(:hover,:focus-visible){background:linear-gradient(90deg,transparent 4px,var(--strong) 4px 7px,transparent 7px);outline:none}
 .modmenu .tl-chordpick.tl-sectionpick{grid-template-columns:repeat(3,1fr)}
 .modmenu .tl-chordpick.tl-sectionpick button{min-width:max-content;padding:4px 9px;border-left:4px solid var(--sec);white-space:nowrap}
 .tl-sectionname input{flex:1;min-width:0;width:130px}
-.tl-tempos{position:relative;height:var(--tempos);flex:none;background:#17181a;border-bottom:1px solid #000}
-.tl-tempo{position:absolute;top:0;bottom:0;padding:0 0 0 4px;border:0;border-left:2px solid #57c7ff;border-radius:0;background:none;color:#b9e6ff;font:600 12px/17px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
-.tl-tempo:hover,.tl-tempo:focus-visible{background:#57c7ff33}
+.tl-tempos{position:relative;height:var(--tempos);flex:none;background:var(--lane);border-bottom:1px solid var(--gap)}
+.tl-tempo{position:absolute;top:0;bottom:0;padding:0 0 0 4px;border:0;border-left:2px solid var(--info);border-radius:0;background:none;color:var(--info-pale);font:600 12px/17px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
+.tl-tempo:hover,.tl-tempo:focus-visible{background:color-mix(in srgb,var(--info) 20%,transparent)}
 .tl-tempo[data-first]{cursor:pointer}
 /* The bar lengths (meterMarks.tsx) */
 .tl-tempos.tl-meters{height:var(--meters)}
-.tl-meter{border-left-color:#b48cff;color:#dccbff}
-.tl-meter:hover,.tl-meter:focus-visible{background:#b48cff33}
+.tl-meter{border-left-color:var(--meter);color:var(--meter-ink)}
+.tl-meter:hover,.tl-meter:focus-visible{background:color-mix(in srgb,var(--meter) 20%,transparent)}
 /* The keys (keyMarks.tsx) */
 .tl-tempos.tl-keys{height:var(--keys)}
-.tl-keymark{border-left-color:#6fd08c;color:#c4f0d0}
-.tl-keymark:hover,.tl-keymark:focus-visible{background:#6fd08c33}
-.tl-chords{position:relative;box-sizing:border-box;height:var(--chords);flex:none;overflow:hidden;border-bottom:1px solid #000;cursor:pointer;background:var(--lines-bar),#17181a}
-.tl-chords:focus-visible,.tl-sections:focus-visible,.tl-section:focus-visible{outline:2px solid #3d8bfd;outline-offset:-2px}
-.tl-chords i{position:absolute;top:2px;bottom:2px;border-radius:3px;background:#3c3222;pointer-events:none}
-.tl-chord{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:4px;padding:0 6px 0 5px;border:0;border-left:3px solid #f2b134;border-radius:0;background:none;color:#ffe0a3;font:600 14px/22px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
-.tl-chord:hover,.tl-chord:focus-visible{background:#f2b13433;outline:none}
+.tl-keymark{border-left-color:var(--key);color:var(--key-ink)}
+.tl-keymark:hover,.tl-keymark:focus-visible{background:color-mix(in srgb,var(--key) 20%,transparent)}
+.tl-chords{position:relative;box-sizing:border-box;height:var(--chords);flex:none;overflow:hidden;border-bottom:1px solid var(--gap);cursor:pointer;background:var(--lines-bar),var(--lane)}
+.tl-chords:focus-visible,.tl-sections:focus-visible,.tl-section:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.tl-chords i{position:absolute;top:2px;bottom:2px;border-radius:3px;background:var(--accent-bg);pointer-events:none}
+.tl-chord{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:4px;padding:0 6px 0 5px;border:0;border-left:3px solid var(--accent);border-radius:0;background:none;color:var(--accent-pale);font:600 14px/22px var(--cond);white-space:nowrap;cursor:ew-resize;overflow:hidden}
+.tl-chord:hover,.tl-chord:focus-visible{background:color-mix(in srgb,var(--accent) 20%,transparent);outline:none}
 /* The box of a chord (chordRow.tsx), and the progressions */
-.tl-chordkey{padding:2px 10px 6px;color:#9a9ca3;font-size:12px}
+.tl-chordkey{padding:2px 10px 6px;color:var(--mute);font-size:12px}
 .tl-chordpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 10px 8px}
-.modmenu .tl-chordpick button{justify-content:center;min-height:36px;border:1px solid #3a3b40;background:#26272b;font-weight:600}
-.modmenu .tl-chordpick button:is(:hover,:focus-visible){background:#34363c}
-.modmenu .tl-chordpick button.on{border-color:#f2b134;background:#3c3222;color:#ffe0a3}
+.modmenu .tl-chordpick button{justify-content:center;min-height:36px;border:1px solid var(--edge);background:var(--raised);font-weight:600}
+.modmenu .tl-chordpick button:is(:hover,:focus-visible){background:var(--hover)}
+.modmenu .tl-chordpick button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-pale)}
 .tl-keypick.tl-chordother select{flex:1 1 0;min-width:0}
 .tl-keypick.tl-chordother{flex-wrap:wrap}
 .tl-keypick.tl-chordother select:nth-child(2){flex-grow:2}
@@ -78,48 +78,48 @@
 .tl-progs{overflow:auto;max-height:min(420px,60vh)}
 .modmenu .tl-progs button{display:block;width:100%}
 .tl-progs :is(b,small){display:block}
-.tl-progs small{max-width:320px;margin-top:2px;color:#b7b7be;font-size:12.5px;white-space:normal}
-.tl-numberfield{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;color:#c9cbd1;font-size:13px}
+.tl-progs small{max-width:320px;margin-top:2px;color:var(--ink-dim);font-size:12.5px;white-space:normal}
+.tl-numberfield{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;color:var(--ink-soft);font-size:13px}
 .tl-numberfield input{width:76px}
-.tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid #0000;border-top-color:#7dff7a;border-bottom-width:0;pointer-events:none}
-.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:#7dff7a;pointer-events:none}
+.tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid transparent;border-top-color:var(--on-text);border-bottom-width:0;pointer-events:none}
+.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:var(--on-text);pointer-events:none}
 
 .trk-list{list-style:none;margin:0;padding:0}
-.trk-row{border-bottom:1px solid #000}
+.trk-row{border-bottom:1px solid var(--gap)}
 .trk-main,.ln-row{display:flex}
 .narrow :is(.trk-main,.ln-row){flex-direction:column}
 /* A dragged track floats over everything, and leaves its place open. Clipped, as it would otherwise make the list longer */
-.trk-row.lifted{position:relative;z-index:5;pointer-events:none;box-shadow:0 18px 40px #000d,0 0 0 2px #ffd54a}
-.trk-slot.open{background:color-mix(in srgb,var(--trk) 14%,#101012);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--trk) 55%,#101012)}
+.trk-row.lifted{position:relative;z-index:5;pointer-events:none;box-shadow:0 18px 40px #000d,0 0 0 2px var(--solo)}
+.trk-slot.open{background:color-mix(in srgb,var(--trk) 14%,var(--bg));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--trk) 55%,var(--bg))}
 .tl-body:has(.trk-row.lifted){overflow:clip;cursor:grabbing}
-.trk-head{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;width:var(--head);display:flex;flex-direction:column;gap:5px;padding:5px 6px 6px 5px;background:#1f2024;border-left:5px solid var(--trk);border-right:1px solid #000}
-.trk-row.shown .trk-head{background:#2c2d32}
+.trk-head{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;width:var(--head);display:flex;flex-direction:column;gap:5px;padding:5px 6px 6px 5px;background:var(--menu);border-left:5px solid var(--trk);border-right:1px solid var(--gap)}
+.trk-row.shown .trk-head{background:var(--lifted)}
 .trk-line{display:flex;align-items:center;gap:5px;min-width:0}
-.trk-head button{min-height:28px;padding:2px 8px;border:1px solid #3a3b40;border-radius:6px;background:#26272b;cursor:pointer}
-.trk-head button:hover:not(:disabled){background:#34363c}
+.trk-head button{min-height:28px;padding:2px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--raised);cursor:pointer}
+.trk-head button:hover:not(:disabled){background:var(--hover)}
 .trk-head button:disabled{opacity:.35;cursor:default}
-.trk-head :is(.trk-grip,.trk-more,.trk-del){flex:none;min-width:24px;padding:0 4px;border-color:#0000;background:none;color:var(--mute)}
+.trk-head :is(.trk-grip,.trk-more,.trk-del){flex:none;min-width:24px;padding:0 4px;border-color:transparent;background:none;color:var(--mute)}
 /* The bin: with a mouse, on the track pointed at; always on a touch screen */
 .trk-head .trk-del{display:grid;place-items:center}
 @media (hover:hover) and (not (any-pointer:coarse)){.trk-del{opacity:0}.trk-head:is(:hover,:focus-within) .trk-del{opacity:1}}
-.trk-head .trk-del:hover{color:#ff8a7d}
+.trk-head .trk-del:hover{color:var(--bad-ink)}
 .trk-head .trk-grip:not(:disabled){cursor:grab;touch-action:none}
-.trk-head .trk-name{flex:1 1 0;min-width:0;padding:2px 4px;border-color:#0000;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trk-row.shown .trk-name{color:#ffd27a}
+.trk-head .trk-name{flex:1 1 0;min-width:0;padding:2px 4px;border-color:transparent;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk-row.shown .trk-name{color:var(--accent-ink)}
 .trk-row.is-off .trk-name{opacity:.5}
-.trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:6px;background:#111214}
+.trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:6px;background:var(--bg)}
 .trk-route{flex:0 1 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
-.trk-head .trk-noroute{color:#ffb35c}
-.trk-load{flex:none;color:#7dff7a;font-size:12px;font-variant-numeric:tabular-nums}
-.trk-load.warn{color:#ffd54a}
-.trk-load.high{color:#ff5a4a}
+.trk-head .trk-noroute{color:var(--caution)}
+.trk-load{flex:none;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}
+.trk-load.warn{color:var(--solo-text)}
+.trk-load.high{color:var(--bad-text)}
 /* Buttons with a light, as Cables in the toolbar; Mute and Solo light up in the colours they have on MIX-8 */
 .trk-head .trk-tog{display:flex;align-items:center;gap:5px;padding-inline:6px;font-size:13px;font-weight:600;color:var(--mute)}
-.trk-head .trk-tog.on{color:#ddd}
-.trk-tog .swled{background:#111;box-shadow:inset 0 0 0 1px #000}
-.trk-tog.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
-.trk-mute.on .swled{background:#ff5a4a;box-shadow:0 0 8px #ff5a4a}
-.trk-solo.on .swled{background:#ffd54a;box-shadow:0 0 8px #ffd54a}
+.trk-head .trk-tog.on{color:var(--ink-soft)}
+.trk-tog .swled{background:var(--lamp-dark);box-shadow:inset 0 0 0 1px #000}
+.trk-tog.on .swled{background:var(--on);box-shadow:0 0 8px var(--on)}
+.trk-mute.on .swled{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.trk-solo.on .swled{background:var(--solo);box-shadow:0 0 8px var(--solo)}
 .trk-mix{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 /* With the whole width to itself, the head gives the sliders a line of their own */
 .narrow .trk-line:has(.trk-mix){flex-wrap:wrap}
@@ -134,79 +134,79 @@
 /* The knob is smaller than a row, so that those of Vol and Pan do not overlap; the browser's own are taller */
 .trk-slide{--knob:10px}
 .trk-slide input{flex:1;min-width:0;width:0;height:13px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
-.trk-slide input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#5c5d64}
-.trk-slide input::-moz-range-track{height:4px;border-radius:2px;background:#5c5d64}
+.trk-slide input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--groove)}
+.trk-slide input::-moz-range-track{height:4px;border-radius:2px;background:var(--groove)}
 .trk-slide input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--knob);height:var(--knob);margin-top:calc((4px - var(--knob))/2);border-radius:50%;background:var(--acc)}
 .trk-slide input::-moz-range-thumb{width:var(--knob);height:var(--knob);border:0;border-radius:50%;background:var(--acc)}
 
 .tl-lane{position:relative;flex:1;min-width:0;min-height:56px;overflow:clip;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-  background:var(--lines-bar),var(--lines-beat),#17181a}
-.trk-row.shown .tl-lane{background-color:#1c1d20}
+  background:var(--lines-bar),var(--lines-beat),var(--lane)}
+.trk-row.shown .tl-lane{background-color:var(--dialog)}
 .tl-hint{position:sticky;left:calc(var(--head) + 12px);z-index:0;display:inline-block;margin:26px 12px 0;color:var(--mute);font-size:13px;pointer-events:none}
 .narrow .tl-hint{left:12px}
-.tl-clip{position:absolute;top:3px;bottom:3px;box-sizing:border-box;min-width:3px;overflow:hidden;border:1px solid color-mix(in srgb,var(--trk) 70%,#000);border-radius:5px;background:color-mix(in srgb,var(--trk) 55%,#1a1b1e);cursor:grab}
-.tl-clip.sel{border-color:#fff;background:color-mix(in srgb,var(--trk) 80%,#1a1b1e);box-shadow:0 0 0 1px #fff;z-index:1}
+.tl-clip{position:absolute;top:3px;bottom:3px;box-sizing:border-box;min-width:3px;overflow:hidden;border:1px solid color-mix(in srgb,var(--trk) 70%,#000);border-radius:5px;background:color-mix(in srgb,var(--trk) 55%,var(--clip-base));cursor:grab}
+.tl-clip.sel{border-color:var(--strong);background:color-mix(in srgb,var(--trk) 80%,var(--clip-base));box-shadow:0 0 0 1px var(--strong);z-index:1}
 /* A finger on a selected clip moves it; anywhere else it scrolls */
 .tl-clip.sel{touch-action:none}
-.tl-clip.open::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:#ffd27a}
-.tl-clip:focus-visible{outline:2px solid #3d8bfd;outline-offset:1px}
+.tl-clip.open::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--accent-ink)}
+.tl-clip:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
-.tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:#fffd;pointer-events:none}
-.tl-link{position:absolute;top:1px;right:4px;color:#fff;font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
+.tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent);pointer-events:none}
+.tl-link{position:absolute;top:1px;right:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
 /* Linked to a selected clip */
-.tl-clip.tl-mate{outline:1px dashed #fff;outline-offset:-1px}
-.tl-follow{position:absolute;top:1px;left:4px;color:#fff;font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
-.tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,#0000 0 calc(var(--round) - 1px),#fff8 calc(var(--round) - 1px) var(--round))}
+.tl-clip.tl-mate{outline:1px dashed var(--strong);outline-offset:-1px}
+.tl-follow{position:absolute;top:1px;left:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
+.tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--round) - 1px),color-mix(in srgb,var(--clip-ink) 53.3%,transparent) calc(var(--round) - 1px) var(--round))}
 /* The line of a knob, in a row under its track (lineRow.tsx) */
-.trk-head .trk-lines{flex:none;padding:2px 6px;color:#ffd27a;font-size:12px;font-variant-numeric:tabular-nums}
+.trk-head .trk-lines{flex:none;padding:2px 6px;color:var(--accent-ink);font-size:12px;font-variant-numeric:tabular-nums}
 /* The line between rows is drawn inside the head and the lane, so that it does not break the track's colour at the left (the head's border) */
 .ln-row>:is(.ln-head,.ln-area){box-shadow:inset 0 1px #000}
-.trk-head.ln-head{flex-direction:row;align-items:center;gap:8px;padding:2px 6px 2px 14px;background:#1a1b1e}
-.trk-row.shown .ln-head{background:#232428}
+.trk-head.ln-head{flex-direction:row;align-items:center;gap:8px;padding:2px 6px 2px 14px;background:var(--bar)}
+.trk-row.shown .ln-head{background:var(--header)}
 .narrow .trk-head.ln-head{padding-left:10px}
-.ln-name{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#c9cbd1}
-.ln-value{flex:none;color:#ffd27a;font:600 14px var(--cond);font-variant-numeric:tabular-nums}
+.ln-name{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink-soft)}
+.ln-value{flex:none;color:var(--accent-ink);font:600 14px var(--cond);font-variant-numeric:tabular-nums}
 .ln-area{cursor:crosshair;outline-offset:-2px}
 .ln-area[data-over=point]{cursor:grab}
 .ln-area[data-over=piece]{cursor:ns-resize}
 .ln-area svg{position:absolute;left:0;top:0;pointer-events:none}
-.ln-line{fill:none;stroke:color-mix(in srgb,var(--trk) 75%,#fff);stroke-width:2;stroke-linejoin:round}
-.ln-fill{fill:color-mix(in srgb,var(--trk) 20%,#0000)}
+.ln-line{fill:none;stroke:color-mix(in srgb,var(--trk) 75%,var(--clip-ink));stroke-width:2;stroke-linejoin:round}
+.ln-fill{fill:color-mix(in srgb,var(--trk) 20%,transparent)}
 .is-off .ln-area svg{opacity:.45}
-.ln-pt{position:absolute;width:9px;height:9px;margin:-5.5px 0 0 -5.5px;border:1px solid #111;border-radius:50%;background:#fff;touch-action:none}
-.ln-pt.sel{background:#ffb02e;box-shadow:0 0 0 2px #ffb02e66}
-.ln-area:not(:focus-within) .ln-pt.sel{background:#d8c9ab;box-shadow:none}
-.ln-box{position:absolute;border:1px solid #ffb02e;background:#ffb02e22;pointer-events:none}
-.ln-says{position:absolute;left:0;top:0;z-index:1;padding:2px 5px;border-radius:4px;background:#000c;color:#fff;font:600 12px/14px var(--cond);white-space:nowrap;pointer-events:none}
+.ln-pt{position:absolute;width:9px;height:9px;margin:-5.5px 0 0 -5.5px;border:1px solid var(--gap);border-radius:50%;background:var(--strong);touch-action:none}
+.ln-pt.sel{background:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 40%,transparent)}
+.ln-area:not(:focus-within) .ln-pt.sel{background:var(--cream);box-shadow:none}
+.ln-box{position:absolute;border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 13.3%,transparent);pointer-events:none}
+.ln-says{position:absolute;left:0;top:0;z-index:1;padding:2px 5px;border-radius:4px;background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/14px var(--cond);white-space:nowrap;pointer-events:none}
 .ln-says[hidden]{display:none}
 /* The question about clips that overlap (overlapDialog.tsx) */
 .lib.ovl{width:min(460px,100%)}
 .lib.ovl .lib-one{min-height:0;padding-bottom:12px}
-.ovl-bar{flex:none;margin:0;padding:10px 20px 14px;border-top:1px solid #2c2d31}
+.ovl-bar{flex:none;margin:0;padding:10px 20px 14px;border-top:1px solid var(--line)}
 @media (pointer:coarse){.ovl-bar:has(+.resize-grip){padding-right:34px}} /* clear of the larger grip */
 .lib.ovl button.ovl-choice:not(.card):not(.close){display:block;width:100%;margin-top:8px;padding:10px 14px;text-align:left}
 .ovl-choice b,.ovl-choice small{display:block}
-.ovl-choice small{margin-top:3px;color:#b7b7be;font-size:13.5px;line-height:1.4}
+.ovl-choice small{margin-top:3px;color:var(--ink-dim);font-size:13.5px;line-height:1.4}
 .tl-edge{position:absolute;top:0;bottom:0;width:min(7px,30%);cursor:ew-resize}
 .tl-edge-start{left:0}
 .tl-edge-end{right:0}
-.tl-clip:is(:hover,.sel) .tl-edge{background:#fff3}
+.tl-clip:is(:hover,.sel) .tl-edge{background:color-mix(in srgb,var(--clip-ink) 20%,transparent)}
 /* The round of a recording made over a loop (ui/tracks/roundsMenu.tsx) */
-.trk-pane .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 5px;border:1px solid #0006;border-radius:4px;background:#000b;color:#ffd27a;font:600 12px/15px var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
-.trk-pane .tl-round:hover{background:#000}
-.tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:4px;background:#000b;color:#cfd3dc;font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
-.tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:#a3a3aa;font-size:13px;line-height:1.35}
-.tl-fitabout.wrong{color:#ffb4a8}
+.trk-pane .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 5px;border:1px solid color-mix(in srgb,var(--shade) 40%,transparent);border-radius:4px;background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--accent-ink);font:600 12px/15px var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.trk-pane .tl-round:hover{background:var(--shade)}
+.tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--ink-soft);font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:var(--mute);font-size:13px;line-height:1.35}
+.tl-fitabout.wrong{color:var(--bad-pale)}
 .tl-roundlist{max-height:min(50vh,420px);overflow-y:auto}
 .tl-roundlist button{width:100%}
 /* The fades of a recording (ui/tracks/clipFades.tsx): what they take away is shaded, and a handle at each top corner sets them */
 .tl-shade{position:absolute;inset:0;width:100%;height:100%;fill:#000a;pointer-events:none}
-.tl-fade{position:absolute;top:1px;width:10px;height:10px;box-sizing:border-box;border:1px solid #111;border-radius:50%;background:#fff;cursor:ew-resize;opacity:0;touch-action:none}
+.tl-fade{position:absolute;top:1px;width:10px;height:10px;box-sizing:border-box;border:1px solid var(--gap);border-radius:50%;background:var(--strong);cursor:ew-resize;opacity:0;touch-action:none}
 .tl-fade-in{left:clamp(1px,calc(var(--at) - 5px),calc(100% - 11px))}
 .tl-fade-out{right:clamp(1px,calc(var(--at) - 5px),calc(100% - 11px))}
 .tl-clip:is(:hover,.sel) .tl-fade,.tl-fade:focus-visible{opacity:1}
-.tl-fade:focus-visible{outline:2px solid #3d8bfd}
-.tl-fade b{display:none;position:absolute;top:-2px;padding:1px 4px;border-radius:4px;background:#000c;color:#fff;font:600 12px/13px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-fade:focus-visible{outline:2px solid var(--focus)}
+.tl-fade b{display:none;position:absolute;top:-2px;padding:1px 4px;border-radius:4px;background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/13px var(--cond);white-space:nowrap;pointer-events:none}
 .tl-fade-in b{left:13px}
 .tl-fade-out b{right:13px}
 .tl-fade:is(:active,:focus-visible) b{display:block}
@@ -231,17 +231,17 @@
   .narrow .trk-slide input{height:32px}
 }
 /* Mix sliders that follow a line (ui/mixSlider.tsx): a mark after the name, as knobs have; and the master volume's row below the tracks */
-.trk-slide.lined>span{color:#ffd27a}
+.trk-slide.lined>span{color:var(--accent-ink)}
 /* Lit from its low end towards the knob, by how much of the value is in use now: the ducking as it happens */
 .trk-slide.reaches input{--lit:calc(var(--reached,0)*(var(--knob)/2 + var(--at)*(100% - var(--knob))))}
-.trk-slide.reaches input::-webkit-slider-runnable-track{background:linear-gradient(to right,#9fc7ff var(--lit),#5c5d64 var(--lit))}
-.trk-slide.reaches input::-moz-range-track{background:linear-gradient(to right,#9fc7ff var(--lit),#5c5d64 var(--lit))}
+.trk-slide.reaches input::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--info-ink) var(--lit),var(--groove) var(--lit))}
+.trk-slide.reaches input::-moz-range-track{background:linear-gradient(to right,var(--info-ink) var(--lit),var(--groove) var(--lit))}
 .trk-slide.lined>span::after{content:'∿';margin-left:2px}
-.ln-master{border-top:2px solid #3a3b40}
+.ln-master{border-top:2px solid var(--edge)}
 .ln-master .trk-head.ln-head{padding-left:10px}
 /* Folding a line's row (ui/tracks/lineRow.tsx): the button before its name, and the thin strip of a folded one */
-.trk-head .ln-fold{flex:none;width:24px;min-width:24px;padding:0;border-color:#0000;background:none;color:#c9cbd1;font-size:15px;line-height:1}
-.trk-head .ln-fold:hover{color:#fff}
+.trk-head .ln-fold{flex:none;width:24px;min-width:24px;padding:0;border-color:transparent;background:none;color:var(--ink-soft);font-size:15px;line-height:1}
+.trk-head .ln-fold:hover{color:var(--strong)}
 .ln-row.folded .trk-head.ln-head{padding-top:0;padding-bottom:0}
 .ln-row.folded .trk-head button{min-height:22px}
 .ln-row.folded .ln-name{font-size:12px}
@@ -251,10 +251,10 @@
 /* Sends to effect tracks (ui/tracks/trackHeader.tsx): one slider each, under the volume and pan, with the effect track's name */
 .trk-head .trk-sends{flex:none;display:flex;flex-wrap:wrap;gap:2px 10px}
 .trk-sends .trk-slide{flex:1 1 140px;min-width:0}
-.trk-sends .trk-slide>span{width:auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9fc7ff}
-.trk-under{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9fc7ff;font-size:11px;line-height:13px}
-.trk-fx{flex:none;padding:2px 7px;border:1px solid #3b5878;border-radius:6px;color:#9fc7ff;font-size:11px;line-height:20px}
+.trk-sends .trk-slide>span{width:auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--info-ink)}
+.trk-under{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--info-ink);font-size:11px;line-height:13px}
+.trk-fx{flex:none;padding:2px 7px;border:1px solid var(--info-edge);border-radius:6px;color:var(--info-ink);font-size:11px;line-height:20px}
 /* Audio clips (ui/tracks/clipWave.tsx): the recording as a waveform, which may reach past the clip's edges and is cut there */
-.tl-wave{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);fill:#fffc;pointer-events:none;overflow:hidden}
-.tl-missing{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;color:#fff;opacity:.85;white-space:nowrap;pointer-events:none}
+.tl-wave{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);fill:color-mix(in srgb,var(--clip-ink) 80%,transparent);pointer-events:none;overflow:hidden}
+.tl-missing{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--clip-ink);opacity:.85;white-space:nowrap;pointer-events:none}
 .trk-micon{width:10px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}

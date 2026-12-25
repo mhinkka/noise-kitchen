@@ -112,7 +112,7 @@ export function LoadMeter({ engine, song, resting, patch, onReveal }: { engine: 
             })}
             {perModule && rackUi > 0 && (
               <li className="loadm-rack" title="The glowing jacks and plugs across the rack">
-                <i className="pm-bar" style={{ background: '#6a6d75' }} /><b>Jack lights</b>
+                <i className="pm-bar" style={{ background: 'var(--ghost)' }} /><b>Jack lights</b>
                 {bar(0, rackUi)}
                 <span className="loadm-fig"><span className="loadm-snd">–</span> <span className="loadm-ui-k">{fig(rackUi)}</span></span>
               </li>

@@ -1,5 +1,5 @@
-/* Page basics, colours (:root), the toolbar, its menus and the load meter. */
-:root{color-scheme:dark;--bg:#121214;--bar:#1b1c1f;--ink:#ecebe6;--mute:#a3a3aa;--line:#2c2d31;--acc:#f2b134;--cond:'Barlow Condensed','Arial Narrow',sans-serif}
+/* Page basics, the toolbar, its menus and the load meter. */
+:root{color-scheme:dark;--acc:var(--accent);--cond:'Barlow Condensed','Arial Narrow',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
 /* No narrower than the smallest iPhones: in less room than that the page scrolls sideways */
@@ -7,58 +7,58 @@ html{overflow:auto hidden}
 body{min-width:320px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid #ffd54a;outline-offset:2px}
+:focus-visible{outline:2px solid var(--solo);outline-offset:2px}
 
 .app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:5px 10px;background:var(--bar);border-bottom:1px solid #000;box-shadow:0 2px 0 #ffffff08 inset}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:5px 10px;background:var(--bar);border-bottom:1px solid var(--gap);box-shadow:0 2px 0 #ffffff08 inset}
 .top h1{margin:0;line-height:0;cursor:default}
 .top h1 svg{display:block}
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1;min-width:0}
 .tgroup{display:flex;gap:2px}
 .tspacer{flex:1}
 .tools button.icon{min-width:34px;padding:2px 8px;font-size:18px;line-height:1}
-.tools button,.tools select{min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid #3a3b40;background:#26272b;cursor:pointer}
-.tools button:hover:not(:disabled),.tools select:hover{background:#303136}
+.tools button,.tools select{min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--raised);cursor:pointer}
+.tools button:hover:not(:disabled),.tools select:hover{background:var(--soft)}
 .tools button:disabled{opacity:.45;cursor:default}
 .pmenu{position:relative}
-.pm-list,.pm-sub{position:absolute;z-index:60;margin:0;padding:4px;list-style:none;min-width:190px;background:#1f2024;border:1px solid #3a3b40;border-radius:8px;box-shadow:0 10px 30px #000a}
+.pm-list,.pm-sub{position:absolute;z-index:60;margin:0;padding:4px;list-style:none;min-width:190px;background:var(--menu);border:1px solid var(--edge);border-radius:8px;box-shadow:0 10px 30px #000a}
 .pm-list{top:calc(100% + 4px);left:0}
 .pm-sub{top:-5px;left:calc(100% + 2px);max-height:70vh;overflow-y:auto}
 .pm-cat{position:relative}
 .tools :is(.pm-list,.pm-sub) button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 10px;border:0;border-radius:5px;background:none;text-align:left;white-space:nowrap}
-.tools :is(.pm-list,.pm-sub) button:hover,.tools :is(.pm-list,.pm-sub) button:focus-visible,.pm-cat.open>button{background:#34363c}
+.tools :is(.pm-list,.pm-sub) button:hover,.tools :is(.pm-list,.pm-sub) button:focus-visible,.pm-cat.open>button{background:var(--hover)}
 .pm-cat>button>span:first-child{flex:1}
-.pm-n{color:#8a8d96;font-size:12px}
-.pm-arrow{color:#8a8d96}
-.pm-sep{border-bottom:1px solid #3a3b40;margin-bottom:3px;padding-bottom:3px}
-.pm-empty{padding:8px 10px;color:#8a8d96;font-size:13px;white-space:normal;max-width:220px}
+.pm-n{color:var(--faint);font-size:12px}
+.pm-arrow{color:var(--faint)}
+.pm-sep{border-bottom:1px solid var(--edge);margin-bottom:3px;padding-bottom:3px}
+.pm-empty{padding:8px 10px;color:var(--faint);font-size:13px;white-space:normal;max-width:220px}
 @media (max-width:700px){.pm-sub{position:static;box-shadow:none;border:0;padding:0 0 0 12px;min-width:0;max-height:none}.pm-list{max-height:calc(100dvh - 56px);overflow-y:auto}}
 /* The load meter and its list of modules by load */
 .loadm{position:relative}
-.loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid #3a3b40;background:#26272b;color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--raised);color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
 .loadm-cpu{color:var(--mute);letter-spacing:.04em}
 .loadm-cpu small{font-size:11px;font-weight:400;letter-spacing:0;text-transform:none}
-.loadm-bar{flex:none;width:34px;height:6px;border-radius:3px;background:#3a3b40;overflow:hidden}
-.loadm-bar i{display:block;height:100%;background:#3fb950;transition:width .3s}
+.loadm-bar{flex:none;width:34px;height:6px;border-radius:3px;background:var(--edge);overflow:hidden}
+.loadm-bar i{display:block;height:100%;background:var(--good);transition:width .3s}
 /* The toolbar bar stacks the sound's load (green, amber or red) and the display load (blue); each figure is in its segment's colour */
 .loadm-bar.stacked{display:flex;width:48px}
 .loadm-bar.stacked i{flex:none}
-.loadm-bar.stacked i.ui{background:#3d8bfd}
-.loadm-snd{color:#6fd07c}
-.loadm-snd.warn{color:#f2b134}.loadm-snd.high{color:#ff6b5e}
-.loadm-ui{padding-left:7px;border-left:1px solid #3a3b40;color:#7fb2ff}
-.loadm-ui.warn{color:#f2b134}.loadm-ui.high{color:#ff6b5e}
-.loadm-btn:has(.loadm-snd.warn) .loadm-bar i:not(.ui){background:#f2b134}
-.loadm-btn:has(.loadm-snd.high) .loadm-bar i:not(.ui){background:#e8423f}
-.loadm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:280px;padding:8px;background:#1f2024;border:1px solid #3a3b40;border-radius:8px;box-shadow:0 12px 30px #000a}
+.loadm-bar.stacked i.ui{background:var(--focus)}
+.loadm-snd{color:var(--good-ink)}
+.loadm-snd.warn{color:var(--accent)}.loadm-snd.high{color:var(--bad-edge)}
+.loadm-ui{padding-left:7px;border-left:1px solid var(--edge);color:var(--focus-ink)}
+.loadm-ui.warn{color:var(--accent)}.loadm-ui.high{color:var(--bad-edge)}
+.loadm-btn:has(.loadm-snd.warn) .loadm-bar i:not(.ui){background:var(--accent)}
+.loadm-btn:has(.loadm-snd.high) .loadm-bar i:not(.ui){background:var(--hot)}
+.loadm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:280px;padding:8px;background:var(--menu);border:1px solid var(--edge);border-radius:8px;box-shadow:0 12px 30px #000a}
 .loadm-pop ol{list-style:none;margin:0;padding:0}
 .loadm-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:5px;background:none;color:inherit;font-size:14px;cursor:pointer;text-align:left}
-.loadm-pop button:hover{background:#2c2d32}
-.loadm-pop button b{flex:1;color:#ffd27a}
+.loadm-pop button:hover{background:var(--lifted)}
+.loadm-pop button b{flex:1;color:var(--accent-ink)}
 .loadm-pop{width:310px}
 .loadm-pop .loadm-bar{width:70px}
 .loadm-fig{flex:none;min-width:70px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
-.loadm-ui-k{color:#7fb2ff}
+.loadm-ui-k{color:var(--focus-ink)}
 .loadm-rack{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 6px;font-size:14px}
 .loadm-rack b{flex:1;color:var(--mute)}
 .loadm-head{margin:2px 6px 6px;font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -66,12 +66,12 @@ button,select,input{font:inherit;color:inherit}
 .op{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
 .op input{width:70px;accent-color:var(--acc)}
 .power{display:flex;align-items:center;gap:8px}
-.swled{width:9px;height:9px;border-radius:50%;background:#5a3a10;flex:none}
-.power.on .swled,.sw.on .swled{background:#7dff7a;box-shadow:0 0 8px #7dff7a}
-.power:not(.on){border-color:#f2b134!important;color:#ffd27a}
+.swled{width:9px;height:9px;border-radius:50%;background:var(--lamp-dim);flex:none}
+.power.on .swled,.sw.on .swled{background:var(--on);box-shadow:0 0 8px var(--on)}
+.power:not(.on){border-color:var(--accent)!important;color:var(--accent-ink)}
 .pause{min-width:92px;justify-content:center}
 .pause svg{fill:currentColor;flex:none}
 
 .main{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
 .main.noguide{grid-template-columns:minmax(0,1fr)}
-.power.sw:not(.on){border-color:#3a3b40!important;color:inherit}
+.power.sw:not(.on){border-color:var(--edge)!important;color:inherit}

@@ -1,19 +1,19 @@
 /* The samples window (ui/samples/): categories, the list and the sample chosen side by side, or one at a time where the window is narrow. */
 .lib.smw{width:min(1120px,100%);height:min(86vh,760px);container-type:inline-size;outline:none}
-.smw-body{flex:1;min-height:0;display:grid;grid-template-columns:190px minmax(0,1fr) 320px;border-top:1px solid #2c2d31}
+.smw-body{flex:1;min-height:0;display:grid;grid-template-columns:190px minmax(0,1fr) 320px;border-top:1px solid var(--line)}
 .smw-shelves,.smw-one{overflow:auto;padding:10px 12px}
-.smw-shelves{display:flex;flex-direction:column;gap:2px;border-right:1px solid #2c2d31;background:#1f2023}
-.smw-one{border-left:1px solid #2c2d31;background:#1f2023;font-size:14px}
+.smw-shelves{display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);background:var(--menu)}
+.smw-one{border-left:1px solid var(--line);background:var(--menu);font-size:14px}
 .smw-list{display:flex;flex-direction:column;min-width:0;min-height:0;padding:10px 12px 0}
 .lib.smw button:not(.card):not(.close){min-height:34px;padding:4px 10px;font-size:14px}
 .lib.smw input:not([type=file]):not([type=checkbox]){min-height:36px;padding:4px 10px;font-size:15px}
 .lib.smw .smw-shelf:not(.card):not(.close){display:flex;align-items:center;gap:8px;flex:none;border-color:transparent;background:none;text-align:left}
-.lib.smw .smw-shelf:not(.card):not(.close):hover{background:#2a2b30}
-.lib.smw .smw-shelf.on:not(.card):not(.close){background:#3a3016;border-color:#f2b134;color:#ffd27a}
-.lib.smw .smw-shelf.over:not(.card):not(.close){background:#2f3b2a;border-color:#8fc866}
+.lib.smw .smw-shelf:not(.card):not(.close):hover{background:var(--lifted)}
+.lib.smw .smw-shelf.on:not(.card):not(.close){background:var(--accent-bg);border-color:var(--accent);color:var(--accent-ink)}
+.lib.smw .smw-shelf.over:not(.card):not(.close){background:var(--drop-bg);border-color:var(--drop)}
 .smw-shelf i,.smw-name i{flex:none;width:4px;height:16px;border-radius:2px}
 .smw-shelf span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.smw-shelf small{color:#9a9aa2;font-variant-numeric:tabular-nums}
+.smw-shelf small{color:var(--mute);font-variant-numeric:tabular-nums}
 .smw-new{margin-top:8px;flex:none}
 .smw-newform{display:flex;gap:6px;margin-top:8px}
 .smw-newform input{min-width:0}
@@ -23,32 +23,32 @@
 .smw-cat{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .smw-table{flex:1;min-height:0;overflow:auto;margin:0 -12px;font-size:14px}
 .smw-row{display:grid;grid-template-columns:24px minmax(0,1fr) 62px 66px 84px 44px;gap:8px;align-items:center;min-height:32px;padding:0 12px;cursor:default;content-visibility:auto;contain-intrinsic-height:auto 32px}
-.smw-row>span:nth-child(n+3){text-align:right;color:#a9abb2;white-space:nowrap;font-variant-numeric:tabular-nums}
-.smw-row:not(.smw-heads):hover{background:#26272b}
-.smw-row.on:not(.smw-heads){background:#3a3016}
-.smw-row input{width:16px;height:16px;margin:0;display:block;accent-color:#f2b134}
-.smw-heads{position:sticky;top:0;z-index:1;background:#1c1d20;border-bottom:1px solid #2c2d31;content-visibility:visible}
-.lib.smw .smw-heads button:not(.card):not(.close){min-height:30px;padding:0;border:0;background:none;color:#9a9aa2;font-size:13px}
-.lib.smw .smw-heads button:not(.card):not(.close):hover{color:#fff}
+.smw-row>span:nth-child(n+3){text-align:right;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.smw-row:not(.smw-heads):hover{background:var(--raised)}
+.smw-row.on:not(.smw-heads){background:var(--accent-bg)}
+.smw-row input{width:16px;height:16px;margin:0;display:block;accent-color:var(--accent)}
+.smw-heads{position:sticky;top:0;z-index:1;background:var(--dialog);border-bottom:1px solid var(--line);content-visibility:visible}
+.lib.smw .smw-heads button:not(.card):not(.close){min-height:30px;padding:0;border:0;background:none;color:var(--mute);font-size:13px}
+.lib.smw .smw-heads button:not(.card):not(.close):hover{color:var(--strong)}
 .smw-name{display:flex;align-items:center;gap:8px;min-width:0}
 .lib.smw .smw-name button:not(.card):not(.close){flex:1;min-width:0;min-height:30px;padding:0;border:0;background:none;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default}
 .smw-table>.empty{padding:0 12px}
 .smw-hear{display:flex;gap:10px;align-items:center;margin-bottom:8px}
 .smw-hear button{flex:none;width:40px}
-.smw-wave{flex:1;min-width:0;height:64px;border-radius:6px;background:#141416;fill:#f2b134}
-.smw-label{display:block;margin:8px 0 4px;color:#9a9aa2;font-size:13px}
+.smw-wave{flex:1;min-width:0;height:64px;border-radius:6px;background:var(--well);fill:var(--accent)}
+.smw-label{display:block;margin:8px 0 4px;color:var(--mute);font-size:13px}
 .smw-one>input,.smw-one>select{width:100%;box-sizing:border-box}
-.smw-one select{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid #3a3b40;background:#141416;color:inherit;font:inherit;font-size:15px}
+.smw-one select{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid var(--edge);background:var(--well);color:inherit;font:inherit;font-size:15px}
 .smw-uses{margin:0;padding:0 0 0 16px;overflow-wrap:anywhere}
-.lib:is(.smw,.small) .smw-link:not(.card):not(.close){min-height:0;padding:0;border:0;background:none;color:#ffd27a;text-align:left;text-decoration:underline}
+.lib:is(.smw,.small) .smw-link:not(.card):not(.close){min-height:0;padding:0;border:0;background:none;color:var(--accent-ink);text-align:left;text-decoration:underline}
 .smw-one .about-facts div{grid-template-columns:96px minmax(0,1fr);font-size:13px}
 .smw-id{overflow-wrap:anywhere}
 .smw-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .smw-ask{margin-top:0;flex:none;max-height:60%;overflow:auto}
 .smw-ask .smw-uses{margin-bottom:8px}
-.smw-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:44px;padding:4px 28px 4px 16px;border-top:1px solid #2c2d31;font-size:14px}
-.smw-foot .bad{color:#ff8a7d}
-.smw-foot small{margin-left:auto;color:#9a9aa2}
+.smw-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:44px;padding:4px 28px 4px 16px;border-top:1px solid var(--line);font-size:14px}
+.smw-foot .bad{color:var(--bad-ink)}
+.smw-foot small{margin-left:auto;color:var(--mute)}
 .lib.smw .smw-back:not(.card):not(.close){display:none}
 @container (max-width:860px){
   .smw-body{grid-template-columns:minmax(0,1fr)}
