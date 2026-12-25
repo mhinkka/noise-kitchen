@@ -84,8 +84,13 @@ function isRestOf(a: Clip, b: Clip): boolean {
 
 /** The clips of a track with those put together that go on into each other, where both have takes to choose from and touch a stretch. */
 function together(clips: readonly Clip[], from: number, to: number): Clip[] {
+  return rejoin(clips, c => holds(c) && choiceCount(c.audio) > 1 && c.start <= to + HAIR && endOf(c) >= from - HAIR);
+}
+
+/** Clips with those put together that go on into each other exactly, as the parts of one that was split do. of: which are looked at. */
+export function rejoin(clips: readonly Clip[], of: (c: Clip) => boolean = () => true): Clip[] {
   const gone = new Set<Clip>(), longer = new Map<Clip, Clip>();
-  const nearby = clips.filter(c => holds(c) && choiceCount(c.audio) > 1 && c.start <= to + HAIR && endOf(c) >= from - HAIR).sort((a, b) => a.start - b.start);
+  const nearby = clips.filter(of).sort((a, b) => a.start - b.start);
   let last = nearby[0];
   for (const c of nearby.slice(1)) {
     const now = longer.get(last) ?? last;

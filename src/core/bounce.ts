@@ -1,4 +1,4 @@
-// Turning a clip or a whole track into a recording of itself, which other programs call bouncing: which song is rendered for it, where the
+// Turning a clip or a whole track into a recording of itself, which other programs call bouncing, and joining or slicing recordings, which needs the same: which song is rendered for it, where the
 // sound is cut into clips, and the song with those in it. Pure rules: audio/bouncer.ts renders and keeps the sound, ui/tracks/bounceDialog.tsx
 // shows how far it is. See decision 125.
 import type { AudioTake } from './audioClips';
@@ -7,14 +7,16 @@ import { barAt, barNumberAt, barsBetween } from './bars';
 import { EDGE } from './clipFades';
 import { placedSlot, putSlot, sceneName, slotPlace } from './launchGrid';
 import { FROZEN_TAIL, MOST_FROZEN, playedAlone, whyNotRecorded } from './freeze';
+import { joinsOf, whyNotJoin } from './joinClips';
+import { withSlices, type Slices } from './slices';
 import { slotSong } from './slotSong';
 import { addedTrack, lastBarEnd, mixTrack, pasteTrack, renameTrack, trackName, updateTrack, type Clip, type Song, type Track } from './song';
 import { beatsBack, beatsIn, secondsBetween, tempoAt } from './songTime';
 import { placedClips } from './timeline';
 import { uid } from './patch';
 
-/** What is turned into recordings: clips of notes, on the timeline or in the grid to launch, each by itself, or all of a track. */
-export type BounceWhat = { clips: readonly string[] } | { track: string };
+/** What is turned into recordings: clips of notes, on the timeline or in the grid to launch, each by itself; all of a track; recordings to become one on their track; or the pieces of some for the keys of a MULTI. */
+export type BounceWhat = { clips: readonly string[] } | { track: string } | { join: readonly string[] } | { slice: Slices };
 
 /** Why something cannot be turned into a recording, for the user. */
 export class BounceRefused extends Error {}
@@ -25,8 +27,8 @@ export interface BouncePart {
   start: number; to: number; tail: number;
   /** The beat from which the sound is wanted: after `start` for a clip that goes round, whose first round is left out. */
   from: number;
-  /** clip: one clip with all it plays; round: one that goes round without a seam; track: a clip for each stretch that sounds. */
-  into: 'clip' | 'round' | 'track';
+  /** key: a clip for a key of a MULTI, whose gain is that of its zone; clip: one clip with all it plays; round: one that goes round without a seam; track: a clip for each stretch that sounds. */
+  into: 'clip' | 'round' | 'track' | 'key';
 }
 
 /** One thing to render. clip: the clip whose place the recording takes; name: what the recording is called, given one of the clips made. */
@@ -53,6 +55,29 @@ function clipJob(s: Song, id: string): BounceJob | undefined {
   return { clip: id, name: c => `${trackName(t)}, bar ${barNumberAt(s, barAt(s, c.start).start)}`, part: { song: playedAlone(s, t, [clip]), start: clip.start, from: clip.start, to, tail: FROZEN_TAIL, into: 'clip' } };
 }
 
+/** Recordings played by themselves, without what the instrument of their track may sound. */
+const recordingsAlone = (s: Song, t: Track, clips: readonly Clip[], to: number): BouncePart =>
+  ({ song: playedAlone(s, { ...t, instrument: { modules: [], cables: [] } }, [...clips]), start: clips[0].start, from: clips[0].start, to, tail: 0, into: 'clip' });
+
+/** The recordings that become one on each track. */
+function joinJobs(s: Song, ids: readonly string[]): BounceJob[] {
+  const joins = joinsOf(s, ids);
+  if (!joins.length) throw new BounceRefused('Select two or more recordings of a track to join them.');
+  return joins.map(({ track, clips }) => {
+    const to = Math.max(...clips.map(c => c.start + c.length)), why = whyNotJoin({ track, clips });
+    if (why) throw new BounceRefused(why);
+    if (secondsBetween(s, clips[0].start, to) > MOST_FROZEN) throw new BounceRefused(`Together they are longer than ${MOST_FROZEN / 60} minutes, which is too long for a recording.`);
+    return { clip: clips[0].id, name: c => `${trackName(track)}, bar ${barNumberAt(s, barAt(s, c.start).start)}, joined`, part: recordingsAlone(s, track, clips, to) };
+  });
+}
+
+/** The pieces for the keys of a MULTI, each by itself. */
+function sliceJobs(s: Song, { track, pieces }: Slices): BounceJob[] {
+  const t = s.tracks.find(x => x.id === track);
+  if (!t) throw new BounceRefused('The track is not in the song any more.');
+  return pieces.map((p, i) => ({ clip: p.id, name: () => `${trackName(t)}, slice ${i + 1}`, part: { ...recordingsAlone(s, t, [p], p.start + p.length), into: 'key' as const } }));
+}
+
 /** What is to be rendered, in turn. Throws a BounceRefused that says why, if it cannot be. */
 export function bounceJobs(s: Song, what: BounceWhat): BounceJob[] {
   if ('clips' in what) {
@@ -60,6 +85,8 @@ export function bounceJobs(s: Song, what: BounceWhat): BounceJob[] {
     if (!jobs.length) throw new BounceRefused('Only clips of notes can be turned into recordings.');
     return jobs;
   }
+  if ('join' in what) return joinJobs(s, what.join);
+  if ('slice' in what) return sliceJobs(s, what.slice);
   const t = s.tracks.find(x => x.id === what.track), to = lastBarEnd(s);
   if (!t) throw new BounceRefused('The track is not in the song any more.');
   if (!to) throw new BounceRefused('The song has no clips yet, so there is no telling how long the recording should be.');
@@ -141,7 +168,8 @@ export function bounceCuts(p: BouncePart, { channels: given, rate }: BounceSound
   // One louder than a file can hold is stored softer, and played louder by its clip
   let peak = 1;
   for (const c of channels) for (const v of c) peak = Math.max(peak, Math.abs(v));
-  const gain = Math.min(MAX_CLIP_GAIN, Math.round(peak * 1e4) / 1e4);
+  // MULTI plays a sample of one channel 3 dB softer on each side, as its panning keeps the power
+  const gain = Math.min(MAX_CLIP_GAIN, Math.round(peak * (p.into === 'key' && channels.length === 1 ? Math.SQRT2 : 1) * 1e4) / 1e4);
   return whole.flatMap(w => parted(p, w, most / 2 / channels.length / rate - 1)).map(({ from, to, on, after }) => {
     // A sound that is already there where the clip begins starts a moment early, so that it comes in without a click (gainPoints in clipFades.ts). Over that
     // same moment the clip before it goes, which makes the two as loud as the whole
@@ -163,7 +191,7 @@ export function bounceCuts(p: BouncePart, { channels: given, rate }: BounceSound
 // ---------------------------------------------------------------------------------------------------
 // The song with the recordings
 
-/** The recordings made: the clips for each clip they replace, by its id, or all those of a track, under the track's. */
+/** The recordings made: the clips for each clip they replace, by its id, the first of those joined, or all those of a track, under the track's. */
 export type Bounced = ReadonlyMap<string, readonly Clip[]>;
 
 /** The ends of the names of tracks that hold a recording of another. */
@@ -182,6 +210,14 @@ export function withBounced(s: Song, what: BounceWhat, made: Bounced): Song {
       return at ? updateTrack(x, at.trackId, t => ({ ...t, clips: t.clips.flatMap(c => (c.id === id ? clips : [c])) })) : x;
     }, s);
   }
+  if ('slice' in what) return withSlices(s, what.slice, made);
+  if ('join' in what) {
+    // The first clip made goes on under the id of the first piece, as the first part of a split does
+    return joinsOf(s, what.join).reduce((x, { track, clips: [first, ...rest] }) => {
+      const clips = made.get(first.id);
+      return clips?.length ? updateTrack(x, track.id, t => ({ ...t, clips: t.clips.flatMap(c => (c.id === first.id ? [{ ...clips[0], id: first.id }, ...clips.slice(1)] : rest.some(r => r.id === c.id) ? [] : [c])) })) : x;
+    }, s);
+  }
   const t = s.tracks.find(x => x.id === what.track), clips = made.get(what.track);
   if (!t || !clips?.length) return s;
   const { slots: _slots, frozen: _frozen, mic: _mic, off: _off, ...mix } = t;
@@ -195,5 +231,7 @@ export function withBounced(s: Song, what: BounceWhat, made: Bounced): Song {
 /** What was done, for the undo history. */
 export function bounceLabel(s: Song, what: BounceWhat): string {
   if ('track' in what) { const t = s.tracks.find(x => x.id === what.track); return `Made a recording of “${t ? trackName(t) : 'a track'}”`; }
+  if ('join' in what) return 'Joined recordings';
+  if ('slice' in what) return 'Sliced a recording to keys';
   return what.clips.length === 1 ? 'Turned a clip into a recording' : `Turned ${what.clips.length} clips into recordings`;
 }

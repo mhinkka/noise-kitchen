@@ -16,7 +16,7 @@ function bouncer(level = 0.5) {
     keep: async (name, wav) => { kept.push([name, wav]); return { sample: `smp-${kept.length}` }; },
   };
   const editor = new SongEditor({ song: () => song, shownTrack: () => id, world: () => { throw new Error('not needed'); }, setSong: s => { song = s; }, openTransaction: () => {}, commit, rendered: async () => {} });
-  return { kept, commit, editor, song: () => song, run: (input: unknown, signal = new AbortController().signal) => new SongBouncer(work, editor, () => song).run(input, signal) };
+  return { set: (s: Song) => { song = s; }, kept, commit, editor, song: () => song, run: (input: unknown, signal = new AbortController().signal) => new SongBouncer(work, editor, () => song, async () => () => [0, 0.5, 1].map(at => ({ at, strength: 1 }))).run(input, signal) };
 }
 
 describe('the assistant recording a sound', () => {
@@ -34,6 +34,25 @@ describe('the assistant recording a sound', () => {
     const b = bouncer(), r = await b.run({ track: b.song().tracks[0].id });
     expect(b.song().tracks).toHaveLength(2);
     expect(JSON.parse(r.text).idsOfWhatWasMade.track).toBe(b.song().tracks[1].id);
+  });
+
+  it('joins recordings, and slices one to keys', async () => {
+    const rec = (id: string, start: number, more = {}) => ({ id, kind: 'audio' as const, start, length: 2, notes: [], audio: { sample: 'smp-r', at: 0, secs: 9, ...more } });
+    const b = bouncer(), id = b.song().tracks[0].id, with2 = putClip(putClip(b.song(), id, rec('r1', 8)), id, rec('r2', 10, { gain: 0.5 }));
+    b.set(with2);
+    const joined = await b.run({ join: ['r1', 'r2'] });
+    expect(JSON.parse(joined.text).idsOfWhatWasMade).toEqual({ 'recording 1': 'r1' });
+    expect(b.kept).toHaveLength(1);
+    // Those only split need no new sample
+    b.set(putClip(putClip(b.song(), id, rec('r3', 20)), id, rec('r4', 22, { at: -2 })));
+    await b.run({ join: ['r3', 'r4'] });
+    expect(b.kept).toHaveLength(1);
+    expect(b.song().tracks[0].clips.find(c => c.id === 'r3')!.length).toBe(4);
+    const sliced = JSON.parse((await b.run({ sliceToKeys: ['r3'] })).text).idsOfWhatWasMade;
+    expect(b.kept).toHaveLength(4);
+    expect(b.song().tracks[1]).toMatchObject({ id: sliced.track, clips: [{ id: sliced.notes, kind: 'notes' }] });
+    expect((await b.run({ join: ['r1'] })).text).toMatch(/two or more/);
+    expect((await b.run({ sliceToKeys: ['c1'] })).text).toMatch(/holds notes/);
   });
 
   it('says what is wrong, and then keeps nothing', async () => {

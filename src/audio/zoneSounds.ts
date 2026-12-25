@@ -14,7 +14,7 @@ export interface ZoneSound { buffer: AudioBuffer; secs: number; loop?: { from: n
 /** The sample rates every browser can keep a sound at. */
 const RATES = [8000, 96000];
 /** The rate the samples of a file without one, and of the built-in samples, are counted at. */
-const USUAL_RATE = 48000;
+export const USUAL_RATE = 48000;
 /** How many written out loops are kept for the next note or module that wants the same. */
 const KEPT_LOOPS = 48;
 

@@ -86,6 +86,8 @@ cost has not grown much (the panel's total at the top).
 83. **Start:** a track with a recording in two pieces, the second louder. **Ask:** "Even out the two pieces, and show me where I can cut them myself." — Measures them, sets the volume of one with `clipVolume`, not with `mix`, then opens the recording editor with `set_ui` and says how *Split* works there.
 84. **Start:** a track with a recording of a cymbal or chord. **Ask:** "Make it swell up into bar 5, and a bit deeper." — One `edit_song` with `reverseRecording` and `transposeRecording` by a few semitones down, with its end at bar 5; no new sample.
 85. **Start:** a song at the tempo of a drum recording of two bars, played loosely. **Ask:** "Tighten this drum loop to sixteenths, and swap the last two hits." — `analyze_sound` with its sample, then `splitAtHits`, `putOnBeat` with grid 0.25 from the first to the last piece, and `movePiece`; says that short gaps may be heard. It does not use `fitTempo` where the tempo is already right.
+86. **Start:** a song with a drum loop as a recording. **Ask:** "Chop this loop up and make a new beat with it." — `record_sound` with `sliceToKeys`, then new notes with `setNotes` on the clip it made, at pitches from 36 up and no others; says that the old track is switched off.
+87. **Start:** a recording cut into pieces, some moved. **Ask:** "Make this one clip and put it into scene 1." — `record_sound` with `join`, then `putInScene` with the clip’s id; no other clips touched.
 
 ### Improving a MIDI file as it is opened
 

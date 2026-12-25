@@ -85,3 +85,9 @@ export class SoundAnalysis {
 /** The one that all use. */
 export const soundAnalysis = new SoundAnalysis();
 onSampleSounds(ids => soundAnalysis.forget(ids));
+
+/** The hits of some samples, found first where they are not known, as a function that gives those of each; none for one that cannot be read. */
+export async function hitsOfSamples(ctx: BaseAudioContext, ids: readonly string[]): Promise<(id: string) => readonly Hit[]> {
+  const found = new Map(await Promise.all([...new Set(ids)].map(async id => [id, await soundAnalysis.hits(ctx, id).catch(() => null) ?? []] as const)));
+  return id => found.get(id) ?? [];
+}

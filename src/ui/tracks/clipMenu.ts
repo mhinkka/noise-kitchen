@@ -13,6 +13,8 @@ export interface ClipMenuFacts {
   take?: AudioTake;
   /** Whether the clips selected repeat, whether some overlap so that they can crossfade, and whether some lie over others that can become takes with them. */
   repeats: boolean; crossfades: boolean; stacks: boolean;
+  /** Whether several recordings of a track are selected, which can become one. */
+  joins: boolean;
   /** Whether there are gaps between the clips selected, which can be closed. */
   gaps: boolean;
   /** Where the clip would be split, as bar and beat; undefined where it cannot be. */
@@ -47,7 +49,7 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ where, take, repeats, crossfades, stacks, gaps, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
     where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
@@ -80,9 +82,12 @@ export function clipItems({ where, take, repeats, crossfades, stacks, gaps, spli
     where === 'slot' ? [] : [
       { act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt },
       ...(gaps ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
+      ...(joins ? [{ act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }] : []),
       { act: 'loop', label: 'Loop the song here' },
     ],
-    take ? [{ act: 'melody', label: 'Make notes from its melody' }, { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' }] : [],
+    take ? [{ act: 'melody', label: 'Make notes from its melody' },
+      ...(where === 'slot' ? [] : [{ act: 'slice', label: 'Slice to keys, on a new track', tip: 'Puts each piece on a key of its own, with notes that play them where they were: a single recording is cut at its hits, several selected ones stay as they are cut. Each piece is kept as a sample.' }]),
+      { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' }] : [],
     where === 'slot' ? [] : [
       { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },

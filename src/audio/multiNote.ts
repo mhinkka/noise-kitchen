@@ -8,6 +8,11 @@ import type { ZoneSound } from './zoneSounds';
 const AHEAD = 1.2;
 /** The rise that keeps a note from starting with a click, and the fall of one that gives way to the next, in seconds. */
 const RISE = 0.001, CUT = 0.004;
+/**
+ * How long a note keeps the pitch it was given before it follows V/Oct, in seconds: longer than a block of audio. A source reads its detune once in a
+ * block, so one that starts within a block would play its attack at the pitch of the note before.
+ */
+const OWN_PITCH = 0.004;
 
 /** Moves an audio parameter along an envelope, a little ahead of time. */
 class EnvelopeRide {
@@ -63,13 +68,15 @@ class EnvelopeRide {
 /** The loop of a sound as it is in the sample itself, in seconds. */
 const roundOf = ({ source, buffer }: ZoneSound): Round | undefined => source && { from: source.from / buffer.sampleRate, to: source.to / buffer.sampleRate, both: source.kind === 'both' };
 
-/** What a note needs of its module. transpose: semitones; skip: the share of the sample to leave out at its start. */
-export interface MultiNoteSetup { ctx: BaseAudioContext; out: AudioNode; voct: AudioNode; zone: Zone; sound: ZoneSound; vol?: Envelope; pan?: Envelope; transpose: number; skip: number; onEnd(): void }
+/** What a note needs of its module. transpose: semitones; skip: the share of the sample to leave out at its start; cents: what V/Oct comes to as it starts. */
+export interface MultiNoteSetup { ctx: BaseAudioContext; out: AudioNode; voct: AudioNode; zone: Zone; sound: ZoneSound; vol?: Envelope; pan?: Envelope; transpose: number; skip: number; cents: number; onEnd(): void }
 
 /** The note. It takes itself apart when it ends. */
 export class MultiNote {
   readonly zone: Zone;
   private readonly src: AudioBufferSourceNode;
+  /** Lets V/Oct in, once the note no longer keeps its own pitch. */
+  private readonly bend: GainNode;
   private readonly fade: GainNode;
   private readonly rides: EnvelopeRide[] = [];
   private readonly vol?: EnvelopeRide;
@@ -78,12 +85,21 @@ export class MultiNote {
   /** When it ends, and where in the sample it is. */
   private readonly place: PlayPlace;
 
-  constructor(private readonly setup: MultiNoteSetup, private readonly start: number) {
+  /** When it starts, in audio time. */
+  readonly start: number;
+
+  constructor(private readonly setup: MultiNoteSetup, at: number) {
+    // On a whole frame of audio: between two, the browser interpolates the sample, which takes the top off cymbals and the like
+    const start = this.start = Math.round(at * setup.ctx.sampleRate) / setup.ctx.sampleRate;
     const { ctx, zone, sound, vol, pan, voct } = setup;
     this.zone = zone;
     this.src = new AudioBufferSourceNode(ctx, { buffer: sound.buffer, playbackRate: this.rate(setup.transpose) });
     if (sound.loop) { this.src.loop = true; this.src.loopStart = sound.loop.from; this.src.loopEnd = sound.loop.to; }
-    voct.connect(this.src.detune);
+    this.bend = new GainNode(ctx, { gain: 0 });
+    voct.connect(this.bend).connect(this.src.detune);
+    this.src.detune.setValueAtTime(setup.cents, 0);
+    this.src.detune.setValueAtTime(0, start + OWN_PITCH);
+    this.bend.gain.setValueAtTime(1, start + OWN_PITCH);
     const amp = new GainNode(ctx, { gain: zone.gain }), panner = new StereoPannerNode(ctx, { pan: zone.pan });
     this.fade = new GainNode(ctx, { gain: 0 });
     this.src.connect(amp).connect(this.fade).connect(panner).connect(setup.out);
@@ -97,7 +113,7 @@ export class MultiNote {
     this.place = new PlayPlace(start, secs, roundOf(sound));
     this.src.start(start, secs);
     this.src.onended = () => {
-      try { voct.disconnect(this.src.detune); } catch { /* the module is gone */ }
+      try { voct.disconnect(this.bend); } catch { /* the module is gone */ }
       panner.disconnect();
       setup.onEnd();
     };

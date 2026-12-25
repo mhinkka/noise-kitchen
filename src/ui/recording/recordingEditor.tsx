@@ -31,7 +31,7 @@ import { ClipEdges } from '../tracks/clipEdges';
 import { ClipFades } from '../tracks/clipFades';
 import { clipItems } from '../tracks/clipMenu';
 import { FitMark } from '../tracks/fitMenu';
-import { ClipNotes } from '../tracks/lane';
+import { ClipNotes } from '../tracks/clipNotes';
 import { OverlapDialog } from '../tracks/overlapDialog';
 import { RoundBadge } from '../tracks/roundsMenu';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
@@ -109,7 +109,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     setWas(opened);
     if (was && near && first.length * near > size.w) setZoom(zoomToFit(first.length, size.w, zooms));
   }
-  const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onSampleInfo, onAnalyse });
+  const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onJoined: onOpen, onSampleInfo, onAnalyse });
   const does = usePieces({ clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: (x, y, id, beat) => setMenu({ x, y, clipId: id, beat }) }), { splitting } = does;
   const hits = useHits(engine.ctx, pieces, shown, !alone), marked = [...hits.places].reduce((n, [id, at]) => n + (!selected.length || selected.includes(id) ? at.length : 0), 0);
   const cutHere = useLatest((id: string, beat: number) => clips.split(beat, [id])), [cutHit] = useState(() => (id: string, beat: number) => cutHere.current(id, beat));
@@ -221,7 +221,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         <div className="roll-body" {...cursor.body} style={{ width: Math.max(size.w, beats * zoom) }}>
           <PassageRuler clip={all} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => beat * zoom} range={range} onChoose={inGrid ? undefined : passage.choose} />
           <div className="rec-area" ref={area} style={{ height }} onPointerDown={does.emptyDown} onPointerMove={moved} onPointerLeave={left} onContextMenu={e => e.preventDefault()}>
-            {others.map(c => <div key={c.id} className="rec-notes" title="A clip of notes on the same track" style={{ left: c.start * zoom, width: c.length * zoom }}><ClipNotes clip={c} /></div>)}
+            {others.map(c => <div key={c.id} className="rec-notes" title="A clip of notes on the same track" style={{ left: c.start * zoom, width: c.length * zoom }}><ClipNotes clip={c} zoom={zoom} tempo={song} /></div>)}
             {/* Those being dragged lie over the others */}
             {[...pieces.filter(c => !lifted.includes(c.id)), ...pieces.filter(c => lifted.includes(c.id))].map(c => <div key={c.id} className={'rec-back' + (selected.includes(c.id) ? ' sel' : '')} style={{ left: c.start * zoom, width: c.length * zoom }} />)}
             {range && <div className="roll-part" style={{ left: range.from * zoom, width: (range.to - range.from) * zoom }} />}
@@ -254,7 +254,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       {menu && menuClip && (
         <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
           onPick={act => acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat })}
-          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: [], notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
       )}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}

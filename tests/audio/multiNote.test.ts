@@ -8,7 +8,12 @@ import { FakeBuffer, FakeContext, FakeNode, installFakeAudio } from './fakeAudio
 /** A player that keeps the rate it was given, which the position is worked out from. */
 class Source extends FakeNode {
   readonly playbackRate: { value: number };
+  /** When it was started, and the values its detune was given. */
+  begun = NaN;
+  readonly tuned: [number, number][] = [];
+  readonly detune = { setValueAtTime: (v: number, t: number) => { this.tuned.push([v, t]); } };
   constructor(ctx: FakeContext, o: { playbackRate: number }) { super(ctx); this.playbackRate = { value: o.playbackRate }; }
+  start(t?: number) { super.start(); this.begun = t!; }
 }
 beforeAll(() => { installFakeAudio(); (globalThis as Record<string, unknown>).AudioBufferSourceNode = Source; });
 
@@ -19,12 +24,21 @@ const soundOf = (source?: Loop, buffer = new FakeBuffer({ length: 2 * RATE, samp
 /** A note at its root from time 1 on; at gives where it is at a time. */
 function note(sound: ZoneSound) {
   const ctx = new FakeContext(), base = ctx as unknown as BaseAudioContext, node = new FakeNode(ctx) as unknown as AudioNode;
-  const n = new MultiNote({ ctx: base, out: node, voct: node, zone: { sample: 'a', low: 0, high: 127, root: 60, cents: 0, gain: 1, pan: 0 }, sound, transpose: 0, skip: 0, onEnd() { /* nothing */ } }, 1);
+  const n = new MultiNote({ ctx: base, out: node, voct: node, zone: { sample: 'a', low: 0, high: 127, root: 60, cents: 0, gain: 1, pan: 0 }, sound, transpose: 0, skip: 0, cents: 0, onEnd() { /* nothing */ } }, 1);
   const to = (t: number) => { ctx.currentTime = t; return n; };
   return { n, to, at: (t: number, volts = 0) => to(t).position(volts) };
 }
 
 describe('a note of MULTI', () => {
+  it('starts on a whole frame, at its own pitch from the first moment, and follows V/Oct after that', () => {
+    const ctx = new FakeContext(), node = new FakeNode(ctx) as unknown as AudioNode, at = 1 + 0.4 / ctx.sampleRate;
+    new MultiNote({ ctx: ctx as unknown as BaseAudioContext, out: node, voct: node, zone: { sample: 'a', low: 0, high: 127, root: 36, cents: 0, gain: 1, pan: 0 }, sound: soundOf(), transpose: 0, skip: 0, cents: -2400, onEnd() { /* nothing */ } }, at);
+    const source = ctx.nodes.find((n): n is Source => n instanceof Source)!;
+    expect(source.begun).toBe(1);
+    expect(source.tuned.map(([v]) => v)).toEqual([-2400, 0]);
+    expect(source.tuned[1][1]).toBeGreaterThan(1 + 128 / 44100); // longer than a block, in which the detune is read once
+  });
+
   it('is heard from its start, not from when it is made, until it is cut off', () => {
     const { n, to } = note(soundOf());
     expect([0.9, 1, 1.5].map(t => to(t).sounding)).toEqual([false, true, true]);
@@ -54,7 +68,7 @@ describe('a note of MULTI', () => {
   it('tells where in its envelopes it is, held and let go', () => {
     const ctx = new FakeContext(), node = new FakeNode(ctx) as unknown as AudioNode, vol = { points: [[0, 1], [0.5, 0.5], [1.5, 0]], hold: 1 } as const;
     const n = new MultiNote({ ctx: ctx as unknown as BaseAudioContext, out: node, voct: node, vol, zone: { sample: 'a', low: 0, high: 127, root: 60, cents: 0, gain: 1, pan: 0 },
-      sound: soundOf({ from: 0, to: RATE, kind: 'forward' }), transpose: 0, skip: 0, onEnd() { /* nothing */ } }, 1);
+      sound: soundOf({ from: 0, to: RATE, kind: 'forward' }), transpose: 0, skip: 0, cents: 0, onEnd() { /* nothing */ } }, 1);
     const at = (t: number) => { ctx.currentTime = t; return n.envelopePlace('vol'); };
     expect([at(1.25), at(3)]).toEqual([0.25, 0.5]);
     n.letGo(4, undefined); // told a little ahead

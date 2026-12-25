@@ -19,6 +19,7 @@ import { canStack } from '../../core/takePicking';
 import { overlapWays } from '../../core/clipOverlap';
 import type { SlotAt } from '../../core/launchCopy';
 import type { BounceWhat } from '../../core/bounce';
+import { joinsOf } from '../../core/joinClips';
 import { allClips } from '../../core/slots';
 import { addedTrack, masterVol, trackName, type Song, type Track } from '../../core/song';
 import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
@@ -238,7 +239,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     setSettings({ launch: false });
     clips.paste(copied.rows, first.id, snapTo(transport.position(), grid), linked);
   };
-  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onSampleInfo, onAnalyse });
+  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
   const lane: LaneHandlers = {
     ...clips, ...fades, onOpen,
@@ -474,7 +475,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={clipItems({ take: menuTake, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ take: menuTake, joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },

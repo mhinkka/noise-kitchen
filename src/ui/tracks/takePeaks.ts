@@ -1,15 +1,19 @@
 // The loudness of recordings over time, for drawing audio clips: each recording is decoded once and reduced to the highest and lowest
 // value of every short bin. Observer: a clip being drawn subscribes, and is drawn again once its recording is ready.
-import { getBuffer, onSampleSounds } from '../../audio/samples';
+import { getBuffer, loadedSample, onSampleSounds } from '../../audio/samples';
+import { USUAL_RATE } from '../../audio/zoneSounds';
+import { soundFileFacts } from '../../core/soundFile';
 
 /** How many bins a second of recording has. */
 export const BINS_PER_SECOND = 200;
 
 /** A recording's loudness: for bin i, its lowest value at 2i and its highest at 2i+1, from −1 to 1. */
-export interface Peaks { values: Float32Array; bins: number; secs: number }
+export interface Peaks { values: Float32Array; bins: number; secs: number; channels: number }
+/** The same with how many samples to the second its file has, in which the places of loops are counted. */
+export interface FilePeaks extends Peaks { fileRate: number }
 
 /** What is known of a recording: its peaks, not yet, or that it is not in this browser. */
-export type PeaksState = Peaks | 'loading' | 'missing';
+export type PeaksState = FilePeaks | 'loading' | 'missing';
 
 /** Reduces audio to bins of its lowest and highest values; with two channels, of their mean. */
 export function peaksOf(channels: readonly Float32Array[], rate: number): Peaks {
@@ -26,7 +30,7 @@ export function peaksOf(channels: readonly Float32Array[], rate: number): Peaks 
     values[2 * b] = lo;
     values[2 * b + 1] = hi;
   }
-  return { values, bins, secs: length / rate };
+  return { values, bins, secs: length / rate, channels: channels.length };
 }
 
 /** The peaks of every recording asked for, by sample id. */
@@ -64,9 +68,10 @@ class PeakStore {
     this.ctx ??= new OfflineAudioContext(1, 1, 44100);
     const { forgotten } = this;
     const buffer = await getBuffer(this.ctx, id).catch(() => null);
+    const bytes = (await loadedSample(id))?.bytes;
     const channels = buffer ? Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i)) : [];
     if (forgotten !== this.forgotten) this.known.delete(id);
-    else this.known.set(id, buffer ? peaksOf(channels, buffer.sampleRate) : 'missing');
+    else this.known.set(id, buffer ? { ...peaksOf(channels, buffer.sampleRate), fileRate: (bytes && soundFileFacts(bytes)?.rate) || USUAL_RATE } : 'missing');
     this.listeners.forEach(cb => cb());
   }
 }

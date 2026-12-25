@@ -1,5 +1,5 @@
 // The wave of one of MULTI's samples, with the marks of its loop, which can be dragged, and where its notes are.
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { clamp } from '../../core/params';
 import type { Zone } from '../../core/multi';
 import type { PlayingNote } from '../../core/playPlace';
@@ -13,9 +13,10 @@ import { faded } from '../../core/themes';
 
 type Mark = 'from' | 'to';
 /** The lowest and highest value in each column of the picture, of the sample as it is. */
-interface Peaks { of: unknown; w: number; lo: Float32Array; hi: Float32Array }
+interface Peaks { w: number; lo: Float32Array; hi: Float32Array }
 
-function peaksOf(data: Float32Array, of: unknown, w: number): Peaks {
+function peaksOf(of: PlainWave, w: number): Peaks {
+  const data = of.buffer.getChannelData(0);
   const lo = new Float32Array(w), hi = new Float32Array(w), per = data.length / w;
   for (let x = 0; x < w; x++) {
     const a = Math.floor(x * per), b = Math.min(data.length, Math.max(a + 1, Math.floor((x + 1) * per))), step = Math.max(1, Math.floor((b - a) / 300));
@@ -23,17 +24,16 @@ function peaksOf(data: Float32Array, of: unknown, w: number): Peaks {
     for (let i = a; i < b; i += step) { mn = Math.min(mn, data[i]); mx = Math.max(mx, data[i]); }
     lo[x] = mn; hi[x] = mx;
   }
-  return { of, w, lo, hi };
+  return { w, lo, hi };
 }
 
-/** A sample as it is, without a loop: its first channel, and how many samples its file has. */
-export interface PlainWave { data: Float32Array; frames: number; secs: number }
+/** A sample as it is, without a loop, and how many samples its file has. Its buffer is asked for the sound only as it is drawn: Firefox empties the arrays it gave once the buffer plays. */
+export interface PlainWave { buffer: AudioBuffer; frames: number; secs: number }
 
-/** The picture. playing: the notes of this zone heard now. wave: null while it loads or when it is missing. onLoop: the loop is being dragged; onBegin comes first. */
-export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { zone: Zone; playing(): PlayingNote[]; wave: PlainWave | null; note: string; tip: string; onBegin(): void; onLoop(l: Loop): void }) {
+/** The picture. playing: the notes of this zone heard now. wave: null while it loads or when it is missing. onLoop: the loop is being dragged; onBegin comes first. name: written over it, for one that shows only because it plays; still: its loop cannot be dragged now. */
+export function ZoneWave({ zone, playing, wave, name, still, note, tip, onBegin, onLoop }: { zone: Zone; playing(): PlayingNote[]; wave: PlainWave | null; name?: string; still?: boolean; note: string; tip: string; onBegin(): void; onLoop(l: Loop): void }) {
   const { spec } = usePanel();
-  const cv = useRef<HTMLCanvasElement>(null), cache = useRef<Peaks | null>(null), grab = useRef<Mark | null>(null), hot = useRef<Mark | null>(null);
-  useEffect(() => { cache.current = null; }, [wave]);
+  const cv = useRef<HTMLCanvasElement>(null), cache = useRef(new WeakMap<PlainWave, Peaks>()), grab = useRef<Mark | null>(null), hot = useRef<Mark | null>(null);
 
   useRaf(() => {
     const c = prepareCanvas(cv.current);
@@ -48,8 +48,10 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
       g.fillText(note, W / 2, H / 2 + 4);
       return;
     }
-    if (cache.current?.of !== wave || cache.current.w !== W) cache.current = peaksOf(wave.data, wave, W);
-    const { lo, hi } = cache.current, half = H / 2 - 3;
+    // Those of all samples are kept, as they take turns while it plays
+    let peaks = cache.current.get(wave);
+    if (peaks?.w !== W) cache.current.set(wave, (peaks = peaksOf(wave, W)));
+    const { lo, hi } = peaks, half = H / 2 - 3;
     g.fillStyle = spec.def.color;
     for (let x = 0; x < W; x++) g.fillRect(x, H / 2 - hi[x] * half, 1, Math.max(1, (hi[x] - lo[x]) * half));
     const { loop } = zone, span = loop && ([loop.from, Math.min(loop.to, wave.frames)].map(f => (f / wave.frames) * W) as [number, number]);
@@ -73,6 +75,7 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
     g.textAlign = 'left';
     g.fillStyle = colors().screenInk;
     g.fillText(`${wave.secs.toFixed(2)} s`, 4, H - 5);
+    if (name) g.fillText(name, 4, 13, W - 8);
   });
 
   const frame = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -86,9 +89,9 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
   };
   const drop = () => { grab.current = null; };
   return (
-    <canvas ref={cv} className={'wave mlt-wave' + (zone.loop ? '' : ' still')} data-tip={tip} data-tip-title="Wave"
+    <canvas ref={cv} className={'wave mlt-wave' + (zone.loop && !still ? '' : ' still')} data-tip={tip} data-tip-title="Wave"
       onPointerDown={e => {
-        if (e.button !== 0 || !wave || !zone.loop) return;
+        if (e.button !== 0 || !wave || !zone.loop || still) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         const f = frame(e);
@@ -96,7 +99,7 @@ export function ZoneWave({ zone, playing, wave, note, tip, onBegin, onLoop }: { 
         onBegin();
         move(grab.current, f);
       }}
-      onPointerMove={e => { if (grab.current) move(grab.current, frame(e)); else hot.current = wave && zone.loop ? nearest(frame(e), zone.loop) : null; }}
+      onPointerMove={e => { if (grab.current) move(grab.current, frame(e)); else hot.current = wave && zone.loop && !still ? nearest(frame(e), zone.loop) : null; }}
       onPointerUp={drop} onPointerCancel={drop} onPointerLeave={() => { hot.current = null; }} />
   );
 }

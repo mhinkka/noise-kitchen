@@ -4,7 +4,7 @@
 .rec-back{position:absolute;top:3px;bottom:3px;border-radius:calc(5px*var(--corner));background:color-mix(in srgb,var(--trk) 50%,var(--clip-base))}
 .rec-back.sel{background:color-mix(in srgb,var(--trk) 74%,var(--clip-base))}
 .rec-notes{position:absolute;top:3px;bottom:3px;box-sizing:border-box;overflow:hidden;border:1px dashed var(--edge-strong);border-radius:calc(5px*var(--corner));background:var(--soft);opacity:.6}
-.rec-notes .tl-notes{fill:var(--mute);opacity:.5}
+.rec-notes :is(.tl-notes,.tl-wave){fill:var(--mute);opacity:.5}
 .tl-clip.rec-piece,.tl-clip.rec-piece.sel{background:none}
 .rec-piece .tl-edge{width:min(9px,30%)}
 /* The line of the volume: thin to see, thick to take hold of */

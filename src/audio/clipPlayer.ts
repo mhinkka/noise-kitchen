@@ -85,7 +85,10 @@ export class ClipPlayer {
     points.forEach(([secs, g], i) => (i ? gain.gain.linearRampToValueAtTime(g, start + secs) : gain.gain.setValueAtTime(g, start)));
     const end = start + points[points.length - 1][0];
     source.connect(gain).connect(into);
-    source.start(start, offset);
+    // On whole frames of audio, counted from where the recording as a whole would begin, so that its pieces stay in step with each other: between two
+    // frames the browser interpolates, which takes the top off cymbals and the like
+    const { sampleRate } = ctx, frame = Math.round(start * sampleRate), zero = Math.round((start - offset) * sampleRate);
+    source.start(frame / sampleRate, Math.max(0, frame - zero) / sampleRate);
     source.stop(end + 0.01);
     const p: Playing = { track: trackId, source, gain, end };
     source.onended = () => { gain.disconnect(); this.playing = this.playing.filter(x => x !== p); };

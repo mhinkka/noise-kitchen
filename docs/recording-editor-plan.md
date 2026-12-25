@@ -1,7 +1,7 @@
 # Plan: an editor for recordings
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 76, 77, 78, 80, 98, 104, 117 and 125.
-Status: **phases 1, the view, 2, transposing and playing backwards, and 3, hits, are built** (decisions 126, 128 and 129). Phase 4 is not. The user has agreed to an editor that opens as the piano roll does, but for recordings, and to phase 1 as planned here.
+Status: **all phases are built**: 1, the view, 2, transposing and playing backwards, 3, hits, and 4, joining and slicing to keys (decisions 126, 128, 129 and 130). The user has agreed to an editor that opens as the piano roll does, but for recordings, and to phase 1 as planned here.
 
 ## What it should do
 
@@ -80,14 +80,14 @@ From the left: play and loop the passage, *Others*, *Split*, *Hits*, then **Volu
 
 ### 6. Joining renders the pieces, and keeps a new sample
 
-*Join into one recording* renders the pieces selected, with their gains, fades and gaps, through `core/bounce.ts`, and puts one clip in their place. It is the only thing here that stores a sample, so it says so, and uses the window with progress and Cancel that is there.
+*Join into one recording* makes pieces that were only split whole again, without a new sample. Otherwise it renders the pieces selected, with their gains, fades and gaps, through `core/bounce.ts`, and puts one clip in their place. It is the only thing here that stores a sample, so it says so, and uses the window with progress and Cancel that is there.
 
 ### 7. Slices go to a MULTI as samples of their own
 
-*Slice to keys* makes a new track below with a MULTI: each piece on a key of its own from C2 up, and a clip of notes that plays them where they were. The old track is switched off, as when a track is turned into recordings.
+*Slice to keys* makes a new track below with a MULTI: each piece on a key of its own from C2 up, and a clip of notes that plays them where they were. The old track is switched off, as when a track is turned into recordings, unless it has more to play: then the pieces are taken away from it.
 
-- Each slice is stored as a sample, as zones have no start and end. Cutting them is quick and needs no rendering.
-- With more than 16 pieces it cuts only at the strongest hits, so that 16 are left, and says so.
+- Each slice is stored as a sample, as zones have no start and end. Each is rendered by itself, so that its volume, fades, pitch and tempo are in it, which takes a moment. (The plan was to cut them out of the sample, which would have lost those.)
+- With more than 16 pieces it cuts only at the strongest hits, so that 16 are left, and says so. Pieces that sound the same, as the rounds of a loop, share a key.
 
 **Instead of:** zones with a start and end. It would store nothing twice, but touches MULTI's sound, its loops, its panel and the tracker import. If 16 or the copies turn out to be a nuisance, that is the way to go on.
 
@@ -134,7 +134,7 @@ Each can be used by itself, and ends with tests, the README, a record in decisio
 1. **The view** (done). Opening, the waveform at all zooms, selecting, splitting, moving, trimming, fades, volume, tempo, playing a passage, the grid's clips. Nothing new in the sound.
 2. **Transpose and backwards** (done), in the editor, in the clip's menu and by the assistant. Before the rest is built on it, the user listens to a trial of transposing, as was done for stretching.
 3. **Hits** (done). Marks, splitting at them, putting pieces on the beat.
-4. **Join and slice.**
+4. **Join and slice** (done).
 
 ## Risks
 

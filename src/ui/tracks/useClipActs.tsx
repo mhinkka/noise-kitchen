@@ -1,6 +1,6 @@
 // What the entries of a clip's menu do (clipMenu.ts), with the boxes some of them open: how loud, how many beats, which take. The timeline and the
 // recording editor show the same menu, and both carry it out here.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
 import { MAX_SEMIS, withBack, withSemis } from '../../core/audioTurn';
@@ -9,10 +9,16 @@ import { crossfadeOverlaps } from '../../core/clipOverlap';
 import { loopSong, putClip, type Clip, type Song } from '../../core/song';
 import { stackTakes } from '../../core/takePicking';
 import { withoutSpares } from '../../core/takeChoices';
+import type { BounceWhat } from '../../core/bounce';
+import { joinsOf, wholeAgain } from '../../core/joinClips';
+import { planSlices } from '../../core/slices';
+import { addedTrack } from '../../core/song';
 import { placedClips, spanOf } from '../../core/timeline';
+import { hitsOfSamples } from '../../audio/soundAnalysis';
 import type { AnalyseSubject } from '../analysis/subject';
 import { useLatest } from '../hooks';
 import { saveTakeFile } from './audioTakes';
+import { BounceDialog } from './bounceDialog';
 import { FitMenu } from './fitMenu';
 import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
@@ -44,10 +50,10 @@ export const TransposeMenu = ({ x, y, now, onSemis, onClose }: { x: number; y: n
   <NumberMenu x={x} y={y} title="Transpose the recording" unit="semitones (0 as it was recorded)" act="Transpose" value={now} min={-MAX_SEMIS} max={MAX_SEMIS} step={1} onNumber={onSemis} onClose={onClose} />
 );
 
-/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onSampleInfo tells about a sample. */
-export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onSampleInfo, onAnalyse }: {
+/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onJoined is told of what several clips became, onTrack of a track made, onSampleInfo tells about a sample. */
+export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onJoined, onTrack, onSampleInfo, onAnalyse }: {
   engine: Engine; song: Song; clips: ReturnType<typeof useClips>; edits: SongEdits; takes?: { has(trackId: string): boolean; toggle(trackId: string): void };
-  flash(text: string): void; onOpen(clipId: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void;
+  flash(text: string): void; onOpen(clipId: string): void; onJoined?(clipId: string): void; onTrack?(id: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void;
 }): ClipActs {
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
@@ -56,6 +62,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   /** Where it is asked how far to transpose, and how far they are now. */
   const [semis, setSemis] = useState<{ x: number; y: number; now: number } | null>(null);
   const { selected } = clips, one = selected.length === 1, songNow = useLatest(song);
+  /** What is being joined or sliced. */
+  const [making, setMaking] = useState<BounceWhat | null>(null), endMaking = useCallback(() => setMaking(null), [setMaking]);
   // Notes just written from a melody are opened once the song here has them
   const written = useRef<string | null>(null);
   useEffect(() => {
@@ -73,6 +81,23 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     if (cut) clips.remove();
     flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.`);
   };
+  /** Selects what recordings were joined into: it goes on under the id of the first of each track. */
+  const joined = (ids: readonly string[]) => { clips.select(ids); onJoined?.(ids[0]); };
+  const join = () => {
+    const firsts = joinsOf(song, selected).map(j => j.clips[0].id);
+    if (!wholeAgain(song, selected)) { setMaking({ join: selected }); return; }
+    edits.change(s => wholeAgain(s, selected) ?? s, 'Joined recordings');
+    joined(firsts);
+    flash('They are one recording again, as before they were split.');
+  };
+  const slice = async () => {
+    const hits = await hitsOfSamples(engine.ctx, placedClips(song, selected).flatMap(p => p.clip.audio?.sample ?? [])), plan = planSlices(songNow.current, selected, hits);
+    if (typeof plan === 'string') flash(plan); else setMaking({ slice: plan });
+  };
+  const made = (next: Song) => {
+    const track = addedTrack(song, next);
+    if (track) onTrack?.(track.id); else if (making && 'join' in making) joined(joinsOf(song, making.join).map(j => j.clips[0].id));
+  };
   const pick = (act: string, { x, y, clipId, splitBeat }: ClipMenuAt): boolean => {
     const clip = placedClips(song, [clipId])[0]?.clip, take = clip && isAudioClip(clip) ? clip.audio : undefined, span = spanOf(placedClips(song, selected));
     if (act === 'split') { if (splitBeat !== undefined) clips.split(splitBeat); }
@@ -87,6 +112,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (!take) return false;
     else if (act === 'louder' || act === 'quieter') change(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${one ? 'a recording' : 'recordings'} ${act}`);
     else if (act === 'level') setLevel({ x, y, db: Math.round(gainDb(take) * 10) / 10 });
+    else if (act === 'join') join();
+    else if (act === 'slice') void slice();
     else if (act === 'round') setRounds({ x, y, clipId });
     else if (act === 'fit') setFitting({ x, y, clipId });
     else if (act === 'semis') setSemis({ x, y, now: take.semis ?? 0 });
@@ -108,6 +135,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   return {
     pick, copy, change, turn, openFit: (x, y, clipId) => setFitting({ x, y, clipId }), openRounds: (x, y, clipId) => setRounds({ x, y, clipId }),
     boxes: <>
+      {making && <BounceDialog engine={engine} song={song} what={making} edits={edits} flash={flash} onDone={made} onClose={endMaking} />}
       {fitting && <FitMenu {...fitting} song={song} selected={selected} edits={edits} onClose={() => setFitting(null)} />}
       {rounds && <RoundsMenu {...rounds} song={song} selected={selected} edits={edits} rows={takes && { open: takes.has(roundsOn), toggle: () => takes.toggle(roundsOn) }} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}

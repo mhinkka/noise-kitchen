@@ -5,16 +5,16 @@ import type { Sound } from '../../core/waveColumns';
 
 /** The sounds asked for. They are those the engine plays, not copies. */
 class WaveSounds {
-  private readonly known = new Map<string, Sound | null>();
+  private readonly known = new Map<string, AudioBuffer | null>();
   private readonly listeners = new Set<() => void>();
   private ctx?: BaseAudioContext;
   private count = 0;
 
-  /** The sound of a recording, or undefined until it is decoded, or if it is not in this browser. */
+  /** The sound of a recording, or undefined until it is decoded, or if it is not in this browser. Ask each time it is drawn, and do not keep it: Firefox empties these arrays once the recording plays. */
   get(id: string): Sound | undefined {
     const known = this.known.get(id);
     if (known === undefined) { this.known.set(id, null); void this.decode(id); }
-    return known ?? undefined;
+    return known ? { rate: known.sampleRate, channels: Array.from({ length: Math.min(2, known.numberOfChannels) }, (_, i) => known.getChannelData(i)) } : undefined;
   }
   /** Calls cb when a sound is ready. Returns a function that stops listening. */
   readonly subscribe = (cb: () => void) => { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; };
@@ -31,7 +31,7 @@ class WaveSounds {
     this.ctx ??= new OfflineAudioContext(1, 1, 44100);
     const buffer = await getBuffer(this.ctx, id).catch(() => null);
     if (!buffer || !this.known.has(id)) return;
-    this.known.set(id, { rate: buffer.sampleRate, channels: Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i)) });
+    this.known.set(id, buffer);
     this.tell();
   }
 }

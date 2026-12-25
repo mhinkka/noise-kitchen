@@ -154,6 +154,8 @@
 .tl-clip:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
 .tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent);pointer-events:none}
+/* Notes behind the waves of their samples */
+.tl-notes.tl-under{opacity:.35}
 .tl-link{position:absolute;top:1px;right:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px var(--clip-base),0 0 2px var(--clip-base)}
 /* Linked to a selected clip */
 .tl-clip.tl-mate{outline:1px dashed var(--strong);outline-offset:-1px}

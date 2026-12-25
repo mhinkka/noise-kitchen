@@ -13,8 +13,8 @@ export const NO_FADE = 20;
 /** C4, at 0 V. */
 const MIDDLE = 60;
 
-/** A note that is heard now, the zone it started with, and where in an envelope it is (see MultiNote.envelopePlace). */
-export interface ZoneNote extends PlayingNote { zone: Zone; envelope(which: 'vol' | 'pan'): number | undefined }
+/** A note that is heard now, the zone it started with, when, and where in an envelope it is (see MultiNote.envelopePlace). */
+export interface ZoneNote extends PlayingNote { zone: Zone; begun: number; envelope(which: 'vol' | 'pan'): number | undefined }
 
 /** MULTI audio: one note at a time; it plays chords as several voices (PolyModule). */
 export class MultiAudio extends AudioModule {
@@ -47,7 +47,7 @@ export class MultiAudio extends AudioModule {
     this.voct = this.gain(1200);
     voct.connect(this.voct);
     this.probes = { voct: this.analyser(voct, 32), start: this.analyser(start, 32) };
-    this.gateInput('gate', (on, t) => (on ? this.play(Math.round(MIDDLE + 12 * this.volts('voct', t)), t) : this.letGo(t)));
+    this.gateInput('gate', (on, t) => (on ? this.play(this.volts('voct', t), t) : this.letGo(t)));
   }
 
   update(state: ModuleState) {
@@ -95,8 +95,8 @@ export class MultiAudio extends AudioModule {
     else if (k === 'pitch') this.note?.transpose(v);
   }
 
-  /** Plays a MIDI note at time t. shift: semitones to add, where V/Oct does not carry its pitch. */
-  private play(n: number, t: number, shift = 0) {
+  /** Plays the note of a voltage at time t. shift: semitones to add, where V/Oct does not carry its pitch; n: the note whose zone plays, if not that of the voltage. */
+  private play(volts: number, t: number, shift = 0, n = Math.round(MIDDLE + 12 * volts)) {
     this.note?.cut(t);
     this.note = null;
     const zone = zoneAt(this.multi, n), sound = zone && this.sounds.get(zone);
@@ -104,7 +104,7 @@ export class MultiAudio extends AudioModule {
     const skip = Math.min(1, Math.max(0, this.volts('start', t) / 10));
     const { vol, pan } = this.multi;
     const note: MultiNote = new MultiNote({
-      ctx: this.ctx, out: this.bus, voct: this.voct, zone, sound, vol, pan, skip, transpose: this.params.pitch + shift,
+      ctx: this.ctx, out: this.bus, voct: this.voct, zone, sound, vol, pan, skip, cents: 1200 * volts, transpose: this.params.pitch + shift,
       onEnd: () => { this.live.delete(note); if (this.note === note) this.note = null; },
     }, t);
     this.note = note;
@@ -120,14 +120,14 @@ export class MultiAudio extends AudioModule {
   /** Plays the root note of a zone from the panel, or lets it go. */
   audition(zone: Zone | null) {
     const t = this.ctx.currentTime;
-    if (zone) this.play(zone.root, t, zone.root - MIDDLE - 12 * (this.isPatched('voct') ? this.read('voct') : 0));
+    if (zone) { const v = this.isPatched('voct') ? this.read('voct') : 0; this.play(v, t, zone.root - MIDDLE - 12 * v, zone.root); }
     else this.letGo(t);
   }
 
   tick(now: number) { this.note?.tick(now); }
 
   /** The notes heard now: none, one, or two while one gives way to the next. */
-  playing(): ZoneNote[] { return [...this.live].filter(n => n.sounding).map(n => ({ zone: n.zone, at: () => n.position(this.read('voct')), envelope: which => n.envelopePlace(which) })); }
+  playing(): ZoneNote[] { return [...this.live].filter(n => n.sounding).map(n => ({ zone: n.zone, begun: n.start, at: () => n.position(this.read('voct')), envelope: which => n.envelopePlace(which) })); }
 
   destroy() { this.note?.cut(this.ctx.currentTime); super.destroy(); }
 }

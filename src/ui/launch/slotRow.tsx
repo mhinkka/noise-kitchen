@@ -9,7 +9,8 @@ import type { Tempo } from '../../core/songTime';
 import type { Clip, Song, Track } from '../../core/song';
 import { useRaf } from '../hooks';
 import { ClipWave } from '../tracks/clipWave';
-import { ClipNotes } from '../tracks/lane';
+import type { NoteSound } from '../../core/noteWave';
+import { ClipNotes, useNoteSound } from '../tracks/clipNotes';
 import { LaunchSign, lengthText } from './sceneHeads';
 import { usePressNow } from './useLaunch';
 
@@ -31,7 +32,7 @@ export function SlotRow({ track, song, tempo, name, state, engine, selected, lin
   track: Track; song: Song; tempo: Tempo; name: string; state: LaunchState; engine: Engine; selected: readonly string[]; links: readonly string[];
   armed: boolean; recording?: string; over?: string; open: string | null; on: SlotHandlers;
 }) {
-  const { launcher } = engine.transport, mine = state.tracks[track.id], stop = usePressNow(() => { if (mine?.now?.scene) launcher.clip(track.id, mine.now.scene); }), back = usePressNow(() => launcher.back(track.id));
+  const { launcher } = engine.transport, mine = state.tracks[track.id], sound = useNoteSound(track.instrument), stop = usePressNow(() => { if (mine?.now?.scene) launcher.clip(track.id, mine.now.scene); }), back = usePressNow(() => launcher.back(track.id));
   if (!takesSlots(track)) return <div className="lg-row lg-none"><span>The tracks of the group have the clips</span></div>;
   return (
     <div className="lg-row" role="group" aria-label={`Clips of ${name}`}>
@@ -41,7 +42,7 @@ export function SlotRow({ track, song, tempo, name, state, engine, selected, lin
       </span>
       {scenesOf(song).map(({ id }) => {
         const clip = track.slots?.[id];
-        return <SlotCell key={id} track={track} sceneId={id} scene={sceneName(song, id)} clip={clip} is={slotState(state, song, track.id, id)} long={clip ? lengthText(song, clip.length) : ''} tempo={tempo} engine={engine}
+        return <SlotCell key={id} track={track} sceneId={id} scene={sceneName(song, id)} clip={clip} is={slotState(state, song, track.id, id)} long={clip ? lengthText(song, clip.length) : ''} tempo={tempo} sound={sound} engine={engine}
           selected={!!clip && selected.includes(clip.id)} mate={!!clip?.link && links.includes(clip.link)} armed={armed} recording={recording === id} over={over === id} open={!!clip && clip.id === open} on={on} />;
       })}
     </div>
@@ -55,8 +56,8 @@ const PRESS: Record<SlotState, string> = {
 };
 
 /** One place of the grid. long: how long its clip is, in words; mate: linked to a selected one. */
-const SlotCell = memo(function SlotCell({ track, sceneId, scene, clip, is, long, tempo, engine, selected, mate, armed, recording, over, open, on }: {
-  track: Track; sceneId: string; scene: string; clip?: Clip; is: SlotState; long: string; tempo: Tempo; engine: Engine;
+const SlotCell = memo(function SlotCell({ track, sceneId, scene, clip, is, long, tempo, sound, engine, selected, mate, armed, recording, over, open, on }: {
+  track: Track; sceneId: string; scene: string; clip?: Clip; is: SlotState; long: string; tempo: Tempo; sound?: NoteSound; engine: Engine;
   selected: boolean; mate: boolean; armed: boolean; recording: boolean; over: boolean; open: boolean; on: SlotHandlers;
 }) {
   const press = usePressNow(() => on.press(track.id, sceneId)), records = recording || (!clip && armed), audio = clip && isAudioClip(clip);
@@ -64,7 +65,7 @@ const SlotCell = memo(function SlotCell({ track, sceneId, scene, clip, is, long,
     <div className={`lg-cell is-${is}` + (clip ? ' has' : '') + (selected ? ' sel' : '') + (mate && !selected ? ' mate' : '') + (records ? ' records' : '') + (recording ? ' is-recording' : '') + (over ? ' over' : '') + (open ? ' open' : '')} data-scene={sceneId} data-slot={clip?.id}
       tabIndex={0} role="button" aria-pressed={selected} aria-label={recording ? `Recording into ${scene}` : clip ? `${audio ? 'Recording' : 'Clip'} in ${scene}, ${long}${is === 'plays' ? ', playing' : ''}` : `Empty place in ${scene}`}
       onPointerDown={e => on.down(e, track.id, sceneId, clip)} onDoubleClick={() => on.open(track.id, sceneId, clip)} onContextMenu={e => { e.preventDefault(); on.menu(e.clientX, e.clientY, track.id, sceneId, clip); }}>
-      {clip && (audio ? <ClipWave clip={clip} take={clip.audio} zoom={CELL / clip.length} tempo={tempo} /> : <ClipNotes clip={clip} />)}
+      {clip && (audio ? <ClipWave clip={clip} take={clip.audio} zoom={CELL / clip.length} tempo={tempo} /> : <ClipNotes clip={clip} sound={sound} zoom={CELL / clip.length} tempo={tempo} />)}
       <button className="lg-go" tabIndex={-1} {...press} aria-label={recording ? 'End the recording' : records ? `Record into ${scene}` : clip ? (is === 'plays' ? 'Stop' : 'Launch') : 'Stop the track'}
         title={recording ? 'Ends the recording at the next bar: it then plays, over and over' : records ? 'Records what you play here, from the next bar on. Press again to end it.' : PRESS[is]}><LaunchSign is={records ? 'records' : clip ? is : 'plays'} /></button>
       {clip && !recording && <span className="lg-long">{clip.link && <i title="Linked: it stays the same as the clips linked to it">⧉ </i>}{long}</span>}

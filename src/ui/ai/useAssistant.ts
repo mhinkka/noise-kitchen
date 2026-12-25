@@ -7,7 +7,7 @@ import { allClips } from '../../core/slots';
 import { measureLoad, renderSong } from '../../audio/offline';
 import { filesNamed } from '../../core/ai/conversation';
 import { sampleName, storedSample, listSamples } from '../../audio/samples';
-import { channelsOf, soundAnalysis } from '../../audio/soundAnalysis';
+import { channelsOf, hitsOfSamples, soundAnalysis } from '../../audio/soundAnalysis';
 import { ANALYSIS_TOOL, sampleLine } from '../../core/ai/analysisTool';
 import { loopJump } from '../../core/analysis/soundFacts';
 import { oneChannel } from '../../core/analysis/spectrogram';
@@ -213,7 +213,7 @@ class AppBridge {
   });
 
   /** What turns clips and tracks into recordings. */
-  readonly bouncer = new SongBouncer(bounceWork(() => this.view.engine), this.editor, () => this.view.song);
+  readonly bouncer = new SongBouncer(bounceWork(() => this.view.engine), this.editor, () => this.view.song, ids => hitsOfSamples(this.view.engine.ctx, ids));
 
   /**
    * Runs any of the assistant's tools; approve asks the user's yes for what cannot be undone. While a song is improved, only those that read

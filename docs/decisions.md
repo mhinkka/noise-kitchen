@@ -1950,3 +1950,29 @@ The recording editor marks the hits of recordings, cuts at them, and puts the pi
 - **Their order never changes.** Of two pieces nearest to the same line, the later keeps its distance to the one before, and none goes past a piece that is not to move.
 - **At most 400 cuts at once**, as a long take has thousands of hits, and each piece is a clip to draw.
 - **The assistant must call `analyze_sound` first**, as operations are pure and cannot listen, just as `addMelody` does.
+
+## 130. Joining and slicing render the pieces, and slices are samples of their own
+
+Several recordings of a track become one (`core/joinClips.ts`), or the keys of a MULTI with a clip of notes that plays them where they were (`core/slices.ts`). Both go through what turns notes into recordings (record 125), with its window and Cancel.
+
+- **Pieces that were only split are put together again without a sound being made**, by the rule that joins parts of takes (`rejoin` in `core/takePicking.ts`). What they become keeps the id of the first piece, as the first part of a split does, so the editor stays open at it.
+- **Joining is refused over another clip that lies in a gap**, which would be buried under the one they become.
+- **The instrument of the track is not in the recording**, only the clips are.
+- **Each slice is rendered by itself, not cut out of the sample**, so that its volume, fades, pitch, direction and tempo are in it, by the code that plays it. It takes a moment.
+- **A key for each different sound.** Rounds of a loop give the same pieces, which share keys. Where there are still more than 16, pieces that go on into each other are put together at the weakest hits. The user's own cuts are treated in the same way, which the message says.
+- **The old track is switched off only if the pieces are all it plays.** Otherwise the pieces are taken away from it, as switching it off would silence the rest, and leaving them would play them twice.
+- **It must sound as before**, so the zones make up for what MULTI takes away: 3 dB on each side for a sample of one channel, as panning keeps the power. AUDIO is turned up all the way.
+- **Two flaws of playing came up when slices were compared with their recording:**
+  - A note of MULTI could play up to 3 ms of its attack at the pitch of the note before, as a source reads its detune once in a block. It now keeps its own pitch for 4 ms before it follows V/Oct.
+  - A sound started between two frames of audio is interpolated by the browser, which took up to 5 dB off the top octave. Notes of MULTI and recordings on tracks now start on whole frames. The frames of a recording are counted from where it would begin as a whole, so that its pieces stay in step.
+
+## 131. What MULTI plays is seen as waves, on its panel and in clips
+
+The wave on the panel follows the sample played last, and clips whose notes a MULTI plays show the waves of its samples (`core/noteWave.ts`).
+
+- **Only the picture on the panel follows, not the settings.** Knobs that changed what they turn while a song plays could not be used. While the mouse is over the wave or the settings, and for four seconds after a press or a key there, the chosen sample stays.
+- **A wave stays 0.7 seconds after its note**, so that a beat does not flicker between it and the chosen one.
+- **Waves only where they are true:** MULTI must be all that makes the instrument's sound, and take the pitch and gate right from what plays the track's notes. With an ARP or QUANT between, or an oscillator beside it, a clip shows its notes as bars.
+- **Drawn as they sound:** speed, loop, volume, velocity, release and volume envelope count, so a sliced recording looks like the recording it was made from. Start, bends and lanes do not count.
+- **The bars stay, faint, where a sample plays several pitches**, as waves say nothing of a melody. With a sound to each key they would only be in the way.
+- **One outline to a clip, a column to a pixel**, of at most 12,000, made from the same small outlines of samples that recordings have. So the cost goes by the width of the clip. It is made again only when the clip, the zoom, the tempo or the MULTI changes, never as the song plays. With eight tracks of 4,000 notes each, zooming took about 30 ms and moving a clip 20 to 33 ms, as with bars, and playing stayed at 60 pictures a second.
