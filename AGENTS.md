@@ -236,6 +236,9 @@ is written by its class (`display`, `padLight`) and decided by `ui/controller/us
 new changes what an instrument plays must be in `frozenPart`. `audio/frozenTracks.ts` makes them, `frozenStore.ts` keeps them, `frozenPlayer.ts` plays them, and `ui/useFrozenTracks.ts` joins them to the app, which gives those
 that play to `engine.syncSong`. Ask `isFrozen`, not `t.frozen`, except to show or switch it. See decision 100.
 
+**Turning notes into recordings:** `core/bounce.ts` says what is rendered for a clip, a clip of the grid or a track (`bounceJobs`), cuts the sound into clips (`bounceCuts`) and puts them into the song (`withBounced`). `audio/bouncer.ts` does it with a `BounceWork`
+that renders (`renderAlone`) and keeps the samples; `ui/tracks/bounceDialog.tsx` shows it, and the assistant's tool is `record_sound` (`core/ai/bounceTool.ts`, `ai/songBouncer.ts`). See decision 125.
+
 **Original instruments:** `core/originalInstrument.ts` pairs the modules of a track's instrument with those of what it was made from, and `Originals` (`ui/originals.ts`) finds that: the copy in the saved or example song, the instrument saved in this browser, or the built-in one.
 *Reload instrument* goes back to it, and `PanelCtx.was` has the module as it was there, for the orange marks on knobs. See decision 113.
 

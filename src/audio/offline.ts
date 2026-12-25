@@ -84,13 +84,16 @@ export async function renderSong(song: Song, { from, to, tail }: { from: number;
   return limited(buf, skip, length);
 }
 
+/** Records a track's instrument for playing it frozen (core/freeze.ts): from the first beat, with what rings on. */
+export const renderFrozen = ({ song, to }: FrozenPart, o: RenderOptions) => renderAlone({ song, start: 0, to, tail: FROZEN_TAIL }, o);
+
 /**
- * Records a track's instrument for playing it frozen (core/freeze.ts): from the first beat, with what rings on, and without the limiter, which
- * the whole song goes through anyway. In turn with measurements, which would otherwise count its work as the song's.
+ * Records a song that is one track by itself, for playing it in that track's place: from beat `start` to `to`, with `tail` seconds of what rings
+ * on, and without the limiter, which the whole song goes through anyway. In turn with measurements, which would otherwise count its work as the song's.
  */
-export const renderFrozen = ({ song, to }: FrozenPart, o: RenderOptions) => inTurn(async () => {
-  const seconds = secondsBetween(song, 0, to) + FROZEN_TAIL;
-  const { buf, engine } = await render(e => { e.syncSong(song); e.transport.play(0, to); }, seconds + START, o);
+export const renderAlone = ({ song, start, to, tail }: { song: Song; start: number; to: number; tail: number }, o: RenderOptions) => inTurn(async () => {
+  const seconds = secondsBetween(song, start, to) + tail;
+  const { buf, engine } = await render(e => { e.syncSong(song); e.transport.seek(start); e.transport.play(0, to); }, seconds + START, o);
   const skip = Math.round((engine.transport.startsAt ?? 0) * o.sampleRate), length = Math.round(seconds * o.sampleRate);
   return { rate: o.sampleRate, channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c).subarray(skip, skip + length)) };
 });

@@ -1885,3 +1885,17 @@ The themes that are more than light or dark have colours of their own for what t
 - **Phosphor is not green alone.** Recording, faults, warnings, solo and what is selected keep colours of their own, since they say something. Its fine lines across the panels are a `surface` that stands still.
 - **Seventies has a decoration, Phosphor and High contrast have none**: an old screen was empty where nothing was written, and pictures would disturb what High contrast is for.
 - **The assistant changes `theme` and `decorations` as any other setting** (`SETTABLE`). The tool's description is made of `THEMES`, so that a new theme is known to it by itself, and the state of the app tells which is in use. It does not take *Colours of the theme*: that replaces a list the user may have made.
+
+## 125. Notes become recordings in place, and a track on a new track
+
+*Turn into a recording* renders a clip with its instrument and puts the sound in the place of the notes. *Turn into recordings on a new track* does it for all a track plays (`core/bounce.ts`).
+
+- **What is recorded is the sound before the track's place in the mix.** Volume, pan, sends, ducking and lines of the track go on working on the recording as they did on the instrument, so nothing changes in what is heard. The lanes of volume and pan belong to the clip, so they are in its recording.
+- **A clip is replaced, a track is not.** For one clip Undo is enough, and a second copy would play along. A track may be worked on for long after, so it stays with its notes, switched off, and what ducked under it listens to the new one.
+- **The clip lasts as long as the sound rings on**, up to ten seconds, and may lie under the next one, as the sound did. A reverb longer than that fades out, and a sound that is as loud as ever by then, as a drone, ends with the notes. After the last notes of a song this makes the song longer by what rings on, since a recording stops where the song does.
+- **In the grid the second round is recorded**, not the first, so that the end of a round is heard over the start of the next. The price is that this is heard the first time too.
+- **Recordings follow the tempo** (`bpm` is set) as the notes did, except where the tempo changes within one: that keeps its own speed, which is in time as long as nobody moves the changes.
+- **A track becomes a clip for each run of bars that sounds**, from bar line to bar line. A recording can be 25 MB, about two minutes in stereo, so a longer run is cut at a bar line. The two parts overlap by the 4 ms over which each comes and goes, and so are as loud as the whole.
+- **Samples are 16 bits**, one channel where both sides are the same. One that goes over full scale, which an instrument may before the mix, is stored softer, and its clip has the gain that makes up for it.
+- **Nothing is kept until all is rendered**, so that Cancel leaves no samples behind. After Undo they stay in the samples window, as takes do.
+- **The assistant has a tool of its own for it**, `record_sound`, since the operations of `edit_song` are pure functions and this one has to wait for the sound. It is refused while a file just opened is modified, which is about the notes.

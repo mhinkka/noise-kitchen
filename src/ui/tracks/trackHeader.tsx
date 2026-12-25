@@ -68,6 +68,8 @@ export interface TrackActions {
   onArm(id: string): void;
   /** Freezes a track, or lets it thaw (core/freeze.ts). */
   onFreeze(id: string, on: boolean): void;
+  /** Makes a recording of the track, on a new track. */
+  onBounce(id: string): void;
   /** Opens the Analyse window for a track, or with null for the whole song. */
   onAnalyse(id: string | null): void;
 }
@@ -109,6 +111,7 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
     else if (act === 'paste') actions.onPaste(t.id);
     else if (act === 'analyse') actions.onAnalyse(t.id);
     else if (act === 'freeze') actions.onFreeze(t.id, !t.frozen);
+    else if (act === 'bounce') actions.onBounce(t.id);
     else if (act === 'ducking') setDucking(menu);
     else if (act === 'up') move(-1);
     else if (act === 'down') move(1);
@@ -176,7 +179,8 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
             ...(t.isGroup ? [] : group.all.filter(g => g.id !== t.group).map(g => ({ act: `join ${g.id}`, label: `Put into “${g.name}”` }))),
             ...(under.length ? [{ act: 'duck', label: 'Duck under', sep: true, child: duckChoices(t, under, edits, () => setDucking(menu)), tip: 'Makes this track softer whenever another sounds, such as a bass under the kick drum, so that both are heard clearly.' }] : []),
             ...(under.some(x => x.id === t.duck?.by) ? [{ act: 'ducking', label: 'Ducking settings…' }] : []),
-            ...(plays ? [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true }] : []),
+            ...(plays ? [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true },
+              { act: 'bounce', label: 'Turn into recordings on a new track', tip: 'What the instrument plays becomes recordings, which you can split, fade and stretch. This track stays, switched off. Other programs call this bouncing.' }] : []),
             ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…', sep: !plays }]),
             { act: 'remove', label: t.isGroup ? 'Delete with its tracks' : 'Delete track', keys: 'Del', sep: true },
           ]}>

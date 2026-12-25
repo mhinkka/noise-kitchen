@@ -10,7 +10,7 @@ import type { Clip, Song } from '../../core/song';
 import { clipsLabel } from '../../core/undoLabels';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { ModuleMenu, type MenuChild, type ModMenuItem } from '../moduleMenu';
-import { inGroups, LINKED_TIP } from '../tracks/clipMenu';
+import { BOUNCE_ITEM, inGroups, LINKED_TIP } from '../tracks/clipMenu';
 import { FitMenu } from '../tracks/fitMenu';
 import { NumberMenu } from '../tracks/numberMenu';
 import type { SongEdits } from '../tracks/songEdits';
@@ -22,9 +22,9 @@ import type { Slots } from './useSlots';
 /** The lengths offered, in bars. */
 const LENGTHS = [1, 2, 4, 8, 16];
 
-/** samples: the menu of stored samples for a place; onTimeline: puts the selected clips on the timeline, linked or not; onOpen: shows a clip's notes; onSampleInfo: tells about a sample. */
-export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpen, onSampleInfo }: {
-  slots: Slots; song: Song; state: LaunchState; edits: SongEdits; samples(at: SlotAt): MenuChild; onTimeline(linked: boolean): void; onOpen(clipId: string): void; onSampleInfo(id: string): void;
+/** samples: the menu of stored samples for a place; onTimeline: puts the selected clips on the timeline, linked or not; onOpen: shows a clip's notes; onSampleInfo: tells about a sample; onBounce: turns clips into recordings. */
+export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpen, onSampleInfo, onBounce }: {
+  slots: Slots; song: Song; state: LaunchState; edits: SongEdits; samples(at: SlotAt): MenuChild; onTimeline(linked: boolean): void; onOpen(clipId: string): void; onSampleInfo(id: string): void; onBounce(clips: readonly string[]): void;
 }) {
   const { menu, selected } = slots, [human, setHuman] = useState<(HumanizeAt & { clipId: string }) | null>(null);
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null), [asking, setAsking] = useState<{ x: number; y: number; bars: number } | null>(null);
@@ -44,6 +44,7 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     else if (act === 'edit') onOpen(at.clipId!);
     else if (act === 'new') onOpen(slots.add(at));
     else if (act === 'humanize') { const own = slotSong(song, at.clipId!); if (own) setHuman({ x: at.x, y: at.y, clipId: at.clipId!, targets: humanTargets(own, [at.clipId!]) }); }
+    else if (act === 'bounce') onBounce(selected.filter(id => slotPlace(song, id)?.clip.kind === 'notes'));
     else if (act === 'louder' || act === 'quieter') gain(act === 'louder');
     else if (act === 'fit') setFitting({ x: at.x, y: at.y, clipId: at.clipId! });
     else if (act === 'sampleinfo') onSampleInfo(take!.sample);
@@ -65,7 +66,7 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
       ...(take ? [
         { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN }, { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
         { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled: some }, { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
-      ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }]),
+      ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }, BOUNCE_ITEM]),
       { act: 'length', label: 'Length', child: lengths },
     ],
     [

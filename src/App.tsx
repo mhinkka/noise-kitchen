@@ -96,7 +96,7 @@ import { RecordButton } from './ui/recordButton';
 import { SettingsButton } from './ui/settingsButton';
 import { SongPlace } from './ui/songPlace';
 import { Toolbar } from './ui/toolbar';
-import { TrackList } from './ui/tracks/trackList';
+import { TrackList, type GivenTrackActions } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { ArmedInput } from './ui/armedInput';
 import { MidiKeysInput } from './ui/midiKeysInput';
@@ -121,7 +121,6 @@ import { useKnobTurns } from './ui/useKnobTurns';
 import { useLines } from './ui/useLines';
 import { BackToLine } from './ui/backToLine';
 import { placedClips } from './core/timeline';
-import type { TrackActions } from './ui/tracks/trackHeader';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
 import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
@@ -492,7 +491,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       flash(`Reloaded “${n}”. Undo brings back your changes.`);
     });
   };
-  const trackActions: TrackActions = {
+  const trackActions: GivenTrackActions = {
     reloading,
     onArm: recording.arm,
     // Choosing a track is asking for its instrument

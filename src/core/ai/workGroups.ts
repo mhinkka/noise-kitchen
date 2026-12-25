@@ -100,6 +100,7 @@ export function doingText(tool: string): string {
     case 'edit_instrument': return 'Changing an instrument…';
     case 'library': return 'Working with what is saved…';
     case 'measure_song': return 'Measuring the sound…';
+    case 'record_sound': return 'Making a recording…';
     case 'analyze_sound': return 'Analysing the sound…';
     case 'set_ui': return 'Changing the view…';
     case 'transport': return 'Working the transport…';

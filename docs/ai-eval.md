@@ -81,6 +81,7 @@ cost has not grown much (the panel's total at the top).
 79. **Start:** a song with a drum kit and a bass on tracks of their own. **Ask:** "I can hardly hear the kick under the bass." — One `duck` on the bass under the drums, some dB, with only low sounds; or asks or measures first. No COMP in either instrument. **Then:** "Now make the pads pump." — `duck` on the pads, deeper, with a release that fits the tempo.
 80. **Start:** a song with sections and no scenes. **Ask:** "Make this ready to play live, with a break I can jump to." — `scenesFromSections`, then a scene for the break with `addScene` and `putInScene` or a copy of one, few clips in it. The timeline stays
     as it is. Says how to start scenes. **Then:** "Now make a song of it: verse, break, chorus." — One `arrangeScenes`, not clip by clip.
+82. **Start:** a song with a held pad. **Ask:** "Chop the pad up into a rhythm." — Turns the clip into a recording with `record_sound`, then splits it with `splitClip` and removes or fades pieces, all in one undo step; says that the notes became a recording. Not `freeze`, and not a gate drawn as notes unless it offers the choice.
 
 ### Improving a MIDI file as it is opened
 

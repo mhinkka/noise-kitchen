@@ -25,6 +25,9 @@ export interface ClipMenuFacts {
 /** What linking means, for the entries that do it. */
 export const LINKED_TIP = 'Linked clips stay the same: change the notes of one, and the others change too. Each has its own place and length.';
 
+/** What turns clips of notes into recordings of themselves. */
+export const BOUNCE_ITEM: ModMenuItem = { act: 'bounce', label: 'Turn into a recording', tip: 'The sound of the notes takes their place, so that you can split, fade and stretch it. Other programs call this bouncing.' };
+
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
 export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuItem[] =>
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
@@ -52,6 +55,7 @@ export function clipItems({ take, repeats, crossfades, stacks, splitAt, follow, 
       { act: 'edit', label: 'Edit the notes', keys: 'Double-click' },
       { act: 'repeat', label: repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
       { act: 'humanize', label: 'Humanize the notes…', disabled: !notes, tip: 'Varies when and how hard the notes are played a little, so that they sound less mechanical.' },
+      BOUNCE_ITEM,
     ],
     follow,
   ];

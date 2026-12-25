@@ -18,14 +18,19 @@ export const MOST_FROZEN = 15 * 60;
 /** Modules that play what cannot be recorded ahead: a microphone, and what the user looped by hand. */
 const LIVE: Readonly<Record<string, string>> = { input: 'INPUT, which plays what comes in now', looper: 'LOOPER, which plays what you record into it' };
 
-/** Why a track cannot be frozen, for the user, or null if it can. */
-export function whyNotFreeze(t: Track): string | null {
-  if (t.isGroup) return 'A group plays the sound of its tracks. Freeze those instead.';
-  if (isEffectTrack(t)) return 'An effect track plays what other tracks send to it, so it cannot be frozen.';
-  if (!followsSong(t)) return 'This track keeps its own tempo. Switch on Follow to freeze it.';
+/** Why what a track plays cannot be recorded ahead, or null if it can. act: what the user wants to do with it; done: the same, of what it was done to. */
+function whyNot(t: Track, act: string, done: string): string | null {
+  if (t.isGroup) return `A group plays the sound of its tracks. ${act[0].toUpperCase()}${act.slice(1)} those instead.`;
+  if (isEffectTrack(t)) return `An effect track plays what other tracks send to it, so it cannot be ${done}.`;
+  if (!followsSong(t)) return `This track keeps its own tempo. Switch on Follow to ${act} it.`;
   const live = enginePatch(t.instrument).modules.find(m => LIVE[m.type]);
-  return live ? `This instrument has ${LIVE[live.type]}, so it cannot be frozen.` : null;
+  return live ? `This instrument has ${LIVE[live.type]}, so it cannot be ${done}.` : null;
 }
+
+/** Why a track cannot be frozen, for the user, or null if it can. */
+export const whyNotFreeze = (t: Track) => whyNot(t, 'freeze', 'frozen');
+/** Why neither a track nor its clips can be turned into recordings (core/bounce.ts), or null if they can. */
+export const whyNotRecorded = (t: Track) => whyNot(t, 'record', 'recorded');
 
 /** Whether a track is to play as a recording of itself. */
 export const isFrozen = (t: Track) => !!t.frozen && !t.off && whyNotFreeze(t) === null;
@@ -42,19 +47,21 @@ function playedLanes({ vol: _vol, pan: _pan, ...own }: Lanes): { lanes?: Lanes }
 
 const playedClip = ({ lanes, ...c }: Clip, i: number): Clip => ({ ...c, id: `clip-${i}`, ...(lanes ? playedLanes(lanes) : {}) });
 
+/** A song that is nothing but some clips played by a track's instrument, as loud as it is before its place in the mix. */
+export function playedAlone(s: Song, t: Track, clips: Clip[]): Song {
+  const { bpm, beatsPerBar, meters, tempos, swing, key, keys, chords } = s;
+  return {
+    bpm, beatsPerBar, ...(meters ? { meters } : {}), ...(tempos ? { tempos } : {}), ...(swing ? { swing } : {}), ...(key ? { key } : {}), ...(keys ? { keys } : {}), ...(chords ? { chords } : {}),
+    tracks: [{ id: 'frozen', color: '#000000', instrument: t.instrument, clips, vol: 1, pan: 0 }],
+  };
+}
+
 /** What is recorded of a track, or null while the song has no end to record to, or is too long. */
 export function frozenPart(s: Song, t: Track): FrozenPart | null {
   // To the end of the whole song: a sequencer or a drone plays on where the track has no clips
   const to = lastBarEnd(s);
   if (!to || secondsBetween(s, 0, to) > MOST_FROZEN) return null;
-  const { bpm, beatsPerBar, meters, tempos, swing, key, keys, chords } = s;
-  return {
-    to,
-    song: {
-      bpm, beatsPerBar, ...(meters ? { meters } : {}), ...(tempos ? { tempos } : {}), ...(swing ? { swing } : {}), ...(key ? { key } : {}), ...(keys ? { keys } : {}), ...(chords ? { chords } : {}),
-      tracks: [{ id: 'frozen', color: '#000000', instrument: t.instrument, clips: t.clips.filter(c => c.kind === 'notes').map(playedClip), vol: 1, pan: 0 }],
-    },
-  };
+  return { to, song: playedAlone(s, t, t.clips.filter(c => c.kind === 'notes').map(playedClip)) };
 }
 
 /** A module without what only the user sees, or a hand turns. */

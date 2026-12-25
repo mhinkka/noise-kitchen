@@ -14,7 +14,7 @@ describe('the menu of a clip', () => {
     expect(all.slice(0, 2)).toEqual([['louder', 'quieter', 'level', 'crossfade', 'nofades'], ['fit', 'repeat', 'round', 'whole']]);
   });
   it('has the ways of following the chords as a group of their own, if there are any', () => {
-    expect(groups(facts)[0]).toEqual(['edit', 'repeat', 'humanize']);
+    expect(groups(facts)[0]).toEqual(['edit', 'repeat', 'humanize', 'bounce']);
     expect(groups({ ...facts, follow: [{ act: 'near', label: 'Near', sep: true }, { act: 'off', label: 'Off' }] })[1]).toEqual(['near', 'off']);
     expect(clipItems({ ...facts, splitAt: undefined }).find(i => i.act === 'split')!.disabled).toBe(true);
   });

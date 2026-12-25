@@ -22,7 +22,9 @@ import { crossfadeOverlaps, overlapWays } from '../../core/clipOverlap';
 import type { SlotAt } from '../../core/launchCopy';
 import { copyOfClips } from '../../core/trackCopy';
 import type { MenuChild } from '../moduleMenu';
-import { loopSong, masterVol, MAX_SCENES, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
+import type { BounceWhat } from '../../core/bounce';
+import { allClips } from '../../core/slots';
+import { addedTrack, loopSong, masterVol, MAX_SCENES, putClip, trackName, type Clip, type Song, type Track } from '../../core/song';
 import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
 import { canGroupOnto, groupOnto } from '../../core/groupTrack';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
@@ -58,6 +60,7 @@ import { TransposeDialog } from './transposeDialog';
 import type { Harmony } from '../../core/chordFollow';
 import { barItems, barNumber, deleteLoopBars, InsertBarsMenu } from './barEdits';
 import { barLines } from './barLines';
+import { BounceDialog } from './bounceDialog';
 import { MeterMenu } from './meterMarks';
 import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
@@ -111,9 +114,12 @@ const MASTER_COLOR = 'var(--cream)';
 /** A row of the master volume's line has no track to show. */
 const noTrack = () => {};
 
+/** What the app does for the heads of the tracks; the rest is done here. */
+export type GivenTrackActions = Omit<TrackActions, 'onBounce'>;
+
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses. onAdd adds a track with an instrument, or an empty rack for null. */
 export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
-  engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: TrackActions; songActions: SongActions;
+  engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; edits: SongEdits; actions: GivenTrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   /** A press on a place of the grid of clips to launch, and where a clip is being recorded there. */
   onLaunch(trackId: string, sceneId: string): void;
@@ -170,6 +176,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
   const [human, setHuman] = useState<HumanizeAt | null>(null);
+  /** What is being turned into recordings. */
+  const [bouncing, setBouncing] = useState<BounceWhat | null>(null), endBounce = useCallback(() => setBouncing(null), [setBouncing]);
   const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
 
   const [width, setWidth] = useState(0);
@@ -191,7 +199,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       next?.scrollIntoView({ block: 'nearest' });
     });
   };
-  const actions: TrackActions = { ...given, onRemove: id => thenNext(given.onRemove, id), onCut: id => thenNext(given.onCut, id) };
+  const actions: TrackActions = { ...given, onRemove: id => thenNext(given.onRemove, id), onCut: id => thenNext(given.onCut, id), onBounce: track => setBouncing({ track }) };
 
   const rows = () => [...body.current!.querySelectorAll<HTMLElement>('[data-track]')];
   /** The rows, from the top: a group folds its tracks away while it is dragged too. */
@@ -409,6 +417,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     else if (act === 'round') setRounds({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
     else if (act === 'fit') setFitting({ x: menu!.x, y: menu!.y, clipId: menu!.clipId! });
     else if (act === 'humanize') setHuman({ x: menu!.x, y: menu!.y, targets: humanTargets(song, clips.selected) });
+    else if (act === 'bounce') setBouncing({ clips: placedClips(song, clips.selected).filter(p => !isAudioClip(p.clip)).map(p => p.clip.id) });
     else if (act === 'stack') edits.change(s => stackTakes(s, [menu!.clipId!]), 'Stacked recordings as takes');
     else if (act === 'onetake') changeTakes(withoutSpares, 'Kept only the take that plays');
     else if (act === 'nofades') changeTakes(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
@@ -419,6 +428,12 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     else if (act === 'melody') void melodyFromTake(engine.ctx, { clipId: menu!.clipId!, sample: menuTake!.sample }, () => songNow.current, edits, flash, id => { written.current = id; });
     else if (act === 'sampleinfo') onSampleInfo(menuTake!.sample);
     else if (act === 'save' && menuTake) void saveTakeFile(engine.ctx, menuTake.sample, flash);
+  };
+  /** Selects the recordings just made, or shows the track they are on. */
+  const bounced = (next: Song) => {
+    const had = new Set(song.tracks.flatMap(t => allClips(t).map(c => c.id))), track = addedTrack(song, next);
+    const fresh = next.tracks.flatMap(t => allClips(t).map(c => c.id)).filter(id => !had.has(id));
+    if (track) actions.onShow(track.id); else if (launch) slots.select(fresh); else clips.select(fresh);
   };
   /** Where the clip the menu is for would be split: near where the menu was opened. */
   const splitBeat = menuClip && menu?.beat !== undefined ? splitPlace([menuClip], menu.beat, grid) : undefined;
@@ -543,7 +558,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
             { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…' },
             { act: 'meter', label: `Change the bar length from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a bar of 2/4 in a song of 4/4, or a part in three. The notes stay where they are.' },
             { act: 'key', label: `Change the key from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a part of the song in another key. The notes stay as they are, unless you transpose them.' }, ...barItems(song, menu.beat ?? 0)]} />)}
-      <SlotMenu slots={slots} song={song} state={state} edits={edits} samples={samplesForSlot} onTimeline={slotsOnTimeline} onOpen={onOpen} onSampleInfo={onSampleInfo} />
+      <SlotMenu slots={slots} song={song} state={state} edits={edits} samples={samplesForSlot} onTimeline={slotsOnTimeline} onOpen={onOpen} onSampleInfo={onSampleInfo} onBounce={ids => setBouncing({ clips: ids })} />
+      {bouncing && <BounceDialog engine={engine} song={song} what={bouncing} edits={edits} flash={flash} onDone={bounced} onClose={endBounce} />}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {bars && <InsertBarsMenu {...bars} song={song} edits={edits} flash={flash} onClose={() => setBars(null)} />}
       {fitting && <FitMenu {...fitting} song={song} selected={clips.selected} edits={edits} onClose={() => setFitting(null)} />}

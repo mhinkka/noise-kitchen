@@ -31,6 +31,7 @@ import { claudePlan } from './claudePlan';
 import { PlanAsker } from './planAsker';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
+import { BOUNCE_TOOL } from '../../core/ai/bounceTool';
 import { MEASURE_TOOL } from '../../core/ai/measureTool';
 import { suggestionsAfter, suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
@@ -39,6 +40,8 @@ import { assistantPrompt, moduleTypeOf, readDocs } from '../../ai/guide';
 import { SongImprover, type Improvement } from './improver';
 import { libraryWork } from '../../ai/libraryWork';
 import { SongEditor } from '../../ai/songEditor';
+import { SongBouncer } from '../../ai/songBouncer';
+import { bounceWork } from '../tracks/bounceWork';
 import { SongMeasurer, type MeasureParts } from '../../ai/songMeasurer';
 import { SoundAnalyst } from '../../ai/soundAnalyst';
 import { deleteSaved } from '../deletions';
@@ -209,6 +212,9 @@ class AppBridge {
     now: () => performance.now(),
   });
 
+  /** What turns clips and tracks into recordings. */
+  readonly bouncer = new SongBouncer(bounceWork(() => this.view.engine), this.editor, () => this.view.song);
+
   /**
    * Runs any of the assistant's tools; approve asks the user's yes for what cannot be undone. While a song is improved, only those that read
    * it and change it: nobody asked for anything else.
@@ -218,7 +224,7 @@ class AppBridge {
     (name === 'read_file' ? attachments.ready().then(() => runReadTool(this.reader, name, input)) : this.#run(name, input, approve, signal));
 
   #run = (name: string, input: unknown, approve: Approve, signal: AbortSignal) =>
-    (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name) ? { text: `${name} cannot be used while a song just opened is modified.`, error: true }
+    (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name || name === BOUNCE_TOOL.name) ? { text: `${name} cannot be used while a song just opened is modified.`, error: true }
       : AppControl.owns(name) ? this.control.run(name, input, approve)
       : isEditTool(name) ? this.editor.run(name, input)
         : name === LIBRARY_TOOL.name ? this.editor.apply(() => libraryWork(input, {
@@ -226,6 +232,7 @@ class AppBridge {
           record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),
         }))
           : name === MEASURE_TOOL.name ? this.measurer.run(this.view.song, input, signal)
+          : name === BOUNCE_TOOL.name ? this.bouncer.run(input, signal)
           : name === ANALYSIS_TOOL.name ? this.analyst.run(this.view.song, input, signal)
             : runReadTool(this.reader, name, input));
 
@@ -241,7 +248,7 @@ class AppBridge {
 const MAX_SAMPLES_TOLD = 48;
 
 /** Every tool, in a fixed order so that the start of each request stays cached. */
-const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL];
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL, BOUNCE_TOOL];
 
 /** The model chosen in Settings, or the best one offered if the account does not list it. Without a key every model is offered. */
 function modelNow() {
