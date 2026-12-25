@@ -203,4 +203,12 @@ in `core/instrumentInfo.ts`.
 1. Look in `core/themes/mixed.ts` for a colour by what it is *for*, not by how it looks in Mixed. In the styles it is a CSS variable: `panelTop` is `var(--panel-top)`. Let it through with `color-mix(in srgb,var(--accent) 20%,transparent)`.
 2. Mind where it is. On the app use the names for surfaces, lines and text; on a module's panel those that start with `panel` or `control`; on a display those that start with `screen`; on a clip `clipInk`. What is a light uses `on`, and text or a thin line `onText`.
 3. On a canvas ask `colors()` (`ui/themes.ts`) each time you draw, with `faded` (`core/themes.ts`) to let a colour through. Never keep it in a constant.
-4. Only if none fits, add a name to `core/themes/mixed.ts` and the same line to `styles/00-theme.css`. `tests/themes.test.ts` tells what is missing.
+4. Only if none fits, add a name to `core/themes/mixed.ts` and the same line to `styles/00-theme.css`. `tests/themes.test.ts` tells what is missing. See whether `light.ts` and `dark.ts` need a value of their own, and look at it in all themes.
+5. If it is text or a mark, add it to the pairs in `tests/themes.test.ts` with what it lies on, so that no theme makes it hard to read.
+6. A colour that a module or a category brings goes through `readable` (`core/themes.ts`) where it is text.
+
+## Add a theme
+
+1. Write its colours in a file of its own in `core/themes/`, starting from those of `mixed.ts` or `light.ts` and changing what differs, as `dark.ts` does.
+2. Add its id to `ThemeId` and the theme to `THEMES` in `core/themes.ts`. The choice in Settings, its picture and the script at the start of the page follow by themselves.
+3. Run `tests/themes.test.ts`: it names each text and mark that is too faint. Then look at every view in the built app, also while it plays.

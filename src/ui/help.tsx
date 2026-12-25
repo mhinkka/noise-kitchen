@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { ModType, PortDef } from '../core/types';
 import { groupColor, groupOf } from '../core/moduleGroups';
+import { readable } from '../core/themes';
 import { getDef, getSpec } from '../modules';
+import { useTheme } from './themes';
 
 const KIND: Record<PortDef['kind'], string> = { audio: 'Audio', cv: 'CV', gate: 'Gate' };
 
 /** The help window of a module type: what it does, how to use it, and every control and jack. */
 export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }) {
   const { def, doc } = getSpec(type);
-  const family = groupOf(type);
+  const family = groupOf(type), theme = useTheme();
   const kin = family.types.filter(t => t !== type).map(t => getDef(t).name);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -35,7 +37,7 @@ export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }
 
   return (
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="help" role="dialog" aria-modal="true" aria-labelledby="help-title" style={{ '--acc': def.color } as React.CSSProperties}>
+      <div className="help" role="dialog" aria-modal="true" aria-labelledby="help-title" style={{ '--acc': def.color, '--acc-ink': readable(def.color, theme.colors.dialog) } as React.CSSProperties}>
         <header>
           <div>
             <h2 id="help-title">{def.name}</h2>

@@ -2,6 +2,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { PanelContext } from './context';
 import { getSettings } from './settings';
+import { colors } from './themes';
 
 /**
  * A ref that always holds the value from the latest committed render, for event listeners and
@@ -24,6 +25,8 @@ export const RACK = '';
 
 const drawers = new Set<Drawer>();
 let frameId = 0, lastDraw = 0;
+/** The colours drawn with last: a new theme shows on displays that stand still too. */
+let drawnWith = colors();
 
 /** How long one reading of the redraw load spans, in ms. */
 const LOAD_WINDOW = 1000;
@@ -53,10 +56,10 @@ export function uiLoadByOwner(): ReadonlyMap<string, number> {
  */
 function frame(now: number) {
   frameId = drawers.size ? requestAnimationFrame(frame) : 0;
-  const rate = getSettings().uiRate;
+  const rate = getSettings().uiRate, look = colors();
   // A little slack, so 30/s on a 60 Hz screen draws every other frame rather than drifting
-  const due = rate === 'full' || (rate > 0 && now - lastDraw >= 1000 / rate - 4);
-  if (due) lastDraw = now;
+  const due = look !== drawnWith || rate === 'full' || (rate > 0 && now - lastDraw >= 1000 / rate - 4);
+  if (due) { lastDraw = now; drawnWith = look; }
   const t0 = performance.now();
   let t = t0;
   for (const d of drawers) {

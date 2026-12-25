@@ -6,6 +6,7 @@ import { REPO_URL } from './src/buildInfo';
 import { licenseText } from './tools/thirdPartyLicenses';
 import { contentSecurityPolicy } from './tools/csp';
 import { offlineApp } from './tools/offline';
+import { startTheme } from './tools/startTheme';
 
 /** Runs a git command, or gives '' where git or the repository is missing. */
 function git(args: string) {
@@ -33,7 +34,7 @@ function buildInfo() {
  */
 export default defineConfig(({ mode, command }) => ({
   // The policy comes after the single-file plugin, so that it hashes the scripts as inlined
-  plugins: [react(), viteSingleFile(), ...(mode === 'artifact' ? [] : [offlineApp(), contentSecurityPolicy()])],
+  plugins: [react(), startTheme(), viteSingleFile(), ...(mode === 'artifact' ? [] : [offlineApp(), contentSecurityPolicy()])],
   define: { __OFFLINE__: JSON.stringify(command === 'build' && mode !== 'artifact'), __BUILD__: JSON.stringify(buildInfo()), __LICENSES__: JSON.stringify(licenseText(import.meta.dirname, REPO_URL)) },
   // Everything is in one file, so there is nothing to load ahead
   build: { modulePreload: { polyfill: false }, ...(mode === 'artifact' ? { outDir: 'dist-artifact' } : {}) },

@@ -1,6 +1,6 @@
 /* The app's own scrollbars, so that they look the same in every browser and page around it: left alone, claude.ai's frame and Windows draw pale
    ones with arrow buttons. Touch screens keep theirs, which take no room. */
-:root,:root[data-theme]{color-scheme:dark}
+:root,:root[data-theme]{color-scheme:dark} /* ui/themes.ts sets that of the theme in use on the element itself */
 @media (hover:hover) and (pointer:fine){
 /* The standard properties switch the detailed styles below off, so a page around the app may not set them */
 *{scrollbar-width:auto;scrollbar-color:auto}

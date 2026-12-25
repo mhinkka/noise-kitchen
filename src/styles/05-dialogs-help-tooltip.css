@@ -1,5 +1,5 @@
 /* Dialogs (.lib), the Settings rows, the module help window and the tooltip. */
-.lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}
+.lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-radius:12px;box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .lib>header{display:flex;align-items:center;justify-content:space-between;padding:3px 6px 3px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .lib h2{margin:0;font:700 28px/1.05 var(--cond)}
 .close{width:44px;height:44px;border:0;border-radius:8px;background:transparent;font-size:26px;cursor:pointer}
@@ -64,7 +64,7 @@
 .sharerow input{font:13px/1.4 ui-monospace,Consolas,monospace!important}
 @media(max-width:760px){.lib-grid{grid-template-columns:minmax(0,1fr)}.lib-grid>section+section{border-left:0;border-top:1px solid var(--line)}}
 
-.help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-top:6px solid var(--acc);border-radius:12px;box-shadow:0 20px 60px #000c;overflow:hidden}
+.help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-top:6px solid var(--acc);border-radius:12px;box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .help>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:5px 6px 5px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .help h2{margin:0;font:700 34px/1.05 var(--cond)}
 .help header p{margin:2px 0 0;color:var(--mute)}
@@ -74,7 +74,7 @@
 .help .kin{margin-top:-4px;color:var(--mute);font-size:14px}
 .help-body{overflow:auto;padding:4px 20px 24px}
 .about{font-size:17px;line-height:1.55;margin:14px 0 4px;max-width:65ch}
-.help h3{margin:20px 0 8px;font:700 20px/1.2 var(--cond);color:var(--acc)}
+.help h3{margin:20px 0 8px;font:700 20px/1.2 var(--cond);color:var(--acc-ink)}
 .help ol,.help ul{margin:0;padding-left:22px;display:grid;gap:6px;max-width:65ch}
 .help dl{margin:0;display:grid;gap:2px}
 .help dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line)}
@@ -83,7 +83,7 @@
 .help dd{margin:0;color:var(--ink-soft);font-size:15px;line-height:1.5}
 @media(max-width:560px){.help dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
 
-.tip{position:fixed;z-index:210;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;border-radius:7px;background:var(--tip);border:1px solid var(--edge);color:var(--ink);box-shadow:0 8px 24px #000b;pointer-events:none;font-size:14px;line-height:1.45}
+.tip{position:fixed;z-index:210;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;border-radius:7px;background:var(--tip);border:1px solid var(--edge);color:var(--ink);box-shadow:0 8px 24px var(--cast);pointer-events:none;font-size:14px;line-height:1.45}
 .tip b{display:block;margin-bottom:2px;font:700 15px/1.2 var(--cond);color:var(--accent-ink)}
 .tip span{display:block}
 .tip .tipnow{margin-top:4px;color:var(--on-ink);font-variant-numeric:tabular-nums}

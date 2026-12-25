@@ -1,5 +1,5 @@
 /* The Tracks view: the heads of the tracks, the ruler, and the lanes with their clips. */
-.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--rack)}
+.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--well)}
 .tl-snap{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
 .tools .tl-snap select{padding:3px 4px;color:var(--ink)}
 .tools .tl-key{white-space:nowrap}
@@ -89,7 +89,7 @@
 .trk-main,.ln-row{display:flex}
 .narrow :is(.trk-main,.ln-row){flex-direction:column}
 /* A dragged track floats over everything, and leaves its place open. Clipped, as it would otherwise make the list longer */
-.trk-row.lifted{position:relative;z-index:5;pointer-events:none;box-shadow:0 18px 40px #000d,0 0 0 2px var(--solo)}
+.trk-row.lifted{position:relative;z-index:5;pointer-events:none;box-shadow:0 18px 40px var(--cast),0 0 0 2px var(--solo)}
 .trk-slot.open{background:color-mix(in srgb,var(--trk) 14%,var(--bg));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--trk) 55%,var(--bg))}
 .tl-body:has(.trk-row.lifted){overflow:clip;cursor:grabbing}
 .trk-head{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;width:var(--head);display:flex;flex-direction:column;gap:5px;padding:5px 6px 6px 5px;background:var(--menu);border-left:5px solid var(--trk);border-right:1px solid var(--gap)}
@@ -109,14 +109,14 @@
 .trk-row.is-off .trk-name{opacity:.5}
 .trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:6px;background:var(--bg)}
 .trk-route{flex:0 1 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
-.trk-head .trk-noroute{color:var(--caution)}
+.trk-head .trk-noroute{color:var(--accent-ink)}
 .trk-load{flex:none;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}
 .trk-load.warn{color:var(--solo-text)}
 .trk-load.high{color:var(--bad-text)}
 /* Buttons with a light, as Cables in the toolbar; Mute and Solo light up in the colours they have on MIX-8 */
 .trk-head .trk-tog{display:flex;align-items:center;gap:5px;padding-inline:6px;font-size:13px;font-weight:600;color:var(--mute)}
 .trk-head .trk-tog.on{color:var(--ink-soft)}
-.trk-tog .swled{background:var(--lamp-dark);box-shadow:inset 0 0 0 1px #000}
+.trk-tog .swled{background:var(--lamp-dark);box-shadow:inset 0 0 0 1px var(--lamp-edge)}
 .trk-tog.on .swled{background:var(--on);box-shadow:0 0 8px var(--on)}
 .trk-mute.on .swled{background:var(--bad);box-shadow:0 0 8px var(--bad)}
 .trk-solo.on .swled{background:var(--solo);box-shadow:0 0 8px var(--solo)}
@@ -152,15 +152,15 @@
 .tl-clip:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
 .tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent);pointer-events:none}
-.tl-link{position:absolute;top:1px;right:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
+.tl-link{position:absolute;top:1px;right:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px var(--clip-base),0 0 2px var(--clip-base)}
 /* Linked to a selected clip */
 .tl-clip.tl-mate{outline:1px dashed var(--strong);outline-offset:-1px}
-.tl-follow{position:absolute;top:1px;left:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px #000,0 0 2px #000}
+.tl-follow{position:absolute;top:1px;left:4px;color:var(--clip-ink);font:700 12px/14px system-ui,sans-serif;font-style:normal;text-shadow:0 0 3px var(--clip-base),0 0 2px var(--clip-base)}
 .tl-rounds{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--round) - 1px),color-mix(in srgb,var(--clip-ink) 53.3%,transparent) calc(var(--round) - 1px) var(--round))}
 /* The line of a knob, in a row under its track (lineRow.tsx) */
 .trk-head .trk-lines{flex:none;padding:2px 6px;color:var(--accent-ink);font-size:12px;font-variant-numeric:tabular-nums}
 /* The line between rows is drawn inside the head and the lane, so that it does not break the track's colour at the left (the head's border) */
-.ln-row>:is(.ln-head,.ln-area){box-shadow:inset 0 1px #000}
+.ln-row>:is(.ln-head,.ln-area){box-shadow:inset 0 1px var(--gap)}
 .trk-head.ln-head{flex-direction:row;align-items:center;gap:8px;padding:2px 6px 2px 14px;background:var(--bar)}
 .trk-row.shown .ln-head{background:var(--header)}
 .narrow .trk-head.ln-head{padding-left:10px}

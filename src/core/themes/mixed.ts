@@ -5,23 +5,25 @@ export const MIXED_COLORS = {
   // The app: surfaces, from the deepest to the one under the pointer
   bg: '#121214', well: '#141416', lane: '#17181a', bar: '#1b1c1f', dialog: '#1c1d20', menu: '#1f2024', header: '#222327',
   raised: '#26272b', lifted: '#2a2b30', soft: '#2f3035', hover: '#34363c', tip: '#0d0d0f',
-  // The app: lines and borders. gap is the line between regions, groove the track of a slider
+  // The app: lines and borders. gap is the line between regions, groove the track of a slider. row… are the rows of the piano roll, outside what lies beyond a clip
   line: '#2c2d31', edge: '#3a3b40', edgeStrong: '#4a4b52', groove: '#5c5d64', gap: '#000000', gridLine: '#34353b',
-  gridBeat: '#26272b', rowOut: '#0f1012', rowRoot: '#8a7340',
-  // The app: text, from the strongest to the faintest. onFill is text on a filled button; shade lies behind small labels over clips
+  gridBeat: '#26272b', rowOut: '#0f1012', rowWhite: '#1c1d20', rowBlack: '#131416', rowIn: '#232428', rowRoot: '#8a7340',
+  outside: '#000000',
+  // The app: text, from the strongest to the faintest. onFill is text on a filled button, onBright (below) on a bright yellow one; shade lies behind small labels over clips
   strong: '#ffffff', ink: '#ecebe6', inkSoft: '#d2d4da', inkDim: '#b9b9c0', mute: '#a3a3aa', faint: '#8a8d96',
   ghost: '#6a6c73', onFill: '#ffffff', shade: '#000000',
   // The accent: what is chosen, open or to be done
   accent: '#f2b134', accentInk: '#ffd27a', accentPale: '#ffe2a6', accentBg: '#3a3016', accentBgSoft: '#2a2314',
-  accentDeep: '#5a4515', accentEdge: '#8a6a22', accentLine: '#6a5730', onAccent: '#1b1406', caution: '#ffb547',
-  amber: '#e3a340', sub: '#d9b44a', subBg: '#2a2618', subInk: '#f3e5bf', subSoft: '#d9c38c', cream: '#d8cdb4',
+  accentDeep: '#5a4515', accentEdge: '#8a6a22', accentLine: '#6a5730', onAccent: '#1b1406', onBright: '#1b1406',
+  caution: '#ffb547', amber: '#e3a340', sub: '#d9b44a', subBg: '#2a2618', subInk: '#f3e5bf', subSoft: '#d9c38c',
+  cream: '#d8cdb4',
   // Meanings: on, playing, good. on is a light, onText the same as text or a thin line on the app
   on: '#7dff7a', onText: '#7dff7a', onInk: '#9dffb0', onSoft: '#9fd4ad', onBg: '#1f2a22', onFillBg: '#1f3a22',
   onMid: '#2f6440', onEdge: '#4b8a4f', onLit: '#0b2b0a', good: '#3fb950', goodInk: '#64d272', drop: '#8fc866',
   dropBg: '#2f3b2a',
   // Meanings: recording, muted, too loud, wrong
-  rec: '#ff3b30', recBg: '#5a1a16', bad: '#ff5a4a', badText: '#ff5a4a', badInk: '#ff928a', badPale: '#ffc2b8',
-  badEdge: '#ff6b5e', badBg: '#3a2624', hot: '#e8423f', danger: '#cc3333', dangerBg: '#7a1f1f',
+  rec: '#ff3b30', recBg: '#5a1a16', recInk: '#ff8a80', bad: '#ff5a4a', badText: '#ff5a4a', badInk: '#ff928a',
+  badPale: '#ffc2b8', badEdge: '#ff6b5e', badBg: '#3a2624', hot: '#e8423f', danger: '#cc3333', dangerBg: '#7a1f1f',
   // Meanings: warnings, solo, focus and what is selected
   warn: '#ffb02e', solo: '#ffd54a', soloText: '#ffd54a', focus: '#3d8bfd', focusInk: '#7fb2ff', select: '#4ea1ff',
   link: '#7cc4ff',
@@ -41,7 +43,7 @@ export const MIXED_COLORS = {
   gateOn: '#5fe0cf', gateOnLow: '#2a9c8e', stepOn: '#ffb07a', stepOnLow: '#d9602a', sceneOn: '#8fe3ff', sceneOnLow: '#2a8fc4',
   sceneInk: '#08222f', sceneB: '#c77dff', play: '#ff8a5c', playDim: '#4a2b20',
   // Lights that are off, and those of voltages above and below zero
-  lampOff: '#2c5651', lampDark: '#111111', lampDim: '#5a3a10', ledUp: '#5dff6a', ledDown: '#ff4a3d',
+  lampOff: '#2c5651', lampDark: '#111111', lampDim: '#5a3a10', lampEdge: '#000000', ledUp: '#5dff6a', ledDown: '#ff4a3d',
   // Knobs and jacks. was marks where a knob stood in the original
   knobSkirt: '#5a5a5e', knobSkirtLow: '#151517', knobCap: '#3b3b3f', knobCapLow: '#0d0d0e', knobTick: '#3a3a3a',
   was: '#f05a00', jackNut: '#f4f4f4', jackNutMid: '#a9a9ad', jackNutLow: '#6d6d72', jackHole: '#1a1a1a', jackEdge: '#555555',
@@ -54,11 +56,11 @@ export const MIXED_COLORS = {
   traceB: '#43e0ff', traceC: '#ff6b5a',
   // Keys, of KEYS and the piano roll alike
   keyWhite: '#f7f7f2', keyWhiteLow: '#e3e1d8', keyBlack: '#2c2c30', keyBlackLow: '#0b0b0c', keyLine: '#9a9a96',
-  keyMark: '#6a6a6a', keyCap: '#33343a', keyBlackInk: '#b9b9bf', keyBed: '#111111', keyBlackDown: '#b37617',
-  keyBlackDownLow: '#7a4b05', keyOff: '#8f918c', keyOffLow: '#6d6f6a', keyNow: '#5d5f69', keyNowLow: '#3a3c44',
-  keyPlay: '#9fd1ff', keyPlayLow: '#4a9cff',
+  keyMark: '#6a6a6a', keyCap: '#33343a', keyBlackInk: '#b9b9bf', keyBed: '#111111', keyDown: '#ffd27a', keyDownLow: '#f2b134',
+  keyBlackDown: '#b37617', keyBlackDownLow: '#7a4b05', keyOff: '#8f918c', keyOffLow: '#6d6f6a', keyNow: '#5d5f69',
+  keyNowLow: '#3a3c44', keyPlay: '#9fd1ff', keyPlayLow: '#4a9cff',
   // The rack
-  rack: '#161618', rail: '#4a4b50', railLow: '#2d2e32', rackHole: '#0f0f11',
+  rack: '#161618', rail: '#4a4b50', railLow: '#2d2e32', rackBack: '#1c1d20', rackHole: '#0f0f11',
   // Code
   codeComment: '#7d8590', codeString: '#9ad27a', codeNumber: '#e59a6b', codeName: '#8cc4ff', codeCall: '#d7b6ff',
   codeType: '#f7d87c',

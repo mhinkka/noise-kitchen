@@ -1,7 +1,7 @@
 # Plan: themes
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 13, 46, 80 and 113.
-Status: **phase 1 is built** (decision 120): every colour has a name, and nothing looks different. The user agreed to the seven decisions below on 2026-12-25.
+Status: **phases 1 and 2 are built** (decisions 120 and 121): every colour has a name, and *Dark*, *Mixed* and *Light* can be chosen in *Settings → Colors*. The user agreed to the seven decisions below on 2026-12-25.
 
 ## What it should do
 

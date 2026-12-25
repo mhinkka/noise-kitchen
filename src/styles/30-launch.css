@@ -21,7 +21,7 @@
 .lg-add:hover{background:var(--raised);color:var(--ink)}
 
 /* The buttons that launch: dark on the colours, green while playing, blinking while they wait for their bar */
-.lg-go{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid #0008;border-radius:6px;background:var(--rack);color:var(--ink);cursor:pointer}
+.lg-go{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid #0008;border-radius:6px;background:var(--well);color:var(--ink);cursor:pointer}
 .lg-go:hover{background:var(--soft)}
 .is-plays>.lg-go{background:var(--on);color:var(--on-lit)}
 :is(.is-waits,.is-stops)>.lg-go{background:var(--on);color:var(--on-lit);animation:lg-blink .5s steps(2,jump-none) infinite}

@@ -10,7 +10,7 @@
 .mod.bypassed>:not(.mod-head){opacity:.45;filter:saturate(.3)}
 .mod.bypassed .screw.tl{display:none}
 @container (max-width:130px){.mod.bypassed .mod-head{padding-left:36px}}
-.byp-tag{position:absolute;left:5px;top:5px;z-index:1;padding:0 4px;border-radius:3px;background:var(--amber);color:var(--on-accent);font:700 9px/14px var(--cond);letter-spacing:.06em}
+.byp-tag{position:absolute;left:5px;top:5px;z-index:1;padding:0 4px;border-radius:3px;background:var(--amber);color:var(--on-bright);font:700 9px/14px var(--cond);letter-spacing:.06em}
 
 /* Family headings in the module menus. They stay pinned at the top while their family scrolls past:
    under the search box where there is one (--pm-head-top). */

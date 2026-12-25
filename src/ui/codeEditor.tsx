@@ -7,12 +7,13 @@ import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { bracketMatching, foldGutter, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { linter, lintGutter } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder as hint } from '@codemirror/view';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { tags as t } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
 import { useLatest } from './hooks';
+import { currentTheme, useTheme } from './themes';
 
 /** Whether a keyboard event's target is inside a code editor, where keys are for typing, not app shortcuts. */
 export const inEditor = (target: EventTarget | null) => !!(target as Element | null)?.closest?.('.cm-editor');
@@ -20,7 +21,7 @@ export const inEditor = (target: EventTarget | null) => !!(target as Element | n
 /** The languages the editor colours and checks. */
 export type CodeLanguage = 'javascript' | 'json';
 
-/** Colours for the code, in the app's dark palette with its amber accent. */
+/** Colours for the code, in those of the theme. */
 const colours = HighlightStyle.define([
   { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: 'var(--accent)' },
   { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--code-comment)', fontStyle: 'italic' },
@@ -33,7 +34,7 @@ const colours = HighlightStyle.define([
   { tag: t.invalid, color: 'var(--bad-ink)' },
 ]);
 
-/** The editor's look: dark, matching the dialogs it sits in. */
+/** The editor's look, matching the dialogs it sits in. */
 const look = EditorView.theme({
   '&': { color: 'var(--ink)', backgroundColor: 'var(--well)', border: '1px solid var(--edge)', borderRadius: '6px', fontSize: '13px' },
   '&.cm-focused': { outline: '2px solid color-mix(in srgb,var(--accent) 60%,transparent)', outlineOffset: '1px' },
@@ -41,15 +42,18 @@ const look = EditorView.theme({
   '.cm-content': { caretColor: 'var(--accent)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'color-mix(in srgb,var(--accent) 25%,transparent)' },
-  '.cm-gutters': { backgroundColor: 'var(--bar)', color: 'var(--ghost)', border: 'none', borderRight: '1px solid var(--line)' },
+  '.cm-gutters': { backgroundColor: 'var(--bar)', color: 'var(--mute)', border: 'none', borderRight: '1px solid var(--line)' },
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb,var(--strong) 3%,transparent)' },
   '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb,var(--strong) 5%,transparent)', color: 'var(--ink-dim)' },
   '.cm-matchingBracket': { backgroundColor: 'color-mix(in srgb,var(--accent) 20%,transparent)', outline: '1px solid color-mix(in srgb,var(--accent) 40%,transparent)' },
   '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb,var(--code-name) 20%,transparent)' },
   '.cm-panels': { backgroundColor: 'var(--header)', color: 'var(--ink)' },
   '.cm-tooltip': { backgroundColor: 'var(--raised)', border: '1px solid var(--edge)' },
-  '.cm-placeholder': { color: 'var(--ghost)' },
-}, { dark: true });
+  '.cm-placeholder': { color: 'var(--mute)' },
+});
+
+/** Whether the editor's own parts, such as its search bar, are for a dark theme: switched without building the editor again. */
+const darkness = new Compartment();
 
 /** Marks JSON mistakes in place; an empty box, waiting for something to be pasted, is not one. */
 const checkJson = jsonParseLinter();
@@ -89,7 +93,7 @@ export function CodeEditor({ value, onChange, language, label, readOnly, onRun, 
             { key: 'Mod-Enter', run: () => { run.current?.(); return !!run.current; } },
             ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, indentWithTab,
           ]),
-          syntaxHighlighting(colours), look, ...languageOf(language),
+          syntaxHighlighting(colours), look, darkness.of(EditorView.darkTheme.of(currentTheme().dark)), ...languageOf(language),
           EditorState.readOnly.of(!editable), EditorView.editable.of(editable),
           EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
           ...(placeholder ? [hint(placeholder)] : []),
@@ -103,6 +107,9 @@ export function CodeEditor({ value, onChange, language, label, readOnly, onRun, 
     // Built once per language and mode; value changes are applied below without rebuilding
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, editable, label, placeholder]);
+
+  const { dark } = useTheme();
+  useEffect(() => { view.current?.dispatch({ effects: darkness.reconfigure(EditorView.darkTheme.of(dark)) }); }, [dark]);
 
   // A value set from outside (an example picked, a file read) replaces the text, as one undoable edit
   useEffect(() => {

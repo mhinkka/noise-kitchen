@@ -6,6 +6,7 @@ import { DeleteButton } from './deleteButton';
 import { FoldButton, FoldStrip } from './foldStrip';
 import { focusEntry, tipAttrs, type MenuEntry, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
 import { PaletteOver, useLiesOver, usePaletteOpen } from './paletteRoom';
+import { headingColor, useTheme } from './themes';
 import { keptTexts, useKeptScroll, useLeft } from './viewMemory';
 
 /** The contents of a view with a palette at their left. */
@@ -23,7 +24,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   entries: readonly MenuEntry[]; search: MenuSearch; onLeave?(): void;
 }) {
   const { over, open, setOpen: onOpen } = usePaletteOpen(saved, save);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(''), theme = useTheme();
   /** The sections that are open, by key. */
   const [sections, setSections] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`open:${label}`)));
   useLeft(`open:${label}`, useMemo(() => [...sections], [sections]));
@@ -66,7 +67,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
     );
   };
   const entry = (e: MenuEntry): React.ReactNode => e.kind === 'sub' ? section(e) : e.kind === 'head' ? (
-    <li key={'h-' + e.key} className="pal-head" style={e.color ? { '--hc': e.color } as React.CSSProperties : undefined}>{e.label}</li>
+    <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>{e.label}</li>
   ) : (
     <li key={e.key} className={[e.sep && 'pal-sep', e.remove && 'pal-own'].filter(Boolean).join(' ') || undefined}>
       <button className="pal-entry" data-entry="" {...tipAttrs(e, 'right')} onClick={b => { letGo(b); choose(e); }}>

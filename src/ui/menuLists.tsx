@@ -11,6 +11,7 @@ import { TIP_MODULES, tipModules } from './moduleChips';
 import { TIP_INSTRUMENTS, tipInstruments } from './instrumentChips';
 import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
+import { headingColor, useTheme } from './themes';
 import { TIP_MARKDOWN } from './tooltip';
 
 /** An entry that does something when chosen. */
@@ -167,7 +168,7 @@ export interface MenuContent { entries: MenuEntry[]; search?: MenuSearch }
 export function MenuLists({ label, entries: list, search, className, style, onChoose: choose }: MenuContent & {
   label: string; className: string; style?: React.CSSProperties; onChoose(it: MenuItem): void;
 }) {
-  const [searches, setSearches] = useState<Searches>({});
+  const [searches, setSearches] = useState<Searches>({}), theme = useTheme();
   // Keys of the open sub-menus, one per level, and where each one's entry is on screen
   const [path, setPath] = useState<{ key: string; rect: DOMRect }[]>([]);
 
@@ -198,7 +199,7 @@ export function MenuLists({ label, entries: list, search, className, style, onCh
 
   /** The entries of one level; depth 0 is the main list. */
   const entriesOf = (items: MenuEntry[], depth: number): React.ReactNode[] => items.map(e => e.kind === 'head' ? (
-    <li key={'h-' + e.key} role="presentation" className="pm-head" style={e.color ? { '--hc': e.color } as React.CSSProperties : undefined}
+    <li key={'h-' + e.key} role="presentation" className="pm-head" style={headingColor(e.color, theme)}
       onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
       {e.label}
     </li>

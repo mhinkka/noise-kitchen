@@ -393,9 +393,9 @@ Answers appear as they are written, and each shows what it cost and how long it 
 
 #### Settings
 
-The cog at the right end of the toolbar opens the settings, in five tabs. *General* opens first, with **Welcome…** and **About Noise Kitchen…** at the top, then how the page looks and behaves; *Devices* holds the audio, microphone and MIDI settings; *Toolbars* what always shows in each toolbar; *Colors* the colours of cables, tracks and sections; and *Assistant* the assistant.
+The cog at the right end of the toolbar opens the settings, in five tabs. *General* opens first, with **Welcome…** and **About Noise Kitchen…** at the top, then how the page looks and behaves; *Devices* holds the audio, microphone and MIDI settings; *Toolbars* what always shows in each toolbar; *Colors* the theme, and the colours of cables, tracks and sections; and *Assistant* the assistant.
 
-Among them: how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; show or hide the CPU meter; tooltip speed; how far cables droop; the colours new cables, and new tracks, take in turn, and those of a song's sections (add, remove or change them with a colour picker).
+Among them: how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; the **theme** (*Dark*, *Mixed*, which is dark with pale module panels, or *Light*; songs stay the same, and displays are dark in all of them); show or hide the CPU meter; tooltip speed; how far cables droop; the colours new cables, and new tracks, take in turn, and those of a song's sections (add, remove or change them with a colour picker).
 
 In *Assistant* you can give a Claude API key of your own (made in the Claude Console; its use is billed to your Claude account), kept only until the tab is closed or reloaded and never saved (the tab says so in full: you give a key at your own risk, and the page may send it to Anthropic's API alone), and then choose the model, how hard it thinks, whether it suggests **what to do next** after an answer, and whether it may **search the web** (off at first; each search costs about $0.01 on top of the tokens, and your organization's admin must allow web search in the Claude Console: if it does not, the assistant answers without it and the switch is greyed out, with a tooltip saying why), or clear the conversation (without a key nothing of the assistant shows and nothing is sent).
 
@@ -615,6 +615,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Reorder tracks | Drag the dots before the name: the track follows the pointer, and a gap shows where it will land; Esc gives up the drag. Or use the arrow keys on the dots | Drag the dots with a finger |
 | Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
 | Open a track's instrument | Click the track's name: the rack opens below the tracks if it is not on show | Tap the track's name |
+| Choose a theme | *Settings → Colors*, then click a picture | The same |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
 | Resize Settings, Samples, or the properties of an instrument, a song or a sample | Drag the grip in the bottom-right corner | Drag the grip with a finger |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |

@@ -50,10 +50,10 @@ const isBase = (pitch: number, key?: SongKey) => pitch % 12 === (key?.root ?? 0)
 /** The rows of the top octave as a background, which repeats: black keys darker, or with a key all notes outside it, and a clearer line under each C or root. */
 const rowsOf = (key?: SongKey) => `linear-gradient(${RollRows.every.pitches.slice(0, 12).map((p, i) => {
   const at = (px = 0) => `calc(${i + 1}*var(--row) - ${px}px)`;
-  return `${key ? (inKey(key, p) ? 'var(--header)' : 'var(--row-out)') : isBlackKey(p) ? 'var(--well)' : 'var(--dialog)'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? 'var(--row-root)' : 'var(--groove)') : 'var(--grid-beat)'} ${at(1)} ${at()}`;
+  return `${key ? (inKey(key, p) ? 'var(--row-in)' : 'var(--row-out)') : isBlackKey(p) ? 'var(--row-black)' : 'var(--row-white)'} calc(${i}*var(--row)) ${at(1)},${isBase(p, key) ? (key ? 'var(--row-root)' : 'var(--groove)') : 'var(--grid-beat)'} ${at(1)} ${at()}`;
 }).join(',')})`;
 /** The rows of drums as a background: all alike. */
-const DRUM_ROWS = 'linear-gradient(var(--dialog) calc(var(--row) - 1px),var(--gap) 0)';
+const DRUM_ROWS = 'linear-gradient(var(--row-white) calc(var(--row) - 1px),var(--gap) 0)';
 
 /** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows the instrument again. */
 export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording, onClose }: {

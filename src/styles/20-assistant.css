@@ -81,7 +81,7 @@
   .main.withai,.main.noguide.withai{grid-template-columns:minmax(0,1fr) auto}
   .main.withai>.guide{grid-row:2;grid-column:1/-1}
   /* Spans the grid, as its cell is what an absolute child is placed in */
-  .ai-panel{position:absolute;z-index:55;grid-area:1/1/-1/-1;top:0;right:0;bottom:0;max-width:100%;box-shadow:-8px 0 30px #000a}
+  .ai-panel{position:absolute;z-index:55;grid-area:1/1/-1/-1;top:0;right:0;bottom:0;max-width:100%;box-shadow:-8px 0 30px var(--cast)}
 }
 
 /* The Changes list under an answer: each line shows what it names when clicked */
@@ -93,7 +93,7 @@
 
 /* While Claude changes the song, a veil over all but the panel (assistantVeil.tsx) */
 .ai-veil{position:fixed;inset:0;z-index:70;background:#0006;display:flex;align-items:flex-start;justify-content:center;padding-top:72px;cursor:progress}
-.ai-veil-card{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:var(--ai-deep);border:1px solid var(--ai);color:var(--ai-pale);font-size:14px;cursor:default;box-shadow:0 6px 24px #000a}
+.ai-veil-card{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:var(--ai-deep);border:1px solid var(--ai);color:var(--ai-pale);font-size:14px;cursor:default;box-shadow:0 6px 24px var(--cast)}
 .ai-veil-card button{min-height:32px;padding:4px 12px;border-radius:6px;border:1px solid var(--bad-edge);background:var(--ai-bg);color:var(--bad-ink);cursor:pointer}
 body.ai-veiled .ai-panel{position:relative;z-index:71}
 @media(max-width:1000px){body.ai-veiled .ai-panel{position:absolute}}

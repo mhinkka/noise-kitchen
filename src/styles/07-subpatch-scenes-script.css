@@ -32,7 +32,7 @@
 
 /* SCENES: eight scene buttons (lit when they hold a scene, tagged A and B), Store and Clear, then the knobs */
 .scn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px 4px; }
-.scn { position: relative; height: 30px; padding: 0; border-radius: 4px; border: 1px solid var(--frame); background: linear-gradient(180deg, var(--pad), var(--pad-low)); color: color-mix(in srgb,var(--control-ink) 60%,transparent); font: 600 13px var(--cond); cursor: pointer; }
+.scn { position: relative; height: 30px; padding: 0; border-radius: 4px; border: 1px solid var(--frame); background: linear-gradient(180deg, var(--pad), var(--pad-low)); color: color-mix(in srgb,var(--control-ink) 85%,transparent); font: 600 13px var(--cond); cursor: pointer; }
 .scn.filled { background: linear-gradient(180deg, var(--scene-on), var(--scene-on-low)); color: var(--scene-ink); }
 .scn.is-a { box-shadow: 0 0 0 2px var(--caution); }
 .scn.is-b { box-shadow: 0 0 0 2px var(--scene-b); }
@@ -87,7 +87,7 @@
 .script-help code{font-size:12.5px}
 .script-make{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .script-make label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);flex:1;min-width:140px}
-.page-notice{position:fixed;z-index:100;top:10px;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 20px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;background:var(--ai-bg);border:1px solid var(--bad-ink);box-shadow:0 10px 30px #000a;font-size:15px;line-height:1.4}
+.page-notice{position:fixed;z-index:100;top:10px;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 20px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;background:var(--ai-bg);border:1px solid var(--bad-ink);box-shadow:0 10px 30px var(--cast);font-size:15px;line-height:1.4}
 .page-notice p{margin:0;flex:1}
 .page-notice button{min-height:44px;padding:6px 14px;border-radius:6px;border:1px solid var(--bad-ink);background:var(--ai-deep);cursor:pointer}
 

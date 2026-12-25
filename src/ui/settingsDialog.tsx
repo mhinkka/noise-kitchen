@@ -8,6 +8,7 @@ import { AudioDetails, LagNow } from './audioDetails';
 import { BackupRow } from './backupRow';
 import { InstallRow } from './installRow';
 import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
+import { ThemePicker } from './themePicker';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
 import { ResizeGrip } from './dialogResize';
@@ -97,6 +98,7 @@ export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRat
           </>}
           {tab === 'toolbars' && <ToolbarSettings />}
           {tab === 'colors' && <>
+            <ThemePicker />
             <CablePaletteEditor />
             <TrackPaletteEditor />
             <SectionPaletteEditor />

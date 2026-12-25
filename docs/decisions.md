@@ -1844,3 +1844,15 @@ canvases, which cannot, ask `colors()` (`ui/themes.ts`) as they draw. *Mixed* is
 - **Colours a shade apart became one.** Everything was compared with the version before, element by element, over all modules and the main views. The differences left are small, such as the grey of a jack's light or the green of a meter.
 - **Black stays written out** where it is a shadow or darkens what is below, and so does white that is let through, for shine. The logo keeps its own colours.
 - **A test refuses a colour written out**, and a name given to something else as well: `--head` was the width of the track heads, so the colour is `header`.
+
+## 121. The page gets its theme before the app is read
+
+The theme is a setting (`Settings.theme`), and `ui/themes.ts` writes its colours on the page's root as the app starts and when another is chosen. But the app is some megabytes in one file, and a pale theme would be dark while they are read. A short script at the
+head of the page (`tools/startTheme.ts`) therefore reads the setting and gives the background and the colour of the text. It is made from the themes themselves, and the security policy allows it by its hash.
+
+- **Displays, keys and lights are the same in all themes.** Those of real devices are dark too, and what is drawn on them needs no second set of colours.
+- **Songs do not change.** Tracks, cables and sections keep their colours, and clips are those colours over `clipBase`, dark or white.
+- **`data-look`, not `data-theme`**, says on the page which theme it is: claude.ai sets the other one around the artifact.
+- **What can be read is tested**: text has a contrast of 4.5 on what it lies on, marks 3, in every theme. A few pairs that Mixed always had are below that and listed as known, so that Mixed stays as it was.
+- **Module and category colours were chosen for a dark ground.** As stripes they stay; as text (headings in the palettes and menus, the help) `readable` makes them darker or lighter until they can be read.
+- **A new theme shows on displays that stand still**: the loop that draws them (`ui/hooks.ts`) draws once more when the colours are others, even if live displays are off.

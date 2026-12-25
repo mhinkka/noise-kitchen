@@ -10,7 +10,7 @@ import { saveFile } from '../download';
 import { useRaf } from '../hooks';
 import { useSoundListening } from '../samples/samplePreview';
 import { drawScene, hzAt, levelsOf, noteAt, pictureCanvas, placesOf, shareOf, wavePeaks, type Scene, type Shown, type TimeMark } from './picture';
-import { colors } from '../themes';
+import { colors, useTheme } from '../themes';
 import { faded } from '../../core/themes';
 
 /** Where the reading is taken: shares of the time and of the pitch, from 0 to 1. */
@@ -29,7 +29,7 @@ export function AnalysisView({ name, sound, found, over, marks, barAt, loop, chi
   loop?: { from: number; to: number }; children: React.ReactNode;
 }) {
   const [shown, setShown] = useState<Shown>('spectrogram'), [range, setRange] = useState<number>(80), [spot, setSpot] = useState<Spot | null>(null), [note, setNote] = useState('');
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState({ w: 0, h: 0 }), theme = useTheme();
   const box = useRef<HTMLDivElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null);
   const listening = useSoundListening(sound), { secs } = found.picture;
   const wave = useMemo(() => wavePeaks(oneChannel(channels(sound)), 1600), [sound]);
@@ -50,7 +50,9 @@ export function AnalysisView({ name, sound, found, over, marks, barAt, loop, chi
     const g = c.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawScene(g, size.w, size.h, scene, pixels, levels);
-  }, [size, scene, pixels, levels]);
+    // Its colours are those of the theme
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size, scene, pixels, levels, theme]);
   useEffect(() => { if (size.w && size.h) paint(still.current!); }, [paint, size]);
 
   const across = shown === 'average', places = placesOf(size.w, size.h, shown);

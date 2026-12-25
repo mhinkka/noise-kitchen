@@ -17,7 +17,7 @@
 .mlt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mlt-range{color:var(--screen-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mlt-row button{flex:none;width:22px;height:22px;padding:0;border:0;background:none;color:var(--screen-dim);font-size:15px;cursor:pointer}
-.mlt-row button:hover{color:var(--control-ink)}
+.mlt-row button:hover{color:var(--screen-bright)}
 .mlt-none{margin:26px 10px;text-align:center;color:var(--screen-dim)}
 .mlt-wave.still{cursor:default}
 .mlt .smprow :is(select,.smp-pick){min-width:0;height:26px}
@@ -32,10 +32,10 @@
 .mlt-hold{stroke:var(--solo);stroke-dasharray:3 3}
 .mlt-dots circle{fill:var(--on);pointer-events:none}
 .mlt-pt{cursor:grab;outline:none}
-.mlt-pt circle{fill:var(--control-ink)}
+.mlt-pt circle{fill:var(--screen-bright)}
 .mlt-pt .mlt-reach{fill:transparent}
 .mlt-pt.on circle:last-child{fill:var(--solo)}
-.mlt-pt:focus-visible circle:last-child{stroke:var(--control-ink);stroke-width:2}
+.mlt-pt:focus-visible circle:last-child{stroke:var(--screen-bright);stroke-width:2}
 .mlt-say{margin:4px 0;color:var(--panel-soft);font:600 13px var(--cond);font-variant-numeric:tabular-nums}
 .mlt-envbtns{display:grid;grid-template-columns:repeat(6,auto);gap:4px}
 .mlt-envbtns .tg:disabled{opacity:.45;cursor:default}
