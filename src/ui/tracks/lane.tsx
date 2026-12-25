@@ -8,6 +8,7 @@ import { harmonyOf, notesStarting } from '../../core/songPlayback';
 import { isAudioClip } from '../../core/audioClips';
 import type { Bars } from '../../core/bars';
 import { barBeat, type Tempo } from '../../core/songTime';
+import { semisText } from '../../core/audioTurn';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { ClipEdges } from './clipEdges';
 import { ClipFades, type FadeHandlers } from './clipFades';
@@ -63,7 +64,7 @@ export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, 
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
           <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '') + (!sel && c.link && links.includes(c.link) ? ' tl-mate' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.link ? ', linked' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
+            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.link ? ', linked' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.audio?.semis ? `, transposed by ${semisText(c.audio.semis)} semitones` : ''}${c.audio?.back ? ', backwards' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
             {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} harmony={c.follow && harmony} />}
@@ -72,7 +73,7 @@ export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, 
             {c.loop && <span className="tl-rounds" />}
             <ClipEdges clip={c} width={c.length * zoom} onDown={(e, edge, stretch) => on.edgeDown(e, track.id, c, edge, stretch)} />
             {audio && choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
-            {audio && c.audio.bpm && <FitMark take={c.audio} />}
+            {audio && <FitMark take={c.audio} />}
             {audio && <ClipFades clip={c} trackId={track.id} tempo={tempo} selected={sel} on={on} />}
           </div>
         );

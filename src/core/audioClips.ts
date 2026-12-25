@@ -3,7 +3,8 @@
 // place is the beat where its first sound plays, and how far into it a beat lies is worked out in seconds. One fitted to the tempo is measured by
 // the tempo it was played at instead (paceOf in core/audioTime.ts).
 // Pure rules only: audio/clipPlayer.ts plays them, ui/tracks draws them.
-import { fittedAt, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, type Fitted } from './audioTime';
+import { fittedAt, fittedFor, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, type Fitted } from './audioTime';
+import { tidySemis } from './audioTurn';
 import { fadesOf, type PieceShape } from './clipFades';
 import { dbOf } from './levels';
 import { uid } from './patch';
@@ -33,6 +34,10 @@ export interface AudioTake {
   spares?: Spares;
   /** The tempo it was played at, for one that follows the song's; without it, it keeps its own speed. See core/audioTime.ts. */
   bpm?: number;
+  /** How many semitones higher than it was recorded it sounds, or lower if below 0; it lasts as long. See core/audioTurn.ts. */
+  semis?: number;
+  /** Whether it plays backwards. `at` is then where its last sound lies, with which it begins. */
+  back?: boolean;
 }
 
 /** The ids an audio clip can name: those samples are stored under, and those of the app's own samples. */
@@ -55,18 +60,18 @@ export function sanitizeTake(x: unknown): AudioTake | null {
   const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain), fadeIn = num(r.fadeIn) ?? 0, fadeOut = num(r.fadeOut) ?? 0;
   if (secs <= 0) return null;
   // Those have none of their own
-  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
+  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), semis = tidySemis(num(r.semis) ?? 0), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
   return {
     sample: r.sample, at: Math.max(-1e5, Math.min(1e5, at)), secs: Math.min(MAX_TAKE_SECS, secs),
     ...(gain !== undefined && gain !== 1 ? { gain: Math.max(0, Math.min(MAX_CLIP_GAIN, gain)) } : {}),
     ...(fadeIn > 0 ? { fadeIn: Math.min(MAX_TAKE_SECS, fadeIn) } : {}), ...(fadeOut > 0 ? { fadeOut: Math.min(MAX_TAKE_SECS, fadeOut) } : {}), ...(rounds ? { rounds } : {}),
-    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm } : {}), ...(spares ? { spares } : {}),
+    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm } : {}), ...(semis ? { semis } : {}), ...(r.back === true ? { back: true } : {}), ...(spares ? { spares } : {}),
   };
 }
 
 /**
  * A piece of a recording to play: from beat `start` up to beat `end` of the song, its first sound being at beat `anchor`, so that it plays
- * from `offset` seconds into the recording. fitted: how it is stretched to the tempo, if it is; the offset is then into the stretched sound.
+ * from `offset` seconds into the recording. fitted: how its sound is made, if it is not played as it is; the offset is then into the sound made.
  */
 export interface AudioPiece extends PieceShape { clip: string; sample: string; start: number; end: number; anchor: number; offset: number; fitted?: Fitted }
 
@@ -94,7 +99,7 @@ const hasTake = (a: AudioClip, b: AudioClip) =>
 function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
   if (a === b || Math.abs(a.start + a.length - b.start) > MEET_BEATS || a.audio.fadeOut || b.audio.fadeIn) return false;
   if (a.audio.sample !== b.audio.sample) return hasTake(a, b) || hasTake(b, a);
-  if (a.audio.bpm !== b.audio.bpm) return false;
+  if (a.audio.bpm !== b.audio.bpm || a.audio.semis !== b.audio.semis || a.audio.back !== b.audio.back) return false;
   const was = placeAt(a, 'end', t), now = placeAt(b, 'start', t);
   if (was === undefined || now === undefined || now >= b.audio.secs) return false;
   const each = (a.audio.rounds ?? b.audio.rounds)?.each, off = was - now;
@@ -119,7 +124,7 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
       const start = begin >= from && begin < to ? begin : jump && from > begin && from < roundEnd ? from : undefined;
       if (start === undefined || start >= roundEnd) continue;
       if (secondsBetween(paceOf(tempo, c.audio), anchor, start) >= c.audio.secs) continue;
-      const offset = secondsBetween(tempo, anchor, start), fitted = fittedAt(tempo, anchor, c.audio);
+      const fitted = fittedFor(c, tempo, anchor, c.audio), offset = secondsBetween(tempo, anchor, start) - (fitted?.late ?? 0);
       const others = clips.filter(isAudioClip);
       out.push({
         clip: c.id, sample: c.audio.sample, start, end: roundEnd, anchor, offset, ...(fitted ? { fitted } : {}), gain: c.audio.gain ?? 1, fades: fadesOf(c, tempo),
@@ -136,17 +141,20 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
 /** The ids of every sample the song's audio clips play, or could play as another take, each once. */
 export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => allClips(t).flatMap(clipSamples)))];
 
-/** How the song's recordings are stretched to its tempo, each way once: what must be ready before they play. */
+/** Whether a recording does not simply play as it was recorded. */
+const isMade = (a: AudioTake) => !!(a.bpm || a.semis || a.back);
+
+/** How the song's recordings are stretched to its tempo, transposed and turned round, each way once: what must be ready before they play. */
 export function songFitted(s: Song): Fitted[] {
   const all = new Map<string, Fitted>();
-  const add = (from: number, take: AudioTake) => { const f = fittedAt(s, firstSound(s, from, take), take); if (f) all.set(f.key, f); };
+  const add = (f: Fitted | undefined) => { if (f) all.set(f.key, f); };
   // Those to launch may be started at any tempo of the song
-  for (const c of s.tracks.flatMap(slotClips)) if (isAudioClip(c) && c.audio.bpm) for (const beat of [0, ...(s.tempos ?? []).map(t => t.beat)]) add(beat, c.audio);
+  for (const c of s.tracks.flatMap(slotClips)) if (isAudioClip(c) && isMade(c.audio)) for (const beat of [0, ...(s.tempos ?? []).map(t => t.beat)]) add(fittedAt(s, firstSound(s, beat, c.audio), c.audio));
   for (const c of s.tracks.flatMap(t => t.clips)) {
-    if (!isAudioClip(c) || !c.audio.bpm) continue;
+    if (!isAudioClip(c) || !isMade(c.audio)) continue;
     // Where the tempo never changes, all rounds are stretched alike
     const rounds = c.loop && s.tempos?.length ? Math.ceil(c.length / c.loop - 1e-9) : 1;
-    for (let k = 0; k < rounds; k++) add(c.start + k * (c.loop ?? 0), c.audio);
+    for (let k = 0; k < rounds; k++) add(fittedFor(c, s, firstSound(s, c.start + k * (c.loop ?? 0), c.audio), c.audio));
   }
   return [...all.values()];
 }

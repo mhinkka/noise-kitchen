@@ -17,7 +17,7 @@ export type SceneOp = typeof SCENE_OPS[number];
 export const isSceneOp = (op: string): op is SceneOp => (SCENE_OPS as readonly string[]).includes(op);
 
 /** The operations for any clip that also change one in the grid. */
-export const ALSO_IN_GRID: readonly string[] = ['setNotes', 'addNotes', 'changeNotes', 'humanize', 'setFades', 'clipVolume', 'fitTempo', 'moveClip', 'removeClip', 'unlinkClip'];
+export const ALSO_IN_GRID: readonly string[] = ['setNotes', 'addNotes', 'changeNotes', 'humanize', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'moveClip', 'removeClip', 'unlinkClip'];
 
 /** What one did: the song after it, in the user's words, and the track, clip or scene it made. */
 export interface SceneChange { song: Song; text: string; track?: string; clip?: string; made?: Record<string, string> }

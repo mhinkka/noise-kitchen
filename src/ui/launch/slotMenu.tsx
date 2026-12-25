@@ -1,6 +1,7 @@
 // The menu of a place in the grid of clips to launch: what is done with the clip there, or what can go into an empty place.
 import { useState } from 'react';
 import { GAIN_STEP_DB, isAudioClip, MAX_CLIP_GAIN, withGain } from '../../core/audioClips';
+import { withBack, withSemis } from '../../core/audioTurn';
 import { barAt } from '../../core/bars';
 import { humanTargets } from '../../core/humanize';
 import { changeSlot, slotLength, slotPlace } from '../../core/launchGrid';
@@ -10,10 +11,11 @@ import type { Clip, Song } from '../../core/song';
 import { clipsLabel } from '../../core/undoLabels';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { ModuleMenu, type MenuChild, type ModMenuItem } from '../moduleMenu';
-import { BOUNCE_ITEM, inGroups, LINKED_TIP } from '../tracks/clipMenu';
+import { BOUNCE_ITEM, inGroups, LINKED_TIP, turnItems } from '../tracks/clipMenu';
 import { FitMenu } from '../tracks/fitMenu';
 import { NumberMenu } from '../tracks/numberMenu';
 import type { SongEdits } from '../tracks/songEdits';
+import { TransposeMenu } from '../tracks/useClipActs';
 import { trackClipboard } from '../tracks/trackClipboard';
 import { slotEdits } from './slotEdits';
 import type { SlotAt } from '../../core/launchCopy';
@@ -38,6 +40,8 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     onChange: () => () => {},
   };
   const gain = (up: boolean) => edits.change(s => selected.reduce((x, id) => changeSlot(x, id, (c: Clip) => (isAudioClip(c) ? withGain(c, up ? GAIN_STEP_DB : -GAIN_STEP_DB) : c)), s), `Made ${some ? 'recordings' : 'a recording'} ${up ? 'louder' : 'quieter'}`);
+  const [semis, setSemis] = useState<{ x: number; y: number; now: number } | null>(null);
+  const each = (fn: (c: Clip) => Clip, did: string) => edits.change(s => selected.reduce((x, id) => changeSlot(x, id, fn), s), `${did.replace('#', some ? 'recordings' : 'a recording')}`);
   const pick = (act: string) => {
     const at = menu!;
     if (act === 'launch') slots.on.press(at.trackId, at.sceneId);
@@ -47,6 +51,8 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     else if (act === 'bounce') onBounce(selected.filter(id => slotPlace(song, id)?.clip.kind === 'notes'));
     else if (act === 'louder' || act === 'quieter') gain(act === 'louder');
     else if (act === 'fit') setFitting({ x: at.x, y: at.y, clipId: at.clipId! });
+    else if (act === 'semis') setSemis({ x: at.x, y: at.y, now: take!.semis ?? 0 });
+    else if (act === 'back') each(c => withBack(c, !take!.back, { bpm: song.bpm }), take!.back ? 'Turned # forwards again' : 'Turned # round');
     else if (act === 'sampleinfo') onSampleInfo(take!.sample);
     else if (act === 'copy' || act === 'cut') slots.copy(act === 'cut');
     else if (act === 'dup' || act === 'duplinked') slots.duplicate(act === 'duplinked');
@@ -65,7 +71,7 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     [
       ...(take ? [
         { act: 'edit', label: 'Edit the recording', keys: 'Double-click', disabled: some }, { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN }, { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
-        { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled: some }, { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
+        { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled: some }, ...turnItems(take), { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
       ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }, BOUNCE_ITEM]),
       { act: 'length', label: 'Length', child: lengths },
     ],
@@ -85,6 +91,7 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     {menu && <ModuleMenu x={menu.x} y={menu.y} title={some && clip ? `${selected.length} clips` : slots.nameOf(menu)} items={items} onPick={pick} onClose={slots.closeMenu} />}
     {human && <HumanizeMenu {...human} edits={slotEdits(edits, human.clipId)} onClose={() => setHuman(null)} />}
     {fitting && fitSong && <FitMenu {...fitting} song={fitSong} selected={[fitting.clipId]} edits={slotEdits(edits, fitting.clipId)} onClose={() => setFitting(null)} />}
+    {semis && <TransposeMenu {...semis} onSemis={n => each(c => withSemis(c, n), 'Transposed #')} onClose={() => setSemis(null)} />}
     {asking && <NumberMenu x={asking.x} y={asking.y} title="Length of the clip" unit="bars" act="Set it" value={asking.bars} min={0.25} max={256} step={0.25} onNumber={setBars} onClose={() => setAsking(null)} />}
   </>;
 }

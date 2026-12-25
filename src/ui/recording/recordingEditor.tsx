@@ -45,7 +45,7 @@ import { useClips, type ClipPicks, type TimelineView } from '../tracks/useClips'
 import { useFades } from '../tracks/useFades';
 import type { Recording } from '../useRecording';
 import { keptText, useKeptScroll, useLeft } from '../viewMemory';
-import { PieceTempo, PieceVolume } from './pieceControls';
+import { PieceBack, PieceTempo, PieceTranspose, PieceVolume } from './pieceControls';
 import { PieceWaves } from './pieceWaves';
 import { ALONE, usePieces } from './usePieces';
 
@@ -196,6 +196,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         ),
         says: <span className="roll-says" role="status">{says}</span>,
         volume: <PieceVolume clip={lead} change={does.louderBy} edits={edits} label={does.gainLabel} />,
+        transpose: <PieceTranspose clip={lead} change={does.higherBy} edits={edits} label={does.semisLabel} />,
+        back: <PieceBack clip={lead} onBack={acts.turn} />,
         tempo: <PieceTempo clip={lead} song={song} selected={selected} edits={edits} onFit={(x, y) => { if (lead) acts.openFit(x, y, lead.id); }}
           change={() => acts.change(c => withBpm(c, undefined, song), chosen.length > 1 ? 'Gave recordings their own speed back' : 'Gave a recording its own speed back')} />,
         snap: <SnapChoice title="What pieces, their edges and cuts snap to, here and on the timeline. Hold Alt to place them freely." />,
@@ -230,7 +232,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
                     onPointerDown={e => does.gainDown(e, c)} onKeyDown={e => does.gainKey(e, c)}><b>{dbText(gain)} dB</b></i>
                   <ClipFades clip={c} trackId={trackId} tempo={shown} selected={sel} on={fades} />
                   {choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => acts.openRounds(x, y, c.id)} />}
-                  {c.audio.bpm && <FitMark take={c.audio} />}
+                  <FitMark take={c.audio} />
                 </div>
               );
             })}

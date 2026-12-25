@@ -90,9 +90,13 @@ export function clipOverRecording(c: Clip, melody: Melody, t: Tempo): Clip | und
   const shown = shownOf(c, t);
   if (!isAudioClip(c) || !shown) return undefined;
   const pace = paceOf(t, c.audio), begins = firstSound(t, c.start, c.audio), end = c.loop ? Math.min(c.loop, c.length) : c.length;
+  const { semis = 0, back, secs } = c.audio;
   const notes = melody.notes.flatMap((n): Note[] => {
-    const start = begins + beatsIn(pace, begins, n.at) - c.start, stop = begins + beatsIn(pace, begins, n.at + n.secs) - c.start;
-    return start < -1e-6 || start >= end - 1e-6 ? [] : [{ pitch: n.pitch, start: tidy(Math.max(0, start)), length: tidy(Math.min(stop, end) - start), vel: n.vel }];
+    const at = back ? secs - n.at - n.secs : n.at, pitch = n.pitch + Math.round(semis);
+    if (at + n.secs <= 0 || pitch < 0 || pitch > 127) return [];
+    const start = begins + beatsIn(pace, begins, at) - c.start, stop = begins + beatsIn(pace, begins, at + n.secs) - c.start;
+    return start < -1e-6 || start >= end - 1e-6 ? [] : [{ pitch, start: tidy(Math.max(0, start)), length: tidy(Math.min(stop, end) - start), vel: n.vel }];
   });
+  if (back) notes.sort((a, b) => a.start - b.start);
   return notes.length ? { ...makeClip(c.start, c.length, notes), ...(c.loop ? { loop: c.loop } : {}) } : undefined;
 }

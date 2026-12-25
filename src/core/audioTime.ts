@@ -17,21 +17,49 @@ export const SPEEDS_TEXT = 'from half to eight times its speed';
 /** The tempo that beats are turned into seconds of the recording by: the song's, or its own if it is fitted. */
 export const paceOf = (t: Tempo, take: Pick<AudioTake, 'bpm'>): Tempo => (take.bpm ? { bpm: take.bpm } : t);
 
-/** A recording stretched to the song's tempo. map: from its time to the time it plays at, in seconds; secs: how long it is then. key: the same for the same sound. */
-export interface Fitted { key: string; sample: string; map: TimeMap; secs: number }
+/**
+ * A recording that must be made ahead of playing: stretched to the song's tempo, transposed, or turned round. map: from its time to the time it plays at,
+ * in seconds; secs: how long it is then. of: how long the recording is as it was; part: which seconds of it, turned round if it is, are made, if not all;
+ * the map counts from there, and `late` tells how long after the first sound of the whole the part plays. key: the same for the same sound.
+ */
+export interface Fitted { key: string; sample: string; map: TimeMap; secs: number; of: number; late: number; part?: Stretch; semis?: number; back?: boolean }
+/** Some seconds of a recording. */
+export interface Stretch { from: number; to: number }
 /** The sample a key is of: ids have no spaces. */
 export const sampleOfKey = (key: string) => key.split(' ', 1)[0];
 
 const tidy = (secs: number) => Math.round(secs * 1e6) / 1e6;
 
-/** How a recording is stretched whose first sound is at a beat of the song, or undefined if it plays as it is: with its own speed, or at the tempo it has. */
-export function fittedAt(t: Tempo, anchor: number, take: Pick<AudioTake, 'sample' | 'secs' | 'bpm'>): Fitted | undefined {
-  if (!take.bpm) return undefined;
-  const perSec = take.bpm / 60, end = anchor + take.secs * perSec;
+/** From how long on only the part of a recording that a clip plays is transposed or turned round, and in what steps the part is taken, in seconds: so trimming seldom needs another. */
+const LONG = 60, PART_STEP = 15;
+
+/** The part of a long recording to make for a clip whose first sound is at a beat, or undefined for all of it. */
+function partFor(c: Pick<Clip, 'start' | 'length' | 'loop'>, t: Tempo, anchor: number, take: AudioTake): Stretch | undefined {
+  if (c.loop || take.secs <= LONG || !(take.semis || take.back)) return undefined;
+  const pace = paceOf(t, take), into = secondsBetween(pace, anchor, Math.max(anchor, c.start)), out = secondsBetween(pace, anchor, c.start + c.length);
+  // A little more at both ends, for going over into the next piece
+  const from = Math.max(0, Math.floor((into - 0.1) / PART_STEP) * PART_STEP), to = Math.min(take.secs, Math.ceil((out + 0.1) / PART_STEP) * PART_STEP);
+  return to > from && to - from < take.secs ? { from, to } : undefined;
+}
+
+/** What must be made for a clip, or for a round of it, whose first sound is at a beat of the song. */
+export const fittedFor = (c: Pick<Clip, 'start' | 'length' | 'loop'>, t: Tempo, anchor: number, take: AudioTake) => fittedAt(t, anchor, take, partFor(c, t, anchor, take));
+
+/** How a recording is made whose first sound is at a beat of the song, or only a part of it, or undefined if it plays as it is: with its own speed, or at the tempo it has. */
+export function fittedAt(t: Tempo, first: number, take: Pick<AudioTake, 'sample' | 'secs' | 'bpm' | 'semis' | 'back'>, part?: Stretch): Fitted | undefined {
+  const { semis, back, secs: of } = take, changed = !!(semis || back), length = part ? part.to - part.from : of;
+  const how = { sample: take.sample, of, ...(part ? { part } : {}), ...(semis ? { semis } : {}), ...(back ? { back } : {}) };
+  const key = (map: TimeMap) => [take.sample, ...map.map(p => p.join('>')), ...(semis ? [`${semis}st`] : []), ...(back ? ['back'] : []), ...(part ? [`from${part.from}`] : [])].join(' ');
+  if (!take.bpm) {
+    if (!changed) return undefined;
+    const map = [[0, 0], [tidy(length), tidy(length)]] as const;
+    return { ...how, key: key(map), map, secs: map[1][1], late: part?.from ?? 0 };
+  }
+  const perSec = take.bpm / 60, anchor = first + (part?.from ?? 0) * perSec, end = anchor + length * perSec;
   const beats = [anchor, ...(t.tempos ?? []).map(x => x.beat).filter(b => b > anchor && b < end), end];
   const map = beats.map(b => [tidy((b - anchor) / perSec), tidy(secondsBetween(t, anchor, b))] as const);
-  if (map.every(([from, to]) => Math.abs(from - to) < 1e-4)) return undefined;
-  return { key: `${take.sample} ${map.map(p => p.join('>')).join(' ')}`, sample: take.sample, map, secs: map[map.length - 1][1] };
+  if (!changed && map.every(([from, to]) => Math.abs(from - to) < 1e-4)) return undefined;
+  return { ...how, key: key(map), map, secs: map[map.length - 1][1], late: part ? secondsBetween(t, first, anchor) : 0 };
 }
 
 /** The stretch of its recording that a clip shows, or one round of a repeating clip: how long it is in seconds, and the beat where it begins. */

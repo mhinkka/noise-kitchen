@@ -42,6 +42,9 @@ function drawLines(g: CanvasRenderingContext2D, { song, zoom, snap }: Picture, x
   g.globalAlpha = 1;
 }
 
+/** Columns in the other order: those of a recording that plays backwards. */
+const backwards = (columns: Float32Array) => columns.map((_, i) => columns[columns.length - 2 - (i & ~1) + (i & 1)]);
+
 /** Draws the wave of one piece, in every round that shows. */
 function drawPiece(g: CanvasRenderingContext2D, c: AudioClip, { song, zoom }: Picture, x0: number, w: number, h: number, density: number) {
   const peaks = takePeaks.get(c.audio.sample);
@@ -54,7 +57,8 @@ function drawPiece(g: CanvasRenderingContext2D, c: AudioClip, { song, zoom }: Pi
     const left = Math.max(0, Math.floor((from * zoom - x0) * density)), right = Math.min(w * density, Math.ceil((Math.min(from + size, end) * zoom - x0) * density));
     if (right <= left) continue;
     const anchor = firstSound(song, from, c.audio), beat = (x: number) => (x / density + x0) / zoom;
-    const times = Float64Array.from({ length: right - left + 1 }, (_, i) => secsInto(pace, anchor, beat(left + i))), columns = waveColumns(times, bins, sound);
+    const times = Float64Array.from({ length: right - left + 1 }, (_, i) => secsInto(pace, anchor, beat(left + i)));
+    const columns = c.audio.back ? backwards(waveColumns(times.map(t => c.audio.secs - t).reverse(), bins, sound)) : waveColumns(times, bins, sound);
     for (let i = 0; i < right - left; i++) {
       if (times[i + 1] <= 0 || times[i] >= peaks.secs) continue;
       const top = Math.min(1, columns[2 * i + 1] * gain) * tall, bottom = Math.max(-1, columns[2 * i] * gain) * tall;

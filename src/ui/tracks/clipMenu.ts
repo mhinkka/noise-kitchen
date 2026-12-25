@@ -1,6 +1,7 @@
 // The entries of a clip's menu, in groups of what belongs together with a line between them: how loud it is, what of it plays and when,
 // cutting and looping at its place, and its sample. Copying and removing come first, as in every menu (../menuOrder.ts). trackList.tsx shows them and carries them out.
 import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioClips';
+import { semisText } from '../../core/audioTurn';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import type { MenuChild, ModMenuItem } from '../moduleMenu';
 
@@ -32,6 +33,15 @@ export const LINKED_TIP = 'Linked clips stay the same: change the notes of one, 
 /** What turns clips of notes into recordings of themselves. */
 export const BOUNCE_ITEM: ModMenuItem = { act: 'bounce', label: 'Turn into a recording', tip: 'The sound of the notes takes their place, so that you can split, fade and stretch it. Other programs call this bouncing.' };
 
+/** How transposing sounds, for wherever it is offered. */
+export const SEMIS_TIP = 'A few semitones sound best: further, voices seem smaller or larger.';
+
+/** What changes the pitch and the way of a recording, on the timeline, in the editor and in the grid. */
+export const turnItems = (take: AudioTake, disabled = false): ModMenuItem[] => [
+  { act: 'semis', label: take.semis ? `Transposed by ${semisText(take.semis)}: change…` : 'Transpose…', disabled, tip: `Plays it higher or lower, as long as before. ${SEMIS_TIP}` },
+  { act: 'back', label: take.back ? 'Play forwards again' : 'Play backwards', disabled },
+];
+
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
 export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuItem[] =>
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
@@ -39,7 +49,7 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
 /** The entries for a clip of notes or a recording. */
 export function clipItems({ where, take, repeats, crossfades, stacks, gaps, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
-    where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume and tempo.' }],
+    where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
       { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
       { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
@@ -49,6 +59,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, gaps, spli
     ],
     [
       { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…' },
+      ...turnItems(take),
       { act: 'repeat', label: repeats ? 'Play the recording only once' : 'Repeat the recording when made longer' },
       ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),
       ...(stacks ? [{ act: 'stack', label: 'Stack as takes, to pick the best parts' }] : []),

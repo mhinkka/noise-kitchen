@@ -17,7 +17,7 @@ const near = (a: number, b: number) => Math.abs(a - b) < HAIR;
 /** Whether a clip can hold takes: a recording that does not repeat, as its rounds would each need their own. */
 const holds = (c: Clip): c is AudioClip => isAudioClip(c) && !c.loop;
 const meet = (a: Clip, b: Clip) => Math.min(endOf(a), endOf(b)) - Math.max(a.start, b.start) >= LEAST;
-const sameTake = (a: SpareTake, b: SpareTake) => a.sample === b.sample && a.bpm === b.bpm && near(a.off, b.off);
+const sameTake = (a: SpareTake, b: SpareTake) => a.sample === b.sample && a.bpm === b.bpm && a.semis === b.semis && a.back === b.back && near(a.off, b.off);
 
 /** Some clips of a track in place of one, the first of them under its id, so that what is selected or open stays so. */
 const named = (id: string, parts: readonly Clip[]) => parts.map((p, i) => ({ ...p, id: i ? uid('clip') : id }));

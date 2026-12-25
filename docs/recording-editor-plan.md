@@ -1,7 +1,7 @@
 # Plan: an editor for recordings
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 76, 77, 78, 80, 98, 104, 117 and 125.
-Status: **phase 1, the view, is built** (decision 126). Phases 2 to 4 are not. The user has agreed to an editor that opens as the piano roll does, but for recordings, and to phase 1 as planned here.
+Status: **phases 1, the view, and 2, transposing and playing backwards, are built** (decisions 126 and 128). Phases 3 and 4 are not: before them, the user listens to how transposing sounds. The user has agreed to an editor that opens as the piano roll does, but for recordings, and to phase 1 as planned here.
 
 ## What it should do
 
@@ -132,7 +132,7 @@ Each phase tells it of what is new, in the tool's description, and gets a case i
 Each can be used by itself, and ends with tests, the README, a record in decisions.md, and both builds.
 
 1. **The view** (done). Opening, the waveform at all zooms, selecting, splitting, moving, trimming, fades, volume, tempo, playing a passage, the grid's clips. Nothing new in the sound.
-2. **Transpose and backwards**, in the editor, in the clip's menu and by the assistant. Before the rest is built on it, the user listens to a trial of transposing, as was done for stretching.
+2. **Transpose and backwards** (done), in the editor, in the clip's menu and by the assistant. Before the rest is built on it, the user listens to a trial of transposing, as was done for stretching.
 3. **Hits.** Marks, splitting at them, putting pieces on the beat.
 4. **Join and slice.**
 

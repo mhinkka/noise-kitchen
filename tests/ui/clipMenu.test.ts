@@ -9,14 +9,14 @@ const groups = (f: ClipMenuFacts) => clipItems(f).reduce<string[][]>((g, it) => 
 describe('the menu of a clip', () => {
   it('puts what belongs together in a recording side by side', () => {
     const take = { sample: 'smp-a', at: 0, secs: 4 };
-    expect(groups({ ...facts, take })).toEqual([['edit'], ['louder', 'quieter', 'level'], ['fit', 'repeat', 'whole'], ['split', 'loop'], ['melody', 'sampleinfo', 'analyse', 'save'], ['copy', 'cut', 'dup'], ['grid'], ['remove']]);
+    expect(groups({ ...facts, take })).toEqual([['edit'], ['louder', 'quieter', 'level'], ['fit', 'semis', 'back', 'repeat', 'whole'], ['split', 'loop'], ['melody', 'sampleinfo', 'analyse', 'save'], ['copy', 'cut', 'dup'], ['grid'], ['remove']]);
     const all = groups({ ...facts, crossfades: true, take: { ...take, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } });
-    expect(all.slice(1, 3)).toEqual([['louder', 'quieter', 'level', 'crossfade', 'nofades'], ['fit', 'repeat', 'round', 'whole']]);
+    expect(all.slice(1, 3)).toEqual([['louder', 'quieter', 'level', 'crossfade', 'nofades'], ['fit', 'semis', 'back', 'repeat', 'round', 'whole']]);
   });
   it('leaves out what the recording editor has no use for, and what a place in the grid cannot do', () => {
     const take = { sample: 'smp-a', at: 0, secs: 4 };
     expect(groups({ ...facts, take, where: 'editor' }).flat()).not.toContain('edit');
-    expect(groups({ ...facts, take, where: 'slot' })).toEqual([['louder', 'quieter', 'level'], ['fit', 'repeat', 'whole'], ['melody', 'sampleinfo', 'analyse', 'save'], ['remove']]);
+    expect(groups({ ...facts, take, where: 'slot' })).toEqual([['louder', 'quieter', 'level'], ['fit', 'semis', 'back', 'repeat', 'whole'], ['melody', 'sampleinfo', 'analyse', 'save'], ['remove']]);
   });
   it('offers to close gaps only where there are some', () => {
     expect(groups({ ...facts, gaps: true }).find(g => g.includes('split'))).toEqual(['split', 'gaps', 'loop']);

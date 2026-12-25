@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
+import { MAX_SEMIS, withBack, withSemis } from '../../core/audioTurn';
 import { withFades } from '../../core/clipFades';
 import { crossfadeOverlaps } from '../../core/clipOverlap';
 import { loopSong, putClip, type Clip, type Song } from '../../core/song';
@@ -30,11 +31,18 @@ export interface ClipActs {
   copy(cut: boolean): void;
   /** Changes the selected recordings, in one undo step; clips of notes stay as they are. */
   change(fn: (c: Clip) => Clip, label: string): void;
+  /** Has the selected recordings play backwards, or forwards again. */
+  turn(back: boolean): void;
   openFit(x: number, y: number, clipId: string): void;
   openRounds(x: number, y: number, clipId: string): void;
   /** The box that is open, to be drawn. */
   boxes: ReactNode;
 }
+
+/** The box that asks how many semitones higher recordings are to sound. */
+export const TransposeMenu = ({ x, y, now, onSemis, onClose }: { x: number; y: number; now: number; onSemis(n: number): void; onClose(): void }) => (
+  <NumberMenu x={x} y={y} title="Transpose the recording" unit="semitones (0 as it was recorded)" act="Transpose" value={now} min={-MAX_SEMIS} max={MAX_SEMIS} step={1} onNumber={onSemis} onClose={onClose} />
+);
 
 /** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onSampleInfo tells about a sample. */
 export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onSampleInfo, onAnalyse }: {
@@ -45,6 +53,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
   /** Where the volume of the selected recordings is asked for, and what it is now, in decibels. */
   const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
+  /** Where it is asked how far to transpose, and how far they are now. */
+  const [semis, setSemis] = useState<{ x: number; y: number; now: number } | null>(null);
   const { selected } = clips, one = selected.length === 1, songNow = useLatest(song);
   // Notes just written from a melody are opened once the song here has them
   const written = useRef<string | null>(null);
@@ -57,6 +67,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
 
   const change: ClipActs['change'] = (fn, label) =>
     edits.change(s => placedClips(s, selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s), label);
+  const turn = (back: boolean) => change(c => withBack(c, back, song), `Turned ${one ? 'a recording' : 'recordings'} ${back ? 'round' : 'forwards again'}`);
   const copy = (cut: boolean) => {
     const n = clips.copy();
     if (cut) clips.remove();
@@ -78,6 +89,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'level') setLevel({ x, y, db: Math.round(gainDb(take) * 10) / 10 });
     else if (act === 'round') setRounds({ x, y, clipId });
     else if (act === 'fit') setFitting({ x, y, clipId });
+    else if (act === 'semis') setSemis({ x, y, now: take.semis ?? 0 });
+    else if (act === 'back') turn(!take.back);
     else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Stacked recordings as takes');
     else if (act === 'onetake') change(withoutSpares, 'Kept only the take that plays');
     else if (act === 'nofades') change(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
@@ -93,12 +106,13 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   /** The track of the clip whose take is being chosen. */
   const roundsOn = (rounds && placedClips(song, [rounds.clipId])[0]?.trackId) ?? '';
   return {
-    pick, copy, change, openFit: (x, y, clipId) => setFitting({ x, y, clipId }), openRounds: (x, y, clipId) => setRounds({ x, y, clipId }),
+    pick, copy, change, turn, openFit: (x, y, clipId) => setFitting({ x, y, clipId }), openRounds: (x, y, clipId) => setRounds({ x, y, clipId }),
     boxes: <>
       {fitting && <FitMenu {...fitting} song={song} selected={selected} edits={edits} onClose={() => setFitting(null)} />}
       {rounds && <RoundsMenu {...rounds} song={song} selected={selected} edits={edits} rows={takes && { open: takes.has(roundsOn), toggle: () => takes.toggle(roundsOn) }} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
         onNumber={db => change(c => withGainDb(c, db), one ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
+      {semis && <TransposeMenu {...semis} onSemis={n => change(c => withSemis(c, n), one ? 'Transposed a recording' : 'Transposed recordings')} onClose={() => setSemis(null)} />}
     </>,
   };
 }

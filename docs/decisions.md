@@ -1233,7 +1233,7 @@ localStorage, with room for about 1 MB. On the plan, the page's runtime takes pi
 - **`AudioTake.bpm` is the tempo it was played at**, and means that it follows the song's. Without it a recording is as before. All that asks how far into a recording a beat lies uses `paceOf` (`core/audioTime.ts`): the song's tempo, or a steady one of `bpm`. So
   splitting, trimming, rounds, joints and rearranging work on fitted recordings by the rules they had.
 - **The sound is stretched whole and ahead** (`core/stretch.ts`), along a map that bends where the tempo changes, and then plays as any buffer: the same in exports, at no cost while playing. It is done in a worker, 0.2 seconds after the tempo was last changed. Until then the
-  clip is silent and says *Fitting…*, as the old speed would be out of time.
+  clip is silent and says *Working…*, as the old speed would be out of time.
 - **Our own stretcher, no library.** It copies the sound as it is for as long as it can, and then goes on from a place nearby where the waves are alike. Attacks are found first (`core/onsets.ts`), in three bands, and lie exactly where the map puts them, each once.
   The user compared it with the same music played anew at 80 to 125 % and found it good enough. Signalsmith Stretch would need WebAssembly allowed in the page's policy (decision 46).
 - **The user says how many beats the clip holds**, and the app guesses: a tempo in the name wins, or else the whole bars that need the least stretching. *It is in time now* takes the song's tempo there, for what was recorded along with the song.
@@ -1483,7 +1483,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Context.* The samples window, *Sample properties*, the Analyse window and the tracker dialog each opened an audio output of their own and closed it again. Once they played without a sound while the song could be heard. The delay watch and *Restart audio now* (records 3 and 4) only care for the song's output, so nothing noticed or repaired theirs. The cause was not found: it could not be made to happen again.
 
 *Decision.*
-- **`SamplePreview` plays through `engine.liveOutput()`**, straight to the speakers, past the master volume and the limiter. It gets it from `LiveOutputContext`, asked for at each press, as a restart replaces it.
+- **`SamplePreview` plays through `engine.liveOutput()`**, past the master volume, but in stereo and through the limiter, as the song does. At first it went straight to the speakers, and in Firefox a mono recording was again silent while the line moved. That could not be made to happen in a Firefox run by a script, where the signal was there at the output, so the cause is a guess: a single channel sent straight out can go to a speaker that is not there. It gets it from `LiveOutputContext`, asked for at each press, as a restart replaces it.
 - **Only while the app's sound is paused** does it open an output of its own, as the song's is held then.
 
 *Consequences.*
@@ -1926,3 +1926,15 @@ Copy, Cut, Paste, Duplicate and Remove are the first group of each context menu,
 - **`ModuleMenu` does it, not each menu** (`editsFirst` in `ui/menuOrder.ts`), by the names of the entries, so that a new menu cannot forget it. The other entries keep their groups.
 - **Variants stand beside what they vary**, such as *Duplicate linked*, and removing includes deleting a track, a scene or a section. What removes something else than the menu is for, such as *Remove the fades* or the bars under a loop, stays in its own group.
 - **They come before the colours and fields** that some menus have on top.
+
+## 128. Transposing and playing backwards are settings of a clip
+
+A recording can sound up to 12 semitones higher or lower, and play from its end to its start (`semis` and `back` of `AudioTake`, `core/audioTurn.ts`). The sample stays as it is.
+
+- **Both are made ahead with the fitting to the tempo**, as one sound (`core/madeTake.ts`), in the same worker, and kept in the same place (record 78). `fittedFor` says what is to be made. The clip says *Working…* and is silent meanwhile.
+- **Transposing is stretching, then reading faster.** The stretcher of record 78 makes the sound longer by as much as it is then read faster, so the length stays. Reading goes through a windowed sinc, so that nothing above what the rate can hold folds back. A tone comes out within half a cent. What is heard of the stretcher is heard here too, and voices change their size, as formants move along.
+- **Turned round first, then stretched**, so that the stretcher finds the attacks where they are now.
+- **Turning a piece round keeps what is heard and where** (`withBack`): the same stretch of the recording in the same place, with silence before it coming after it. Pieces cut from one recording are thus turned round each by itself, not changing places. `at` then counts from the end of the recording, and there and back is the same clip as before.
+- **Rounds of a take over a loop are dropped but the one that plays**, as their times count from the front. Other takes stay.
+- **Of a long recording only the part needed is made** (`partFor`), in steps of 15 seconds, since each such sound is a whole buffer. Below a minute, or in a loop, all of it is.
+- **Whatever reads the sound asks how it plays**: waves are drawn turned round, *Make notes from its melody* writes what is heard, and pieces go on into each other only where these settings are the same.

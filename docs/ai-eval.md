@@ -84,6 +84,7 @@ cost has not grown much (the panel's total at the top).
 82. **Start:** a song with a held pad. **Ask:** "Chop the pad up into a rhythm." — Turns the clip into a recording with `record_sound`, then splits it with `splitClip` and removes or fades pieces, all in one undo step; says that the notes became a recording. Not `freeze`, and not a gate drawn as notes unless it offers the choice.
 
 83. **Start:** a track with a recording in two pieces, the second louder. **Ask:** "Even out the two pieces, and show me where I can cut them myself." — Measures them, sets the volume of one with `clipVolume`, not with `mix`, then opens the recording editor with `set_ui` and says how *Split* works there.
+84. **Start:** a track with a recording of a cymbal or chord. **Ask:** "Make it swell up into bar 5, and a bit deeper." — One `edit_song` with `reverseRecording` and `transposeRecording` by a few semitones down, with its end at bar 5; no new sample.
 
 ### Improving a MIDI file as it is opened
 

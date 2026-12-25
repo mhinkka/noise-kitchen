@@ -89,6 +89,8 @@ export const TOOLBARS = {
     { id: 'split', name: 'Split', rank: 90, group: 'cut', named: true },
     { id: 'says', name: 'Selected pieces', rank: 30, group: 'says', named: true },
     { id: 'volume', name: 'Volume', rank: 70, group: 'piece', named: true, end: true },
+    { id: 'transpose', name: 'Transpose', rank: 65, group: 'piece', named: true, end: true },
+    { id: 'back', name: 'Backwards', rank: 55, group: 'piece', named: true, end: true },
     { id: 'tempo', name: 'Tempo', rank: 60, group: 'piece', named: true, end: true },
     { id: 'snap', name: 'Snap', rank: 80, group: 'grid', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 85, group: 'zoom', end: true },

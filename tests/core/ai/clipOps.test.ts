@@ -68,6 +68,16 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(song, [{ op: 'setFades', clip: 'clip-rec' }], world)).toThrow(/needs/);
   });
 
+  it('transpose a recording and turn it round, which is then read, and no clip of notes', () => {
+    const s = editSong(song, [{ op: 'transposeRecording', clip: 'clip-rec', semitones: -3 }, { op: 'reverseRecording', clip: 'clip-rec' }], world).song, clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(clip.audio).toMatchObject({ semis: -3, back: true });
+    expect(describeClip(clip, s)).toMatchObject({ transposed: '-3 semitones', playsBackwards: true });
+    const was = editSong(s, [{ op: 'transposeRecording', clip: 'clip-rec', semitones: 0 }, { op: 'reverseRecording', clip: 'clip-rec', on: false }], world).song;
+    expect(was.tracks[0].clips.find(c => c.id === 'clip-rec')).toEqual(song.tracks[0].clips.find(c => c.id === 'clip-rec'));
+    expect(() => editSong(song, [{ op: 'transposeRecording', clip: 'clip-rec', semitones: 13 }], world)).toThrow();
+    expect(() => editSong(song, [{ op: 'reverseRecording', clip: 'clip-notes' }], world)).toThrow(/holds notes/);
+  });
+
   it('set the volume of a recording, which is then read, and of no clip of notes', () => {
     const s = editSong(song, [{ op: 'clipVolume', clip: 'clip-rec', volume: -6 }], world).song, clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
     expect(describeClip(clip, s)).toMatchObject({ volume: '-6 dB' });

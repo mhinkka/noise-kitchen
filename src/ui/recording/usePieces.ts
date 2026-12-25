@@ -3,6 +3,7 @@
 // clip of the grid to launch, which has its place to itself, cannot do.
 import { useState } from 'react';
 import { gainDb, isAudioClip, withGain, type AudioClip } from '../../core/audioClips';
+import { withSemis } from '../../core/audioTurn';
 import { splitPlace } from '../../core/clipCut';
 import { dbOf } from '../../core/levels';
 import { gainOfLine, lineOfGain } from '../../core/recordingPieces';
@@ -19,6 +20,9 @@ const NEAR_ZERO = 0.4, KEY_DB = 0.5, KEY_LEAP = 3;
 
 /** The recordings among these clips made louder or softer, by some decibels. */
 const louder = (s: Song, ids: readonly string[], db: number) => placedClips(s, ids).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, withGain(p.clip, db)) : x), s);
+
+/** The recordings among these clips moved by some semitones from where each is. */
+const higher = (s: Song, ids: readonly string[], by: number) => placedClips(s, ids).reduce((x, p) => putClip(x, p.trackId, withSemis(p.clip, (p.clip.audio?.semis ?? 0) + by)), s);
 
 /** The handlers. clips: those of the timeline; alone: a clip of the grid is open; height: of a piece, in pixels; onMenu: opens the menu of a piece, or closes it. */
 export function usePieces({ clips, song, edits, draft, view, grid, alone, height, flash, onMenu }: {
@@ -82,5 +86,6 @@ export function usePieces({ clips, song, edits, draft, view, grid, alone, height
     flash(ALONE);
     return true;
   };
-  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected) };
+  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
+    higherBy: (s: Song, semis: number) => higher(s, selected, semis), semisLabel: () => `Transposed ${selected.length === 1 ? 'a recording' : 'recordings'}` };
 }

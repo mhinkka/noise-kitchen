@@ -1,8 +1,9 @@
 // The assistant's operations that copy, cut, mix, fade and fit clips (part of edit_song): copies of a clip, linked or not, splitting a clip at a
-// place, the order of the pieces of a recording, the volume and fades of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
+// place, the order of the pieces of a recording, the volume, fades, pitch and direction of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
 import { barAt, barOfBeat, beatOfBar } from '../bars';
 import { isAudioClip, MAX_GAIN_DB, MAX_TAKE_SECS, MIN_GAIN_DB, withGainDb } from '../audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, SPEEDS_TEXT, withBpm } from '../audioTime';
+import { MAX_SEMIS, semisText, withBack, withSemis } from '../audioTurn';
 import { splitClips, splitsAt } from '../clipCut';
 import { withFades } from '../clipFades';
 import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
@@ -15,7 +16,7 @@ import type { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
@@ -52,6 +53,15 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     return { song: gapsClosedIn(s, [clip.id, to]).reduce((x, p) => putClip(x, p.trackId, p.clip), s), text: `Closed the gaps between clips ${where}`, made: [] };
   }
   if (op === 'fitTempo') return fitTempo(s, track, clip, f);
+  if (op === 'transposeRecording' || op === 'reverseRecording') {
+    if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes. ${op === 'reverseRecording' ? 'Turn it into a recording with record_sound first.' : 'Move them with changeNotes and “transpose”.'}`);
+    if (op === 'reverseRecording') {
+      const back = f.optBool('on') ?? true;
+      return { song: putClip(s, track.id, withBack(clip, back, s)), text: `Turned a recording ${where} ${back ? 'round' : 'forwards again'}`, made: [] };
+    }
+    const semis = f.num('semitones', -MAX_SEMIS, MAX_SEMIS);
+    return { song: putClip(s, track.id, withSemis(clip, semis)), text: `Transposed a recording ${where} by ${semisText(semis)} semitones`, made: [] };
+  }
   if (op === 'clipVolume') {
     if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have a volume of their own. For notes, change their velocity with changeNotes, or the track with mix.`);
     const db = f.num('volume', MIN_GAIN_DB, MAX_GAIN_DB);

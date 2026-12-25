@@ -1,10 +1,11 @@
-// Fitting a recording to the song's tempo: the little box that asks how many beats it has, with a guess, and the mark on the clips that are
-// fitted. The rules are in core/audioTime.ts and core/loopTempo.ts; audio/fittedTakes.ts makes the sound.
+// Fitting a recording to the song's tempo: the little box that asks how many beats it has, with a guess, and the mark on the clips that do
+// not play as they were recorded. The rules are in core/audioTime.ts and core/loopTempo.ts; audio/fittedTakes.ts makes the sound.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fittedTakes } from '../../audio/fittedTakes';
 import { sampleName } from '../../audio/samples';
 import { isAudioClip, type AudioTake } from '../../core/audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, SPEEDS_TEXT, withBpm } from '../../core/audioTime';
+import { takeMarks } from '../../core/audioTurn';
 import { barAt } from '../../core/bars';
 import { bpmOf, guessBeats } from '../../core/loopTempo';
 import { putClip, type Song } from '../../core/song';
@@ -16,10 +17,11 @@ import type { SongEdits } from './songEdits';
 /** A number with at most two decimals. */
 const short = (n: number) => String(Math.round(n * 100) / 100);
 
-/** The tempo a fitted recording was played at, on its clip; or that it is being stretched, while it is silent. */
+/** What was done to a recording, on its clip: the tempo it was played at if it is fitted, how far it is transposed, and that it plays backwards; or that its sound is being made, while it is silent. */
 export function FitMark({ take }: { take: AudioTake }) {
   const busy = useSyncExternalStore(fittedTakes.subscribe, () => fittedTakes.busy(take.sample));
-  return <span className="tl-fit" aria-hidden="true">{busy ? 'Fitting…' : `${Math.round(take.bpm!)} bpm`}</span>;
+  const marks = takeMarks(take);
+  return marks ? <span className="tl-fit" aria-hidden="true">{busy ? 'Working…' : marks}</span> : null;
 }
 
 /** The box, for the clip with this id, or for all selected that play the same recording if it is one of them. */

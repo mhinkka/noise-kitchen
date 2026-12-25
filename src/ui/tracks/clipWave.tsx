@@ -19,6 +19,13 @@ export function shownBins(bins: number, x0: number, x1: number, from: number, to
   return end > first ? { first, end } : undefined;
 }
 
+/** The bins from `first` to `end` of a recording that plays backwards, counted from its other end. */
+export function turned({ values, bins }: Pick<Peaks, 'values' | 'bins'>, first: number, end: number): Float32Array {
+  const out = new Float32Array(2 * (end - first));
+  for (let i = first; i < end; i++) for (const side of [0, 1]) out[2 * (i - first) + side] = values[2 * (bins - 1 - i) + side];
+  return out;
+}
+
 /** The outline of a recording's peaks from beat `x0` to `x1`, in `points` steps, between −1 (bottom) and 1 (top). */
 export function outline(p: Pick<Peaks, 'values' | 'bins'>, x0: number, x1: number, points: number): string {
   const n = Math.max(2, Math.min(points, p.bins)), top: string[] = [], bottom: string[] = [];
@@ -44,7 +51,7 @@ export const ClipWave = memo(function ClipWave({ clip, take, zoom, tempo }: { cl
       // Only what shows, as a take of several rounds is drawn once for each
       const shown = shownBins(peaks.bins, anchor, anchor + beats, k * size, Math.min((k + 1) * size, clip.length));
       if (!shown) continue;
-      const { first, end } = shown, each = beats / peaks.bins, part = { values: peaks.values.subarray(2 * first, 2 * end), bins: end - first };
+      const { first, end } = shown, each = beats / peaks.bins, part = { values: take.back ? turned(peaks, first, end) : peaks.values.subarray(2 * first, 2 * end), bins: end - first };
       paths.push(outline(part, anchor + first * each, anchor + end * each, Math.round((end - first) * each * zoom * PER_PIXEL)));
     }
     return paths.join('');
