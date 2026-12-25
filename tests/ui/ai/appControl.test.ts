@@ -90,6 +90,15 @@ describe('the assistant’s control of the UI', () => {
     expect(getSettings().view).toBe('split');
   });
 
+  it('changes the theme to one there is', async () => {
+    const { app } = control();
+    expect(await app.run('set_ui', { settings: { theme: 'contrast', decorations: false } })).toMatchObject({ error: false });
+    expect(getSettings()).toMatchObject({ theme: 'contrast', decorations: false });
+    expect(await app.run('set_ui', { settings: { theme: 'plaid' } })).toMatchObject({ error: true });
+    expect(getSettings().theme).toBe('contrast');
+    setSettings({ theme: 'mixed', decorations: true });
+  });
+
   it('changes settings it may, and none at all when one part is wrong', async () => {
     setSettings({ showCpu: true, metronome: true });
     const { app, did } = control();

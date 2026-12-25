@@ -1,6 +1,7 @@
 // Cable colours: the palette new cables take their colours from, and pure patch edits on a cable's
 // colour. Each edit returns a new patch, so the app can hand it straight to its undo history.
 import { CABLE_COLOR_NAMES, CABLE_COLORS, SECTION_COLOR_NAMES, SECTION_COLORS } from './cableColors';
+import { THEME_COLOR_NAMES } from './themePalettes';
 import type { Patch } from './types';
 
 export { CABLE_COLOR_NAMES };
@@ -10,10 +11,10 @@ export const MIN_PALETTE = 2, MAX_PALETTE = 12;
 
 const HEX = /^#[0-9a-f]{6}$/;
 
-/** The names of all default colours. */
-const NAMES = new Map<string, string>([...CABLE_COLORS.map((c, i) => [c, CABLE_COLOR_NAMES[i]] as const), ...SECTION_COLORS.map((c, i) => [c, SECTION_COLOR_NAMES[i]] as const)]);
+/** The names of all default colours, and of those the themes suggest. */
+const NAMES = new Map<string, string>([...THEME_COLOR_NAMES, ...CABLE_COLORS.map((c, i) => [c, CABLE_COLOR_NAMES[i]] as const), ...SECTION_COLORS.map((c, i) => [c, SECTION_COLOR_NAMES[i]] as const)]);
 
-/** A colour's name: the default ones by name, others as their #rrggbb code. */
+/** A colour's name: the default ones and those of the themes by name, others as their #rrggbb code. */
 export const cableColorName = (c: string) => NAMES.get(c.toLowerCase()) ?? c.toUpperCase();
 
 /** The colour of text that can be read on a colour given as #rrggbb: white, or nearly black on a light one. */

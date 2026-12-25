@@ -1856,3 +1856,32 @@ head of the page (`tools/startTheme.ts`) therefore reads the setting and gives t
 - **What can be read is tested**: text has a contrast of 4.5 on what it lies on, marks 3, in every theme. A few pairs that Mixed always had are below that and listed as known, so that Mixed stays as it was.
 - **Module and category colours were chosen for a dark ground.** As stripes they stay; as text (headings in the palettes and menus, the help) `readable` makes them darker or lighter until they can be read.
 - **A new theme shows on displays that stand still**: the loop that draws them (`ui/hooks.ts`) draws once more when the colours are others, even if live displays are off.
+
+## 122. Decorations are pictures in the background
+
+Most themes have pictures (`core/decorations/`): a row of the rack, a corner for the tracks' empty space, and a small one in the title bar of the Welcome dialog. Each is SVG text made by a few functions, and reaches the page as a CSS variable with a `data:` image.
+
+- **As a background, and not as elements**, they are behind everything by themselves, cannot be clicked, scroll and zoom with the rack, and cost nothing while the app draws. With and without them the UI figure of the CPU meter is the same, 7 to 10 % while a song plays.
+- **The rack's picture is one row, drawn twice**: the second time below and shifted by half, so that a sun is not above another. It is as high as a row (`ROW`), which a test compares with the styles, so that pumpkins stand on the rail.
+- **In the corner picture the ground fades out at both ends** (`fadingGround`), as it stands alone on the tracks and would look cut off. What stands on it, such as trees and pumpkins, is whole.
+- **They stand still.** Falling snow would have the browser draw all the time, and the sound comes first.
+- **Bright red and green are only in the pictures of Christmas**, as on a button they would say something. The lights there are drops, not round like the light of a button.
+- **Colours were made from those of Dark, Mixed or Light**, by taking each grey to the shade the theme has for that lightness, and are written out in full. What must be told apart is tested as in the others.
+- **`--corner` and `--glow`** are factors in the styles, 1 in Mixed. Above 1 the coloured strip of each module shines too, as in Synthwave.
+
+## 123. A theme suggests colours for cables, tracks and sections, and a button takes them
+
+The themes that are more than light or dark have colours of their own for what the user makes (`core/themePalettes.ts`), and the palette editors in Settings have a button for them, *Colours of the theme*. Choosing a theme alone changes none.
+
+- **Why a button.** The colours of a song are the user's, and a palette may have been put together by hand. New tracks that suddenly look like Halloween in a song begun in Mixed would be a surprise.
+- **Dark, Mixed and Light have no such button**, as theirs are the default colours, which have one already.
+- **Cables and tracks share a list**, as the default ones do. The first eight colours of sections follow the names: *Intro*, *Verse* and so on.
+- **Each colour has a name**, for menus, the undo list and screen readers, as the default ones have.
+- **Sections without a colour of their own change along at once**, because they take theirs from the palette by name.
+
+## 124. High contrast keeps to stricter rules, and the assistant can change the theme
+
+- **High contrast is for reading, not for looks.** Its text has at least 7 to 1 against what it is on, and its marks 4.5 to 1, where other themes need 4.5 and 3; `tests/themes.test.ts` checks that. Lights have no glow, and every module has a line at its sides, drawn by the theme's `surface`, as black panels on a black rack would run together.
+- **Phosphor is not green alone.** Recording, faults, warnings, solo and what is selected keep colours of their own, since they say something. Its fine lines across the panels are a `surface` that stands still.
+- **Seventies has a decoration, Phosphor and High contrast have none**: an old screen was empty where nothing was written, and pictures would disturb what High contrast is for.
+- **The assistant changes `theme` and `decorations` as any other setting** (`SETTABLE`). The tool's description is made of `THEMES`, so that a new theme is known to it by itself, and the state of the app tells which is in use. It does not take *Colours of the theme*: that replaces a list the user may have made.

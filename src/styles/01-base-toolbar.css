@@ -17,15 +17,15 @@ button,select,input{font:inherit;color:inherit}
 .tgroup{display:flex;gap:2px}
 .tspacer{flex:1}
 .tools button.icon{min-width:34px;padding:2px 8px;font-size:18px;line-height:1}
-.tools button,.tools select{min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--raised);cursor:pointer}
+.tools button,.tools select{min-height:32px;padding:4px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--raised);cursor:pointer}
 .tools button:hover:not(:disabled),.tools select:hover{background:var(--soft)}
 .tools button:disabled{opacity:.45;cursor:default}
 .pmenu{position:relative}
-.pm-list,.pm-sub{position:absolute;z-index:60;margin:0;padding:4px;list-style:none;min-width:190px;background:var(--menu);border:1px solid var(--edge);border-radius:8px;box-shadow:0 10px 30px var(--cast)}
+.pm-list,.pm-sub{position:absolute;z-index:60;margin:0;padding:4px;list-style:none;min-width:190px;background:var(--menu);border:1px solid var(--edge);border-radius:calc(8px*var(--corner));box-shadow:0 10px 30px var(--cast)}
 .pm-list{top:calc(100% + 4px);left:0}
 .pm-sub{top:-5px;left:calc(100% + 2px);max-height:70vh;overflow-y:auto}
 .pm-cat{position:relative}
-.tools :is(.pm-list,.pm-sub) button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 10px;border:0;border-radius:5px;background:none;text-align:left;white-space:nowrap}
+.tools :is(.pm-list,.pm-sub) button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 10px;border:0;border-radius:calc(5px*var(--corner));background:none;text-align:left;white-space:nowrap}
 .tools :is(.pm-list,.pm-sub) button:hover,.tools :is(.pm-list,.pm-sub) button:focus-visible,.pm-cat.open>button{background:var(--hover)}
 .pm-cat>button>span:first-child{flex:1}
 .pm-n{color:var(--faint);font-size:12px}
@@ -35,7 +35,7 @@ button,select,input{font:inherit;color:inherit}
 @media (max-width:700px){.pm-sub{position:static;box-shadow:none;border:0;padding:0 0 0 12px;min-width:0;max-height:none}.pm-list{max-height:calc(100dvh - 56px);overflow-y:auto}}
 /* The load meter and its list of modules by load */
 .loadm{position:relative}
-.loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--raised);color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.loadm-btn{display:flex;align-items:center;gap:7px;min-height:32px;padding:4px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--raised);color:var(--mute);font:600 13px/1 var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
 .loadm-cpu{color:var(--mute);letter-spacing:.04em}
 .loadm-cpu small{font-size:11px;font-weight:400;letter-spacing:0;text-transform:none}
 .loadm-bar{flex:none;width:34px;height:6px;border-radius:3px;background:var(--edge);overflow:hidden}
@@ -50,9 +50,9 @@ button,select,input{font:inherit;color:inherit}
 .loadm-ui.warn{color:var(--accent)}.loadm-ui.high{color:var(--bad-edge)}
 .loadm-btn:has(.loadm-snd.warn) .loadm-bar i:not(.ui){background:var(--accent)}
 .loadm-btn:has(.loadm-snd.high) .loadm-bar i:not(.ui){background:var(--hot)}
-.loadm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:280px;padding:8px;background:var(--menu);border:1px solid var(--edge);border-radius:8px;box-shadow:0 12px 30px var(--cast)}
+.loadm-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:70;width:280px;padding:8px;background:var(--menu);border:1px solid var(--edge);border-radius:calc(8px*var(--corner));box-shadow:0 12px 30px var(--cast)}
 .loadm-pop ol{list-style:none;margin:0;padding:0}
-.loadm-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:5px;background:none;color:inherit;font-size:14px;cursor:pointer;text-align:left}
+.loadm-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:calc(5px*var(--corner));background:none;color:inherit;font-size:14px;cursor:pointer;text-align:left}
 .loadm-pop button:hover{background:var(--lifted)}
 .loadm-pop button b{flex:1;color:var(--accent-ink)}
 .loadm-pop{width:310px}
@@ -67,7 +67,7 @@ button,select,input{font:inherit;color:inherit}
 .op input{width:70px;accent-color:var(--acc)}
 .power{display:flex;align-items:center;gap:8px}
 .swled{width:9px;height:9px;border-radius:50%;background:var(--lamp-dim);flex:none}
-.power.on .swled,.sw.on .swled{background:var(--on);box-shadow:0 0 8px var(--on)}
+.power.on .swled,.sw.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
 .power:not(.on){border-color:var(--accent)!important;color:var(--accent-ink)}
 .pause{min-width:92px;justify-content:center}
 .pause svg{fill:currentColor;flex:none}

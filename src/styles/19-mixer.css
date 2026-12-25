@@ -2,12 +2,12 @@
 .mix{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--bg)}
 /* The strips share their rows, so that every fader is as high as the others, the master's too, whatever stands above it */
 .mix-row{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:repeat(4,auto) 1fr;gap:6px;min-height:100%;padding:8px;box-sizing:border-box}
-.mix-strip{grid-row:1/-1;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);width:106px;padding:0 6px 8px;border:1px solid var(--line);border-top:4px solid var(--trk,var(--edge-strong));border-radius:8px;background:var(--bar);font-size:12px}
+.mix-strip{grid-row:1/-1;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);width:106px;padding:0 6px 8px;border:1px solid var(--line);border-top:4px solid var(--trk,var(--edge-strong));border-radius:calc(8px*var(--corner));background:var(--bar);font-size:12px}
 .mix-strip.off>:not(.mix-togs){opacity:.45}
 .mix-master{border-top-color:var(--strong);background:var(--menu)}
 
 /* Buttons look as in the heads of the rows */
-.mix-strip button{min-height:28px;padding:2px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--raised);color:var(--ink);cursor:pointer}
+.mix-strip button{min-height:28px;padding:2px 6px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised);color:var(--ink);cursor:pointer}
 .mix-strip button:hover:not(:disabled){background:var(--hover)}
 .mix-name{margin:6px 0 0;padding:4px 2px;font-weight:600;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mix-strip button.mix-name{border-color:transparent;background:none}

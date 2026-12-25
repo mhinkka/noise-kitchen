@@ -1,7 +1,7 @@
 # Plan: themes
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 13, 46, 80 and 113.
-Status: **phases 1 and 2 are built** (decisions 120 and 121): every colour has a name, and *Dark*, *Mixed* and *Light* can be chosen in *Settings → Colors*. The user agreed to the seven decisions below on 2026-12-25.
+Status: **all phases are built** (decisions 120 to 124): every colour has a name, and *Dark*, *Mixed*, *Light*, *Synthwave*, *Summer afternoon*, *Winter day*, *Christmas*, *Halloween*, *High contrast*, *Seventies* and *Phosphor* can be chosen (and *Misty Autumn*, which the user asked for later) in *Settings → Colors*, with decorations and their switch. The button *Colours of the theme* takes the colours that suit one for cables, tracks and sections, and the assistant can change the theme. The user agreed to the seven decisions below on 2026-12-25.
 
 ## What it should do
 
@@ -22,6 +22,7 @@ Text on its background has a contrast of at least 4.5 to 1 in all of these (work
 | **Light** | White and near white, with a dark amber accent | `#f1f1ee` | `#ffffff` | `#1d1e22` | `#5c5e66` | `#9a5b00` | `#ffffff` `#ecebe6` `#1b1b1d` |
 | **Synthwave** | Deep violet, neon pink and cyan that glow, a grid and a low sun behind the rack | `#140a2a` | `#1f1040` | `#f6eaff` | `#b79fd8` | `#ff5cc8` | `#2f1763` `#1e0e45` `#f6eaff` |
 | **Summer afternoon** | Light and warm: cream, honey, burnt orange, rounder corners, sunlight from one corner | `#fdeccb` | `#fff8ea` | `#3a2414` | `#75502f` | `#a84300` | `#fffaf0` `#fbe3b4` `#3a2414` |
+| **Misty Autumn** | The grays of fog with a little muted rust, hills one behind the other, bare trees and the last leaves | `#d3d6d4` | `#dfe1df` | `#292a2a` | `#4b4d4c` | `#84400f` | `#e6e7e4` `#cfd1ce` `#292a2a` |
 | **Winter day** | Light and cold: snow, ice blue, dark blue text, faint frost at the edges | `#dfeaf4` | `#f6faff` | `#14263a` | `#4b6078` | `#155f9e` | `#fbfdff` `#dbe7f2` `#14263a` |
 | **Christmas** | Dark fir green, gold accent, cream panels, and decorations in bright red and green: a string of lights along the rack's rails, baubles, candy stripes | `#0e2118` | `#16331f` | `#f7f1e1` | `#a9bda9` | `#e9bf55` | `#f8f1e2` `#e8dcc3` `#3a1210` |
 | **Halloween** | Near black violet, pumpkin orange accent, a touch of slime green, and carved pumpkins that glow from inside, with a moon and bats behind the rack | `#120c17` | `#1f1529` | `#f4e9dc` | `#b3a2c0` | `#ff8f2a` | `#30263a` `#1f1728` `#f4e9dc` |

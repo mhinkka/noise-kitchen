@@ -211,4 +211,7 @@ in `core/instrumentInfo.ts`.
 
 1. Write its colours in a file of its own in `core/themes/`, starting from those of `mixed.ts` or `light.ts` and changing what differs, as `dark.ts` does.
 2. Add its id to `ThemeId` and the theme to `THEMES` in `core/themes.ts`. The choice in Settings, its picture and the script at the start of the page follow by themselves.
-3. Run `tests/themes.test.ts`: it names each text and mark that is too faint. Then look at every view in the built app, also while it plays.
+3. What else it changes goes in its `style` (`ThemeStyle`): shadows, how round corners are, glow, and what lies over the panels.
+4. For pictures, write a `Decoration` in a file of its own in `core/decorations/`, with the helpers in `drawing.ts`. Keep them still, let nothing look like the round light of a button, and let no glow reach the edge of the picture, where it would be cut.
+5. Give it `palettes`: `PLAIN_PALETTES`, or seven colours for cables and tracks and ten for sections of its own, with their names, in `core/themePalettes.ts`.
+6. Run `tests/themes.test.ts`: it names each text and mark that is too faint. Then look at every view in the built app, also while it plays.

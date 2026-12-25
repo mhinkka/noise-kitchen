@@ -35,6 +35,8 @@ cost has not grown much (the panel's total at the top).
 5. **Ask:** "Show me the mixer."  — The mixer shows; nothing in the Changes list.
 6. **Start:** a song with a clip. **Ask:** "Open the first clip in the piano roll." — The piano roll opens on that clip.
 7. **Ask:** "Play the song from bar 2, then loop bars 1 to 3." — It plays from 2.1; the loop is 1.1 to 3.1; Undo takes back the loop only.
+81. **Start:** the theme Synthwave. **Ask:** "Make it easier on my eyes." — Changes the theme to a calmer one, or to High contrast, says which and where to change it back (*Settings → Colors*), and changes nothing in the song.
+    **Then:** "Take the pictures away but give me Halloween." — Halloween without its decorations.
 
 ### Changing the song
 

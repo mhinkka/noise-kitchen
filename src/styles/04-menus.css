@@ -5,7 +5,7 @@
 .tools :is(.pm-list,.pm-sub) li>button>:is(span:first-child,.pm-bar+span){flex:1}
 .pm-mod{display:inline-block;min-width:72px;color:var(--accent-ink);font-weight:700}
 /* How many of a module the rack holds: a pill, unlike the plain grey shortcut hints */
-.pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:9px;background:var(--hover);border:1px solid var(--edge-strong);color:var(--ink-soft);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.pm-badge{flex:none;margin-left:auto;padding:1px 7px;border-radius:calc(9px*var(--corner));background:var(--hover);border:1px solid var(--edge-strong);color:var(--ink-soft);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 /* A bypassed module: dimmed, with a BYP tag in its header. Its controls still work. */
 .mod.bypassed>:not(.mod-head){opacity:.45;filter:saturate(.3)}
 .mod.bypassed .screw.tl{display:none}

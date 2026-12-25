@@ -7,6 +7,7 @@ import { STAMPS } from '../../core/chordStamp';
 import { ROLL_LANES } from '../../core/lanes';
 import { loopSong, toggleLoop, trackName, type Song } from '../../core/song';
 import type { SubPath } from '../../core/subPath';
+import { THEMES } from '../../core/themes';
 import { SNAPS, ZOOMS } from '../../core/timeline';
 import type { ModType } from '../../core/types';
 import { loopToggled } from '../../core/undoLabels';
@@ -52,6 +53,8 @@ export interface AppActions {
 
 /** The settings Claude may change: what the user changes in Settings and the toolbars, never the key, the model, or MIDI devices. */
 export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = {
+  theme: { kind: 'choice', values: THEMES.map(t => t.id), about: `the look of the whole app (${THEMES.map(t => `${t.id}: ${t.name}, ${t.about.replace(/\.$/, '')}`).join('; ')}); for weak eyes or bright light contrast, for a dark room dark` },
+  decorations: { kind: 'bool', about: 'the pictures of a theme that has any, behind the rack and in the empty space of the tracks' },
   tipDelay: { kind: 'choice', values: TIP_DELAYS.map(o => o.id), about: `how soon tooltips appear in ms (${TIP_DELAYS.map(o => `${o.id} ${o.label}`).join(', ')})` },
   cableSag: { kind: 'choice', values: CABLE_SAGS.map(o => o.id), about: `how far cables droop (${CABLE_SAGS.map(o => `${o.id} ${o.label}`).join(', ')})` },
   cableOpacity: { kind: 'range', min: CABLE_OPACITY.min, max: CABLE_OPACITY.max, about: 'how opaque the cables are' },

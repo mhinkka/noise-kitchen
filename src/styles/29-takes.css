@@ -3,7 +3,7 @@
 .narrow .tk-row{height:auto}
 .tk-lane{min-height:34px;cursor:text;touch-action:pan-y}
 .trk-pane .tk-gap{flex:none;width:22px}
-.tk-piece{position:absolute;top:2px;bottom:2px;box-sizing:border-box;border:1px solid var(--edge-strong);border-radius:4px;background:var(--raised);overflow:hidden}
+.tk-piece{position:absolute;top:2px;bottom:2px;box-sizing:border-box;border:1px solid var(--edge-strong);border-radius:calc(4px*var(--corner));background:var(--raised);overflow:hidden}
 .tk-piece .tl-wave{fill:var(--faint)}
 .tk-piece.on{border-color:color-mix(in srgb,var(--strong) 60%,transparent);background:color-mix(in srgb,var(--trk) 70%,#000)}
 .tk-piece.on .tl-wave{fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent)}

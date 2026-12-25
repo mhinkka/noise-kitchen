@@ -1,9 +1,10 @@
 // The choice of a theme in Settings: a small picture of each, drawn with its own colours, to click. The app changes at once.
-import { THEMES, type Theme } from '../core/themes';
+import { cssImage } from '../core/decorations/drawing';
+import { MIXED, THEMES, type Theme } from '../core/themes';
 import { setSettings, useSettings } from './settings';
 
 /** The app in little: a toolbar, two tracks with clips, and two modules with a cable. Its colours are the theme's, not those of the page it is in. */
-function Picture({ theme: { colors: c } }: { theme: Theme }) {
+function Picture({ theme: { colors: c, decoration } }: { theme: Theme }) {
   const clip = (x: number, y: number, w: number, color: string) => <><rect x={x} y={y} width={w} height={11} rx={2} fill={c.clipBase} /><rect x={x} y={y} width={w} height={11} rx={2} fill={color} fillOpacity={0.6} /></>;
   const panel = (x: number, w: number, color: string) => <><rect x={x} y={51} width={w} height={41} fill={c.panelTop} /><rect x={x} y={51} width={w} height={3} fill={color} /></>;
   return (
@@ -18,11 +19,12 @@ function Picture({ theme: { colors: c } }: { theme: Theme }) {
       <rect y={17} width={2.5} height={13} fill="var(--thm-a)" /><rect y={31} width={2.5} height={13} fill="var(--thm-b)" />
       {clip(40, 18, 56, 'var(--thm-a)')}{clip(66, 32, 70, 'var(--thm-b)')}
       <rect y={47} width={150} height={49} fill={c.rack} />
-      {panel(8, 38, 'var(--thm-a)')}{panel(50, 60, 'var(--thm-b)')}
-      <rect x={14} y={58} width={18} height={3} rx={1.5} fill={c.panelInk} />
-      <circle cx={27} cy={76} r={8} fill={c.knobCap} stroke={c.knobSkirt} strokeWidth={2} /><path d="M27 76L31 70" stroke="var(--thm-a)" strokeWidth={2} strokeLinecap="round" />
-      <rect x={55} y={58} width={50} height={18} fill={c.screen} /><path d="M55 67Q61 52 67.5 67T80 67T92.5 67T105 67" fill="none" stroke={c.trace} strokeWidth={1.4} />
-      <circle cx={62} cy={84} r={4} fill={c.jackHole} stroke={c.jackNutMid} strokeWidth={2} />
+      {decoration && <image href={cssImage(decoration.corner).slice(5, -2)} x={55} y={49} width={95} height={45.2} />}
+      {panel(6, 28, 'var(--thm-a)')}{panel(36, 34, 'var(--thm-b)')}
+      <rect x={10} y={58} width={14} height={3} rx={1.5} fill={c.panelInk} />
+      <circle cx={20} cy={76} r={8} fill={c.knobCap} stroke={c.knobSkirt} strokeWidth={2} /><path d="M20 76L24 70" stroke="var(--thm-a)" strokeWidth={2} strokeLinecap="round" />
+      <rect x={40} y={58} width={26} height={18} fill={c.screen} /><path d="M40 67Q44.3 52 48.7 67T57.3 67T66 67" fill="none" stroke={c.trace} strokeWidth={1.4} />
+      <circle cx={46} cy={84} r={4} fill={c.jackHole} stroke={c.jackNutMid} strokeWidth={2} />
     </svg>
   );
 }
@@ -33,13 +35,13 @@ export function ThemePicker() {
   return (
     <fieldset className="set-row thm">
       <legend>Theme</legend>
-      <p className="empty">How the whole app looks in this browser. Songs and instruments are the same in all of them. Tracks, cables and sections keep their own colours.</p>
+      <p className="empty">How the whole app looks in this browser. Songs and instruments are the same in all of them. Tracks, cables and sections keep their own colours; below you can take those that suit the theme.</p>
       <div className="thm-list">
         {THEMES.map(t => (
           <label key={t.id} className={'thm-card' + (t.id === theme ? ' on' : '')}>
             <input type="radio" name="theme" checked={t.id === theme} onChange={() => setSettings({ theme: t.id })} />
             <Picture theme={t} />
-            <b>{t.name}</b>
+            <b>{t.name}{t === MIXED && <span className="thm-default"> (default)</span>}</b>
             <small>{t.about}</small>
           </label>
         ))}

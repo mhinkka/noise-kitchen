@@ -19,7 +19,7 @@ const UI: UiState = {
   transport: { playing: false, position: '1.1', loop: null, armed: null, countingIn: false },
   view: { shown: 'split', mixer: false }, track: { id: song.tracks[0].id, name: 'Bass', instrument: 'Bass', subPatch: [] },
   selectedModules: [{ id: 'vcf1', name: 'VCF' }], pianoRoll: null, dialog: null, palettes: { modules: true, instruments: false },
-  audio: 'waiting', midiInputs: [], settings: { recordKnobs: false, punchIn: false, metronome: true, followPlayhead: true, recordSnap: 'off' },
+  audio: 'waiting', midiInputs: [], settings: { theme: 'mixed', recordKnobs: false, punchIn: false, metronome: true, followPlayhead: true, recordSnap: 'off' },
   recentActions: ['Changed Cutoff on VCF'], recentMessages: [],
 };
 

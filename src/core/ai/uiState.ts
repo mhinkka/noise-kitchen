@@ -22,7 +22,7 @@ export interface UiState {
   audio: 'on' | 'paused' | 'waiting';
   /** The MIDI devices listened to, by the names the app shows. */
   midiInputs: string[];
-  settings: { recordKnobs: boolean; punchIn: boolean; metronome: boolean; followPlayhead: boolean; recordSnap: string };
+  settings: { theme: string; recordKnobs: boolean; punchIn: boolean; metronome: boolean; followPlayhead: boolean; recordSnap: string };
   /** What the user did last, newest first: the labels of the undo steps. */
   recentActions: string[];
   /** Messages the app showed lately, newest first. */
@@ -49,7 +49,7 @@ export function describeUi(s: UiState): string {
     `Piano roll: ${s.pianoRoll ? `open on the clip of “${s.pianoRoll.track}” at bar ${s.pianoRoll.at}` : 'closed'}.`,
     `Open dialog: ${s.dialog ?? 'none'}. Palettes: modules ${s.palettes.modules ? 'open' : 'closed'}, instruments ${s.palettes.instruments ? 'open' : 'closed'}.`,
     `MIDI devices listened to: ${list(s.midiInputs)}.`,
-    `Settings: record knobs ${s.settings.recordKnobs ? 'on' : 'off'}, punch in ${s.settings.punchIn ? 'on (only the part marked for the loop is recorded)' : 'off'}, metronome ${s.settings.metronome ? 'on' : 'off'}, auto-scroll ${s.settings.followPlayhead ? 'on' : 'off'}, recorded notes snap to ${s.settings.recordSnap}.`,
+    `Settings: theme ${s.settings.theme}, record knobs ${s.settings.recordKnobs ? 'on' : 'off'}, punch in ${s.settings.punchIn ? 'on (only the part marked for the loop is recorded)' : 'off'}, metronome ${s.settings.metronome ? 'on' : 'off'}, auto-scroll ${s.settings.followPlayhead ? 'on' : 'off'}, recorded notes snap to ${s.settings.recordSnap}.`,
     `What the user did last (newest first): ${list(s.recentActions)}.`,
     `Messages the app showed lately (newest first): ${list(s.recentMessages)}.`,
     ...(s.nextSteps === false ? ['Next steps: off.'] : []),

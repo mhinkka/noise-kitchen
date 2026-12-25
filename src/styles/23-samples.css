@@ -35,10 +35,10 @@
 .smw-table>.empty{padding:0 12px}
 .smw-hear{display:flex;gap:10px;align-items:center;margin-bottom:8px}
 .smw-hear button{flex:none;width:40px}
-.smw-wave{flex:1;min-width:0;height:64px;border-radius:6px;background:var(--well);fill:var(--accent)}
+.smw-wave{flex:1;min-width:0;height:64px;border-radius:calc(6px*var(--corner));background:var(--well);fill:var(--accent)}
 .smw-label{display:block;margin:8px 0 4px;color:var(--mute);font-size:13px}
 .smw-one>input,.smw-one>select{width:100%;box-sizing:border-box}
-.smw-one select{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid var(--edge);background:var(--well);color:inherit;font:inherit;font-size:15px}
+.smw-one select{min-height:36px;padding:4px 8px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);color:inherit;font:inherit;font-size:15px}
 .smw-uses{margin:0;padding:0 0 0 16px;overflow-wrap:anywhere}
 .lib:is(.smw,.small) .smw-link:not(.card):not(.close){min-height:0;padding:0;border:0;background:none;color:var(--accent-ink);text-align:left;text-decoration:underline}
 .smw-one .about-facts div{grid-template-columns:96px minmax(0,1fr);font-size:13px}

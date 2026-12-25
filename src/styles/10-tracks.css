@@ -25,7 +25,7 @@
 .tport>*{flex:none}
 .tools .tport button{display:flex;align-items:center;justify-content:center;min-width:34px;padding:4px 6px}
 .tools .tport button.on{background:var(--on-fill-bg);border-color:var(--on-edge);color:var(--on-text)}
-.tport-at{position:relative;margin-left:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;padding:0 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+.tport-at{position:relative;margin-left:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;padding:0 8px;border-radius:calc(6px*var(--corner));font-variant-numeric:tabular-nums}
 /* The place in the song and the tempo stand side by side, so they share their height and lettering */
 :is(.tport-at,.tport-bpm input){height:31px;font:400 15px/1.5 Barlow,system-ui,sans-serif}
 /* With a length to go: the bar behind the numbers fills from the left */
@@ -39,18 +39,18 @@
 .tport-now,.tport-len{position:relative;white-space:nowrap}
 .tport-len{color:var(--mute)}
 .tport-bpm{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
-.tport-bpm input{width:58px;padding:3px 5px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:inherit}
+.tport-bpm input{width:58px;padding:3px 5px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit}
 
 /* While a knob is off its line */
 .tools button.backline{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
 
 /* TRACK IN's position, and a Tempo knob the song has taken over */
-.trkinscreen{height:30px;margin:4px 0 10px;border:3px solid var(--frame);border-radius:4px;background:var(--screen)}
+.trkinscreen{height:30px;margin:4px 0 10px;border:3px solid var(--frame);border-radius:calc(4px*var(--corner));background:var(--screen)}
 .knob.locked{cursor:default}
 .knob.locked svg{opacity:.55}
 
 /* Song properties: the song's tracks, each with its colour */
 .song-tracks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
-.song-tracks li{display:flex;align-items:baseline;gap:10px;min-width:0;padding:6px 10px;border-left:4px solid var(--trk);border-radius:4px;background:var(--raised)}
+.song-tracks li{display:flex;align-items:baseline;gap:10px;min-width:0;padding:6px 10px;border-left:4px solid var(--trk);border-radius:calc(4px*var(--corner));background:var(--raised)}
 .song-tracks b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .song-tracks span{font-size:13px;color:var(--mute);white-space:nowrap}

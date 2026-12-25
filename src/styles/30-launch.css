@@ -4,7 +4,7 @@
 .lg-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);box-sizing:border-box;background:var(--bar);border-right:1px solid var(--gap);box-shadow:-2px 0 var(--bar)}
 .narrow .lg-corner{display:none}
 .lg-backs{flex:none;width:var(--backs);box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:3px 2px;border-right:1px solid var(--gap)}
-.lg-backs button{flex:1;min-height:0;display:grid;place-items:center;padding:0;border:1px solid var(--edge);border-radius:5px;background:var(--raised);color:var(--ink);font-size:14px;line-height:1;cursor:pointer}
+.lg-backs button{flex:1;min-height:0;display:grid;place-items:center;padding:0;border:1px solid var(--edge);border-radius:calc(5px*var(--corner));background:var(--raised);color:var(--ink);font-size:14px;line-height:1;cursor:pointer}
 .lg-backs button:hover:not(:disabled){background:var(--hover)}
 .lg-backs button:disabled{opacity:.25;cursor:default}
 .lg-backs .waits{animation:lg-blink .5s steps(2,jump-none) infinite}
@@ -14,14 +14,14 @@
 .lg-name{flex:1;min-width:0;line-height:1.15;white-space:nowrap}
 .lg-name>*{display:block;overflow:hidden;font-weight:600;font-size:14px;text-overflow:ellipsis}
 .lg-name>small{font-weight:400;font-size:11.5px}
-.lg-more{flex:none;width:24px;height:32px;padding:0;border:0;border-radius:5px;background:none;color:inherit;cursor:pointer}
+.lg-more{flex:none;width:24px;height:32px;padding:0;border:0;border-radius:calc(5px*var(--corner));background:none;color:inherit;cursor:pointer}
 .lg-more:hover{background:#0003}
-.lg-rename{flex:1;min-width:0;width:0;height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--gap);border-radius:5px;background:var(--bg);color:var(--strong)}
+.lg-rename{flex:1;min-width:0;width:0;height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--gap);border-radius:calc(5px*var(--corner));background:var(--bg);color:var(--strong)}
 .lg-add{flex:none;width:44px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer}
 .lg-add:hover{background:var(--raised);color:var(--ink)}
 
 /* The buttons that launch: dark on the colours, green while playing, blinking while they wait for their bar */
-.lg-go{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid #0008;border-radius:6px;background:var(--well);color:var(--ink);cursor:pointer}
+.lg-go{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid #0008;border-radius:calc(6px*var(--corner));background:var(--well);color:var(--ink);cursor:pointer}
 .lg-go:hover{background:var(--soft)}
 .is-plays>.lg-go{background:var(--on);color:var(--on-lit)}
 :is(.is-waits,.is-stops)>.lg-go{background:var(--on);color:var(--on-lit);animation:lg-blink .5s steps(2,jump-none) infinite}
@@ -34,7 +34,7 @@
 .lg-none{align-items:center;padding-left:14px;color:var(--mute);font-size:13px}
 .lg-none span{position:sticky;left:calc(var(--head) + 14px)}
 .lg-cell{position:relative;flex:none;box-sizing:border-box;width:var(--cell);overflow:hidden;border-right:2px solid var(--bar);outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.lg-cell::before{content:'';position:absolute;inset:3px 2px;border-radius:6px;border:1px solid var(--line)}
+.lg-cell::before{content:'';position:absolute;inset:3px 2px;border-radius:calc(6px*var(--corner));border:1px solid var(--line)}
 .lg-cell.has{cursor:grab}
 .lg-cell.has::before{border-color:color-mix(in srgb,var(--trk) 70%,#000);background:color-mix(in srgb,var(--trk) 42%,var(--clip-base))}
 .lg-cell:is(.is-plays,.is-stops)::before{background:color-mix(in srgb,var(--trk) 75%,var(--clip-base))}
@@ -57,7 +57,7 @@
 .lg-empty{position:sticky;left:0;box-sizing:border-box;max-width:620px;margin:26px auto;padding:0 18px;color:var(--mute);font-size:14px;line-height:1.5}
 .lg-empty b{color:var(--ink)}
 .lg-empty p:last-child{display:flex;flex-wrap:wrap;gap:8px}
-.lg-empty button{min-height:34px;padding:4px 14px;border:1px solid var(--edge-strong);border-radius:7px;background:var(--lifted);color:var(--ink);cursor:pointer}
+.lg-empty button{min-height:34px;padding:4px 14px;border:1px solid var(--edge-strong);border-radius:calc(7px*var(--corner));background:var(--lifted);color:var(--ink);cursor:pointer}
 .lg-empty button:hover{background:var(--edge)}
 .lg-square{display:inline-block;width:9px;height:9px;margin-right:7px;background:currentColor}
 .lg-says{color:var(--on-text);font-size:13px;white-space:nowrap}

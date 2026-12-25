@@ -1,14 +1,14 @@
 /* The Tracks view: the heads of the tracks, the ruler, and the lanes with their clips. */
-.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--well)}
+.trk-pane{--ruler:38px;position:relative;display:flex;flex-direction:column;min-height:0;background:var(--well) var(--deco-corner) no-repeat right 12px bottom 12px}
 .tl-snap{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
 .tools .tl-snap select{padding:3px 4px;color:var(--ink)}
 .tools .tl-key{white-space:nowrap}
 .tl-key span{color:var(--mute)}
 .tl-keypick{display:flex;gap:6px;padding:2px 10px 8px}
-.tl-keypick select{min-height:32px;padding:3px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
+.tl-keypick select{min-height:32px;padding:3px 6px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit;font:inherit}
 .tl-keypick select:last-child{flex:1}
 .tl-transpose{display:flex;align-items:center;gap:10px;margin-top:10px}
-.tl-transpose select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:inherit;font:inherit}
+.tl-transpose select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit;font:inherit}
 .tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
@@ -37,7 +37,7 @@
 /* The sections (sectionRow.tsx). A name stays in sight while its section is, so what cuts it must not be a scroller of its own: clip, not hidden */
 .tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid var(--gap);cursor:pointer;background:var(--lines-bar),var(--lane)}
 .tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
-.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid var(--gap);border-radius:4px;overflow:clip;text-align:left;background:var(--sec);font:600 14px/1 var(--cond);cursor:pointer}
+.tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid var(--gap);border-radius:calc(4px*var(--corner));overflow:clip;text-align:left;background:var(--sec);font:600 14px/1 var(--cond);cursor:pointer}
 .tl-section span{position:sticky;left:var(--head);display:block;box-sizing:border-box;width:max-content;max-width:100%;padding:0 8px;overflow:hidden;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
 .narrow :is(.tl-section span,.tl-sections p){left:0}
 .tl-section:hover{filter:brightness(1.15)}
@@ -95,7 +95,7 @@
 .trk-head{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;width:var(--head);display:flex;flex-direction:column;gap:5px;padding:5px 6px 6px 5px;background:var(--menu);border-left:5px solid var(--trk);border-right:1px solid var(--gap)}
 .trk-row.shown .trk-head{background:var(--lifted)}
 .trk-line{display:flex;align-items:center;gap:5px;min-width:0}
-.trk-head button{min-height:28px;padding:2px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--raised);cursor:pointer}
+.trk-head button{min-height:28px;padding:2px 8px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised);cursor:pointer}
 .trk-head button:hover:not(:disabled){background:var(--hover)}
 .trk-head button:disabled{opacity:.35;cursor:default}
 .trk-head :is(.trk-grip,.trk-more,.trk-del){flex:none;min-width:24px;padding:0 4px;border-color:transparent;background:none;color:var(--mute)}
@@ -107,7 +107,7 @@
 .trk-head .trk-name{flex:1 1 0;min-width:0;padding:2px 4px;border-color:transparent;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trk-row.shown .trk-name{color:var(--accent-ink)}
 .trk-row.is-off .trk-name{opacity:.5}
-.trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:6px;background:var(--bg)}
+.trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:calc(6px*var(--corner));background:var(--bg)}
 .trk-route{flex:0 1 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
 .trk-head .trk-noroute{color:var(--accent-ink)}
 .trk-load{flex:none;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}
@@ -117,9 +117,9 @@
 .trk-head .trk-tog{display:flex;align-items:center;gap:5px;padding-inline:6px;font-size:13px;font-weight:600;color:var(--mute)}
 .trk-head .trk-tog.on{color:var(--ink-soft)}
 .trk-tog .swled{background:var(--lamp-dark);box-shadow:inset 0 0 0 1px var(--lamp-edge)}
-.trk-tog.on .swled{background:var(--on);box-shadow:0 0 8px var(--on)}
-.trk-mute.on .swled{background:var(--bad);box-shadow:0 0 8px var(--bad)}
-.trk-solo.on .swled{background:var(--solo);box-shadow:0 0 8px var(--solo)}
+.trk-tog.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
+.trk-mute.on .swled{background:var(--bad);box-shadow:0 0 calc(8px*var(--glow)) var(--bad)}
+.trk-solo.on .swled{background:var(--solo);box-shadow:0 0 calc(8px*var(--glow)) var(--solo)}
 .trk-mix{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 /* With the whole width to itself, the head gives the sliders a line of their own */
 .narrow .trk-line:has(.trk-mix){flex-wrap:wrap}
@@ -142,9 +142,9 @@
 .tl-lane{position:relative;flex:1;min-width:0;min-height:56px;overflow:clip;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   background:var(--lines-bar),var(--lines-beat),var(--lane)}
 .trk-row.shown .tl-lane{background-color:var(--dialog)}
-.tl-hint{position:sticky;left:calc(var(--head) + 12px);z-index:0;display:inline-block;margin:26px 12px 0;color:var(--mute);font-size:13px;pointer-events:none}
+.tl-hint{position:sticky;left:calc(var(--head) + 12px);z-index:0;display:inline-block;margin:26px 12px 0;color:var(--ink-dim);font-size:13px;pointer-events:none}
 .narrow .tl-hint{left:12px}
-.tl-clip{position:absolute;top:3px;bottom:3px;box-sizing:border-box;min-width:3px;overflow:hidden;border:1px solid color-mix(in srgb,var(--trk) 70%,#000);border-radius:5px;background:color-mix(in srgb,var(--trk) 55%,var(--clip-base));cursor:grab}
+.tl-clip{position:absolute;top:3px;bottom:3px;box-sizing:border-box;min-width:3px;overflow:hidden;border:1px solid color-mix(in srgb,var(--trk) 70%,#000);border-radius:calc(5px*var(--corner));background:color-mix(in srgb,var(--trk) 55%,var(--clip-base));cursor:grab}
 .tl-clip.sel{border-color:var(--strong);background:color-mix(in srgb,var(--trk) 80%,var(--clip-base));box-shadow:0 0 0 1px var(--strong);z-index:1}
 /* A finger on a selected clip moves it; anywhere else it scrolls */
 .tl-clip.sel{touch-action:none}
@@ -177,7 +177,7 @@
 .ln-pt.sel{background:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 40%,transparent)}
 .ln-area:not(:focus-within) .ln-pt.sel{background:var(--cream);box-shadow:none}
 .ln-box{position:absolute;border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 13.3%,transparent);pointer-events:none}
-.ln-says{position:absolute;left:0;top:0;z-index:1;padding:2px 5px;border-radius:4px;background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/14px var(--cond);white-space:nowrap;pointer-events:none}
+.ln-says{position:absolute;left:0;top:0;z-index:1;padding:2px 5px;border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/14px var(--cond);white-space:nowrap;pointer-events:none}
 .ln-says[hidden]{display:none}
 /* The question about clips that overlap (overlapDialog.tsx) */
 .lib.ovl{width:min(460px,100%)}
@@ -192,9 +192,9 @@
 .tl-edge-end{right:0}
 .tl-clip:is(:hover,.sel) .tl-edge{background:color-mix(in srgb,var(--clip-ink) 20%,transparent)}
 /* The round of a recording made over a loop (ui/tracks/roundsMenu.tsx) */
-.trk-pane .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 5px;border:1px solid color-mix(in srgb,var(--shade) 40%,transparent);border-radius:4px;background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--accent-ink);font:600 12px/15px var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
+.trk-pane .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 5px;border:1px solid color-mix(in srgb,var(--shade) 40%,transparent);border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--accent-ink);font:600 12px/15px var(--cond);font-variant-numeric:tabular-nums;cursor:pointer}
 .trk-pane .tl-round:hover{background:var(--shade)}
-.tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:4px;background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--ink-soft);font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--ink-soft);font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
 .tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:var(--mute);font-size:13px;line-height:1.35}
 .tl-fitabout.wrong{color:var(--bad-pale)}
 .tl-roundlist{max-height:min(50vh,420px);overflow-y:auto}
@@ -206,7 +206,7 @@
 .tl-fade-out{right:clamp(1px,calc(var(--at) - 5px),calc(100% - 11px))}
 .tl-clip:is(:hover,.sel) .tl-fade,.tl-fade:focus-visible{opacity:1}
 .tl-fade:focus-visible{outline:2px solid var(--focus)}
-.tl-fade b{display:none;position:absolute;top:-2px;padding:1px 4px;border-radius:4px;background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/13px var(--cond);white-space:nowrap;pointer-events:none}
+.tl-fade b{display:none;position:absolute;top:-2px;padding:1px 4px;border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 80%,transparent);color:var(--strong);font:600 12px/13px var(--cond);white-space:nowrap;pointer-events:none}
 .tl-fade-in b{left:13px}
 .tl-fade-out b{right:13px}
 .tl-fade:is(:active,:focus-visible) b{display:block}
@@ -253,7 +253,7 @@
 .trk-sends .trk-slide{flex:1 1 140px;min-width:0}
 .trk-sends .trk-slide>span{width:auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--info-ink)}
 .trk-under{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--info-ink);font-size:11px;line-height:13px}
-.trk-fx{flex:none;padding:2px 7px;border:1px solid var(--info-edge);border-radius:6px;color:var(--info-ink);font-size:11px;line-height:20px}
+.trk-fx{flex:none;padding:2px 7px;border:1px solid var(--info-edge);border-radius:calc(6px*var(--corner));color:var(--info-ink);font-size:11px;line-height:20px}
 /* Audio clips (ui/tracks/clipWave.tsx): the recording as a waveform, which may reach past the clip's edges and is cut there */
 .tl-wave{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);fill:color-mix(in srgb,var(--clip-ink) 80%,transparent);pointer-events:none;overflow:hidden}
 .tl-missing{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--clip-ink);opacity:.85;white-space:nowrap;pointer-events:none}

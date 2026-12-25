@@ -1,7 +1,7 @@
 /* What a MIDI controller's knobs move (ui/controller/knobBar.tsx), and its list of instruments (instrumentBrowser.tsx) */
 .rack-pane:has(>.cbar){grid-template-rows:auto auto minmax(0,1fr)}
 .cbar{display:flex;gap:4px;padding:4px 10px;overflow-x:auto;background:var(--lane);border-bottom:1px solid var(--line);font-size:12px}
-.cbar-knob{flex:1 1 0;min-width:84px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-items:center;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--menu);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cbar-knob{flex:1 1 0;min-width:84px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-items:center;padding:3px 8px;border:1px solid var(--line);border-radius:calc(6px*var(--corner));background:var(--menu);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .cbar-knob>i{grid-row:span 2;font:700 16px/1 var(--cond);color:var(--accent)}
 .cbar-knob>span{font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cbar-knob>output{overflow:hidden;text-overflow:ellipsis;color:var(--mute);white-space:nowrap}
@@ -9,21 +9,21 @@
 .cbar-knob.lit{border-color:var(--accent);background:var(--accent-bg)}
 .cbar-knob.lit>output{color:var(--accent-ink)}
 .cbar-knob.waits{border-style:dashed}
-.cbrowse{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);padding:0 0 8px;border:1px solid var(--accent);border-radius:12px;background:var(--dialog);box-shadow:0 20px 60px var(--cast);overflow:hidden}
+.cbrowse{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);padding:0 0 8px;border:1px solid var(--accent);border-radius:calc(12px*var(--corner));background:var(--dialog);box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .cbrowse>header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:6px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .cbrowse>header b{font:700 20px/1.1 var(--cond)}
 .cbrowse>header span{color:var(--mute);font-size:12px}
 .cbrowse>[role=option]{display:flex;align-items:center;gap:10px;padding:7px 16px;color:var(--ink-dim);cursor:pointer}
 .cbrowse>[role=option].on{background:var(--accent-bg);color:var(--accent-ink);font-weight:600}
 .cbrowse .pm-bar{align-self:center;height:16px;min-height:0;margin:0}
-.kedit select{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--well);color:var(--strong);font:inherit}
+.kedit select{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--well);color:var(--strong);font:inherit}
 .kedit-row label{display:flex;flex:1;align-items:center;gap:8px;white-space:nowrap}
 /* The quick start: its offer (deviceOffer.tsx), its place in the Welcome dialog (midiStart.tsx) and the panel of controls (controllerGuide.tsx) */
-.cdev-offer{position:fixed;z-index:45;right:16px;bottom:16px;width:min(360px,calc(100% - 32px));padding:14px 16px;border:1px solid var(--accent);border-radius:12px;background:var(--dialog);box-shadow:0 12px 40px var(--cast);font-size:14.5px;line-height:1.45}
+.cdev-offer{position:fixed;z-index:45;right:16px;bottom:16px;width:min(360px,calc(100% - 32px));padding:14px 16px;border:1px solid var(--accent);border-radius:calc(12px*var(--corner));background:var(--dialog);box-shadow:0 12px 40px var(--cast);font-size:14.5px;line-height:1.45}
 .cdev-offer>b{font:700 20px/1.1 var(--cond)}
 .cdev-offer>p{margin:6px 0 12px;color:var(--ink-dim)}
 .cdev-offer>div{display:flex;flex-wrap:wrap;gap:8px}
-.cdev-offer>div button{min-height:40px;padding:6px 14px;border:1px solid var(--edge);border-radius:6px;background:var(--lifted);cursor:pointer}
+.cdev-offer>div button{min-height:40px;padding:6px 14px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--lifted);cursor:pointer}
 .cdev-offer>div .primary{border-color:var(--accent);background:var(--accent);color:var(--on-accent);font-weight:600}
 .cdev-offer>.close{float:right;width:32px;height:32px;margin:-6px -8px 0 0;padding:0;border:0;background:none;color:var(--mute);font-size:22px;line-height:1;cursor:pointer}
 .welcome-start.welcome-midi{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:12px}

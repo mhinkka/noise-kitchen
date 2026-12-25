@@ -8,4 +8,4 @@
 /* The switch of ducking (duckMenu.tsx), with the light of the other switches of a track */
 .modmenu .hum-end .duck-low{gap:6px;color:var(--mute)}
 .modmenu .hum-end .duck-low.on{color:var(--ink)}
-.modmenu .hum-end button{flex:1;justify-content:center;width:auto;border:1px solid var(--edge);border-radius:6px;background:var(--raised)}
+.modmenu .hum-end button{flex:1;justify-content:center;width:auto;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised)}

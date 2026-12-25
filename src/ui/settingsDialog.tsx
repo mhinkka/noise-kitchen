@@ -8,6 +8,7 @@ import { AudioDetails, LagNow } from './audioDetails';
 import { BackupRow } from './backupRow';
 import { InstallRow } from './installRow';
 import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
+import { themeOf } from '../core/themes';
 import { ThemePicker } from './themePicker';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
@@ -99,6 +100,8 @@ export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRat
           {tab === 'toolbars' && <ToolbarSettings />}
           {tab === 'colors' && <>
             <ThemePicker />
+            {themeOf(s.theme).decoration && <Toggle label="Decorations" value={s.decorations} onChange={v => setSettings({ decorations: v })}
+              help="The pictures of this theme, behind the rack and in the empty space of the tracks. They stand still, and never lie under text or on a module." />}
             <CablePaletteEditor />
             <TrackPaletteEditor />
             <SectionPaletteEditor />

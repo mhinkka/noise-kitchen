@@ -37,6 +37,6 @@
 --rack:#161618;--rail:#4a4b50;--rail-low:#2d2e32;--rack-back:#1c1d20;--rack-hole:#0f0f11;
 /* Code */
 --code-comment:#7d8590;--code-string:#9ad27a;--code-number:#e59a6b;--code-name:#8cc4ff;--code-call:#d7b6ff;--code-type:#f7d87c;
-/* The shadow under what floats */
---cast:#000000bb;
+/* The shadow under what floats, how round corners are, how far lights shine, what lies over the panels; the pictures of a decorated theme */
+--cast:#000000bb;--corner:1;--glow:1;--surface:none;--deco-rack:none;--deco-corner:none;--deco-small:none;
 }

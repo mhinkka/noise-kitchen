@@ -1,8 +1,8 @@
 /* Dialogs (.lib), the Settings rows, the module help window and the tooltip. */
-.lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-radius:12px;box-shadow:0 20px 60px var(--cast);overflow:hidden}
+.lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-radius:calc(12px*var(--corner));box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .lib>header{display:flex;align-items:center;justify-content:space-between;padding:3px 6px 3px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .lib h2{margin:0;font:700 28px/1.05 var(--cond)}
-.close{width:44px;height:44px;border:0;border-radius:8px;background:transparent;font-size:26px;cursor:pointer}
+.close{width:44px;height:44px;border:0;border-radius:calc(8px*var(--corner));background:transparent;font-size:26px;cursor:pointer}
 .close:hover{background:var(--hover)}
 .lib-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:auto}
 .lib-grid>section{padding:8px 20px 22px}
@@ -10,29 +10,29 @@
 .lib h3{margin:14px 0 8px;font:700 19px/1.2 var(--cond)}
 .lib h4{margin:12px 0 6px;font:600 14px/1.2 var(--cond);color:var(--mute)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
-.card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid var(--edge);background:var(--raised);cursor:pointer;min-height:44px}
+.card{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:calc(8px*var(--corner));border:1px solid var(--edge);background:var(--raised);cursor:pointer;min-height:44px}
 .card:hover{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
 .card.cur{border-color:var(--accent)}
 .card b{font:700 17px/1.15 var(--cond)}
 .card span{font-size:13px;line-height:1.35;color:var(--ink-dim)}
 .saveform label,.sub{display:block;font-size:14px;color:var(--mute);margin:4px 0}
 .saveform div{display:flex;gap:8px}
-.lib input:not([type=file]):not([type=checkbox]),.lib textarea{flex:1;width:100%;min-height:44px;padding:8px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--well);font-size:16px}
+.lib input:not([type=file]):not([type=checkbox]),.lib textarea{flex:1;width:100%;min-height:44px;padding:8px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);font-size:16px}
 .lib textarea{font:13px/1.4 ui-monospace,Consolas,monospace;resize:vertical;margin-bottom:8px}
-.lib button:not(.card):not(.close){min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--edge);background:var(--lifted);cursor:pointer}
+.lib button:not(.card):not(.close){min-height:44px;padding:8px 14px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--lifted);cursor:pointer}
 .lib button:not(.card):not(.close):hover:not(:disabled){background:var(--hover)}
 .lib button:disabled{opacity:.45;cursor:default}
 .lib .primary{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--on-accent);font-weight:600}
 .lib .danger{background:var(--danger-bg)!important;border-color:var(--danger)!important}
-.note{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:var(--on-bg);border:1px solid color-mix(in srgb,var(--good) 40%,transparent);font-size:14px}
+.note{margin:8px 0 0;padding:8px 10px;border-radius:calc(6px*var(--corner));background:var(--on-bg);border:1px solid color-mix(in srgb,var(--good) 40%,transparent);font-size:14px}
 .note.bad{background:var(--accent-bg-soft);border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
 .empty{margin:0 0 8px;font-size:14px;color:var(--mute)}
 .saved{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.saved li{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:8px;background:var(--raised)}
+.saved li{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:calc(8px*var(--corner));background:var(--raised)}
 .saved li>div{flex:1;display:flex;flex-direction:column}
 .saved li span{font-size:12px;color:var(--mute)}
 .filebtns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
-.filepick{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--edge);background:var(--lifted);cursor:pointer}
+.filepick{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--lifted);cursor:pointer}
 .filepick:focus-within{outline:2px solid var(--solo)}
 .filepick input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .lib.small{width:min(620px,100%)}
@@ -42,14 +42,14 @@
 .exportrow label{display:flex;align-items:center;gap:8px;font-size:15px}
 .lib .exportrow input{flex:none;width:90px}
 .lib .exportrow input[type=checkbox]{width:auto}
-.exportrow select{min-height:44px;padding:6px 8px;border-radius:6px;border:1px solid var(--edge);background:var(--well);color:inherit;font-size:15px}
+.exportrow select{min-height:44px;padding:6px 8px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);color:inherit;font-size:15px}
 .lib progress{width:100%;height:10px;margin:6px 0;accent-color:var(--accent)}
 /* Settings dialog rows */
 .set-row{margin:0 0 14px;padding:0 0 12px;border:0;border-bottom:1px solid var(--line)}
 .set-row legend{padding:0;font:700 17px/1.2 var(--cond)}
 .set-row .empty{margin:4px 0 8px}
 .set-opts{display:flex;flex-wrap:wrap;gap:6px}
-.set-opts label{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--edge);border-radius:18px;background:var(--raised);cursor:pointer;font-size:14px}
+.set-opts label{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--edge);border-radius:calc(18px*var(--corner));background:var(--raised);cursor:pointer;font-size:14px}
 .set-opts label.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
 .set-opts input{position:absolute;opacity:0;pointer-events:none}
 .set-opts label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
@@ -64,7 +64,7 @@
 .sharerow input{font:13px/1.4 ui-monospace,Consolas,monospace!important}
 @media(max-width:760px){.lib-grid{grid-template-columns:minmax(0,1fr)}.lib-grid>section+section{border-left:0;border-top:1px solid var(--line)}}
 
-.help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-top:6px solid var(--acc);border-radius:12px;box-shadow:0 20px 60px var(--cast);overflow:hidden}
+.help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-top:6px solid var(--acc);border-radius:calc(12px*var(--corner));box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .help>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:5px 6px 5px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .help h2{margin:0;font:700 34px/1.05 var(--cond)}
 .help header p{margin:2px 0 0;color:var(--mute)}
@@ -79,11 +79,11 @@
 .help dl{margin:0;display:grid;gap:2px}
 .help dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .help dt{font:700 16px/1.3 var(--cond)}
-.help dt small{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:var(--soft);color:var(--mute);font:600 12px/1.6 var(--cond)}
+.help dt small{display:inline-block;margin-left:6px;padding:0 6px;border-radius:calc(4px*var(--corner));background:var(--soft);color:var(--mute);font:600 12px/1.6 var(--cond)}
 .help dd{margin:0;color:var(--ink-soft);font-size:15px;line-height:1.5}
 @media(max-width:560px){.help dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
 
-.tip{position:fixed;z-index:210;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;border-radius:7px;background:var(--tip);border:1px solid var(--edge);color:var(--ink);box-shadow:0 8px 24px var(--cast);pointer-events:none;font-size:14px;line-height:1.45}
+.tip{position:fixed;z-index:210;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;border-radius:calc(7px*var(--corner));background:var(--tip);border:1px solid var(--edge);color:var(--ink);box-shadow:0 8px 24px var(--cast);pointer-events:none;font-size:14px;line-height:1.45}
 .tip b{display:block;margin-bottom:2px;font:700 15px/1.2 var(--cond);color:var(--accent-ink)}
 .tip span{display:block}
 .tip .tipnow{margin-top:4px;color:var(--on-ink);font-variant-numeric:tabular-nums}
@@ -93,7 +93,7 @@
 .ai-key-row input{flex:1;min-width:200px;font:14px var(--mono,monospace)}
 .ai-key-row .empty{flex:1;margin:0}
 .ai-key-problem{margin:8px 0 0;color:var(--bad-ink);font-size:14px}
-.ai-policy{margin:8px 0;padding:8px 12px;border-radius:6px;border:1px solid var(--accent-edge);background:var(--accent-bg-soft);color:var(--sub-ink);font-size:13px;line-height:1.45}
+.ai-policy{margin:8px 0;padding:8px 12px;border-radius:calc(6px*var(--corner));border:1px solid var(--accent-edge);background:var(--accent-bg-soft);color:var(--sub-ink);font-size:13px;line-height:1.45}
 .ai-policy b{display:block;color:var(--accent-ink);font-size:14px}
 .ai-policy p{margin:6px 0 0}
 .ai-policy ul{margin:4px 0 0;padding-left:18px}
@@ -111,5 +111,5 @@
 
 .lib>[role=tabpanel]{min-height:0} /* a pinned dialog (ui/dialogDrag.ts) scrolls its panel rather than growing past the window */
 /* The question before a backup is put back (backupRow.tsx) */
-.set-ask{margin:10px 0;padding:10px 12px;border:1px solid var(--accent-line);border-radius:6px;background:var(--accent-bg-soft)}
+.set-ask{margin:10px 0;padding:10px 12px;border:1px solid var(--accent-line);border-radius:calc(6px*var(--corner));background:var(--accent-bg-soft)}
 .set-ask p{margin:0 0 8px}

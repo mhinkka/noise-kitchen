@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { contrast, cssName, cssVariables, faded, MIXED, readable, themeOf, THEMES, type ColorName } from '../src/core/themes';
+import { contrast, colorVariables, cssName, faded, MIXED, readable, themeOf, styleVariables, THEMES, type ColorName } from '../src/core/themes';
+import { cableColorName, textOn, tidyPalette } from '../src/core/cableOps';
+import { FLOOR, RAIL, ROW } from '../src/core/decorations/drawing';
 import { getDef, moduleOrder } from '../src/modules';
 import { START_SCRIPT } from '../tools/startTheme';
 
@@ -25,8 +27,8 @@ it('names a colour as its CSS variable, and lets colours through', () => {
 
 it('starts the page in the colours of Mixed', () => {
   const inCss = [...styles.find(s => s.f === FIRST)!.css.matchAll(/(--[\w-]+):([^;]+);/g)].map(m => [m[1], m[2]]);
-  expect(inCss).toEqual(cssVariables(MIXED));
-  for (const t of THEMES) for (const [name, color] of cssVariables(t)) expect(color, `${t.name} ${name}`).toMatch(name === '--cast' ? /^#[0-9a-f]{8}$/ : /^#[0-9a-f]{6}$/);
+  expect(inCss).toEqual([...colorVariables(MIXED), ...styleVariables(MIXED, true)]);
+  for (const t of THEMES) for (const [name, color] of colorVariables(t)) expect(color, `${t.name} ${name}`).toMatch(/^#[0-9a-f]{6}$/);
 });
 
 it('has no colour written out in the styles or the UI', () => {
@@ -37,12 +39,12 @@ it('has no colour written out in the styles or the UI', () => {
 });
 
 it('names no colour as a variable that is something else', () => {
-  const names = new Set(cssVariables(MIXED).map(([name]) => name)), all = [...styles.filter(s => s.f !== FIRST).map(s => s.css), ...scripts.map(s => s.code)].join('\n');
+  const names = new Set([...colorVariables(MIXED), ...styleVariables(MIXED, true)].map(([name]) => name)), all = [...styles.filter(s => s.f !== FIRST).map(s => s.css), ...scripts.map(s => s.code)].join('\n');
   expect([...all.matchAll(/['"{;\s](--[\w-]+)(?:'|" as string\])?\s*:/g)].map(m => m[1]).filter(v => names.has(v))).toEqual([]);
 });
 
 it('uses every colour of a theme, and no variable that is none', () => {
-  const names = new Set(cssVariables(MIXED).map(([name]) => name)), all = [...styles.map(s => s.css), ...scripts.map(s => s.code)].join('\n');
+  const names = new Set([...colorVariables(MIXED), ...styleVariables(MIXED, true)].map(([name]) => name)), all = [...styles.map(s => s.css), ...scripts.map(s => s.code)].join('\n');
   const unused = Object.keys(MIXED.colors).filter(k => !all.includes(`var(${cssName(k)})`) && !new RegExp(`colors\\(\\)\\.${k}\\b|'${k}'`).test(all));
   expect(unused).toEqual([]);
   // Anything else read must be set by some style or component
@@ -70,12 +72,12 @@ const TEXT: [text: ColorName[], on: ColorName[]][] = [
 const MARKS: [mark: ColorName[], on: ColorName[]][] = [
   [list('solo focus select accent bad warn badEdge info meter key'), list('bg bar lane')], [list('strong'), list('lane clipBase')], [list('select solo was knobTick'), list('panelTop')], [list('select'), list('rack')],
 ];
-/** Pairs of Mixed that were so before there were themes, and are kept. */
-const KNOWN = ['mixed onFill danger', 'dark onFill danger', 'mixed solo panelTop', 'mixed was panelTop', 'mixed select panelTop', 'mixed panelSel panelBottom'];
+/** Pairs of Mixed that were so before there were themes, and are kept. Christmas has the same pale panels. */
+const KNOWN = ['mixed onFill danger', 'dark onFill danger', 'mixed solo panelTop', 'mixed was panelTop', 'mixed select panelTop', 'mixed panelSel panelBottom', 'christmas solo panelTop', 'christmas was panelTop', 'christmas select panelTop'];
 
 it('can be read in every theme', () => {
   const poor: string[] = [];
-  for (const t of THEMES) for (const [pairs, enough] of [[TEXT, 4.5], [MARKS, 3]] as const) for (const [on, under] of pairs) for (const a of on) for (const b of under) {
+  for (const t of THEMES) for (const [pairs, enough] of [[TEXT, t.id === 'contrast' ? 7 : 4.5], [MARKS, t.id === 'contrast' ? 4.5 : 3]] as const) for (const [on, under] of pairs) for (const a of on) for (const b of under) {
     const c = contrast(t.colors[a], t.colors[b]);
     if (c < enough && !KNOWN.includes(`${t.id} ${a} ${b}`)) poor.push(`${t.id} ${a} on ${b}: ${c.toFixed(1)}`);
   }
@@ -106,4 +108,44 @@ it('gives the page the background of the theme before the app is read, and never
   const { bg, mute } = themeOf('light').colors;
   expect(start('{"theme":"light"}')).toEqual({ '--bg': bg, '--mute': mute, background: bg, scheme: 'light' });
   for (const kept of ['{"theme":"mixed"}', '{}', '{"theme":"plaid"}', 'broken', null]) expect(start(kept)).toEqual({});
+});
+
+it('shows the pictures of a theme that has any, unless they are switched off', () => {
+  const pictures = (id: string, decorated: boolean) => styleVariables(themeOf(id), decorated).filter(([name]) => name.startsWith('--deco-')).map(([, value]) => value);
+  expect(pictures('halloween', false)).toEqual(['none', 'none', 'none']);
+  expect(pictures('light', true)).toEqual(['none', 'none', 'none']);
+  for (const p of pictures('halloween', true)) expect(p).toMatch(/^url\("data:image\/svg\+xml,[^"]+"\)$/);
+});
+
+it('draws pictures that are whole, load nothing and stand still', () => {
+  const drawn = THEMES.flatMap(t => (t.decoration ? Object.entries(t.decoration).map(([k, svg]) => ({ name: `${t.id} ${k}`, svg })) : []));
+  expect(drawn).toHaveLength(21);
+  for (const { name, svg } of drawn) {
+    expect(svg.replace('http://www.w3.org/2000/svg', ''), name).not.toMatch(/https?:|<script|<animate|NaN|undefined/);
+    const open: string[] = [];
+    for (const [, end, tag, self] of svg.matchAll(/<(\/?)(\w+)[^>]*?(\/?)>/g)) { if (end) expect(open.pop(), name).toBe(tag); else if (!self) open.push(tag); }
+    expect(open, name).toEqual([]);
+    for (const [, id] of svg.matchAll(/url\(#(\w+)\)/g)) expect(svg, name).toContain(`id="${id}"`);
+    expect(svg.length, name).toBeLessThan(20000);
+  }
+  expect(themeOf('halloween').decoration!.rack).toContain('#ff7a18');
+  for (const bright of ['#e3262e', '#1fae4b']) expect(themeOf('christmas').decoration!.rack).toContain(bright);
+});
+
+it('has a row of pictures as high as a row of the rack', () => {
+  expect(styles.find(s => s.f.startsWith('02-'))!.css).toContain(`var(--rail) ${FLOOR + 6}px ${FLOOR + RAIL}px,var(--rack-hole) ${FLOOR + RAIL}px ${ROW}px`);
+});
+
+it('suggests colours for cables, tracks and sections that are kept as they are, have names and can be seen', () => {
+  for (const { id, colors, palettes: { cables, sections } } of THEMES) {
+    expect([cables.length, sections.length], id).toEqual([7, 10]);
+    for (const p of [cables, sections]) {
+      expect(tidyPalette(p), id).toEqual(p);
+      expect(new Set(p.map(cableColorName)).size, id).toBe(p.length);
+      expect(p.filter(c => cableColorName(c).startsWith('#')), id).toEqual([]);
+    }
+    for (const c of sections) expect(contrast(c, textOn(c)), `${id} ${c}`).toBeGreaterThanOrEqual(id === 'synthwave' ? 4 : 4.3);
+    // The default colours are older than the themes; those made for one stand out on its lanes, its rack and its panels
+    if (cables !== MIXED.palettes.cables) for (const c of cables) for (const under of ['lane', 'rackBack'] as const) expect(contrast(c, colors[under]), `${id} ${c} ${under}`).toBeGreaterThanOrEqual(2.4);
+  }
 });

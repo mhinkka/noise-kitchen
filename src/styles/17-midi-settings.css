@@ -3,7 +3,7 @@
 .lib .midi-port input{flex:none;width:20px;min-height:20px;margin:0;accent-color:var(--accent)}
 .midi-port small{color:var(--mute)}
 .midi-light{flex:none;width:10px;height:10px;border-radius:50%;background:var(--edge)}
-.midi-light.on{background:var(--on);box-shadow:0 0 8px var(--on)}
+.midi-light.on{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
 .midi-details{margin-top:8px;font-size:13px}
 .midi-details summary{cursor:pointer;color:var(--mute)}
 /* As tall as it gets, so that the dialog does not grow under the pointer while messages come in */
