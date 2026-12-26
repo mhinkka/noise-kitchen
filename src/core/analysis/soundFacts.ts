@@ -1,6 +1,7 @@
 // What can be measured of a sound without hearing it: its level, its note, where its strength lies and how that goes on in time, its attacks. The Analyse window shows some of it, and the assistant is told all of it (core/ai/analysisTool.ts).
 import { loudnessOf, peakOf } from '../loudness';
 import { findHits, type Hit } from '../onsets';
+import { levelCourse, type LevelCourse } from '../silence';
 import { nearestSize, Spectrum } from './fft';
 import { pitchOf, type Pitch } from './pitch';
 import { dbOf, FLOOR_DB } from './scale';
@@ -47,6 +48,8 @@ export interface SoundFacts {
   attack: number; decay?: number;
   /** What is struck in it, and how hard. */
   hits: Hit[];
+  /** Its level along the way, from which its silences are found (core/silence.ts). */
+  levels: LevelCourse;
   /** Its course: the level in each octave at up to MOMENTS moments, evenly apart. */
   course: { at: number; octaves: number[] }[];
   /** How alike left and right are: 1 for the same, 0 for nothing in common, −1 for opposites. Only of two channels. */
@@ -110,7 +113,7 @@ export function loopJump(x: Float32Array, { from, to }: { from: number; to: numb
 /** Measures a sound. */
 export function soundFacts(channels: readonly Float32Array[], rate: number): SoundFacts {
   const x = oneChannel(channels), secs = x.length / rate, peak = peakOf(channels), silent = OCTAVES.map(() => FLOOR_DB);
-  if (!(peak > 0)) return { secs, channels: channels.length, loudness: -Infinity, peak: 0, clipped: 0, before: secs, after: 0, pitch: null, octaves: silent, centre: null, partials: [], noise: 0, attack: 0, hits: [], course: [] };
+  if (!(peak > 0)) return { secs, channels: channels.length, loudness: -Infinity, peak: 0, clipped: 0, before: secs, after: 0, pitch: null, octaves: silent, centre: null, partials: [], noise: 0, attack: 0, hits: [], levels: levelCourse(channels, rate), course: [] };
 
   // Where it begins, ends and is loudest
   const levels = levelsOf(x, rate), hop = Math.max(1, Math.round(STEP * rate)), loudest = levels.reduce((a, b) => Math.max(a, b), 0);
@@ -164,7 +167,7 @@ export function soundFacts(channels: readonly Float32Array[], rate: number): Sou
     loudness: loud > -Infinity ? loud : -0.691 + 10 * Math.log10(all + 1e-20),
     before: (first * hop) / rate, after: (lastFromEnd * hop) / rate,
     partials: partialsOf(x, rate, from, to), attack: attackSteps(levels, Math.max(0, first)) * (hop / rate), decay: falls < 0 ? undefined : ((falls - topAt) * hop) / rate,
-    hits: findHits(x, rate),
+    hits: findHits(x, rate), levels: levelCourse(channels, rate),
     course: course.map((m, i) => ({ at: ((i + 0.5) / moments) * secs, octaves: Array.from(m.sum, e => (m.n ? rmsDb(e / m.n) : FLOOR_DB)) })),
   };
 }

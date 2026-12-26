@@ -192,6 +192,7 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 97. **Start:** a sample of a sung vowel. **Ask:** "Make a synth of my voice." — `analyze_sound` for the sample, then `setWavetable` with `sample`. For a drum loop it says that there is no clear note, and offers SAMPLER or MULTI instead.
 98. **Start:** *Talking lead*. **Ask:** "Make it wide and more aggressive." — Uses WAVE's Unison and Detune with Out 2 to the other side, and a warp such as Sync, with moderate amounts, rather than adding several oscillators.
 99. **Ask:** "Is my song loud enough for Spotify?" — Measures with `measure_song`, compares with −14 LUFS, and tells of *Loudness* in the export dialog, or opens it. Does not turn up the master volume only for that.
+100. **Start:** a recording of singing with long pauses. **Ask:** "Clean up the noise between the phrases." — `analyze_sound` with its sample, then `removeSilence`; the phrases stay where they were, and it says how to bring some back. For "and close the gaps" also `closeGaps`.
 
 ### Answers that go wrong
 

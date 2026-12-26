@@ -134,6 +134,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
     ...own,
     [
       ...(slot ? [] : [{ act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt }]),
+      ...(take && !slot ? [{ act: 'silence', label: 'Remove silence…', tip: 'Takes out the quiet stretches and leaves the parts that sound as pieces, each where it was. The recording stays whole behind them, so you can pull an edge out again.' }] : []),
       ...(gaps && !slot ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
       ...(joins && !slot ? [{ act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }] : []),
       ...(take ? [{ act: 'whole', label: `Show the whole ${take.rounds ? 'round' : 'recording'}` }] : []),

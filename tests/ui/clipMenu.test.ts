@@ -18,7 +18,7 @@ describe('the menu of a clip', () => {
   it('has what is about the same thing in a sub-menu', () => {
     expect(groups({ ...facts, take })).toEqual([
       ['edit'], ['fit', 'Volume: louder quieter level', 'Pitch: semis tune melody', 'Playback: back repeat loop', 'Sample: slice sampleinfo analyse save'],
-      ['split', 'whole'], ['copy', 'cut', 'dup'], ['grid'], ['remove', 'all']]);
+      ['split', 'silence', 'whole'], ['copy', 'cut', 'dup'], ['grid'], ['remove', 'all']]);
     expect(groups(facts)).toEqual([['edit', 'humanize', 'bounce'], ['Playback: repeat loop'], ['split'], ['copy', 'cut', 'dup', 'duplinked'], ['grid', 'gridlinked'], ['remove', 'all']]);
     const more = { ...facts, crossfades: true, stacks: true, take: { ...take, levels: [[0, 0.5]] as const, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };
     expect(groups(more)[1]).toEqual(expect.arrayContaining(['Volume: louder quieter level nolevels crossfade nofades', 'Takes: round stack']));
@@ -37,7 +37,7 @@ describe('the menu of a clip', () => {
     expect(has({ ...facts, take })).not.toContain('cuthits');
   });
   it('offers to join several recordings, and to close gaps only where there are some', () => {
-    expect(groups({ ...facts, take, joins: true })).toContainEqual(['split', 'join', 'whole']);
+    expect(groups({ ...facts, take, joins: true })).toContainEqual(['split', 'silence', 'join', 'whole']);
     expect(groups({ ...facts, gaps: true })).toContainEqual(['split', 'gaps']);
     expect(has(facts)).not.toContain('gaps');
   });

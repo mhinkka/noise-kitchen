@@ -27,6 +27,7 @@ import { pickFollow } from './followMenu';
 import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
 import { RoundsMenu } from './roundsMenu';
+import { SilenceMenu } from './silenceMenu';
 import { TuneMenu } from './tuneMenu';
 import type { SongEdits } from './songEdits';
 import type { useClips } from './useClips';
@@ -68,6 +69,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   const [semis, setSemis] = useState<{ x: number; y: number; now: number } | null>(null);
   /** Where it is asked how to put the selected recordings in tune. */
   const [tuning, setTuning] = useState<{ x: number; y: number } | null>(null);
+  /** Where it is asked what silence to take out of them. */
+  const [silencing, setSilencing] = useState<{ x: number; y: number } | null>(null), endSilencing = useCallback(() => setSilencing(null), [setSilencing]);
   const { selected } = clips, one = selected.length === 1, songNow = useLatest(song);
   /** What is being joined or sliced. */
   const [making, setMaking] = useState<BounceWhat | null>(null), endMaking = useCallback(() => setMaking(null), [setMaking]), endTuning = useCallback(() => setTuning(null), [setTuning]);
@@ -129,6 +132,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'fit') setFitting({ x, y, clipId });
     else if (act === 'semis') setSemis({ x, y, now: take.semis ?? 0 });
     else if (act === 'tune') setTuning({ x, y });
+    else if (act === 'silence') setSilencing({ x, y });
     else if (act === 'back') turn(!take.back);
     else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Stacked recordings as takes');
     else if (act === 'onetake') change(withoutSpares, 'Kept only the take that plays');
@@ -155,6 +159,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
         onNumber={db => change(c => withGainDb(c, db), one ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
       {semis && <TransposeMenu {...semis} onSemis={n => change(c => withSemis(c, n), one ? 'Transposed a recording' : 'Transposed recordings')} onClose={() => setSemis(null)} />}
       {tuning && <TuneMenu {...tuning} ctx={engine.ctx} song={song} selected={selected} edits={edits} onClose={endTuning} />}
+      {silencing && <SilenceMenu {...silencing} ctx={engine.ctx} song={song} selected={selected} edits={edits} onDone={(parts, said) => { clips.select(parts); flash(said); }} onClose={endSilencing} />}
     </>,
   };
 }

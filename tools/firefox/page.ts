@@ -88,7 +88,9 @@ function testSong() {
   const notes = Array.from({ length: 32 }, (_, i) => ({ pitch: 36 + i % 3, start: i, length: 0.9, vel: 1 }));
   return { bpm: 120, tracks: [
     { id: 't1', instrument, vol: 0.1, clips: [{ id: 'notes', kind: 'notes', start: 0, length: 32, notes, waves: true }] },
-    { id: 't2', instrument, vol: 0.1, clips: [{ id: 'take', kind: 'audio', start: 0, length: 4, notes: [], audio: { sample: 'builtin:drums', at: 0, secs: 2 } }] },
+    { id: 't2', instrument, vol: 0.1, clips: [{ id: 'take', kind: 'audio', start: 0, length: 4, notes: [], audio: { sample: 'builtin:drums', at: 0, secs: 2 } },
+      // Goes on for two seconds after its recording has ended
+      { id: 'late', kind: 'audio', start: 8, length: 8, notes: [], audio: { sample: 'builtin:drums', at: 0, secs: 2 } }] },
   ] };
 }
 /** A WAV file of 16 bits and one channel. */
@@ -189,7 +191,7 @@ async function checks() {
     await press(/^Bass/, '.pm-over button');
     await press(/^Fat bass/, '.pm-over button');
     await until('The new instrument', () => played() === 'Fat bass');
-    must(all('.tl-lane [data-clip]').length === 2, 'the clips did not stay');
+    must(all('.tl-lane [data-clip]').length === 3, 'the clips did not stay');
     await press(/^Undo/);
     await until('The old instrument', () => played() === before);
     await press(/^Instrument of /, '.trk-inst button');
@@ -197,6 +199,35 @@ async function checks() {
     await until('Instrument properties', () => all('#lib-title').length === 1);
     await press(/^Close/, '.lib .close');
     await until('The dialog closed', () => !all('#lib-title').length);
+  });
+  await check('takes the silence out of a recording', async () => {
+    const e = await clip('late'), { x, y, width } = e.getBoundingClientRect(), { MouseEvent } = frame.contentWindow as Window & typeof globalThis;
+    e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x + 8, clientY: y + 8 }));
+    await press(/^Remove silence/, '.modmenu button');
+    await until('What it would take out', () => /^Takes out/.test(all('#tl-silence-about')[0]?.textContent ?? ''));
+    await press(/^Remove silence/, '.modmenu button');
+    await until('A shorter clip', () => all('.tl-lane [data-clip="late"]')[0].getBoundingClientRect().width < width * 0.7);
+    await press(/^Undo/);
+    await until('The whole clip', () => Math.abs(all('.tl-lane [data-clip="late"]')[0].getBoundingClientRect().width - width) < 1);
+  });
+  await check('selects a track by the background of its head', async () => {
+    const names = () => all('.trk-name'), now = () => names().findIndex(n => n.getAttribute('aria-current') === 'true'), other = now() ? 0 : 1;
+    const head = names()[other].closest('.trk-head')!, { PointerEvent, MouseEvent } = frame.contentWindow as Window & typeof globalThis;
+    head.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    head.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await until('The other track', () => now() === other);
+  });
+  await check('gives a track another instrument in the mixer', async () => {
+    await press(/^Mixer/);
+    const played = () => all('.mix-strip .mix-name').filter(seen)[1].textContent, before = played();
+    await press(/^Instrument of /, '.mix-strip .trk-inst button');
+    await press(/^Instruments by Category/, '.pm-over button');
+    await press(/^Bass/, '.pm-over button');
+    await press(/^Fat bass/, '.pm-over button');
+    await until('The new instrument', () => played() === 'Fat bass');
+    await press(/^Undo/);
+    await until('The old instrument', () => played() === before);
+    await press(/^Mixer/);
   });
   await check('undoes and does again', async () => {
     const [had] = [all('.tl-lane [data-clip]').length], e = await clip('take'), { PointerEvent, KeyboardEvent } = frame.contentWindow as Window & typeof globalThis;

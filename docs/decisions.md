@@ -2193,3 +2193,24 @@ To hear a change, build `tools/warpTrial/` after the app into `dist/warp-trial.h
 *What stays in `localStorage`:* the open song, which is saved after every change and as the page goes away; settings, favourites and categories, which are small; installed libraries, whose modules must be known before a song is read.
 
 **Don't.** Read a saved list while a file is being loaded: it is not there before `open`.
+
+## 148. Silence is taken out of recordings by cutting clips, and is counted from the loudest moment
+
+*Remove silence…* in the menu of a recording (`core/silence.ts`, `ui/tracks/silenceMenu.tsx`) and the assistant's `removeSilence`.
+
+- **Only clips change.** The parts that sound become pieces by the rules of splitting (`clipWithin`), each where it was, and the sample stays whole behind them, so an edge can be pulled out again.
+- **Quiet is so many dB under the loudest moment of the recording**, not under full scale, so that a softly recorded voice is treated as a loud one. Its volume in the clip, painted or not, does not count.
+- **The box suggests the number** from the noise in the quietest tenth of the recording, from 30 to 50 dB, and says what would go before anything does.
+- **A little is kept around each sound**, 0.05 s before and 0.15 s after, so that no word is clipped. A silence shorter than both together has nothing to take out.
+- **A clip with nothing but silence goes** when others beside it sound, but not when all are silent: then the number is wrong, more likely than the clips.
+- **The level along the way** is kept for each sample analysed, one byte for each 5 ms (`SoundFacts.levels`), so trying other numbers is at once. It takes the higher of the channels, as a mix of both can cancel out.
+- **Not for a clip of the grid to launch**, which has one place for one clip.
+
+## 149. A track's instrument is changed in its head, and the track keeps its name
+
+The ▾ in the head of a track and in its strip of the mixer (`ui/tracks/instrumentPick.tsx`, `swapInstrument` in `core/song.ts`).
+
+- **A name of the track's own stays**, in the toolbar's Instrument menu too, unless it was only the name of the instrument it had: a track must not go by an instrument it no longer has.
+- **A track without a name of its own has only the arrow**, as its name is the instrument's already, and a click on it opens the rack as before. In the mixer, where the instrument has a line to itself, it is always named: a wide button with only an arrow looks empty.
+- **An effect track is offered only instruments that hold RETURN**, since others would no longer hear what is sent to it. **A group has no dropdown**: its instrument is what makes it one.
+- **The view stays**, so that sounds can be compared while the song plays. Only a new, empty instrument opens its rack.

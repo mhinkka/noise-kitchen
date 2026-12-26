@@ -6,13 +6,17 @@ import { EDGE, MenuLists, ROW, tipAttrs, type MenuContent, type MenuEntry, type 
 import { subscribeSaved } from './savedChanges';
 import { ToolsMenuClose } from './toolsMenu';
 
+/** How much room a list is given beside its button, in pixels. */
+const LIST_WIDE = 280;
+
 /**
  * Places the main list, of n entries, over the page: under its button at r and at least as wide, moved up over the button
- * where there is no room below. The place does not change while a search changes how many entries there are.
+ * where there is no room below, and at the right edge of the page where there is little room beside it. The place does not change while a search changes how many entries there are.
  */
 function overPageStyle(r: DOMRect, n: number): React.CSSProperties {
-  const h = window.innerHeight, top = Math.max(EDGE, Math.min(r.bottom + 4, h - EDGE - (n * ROW + 10)));
-  return { position: 'fixed', top, left: r.left, minWidth: r.width, maxWidth: window.innerWidth - r.left - EDGE, maxHeight: h - top - EDGE, overflowY: 'auto' };
+  const h = window.innerHeight, w = window.innerWidth, top = Math.max(EDGE, Math.min(r.bottom + 4, h - EDGE - (n * ROW + 10)));
+  const across = w - r.left - EDGE < LIST_WIDE ? { left: 'auto', right: EDGE, maxWidth: w - 2 * EDGE } : { left: r.left, maxWidth: w - r.left - EDGE };
+  return { position: 'fixed', top, ...across, minWidth: r.width, maxHeight: h - top - EDGE, overflowY: 'auto' };
 }
 
 /**

@@ -18,6 +18,7 @@ import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
 import type { Melody } from '../analysis/melody';
 import { tuneChoices, tuned, TUNE_TO, type TuneTo } from '../takeTuning';
+import { guessUnder, MAX_QUIET, MAX_UNDER, MIN_QUIET, MIN_UNDER, USUAL_QUIET, withoutSilence, type LevelCourse } from '../silence';
 import { LINES, MAX_BEND_ST, type LineKind } from '../takeLines';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
 import { copyClips } from '../timeline';
@@ -25,14 +26,17 @@ import { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'transposeRecording', 'tuneRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'transposeRecording', 'tuneRecording', 'reverseRecording', 'splitAtHits', 'removeSilence', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
 export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly string[]).includes(op);
 
-/** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. hits, melody: those known of a sample. */
-export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined, melody?: (sample: string) => Melody | undefined): { song: Song; text: string; made: string[] } {
+/** What analyze_sound found in samples, by their ids; undefined for one it was not called with. */
+export interface HeardSamples { hits?(sample: string): readonly Hit[] | undefined; melody?(sample: string): Melody | undefined; levels?(sample: string): LevelCourse | undefined }
+
+/** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. heard: what is known of a sample by its sound. */
+export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, { hits, melody, levels }: HeardSamples = {}): { song: Song; text: string; made: string[] } {
   const where = `on “${trackName(track)}”`, along = (next: Song) => withLinesAlong(s, next, f);
   if (op === 'copyClip') return copyClip(s, track, clip, f);
   if (op === 'showClip') {
@@ -78,6 +82,7 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     return { song: putClip(s, track.id, withSemis(clip, semis)), text: `Transposed a recording ${where} by ${semisText(semis)} semitones`, made: [] };
   }
   if (op === 'splitAtHits') return splitAtHits(s, track, clip, f, hits);
+  if (op === 'removeSilence') return removeSilence(s, track, clip, f, levels);
   if (op === 'putOnBeat') return onTheBeat(s, track, clip, f);
   if (op === 'stretchToBeat') return stretchToBeat(s, track, clip, f, hits);
   if (op === 'clipVolume') {
@@ -146,6 +151,18 @@ function splitAtHits(s: Song, track: Track, clip: Clip, f: Fields, hits?: (sampl
   if (!beats.length) throw new ToolInputError(`No hit was found inside the clip ${clip.id}. Split it at bars with splitClip instead.`);
   const { song, parts } = cutAtAll(s, [{ id: clip.id, beats }]);
   return { song, text: `Split a recording on “${trackName(track)}” at ${beats.length === 1 ? 'a hit' : `${beats.length} hits`}`, made: parts };
+}
+
+/** Takes the silence out of a recording: what sounds stays where it was. */
+function removeSilence(s: Song, track: Track, clip: Clip, f: Fields, levels?: (sample: string) => LevelCourse | undefined) {
+  if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have silence to take out.`);
+  const known = levels?.(clip.audio.sample), least = f.optNum('atLeast', MIN_QUIET, MAX_QUIET) ?? USUAL_QUIET, asked = f.optNum('under', MIN_UNDER, MAX_UNDER);
+  if (!known) throw new ToolInputError(`The sound of ${clip.id} is not known yet: call analyze_sound with its sample “${clip.audio.sample}” first.`);
+  const under = asked ?? guessUnder([known]), done = withoutSilence(s, [clip.id], levels!, { under, least });
+  if (done.silent) throw new ToolInputError(`All that the clip ${clip.id} plays is more than ${under} dB below the loudest of its recording. Give a larger “under”, or remove the clip.`);
+  if (!done.gone) throw new ToolInputError(`Nothing in the clip ${clip.id} is ${under} dB below the loudest of its recording for ${least} seconds. A smaller “under” or “atLeast” finds more.`);
+  if (done.parts.length > MOST_CUTS) throw new ToolInputError(`That would leave ${done.parts.length} pieces, and ${MOST_CUTS} is the most. Give a larger “atLeast”.`);
+  return { song: done.song, text: `Took ${done.gone === 1 ? 'a silence' : `${done.gone} silences`} (${done.secs.toFixed(1)} seconds) out of a recording on “${trackName(track)}”`, made: done.parts.slice(1) };
 }
 
 /** The recordings of a track from one to another, or only the one, and the grid they are put on. */

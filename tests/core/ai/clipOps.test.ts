@@ -86,6 +86,18 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(song, [{ op: 'reverseRecording', clip: 'clip-notes' }], world)).toThrow(/holds notes/);
   });
 
+  it('take the silence out of a recording once its sound is known', () => {
+    // Loud for the first two of its ten seconds and for the last
+    const course = Uint8Array.from({ length: 2000 }, (_, i) => (i < 400 || i >= 1800 ? 12 : 150)), heard = { ...world, levels: (id: string) => (id === 'smp-a' ? course : undefined) };
+    expect(() => editSong(song, [{ op: 'removeSilence', clip: 'clip-rec' }], world)).toThrow(/analyze_sound/);
+    expect(() => editSong(song, [{ op: 'removeSilence', clip: 'clip-notes' }], heard)).toThrow(/holds notes/);
+    expect(() => editSong(song, [{ op: 'removeSilence', clip: 'clip-rec', under: 75 }], heard)).toThrow(/smaller/);
+    const cut = editSong(song, [{ op: 'removeSilence', clip: 'clip-rec' }], heard), was = song.tracks[0].clips.find(c => c.id === 'clip-rec')!, left = cut.song.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(left.start).toBe(was.start);
+    expect(left.length).toBeLessThan(was.length);
+    expect(cut.changes[0].text).toMatch(/^Took (a silence|\d silences) /);
+  });
+
   it('split a recording at the hits that were found in it, and put the pieces on the beat', () => {
     const hits = [{ at: 0, strength: 1 }, { at: 0.95, strength: 0.9 }, { at: 1.55, strength: 0.2 }, { at: 2.1, strength: 0.8 }], heard = { ...world, hits: (id: string) => (id === 'smp-a' ? hits : undefined) };
     expect(() => editSong(song, [{ op: 'splitAtHits', clip: 'clip-rec' }], world)).toThrow(/analyze_sound/);

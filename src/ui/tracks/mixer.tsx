@@ -1,4 +1,4 @@
-// The mixer: the master volume and then every track as a strip side by side, with its name, its buttons, what it sends to effect tracks, its pan,
+// The mixer: the master volume and then every track as a strip side by side, with its name, its instrument, its buttons, what it sends to effect tracks, its pan,
 // and a fader for its volume with its meter and levels in dB. It shows in the tracks pane in place of the timeline (the Mixer button).
 // The controls are those of the heads of the rows (trackMix.tsx), so both change the song the same way, lines along the song included.
 import { useCallback, useRef } from 'react';
@@ -14,12 +14,13 @@ import { useKeptScroll } from '../viewMemory';
 import type { SongEdits } from './songEdits';
 import { EffectChip, type TrackActions } from './trackHeader';
 import { GroupButton, tracksInSight, type GroupFolds } from './groupView';
+import { InstrumentPick, type InstrumentActions } from './instrumentPick';
 import { MixToggles, TrackPan, TrackSends, TrackVolume, type MixLineActions, type SendTarget } from './trackMix';
 
 /** The mixer. shownId: the track whose instrument is on show; effects: the song's effect tracks, which others send to, with their names; ducks: the ducking of the song; folds: which groups have their tracks folded away. */
 export function Mixer({ engine, song, shownId, effects, ducks, folds, lines, edits, actions, live }: {
   engine: Engine; song: Song; shownId: string; effects: readonly SendTarget[]; ducks: Ducks; folds: GroupFolds; lines: MixLineActions; edits: SongEdits;
-  actions: Pick<TrackActions, 'onInstrument' | 'onAnalyse'>;
+  actions: Pick<TrackActions, 'onInstrument' | 'onAnalyse' | keyof InstrumentActions>;
   /** Whether the meters move: not while nobody sees them. */
   live: boolean;
 }) {
@@ -36,7 +37,7 @@ export function Mixer({ engine, song, shownId, effects, ducks, folds, lines, edi
         </section>
         {tracksInSight(song, folds.has).map(t => (
           <Strip key={t.id} track={t} group={groupOf(song, t)} count={membersOf(song, t.id).length} folds={folds} engine={engine} shown={t.id === shownId} effects={effects} ducks={ducks} lines={lines} edits={edits}
-            onName={() => actions.onInstrument(t.id)} loudness={live ? loudness : null} />
+            actions={actions} onName={() => actions.onInstrument(t.id)} loudness={live ? loudness : null} />
         ))}
       </div>
     </div>
@@ -44,17 +45,18 @@ export function Mixer({ engine, song, shownId, effects, ducks, folds, lines, edi
 }
 
 /** One track's strip. loudness: reads how loud a track is, or null while the meters rest. */
-function Strip({ track: t, group, count, folds, engine, shown, effects, ducks, lines, edits, onName, loudness }: {
+function Strip({ track: t, group, count, folds, engine, shown, effects, ducks, lines, edits, actions, onName, loudness }: {
   track: Track; engine: Engine; shown: boolean; effects: readonly SendTarget[]; ducks: Ducks;
   /** The group it is in; how many tracks it has, if it is one; and which are folded. */
   group?: Track; count: number; folds: GroupFolds; lines: MixLineActions; edits: SongEdits;
-  onName(): void; loudness: ((id: string) => readonly [number, number]) | null;
+  actions: InstrumentActions; onName(): void; loudness: ((id: string) => readonly [number, number]) | null;
 }) {
   const name = trackName(t), effect = isEffectTrack(t), out = useRef<HTMLOutputElement>(null);
   const sends = <TrackSends track={t} engine={engine} effects={effects} ducks={ducks} edits={edits} />;
   return (
     <section className={'mix-strip' + (t.off || group?.off ? ' off' : '') + (group ? ' in-group' : '')} aria-label={name} style={{ '--trk': t.color, ...(group ? { '--grp': group.color } : {}) } as React.CSSProperties}>
       <button className="mix-name" aria-current={shown} onClick={onName} title={`${name}, played by ${instrumentName(t.instrument)}. Click to show its instrument.`}>{name}</button>
+      {!t.isGroup && <InstrumentPick track={t} wide actions={actions} />}
       <div className="mix-togs"><MixToggles track={t} edits={edits} /></div>
       {effect || t.isGroup
         ? <div className="mix-group">{effect ? <EffectChip /> : <GroupButton name={name} count={count} folded={folds.has(t.id)} onFold={() => folds.toggle(t.id)} />}{sends}</div>

@@ -3,6 +3,8 @@
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
 import type { Melody } from '../core/analysis/melody';
 import type { Hit } from '../core/onsets';
+import type { LevelCourse } from '../core/silence';
+import type { SoundFacts } from '../core/analysis/soundFacts';
 import type { Spectrogram } from '../core/analysis/spectrogram';
 import AnalysisWorker from './analysisWorker?worker&inline';
 import { onSampleSounds } from './samples';
@@ -27,8 +29,8 @@ export class SoundAnalysis {
   private readonly singer = new WorkerRunner<MelodyJob, MelodyFound>(() => new AnalysisWorker(), melodyFound);
   /** The melodies found, by sample id: a few kilobytes each. */
   private readonly melodies = new Map<string, Melody | null>();
-  /** The hits of the samples measured, by sample id: less than a kilobyte each. */
-  private readonly struck = new Map<string, readonly Hit[]>();
+  /** What is kept of all samples measured, by sample id: their hits, less than a kilobyte each, and their level along the way, 12 kilobytes a minute. */
+  private readonly measured = new Map<string, Pick<SoundFacts, 'hits' | 'levels'>>();
   /** By sample id, the latest used last. */
   private readonly kept = new Map<string, { picture: boolean; found: Promise<AnalysedSample | null> }>();
 
@@ -65,19 +67,25 @@ export class SoundAnalysis {
   melodyKnown(id: string): Melody | undefined { return this.melodies.get(id) ?? undefined; }
 
   /** The hits of a sample; null if it is not in this browser. */
-  async hits(ctx: BaseAudioContext, id: string): Promise<readonly Hit[] | null> { return this.struck.get(id) ?? (await this.sample(ctx, id))?.facts.hits ?? null; }
+  async hits(ctx: BaseAudioContext, id: string): Promise<readonly Hit[] | null> { return (await this.measure(ctx, id))?.hits ?? null; }
   /** The hits of a sample if it was measured before. */
-  hitsKnown(id: string): readonly Hit[] | undefined { return this.struck.get(id); }
+  hitsKnown(id: string): readonly Hit[] | undefined { return this.measured.get(id)?.hits; }
+  /** The level of a sample along the way; null if it is not in this browser. */
+  async levels(ctx: BaseAudioContext, id: string): Promise<LevelCourse | null> { return (await this.measure(ctx, id))?.levels ?? null; }
+  /** The same if it was measured before. */
+  levelsKnown(id: string): LevelCourse | undefined { return this.measured.get(id)?.levels; }
 
   /** Forgets what was found of some samples. */
-  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.struck.delete(id); }); }
+  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.measured.delete(id); }); }
+
+  private async measure(ctx: BaseAudioContext, id: string) { return this.measured.get(id) ?? (await this.sample(ctx, id))?.facts; }
 
   private async work(ctx: BaseAudioContext, id: string, picture: boolean): Promise<AnalysedSample | null> {
     const plain = await zoneSounds.sample(ctx, id);
     if (!plain) return null;
     const { buffer, scale } = plain;
     const found = await this.runner.run({ channels: channelsOf(buffer), rate: buffer.sampleRate, picture });
-    this.struck.set(id, found.facts.hits);
+    this.measured.set(id, { hits: found.facts.hits, levels: found.facts.levels });
     return { buffer, scale, ...found };
   }
 }
@@ -90,4 +98,10 @@ onSampleSounds(ids => soundAnalysis.forget(ids));
 export async function hitsOfSamples(ctx: BaseAudioContext, ids: readonly string[]): Promise<(id: string) => readonly Hit[]> {
   const found = new Map(await Promise.all([...new Set(ids)].map(async id => [id, await soundAnalysis.hits(ctx, id).catch(() => null) ?? []] as const)));
   return id => found.get(id) ?? [];
+}
+
+/** The levels of some samples along the way, found first where they are not known; those that cannot be read are left out. */
+export async function levelsOfSamples(ctx: BaseAudioContext, ids: readonly string[]): Promise<ReadonlyMap<string, LevelCourse>> {
+  const found = await Promise.all([...new Set(ids)].map(async id => [id, await soundAnalysis.levels(ctx, id).catch(() => null)] as const));
+  return new Map(found.flatMap(([id, levels]) => (levels ? [[id, levels] as const] : [])));
 }

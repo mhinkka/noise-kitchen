@@ -72,6 +72,8 @@ Switch on **Mic** on a track, arm it with *R* and press record: what the microph
 
 **Clean up a take** by splitting it where the playhead is (Ctrl+E) and removing or moving the parts; parts that still follow each other play on without a gap. The round handles at the top corners of a recording fade it in and out, and where two recordings overlap they can crossfade. The recording itself is never changed, so *Show the whole recording* brings everything back.
 
+**Take out the silence:** right-click a recording and choose *Remove silence…*. The quiet stretches go, such as a singer's pauses with their noise, and what sounds stays where it was, as pieces. The box suggests how quiet that is, from the noise in the recording, and says what would go; change how quiet, or how long a silence must last. Nothing is lost: pull an edge of a piece to bring some back.
+
 **Play the pieces of a loop from the keyboard:** right-click a recording and choose *Sample → Slice to keys, on a new track*. It is cut at its hits, or as you have cut it if you select several pieces, and each piece goes on a key of a MULTI, from C2 up. A clip of notes plays them where they were, so it sounds as before; then change the notes to make another beat, or play your own on the keys or pads. A MULTI has 16 keys at most, so a recording with more hits is cut at the strongest, and pieces that sound the same share a key. The old track is switched off, or keeps what else it plays.
 
 **Turn notes into a recording** (other programs call it bouncing) to do with them what only a recording can do: chop up a pad, fade it, stretch it. Right-click a clip and choose *Turn into a recording*, and its sound takes the place of its notes, with what rings on after them. It sounds the same as before, since the volume, pan and effects of the track still work on it, and it follows the song’s tempo. In the grid of clips to launch, the end of a round rings over the start of the next. For a whole track choose *Sound → Turn into recordings on a new track* in its ⋯ menu: the recordings go on a track below, a clip for each part that sounds, and the track itself stays with its notes, switched off. The recordings are among your samples, so SAMPLER and MULTI can play them too.
@@ -266,7 +268,7 @@ Click the pin beside a tool in the menu to keep it in the toolbar at every width
 
 #### Mixer
 
-**Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), *ON*, *M* and *S*, what it sends to effect tracks, how much it ducks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.
+**Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), its instrument (the ▾ gives it another, as in the head of the track), *ON*, *M* and *S*, what it sends to effect tracks, how much it ducks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.
 
 Under each fader is its volume in percent and dB, and over the meter the loudest peak so far, in dB: it turns red over full scale, and a click starts it again.
 
@@ -589,6 +591,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Fit a loop to the song’s tempo, or give it its own speed back | Right-click the recording → *Fit to the song’s tempo…* | Hold the recording, same entry |
 | Fade a recording in or out | Drag the round handle at its top corner; with the handle in focus, arrow keys, with Shift for more | Tap the recording, then drag the handle |
 | Make a recording last longer or shorter at the same pitch | Drag the grip with slanted lines at its bottom corner, or its edge with Shift held (Alt: without the grid), from an eighth to twice as long | Tap the recording, then drag the grip with slanted lines at its bottom corner; zoom in if a short one shows none. Or hold it → *Fit to the song’s tempo…*, and type how many beats it is to last |
+| Take the silence out of a recording | Right-click it → *Remove silence…*, for all recordings selected | Hold it, and choose the same |
 | Close the gaps between clips, or between pieces of a recording | Select them (Shift- or Ctrl-click), then right-click one → *Close the gaps between them* | Hold a finger on one of those selected, same entry |
 | Swap clips that follow each other without gaps | Drag one over another → *Change their order* | Tap the clip, drag it over another → *Change their order* |
 | Crossfade two recordings | Drop one over the end of the other → *Crossfade the recordings*; or right-click one where they overlap already | Hold one that overlaps → *Volume → Crossfade where it overlaps* |
@@ -677,7 +680,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
 | Select a track | Click the background of its head, beside the buttons. The keys that copy and delete a track then mean this one | Tap it there |
 | Open a track's instrument | Click the track's name: the rack opens below the tracks if it is not on show | Tap the track's name |
-| Give a track another instrument | Click the instrument’s name with the ▾ in the track’s head, or only the ▾ if the track has no name of its own | The same |
+| Give a track another instrument | Click the instrument’s name with the ▾ in the track’s head or in the mixer, or only the ▾ if the track has no name of its own | The same |
 | Choose a theme | *Settings → Colors*, then click a picture | The same |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
 | Resize Settings, Samples, or the properties of an instrument, a song or a sample | Drag the grip in the bottom-right corner | Drag the grip with a finger |

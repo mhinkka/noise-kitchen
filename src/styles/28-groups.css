@@ -1,6 +1,6 @@
 /* Track groups (ui/tracks/groupView.tsx): the tracks in one have its colour at their left, before their own */
 .trk-head .trk-group,.mix-strip .trk-group{flex:none;padding:2px 7px;border:1px solid var(--accent-line);border-radius:calc(6px*var(--corner));background:none;color:var(--accent-ink);font-size:11px;white-space:nowrap}
-.mix-group{grid-row:3;display:flex;flex-direction:column;gap:6px}
+.mix-group{grid-row:4;display:flex;flex-direction:column;gap:6px}
 .mix-strip .trk-group{align-self:center}
 .trk-slot.in-group .trk-head{padding-left:10px;border-left:8px solid var(--grp)}
 .trk-slot.in-group .trk-head::before{content:"";position:absolute;left:2px;top:0;bottom:0;width:5px;background:var(--trk)}
