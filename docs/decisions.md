@@ -2224,3 +2224,13 @@ The ▾ in the head of a track and in its strip of the mixer (`ui/tracks/instrum
 - **The rule compares more than an imported file has:** recordings with all that was done to them, clips to launch and their scenes. What was soloed, muted or turned down before may stay so: otherwise every edit of such a song would be refused.
 - **Only what the user loaded or recorded is measured** and told: the names of the app's own samples say enough.
 - **A song modified twice in the same words** gets the line about it in its description once.
+
+## 151. The assistant is told as much of a track as of a sample, and can play a test note
+
+Before, `analyze_sound` told the level and octaves of a track and no more, so the assistant could not check what its own knobs did to a sound.
+
+- **A track by itself gets all that has a meaning over some bars:** octaves, partials, width, its first attack, when things start and its course. What it is compared with gets only level and octaves, which is what the comparison needs. No note is named, nor how noisy it is, as many notes together look like noise; nor clipping, as the render is quiet.
+- **A test note (`note`)** is a song of its own (`testNote` in `core/ai/analysisTool.ts`): the instrument alone at the song's tempo, without its mix, sends and lines, so that before and after an edit differ only by the edit. It is played in the second bar, as every render starts a bar early.
+- **What happens when the key is let go** is measured only here (`letGo` in `core/silence.ts`), as only here is it known when that is.
+- **No probe inside an instrument.** To hear a module without the next one, the assistant can bypass it and play the note again.
+- The song is not changed, so nothing is asked and there is no undo step.

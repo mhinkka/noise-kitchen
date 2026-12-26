@@ -1,31 +1,42 @@
-// The assistant's tool that analyses sounds, as it cannot hear them: samples, or a few bars of a track against another or the rest of the mix. Here are
+// The assistant's tool that analyses sounds, as it cannot hear them: samples, a few bars of a track against another or the rest of the mix, or one
+// test note on the instrument of a track. Here are
 // the tool, the check of its input, and the words for what was measured (core/analysis/soundFacts.ts); ai/soundAnalyst.ts does the work.
-// Numbers and words rather than a picture: they are more exact and stay in the conversation. See decision 92.
+// Numbers and words rather than a picture: they are more exact and stay in the conversation. See decisions 92 and 151.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { Melody } from '../analysis/melody';
 import { FLOOR_DB, hzText } from '../analysis/scale';
 import { OCTAVES, type SoundFacts } from '../analysis/soundFacts';
 import { pitchWords, timeText } from '../analysis/words';
+import { withoutLines } from '../automation';
 import { dbText } from '../levels';
 import { guessBeats } from '../loopTempo';
-import { trackName, type Song } from '../song';
+import { noteName } from '../params';
+import { letGo } from '../silence';
+import { makeClip, songFromPatch, trackName, type Song } from '../song';
+import { noteRoute } from '../songPlayback';
+import { heardTracks } from '../songShare';
 import { flatten } from '../subpatch';
 import type { SongPiece } from '../analysis/songParts';
 import type { Loop } from '../wavFile';
 import { barsText, measurePlan, type Stretch } from './measureTool';
 import { melodyFacts } from './melodyOps';
 import { Fields } from './opFields';
+import { pitchOf as pitchGiven } from './operations';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The most samples in one call. */
 export const MOST_SAMPLES = 8;
+
+/** The longest a test note is held, and how long it is left to ring after that, in seconds. */
+const MOST_HOLD = 4, RINGS = 3;
 
 /** The tool. */
 export const ANALYSIS_TOOL: BetaTool = {
   name: 'analyze_sound', eager_input_streaming: true,
   description: `Analyses sound, as you cannot hear it. Changes nothing. Give either
 - samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Also whether its waves can become a wavetable for WAVE.
-- or track, and perhaps against: a track of the song over a few bars, in which octaves it is loud, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
+- or track, and perhaps against: a track of the song over a few bars: its level, octaves, partials, how wide it is, its first attack, when things start and its course in time, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
+- or track and note: that one note played on the track's instrument alone, apart from the song, without the track's volume, pan, sends and lines. It tells the most of a sound you shape with edit_instrument: how far it is in tune, its attack and what it does when let go, its partials and course, which notes that overlap would blur. Use it before and after a change to see what it did.
 These are numbers, not hearing: say what they suggest (“probably a snare”) as a guess, and what was measured as measured.`,
   input_schema: {
     type: 'object', additionalProperties: false,
@@ -33,16 +44,35 @@ These are numbers, not hearing: say what they suggest (“probably a snare”) a
       samples: { type: 'array', items: { type: 'string' }, description: `Samples by id or name, at most ${MOST_SAMPLES}.` },
       track: { type: 'string', description: 'A track (id or name), or "mix" for the whole song.' },
       against: { type: 'string', description: 'With a track: another track to compare it with, or "rest" for the rest of the mix. Left out: the rest.' },
+      note: { type: 'string', description: 'With a track: a test note, such as “C4”, or the pitch of a drum. No bars and nothing against it then.' },
+      hold: { type: 'number', description: `With a note: how many seconds it is held, up to ${MOST_HOLD}; 1 if left out. What rings on after it is heard too.` },
+      velocity: { type: 'integer', description: 'With a note: how hard it is struck, 1 to 100; 80 if left out.' },
       bar: { type: 'integer', description: 'With a track: the first bar, from 1. Left out: where most happens.' },
       bars: { type: 'integer', description: 'With a track: how many bars, at most 20 seconds of them.' },
     },
   },
 };
 
-/** What is asked: samples as they were named, or pieces of the song over some bars. */
+/** A test note: the song that plays only it, where in that it starts and ends with what rings on, and how long it is held, in seconds. */
+export interface TestNote { song: Song; name: string; pitch: number; at: Stretch; hold: number }
+
+/** What is asked: samples as they were named, one note on a track's instrument, or pieces of the song over some bars. */
 export type AnalysisAsked =
   | { samples: string[] }
+  | { test: TestNote }
   | { piece: SongPiece; name: string; over?: { piece: SongPiece; name: string }; at: Stretch };
+
+/** A test note on a track's instrument: a song of that alone, at the tempo of the song, in whose second bar the note is played. */
+function testNote(s: Song, f: Fields): TestNote {
+  const t = trackIn(s, f.str('track')), given = f.raw('note'), pitch = pitchGiven(given), hold = f.optNum('hold', 0.05, MOST_HOLD) ?? 1, vel = (f.optNum('velocity', 1, 100) ?? 80) / 100;
+  f.done();
+  if (pitch === undefined) throw new ToolInputError(`“note” must be a pitch such as “C4”, not ${JSON.stringify(given)}.`);
+  if (!noteRoute(t.instrument).names.length) throw new ToolInputError(`Nothing in the instrument of ${trackName(t)} plays notes, so it cannot play a test note. Analyse the track over some bars instead.`);
+  const plain = songFromPatch(withoutLines(t.instrument)), beats = (secs: number) => (secs * s.bpm) / 60, from = plain.beatsPerBar, length = beats(hold + RINGS);
+  const song: Song = { ...plain, bpm: s.bpm, tracks: [{ ...plain.tracks[0], id: t.id, vol: 1, pan: 0, clips: [makeClip(from, length, [{ pitch, start: 0, length: beats(hold), vel }])] }] };
+  if (!heardTracks(song).length) throw new ToolInputError(`The instrument of ${trackName(t)} has no AUDIO module that sounds, so nothing of it can be heard.`);
+  return { song, name: trackName(t), pitch, at: { from, to: from + length }, hold };
+}
 
 /** Reads the tool's input. */
 export function analysisAsked(s: Song, input: unknown): AnalysisAsked {
@@ -55,6 +85,7 @@ export function analysisAsked(s: Song, input: unknown): AnalysisAsked {
     return { samples };
   }
   if (!f.has('track')) throw new ToolInputError('analyze_sound needs samples, or a track.');
+  if (f.has('note')) return { test: testNote(s, f) };
   const key = f.str('track'), other = f.optStr('against'), plan = measurePlan(s, { bar: f.raw('bar'), bars: f.raw('bars') });
   f.done();
   const mix = key.trim().toLowerCase() === 'mix' && !s.tracks.some(t => trackName(t).toLowerCase() === 'mix');
@@ -91,27 +122,36 @@ const HOW_TO_READ = `Levels in dB, 0 is as loud as can be, - is nothing. The ten
 /** Attacks told by their times before the rest are only counted, and the fewest for which a tempo is guessed. */
 const ATTACKS = 12, RHYTHM = 4;
 
+/** Whether left and right differ, in words. */
+const sidesText = (f: SoundFacts) => (f.channels > 1 ? `stereo${f.alike === undefined ? '' : f.alike > 0.99 ? ' (both sides the same)' : `, sides alike ${f.alike.toFixed(2)}`}` : 'mono');
+/** What makes up the sound: its octaves, how noisy it is, and its strongest partials. many: of many sounds, whose notes together look like noise, so that this is not told. */
+const madeOf = (f: SoundFacts, many = false) => ({
+  octaves: row(f.octaves), ...(f.centre ? { centre: hzText(f.centre) } : {}), ...(many ? {} : { character: `${characterText(f.noise)} (${f.noise.toFixed(2)})` }),
+  ...(f.partials.length ? { partials: f.partials.map(p => `${hzText(p.hz)} ${Math.round(p.db)}`).join(', ') } : {}),
+});
+/** When things start in a sound, where there is more than one. */
+const startsIn = (f: SoundFacts) => (f.hits.length > 1 ? { startsAt: `${f.hits.slice(0, ATTACKS).map(h => h.at.toFixed(2)).join(', ')} s${f.hits.length > ATTACKS ? ` and ${f.hits.length - ATTACKS} more` : ''}` } : {});
+/** The octaves of a sound along the way, as far as there is any. */
+const courseOf = (f: SoundFacts) => f.course.filter((_, i) => f.course.slice(i).some(m => m.octaves.some(v => db(v) !== '-'))).map(m => `${m.at.toFixed(2)} s: ${row(m.octaves)}`);
+
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
 function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
   const beats = f.hits.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
   return {
     sample: name, id,
-    length: `${timeText(f.secs)}, ${f.channels > 1 ? `stereo${f.alike === undefined ? '' : f.alike > 0.99 ? ' (both sides the same)' : `, sides alike ${f.alike.toFixed(2)}`}` : 'mono'}${rate ? `, a file at ${rate} Hz, which can hold nothing above ${hzText(rate / 2)}` : ''}`,
+    length: `${timeText(f.secs)}, ${sidesText(f)}${rate ? `, a file at ${rate} Hz, which can hold nothing above ${hzText(rate / 2)}` : ''}`,
     level: `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB${f.clipped ? `, cut off flat in ${f.clipped} place${f.clipped === 1 ? '' : 's'}` : ''}`,
     silence: `${timeText(f.before)} before, ${timeText(f.after)} after`,
     ...(melody ? { melody: melodyFacts(melody) } : {}),
     [melody ? 'oneNote' : 'note']: melody ? 'none: it is a melody' : `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
     ...(melody === null ? { melody: 'none that could be followed: it works for one voice at a time, without much noise' } : {}),
     ...(waves ? { wavetable: 'setWavetable of edit_instrument can make one of it' } : {}),
-    octaves: row(f.octaves),
-    ...(f.centre ? { centre: hzText(f.centre) } : {}),
-    character: `${characterText(f.noise)} (${f.noise.toFixed(2)})`,
-    ...(f.partials.length ? { partials: f.partials.map(p => `${hzText(p.hz)} ${Math.round(p.db)}`).join(', ') } : {}),
+    ...madeOf(f),
     time: `attack ${timeText(f.attack)}, ${f.decay === undefined ? 'never 20 dB quieter than its loudest' : `20 dB quieter ${timeText(f.decay)} after its loudest`}`,
-    ...(f.hits.length > 1 ? { startsAt: `${f.hits.slice(0, ATTACKS).map(h => h.at.toFixed(2)).join(', ')} s${f.hits.length > ATTACKS ? ` and ${f.hits.length - ATTACKS} more` : ''}` } : {}),
+    ...startsIn(f),
     ...(beats ? { ifItIsALoop: `${+beats.beats.toFixed(2)} beats at ${beats.bpm.toFixed(1)} bpm (a guess)` } : {}),
-    course: f.course.map(m => `${m.at.toFixed(2)} s: ${row(m.octaves)}`),
+    course: courseOf(f),
     ...(jump === undefined ? {} : { loop: `its wave jumps by ${Math.round(jump * 100)}% of its peak where the loop goes round${jump > 0.1 ? ', which may click' : ''}` }),
   };
 }
@@ -132,17 +172,40 @@ export const coveredIn = (of: readonly number[], by: readonly number[]): { octav
   return of.flatMap((v, octave) => (v > FLOOR_DB && v >= top - MATTERS && by[octave] >= v - NEAR ? [{ octave, louder: by[octave] - v }] : []));
 };
 
+/** How far a sound falls to count as gone, in dB, and how far below its loudest it has died away. */
+const FALLS = 20, DEAD = 40;
+
+/** What a test note does when it is let go, in words. */
+function releaseText(f: SoundFacts, hold: number): string {
+  const { down, fell } = letGo(f.levels, hold, FALLS);
+  if (down >= DEAD) return 'it had died away before it was let go';
+  return `${down < 1 ? 'as loud as ever' : `${Math.round(down)} dB below its loudest`} when let go after ${timeText(hold)}, ${fell === undefined ? `and not ${FALLS} dB quieter ${RINGS} s later: it rings on, or never stops` : `then ${FALLS} dB quieter in ${timeText(fell)}`}`;
+}
+
+/** What was measured of a test note. */
+export function testNoteText({ name, pitch, hold }: TestNote, f: SoundFacts): string {
+  const played = { sound: `${noteName(pitch - 60)} on the instrument of ${name}, by itself` };
+  if (!f.peak) return JSON.stringify({ ...played, level: 'silent: at this note, held this long, nothing comes out' });
+  return JSON.stringify({
+    ...played, level: `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB, ${sidesText(f)}`,
+    note: `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
+    ...madeOf(f), attack: timeText(f.attack), release: releaseText(f, hold), ...startsIn(f), course: courseOf(f),
+    howToRead: `${HOW_TO_READ} The track's volume, pan, sends and lines are left out, and knobs with a line stand at their own values.`,
+  });
+}
+
 /** What was measured of a piece of the song, and of another over the same bars. */
 export function pieceText(s: Song, asked: Extract<AnalysisAsked, { piece: SongPiece }>, of: SoundFacts, over?: SoundFacts): string {
   const one = (name: string, f: SoundFacts) => ({ sound: name, level: f.peak ? `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB` : 'silent', octaves: row(f.octaves), ...(f.centre ? { centre: hzText(f.centre) } : {}) });
   const covered = over && of.peak ? coveredIn(of.octaves, over.octaves) : [];
   return JSON.stringify({
     analysed: barsText(s, asked.at), ...one(asked.name, of),
+    ...(of.peak ? { sides: sidesText(of), ...madeOf(of, true), firstAttack: timeText(of.attack), ...startsIn(of), course: courseOf(of) } : {}),
     ...(over && asked.over ? {
       against: one(asked.over.name, over),
       covered: covered.length ? covered.map(c => `${octaveText(c.octave)}: ${asked.over!.name} is ${Math.abs(c.louder) < 1 ? 'as loud' : `${Math.abs(Math.round(c.louder))} dB ${c.louder > 0 ? 'louder' : 'quieter'}`}`) : `Nowhere: where ${asked.name} is loud, ${asked.over.name} is quieter.`,
     } : {}),
-    howToRead: `${HOW_TO_READ} Averages over the bars: sounds that take turns do not cover each other, however loud.`,
+    howToRead: `${HOW_TO_READ} Averages over the bars: sounds that take turns do not cover each other, however loud. Partials are of all the notes around the loudest moment; for one sound by itself give a note.`,
   });
 }
 

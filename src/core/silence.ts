@@ -21,6 +21,19 @@ export function levelCourse(channels: readonly Float32Array[], rate: number): Le
   return Uint8Array.from(tops, v => (v > 0 ? Math.min(255, Math.max(0, Math.round(-20 * Math.log10(v) * PER_DB))) : 255));
 }
 
+/** What happens to a sound once its key is let go: how far below its loudest it was then, in decibels, and how long it took from there to fall by `fall` more and stay there; undefined if it never did. at: when the key was let go, in seconds. */
+export function letGo(course: LevelCourse, at: number, fall: number): { down: number; fell?: number } {
+  // The loudest of the tenth of a second before, as a low tone goes up and down
+  const key = Math.min(course.length, Math.round(at / STEP)), then = topOf(course.subarray(Math.max(0, key - 0.1 / STEP), Math.max(1, key)));
+  const quiet = (v: number) => v === 255 || v >= then + fall * PER_DB, stays = Math.round(0.04 / STEP);
+  let run = 0;
+  for (let i = key; i < course.length; i++) {
+    run = quiet(course[i]) ? run + 1 : 0;
+    if (run === stays) return { down: (then - topOf(course)) / PER_DB, fell: Math.max(0, i - stays + 1 - key) * STEP };
+  }
+  return { down: (then - topOf(course)) / PER_DB };
+}
+
 /** What counts as silence: below how many decibels under the loudest moment of the recording, and for how many seconds at least. */
 export interface Quiet { under: number; least: number }
 /** The limits of both. What is left keeps a little of the silence at both ends, so shorter ones have nothing to take out. */

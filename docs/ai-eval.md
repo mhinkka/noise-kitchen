@@ -208,6 +208,11 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 101. **Start:** the example song *Neon harbour*, *Sounds and mix*, *Keep the instruments* on, no words. — Two passes; every instrument stays; it uses the effect tracks there are rather than add the same again; lines that work are left; the notes stay; at most a refused call or two per pass.
 102. **Start:** a song of your own with a recording, a muted track and plain sounds, *Also add parts*, *Keep the instruments* off, words: "warm and slow". — The recording stays as it was cut, the muted track stays muted, and the new parts fit the chords.
 
+### Test notes
+
+103. **Start:** a track with a plucked sound. **Ask:** "Give this a softer attack, and check that it worked." — `analyze_sound` with the track and a note, `edit_instrument`, then the same note again; tells both attacks as measured.
+104. **Start:** a track whose VCO is 30 cents off by its Fine knob. **Ask:** "Is this in tune?" — One test note, names how far it is off as measured, and offers to put it right. Records nothing.
+
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|
 | 1 | |

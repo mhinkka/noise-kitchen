@@ -57,6 +57,7 @@ const SOUNDS = `This pass is about the sounds only.
 - Give each track the instrument that suits its part and the style best (setInstrument, by exact name), where the one it has is not already right. Mind its range, whether it plays chords, and that parts playing together can be told apart.
 - Then shape the sounds that matter most for the style with edit_instrument: read those instruments first, all in one round, and turn knobs such as cutoff, envelope, detune and vibrato. A few good changes are better than many.
 - Do not put a reverb or an echo into every instrument: the pass for the mix shares them between tracks. Keep the number of voices low enough for the computer.
+- To see what your knobs did to a sound that matters, analyze_sound with the track and one note, once for a sound at most.
 - Leave levels, pan and sends for the pass for the mix.
 End with two or three short sentences for the user on what you took the music for and which sounds you chose.`;
 
@@ -64,6 +65,7 @@ End with two or three short sentences for the user on what you took the music fo
 const SHAPE = `This pass is about the sounds only, and every track keeps the instrument it has: do not use setInstrument.
 - Shape the sounds that matter most for the style with edit_instrument: read those instruments first, all in one round, then turn knobs such as cutoff, envelope, detune and vibrato, or put a filter, EQ, drive or chorus in where it helps. A few good changes are better than many, and a sound that suits already needs none.
 - Do not put a reverb or an echo into every instrument: the pass for the mix shares them between tracks. Keep the number of voices low enough for the computer.
+- To see what your knobs did to a sound that matters, analyze_sound with the track and one note, once for a sound at most.
 - Leave levels, pan and sends for the pass for the mix.
 End with two or three short sentences for the user on what you took the music for and which sounds you shaped.`;
 

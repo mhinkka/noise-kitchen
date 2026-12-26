@@ -1,6 +1,6 @@
 // The words of the analysis tool, the check of its input, and the operations on samples that go with it.
 import { describe, expect, it } from 'vitest';
-import { analysisAsked, coveredIn, loopOf, sampleLine, samplesText } from '../../../src/core/ai/analysisTool';
+import { analysisAsked, coveredIn, loopOf, sampleLine, samplesText, testNoteText } from '../../../src/core/ai/analysisTool';
 import { editInstrument, type EditWorld } from '../../../src/core/ai/operations';
 import { describeInstrument } from '../../../src/core/ai/songReader';
 import { ToolInputError } from '../../../src/core/ai/toolInput';
@@ -41,6 +41,34 @@ describe('what the assistant is told of a sample', () => {
     expect(analysisAsked(s, { track: bass.id, against: 'Drums' })).toMatchObject({ over: { piece: { track: drums.id } } });
     expect(analysisAsked(s, { track: 'mix' })).toMatchObject({ piece: 'mix' });
     for (const bad of [{}, { samples: [] }, { samples: Array(9).fill('x') }, { track: 'Bass', against: 'Bass' }, { track: 'Choir' }, { samples: ['a'], colour: 1 }]) expect(() => analysisAsked(s, bad)).toThrow(ToolInputError);
+  });
+
+  it('plays a test note on an instrument alone, at the tempo of the song and without its mix and lines', () => {
+    const s = three(), playable: Patch = { ...inst('Bass'), modules: [makeModule('keys', 'k'), { ...makeModule('audio', 'o'), auto: { vol: [[0, 0]] } }] };
+    const song: Song = { ...s, bpm: 60, vol: 0.2, tracks: s.tracks.map((t, i) => (i === 1 ? { ...t, instrument: playable, vol: 0.1, pan: 1, mute: true } : t)) };
+    const asked = analysisAsked(song, { track: 'Bass', note: 'A3', hold: 2, velocity: 50 });
+    if (!('test' in asked)) throw new Error('no test note');
+    const { test } = asked, [t, ...more] = test.song.tracks;
+    expect(test).toMatchObject({ pitch: 57, hold: 2, at: { from: 4, to: 9 } }); // two seconds held and three to ring, at a beat a second
+    expect(more).toEqual([]);
+    expect(t).toMatchObject({ vol: 1, pan: 0, clips: [{ start: 4, notes: [{ pitch: 57, start: 0, length: 2, vel: 0.5 }] }] });
+    expect(t.mute).toBeFalsy();
+    expect(test.song.vol ?? 1).toBe(1);
+    expect(t.instrument.modules.every(m => !m.auto)).toBe(true);
+    const silent: Song = { ...s, tracks: [{ ...s.tracks[0], instrument: { modules: [makeModule('audio', 'o')], cables: [] } }] };
+    expect(() => analysisAsked(silent, { track: silent.tracks[0].id, note: 'C4' })).toThrow(/plays notes/);
+    for (const bad of [{ note: 'H9' }, { note: 'C4', bar: 1 }, { note: 'C4', against: 'Drums' }, { note: 'C4', hold: 9 }]) expect(() => analysisAsked(song, { track: 'Bass', ...bad })).toThrow(ToolInputError);
+  });
+
+  it('tells what a test note does when it is let go', () => {
+    const song = three(), told = (level: (t: number) => number) => JSON.parse(testNoteText({ song, name: 'Bass', pitch: 45, at: { from: 0, to: 4 }, hold: 1 },
+      soundFacts([Float32Array.from({ length: RATE * 3 }, (_, i) => 0.5 * level(i / RATE) * Math.sin(2 * Math.PI * 110 * i / RATE))], RATE)));
+    const pad = told(t => (t < 1 ? 1 : Math.exp(-(t - 1) * 10)));
+    expect(pad.note).toMatch(/^A2, in tune \(sure\)/);
+    expect(pad.release).toMatch(/^as loud as ever when let go after 1.00 s, then 20 dB quieter in 2[2-4]\d ms$/);
+    expect(told(() => 1).release).toContain('never stops');
+    expect(told(t => Math.exp(-t * 9)).release).toBe('it had died away before it was let go');
+    expect(told(() => 0).level).toContain('silent');
   });
 
   it('finds the loop a sample is played with, and where one sound covers another', () => {

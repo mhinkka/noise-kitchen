@@ -49,6 +49,9 @@ describe('analysing for the assistant', () => {
     const r = await analyst().run({ track: 'Bass', bar: 1, bars: 1 }), out = JSON.parse(r.text);
     expect(out.level).toContain('peak −14.0 dB');
     expect(out.covered).toEqual(['80 Hz to 160 Hz: the rest of the mix is 6 dB louder']);
+    expect(out).toMatchObject({ sides: 'mono', partials: expect.stringMatching(/^100 Hz 0/), course: expect.any(Array) });
+    expect(out).not.toHaveProperty('character'); // many notes together look like noise
+    expect(r.text.length).toBeLessThan(2400);
   });
 
   it('stops with the answer, and does without what cannot be rendered', async () => {

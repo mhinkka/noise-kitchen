@@ -1,10 +1,11 @@
-// Analyses sounds for the assistant (core/ai/analysisTool.ts): samples of this browser, or bars of the song rendered as the measurer does. It stops
-// with the answer. See decision 92.
-import { analysisAsked, loopOf, pieceText, samplesText, type AnalysedSampleFacts, type AnalysisAsked } from '../core/ai/analysisTool';
+// Analyses sounds for the assistant (core/ai/analysisTool.ts): samples of this browser, or bars of the song or a test note rendered as
+// the measurer does. It stops with the answer. See decisions 92 and 151.
+import { analysisAsked, loopOf, pieceText, samplesText, testNoteText, type AnalysedSampleFacts, type AnalysisAsked, type TestNote } from '../core/ai/analysisTool';
 import { barsText } from '../core/ai/measureTool';
 import { ToolInputError } from '../core/ai/toolInput';
 import type { Melody } from '../core/analysis/melody';
 import type { SoundFacts } from '../core/analysis/soundFacts';
+import { noteName } from '../core/params';
 import { pieceOf, type SongPiece } from '../core/analysis/songParts';
 import type { Song } from '../core/song';
 import type { Loop } from '../core/wavFile';
@@ -37,6 +38,7 @@ export class SoundAnalyst {
   async run(s: Song, input: unknown, signal: AbortSignal): Promise<ToolOutcome> {
     try {
       const asked = analysisAsked(s, input);
+      if ('test' in asked) return await this.#test(asked.test, signal);
       return 'samples' in asked ? await this.#samples(s, asked.samples, signal) : await this.#piece(s, asked, signal);
     } catch (e) {
       if (e instanceof ToolInputError) return { text: e.message, error: true };
@@ -65,6 +67,11 @@ export class SoundAnalyst {
     }
     if (!found.length) throw new ToolInputError(`None of these samples is in this browser: ${missing.join(', ')}. list_saved lists those that are.`);
     return { text: samplesText(s, found, missing), error: false, chip: `Analysed ${found.length === 1 ? `“${found[0].name}”` : `${found.length} samples`}` };
+  }
+
+  async #test(note: TestNote, signal: AbortSignal): Promise<ToolOutcome> {
+    const began = this.parts.now(), sound = await trueSound(this.parts.render, note.song, note.at, () => signal.aborted || this.parts.now() - began > TOO_LONG);
+    return { text: testNoteText(note, await this.parts.facts(sound)), error: false, chip: `Analysed ${noteName(note.pitch - 60)} on ${note.name}` };
   }
 
   async #piece(s: Song, asked: Extract<AnalysisAsked, { piece: SongPiece }>, signal: AbortSignal): Promise<ToolOutcome> {
