@@ -99,4 +99,26 @@ export const LEADS: Preset[] = [
       `midi.v1>vco.voct midi.g1>env.gate lfo.sin>vib.in midi.mod>vib.cv vib.out>vco.fm midi.pres>vcf.cutoff
        vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l midi.mod>scope.ch1 midi.pres>scope.ch2`),
   },
+  {
+    name: 'Talking lead', category: 'Leads',
+    desc: 'A lead that seems to speak: WAVE plays the Vowels wavetable, and every note slides from one vowel to another as its envelope falls. SLEW lets the pitch glide.\n\n' +
+      '**Play:** a slow tune, one key at a time.\n\n' +
+      '**Try:**\n- Turn **Position** to choose where the words end.\n- Turn **Pos CV** to the left to say them backwards.',
+    patch: build(
+      [KEYS, ['slew', 'slew', { rise1: 0.05, fall1: 0.05 }], ['vib', 'lfo', { rate: 5.2, amp: 0.05 }], ['wave', 'wave', { pos: 0.15, pcv: 0.7, fm: 0.05 }, { built: 'vowels' }],
+        ['word', 'adsr', { a: 0.12, d: 0.7, s: 0.2, r: 0.4 }], ['env', 'adsr', { a: 0.02, d: 0.4, s: 0.85, r: 0.3 }], ['vca', 'vca'], touch(1.1), ['dly', 'delay', { time: 0.36, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
+      `keys.voct>slew.in1 slew.out1>wave.voct vib.tri>wave.fm keys.gate>word.gate word.env>wave.pos keys.gate>env.gate wave.out>vca.in env.env>vca.cv vca.out>vel.in keys.vel>vel.cv
+       vel.out>dly.in dly.out>out.l vel.out>scope.ch1 word.env>scope.ch2`),
+  },
+  {
+    name: 'Tearing lead', category: 'Leads',
+    desc: 'The tearing sound of hard sync from a single oscillator: WAVE’s **Sync** warp starts its wave again several times in a round, and an envelope turns it down as each note dies away. Three copies of it, a little out of tune, make it wide.\n\n' +
+      '**Play:** short riffs, low and high.\n\n' +
+      '**Try:**\n- Choose another warp, such as **Bend** or **Squeeze**.\n- Turn **Unison** and **Detune**.\n- Turn **Position** for another wave to tear.',
+    patch: build(
+      [KEYS, ['wave', 'wave', { pos: 0.65, kind: 4, warp: 0.05, wcv: 0.75, uni: 3, det: 0.16 }, { built: 'classic' }], ['tear', 'adsr', { a: 0.005, d: 0.9, s: 0.15, r: 0.5 }],
+        ['env', 'adsr', { a: 0.004, d: 0.4, s: 0.8, r: 0.25 }], ['vcal', 'vca'], ['vcar', 'vca'], ['echo', 'ddl', { time: 0.3, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+      `keys.voct>wave.voct keys.gate>tear.gate tear.env>wave.warp keys.gate>env.gate wave.out>vcal.in wave.out2>vcar.in env.env>vcal.cv env.env>vcar.cv
+       vcal.out>echo.inl vcar.out>echo.inr echo.outl>out.l echo.outr>out.r vcal.out>scope.ch1 tear.env>scope.ch2`),
+  },
 ];

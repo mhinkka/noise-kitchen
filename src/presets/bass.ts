@@ -116,4 +116,15 @@ export const BASS: Preset[] = [
       `trk.gate>and.a seq.gate>and.b and.and>env.gate seq.voct>quant.in quant.out>vco.voct vco.saw>vcf.in lfo.tri>vcf.cutoff env.env>vcf.cutoff
        vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l vca.out>scope.ch1 env.env>scope.ch2`),
   },
+  {
+    name: 'Snarling bass', category: 'Bass',
+    desc: 'A bass that snarls as each note begins and then settles: an envelope runs WAVE back through the Growl wavetable, with a sine underneath for weight.\n\n' +
+      '**Try:**\n- Turn **Position** for a rougher or rounder note.\n- Turn **Decay** for a longer snarl.\n- Turn **Amount** on the LFO up for a wobble.',
+    patch: build(
+      [KEYS_AT(-2), ['wave', 'wave', { pos: 0.08, pcv: 0.6 }, { built: 'growl' }], ['sub', 'vco'], ['mix', 'mix', { ...MIX0, l1: 0.75, l2: 0.5 }],
+        ['snarl', 'adsr', { a: 0.004, d: 0.35, s: 0.25, r: 0.2 }], ['lfo', 'lfo', { rate: 3, amp: 0.12 }], ['vcf', 'vcf', { cutoff: 2600, res: 0.15, cv: 0.2 }],
+        ['env', 'adsr', { a: 0.003, d: 0.4, s: 0.8, r: 0.12 }], ['vca', 'vca'], touch(1.7), OUT, SCOPE],
+      `keys.voct>wave.voct keys.voct>sub.voct keys.gate>snarl.gate keys.gate>env.gate snarl.env>wave.pos lfo.sin>wave.pos wave.out>mix.i1 sub.sin>mix.i2 mix.out>vcf.in
+       snarl.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>vel.in keys.vel>vel.cv vel.out>out.l vel.out>scope.ch1 snarl.env>scope.ch2`),
+  },
 ];

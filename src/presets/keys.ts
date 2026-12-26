@@ -149,4 +149,14 @@ export const KEYS_PLUCKS: Preset[] = [
       }], ['room', 'plate', { wet: 0.25 }], OUT, SCOPE],
       `keys.pv>multi.voct keys.pg>multi.gate keys.pvel>multi.vel multi.l>room.l multi.r>room.r room.l>out.l room.r>out.r multi.l>scope.ch1 multi.r>scope.ch2`),
   },
+  {
+    name: 'Glass bells', category: 'Keys & plucks',
+    desc: 'Clear, ringing bells: WAVE plays the Glass wavetable, and the envelope that lets each note die away also takes its high overtones down. It plays chords.\n\n' +
+      '**Try:**\n- Turn **Position** for another kind of glass.\n- Choose **Tines** as the wavetable for an electric piano.',
+    patch: build(
+      [KEYS8, ['wave', 'wave', { pos: 0.1, pcv: 0.6 }, { built: 'glass' }], ['env', 'adsr', { a: 0.002, d: 2.2, s: 0, r: 1.6 }], ['vca', 'vca'], touch(0.6),
+        ['plate', 'plate', { dry: 0.75, wet: 0.35, size: 0.6, decay: 0.65 }], OUT, SCOPE],
+      `keys.pv>wave.voct keys.pg>env.gate env.env>wave.pos wave.out>vca.in env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv vel.out>plate.l plate.l>out.l plate.r>out.r
+       vel.out>scope.ch1 env.env>scope.ch2`),
+  },
 ];

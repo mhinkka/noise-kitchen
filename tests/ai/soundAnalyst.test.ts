@@ -16,7 +16,7 @@ function analyst(o: Partial<AnalystParts> = {}) {
     sample: vi.fn(async (id: string) => (id === 'b' ? null : { id, name: 'Kick', facts: soundFacts([tone(60, 0.5)], RATE) })),
     // Both play low; the pad is louder. The levels given are of a song turned down
     render: vi.fn(async s => ({ rate: RATE, channels: [tone(100, (s.vol ?? 1) * (s.tracks[0].id === song.tracks[0].id ? 0.2 : 0.4), 8)] })),
-    melody: async () => null,
+    melody: async () => null, waves: async () => false,
     facts: async ({ channels, rate }) => soundFacts(channels, rate), ...o,
   };
   return { parts, run: (input: unknown, signal = new AbortController().signal) => new SoundAnalyst(parts).run(song, input, signal) };

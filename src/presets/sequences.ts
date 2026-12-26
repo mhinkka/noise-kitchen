@@ -152,4 +152,14 @@ export const SEQUENCES: Preset[] = [
        vca.out>mute.in song.cv2>mute.cv mute.out>loop.l loop.outl>plate.l loop.outr>plate.r plate.l>out.l plate.r>out.r
        loop.outl>scope.ch1 song.cv2>scope.ch2`),
   },
+  {
+    name: 'Wave sequence', category: 'Sequences & arpeggios',
+    desc: 'A new tone on every step: SEQ-3x8 plays a melody with its first row and picks a place in WAVE’s Sync sweep wavetable with its second. **Blend** is off, so the tone jumps from wave to wave, as in the first wavetable synths.\n\n' +
+      '**Play:** press **Run**.\n\n' +
+      '**Try:**\n- Turn the knobs of the second row.\n- Choose another wavetable while it plays.\n- Switch **Blend** on and patch an LFO into **Pos** too.',
+    patch: build(
+      [['seq', 'seq3', { bpm: 112, range: 0, a0: 0.00000, a1: 0.05833, a2: 0.10000, a3: 0.12500, a4: 0.08333, a5: 0.05833, a6: 0.02500, a7: 0.08333, b0: 0.05, b1: 0.35, b2: 0.6, b3: 0.9, b4: 0.2, b5: 0.75, b6: 0.45, b7: 1 }], ['wave', 'wave', { freq: -12, pcv: 1, smooth: 0 }, { built: 'sync' }], ['env', 'adsr', { a: 0.002, d: 0.25, s: 0.2, r: 0.15 }], ['vca', 'vca'],
+        ['echo', 'ddl', { mode: 1, time: 0.65, fb: 0.4, mix: 0.3 }], OUT, SCOPE],
+      `seq.cv1>wave.voct seq.cv2>wave.pos seq.trig>env.gate wave.out>vca.in env.env>vca.cv vca.out>echo.inl echo.outl>out.l echo.outr>out.r seq.cv2>scope.ch1 vca.out>scope.ch2`),
+  },
 ];

@@ -4,8 +4,8 @@
 /** A part of a sound that repeats, in samples of its file: from the first in it to the first after it. both: forwards and backwards in turn. */
 export interface Loop { from: number; to: number; kind: 'forward' | 'both' }
 
-/** The sound of a WAV file, each channel from −1 to 1. root: the MIDI note it was made at. */
-export interface WavSound { rate: number; channels: Float32Array[]; loop?: Loop; root?: number }
+/** The sound of a WAV file, each channel from −1 to 1. root: the MIDI note it was made at; frame: how long each wave is in a file of a wavetable, where it says so. */
+export interface WavSound { rate: number; channels: Float32Array[]; loop?: Loop; root?: number; frame?: number }
 
 /** The size of the header below, in bytes. */
 const HEADER = 44;
@@ -37,6 +37,19 @@ export function writeWav(channels: readonly Int16Array[], rate: number, { loop, 
     [...'smpl'].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
     [smpl - 8, ...words].forEach((w, i) => v.setUint32(at + 4 + 4 * i, w, true));
   }
+  return out.buffer;
+}
+
+/** Numbers for the `clm ` chunk, by which programs tell that a file is a wavetable and how long its frames are. No description of it was published: this is the form it is found in. */
+const frameText = (size: number) => `<!>${size} 10000000 wavetable`.padEnd(48);
+
+/** A file of a wavetable: numbers as they are, of frames one after another, each `size` long. */
+export function writeFrames(samples: Float32Array, size: number, rate = 44100): ArrayBuffer {
+  const data = samples.length * 4, text = frameText(size), out = new Uint8Array(HEADER + data + 8 + text.length), v = new DataView(out.buffer);
+  out.set(new Uint8Array(wavHeader({ channels: 1, rate, bits: 32, float: true }, data, 8 + text.length)));
+  samples.forEach((x, i) => v.setFloat32(HEADER + 4 * i, x, true));
+  out.set([...`clm ____${text}`].map(c => c.charCodeAt(0)), HEADER + data);
+  v.setUint32(HEADER + data + 4, text.length, true);
   return out.buffer;
 }
 
@@ -88,12 +101,13 @@ export function cutWav(bytes: ArrayBuffer, from: number, to: number): { bytes: A
 export function readWav(bytes: ArrayBuffer): WavSound | null {
   const v = new DataView(bytes), chunks = chunksOf(v);
   if (!chunks) return null;
-  let format = 0, count = 0, rate = 0, bits = 0, data: { at: number; bytes: number } | undefined, loop: Loop | undefined, root: number | undefined;
+  let format = 0, count = 0, rate = 0, bits = 0, data: { at: number; bytes: number } | undefined, loop: Loop | undefined, root: number | undefined, frame = 0;
   for (const { id, at: body, bytes: len } of chunks) {
     if (id === 'fmt ' && len >= 16) {
       format = v.getUint16(body, true); count = v.getUint16(body + 2, true); rate = v.getUint32(body + 4, true); bits = v.getUint16(body + 14, true);
       if (format === 0xfffe && len >= 26) format = v.getUint16(body + 24, true); // the "extensible" form names the real one further on
     } else if (id === 'data') data = { at: body, bytes: len };
+    else if (id === 'clm ') frame = Number(/^<!>(\d{2,5})\b/.exec(String.fromCharCode(...new Uint8Array(bytes, body, Math.min(len, 16))))?.[1] ?? 0);
     else if (id === 'smpl' && len >= SMPL) {
       const note = v.getUint32(body + 12, true);
       if (note > 0 && note < 128) root = note; // many programs write 0 for "not known"
@@ -111,5 +125,6 @@ export function readWav(bytes: ArrayBuffer): WavSound | null {
   const out: WavSound = { rate, channels };
   if (loop && loop.from < loop.to && loop.to <= n) out.loop = loop;
   if (root !== undefined) out.root = root;
+  if (frame) out.frame = frame;
   return out;
 }

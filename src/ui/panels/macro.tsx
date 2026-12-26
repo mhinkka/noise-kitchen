@@ -1,7 +1,6 @@
 // The panel of MACRO (modules/macro.ts).
-import { usePanel } from '../context';
+import { ModeButtons } from '../modeButtons';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
-import { changedKnob } from '../../core/undoLabels';
 import { MODELS } from '../../modules/macro';
 
 /** What each model is, and what Harmonics, Timbre and Morph do in it. */
@@ -25,20 +24,9 @@ const MODEL_DOCS = [
 ];
 
 /** The sixteen models as two banks of buttons: pitched (green) and noise and percussion (orange). */
-function ModelPicker() {
-  const { mod, spec, a } = usePanel();
-  const current = Math.round(mod.params.model ?? 0);
-  return (
-    <div className="models" role="radiogroup" aria-label="MACRO model">
-      {MODELS.map((name, i) => (
-        <button key={name} role="radio" aria-checked={i === current}
-          className={'model' + (i >= 8 ? ' perc' : '') + (i === current ? ' on' : '')}
-          data-tip-title={`${spec.def.name} model ${i + 1}: ${name}`} data-tip={MODEL_DOCS[i]}
-          onClick={() => { a.begin(changedKnob(mod, 'model')); a.setParam(mod.id, 'model', i); }}>{name}</button>
-      ))}
-    </div>
-  );
-}
+const ModelPicker = () => (
+  <ModeButtons p="model" names={MODELS} docs={MODEL_DOCS} what="model" titleOf={i => `MACRO model ${i + 1}: ${MODELS[i]}`} classOf={i => (i >= 8 ? ' perc' : '')} />
+);
 
 /** The panel of MACRO. */
 export default function MacroPanel() {

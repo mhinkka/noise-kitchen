@@ -20,6 +20,8 @@ export interface AnalystParts extends Pick<MeasureParts, 'render' | 'now'> {
   /** The melody of a sample, or null if it has none that can be followed. */
   melody(id: string): Promise<Melody | null>;
   facts(sound: Sound): Promise<SoundFacts>;
+  /** Finds the waves in a sample that WAVE can play as a wavetable, for setWavetable; false if it has no clear note. */
+  waves(id: string): Promise<boolean>;
 }
 
 /** The longest the two renders of a call may take together, in ms: claude.ai gives a tool 150 seconds. */
@@ -57,6 +59,7 @@ export class SoundAnalyst {
       const f = it && await this.parts.sample(it.id, loopOf(s, it.id));
       // One clear note is no melody
       if (f && f.facts.secs >= MELODY_SECS && !f.facts.pitch?.sure) f.melody = await this.parts.melody(f.id).catch(() => null);
+      if (f?.facts.peak) f.waves = await this.parts.waves(f.id).catch(() => false);
       if (signal.aborted) throw new Error('stopped');
       if (f) found.push(f); else missing.push(key);
     }

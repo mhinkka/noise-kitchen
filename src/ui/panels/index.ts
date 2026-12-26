@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 import type { BuiltinType, ModType } from '../../core/types';
 import { isBuiltinType } from '../../modules';
 import { MultiPanel } from '../multi/multiPanel';
+import { WavePanel } from '../wavetable/wavePanel';
 import adsr from './adsr';
 import arp from './arp';
 import atten from './atten';
@@ -67,7 +68,7 @@ const NoPanel = () => null;
 
 /** Every built-in module's panel, keyed by type. Each reads its module through usePanel(). */
 const PANELS: Record<BuiltinType, ComponentType> = {
-  keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, sampler, multi: MultiPanel, kick: drums, snare: drums, hat: drums, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
+  keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, wave: WavePanel, sampler, multi: MultiPanel, kick: drums, snare: drums, hat: drums, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow: NoPanel, sub, missing,
 };
 

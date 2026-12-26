@@ -175,4 +175,17 @@ export const PADS: Preset[] = [
         ['plate', 'plate', { dry: 1, wet: 0.2, size: 0.7, decay: 0.6 }], OUT, SCOPE],
       BOWED),
   },
+  {
+    name: 'Drifting clouds', category: 'Pads & strings',
+    desc: 'A slow, wide pad that never stands still: two WAVEs play the Drift wavetable, whose overtones come and go, and each is moved along it by a slow LFO of its own.\n\n' +
+      '**Play:** hold a chord for a long time.\n\n' +
+      '**Try:**\n- Choose another wavetable on both, such as **Vowels** or **Notches**.\n- Turn **Rate** on the LFOs for more life.',
+    patch: build(
+      [KEYS, ['wave1', 'wave', { fine: -0.07, pos: 0.35, pcv: 0.6 }, { built: 'drift' }], ['wave2', 'wave', { fine: 0.07, pos: 0.65, pcv: 0.6 }, { built: 'drift' }],
+        ['lfo1', 'lfo', { rate: 0.07, amp: 1 }], ['lfo2', 'lfo', { rate: 0.11, amp: 1 }], ['vcf', 'vcf', { cutoff: 3200, res: 0.1, cv: 0.1 }],
+        ['env', 'adsr', { a: 0.8, d: 1, s: 0.85, r: 2 }], ['vca', 'vca', { level: 0.6 }], touch(0.85), ['chorus', 'chorus'],
+        ['plate', 'plate', { dry: 0.75, wet: 0.5, size: 0.8, decay: 0.75, vhigh: 6000 }], OUT, SCOPE],
+      `keys.pv>wave1.voct keys.pv>wave2.voct lfo1.tri>wave1.pos lfo2.tri>wave2.pos wave1.out>vcf.in wave2.out>vcf.in vcf.lpf>vca.in keys.pg>env.gate env.env>vca.cv env.env>vcf.cutoff
+       vca.out>vel.in keys.pvel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r lfo1.tri>scope.ch1 vel.out>scope.ch2`),
+  },
 ];

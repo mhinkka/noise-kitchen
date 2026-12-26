@@ -6,8 +6,8 @@ export const RATE = 48000;
 /** The loudest peak that every sound is brought to. */
 const PEAK = 0.7;
 
-/** Something to listen to. rows: ways of making the changes, each with what it makes of one of them, by its number, or undefined where it has none. */
-export interface Sound { name: string; about: string; rows: readonly { name: string; make(change: number): Promise<AudioBuffer> | undefined }[] }
+/** Something to listen to. rows: ways of making the changes, each with what it makes of one of them, by its number, or undefined where it has none; changes: its buttons, where they are not those of the page. */
+export interface Sound { name: string; about: string; changes?: readonly string[]; rows: readonly { name: string; make(change: number): Promise<AudioBuffer> | undefined }[] }
 
 /** Brings a sound to the common peak. */
 export function level(b: AudioBuffer): AudioBuffer {
@@ -61,7 +61,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') 
 let presses = 0;
 
 /** The card of a sound, with its buttons. */
-function card(sound: Sound, changes: readonly string[]): HTMLElement {
+function card(sound: Sound, usual: readonly string[]): HTMLElement {
+  const changes = sound.changes ?? usual;
   const box = el('section'), note = el('p', '', 'note'), made = new Map<string, Promise<AudioBuffer>>();
   const line = ({ name, make }: Sound['rows'][number]) => {
     const row = el('div', '', 'line');
@@ -89,11 +90,11 @@ function card(sound: Sound, changes: readonly string[]): HTMLElement {
   return box;
 }
 
-/** Fills the page: its sounds, the button that stops, and the user's own files, of which `own` makes a sound. changes: the buttons of a row. */
-export function showTrial(changes: readonly string[], sounds: readonly Sound[], own: { changes: readonly string[]; sound(name: string, about: string, buf: AudioBuffer): Sound }) {
+/** Fills the page: its sounds, the button that stops, and the user's own files where `own` makes a sound of them. changes: the buttons of a row. */
+export function showTrial(changes: readonly string[], sounds: readonly Sound[], own?: { changes: readonly string[]; sound(name: string, about: string, buf: AudioBuffer): Sound }) {
   document.getElementById('sounds')!.append(...sounds.map(s => card(s, changes)));
   document.getElementById('stop')!.onclick = () => { presses++; player.stop(); };
-  document.getElementById('file')!.onchange = async e => {
+  if (own) document.getElementById('file')!.onchange = async e => {
     const input = e.target as HTMLInputElement, file = input.files?.[0], problem = document.getElementById('problem')!;
     if (!file) return;
     problem.textContent = '';

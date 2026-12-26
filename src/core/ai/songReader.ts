@@ -24,6 +24,7 @@ import type { ModuleState, ParamDef, Patch } from '../types';
 import { choiceCount, choiceNow, choicesOf, isPart, takesIn } from '../takeChoices';
 import { sceneName, scenesOf, slotPlace } from '../launchGrid';
 import { slotSong } from '../slotSong';
+import { waveText } from './waveText';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** How many clips of a track are listed before the rest are only counted. */
@@ -63,11 +64,12 @@ function valueText(p: ParamDef | undefined, v: number): string {
 export type NameOfSample = (id: string) => string | undefined;
 const noNames: NameOfSample = () => undefined;
 
-/** What a module plays: a SAMPLER's sample, or MULTI's with their keys and tuning, numbered as the operations on them are. */
+/** What a module plays: the wavetable of a WAVE, a SAMPLER's sample, or MULTI's with their keys and tuning, numbered as the operations on them are. */
 function samplesPlayed(m: ModuleState, nameOf: NameOfSample): Record<string, unknown> {
   const named = (id: string) => ({ sample: id, name: nameOf(id) ?? 'not known here' });
   return {
     ...(m.sample ? { plays: named(m.sample) } : {}),
+    ...(m.type === 'wave' ? { wavetable: waveText(m.wave, nameOf) } : {}),
     ...(m.multi?.zones.length ? { zones: m.multi.zones.map((z, i) => ({
       zone: i + 1, ...named(z.sample), keys: `${pitchText(z.low)} to ${pitchText(z.high)}`, root: pitchText(z.root), ...(z.cents ? { cents: z.cents } : {}), ...(z.gain === 1 ? {} : { volume: pct(z.gain) }), ...(z.pan ? { pan: panText(z.pan) } : {}), ...(z.loop ? { loop: z.loop } : {}),
     })) } : {}),

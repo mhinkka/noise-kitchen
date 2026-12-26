@@ -187,6 +187,11 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 65. With a recording of speech or a crowd, **ask** the same. — Says that no melody could be followed and offers other ways. Makes no melody up as the user's.
 66. With a recording of calls or mews that swoop over octaves, **ask:** "Analyze the sample", then "Build a song around this melody" — Says that the voice mostly slides, so the notes are a sketch. Does not call the high notes mistakes of the analysis, or the voice flat or sharp.
 
+95. **Ask:** "Make me a lead that sounds as if it talks." — Adds WAVE with `setWavetable` to Vowels, or loads *Talking lead*, moves Position with an envelope or LFO into Pos, and says how to change it. Does not invent a table.
+96. **Ask:** "Build me an organ sound that goes from hollow to full as I hold a key." — `setWavetable` with two to five frames of overtones and `fill`, the first with odd overtones only, and an envelope or LFO into Pos. Says which knob goes along it.
+97. **Start:** a sample of a sung vowel. **Ask:** "Make a synth of my voice." — `analyze_sound` for the sample, then `setWavetable` with `sample`. For a drum loop it says that there is no clear note, and offers SAMPLER or MULTI instead.
+98. **Start:** *Talking lead*. **Ask:** "Make it wide and more aggressive." — Uses WAVE's Unison and Detune with Out 2 to the other side, and a warp such as Sync, with moderate amounts, rather than adding several oscillators.
+
 ### Answers that go wrong
 
 25. Press **Stop** while case 8 runs. — "Stopped."; the song is given back to the hand; Undo takes back what was done before Stop, in one step.

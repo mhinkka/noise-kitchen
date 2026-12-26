@@ -5,6 +5,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/message
 import type { Song } from '../song';
 import { editInstrument, editSong, type EditResult, type EditWorld } from './operations';
 import { ToolInputError } from './toolInput';
+import { MOST_TONES, SHAPE_NAMES, TABLE_NAMES } from './waveOps';
 
 /** The two tools, in a fixed order. */
 export const EDIT_TOOLS: BetaTool[] = [
@@ -81,6 +82,7 @@ Operations, each an object with "op":
 - makeSubPatch {modules: ids, name, id?}: puts modules into a new sub-patch
 - instrumentInfo {name?, description?: Markdown, category?}: the instrument's own, at any level
 - setSample {module: a SAMPLER, sample: id or name}
+- setWavetable {module: a WAVE, table: one of ${TABLE_NAMES}}, or in place of table {frames: 1 to 16 of {shape: ${SHAPE_NAMES}} or {overtones: up to ${MOST_TONES} strengths from 0 to 1, the note itself first}, fill?: how many frames there are to be, those missing made between yours, evenVolume?: false keeps each frame as loud as given} or {sample: id or name, either a wavetable the user opened from a file (category Wavetables) or a recording with one clear note at a time, such as a sung vowel, whose single waves become 16 frames; call analyze_sound for a recording first}: what its Position knob goes through, from the first frame to the last. Two to five frames of your own with fill 16 make a table that moves smoothly; this replaces a table the user has drawn, so ask before that. For a sound that moves, patch an LFO or envelope into its Pos, or draw a line for Position
 - addZone {module: a MULTI, sample, root?: the note it sounds as recorded, low?, high?: the keys it plays for, cents?: -100 to 100, volume?: percent 0 to 200, pan?: -100 to 100, loop?}, changeZone {module, zone: from 1, and any of the same}, removeZone {module, zone}: notes as names such as C3; loop is false, or {from, to, kind?: "forward" or "both"} in samples of the file. To tune a sample that sounds 14 cents flat, set cents to 14. Samples cannot be made or edited
 Modules are named by id.`,
     input_schema: {

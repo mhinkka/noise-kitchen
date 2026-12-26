@@ -17,7 +17,7 @@ const BEST: readonly (readonly [ModType, string])[] = [
   ['vcf', 'cutoff'], ['svf', 'cutoff'], ['vcf', 'res'], ['svf', 'res'],
   // The knobs shown on a sub-patch, and those of a script, are there because someone picked them
   ['sub', ALL],
-  ['macro', 'timbre'], ['macro', 'morph'], ['macro', 'harm'], ['fold', 'fold'],
+  ['wave', 'pos'], ['wave', 'warp'], ['macro', 'timbre'], ['macro', 'morph'], ['macro', 'harm'], ['fold', 'fold'],
   ['kit', 'tone'], ['kit', 'decay'], ['kit', 'tune'],
   ['grain', 'pos'], ['grain', 'size'], ['grain', 'density'], ['sampler', 'start'], ['sampler', 'end'],
   ['adsr', 'a'], ['adsr', 'd'], ['adsr', 's'], ['adsr', 'r'],
@@ -25,7 +25,7 @@ const BEST: readonly (readonly [ModType, string])[] = [
   ['lfo', 'rate'], ['lfo', 'amp'], ['vco', 'pw'], ['macro', 'decay'], ['ring', 'mix'],
   ['delay', 'fb'], ['ddl', 'fb'], ['plate', 'decay'], ['room', 'decay'], ['chorus', 'depth'], ['vcf', 'drive'], ['fold', 'drive'],
   ['kick', 'tune'], ['kick', 'decay'], ['snare', 'tune'], ['snare', 'decay'], ['hat', 'tune'], ['hat', 'decay'],
-  ['turing', 'change'], ['scenes', 'morph'], ['script', ALL], ['noise', 'level'], ['vco', 'fine'],
+  ['turing', 'change'], ['scenes', 'morph'], ['script', ALL], ['noise', 'level'], ['vco', 'fine'], ['wave', 'fine'],
 ];
 
 /** Suggests knobs, each once: the best of the first module of each type, then of the second, and so on. */

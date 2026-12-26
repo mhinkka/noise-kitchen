@@ -1,6 +1,7 @@
 // Frozen tracks: the instrument of one plays as a recording of itself, which costs almost nothing, until something it depends on changes. Pure
 // rules: which tracks can be frozen, what is recorded, and the key that says whether a recording still is what the instrument would play.
 // Volume, pan, sends, mute and recordings on the track are not in it: those work on a frozen track as on any other. See decision 100.
+import { textHash } from './textHash';
 import { enginePatch } from './bypass';
 import { unlinked } from './clipLinks';
 import { withoutLook } from './clipLook';
@@ -76,20 +77,7 @@ export interface FrozenNeed { key: string; samples: readonly string[] }
 export function frozenNeed({ song, to }: FrozenPart, version: string): FrozenNeed {
   const [t] = song.tracks, patch = enginePatch(t.instrument);
   const text = JSON.stringify([version, to, FROZEN_TAIL, { ...song, tracks: [] }, t.clips.map(c => withoutLook(unlinked(c))), heardPatch(patch)]);
-  return { key: `${hash(text, 1)}${hash(text, 2)}`, samples: [...new Set(patch.modules.flatMap(samplesOf))] };
-}
-
-/** A number of 53 bits for a text, as 11 letters and digits, well spread (cyrb53). Two of them never meet by chance here. */
-function hash(text: string, seed: number): string {
-  let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 2654435761);
-    b = Math.imul(b ^ c, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, '0');
+  return { key: `${textHash(text, 1)}${textHash(text, 2)}`, samples: [...new Set(patch.modules.flatMap(samplesOf))] };
 }
 
 /** A stretch of a recording that is not silent: when it begins, in seconds, and its channels, one where both sides are the same. */

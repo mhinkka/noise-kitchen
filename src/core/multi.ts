@@ -66,8 +66,9 @@ export function zoneIndexOf(zones: readonly Zone[], z: Zone): number {
   return most >= 2 ? alike.indexOf(most) : -1;
 }
 
-/** The samples a module uses, a SAMPLER's one or all of a MULTI. */
-export const samplesOf = (m: Pick<ModuleState, 'sample' | 'multi'>): string[] => [...(m.sample ? [m.sample] : []), ...(m.multi?.zones.map(z => z.sample) ?? [])];
+/** The samples a module uses: a SAMPLER's one, all of a MULTI, or the wavetable a WAVE has from a file. */
+export const samplesOf = (m: Pick<ModuleState, 'sample' | 'multi' | 'wave'>): string[] =>
+  [...(m.sample ? [m.sample] : []), ...(m.multi?.zones.map(z => z.sample) ?? []), ...(m.wave && 'sample' in m.wave ? [m.wave.sample] : [])];
 
 /** Whether two loops are the same. */
 export const sameLoop = (a?: Loop, b?: Loop) => a?.from === b?.from && a?.to === b?.to && a?.kind === b?.kind;

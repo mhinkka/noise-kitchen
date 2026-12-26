@@ -96,15 +96,16 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
 
   useEffect(() => {
     const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Before a dialog that the menu is over, which leaves alone a key already dealt with
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
     // Listen from the next frame, so the press that opened the menu does not close it
     const t = requestAnimationFrame(() => addEventListener('pointerdown', down, true));
-    addEventListener('keydown', key);
+    addEventListener('keydown', key, true);
     addEventListener('blur', onClose);
     return () => {
       cancelAnimationFrame(t);
       removeEventListener('pointerdown', down, true);
-      removeEventListener('keydown', key);
+      removeEventListener('keydown', key, true);
       removeEventListener('blur', onClose);
     };
   }, [onClose]);

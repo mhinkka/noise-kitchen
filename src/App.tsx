@@ -66,6 +66,7 @@ import { nextCableColor, recolorCable } from './core/cableOps';
 import { findNotes } from './ui/multi/findNotes';
 import { loadZones } from './ui/multi/loadZones';
 import { EMPTY_MULTI, sanitizeMulti } from './core/multi';
+import { keptWave } from './core/wavetable';
 import { applyPreset, hasPresets } from './core/modulePresets';
 import { SubEditor, type SubChange } from './ui/subEditor';
 import { deleteSaved, onDeletion } from './ui/deletions';
@@ -908,6 +909,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     help: t => setHelpType(t),
     setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) }), `Chose a sample for ${what([mid])}`),
     changeMulti,
+    setWave: (mid, wave, label) => {
+      const next = (p: Patch): Patch => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, wave: keptWave(wave) } : m)) });
+      if (label) change(next, label); else setPatch(next);
+    },
+    undo, redo, say: flash,
     loadZones: (mid, files, at) => {
       engine.resume();
       flash(files.length === 1 ? `Loading “${files[0].name}”…` : `Loading ${files.length} files…`);
@@ -967,7 +973,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     engineId: inEngine,
     openSub,
-  }), [engine, begin, change, changeRoot, discard, openSamples, showSample, analyse, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
+  }), [engine, undo, redo, begin, change, changeRoot, discard, openSamples, showSample, analyse, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.

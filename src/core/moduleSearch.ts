@@ -17,7 +17,7 @@ const TAGS: Partial<Record<ModType, string>> = {
   trigs: 'beat drum machine pattern rhythm grid',
   seq: 'melody pattern', seq3: 'melody pattern', turing: 'random melody generative',
   keys: 'piano play notes', midicv: 'piano controller', trackin: 'song notes timeline daw sync tempo transport', scenes: 'snapshot memory preset morph crossfade recall store', input: 'microphone mic line voice guitar',
-  vco: 'tone sound synth', macro: 'tone sound', noise: 'white pink hiss', plate: 'reverb space hall', room: 'reverb space hall church studio ambience reflections', vocoder: 'robot voice talk speech sing talkbox',
+  vco: 'tone sound synth', macro: 'tone sound', wave: 'wavetable tone sound synth morph', noise: 'white pink hiss', plate: 'reverb space hall', room: 'reverb space hall church studio ambience reflections', vocoder: 'robot voice talk speech sing talkbox',
   newrow: 'line break wrap layout arrange space',
   delay: 'echo', ddl: 'echo', looper: 'loop record', grain: 'texture cloud freeze',
   scope: 'oscilloscope display waveform', spectrum: 'analyser analyzer spectrogram frequencies harmonics display', mix: 'volume sum', mix8: 'volume stereo pan', vca: 'volume loudness',

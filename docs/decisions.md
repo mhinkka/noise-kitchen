@@ -2104,3 +2104,59 @@ Clips of notes follow the chords (decision 59). A recording does too: `AudioTake
 - **Clips to launch do not follow**: their sound must be made ahead, and nobody knows over which chords they will be launched. `asSlot` writes them down.
 
 **Don't.** Ask `take.bends` for how a recording sounds at a place: ask `heardTake`. Nor `clip.follow` for whether a clip follows: ask `followWay`.
+
+## 142. All voices of a context share one copy of a wavetable
+
+WAVE plays a wavetable: a row of single waves that *Position* goes along (docs/wavetable-plan.md).
+
+- **`ModuleState.wave` names the table**, as `{built: id}` for those of the app. It is left out where it is the first one. Those of the app are made by arithmetic (`core/wavetables/builtin.ts`), so there is no licence to mind; their ids must never change.
+- **Prepared once for every octave** (`core/wavetableBands.ts`), with the overtones that fit. Reading between numbers is cubic. An octave may hold overtones that fold back above 18 kHz, where nobody hears them; leaving those out would dull the notes below each octave's edge. Measured: a saw from C1 to B8 has nothing below 18 kHz above −70 dB that is not its own overtone.
+- **One copy in the audio thread.** The processors of a context run in one place, so tables lie in a map there, by key. The map holds them weakly and each voice holds the one it plays, so a table goes when no voice uses it, without anyone counting.
+- **The first voice brings the table, the others only name it** (`audio/tableBank.ts`). A voice that waits in vain asks for it, and one answer serves all. In a render no question could be answered in time, but there the first voice's table is in place before the first sample, as processors are made in order.
+- **`table` is a setter in the processor's settings**, so that a table is shared at once, even when the voice that brought it rests.
+- **Frames blend, so their overtones must start together.** Made of overtones, they are all sines. A test sees that no table of the app fades out half-way between two frames.
+- **The octave follows the highest pitch of late**, not the pitch now, or fast FM would switch overtones on and off.
+- **A new table fades in over 10 ms.** Without *Blend*, the frame changes only as a round begins.
+- **The panel shows Position as a voice tells it** only while something is patched into *Pos*; otherwise the knob, or its line, says it.
+
+A voice costs about 0.2% of a core, up to three times one of VCO.
+
+**Don't.** Send `table` with every change: name the key, and let the voice ask.
+
+## 143. Drawn wavetables are kept as points or as overtones
+
+The editor of WAVE (`ui/wavetable/waveEditor.tsx`) makes tables of up to 16 frames, kept in the instrument (`DrawnWave` in `core/wavetable.ts`).
+
+- **Two kinds of frame** (`core/waveFrame.ts`): `{points}` for what was drawn, `{tones, phases?}` for what was built of overtones. Each is exact in its own way, and small: 16 drawn frames take about 33 kB at most. A frame is turned into the other kind only when it is changed there.
+- **The overtones of a drawn line are worked out exactly**, from its slopes and jumps, not by sampling it. So a square with four points is as clean as one of the app's.
+- **Up to 256 overtones**, so that a copy of an app's table sounds as it did.
+- **Even loudness is a switch** (`raw` means off): on, frames of any height are equally loud, which is what most want.
+- **Fill between moves points where both frames have as many, and else overtones**, with their phases.
+- **Each frame is prepared by itself** and kept by the object, so only the changed one is made again: a move of the pointer costs 0.2 ms. The key is a hash of what is in the table.
+- **One table fades in before the next**, as they follow each other quickly while a wave is drawn.
+- **The editor plays the instrument itself**, with `WaveAudio.keepAt` holding all voices at the frame shown.
+
+**Don't.** Change a frame in place: a new object tells that it must be prepared again.
+
+## 144. A wavetable from a file is a sample, and one from a recording is drawn
+
+- **A file is kept as a sample** in the category *Wavetables*, and named by `{sample, size}` (`LoadedWave`). So files, backups, the list of uses and Undo of deletions work as for samples; `samplesOf` tells of it. The file is written again as it is opened (`keepTable`), with the length of its waves in it.
+- **The `clm ` chunk is a hint.** No description of it was published. Without it the length is guessed: the longest usual one that fits and does not hold the same wave twice. The dialog shows the waves, as only a person can be sure.
+- **Up to 256 frames, prepared in a worker** (`audio/loadedTables.ts`). The table before plays until then, and renders wait through `host.track`. The frames keep how loud they are beside each other.
+- **A table of a recording becomes drawn frames** (`framesFromSound` in `core/wavetableFrom.ts`): the strengths of the overtones at places with a clear note, over six rounds, all beginning together. Cutting single rounds out would keep their phases, and frames would cancel each other half-way.
+- **Editing a loaded table copies up to 16 of its frames.** The editor says so.
+- **The assistant** makes a table of a recording only after `analyze_sound`, as finding waves takes time and operations must answer at once.
+
+**Don't.** Call `preparedWave` for any table: ask `tableNow`, or `useTable` in a view, which know of files.
+
+## 145. Warps run at twice the rate, beside the plain way
+
+- **The plain way is as it was.** Without a warp, a cable at *Sync* or *Unison*, `WaveDsp` computes what it always did, at the same cost, so older instruments sound the same. The other way fades in over 5 ms.
+- **At twice the rate**, brought down by a filter of 19 taps. Jumps, as *Sync*, *Steps* and hard sync make, are smoothed over two numbers (PolyBLEP). A wave that is read quicker is read from a duller octave.
+- **On very high notes a warp goes less far** (`most`), as its corners would come back as false tones. Measured with a saw at 100%, the strongest false tone: 45 dB under the note at C4 or better, 32 dB at C8.
+- **What a warp leaves above or below the middle is taken out** by a slow filter: otherwise each note would begin with a thump.
+- **Another kind of warp waits** until the amount has gone down to nothing, so choosing one never clicks.
+- **The copies of unison** are in both outputs, each stronger in one, so *Out* alone will do. Cost: one voice 0.3% of a core, five copies 0.6%, a warp 0.5 to 0.9%, both 2%.
+- **`core/waveWarp.ts` has the same sums for the picture**, as a processor must hold all it needs. A test compares them.
+
+To hear a change, build `tools/warpTrial/` after the app into `dist/warp-trial.html` with `npx vite build --config tools/warpTrial/vite.config.ts`.

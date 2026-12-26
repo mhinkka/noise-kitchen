@@ -126,8 +126,8 @@ export abstract class DspModule extends AudioModule {
   /** Silences the processor's internal state at once. */
   protected clearDsp() { this.send('clear'); }
 
-  /** Sends changed settings to the processor. */
-  protected setDsp(values: Record<string, number>) { this.send(values); }
+  /** Sends changed settings to the processor: numbers, or anything else that can be copied to another thread. */
+  protected setDsp(values: Record<string, unknown>) { this.send(values); }
 
   protected onParam(k: string, v: number) {
     if (this.settings.includes(k)) this.send({ [k]: v });

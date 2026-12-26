@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { Engine } from '../audio/Engine';
 import type { AudioModule } from '../audio/AudioModule';
 import type { Multi } from '../core/multi';
+import type { Wave } from '../core/wavetable';
 import type { Song } from '../core/song';
 import type { AnalyseSubject } from './analysis/subject';
 import type { ModType, ModuleSpec, ModuleState } from '../core/types';
@@ -45,6 +46,13 @@ export interface Actions {
   loadSample(mid: string, file: File): void;
   /** Changes what a MULTI plays, as one undo step with a label; without one it belongs to the step begin() has made. */
   changeMulti(mid: string, fn: (m: Multi) => Multi, label?: string): void;
+  /** Gives a WAVE another wavetable, as one undo step with a label; without one it belongs to the step begin() has made. */
+  setWave(mid: string, wave: Wave, label?: string): void;
+  /** Shows a message for a moment at the bottom of the page. */
+  say(text: string): void;
+  /** Takes back the last undo step, or does it again: for dialogs, which the keys of the rack do not reach. */
+  undo(): void;
+  redo(): void;
   /** Loads audio files into a MULTI: as samples of their own, or the first of them in place of zone `at`'s. */
   loadZones(mid: string, files: readonly File[], at?: number): void;
   /** Sets Root and Fine of all samples of a MULTI to the notes they have. */

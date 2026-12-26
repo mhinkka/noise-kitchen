@@ -91,6 +91,25 @@ function testSong() {
     { id: 't2', instrument, vol: 0.1, clips: [{ id: 'take', kind: 'audio', start: 0, length: 4, notes: [], audio: { sample: 'builtin:drums', at: 0, secs: 2 } }] },
   ] };
 }
+/** A WAV file of 16 bits and one channel. */
+function wavOf(x: Float32Array): ArrayBuffer {
+  const v = new DataView(new ArrayBuffer(44 + 2 * x.length)), text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); text(8, 'WAVEfmt '); text(36, 'data');
+  for (const [at, n] of [[4, 36 + 2 * x.length], [16, 16], [24, 44100], [28, 88200], [40, 2 * x.length]]) v.setUint32(at, n, true);
+  for (const [at, n] of [[20, 1], [22, 1], [32, 2], [34, 16]]) v.setUint16(at, n, true);
+  x.forEach((y, i) => v.setInt16(44 + 2 * i, y * 32000, true));
+  return v.buffer as ArrayBuffer;
+}
+
+/** A song with a WAVE of four voices, which sounds by itself, shown by a SCOPE. */
+function waveSong() {
+  const cable = (id: string, m: string, p: string, to: string, q: string) => ({ id, color: '#f00', from: { m, p }, to: { m: to, p: q } });
+  const module = (id: string, type: string, params = {}) => ({ id, type, params });
+  return { bpm: 120, tracks: [{ id: 't1', vol: 0.1, clips: [], instrument: {
+    modules: [module('k', 'keys'), { ...module('w', 'wave', { pos: 0.5, warp: 0.5, uni: 3 }), wave: { built: 'fm' } }, module('s', 'scope'), module('a', 'audio')],
+    cables: [cable('1', 'k', 'pv', 'w', 'voct'), cable('2', 'w', 'out', 's', 'ch1'), cable('3', 'w', 'out', 'a', 'l')],
+  } }] };
+}
 const clip = (id: string) => until(`The clip ${id}`, () => all(`.tl-lane [data-clip="${id}"]`)[0]);
 const openClip = async (id: string) => {
   const e = await clip(id), { x, y } = e.getBoundingClientRect(), { MouseEvent } = frame.contentWindow as Window & typeof globalThis;
@@ -178,6 +197,72 @@ async function checks() {
     await wait(700);
     await load(() => frame.contentWindow!.location.reload());
     await clip('notes'); await clip('take');
+  });
+  await check('plays a wavetable with all voices, and goes over to others', async () => {
+    await open({ song: waveSong(), welcome: 1, settings: { view: 'rack' } });
+    await closeDialogs();
+    await press(/^Play the song$/);
+    await waveOf('.wt-view'); await waveOf('.scope');
+    for (const table of [/^Vowels$/, /^Growl$/, /^Vowels$/, /^FM$/]) {
+      await press(/^Wavetable: /);
+      await press(table, '.pm-list button');
+      await wait(400);
+      await waveOf('.wt-view'); await waveOf('.scope');
+    }
+    await press(/^Stop the song$/);
+  });
+  await check('draws a wave in the editor, and takes it back', async () => {
+    await press(/^Edit the wavetable$/);
+    const area = await until('The wave to draw on', () => all('.wt-ed .wt-area')[0]), { x, y, width: w, height: h } = area.getBoundingClientRect(), { PointerEvent } = frame.contentWindow as Window & typeof globalThis;
+    const line = () => all('.wt-ed .wt-frame.on polyline')[0]?.getAttribute('points'), before = line();
+    // A pointer made here cannot be captured
+    area.setPointerCapture = () => {};
+    [0.2, 0.4, 0.6, 0.8].forEach((at, i) => area.dispatchEvent(new PointerEvent(i ? 'pointermove' : 'pointerdown', { bubbles: true, cancelable: true, clientX: x + at * w, clientY: y + (i % 2 ? 0.2 : 0.8) * h, buttons: 1, pointerId: 1, isPrimary: true })));
+    area.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+    await until('The drawn wave', () => line() !== before);
+    await press(/^Undo$/, '.wt-ed button');
+    await until('The wave before', () => line() === before);
+    // A point dragged through many places is one step
+    await press(/^Points$/, '.wt-ed button');
+    const dot = (await until('A point', () => all('.wt-ed .wt-dot')[1])).getBoundingClientRect(), [px, py] = [dot.x + dot.width / 2, dot.y + dot.height / 2], area2 = all('.wt-ed .wt-area')[0];
+    area2.setPointerCapture = () => {};
+    const shown = () => all('.wt-ed .wt-line')[0].getAttribute('points'), whole = shown();
+    for (let i = 0; i < 8; i++) {
+      area2.dispatchEvent(new PointerEvent(i ? 'pointermove' : 'pointerdown', { bubbles: true, cancelable: true, clientX: px, clientY: py + (py > y + h / 2 ? -5 : 5) * i, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+      await wait(60);
+    }
+    area2.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+    must(shown() !== whole, 'the point did not move');
+    await press(/^Undo$/, '.wt-ed button');
+    must(shown() === whole, 'one Undo did not take the whole drag back');
+    await closeDialogs();
+  });
+  await check('bends the wave with every warp, in unison', async () => {
+    await press(/^Play the song$/);
+    for (const kind of [/^Bend$/, /^Squeeze$/, /^Mirror$/, /^Sync$/, /^Steps$/]) {
+      await press(kind, '.wt-warps button');
+      await waveOf('.wt-view'); await waveOf('.scope');
+    }
+    await press(/^Stop the song$/);
+  });
+  await check('opens a wavetable from a file, and makes one of a recording', async () => {
+    const { DataTransfer, File, DragEvent } = frame.contentWindow as Window & typeof globalThis, wave = Float32Array.from({ length: 512 * 8 }, (_, i) => Math.sin((2 * Math.PI * i) / 512) * (1 - i / 5000)), files = new DataTransfer();
+    files.items.add(new File([wavOf(wave)], 'Mine.wav'));
+    (await until('The picture', () => all('.wt-view')[0])).dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }));
+    await until('The question', () => all('#wt-file')[0]);
+    await press(/^Open$/);
+    await until('The name of the file', () => named('button', /^Wavetable: Mine$/));
+    await wait(400);
+    await waveOf('.wt-view');
+    await press(/^Wavetable: /);
+    await press(/^From a recording/, '.pm-list button');
+    await press(/^Choose a sample$/, '.wt-pick button');
+    await press(/^Built in/, '.pm-list button');
+    await press(/^Kalimba/, '.pm-list button, .pm-sub button');
+    await until('The waves found', () => all('.wt-sound .wt-frame').length > 0);
+    await press(/^Make the wavetable$/);
+    await until('The table made', () => named('button', /^Wavetable: My own$/));
+    await waveOf('.wt-view');
   });
 }
 

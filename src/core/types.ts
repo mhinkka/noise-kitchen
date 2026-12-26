@@ -4,6 +4,7 @@ import type { AudioModule, AudioHost } from '../audio/AudioModule';
 import type { GmProgram } from './generalMidi';
 import type { LanePoint } from './lanes';
 import type { Multi } from './multi';
+import type { Wave } from './wavetable';
 import type { MissingModule } from './placeholder';
 import type { Scene } from './sceneData';
 import type { SubPatch } from './subpatch';
@@ -12,7 +13,7 @@ import type { SubPatch } from './subpatch';
 export type PortKind = 'audio' | 'cv' | 'gate';
 
 /** Every module type built into the app. Each one has a file in src/modules. */
-export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'spectrum' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'multi' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
+export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'spectrum' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'wave' | 'multi' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'eq' | 'vocoder' | 'room' | 'arp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
   | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
@@ -96,6 +97,8 @@ export interface ModuleState {
   scenes?: (Scene | null)[];
   /** For a MULTI module: its samples, each with the notes it plays for, and its envelopes (see core/multi.ts). */
   multi?: Multi;
+  /** For a WAVE module: its wavetable, where that is not the first of the app's (see core/wavetable.ts). */
+  wave?: Wave;
   /** For a SCRIPT module: its code, a JavaScript class run in the audio worklet (see core/scriptCode.ts). */
   code?: string;
   /** A name given to the module (SCRIPT), shown on its panel and in menus instead of its type's name. */

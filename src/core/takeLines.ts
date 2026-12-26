@@ -3,6 +3,7 @@
 // Outside its points a line keeps the value of its ends. Pure rules, which know nothing of clips: core/clipPainting.ts paints on those. See decision 138.
 import { MAX_CLIP_GAIN } from './levels';
 import { along, type TimeMap } from './stretch';
+import { pointsKept } from './thinLine';
 
 /** Points of [seconds, value], in order. The values are gains for the volume, and semitones for the pitch. */
 export type TakeLine = readonly TakePoint[];
@@ -55,24 +56,11 @@ export function paintedOver(line: TakeLine | undefined, over: TakeLine, secs: nu
   ];
 }
 
-/** A line without the points that make no difference, or undefined if it changes nothing. (The way of Douglas and Peucker: ends stay, and the point furthest from the line between them, until all are near.) */
+/** A line without the points that make no difference, or undefined if it changes nothing. */
 export function thinned(line: TakeLine, kind: LineKind = 'levels'): TakeLine | undefined {
   const { rest, near, downOf } = LINES[kind];
   if (line.every(p => Math.abs(p[1] - rest) < 2e-3)) return undefined;
-  const keep = new Uint8Array(line.length), parts: [number, number][] = [[0, line.length - 1]];
-  keep[0] = keep[line.length - 1] = 1;
-  for (let part = parts.pop(); part; part = parts.pop()) {
-    const [a, b] = part, [s0, v0] = line[a], [s1, v1] = line[b];
-    let far = near, at = -1;
-    for (let i = a + 1; i < b; i++) {
-      const [s, v] = line[i], x = s1 > s0 ? (s - s0) / (s1 - s0) : 0;
-      // Between two points of one moment nothing is heard
-      const off = s1 > s0 ? Math.abs(downOf(v) - downOf(v0 + (v1 - v0) * x)) : 0;
-      if (off > far) { far = off; at = i; }
-    }
-    if (at >= 0) { keep[at] = 1; parts.push([a, at], [at, b]); }
-  }
-  const out = line.filter((_, i) => keep[i]);
+  const out = pointsKept(line, near, downOf).map(i => line[i]);
   return out.length > 1 && out.every(p => p[1] === out[0][1]) ? [out[0]] : out;
 }
 

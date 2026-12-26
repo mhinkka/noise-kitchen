@@ -3,29 +3,16 @@ import { useState } from 'react';
 import { keyLabel, useComputerKeys } from '../computerKeys';
 import { useLiveNotes } from '../liveNotes';
 import { useMidiInput } from '../midi';
-import { clamp, noteName } from '../../core/params';
+import { clamp } from '../../core/params';
 import { usePanel, useAudio } from '../context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../controls';
 import { useKeyboardThere } from '../keyboardThere';
-import { KeyCap } from '../keyCap';
+import { KEYS_SPAN, PianoKeys } from '../pianoKeys';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
 import { useSoundingPitches } from '../soundingPitches';
 import { changedKnob } from '../../core/undoLabels';
 import { type KeysAudio, MIDI_C4 } from '../../modules/keys';
-
-const WHITE = [0, 2, 4, 5, 7, 9, 11];
-const OCTAVES = 2;
-
-/** Semitone offsets of the on-screen white keys, and of the black keys with the white key they follow. */
-function layout() {
-  const whites: number[] = [], blacks: [number, number][] = [];
-  for (let o = 0; o < OCTAVES; o++) WHITE.forEach(s => whites.push(o * 12 + s));
-  whites.push(OCTAVES * 12);
-  whites.forEach((s, i) => { if (s < OCTAVES * 12 && ![4, 11].includes(s % 12)) blacks.push([s + 1, i]); });
-  return { whites, blacks };
-}
-const { whites: WHITES, blacks: BLACKS } = layout();
 
 /** The panel of KEYS. */
 export default function KeysPanel() {
@@ -51,7 +38,7 @@ export default function KeysPanel() {
     else if (cmd === 0xb0 && (d[1] === 123 || d[1] === 120)) { audio()?.allOff(); setDown(new Set()); }
   });
 
-  const pointer = usePointerKeys({ on, off, press: () => soundOn(a.engine) }), key = (s: number) => pointer(base + s);
+  const pointer = usePointerKeys({ on, off, press: () => soundOn(a.engine) });
 
   return <>
     <Knobs cols={6}>
@@ -62,20 +49,10 @@ export default function KeysPanel() {
       <T p="v8" labels={['4 voices', '8 voices']} />
       <LabeledLed label="Gate" get={() => (audio()?.gateOpen() ? 1 : 0)} />
     </Knobs>
-    <div className="kb" role="group" aria-label="Keyboard" data-tip={spec.doc.usage[1]} data-tip-title="Keyboard">
-      {WHITES.map(s => (
-        <div key={s} className={'wk' + (isDown(base + s) ? ' dn' : '')} {...key(s)}>
-          <KeyCap letter={keyLabel(s)} />{s % 12 === 0 && <b>{noteName(base + s - MIDI_C4)}</b>}
-        </div>
-      ))}
-      {BLACKS.map(([s, i]) => (
-        <div key={s} className={'bk' + (isDown(base + s) ? ' dn' : '')} style={{ left: `calc(${((i + 1) / WHITES.length) * 100}% - 3.4%)` }} {...key(s)}>
-          <KeyCap letter={keyLabel(s)} />
-        </div>
-      ))}
+    <PianoKeys base={base} isDown={isDown} letter={n => keyLabel(n - base)} handlers={pointer} tip={{ 'data-tip': spec.doc.usage[1], 'data-tip-title': 'Keyboard' }}>
       {beyond(n => n < base) && <span className="kb-past" aria-label="Notes sound below these keys" />}
-      {beyond(n => n > base + OCTAVES * 12) && <span className="kb-past up" aria-label="Notes sound above these keys" />}
-    </div>
+      {beyond(n => n > base + KEYS_SPAN) && <span className="kb-past up" aria-label="Notes sound above these keys" />}
+    </PianoKeys>
     <p className="hint">{keyboard && 'Keys A–\' play, W E T Y U O P are sharps, Z / X shift octave. '}{midi}</p>
     <Grow />
     <Outs cols={14}>

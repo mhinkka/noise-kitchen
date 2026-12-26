@@ -38,6 +38,7 @@ import { Fields, operationsOf } from './opFields';
 import { applyGroupOp, GROUP_OPS, isGroupOp } from './groupOps';
 import { applyLineOp } from './lineOps';
 import type { Melody } from '../analysis/melody';
+import type { Wave } from '../wavetable';
 import type { Hit } from '../onsets';
 import { applyMelodyOp } from './melodyOps';
 import { applyHumanizeOp, applyNoteOp } from './noteOps';
@@ -46,6 +47,7 @@ import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from
 import { ALSO_IN_GRID, applySceneOp, isSceneOp, SCENE_OPS } from './sceneOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { applyTakeOp, isTakeOp, TAKE_OPS } from './takeOps';
+import { applyWaveOp, isWaveOp, WAVE_OPS } from './waveOps';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** One thing a call did, in the user's words, with what it names, so that the panel's Changes list can show it. */
@@ -74,6 +76,8 @@ export interface EditWorld {
   melody?(id: string): Melody | undefined;
   /** The hits analyze_sound found in a sample, by its id; without this, none are known. */
   hits?(id: string): readonly Hit[] | undefined;
+  /** What a sample is as a wavetable: a file of one, or the waves analyze_sound found in a recording. Without this, none are known. */
+  waves?(id: string): Wave | undefined;
   /** The colours new tracks and cables take in turn. */
   trackPalette: readonly string[];
   cablePalette: readonly string[];
@@ -468,7 +472,7 @@ export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 
   'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
-export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS] as const;
+export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...WAVE_OPS] as const;
 
 /** The song through its gate; a song the gate refuses is an error, never used. */
 function gate(s: Song): Song {
@@ -506,8 +510,8 @@ export function editInstrument(song: Song, trackKey: string, pathIds: readonly s
   const here = () => path.in(root)!;
 
   for (const { op, f } of operationsOf(ops)) {
-    if (isSampleOp(op)) {
-      const done = applySampleOp(here(), op, f, w.sample, pitchOf);
+    if (isSampleOp(op) || isWaveOp(op)) {
+      const done = isWaveOp(op) ? applyWaveOp(here(), f, w) : applySampleOp(here(), op, f, w.sample, pitchOf);
       f.done();
       change(() => done.patch);
       changes.push({ text: `${done.text} in ${where}`, track: t0.id, module: done.module, ...at });

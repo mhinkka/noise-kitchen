@@ -63,7 +63,7 @@ function LinkDialog({ name, makeUrl, about, ownSamples, takes = false, exportIn,
           <button className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
         <section className="lib-one">
-          <p className="empty">{about} travels inside the link itself, so nothing is uploaded anywhere. The built-in samples come along, but samples you loaded into SAMPLER yourself do not: they are too big for a link.</p>
+          <p className="empty">{about} travels inside the link itself, so nothing is uploaded anywhere. The built-in samples come along, but samples and wavetables you loaded yourself do not: they are too big for a link.</p>
           <div className="sharerow">
             <input ref={box} readOnly value={url || 'Making the link…'} aria-label="Share link" onFocus={e => e.currentTarget.select()} />
             <button className="primary" disabled={!url} onClick={copy}>Copy</button>
@@ -73,7 +73,7 @@ function LinkDialog({ name, makeUrl, about, ownSamples, takes = false, exportIn,
           {url.length > LONG_LINK && <p className="note bad">This is a long link, and some chat and mail programs cut long links short. If it does not open, use Export file in {exportIn} and send the file.</p>}
           {framed && <p className="note">This page is shown inside another site, so the link points at the page itself, which other people may not be able to open. Links made from the standalone page (such as the GitHub Pages copy) always work.</p>}
           {takes && <p className="note bad">Recordings on tracks are not in the link, so those clips will be silent for others. To share them, use Export file in {exportIn}.</p>}
-          {ownSamples && <p className="note bad">Samples you loaded yourself are not in the link, so SAMPLER modules that use one will be silent for others. To share those, use Export file in {exportIn}.</p>}
+          {ownSamples && <p className="note bad">Samples or wavetables you loaded yourself are not in the link, so the modules that play them will be silent for others. To share those, use Export file in {exportIn}.</p>}
         </section>
       </div>
     </div>

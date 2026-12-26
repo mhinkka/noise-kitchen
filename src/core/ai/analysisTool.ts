@@ -24,7 +24,7 @@ export const MOST_SAMPLES = 8;
 export const ANALYSIS_TOOL: BetaTool = {
   name: 'analyze_sound', eager_input_streaming: true,
   description: `Analyses sound, as you cannot hear it. Changes nothing. Give either
-- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it.
+- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Also whether its waves can become a wavetable for WAVE.
 - or track, and perhaps against: a track of the song over a few bars, in which octaves it is loud, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
 These are numbers, not hearing: say what they suggest (“probably a snare”) as a guess, and what was measured as measured.`,
   input_schema: {
@@ -77,8 +77,8 @@ export function loopOf(s: Song, sample: string): Loop | undefined {
   return undefined;
 }
 
-/** A sample analysed. rate: the sample rate of its file, if known; jump: how far its wave jumps where its loop goes round; melody: null if none could be followed, undefined where it was not looked for. */
-export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null }
+/** A sample analysed. rate: the sample rate of its file, if known; jump: how far its wave jumps where its loop goes round; melody: null if none could be followed, undefined where it was not looked for; waves: whether WAVE can play it as a wavetable. */
+export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null; waves?: boolean }
 
 const db = (v: number) => (v <= FLOOR_DB + 20 ? '-' : `${Math.round(v)}`);
 const row = (levels: readonly number[]) => levels.map(db).join(' ');
@@ -92,7 +92,7 @@ const HOW_TO_READ = `Levels in dB, 0 is as loud as can be, - is nothing. The ten
 const ATTACKS = 12, RHYTHM = 4;
 
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
-function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody }: AnalysedSampleFacts) {
+function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
   const beats = f.hits.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
   return {
@@ -103,6 +103,7 @@ function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody }: Analy
     ...(melody ? { melody: melodyFacts(melody) } : {}),
     [melody ? 'oneNote' : 'note']: melody ? 'none: it is a melody' : `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
     ...(melody === null ? { melody: 'none that could be followed: it works for one voice at a time, without much noise' } : {}),
+    ...(waves ? { wavetable: 'setWavetable of edit_instrument can make one of it' } : {}),
     octaves: row(f.octaves),
     ...(f.centre ? { centre: hzText(f.centre) } : {}),
     character: `${characterText(f.noise)} (${f.noise.toFixed(2)})`,

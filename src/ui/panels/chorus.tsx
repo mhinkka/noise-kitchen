@@ -1,7 +1,6 @@
 // The panel of CHORUS (modules/chorus.ts).
-import { usePanel } from '../context';
+import { ModeButtons } from '../modeButtons';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
-import { changedKnob } from '../../core/undoLabels';
 import { MODES } from '../../modules/chorus';
 
 const MODE_DOCS = [
@@ -11,19 +10,7 @@ const MODE_DOCS = [
 ];
 
 /** The three modes as a row of buttons. */
-function ModePicker() {
-  const { mod, spec, a } = usePanel();
-  const current = Math.round(mod.params.mode ?? 0);
-  return (
-    <div className="models fxmodes" role="radiogroup" aria-label="CHORUS mode">
-      {MODES.map((name, i) => (
-        <button key={name} role="radio" aria-checked={i === current} className={'model' + (i === current ? ' on' : '')}
-          data-tip-title={`${spec.def.name} mode: ${name}`} data-tip={MODE_DOCS[i]}
-          onClick={() => { a.begin(changedKnob(mod, 'mode')); a.setParam(mod.id, 'mode', i); }}>{name}</button>
-      ))}
-    </div>
-  );
-}
+const ModePicker = () => <ModeButtons p="mode" names={MODES} docs={MODE_DOCS} what="mode" className="fxmodes" />;
 
 /** The panel of CHORUS. */
 export default function ChorusPanel() {
