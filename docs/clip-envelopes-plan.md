@@ -102,4 +102,4 @@ Each can be used by itself, and ends with tests, the README, a record in decisio
 ## Left out
 
 - **Points to drag**, as knobs that follow a line have them. Painting is what was asked for; the points kept would allow it later.
-- **Pan, filters and correcting pitch by itself.** Pan within a piece could be a third choice of the strip. The app finds the pitch of a melody already (`core/analysis/melody.ts`), so pulling a voice to the key could be built on phase 2.
+- **Pan, filters and correcting pitch by itself.** Pan within a piece could be a third choice of the strip. The app finds the pitch of a melody already (`core/analysis/melody.ts`), so pulling a voice to the key could be built on phase 2: it was, see decision 140.

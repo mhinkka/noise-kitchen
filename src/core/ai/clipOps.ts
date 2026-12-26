@@ -16,6 +16,8 @@ import { cutAtAll, hitPlaces, hitsAt, MOST_CUTS, putOnBeat, strongest, type Hit 
 import { dbOf, MAX_CLIP_GAIN } from '../levels';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
+import type { Melody } from '../analysis/melody';
+import { tuneChoices, tuned, TUNE_TO, type TuneTo } from '../takeTuning';
 import { LINES, MAX_BEND_ST, type LineKind } from '../takeLines';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
 import { copyClips } from '../timeline';
@@ -23,14 +25,14 @@ import { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'transposeRecording', 'tuneRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
 export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly string[]).includes(op);
 
-/** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. hits: those known of a sample. */
-export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined): { song: Song; text: string; made: string[] } {
+/** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. hits, melody: those known of a sample. */
+export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined, melody?: (sample: string) => Melody | undefined): { song: Song; text: string; made: string[] } {
   const where = `on “${trackName(track)}”`, along = (next: Song) => withLinesAlong(s, next, f);
   if (op === 'copyClip') return copyClip(s, track, clip, f);
   if (op === 'showClip') {
@@ -65,6 +67,7 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     return { song: along(gapsClosedIn(s, [clip.id, to]).reduce((x, p) => putClip(x, p.trackId, p.clip), s)), text: `Closed the gaps between clips ${where}`, made: [] };
   }
   if (op === 'fitTempo') return fitTempo(s, track, clip, f);
+  if (op === 'tuneRecording') return tuneRecording(s, track, clip, f, melody);
   if (op === 'transposeRecording' || op === 'reverseRecording') {
     if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes. ${op === 'reverseRecording' ? 'Turn it into a recording with record_sound first.' : 'Move them with changeNotes and “transpose”.'}`);
     if (op === 'reverseRecording') {
@@ -91,6 +94,19 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
 
 /** The most points a line may be given, and the softest a point says in decibels: from there down is silence. */
 const MOST_POINTS = 500, SILENCE_DB = -60;
+
+/** Puts a recording in tune, by the melody analyze_sound found in it. */
+function tuneRecording(s: Song, track: Track, clip: Clip, f: Fields, melody?: (sample: string) => Melody | undefined) {
+  if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes, which are in tune: change them with changeNotes.`);
+  const can = tuneChoices(s), to = (f.optStr('to') ?? can[0]) as TuneTo, strength = f.optNum('strength', 10, 100) ?? 100;
+  if (!TUNE_TO.includes(to)) throw new ToolInputError(`“to” must be one of ${TUNE_TO.map(t => `"${t}"`).join(', ')}.`);
+  if (!can.includes(to)) throw new ToolInputError(`The song has no ${to === 'key' ? 'key: set it with setKey first' : 'chords there'}, or use "semitones" for the nearest note of the keyboard.`);
+  if (!melody?.(clip.audio.sample)) throw new ToolInputError(`No melody of the sample ${clip.audio.sample} is known: call analyze_sound with it first. If it tells of no melody, it cannot be put in tune.`);
+  const done = tuned(s, [clip.id], melody, { to, strength: strength / 100 });
+  if (!done.notes) throw new ToolInputError(`The part of the recording that the clip ${clip.id} plays has no notes that are sure.`);
+  if (done.same) throw new ToolInputError(`Its ${done.notes} notes are in tune already, on average ${Math.round(done.off * 100)} cents off.`);
+  return { song: done.song, text: `Put ${done.notes === 1 ? 'a note' : `${done.notes} notes`} of a recording on “${trackName(track)}” in tune`, made: [] };
+}
 
 /** A gain given in decibels. */
 const gainFrom = (db: number) => (db <= SILENCE_DB ? 0 : 10 ** (db / 20));

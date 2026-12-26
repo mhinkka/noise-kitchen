@@ -57,6 +57,9 @@ export const lookLabel = (look: ClipLook, n: number) => `Showed ${n === 1 ? 'a c
 /** How transposing sounds, for wherever it is offered. */
 export const SEMIS_TIP = 'A few semitones sound best: further, voices seem smaller or larger.';
 
+/** What puts a recording in tune. */
+export const TUNE_ITEM: GroupedItem = { act: 'tune', label: 'Put in tune…', tip: 'Bends each note to the nearest of the song’s key or chords. For one voice or instrument at a time: singing, humming, a single line. It is painted under Lane → Pitch, where you can change it.' };
+
 /** What changes the pitch of a recording and which way it plays, on the timeline, in the editor and in the grid. */
 export const semisItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'semis', label: take.semis ? `Transposed by ${semisText(take.semis)}: change…` : 'Transpose…', disabled, tip: `Plays it higher or lower, as long as before. ${SEMIS_TIP}` });
 export const backItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'back', label: take.back ? 'Play forwards again' : 'Play backwards', disabled });
@@ -105,7 +108,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
         ...(crossfades ? [{ act: 'crossfade', label: 'Crossfade where it overlaps' }] : []),
         ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
       ]),
-      ...subMenu('pitch', 'Pitch', [semisItem(take), ...clearItems(take, 'bends'), { act: 'melody', label: 'Make notes from its melody' }]),
+      ...subMenu('pitch', 'Pitch', [semisItem(take), TUNE_ITEM, ...clearItems(take, 'bends'), { act: 'melody', label: 'Make notes from its melody' }]),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [
         ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),

@@ -214,7 +214,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       continue;
     }
     if (isClipOp(op)) {
-      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f, w.hits && (id => w.hits!(id)));
+      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f, w.hits && (id => w.hits!(id)), w.melody && (id => w.melody!(id)));
       s = done.song;
       done.made.forEach((id, i) => { made[op === 'copyClip' ? `copy ${i + 1} of ${at.clip.id}` : `part ${i + 2} of ${at.clip.id}`] = id; });
       changes.push({ text: done.text, track: at.track.id, clip: at.clip.id });

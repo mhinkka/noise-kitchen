@@ -31,7 +31,7 @@ describe('analysing for the assistant', () => {
   });
 
   it('tells the melody of a sample without one clear note, and does not look for it in one with', async () => {
-    const heard = { notes: [57, 60, 62].map((pitch, i) => ({ at: i * 0.5, secs: 0.4, pitch, vel: 0.8, sure: pitch !== 60 })), tuning: 0.2, slides: 0.1, heard: 2 }, melody = vi.fn(async () => heard);
+    const heard = { notes: [57, 60, 62].map((pitch, i) => ({ at: i * 0.5, secs: 0.4, pitch, sung: pitch, vel: 0.8, sure: pitch !== 60 })), tuning: 0.2, slides: 0.1, heard: 2 }, melody = vi.fn(async () => heard);
     const nothing = await analyst({ melody }).run({ samples: ['kick'] });
     expect(melody).not.toHaveBeenCalled();
     expect(nothing.text).not.toContain('melody');

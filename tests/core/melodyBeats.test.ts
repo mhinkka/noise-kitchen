@@ -15,7 +15,7 @@ function sung(tune: readonly [number, number][], bpm: number, drift = 0, loose =
   let at = 0.3, seed = 5;
   const chance = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
   return tune.map(([pitch, beats], i) => {
-    const secs = (beats * 60) / bpm * (1 + drift * Math.sin((i / tune.length) * 6)), n = { at: at + chance() * loose, secs: secs * 0.9, pitch, vel: 0.8, sure: true };
+    const secs = (beats * 60) / bpm * (1 + drift * Math.sin((i / tune.length) * 6)), n = { at: at + chance() * loose, secs: secs * 0.9, pitch, sung: pitch, vel: 0.8, sure: true };
     at += secs;
     return n;
   });
@@ -45,7 +45,7 @@ describe('the beats of a melody', () => {
     const notes = melodyNotes(sung(TUNE, 96), { bpm: 96, grid: 0.25 });
     expect(notes[0].length).toBe(1);
     notes.slice(1).forEach((n, i) => expect(notes[i].start + notes[i].length).toBeLessThanOrEqual(n.start + 1e-6));
-    expect(melodyNotes([{ at: 1, secs: 0.3, pitch: 60, vel: 1, sure: true }, { at: 1.31, secs: 0.3, pitch: 62, vel: 1, sure: true }], { bpm: 60, grid: 0, up: -12 }))
+    expect(melodyNotes([{ at: 1, secs: 0.3, pitch: 60, sung: 60, vel: 1, sure: true }, { at: 1.31, secs: 0.3, pitch: 62, sung: 62, vel: 1, sure: true }], { bpm: 60, grid: 0, up: -12 }))
       .toEqual([{ pitch: 48, start: 0, length: 0.3, vel: 1 }, { pitch: 50, start: 0.31, length: 0.3, vel: 1 }]);
   });
 });

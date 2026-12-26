@@ -44,10 +44,14 @@ export class RollRows {
     return top + (this.rowOf(first) - was.rowOf(first)) * row;
   }
 
-  /** Where to scroll to for a pitch to be seen: no further than it takes, and nowhere if any of its row shows. room: how much of the rows shows at once. */
-  inSight(pitch: number, { top, room, row }: { top: number; room: number; row: number }): number {
-    const at = this.rowOf(pitch) * row;
-    return at + row <= top ? at : at >= top + room ? at + row - room : top;
+  /**
+   * Where to scroll to for a pitch to be seen: no further than it takes, and nowhere if any of its row shows, or with `whole` all of it. room: how
+   * much of the rows shows at once; beyond: how many rows more to show on its far side, where it has to scroll.
+   */
+  inSight(pitch: number, { top, room, row, whole, beyond = 0 }: { top: number; room: number; row: number; whole?: boolean; beyond?: number }): number {
+    const at = this.rowOf(pitch) * row, end = at + row, more = beyond * row;
+    if (whole ? at < top : end <= top) return Math.max(0, at - more);
+    return (whole ? end > top + room : at >= top + room) ? end + more - room : top;
   }
 
   /** Notes moved up some rows together, as far as all of them stay on one. */

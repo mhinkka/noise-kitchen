@@ -2076,3 +2076,15 @@ The recording editor has a strip (*Lane*) where the volume along recordings is p
 - **Notes written from the melody of a recording** take the bend in the middle of each note into account.
 
 **Don't.** Smooth what is painted to avoid clicks: there are none to avoid, and a note put right would slide into its pitch.
+
+## 140. Putting a recording in tune paints an ordinary pitch line
+
+*Pitch → Put in tune…* (`core/takeTuning.ts`) takes the notes that `melodyOf` finds, and bends each to the nearest of the song's key, of its chord there, or of the keyboard. The result is `AudioTake.bends` (decision 139), as if painted by hand.
+
+- **A line, not an effect.** It can be seen, painted over, cleared and undone, and it plays without listening again. A module that corrects while it plays would need the pitch before it is sung, and could not be mended note by note.
+- **One bend for each note, at the pitch it was held at** (`MelodyNote.sung`, the middle of its steady looks). So vibrato and drift within a note stay. Between notes the bend goes over in 30 ms at each side, and in pauses it goes back to none, so breaths are not bent.
+- **What all of it is off by is left out of choosing the notes** (`Melody.tuning`, with the part of a semitone it is transposed by). Otherwise a voice that sings half a semitone flat throughout would have some notes pulled up and others down.
+- **Notes that are not sure are left alone.** A wrong guess bent to the key would be heard as a fault that was not there.
+- **Worked out from the sample as recorded**, so doing it twice changes nothing the second time, and doing it again with another strength starts afresh. It writes over what was painted where the clip plays.
+- **The key counts at the middle of each note**, where it lies in the song. A clip that repeats goes by its first round, as all rounds share the line.
+- **The assistant** does it with `tuneRecording`, after `analyze_sound` has found the notes.

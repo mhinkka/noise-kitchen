@@ -36,7 +36,8 @@ import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
 import { PassageRuler } from '../passage/passageRuler';
-import { useDrumInSight, useDrumRows } from './useDrumRows';
+import { usePlayedInSight } from './playedInSight';
+import { useDrumRows } from './useDrumRows';
 import { usePassage } from '../passage/usePassage';
 import { useNotes, type RollView } from './useNotes';
 import { useStepInput, useStepPlace } from './useStepInput';
@@ -138,7 +139,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     s.focus({ preventScroll: true });
   }, [clip, row, from, zoom, rows, drumView]);
   useKeptScroll(scroller, drumView ? 'drums' : 'notes', clipId);
-  useDrumInSight(scroller, area, drumRows, row, drumView);
+  usePlayedInSight(scroller, area, { rows, held: drumRows.held, row, drumView, notes: clip.notes, writing: recording.recording || steps.on });
   // The place of step input stays in sight as it moves on
   const { on: stepOn, at: stepPlace } = steps;
   useEffect(() => {

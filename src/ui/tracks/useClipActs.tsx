@@ -26,6 +26,7 @@ import { FitMenu } from './fitMenu';
 import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
 import { RoundsMenu } from './roundsMenu';
+import { TuneMenu } from './tuneMenu';
 import type { SongEdits } from './songEdits';
 import type { useClips } from './useClips';
 
@@ -64,9 +65,11 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   const [level, setLevel] = useState<{ x: number; y: number; db: number } | null>(null);
   /** Where it is asked how far to transpose, and how far they are now. */
   const [semis, setSemis] = useState<{ x: number; y: number; now: number } | null>(null);
+  /** Where it is asked how to put the selected recordings in tune. */
+  const [tuning, setTuning] = useState<{ x: number; y: number } | null>(null);
   const { selected } = clips, one = selected.length === 1, songNow = useLatest(song);
   /** What is being joined or sliced. */
-  const [making, setMaking] = useState<BounceWhat | null>(null), endMaking = useCallback(() => setMaking(null), [setMaking]);
+  const [making, setMaking] = useState<BounceWhat | null>(null), endMaking = useCallback(() => setMaking(null), [setMaking]), endTuning = useCallback(() => setTuning(null), [setTuning]);
   // Notes just written from a melody are opened once the song here has them
   const written = useRef<string | null>(null);
   useEffect(() => {
@@ -123,6 +126,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'round') setRounds({ x, y, clipId });
     else if (act === 'fit') setFitting({ x, y, clipId });
     else if (act === 'semis') setSemis({ x, y, now: take.semis ?? 0 });
+    else if (act === 'tune') setTuning({ x, y });
     else if (act === 'back') turn(!take.back);
     else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Stacked recordings as takes');
     else if (act === 'onetake') change(withoutSpares, 'Kept only the take that plays');
@@ -148,6 +152,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
         onNumber={db => change(c => withGainDb(c, db), one ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}
       {semis && <TransposeMenu {...semis} onSemis={n => change(c => withSemis(c, n), one ? 'Transposed a recording' : 'Transposed recordings')} onClose={() => setSemis(null)} />}
+      {tuning && <TuneMenu {...tuning} ctx={engine.ctx} song={song} selected={selected} edits={edits} onClose={endTuning} />}
     </>,
   };
 }
