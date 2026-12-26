@@ -1,7 +1,7 @@
 // The Instrument properties dialog, in two tabs. General: the instrument's name and description
 // (applied as you type, and undone with Undo like any other change), the modules it uses, and the
-// instruments saved in this browser (folded away). Export / Import: instrument files and JSON. At the
-// bottom, on both tabs: Save to browser, Share as a link, Export audio and, for one that is saved, Delete from browser.
+// instruments saved in this browser (folded away). Export / Import: instrument files, JSON,
+// sharing as a link and exporting audio. At the bottom, on both tabs: Save and, for one that is saved, Delete.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { instrumentCategories } from '../core/categories';
@@ -104,7 +104,11 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
     </>
   );
   const files = <FileTab noun="instrument" name={name} text={() => toFile(name, patch)} onImport={importText} say={setNote}
-    about="Share an instrument, or keep it outside this browser, as a .json file. Samples you loaded go inside the file." />;
+    about="Share an instrument, or keep it outside this browser, as a .json file. Samples you loaded go inside the file.">
+    <button onClick={onShare}
+      title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
+    <button onClick={onExportAudio} title="Renders the rack to an audio file, faster than real time, without playing it.">Export audio…</button>
+  </FileTab>;
 
   return (
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -120,10 +124,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
           <div className="instbtns">
             <button className="primary" disabled={!saveName || builtin} onClick={save}
               title={!saveName ? 'Give the instrument a name first' : builtin ? 'A built-in instrument: rename it to save your own version' : exists ? `Replaces the copy of “${saveName}” saved in this browser` : 'Keeps this instrument in this browser, under its name'}>
-              {exists ? 'Replace in browser' : 'Save to browser'}</button>
-            <button onClick={onShare}
-              title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
-            <button onClick={onExportAudio} title="Renders the rack to an audio file, faster than real time, without playing it.">Export audio…</button>
+              Save</button>
             {mine && <DeleteSavedButton key={mine.name} remove={{ name: mine.name, run: () => forget(mine.name) }} />}
           </div>
         </footer>

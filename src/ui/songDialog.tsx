@@ -1,6 +1,6 @@
 // The Song properties dialog, in two tabs. General: the song's name, description and category (applied
-// at once, and undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files and JSON. At the
-// bottom, on both tabs: Save to browser, Share as a link, Export audio and, for one that is saved, Delete from browser.
+// at once, and undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files, JSON and
+// MIDI, sharing as a link and exporting audio. At the bottom, on both tabs: Save and, for one that is saved, Delete.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { songCategories } from '../core/categories';
@@ -117,6 +117,8 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
     about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file is for other music programs: it holds the notes, but not the sounds.">
     <button onClick={() => onMidi()}>Import MIDI or tracker file…</button>
     <button onClick={onSaveMidi}>Save as MIDI file…</button>
+    <button onClick={onShare} title="A link that opens this song, with its instruments and notes, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
+    <button onClick={onExportAudio} title="Renders the song to an audio file, faster than real time, without playing it.">Export audio…</button>
   </FileTab>;
 
   return (
@@ -133,9 +135,7 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
           <div className="instbtns">
             <button className="primary" disabled={!name || example} onClick={save}
               title={!name ? 'Give the song a name first' : example ? 'Example songs keep their names. Give it one of your own to save it.' : exists ? `Replaces the copy of “${name}” saved in this browser` : 'Keeps this song in this browser, under its name'}>
-              {exists ? 'Replace in browser' : 'Save to browser'}</button>
-            <button onClick={onShare} title="A link that opens this song, with its instruments and notes, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
-            <button onClick={onExportAudio} title="Renders the song to an audio file, faster than real time, without playing it.">Export audio…</button>
+              Save</button>
             {mine && <DeleteSavedButton key={mine.name} remove={{ name: mine.name, run: () => forget(mine.name) }} />}
           </div>
         </footer>

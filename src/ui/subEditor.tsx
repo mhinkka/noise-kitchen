@@ -99,7 +99,7 @@ export function SubEditor({ mod, isNew, onChange, onCancel, onClose }: {
             <div className="filebtns">
               <button type="button" className="primary" onClick={onClose}>Done</button>
               <button type="button" onClick={() => { onCancel(); onClose(); }} title="Put back the name, labels and knobs it had when this opened">Cancel</button>
-              {saved && <DeleteSavedButton key={name} remove={{ name, run: () => deleteSaved(savedSubs, name) }} />}
+              {saved && <DeleteSavedButton key={name} label="Delete from browser" remove={{ name, run: () => deleteSaved(savedSubs, name) }} />}
             </div>
           </section>
         </form>

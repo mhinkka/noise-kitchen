@@ -1,7 +1,8 @@
 // The buttons that delete something saved in this browser: a bin beside its entry in a menu or a palette, and one with
-// words in a properties dialog. They take two presses, as a bin is easily hit by mistake.
+// words in a properties dialog. The bin takes two presses, as it is easily hit by mistake, and the one with words asks in a dialog.
 // Undo brings back what is deleted (see deletions.ts).
 import { useState } from 'react';
+import { DeleteDialog } from './deleteDialog';
 
 /** What can be deleted: its name, and what deletes it. */
 export interface MenuRemove { name: string; run(): void }
@@ -22,14 +23,15 @@ function useAskFirst(run: () => void) {
   };
 }
 
-/** The button with words, for a properties dialog: deletes the copy saved under this name. To be shown only while there is one. */
-export function DeleteSavedButton({ remove }: { remove: MenuRemove }) {
-  const { asking, handlers } = useAskFirst(remove.run);
+/** The button with words, for a properties dialog: deletes the copy saved under this name, once a dialog has asked. To be shown only while there is one.
+ * label: what it says, where Delete alone could mean something else. */
+export function DeleteSavedButton({ remove, label = 'Delete' }: { remove: MenuRemove; label?: string }) {
+  const [asking, setAsking] = useState(false);
   return (
-    <button type="button" className={asking ? 'danger' : undefined} {...handlers}
-      title={asking ? AGAIN : `Deletes “${remove.name}” from this browser. What you have open stays open.`}>
-      {asking ? 'Really delete?' : 'Delete from browser'}
-    </button>
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => setAsking(true)} title={`Deletes “${remove.name}” from this browser. What you have open stays open.`}>{label}</button>
+      {asking && <DeleteDialog remove={remove} onClose={() => setAsking(false)} />}
+    </>
   );
 }
 

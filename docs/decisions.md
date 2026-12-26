@@ -126,7 +126,7 @@ a sequencer's position.
 
 ## 11. Example instruments are locked until renamed
 
-**Decision.** While the rack carries the name of a built-in instrument (`isPresetName`), Save to browser
+**Decision.** While the rack carries the name of a built-in instrument (`isPresetName`), *Save*
 is disabled, and its description and category cannot be edited. Ctrl+S opens Instrument properties to
 rename it.
 

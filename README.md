@@ -197,7 +197,7 @@ A dialog lists the tracks with the General MIDI instrument that stands for each;
 
 #### Export a song as audio
 
-*Export audio…* in Song properties renders all its tracks, as they are mixed, to MP3 or WAV, faster than real time. The file is named after the song and the time, such as `neon-harbour-2026-12-17-153000.nk.mp3`.
+*Export audio…* in *Song properties → Export / Import* renders all its tracks, as they are mixed, to MP3 or WAV, faster than real time. The file is named after the song and the time, such as `neon-harbour-2026-12-17-153000.nk.mp3`.
 
 Choose the whole song, the loop, or a number of bars, and how long the end rings out; with 0 seconds a loop repeats without a gap. *Each track as its own file* saves every track that is heard as a file (a stem), all equally long, in one ZIP file, for mixing or working on in another program.
 
@@ -221,9 +221,9 @@ Type an **exact value** into any knob (440, 1.2 kHz, 250 ms), and Initialize or 
 
 The NEW ROW strip starts a **row of your own**: it makes the module after it start on a new row of the rack. Drag it, and the rack rearranges itself as you go: carry it right, into the empty end of a row, and the next modules move up as soon as they fit before it.
 
-**Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings. Or **export audio** faster than real time: render any length of the rack to MP3 or WAV without playing it, from *Export audio…* in Instrument properties. Sequencers start from their first step, so the same rack always gives the same file.
+**Record** the output as MP3 (96–320 kbit/s) or lossless WAV (16-bit, 24-bit or 32-bit float), in stereo or mono. The gear button next to Rec opens the recording settings. Or **export audio** faster than real time: render any length of the rack to MP3 or WAV without playing it, from *Export audio…* in *Instrument properties → Export / Import*. Sequencers start from their first step, so the same rack always gives the same file.
 
-*Share as a link…* in Instrument properties makes **an address that opens the rack**, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
+*Share as a link…* in *Instrument properties → Export / Import* makes **an address that opens the rack**, cables and settings included. The rack travels inside the link, so nothing is uploaded. Samples you loaded yourself are not included; export a file for those.
 
 **Undo and redo** go up to 200 steps, including the deletion of a saved song, instrument or sub-patch. Every step says what it did: point at Undo or Redo to see what it would take back or do again (*Undo: Moved 3 clips*), and after pressing one the app says what it undid or redid. **Hold either button** for the list of all steps, the newest at the top and *Now* where you are: click one to go straight to the song as it was after it, back or ahead. **Modules that are not installed** are never lost. An instrument holding a module this app does not know (one from a newer version, or a module library not installed here) loads with a grey placeholder in its place, named after the module, that keeps its settings and the jacks its cables use, so saving and sharing the instrument loses nothing. It makes no sound. Once the module is known, loading the instrument again brings it back.
 
@@ -577,9 +577,9 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Keep a module or saved sub-patch at the top of Add module | Point at it in the panel and click its ☆; your favourites and what you added last are listed first | Tap its ☆ |
 | Keep an instrument at the top of Add track | Point at it in the panel and click its ☆ | Tap its ☆ |
 | Start a new row in the rack | Add NEW ROW, and drag it in front of the module that should come first | The same with a finger |
-| Save the song in this browser | Ctrl+S (⌘S) with the tracks or the piano roll in use, or Save to browser in Song properties | Save to browser in Song properties |
-| Save the instrument in this browser | Ctrl+S (⌘S) with the rack in use, or Save to browser in Instrument properties | Save to browser in Instrument properties |
-| Delete a saved song, instrument or sub-patch | Point at it in *My songs*, *My instruments* or the panels at the left, click its bin, and click *Delete?*. Or choose *Delete from browser* in Song or Instrument properties, or in a sub-patch's *Jacks and knobs*, then *Really delete?*. Undo (Ctrl+Z) brings it back until the app is closed or reloaded; tracks that play the instrument keep their copy | Tap its bin, then *Delete?*, or the same buttons in the dialogs |
+| Save the song in this browser | Ctrl+S (⌘S) with the tracks or the piano roll in use, or *Save* in Song properties | *Save* in Song properties |
+| Save the instrument in this browser | Ctrl+S (⌘S) with the rack in use, or *Save* in Instrument properties | *Save* in Instrument properties |
+| Delete a saved song, instrument or sub-patch | Point at it in *My songs*, *My instruments* or the panels at the left, click its bin, and click *Delete?*. Or choose *Delete* in Song or Instrument properties, or *Delete from browser* in a sub-patch's *Jacks and knobs*, then *Delete* in the dialog that asks. Undo (Ctrl+Z) brings it back until the app is closed or reloaded; tracks that play the instrument keep their copy | Tap its bin, then *Delete?*, or the same buttons in the dialogs |
 | Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
 | Play or stop the song | Space, or the play button in the toolbar | The play button |
 | Change the master volume | Click *Mixer* in the toolbar, then drag the Master fader; double-click it for 100% | Tap *Mixer*, then drag the fader |
