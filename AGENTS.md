@@ -110,7 +110,7 @@ due (`core/songTime.ts`) and hands out each track's notes with exact times. Modu
 and gives the steps due. See decision 14 in docs/decisions.md.
 
 The Tracks view is `ui/tracks/`: `trackList.tsx` lays it out, `useClips.ts` holds what pressing, dragging and keys do to
-clips, `headLayout.ts` says how the heads fit beside the timeline, `pressDrag.ts` follows one press, `trackRow.tsx` is a row that can float under the pointer
+clips, `headLayout.ts` says how the heads fit beside the timeline, `headPress.ts` selects a track by the background of its head, `instrumentPick.tsx` is the dropdown of instruments in a head (its lists are `instrumentLists` in `ui/presetMenu.tsx`, and a track gets another instrument with `swapInstrument`, which keeps a name of its own), `pressDrag.ts` follows one press, `trackRow.tsx` is a row that can float under the pointer
 (`useLift` in `ui/lift.ts`, shared with the modules), and the rules of places and grids are in `core/timeline.ts`. A drag there is a
 **draft** (`useDraft` in `songEdits.ts`): the view draws the changed song, and the song itself changes once, on the
 drop. See decision 15. Clips dropped on others are first asked about (`core/clipOverlap.ts`, decision 31); changing the order of clips that touch is `core/clipOrder.ts`, for the timeline, the recording editor and the assistant. Copied tracks and clips are in

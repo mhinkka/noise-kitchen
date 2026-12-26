@@ -5,7 +5,7 @@ import { enginePatch } from '../../src/core/bypass';
 import { freshIds } from '../../src/core/patch';
 import {
   activeLoop, addTrack, barCount, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
-  removeClips, removeLoop, removeTrack, renameTrack, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
+  removeClips, removeLoop, removeTrack, renameTrack, swapInstrument, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
   updateInstrument, updateInstruments, type Song,
 } from '../../src/core/song';
 import { makeSub } from '../../src/core/subpatch';
@@ -340,4 +340,11 @@ describe('sanitizeSong', () => {
     expect(s.tracks[0].instrument).toEqual(p);
     expect(s.tracks[1]).toMatchObject({ instrument: { modules: [], cables: [] }, clips });
   });
+});
+
+it('gives a track another instrument, and keeps a name of its own unless it was only that of the old one', () => {
+  const s = songFromPatch({ modules: [], cables: [], name: 'Old' }), id = s.tracks[0].id, next = { modules: [], cables: [], name: 'New' };
+  const swapped = (name: string) => swapInstrument(mixTrack(renameTrack(s, id, name), id, { vol: 0.4 }), id, next).tracks[0];
+  expect([swapped('Bass line').name, swapped('Old').name, swapped('').name, swapped('Old').vol]).toEqual(['Bass line', undefined, undefined, 0.4]);
+  expect(swapped('Old').instrument).toBe(next);
 });

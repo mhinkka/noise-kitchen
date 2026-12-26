@@ -27,7 +27,7 @@ import { canDuckOthers, DUCK_DEPTH, DUCK_RELEASE, setDuck, usualDuck } from '../
 import { canSendTo, isEffectTrack, setSend } from '../sends';
 import {
   addedTrack, addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, BAR_PARTS, MAX_BEATS_PER_BAR, MAX_MASTER_VOL, MAX_METERS, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
-  renameTrack, sanitizeSong, setMasterVol, setTempo, trackName, updateInstrument, updateTrack, type Clip, type Note, type Song, type Track,
+  renameTrack, sanitizeSong, setMasterVol, setTempo, trackName, updateInstrument, swapInstrument, type Clip, type Note, type Song, type Track,
 } from '../song';
 import { defOf, makeSub } from '../subpatch';
 import { SubPath } from '../subPath';
@@ -276,7 +276,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       case 'setInstrument': {
         const t = track(), name = f.str('instrument'), p = w.instrument(name);
         if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
-        s = updateTrack(s, t.id, x => ({ ...x, instrument: freshIds(p) }));
+        s = swapInstrument(s, t.id, freshIds(p));
         changes.push({ text: `Gave ${quote(t)} the instrument “${name}”`, track: t.id });
         break;
       }

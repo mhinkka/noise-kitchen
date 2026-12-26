@@ -307,6 +307,15 @@ export const updateInstrument = (s: Song, id: string, fn: (p: Patch) => Patch): 
     return instrument === t.instrument ? t : { ...t, instrument };
   });
 
+/**
+ * The song with another instrument on a track. The clips and the mix stay, and so does a name the track has of its own, unless that is only
+ * the name of the instrument it had.
+ */
+export const swapInstrument = (s: Song, id: string, instrument: Patch): Song => updateTrack(s, id, t => {
+  const { name, ...rest } = t, own = name?.trim() && name.trim() !== instrumentName(t.instrument);
+  return { ...rest, ...(own ? { name } : {}), instrument };
+});
+
 /** The song with every track's instrument replaced by fn(it). Returns the song itself if fn changed none. */
 export const updateInstruments = (s: Song, fn: (p: Patch) => Patch): Song =>
   s.tracks.reduce((song, t) => updateInstrument(song, t.id, fn), s);

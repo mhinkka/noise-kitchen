@@ -182,6 +182,22 @@ async function checks() {
     await until('The spectrogram', () => all('[role=dialog] canvas').filter(seen).some(c => rowsDrawn(c as HTMLCanvasElement, 0) > 0.2), 10_000);
     await closeDialogs();
   });
+  await check('gives a track another instrument from its head', async () => {
+    const played = () => all('.trk-name')[0].textContent, before = played();
+    await press(/^Instrument of /, '.trk-inst button');
+    await press(/^Instruments by Category/, '.pm-over button');
+    await press(/^Bass/, '.pm-over button');
+    await press(/^Fat bass/, '.pm-over button');
+    await until('The new instrument', () => played() === 'Fat bass');
+    must(all('.tl-lane [data-clip]').length === 2, 'the clips did not stay');
+    await press(/^Undo/);
+    await until('The old instrument', () => played() === before);
+    await press(/^Instrument of /, '.trk-inst button');
+    await press(/^Instrument properties/, '.pm-over button');
+    await until('Instrument properties', () => all('#lib-title').length === 1);
+    await press(/^Close/, '.lib .close');
+    await until('The dialog closed', () => !all('#lib-title').length);
+  });
   await check('undoes and does again', async () => {
     const [had] = [all('.tl-lane [data-clip]').length], e = await clip('take'), { PointerEvent, KeyboardEvent } = frame.contentWindow as Window & typeof globalThis;
     const { x, y } = e.getBoundingClientRect(), at = { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, button: 0, clientX: x + 8, clientY: y + 8 };

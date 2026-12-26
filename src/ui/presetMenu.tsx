@@ -11,14 +11,14 @@ import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
 import { moduleTip } from './moduleTip';
 import { DropMenu } from './dropMenu';
-import { type MenuEntry, type TipSource } from './menuLists';
+import { type MenuEntry, type MenuItem, type MenuSub, type TipSource } from './menuLists';
 import { instrumentStore, readLibrary } from './library';
 import { moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
 import { gmMenu } from './gmMenu';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 
 /** What Reload instrument does. */
-const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
+export const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
 
 /** The Instrument menu's quick actions. */
 export type MenuAction = 'manage' | 'new' | 'clear';
@@ -66,6 +66,22 @@ export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Ch
   emptyCategory: 'No instrument in this category yet. Choose it in Instrument properties.',
 });
 
+/** The entry that opens Instrument properties, in every menu of instruments. */
+export const propertiesEntry = (onSelect: () => void): MenuItem => ({ key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect });
+
+/** The sub-menus that every menu of instruments has: the user's own, all by category, and by General MIDI program. also: categories shown even when nothing is in them. */
+export function instrumentLists(list: readonly InstrumentChoice[], also: readonly string[] = instrumentCategoryStore.all()): Record<'saved' | 'byCategory' | 'byGm', MenuSub> {
+  const all = instrumentsToChoose(list);
+  return {
+    saved: all.saved(),
+    byCategory: {
+      kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments, and your own, by their musical role. Give your own a category in Instrument properties.',
+      items: all.categories(also), search: all.search(),
+    },
+    byGm: gmMenu(list.flatMap(c => (c.gm ? [{ gm: c.gm, item: all.entryOf(c) }] : [])), instrumentsToChoose(list.filter(c => c.gm)).search()),
+  };
+}
+
 /**
  * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
  * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
@@ -81,7 +97,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
   // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
   const ownTip = useMemo(() => instrumentTip(name, patch), [name, patch]);
   const entries = (): MenuEntry[] => {
-    const counts = inRack(), list = instrumentChoices(onLoad, name), all = instrumentsToChoose(list);
+    const counts = inRack(), list = instrumentChoices(onLoad, name), all = instrumentsToChoose(list), { saved, byCategory, byGm } = instrumentLists(list);
     /** A module's entry in Instruments by Module: a sub-menu of the instruments, example and yours, that use it. */
     const byModule = (t: ModType): MenuEntry => {
       const d = getDef(t), n = counts.get(t) ?? 0, uses = (p: Patch) => p.modules.some(m => m.type === t);
@@ -93,22 +109,18 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
       };
     };
     return [
-      { key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: () => onAction('manage') },
+      propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
       { key: 'new', label: 'New instrument', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
-      all.saved(),
+      saved,
       {
         kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments, and your own, that use a given module',
         // Family by family under headings, as in the Add module panel, and searched the same way
         items: withHeadings(allTypes(), byModule),
         search: moduleSearch(() => byModule),
       },
-      {
-        kind: 'sub', key: 'by-category', label: 'Instruments by Category', title: 'Example instruments, and your own, by their musical role. Give your own a category in Instrument properties.',
-        items: all.categories(instrumentCategoryStore.all()), search: all.search(),
-      },
-      gmMenu(list.flatMap(c => (c.gm ? [{ gm: c.gm, item: all.entryOf(c) }] : [])), instrumentsToChoose(list.filter(c => c.gm)).search()),
+      byCategory, byGm,
     ];
   };
   return (

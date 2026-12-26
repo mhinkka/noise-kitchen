@@ -110,6 +110,22 @@
 .trk-row.shown .trk-name{color:var(--accent-ink)}
 .trk-row.is-off .trk-name{opacity:.5}
 .trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:calc(6px*var(--corner));background:var(--bg)}
+/* The instrument, and the list to choose another from: beside a name of the track's own, which gives way first, or only the arrow */
+.trk-inst{flex:1 1 0;min-width:60px}
+/* Room left free before the instrument, which a long name of the track takes first */
+.trk-spare{flex:0 1000 35px;min-width:0}
+.trk-inst.alone{flex:none;min-width:0}
+.trk-line:has(>.trk-inst:not(.alone)) .trk-name{flex:0 1 auto;min-width:50px}
+.trk-line>.trk-name:has(+.trk-inst.alone){min-width:80px}
+.trk-head .trk-inst button{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;min-height:26px;padding:1px 4px;text-align:left;font-size:12.5px;color:var(--ink-soft)}
+.trk-inst button>span:not(.pm-caret){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk-inst .pm-caret{color:var(--mute)}
+.trk-head .trk-inst.alone button{justify-content:center;min-width:24px}
+.trk-row.is-off .trk-inst{opacity:.5}
+.compact .trk-line:has(>.trk-inst:not(.alone))>.trk-load{display:none}
+/* With the marks of its lines and of freezing there too, a name alone gives a little */
+.compact .trk-line:has(>.trk-lines):has(>.frz-chip)>.trk-name:has(+.trk-inst.alone){min-width:50px}
+@media (any-pointer:coarse){.trk-head .trk-inst button{min-height:32px}.trk-head .trk-inst.alone button{min-width:34px}}
 .trk-route{flex:0 1 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
 .trk-head .trk-noroute{color:var(--accent-ink)}
 .trk-load{flex:none;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}

@@ -12,7 +12,7 @@ import { isAudioClip } from './core/audioClips';
 import { membersOf } from './core/groups';
 import { isEffectTrack } from './core/sends';
 import { makeGroup } from './core/groupTrack';
-import { addedTrack, addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, renameTrack, songFromPatch, trackName, updateInstrument, updateInstruments, type Song } from './core/song';
+import { addedTrack, addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, songFromPatch, swapInstrument, trackName, updateInstrument, updateInstruments, type Song, type Track } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { addedModules } from './core/undoLabels';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
@@ -131,6 +131,8 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
+/** The rack of a new instrument. */
+const NO_MODULES: Patch = { modules: [], cables: [] };
 
 /** The whole app: toolbar, tracks, rack with cables, and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
 export default function App({ engine, initial, onChange, greet, onGreeted }: { engine: Engine; initial: Song; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
@@ -508,6 +510,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
+    onLoad: (t, ...given) => loadInto(t, ...given),
+    onNew: t => { loadInto(t, NO_MODULES, 'Untitled'); trackActions.onInstrument(t.id); },
+    // The dialog is about the track on show, so another is shown first
+    onProperties: id => { if (id !== track.id) trackActions.onShow(id); setLibOpen(true); },
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
     onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter, onGroup: groupTrack,
     onCopy: id => { trackToClipboard(id); flash('Copied the track, with its instrument and clips. Paste adds it below the track shown.'); },
@@ -516,15 +522,15 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /**
    * Replaces the whole rack, with its name and other details, in one undoable step. info: for
    * an example instrument, whose details are kept beside it; otherwise the rack's
-   * own. Fresh ids keep the audio engine from reusing old modules. The track goes by the new instrument's name,
-   * as a name of its own was about the old one.
+   * own. Fresh ids keep the audio engine from reusing old modules.
    */
-  const load = useCallback((p: Patch, n: string, info?: ExampleInfo) => {
-    const { id, instrument } = trackRef.current;
-    changeSong(s => renameTrack(updateInstrument(s, id, () => asChosen(freshIds(p), n, info)), id, ''), `Loaded the instrument “${n}”`);
-    view.go(SubPath.ROOT);
+  const loadInto = useCallback(({ id, instrument }: Track, p: Patch, n: string, info?: ExampleInfo) => {
+    changeSong(s => swapInstrument(s, id, asChosen(freshIds(p), n, info)), `Loaded the instrument “${n}”`);
+    if (id === trackRef.current.id) view.go(SubPath.ROOT);
     flash(`Loaded “${n}”.${hasLines(instrument) ? ' The lines that moved the knobs of the last instrument went with it. Undo brings them back.' : ''}`);
   }, [changeSong, trackRef, flash, view]);
+  /** The same for the track shown. */
+  const load = useCallback<LoadInstrument>((...given) => loadInto(trackRef.current, ...given), [loadInto, trackRef]);
 
   /**
    * Saves under the current name in one step. An untitled rack, or a built-in instrument (which must
@@ -626,7 +632,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   const menuAction = (a: MenuAction) => {
     if (a === 'manage') setLibOpen(true);
-    else if (a === 'new') load({ modules: [], cables: [] }, 'Untitled');
+    else if (a === 'new') load(NO_MODULES, 'Untitled');
     else change(p => ({ ...p, cables: [] }), 'Removed all cables');
   };
 

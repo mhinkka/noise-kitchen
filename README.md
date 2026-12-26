@@ -30,7 +30,7 @@ A clip put on top of others can change places with them (if they follow each oth
 
 Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, changes of tempo, bar length and key, and lines after them move along.
 
-Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reordered, and *Add track* starts one from any instrument.
+Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reordered, and *Add track* starts one from any instrument. To give a track another instrument, open the ▾ at the instrument's name in the track's head: *Same kind* lists those like it, the box at the top searches, and the song can go on playing while you compare them. The clips, the mix and a name you gave the track stay. *Instrument properties…* there shows the track's instrument in its dialog.
 
 #### Piano roll
 
@@ -635,8 +635,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Make linked copies of clips, which change together | Ctrl+Shift+D to place them right after; or Ctrl+C, then Ctrl+Shift+V where they should go | Clip menu, *Duplicate linked*; or Copy, then hold a finger on the lane, *Paste linked clips here* |
 | Make a clip repeat | Right-click it, choose *Playback → Repeat the notes when made longer* (or *the recording*), then drag its right edge out: it plays again to fill the length. Select several clips first to switch them all; *Play … only once* switches it off | Hold the clip, same entry |
 | Copy, cut and paste clips | Ctrl+C, Ctrl+X, Ctrl+V: they go where the mouse is, if it is over a track's lane, or else to the playhead on the track shown; or right-click the lane, *Paste clips here* | Clip menu, Copy or Cut; then hold a finger on the lane, *Paste clips here* |
-| Copy, cut and paste a whole track | Click its name, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |
-| Delete a track | The bin on the track, or Delete after clicking its name. After the last one, an empty track is left | The bin on the track |
+| Copy, cut and paste a whole track | Select it, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |
+| Delete a track | The bin on the track, or Delete after selecting it. After the last one, an empty track is left | The bin on the track |
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
 | See the place under the mouse | Move it over the tracks, the piano roll or the recording editor: a line shows it in both views, on the grid of *Snap*; Alt goes without the grid. With *Auto-scroll* off, the other view scrolls to it | – |
 | Keep the play position in view, or scroll freely | *Auto-scroll* over the tracks: on, the tracks, the piano roll and the recording editor scroll along with the play position; off, they stay where you scroll them, and show the place under the mouse. Switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
@@ -675,7 +675,9 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Play a track from the keyboard, ready to record | *R* on the track | The same |
 | Reorder tracks | Drag the dots before the name: the track follows the pointer, and a gap shows where it will land; Esc gives up the drag. Or use the arrow keys on the dots | Drag the dots with a finger |
 | Share the space between tracks and instrument | Drag the divider, or use the arrow keys, Home and End on it; double-click it (or press Enter) to go back to one view | Drag the divider with a finger |
+| Select a track | Click the background of its head, beside the buttons. The keys that copy and delete a track then mean this one | Tap it there |
 | Open a track's instrument | Click the track's name: the rack opens below the tracks if it is not on show | Tap the track's name |
+| Give a track another instrument | Click the instrument’s name with the ▾ in the track’s head, or only the ▾ if the track has no name of its own | The same |
 | Choose a theme | *Settings → Colors*, then click a picture | The same |
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
 | Resize Settings, Samples, or the properties of an instrument, a song or a sample | Drag the grip in the bottom-right corner | Drag the grip with a finger |
