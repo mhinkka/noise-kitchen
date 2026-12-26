@@ -167,6 +167,8 @@ interface TrackSpec { name: string; instrument: Patch; clips: Clip[]; vol?: numb
   hall?: number;
   /** Knobs that follow a line, by "module.knob", with points in bars. */
   lines?: Record<string, Line>;
+  /** A line for its volume, with points in bars. */
+  volume?: Line;
   /** The name of the track it ducks under, how much, in dB, and how long it takes to come back, in seconds, if not as usual. */
   duck?: { under: string; depth: number; release?: number };
 }
@@ -227,8 +229,9 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
     name, bpm, beatsPerBar, ...(meters.length ? { meters: meters.map(([bar, length]) => ({ beat: beatOf(bar), beatsPerBar: length })) } : {}),
     ...(keys.length ? { keys: keys.map(([bar, k]) => ({ ...k, beat: beatOf(bar) })) } : {}), ...(key ? { key } : {}), ...(swing ? { swing } : {}), ...(tempos ? { tempos } : {}),
     tracks: [
-      ...tracks.map(({ vol = 1, pan = 0, lines = {}, hall: send = hall, duck: _duck, ...t }, i): Track => ({
+      ...tracks.map(({ vol = 1, pan = 0, lines = {}, volume, hall: send = hall, duck: _duck, ...t }, i): Track => ({
         id: uid('track'), color: CABLE_COLORS[i % CABLE_COLORS.length], ...t, instrument: automated(t.instrument, lines, beatOf), vol, pan,
+        ...(volume ? { auto: { vol: volume.map(([bar, value]) => [beatOf(bar), value]) } } : {}),
         ...(room && send ? { sends: { [room.id]: send } } : {}),
       })),
       ...(room ? [room] : []),
