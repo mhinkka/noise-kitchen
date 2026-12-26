@@ -32,10 +32,12 @@ export function usePlayedInSight(scroller: RefObject<HTMLElement>, over: RefObje
   }, [scroller, over, rows, row, held, drumView, writing]);
 
   // As the note is written, once its key is up: now it can be shown whole. While others are still held, the view stays with those
-  const had = useRef(new Set<string>());
+  const had = useRef<ReadonlySet<string> | null>(null);
   useLayoutEffect(() => {
-    const was = had.current, added = notes.filter(n => !was.has(placeOf(n)));
+    const was = had.current;
     had.current = new Set(notes.map(placeOf));
+    if (!was) return; // those there as the roll opens are not new
+    const added = notes.filter(n => !was.has(placeOf(n)));
     const pitch = (added.find(n => n.pitch === latest.current) ?? added[added.length - 1])?.pitch;
     if (writing && !held.size && pitch !== undefined) show(scroller.current, over.current, rows, pitch, { row, whole: true, beyond: BEYOND });
   }, [scroller, over, rows, row, notes, writing, held]);

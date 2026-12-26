@@ -2085,6 +2085,7 @@ The recording editor has a strip (*Lane*) where the volume along recordings is p
 - **One bend for each note, at the pitch it was held at** (`MelodyNote.sung`, the middle of its steady looks). So vibrato and drift within a note stay. Between notes the bend goes over in 30 ms at each side, and in pauses it goes back to none, so breaths are not bent.
 - **What all of it is off by is left out of choosing the notes** (`Melody.tuning`, with the part of a semitone it is transposed by). Otherwise a voice that sings half a semitone flat throughout would have some notes pulled up and others down.
 - **Notes that are not sure are left alone.** A wrong guess bent to the key would be heard as a fault that was not there.
-- **Worked out from the sample as recorded**, so doing it twice changes nothing the second time, and doing it again with another strength starts afresh. It writes over what was painted where the clip plays.
+- **Worked out from the sample as recorded**, so doing it twice changes nothing the second time, and doing it again with another strength starts afresh. It writes over what was painted where the clip plays, but not beyond the part that was listened to (`Melody.heard`, three minutes).
+- **The parts of a split recording are weighed as one** (`alongWith`), so that the bend at a cut is as if it were not there, whichever of them are tuned.
 - **The key counts at the middle of each note**, where it lies in the song. A clip that repeats goes by its first round, as all rounds share the line.
 - **The assistant** does it with `tuneRecording`, after `analyze_sound` has found the notes.

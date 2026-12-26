@@ -58,6 +58,27 @@ describe('putting a recording in tune', () => {
     expect(at(both[0], 0.5, 1.5)).toEqual([-0.3, -0.1]);
   });
 
+  it('keeps what is painted beyond what was listened to, and says so', () => {
+    const m = { ...sung(60.3, 62.3), heard: 5 }, bends = [[7, 0], [7, 1], [9, 1], [9, 0]] as const, long = songOf(clip(0, 10, { bends })), done = tuned(long, ['c'], () => m, HOW);
+    expect(at(lines(done.song)[0], 0.5, 1.5, 6, 8)).toEqual([-0.3, -0.3, 0, 1]);
+    expect(done).toMatchObject({ notes: 2, late: true });
+    expect(tuned(songOf(clip(0, 3, { at: -6, bends })), ['c'], () => m, HOW)).toMatchObject({ notes: 0, same: true, late: true, unheard: 0 });
+  });
+
+  it('bends pieces as the whole they were cut from, wherever the cut is, and leaves nothing to do again', () => {
+    const m = { ...sung(60.3, 62.4, 63.6, 65.2, 60.1, 67.4, 65.8, 64.3), tuning: null }, how: TuneHow = { to: 'key', strength: 1 };
+    m.notes.forEach((n, i) => { n.secs = [0.9, 1, 0.98, 1, 0.5, 1, 0.99, 0.7][i]; });
+    for (const back of [false, true]) {
+      const s = songOf(clip(0, 8, back ? { back, at: -1 } : {}), { key: C, keys: [{ beat: 4, root: 2, scale: 'major' }] }), whole = lines(tuned(s, ['c'], () => m, how).song)[0];
+      for (let cut = 0.55; cut < 7.5; cut += 0.0437) {
+        const two = splitClips(s, ['c'], cut).song, ids = two.tracks[0].clips.map(c => c.id), done = tuned(two, ids, () => m, how), [a, b] = lines(done.song), secs = back ? 9 - cut : cut;
+        expect(a).toEqual(b);
+        for (let x = secs - 0.4; x < secs + 0.4; x += 0.0131) expect(Math.abs(lineValue(a!, x) - lineValue(whole!, x)), `cut at ${cut}, ${x} s`).toBeLessThan(0.02);
+        expect(tuned(done.song, ids, () => m, how).same, `again, cut at ${cut}`).toBe(true);
+      }
+    }
+  });
+
   it('puts a hummed tune right, with its vibrato and its length kept', () => {
     const RATE = 24000, off: Tune = [[57.3, 0.6], [60, 0.5], [61.65, 0.6], [60.2, 0.5], [54.7, 0.6], [64, 0.5], [62.35, 0.8]], x = hummed(off, {}, RATE), secs = x.length / RATE;
     const before = melodyOf(x, RATE)!, bends = lines(tuned(songOf(clip(0, 8, { secs })), ['c'], () => before, HOW).song)[0];

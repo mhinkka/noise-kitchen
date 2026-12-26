@@ -1,6 +1,6 @@
 // Fitting a recording to the song's tempo: the little box that asks how many beats it has, with a guess, and the mark on the clips that do
 // not play as they were recorded. The rules are in core/audioTime.ts and core/loopTempo.ts; audio/fittedTakes.ts makes the sound.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { fittedTakes } from '../../audio/fittedTakes';
 import { sampleName } from '../../audio/samples';
 import { isAudioClip, type AudioTake } from '../../core/audioClips';
@@ -12,6 +12,7 @@ import { putClip, type Song } from '../../core/song';
 import { tempoAt } from '../../core/songTime';
 import { placedClips, sameRecording } from '../../core/timeline';
 import { ModuleMenu } from '../moduleMenu';
+import { useFieldFocus } from './fieldFocus';
 import type { SongEdits } from './songEdits';
 
 /** A number with at most two decimals. */
@@ -29,17 +30,12 @@ export function FitMenu({ x, y, clipId, song, selected, edits, onClose }: {
   x: number; y: number; clipId: string; song: Song; selected: readonly string[]; edits: SongEdits; onClose(): void;
 }) {
   const clip = placedClips(song, [clipId])[0]?.clip, take = clip && isAudioClip(clip) ? clip.audio : undefined, shown = clip && shownOf(clip, song);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useFieldFocus();
   const [guess] = useState(() => {
     if (!take || !shown) return { beats: 1, bpm: song.bpm };
     return shown.bpm ? { beats: (shown.secs * shown.bpm) / 60, bpm: shown.bpm } : guessBeats(shown.secs, tempoAt(song, shown.from), barAt(song, shown.from).length, sampleName(take.sample));
   });
   const [text, setText] = useState(short(guess.beats));
-  useEffect(() => {
-    // After the menu, which gives the keyboard to its first entry
-    const t = requestAnimationFrame(() => { field.current?.focus(); field.current?.select(); });
-    return () => cancelAnimationFrame(t);
-  }, []);
   if (!clip || !take || !shown) return null;
   const beats = Number(text), here = tempoAt(song, shown.from);
   // Left as it was guessed, the tempo is the one from the recording's name to the last digit

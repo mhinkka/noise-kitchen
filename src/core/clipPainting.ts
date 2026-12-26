@@ -52,7 +52,7 @@ export function painted(c: AudioClip, t: Tempo, a: Spot, b: Spot, kind: LineKind
 }
 
 /** The clips that play the same recording on, without a break, before and after one of them, and have the same painted: as the parts of one that was split. all: in the order they play. */
-function alongWith(c: AudioClip, all: readonly AudioClip[], kind: LineKind, t: Tempo): AudioClip[] {
+export function alongWith(c: AudioClip, all: readonly AudioClip[], kind: LineKind, t: Tempo): AudioClip[] {
   const at = all.indexOf(c), out: AudioClip[] = [], alike = (a: AudioClip, b: AudioClip) => a.audio.sample === b.audio.sample && sameLine(a.audio[kind], b.audio[kind]) && goesOn(a, b, t);
   for (let i = at; i > 0 && alike(all[i - 1], all[i]); i--) out.push(all[i - 1]);
   for (let i = at; i + 1 < all.length && alike(all[i], all[i + 1]); i++) out.push(all[i + 1]);

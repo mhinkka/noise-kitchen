@@ -110,3 +110,9 @@ export function sanitizeLine(x: unknown, secs: number, kind: LineKind = 'levels'
     ? [[Math.min(secs, Math.max(0, p[0] as number)), Math.min(max, Math.max(min, p[1] as number))]] : []));
   return good.length && good.some(p => p[1] !== rest) ? good.sort((a, b) => a[0] - b[0]) : undefined;
 }
+
+/** Whether two lines do the same, however their points are written: nowhere further apart than this, in what the kind is counted in. */
+export function alikeLines(a: TakeLine | undefined, b: TakeLine | undefined, kind: LineKind, within: number): boolean {
+  const p = a ?? [[0, LINES[kind].rest] as const], q = b ?? [[0, LINES[kind].rest] as const];
+  return a === b || [...p, ...q].every(([secs]) => (['before', 'after'] as const).every(side => Math.abs(lineValue(p, secs, side) - lineValue(q, secs, side)) <= within));
+}

@@ -103,6 +103,7 @@ function tuneRecording(s: Song, track: Track, clip: Clip, f: Fields, melody?: (s
   if (!can.includes(to)) throw new ToolInputError(`The song has no ${to === 'key' ? 'key: set it with setKey first' : 'chords there'}, or use "semitones" for the nearest note of the keyboard.`);
   if (!melody?.(clip.audio.sample)) throw new ToolInputError(`No melody of the sample ${clip.audio.sample} is known: call analyze_sound with it first. If it tells of no melody, it cannot be put in tune.`);
   const done = tuned(s, [clip.id], melody, { to, strength: strength / 100 });
+  if (!done.notes && done.late) throw new ToolInputError(`Only the first three minutes of a recording are listened to, and the clip ${clip.id} plays what comes after them.`);
   if (!done.notes) throw new ToolInputError(`The part of the recording that the clip ${clip.id} plays has no notes that are sure.`);
   if (done.same) throw new ToolInputError(`Its ${done.notes} notes are in tune already, on average ${Math.round(done.off * 100)} cents off.`);
   return { song: done.song, text: `Put ${done.notes === 1 ? 'a note' : `${done.notes} notes`} of a recording on “${trackName(track)}” in tune`, made: [] };
