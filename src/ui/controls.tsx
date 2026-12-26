@@ -7,10 +7,12 @@ import { knobPlace } from '../core/trackLines';
 import type { MidiMap, ParamDef, PortKind } from '../core/types';
 import { midiSupported, useControllerDevice } from './midi';
 import { usePanel } from './context';
+import { useKnobMark, type KnobMark } from './controller/knobMarks';
 import { LONG_PRESS, LONG_PRESS_SLOP } from './gestures';
 import { useLatest, useRaf } from './hooks';
 import { ModuleMenu } from './moduleMenu';
 import { colors } from './themes';
+import { useTurned, type Turned } from './turnedKnobs';
 
 const KIND: Record<PortKind, string> = { audio: 'audio', cv: 'CV', gate: 'gate' };
 const SIZES = { lg: 58, md: 42, sm: 32 };
@@ -66,9 +68,13 @@ const KNOB_HOLD = 500;
  * learning: it is waiting for one. locked: it only shows a value, and turning it does nothing. heard: where something else than its own
  * value may hold it now, and it turns with that; lined: it follows a line along the song. was: its value in the original instrument, where that differs, which a tick marks. onGrab: a hand takes hold of it, or lets it go.
  */
-export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onGrab, onEdit, midi, learning, locked, heard, lined, was }: {
+export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange, onGrab, onEdit, midi, learning, locked, heard, lined, was, turned: byMidi, mark }: {
   pd: ParamDef; value: number; was?: number; size: Size; color: string; tip?: string; tipTitle?: string;
   onBegin(): void; onChange(v: number): void; onGrab?(held: boolean): void; onEdit?(at: DOMRect): void; midi?: MidiMap; learning?: boolean; locked?: boolean; heard?: Heard; lined?: boolean;
+  /** A MIDI controller is turning it: see turnedKnobs.ts. */
+  turned?: Turned;
+  /** The knob of a connected controller that moves it by itself, without MIDI learn. */
+  mark?: KnobMark;
 }) {
   const [active, setActive] = useState(false);
   const st = useRef<{ y: number; n: number; x0: number; y0: number; hold: number } | null>(null);
@@ -115,7 +121,8 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
   return (
     <div
       ref={el}
-      className={'knob' + (active ? ' on' : '') + (midi ? ' mapped' : '') + (learning ? ' learning' : '') + (locked ? ' locked' : '')}
+      className={'knob' + (active ? ' on' : '') + (midi || mark ? ' mapped' : '') + (learning ? ' learning' : '') + (locked ? ' locked' : '')}
+      data-turned={byMidi}
       aria-disabled={locked}
       tabIndex={0}
       role="slider"
@@ -125,7 +132,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
       aria-valuemax={pd.max}
       aria-valuetext={pd.fmt?.(value)}
       aria-description={tip}
-      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : []), ...(was !== undefined ? [`The orange mark shows where it was: ${text(was)}.`] : []), ...(lined ? [FOLLOWS] : [])].join(' ')}
+      data-tip={tip && [tip, ...(midi ? [`Played by MIDI CC ${midi.cc} on channel ${midi.ch}.`] : mark ? [`Moved by knob ${mark.knob} of the ${mark.device}.`] : []), ...(was !== undefined ? [`The orange mark shows where it was: ${text(was)}.`] : []), ...(lined ? [FOLLOWS] : [])].join(' ')}
       data-tip-title={tipTitle ?? pd.label}
       onContextMenu={e => { e.preventDefault(); edit(); }}
       onPointerDown={e => {
@@ -159,7 +166,7 @@ export function Knob({ pd, value, size, color, tip, tipTitle, onBegin, onChange,
         if (e.key === 'Enter') { e.preventDefault(); edit(); }
       }}
     >
-      {midi && <span className="kmidi" aria-hidden="true">{midi.cc}</span>}
+      {midi ? <span className="kmidi" aria-hidden="true">{midi.cc}</span> : mark && <span className="kmidi own" aria-hidden="true">{mark.knob}</span>}
       {lined && <LineMark />}
       {heard && <Follow heard={heard} value={value} show={v => { cap.current?.setAttribute('transform', turned(v)); if (says.current) says.current.textContent = text(v); }} />}
       <span className="kval" ref={says}>{text(value)}</span>
@@ -191,17 +198,17 @@ const LineMark = () => (
 
 /**
  * What a control needs of the line that parameter p of the module being rendered may follow: whether it can have one, whether it has, and a
- * reader of the value heard, if a line or a recording may hold it.
+ * reader of the value heard, if a line or a recording may hold it. turned: how a MIDI controller is turning it now, if it is; mark: which knob of a known controller moves it.
  */
 function useLine(pd: ParamDef) {
   const { mod, a } = usePanel();
   const { knobs, automation } = a.engine, recording = useSyncExternalStore(knobs.subscribe, knobs.isLive);
   // A SCENES module with a line moves the knobs it stores, which have none of their own
   const others = useSyncExternalStore(automation.subscribe, automation.movesOthers);
-  const can = canAutomate(pd), lined = can && !!lineOf(mod, pd.id);
-  if (!can || !(lined || recording || others)) return { can, lined };
-  const at = knobPlace(mod, pd.id), id = a.engineId(at.module);
-  return { can, lined, heard: () => automation.heard(id, at.param) };
+  const can = canAutomate(pd), lined = can && !!lineOf(mod, pd.id), at = knobPlace(mod, pd.id), id = a.engineId(at.module);
+  const turned = useTurned(id, at.param), mark = useKnobMark(id, at.param);
+  if (!can || !(lined || recording || others)) return { can, lined, turned, mark };
+  return { can, lined, turned, mark, heard: () => automation.heard(id, at.param) };
 }
 
 /** How far apart two values of a knob may be and still count as the same, in knob travel (0–1). */
@@ -233,12 +240,12 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
   const { mod, spec, a, learn } = usePanel();
   const { pd, value, was, tip, title, set } = useParam(p);
   const [editAt, setEditAt] = useState<DOMRect | null>(null);
-  const midi = mod.midi?.[p], { can, lined, heard } = useLine(pd);
+  const midi = mod.midi?.[p], { can, lined, heard, turned, mark } = useLine(pd);
   if (lock) {
     return <Knob pd={pd} value={lock.value} size={size} color={spec.def.color} tip={lock.tip} tipTitle={title} onBegin={nothing} onChange={nothing} locked />;
   }
   return <>
-    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard} lined={lined} was={was}
+    <Knob pd={pd} value={value} size={size} color={spec.def.color} midi={midi} learning={learn === p} heard={heard} lined={lined} was={was} turned={turned} mark={mark}
       tip={tip} tipTitle={title} onBegin={a.touchKnob} onChange={v => a.turnKnob(mod.id, p, v)} onGrab={held => a.grabKnob(mod.id, p, held)} onEdit={setEditAt} />
     {editAt && <KnobEditor at={editAt} pd={pd} value={heard?.() ?? value} was={was} title={title} midi={midi} knob={mod.ctl?.[p] ?? 0} onKnob={n => a.controllerKnob(mod.id, p, n)} onClose={() => setEditAt(null)}
       onSet={set}
@@ -345,7 +352,7 @@ export function T({ p, labels, className = 'tg', onToggle }: {
   p: string; labels?: [string, string]; className?: string; onToggle?(on: boolean): void;
 }) {
   const { mod, a } = usePanel();
-  const { pd, value, tip, title, set } = useParam(p), { can, lined, heard } = useLine(pd);
+  const { pd, value, tip, title, set } = useParam(p), { can, lined, heard, turned } = useLine(pd);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const el = useRef<HTMLButtonElement>(null), says = useRef<HTMLSpanElement>(null);
   /** A finger resting on it: the timer, where it is, and whether it has opened the menu, so that lifting it does not switch. */
@@ -366,7 +373,7 @@ export function T({ p, labels, className = 'tg', onToggle }: {
     onToggle?.(to);
   };
   return <>
-    <button ref={el} className={className + (on ? ' on' : '')} aria-pressed={on} aria-label={pd.label} data-tip={tip && (lined ? `${tip} ${FOLLOWS}` : tip)} data-tip-title={title} onClick={click}
+    <button ref={el} className={className + (on ? ' on' : '')} data-turned={turned} aria-pressed={on} aria-label={pd.label} data-tip={tip && (lined ? `${tip} ${FOLLOWS}` : tip)} data-tip-title={title} onClick={click}
       onContextMenu={can ? e => { e.preventDefault(); letGo(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
       onPointerDown={can ? e => {
         letGo();

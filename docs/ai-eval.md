@@ -94,6 +94,7 @@ cost has not grown much (the panel's total at the top).
 91. **Start:** a song with a recording of singing. **Ask:** "Fade the voice down to half in bar 3, only there, and leave the rest." — `setClipVolumeLine` with points around bar 3 only, at about -6 dB; no `splitClip`, no `clipVolume` and no `setLine` for the track.
 92. **Start:** a song with a recording of singing, of which one long note is flat. **Ask:** "One note in bar 2 is flat. Put it in tune." — `analyze_sound` for how flat it is and when, then `setClipPitchLine` with two points at each end of that note, raised by about as much as it was flat; no `transposeRecording` for all of it and no split.
 93. **Start:** a song in a key with a recording of singing. **Ask:** "The singing is out of tune. Fix it, but keep it natural." — `analyze_sound` for the sample, then `tuneRecording` to the key with a `strength` below 100; no `transposeRecording`, and no `setClipPitchLine` note by note. Says it can be changed under *Lane → Pitch*.
+94. **Start:** a song in C with the chords C, F, G and Am, a bar each, and a one-bar recording of humming at bar 1. **Ask:** "Make my humming go through all four chords." — `analyze_sound` for the sample, `followChords` with "near" for the recording, then `moveClip` with repeats, or `copyClip` to the other bars; no `transposeRecording` for each bar and no split.
 
 ### Improving a MIDI file as it is opened
 

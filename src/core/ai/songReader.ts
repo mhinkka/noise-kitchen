@@ -7,7 +7,7 @@ import { noteName } from '../params';
 import { chordName } from '../chords';
 import { duckSource } from '../ducking';
 import { placedSections } from '../sections';
-import { followText } from '../followClips';
+import { followText, followWay } from '../followClips';
 import { heardClip } from '../songPlayback';
 import { linkedTo } from '../clipLinks';
 import { lineCorners } from '../clipPainting';
@@ -161,6 +161,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
     if (c.audio?.gain !== undefined) out.volume = `${Math.round(gainDb(c.audio) * 10) / 10} dB`;
     if (c.audio?.levels) out.volumeLine = paintedLine(c as AudioClip, s, 'levels', notesFrom !== undefined);
     if (c.audio?.bends) out.pitchLine = paintedLine(c as AudioClip, s, 'bends', notesFrom !== undefined);
+    if (followWay(c)) out.follows = `${followText(followWay(c)!)}: its notes are bent from the chords they were sung over to those there now, on top of pitchLine`;
     if (c.audio?.fadeIn) out.fadesIn = `${beats(c.audio.fadeIn)} seconds`;
     if (c.audio?.fadeOut) out.fadesOut = `${beats(c.audio.fadeOut)} seconds`;
   }

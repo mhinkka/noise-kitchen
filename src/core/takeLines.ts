@@ -116,3 +116,32 @@ export function alikeLines(a: TakeLine | undefined, b: TakeLine | undefined, kin
   const p = a ?? [[0, LINES[kind].rest] as const], q = b ?? [[0, LINES[kind].rest] as const];
   return a === b || [...p, ...q].every(([secs]) => (['before', 'after'] as const).every(side => Math.abs(lineValue(p, secs, side) - lineValue(q, secs, side)) <= within));
 }
+
+/** How long the pitch takes to go from one note's bend to that of the next, at each side, in seconds; and the pause from which it goes back to none in between. */
+export const RAMP = 0.03;
+const PAUSE = 0.12;
+
+/** The line that bends some notes, each by so many semitones: level along each, and going over to the next. at, secs: where a note begins and how long it is, in seconds. */
+export function noteLine(notes: readonly { at: number; secs: number; by: number }[]): TakePoint[] {
+  const out: TakePoint[] = [];
+  notes.forEach(({ at, secs, by }, i) => {
+    const last = notes[i - 1], end = last ? last.at + last.secs : -Infinity;
+    if (at - end >= PAUSE) {
+      if (last) out.push([end, last.by], [end + RAMP, 0]);
+      out.push([Math.max(0, at - RAMP), 0], [at, by]);
+    } else out.push([end - Math.min(RAMP, last.secs / 4), last.by], [Math.max(end, at) + Math.min(RAMP, secs / 4), by]);
+  });
+  const last = notes[notes.length - 1];
+  if (last) out.push([last.at + last.secs, last.by], [last.at + last.secs + RAMP, 0]);
+  return out;
+}
+
+/** Two lines as one that does what both do together, within what the kind allows. */
+export function summedLines(a: TakeLine | undefined, b: TakeLine, kind: LineKind): TakeLine {
+  if (!a) return b;
+  const { min, max } = LINES[kind], sum = (secs: number, side: 'before' | 'after') => Math.min(max, Math.max(min, lineValue(a, secs, side) + lineValue(b, secs, side)));
+  return [...new Set([...a, ...b].map(p => p[0]))].sort((x, y) => x - y).flatMap((secs): TakePoint[] => {
+    const before = sum(secs, 'before'), after = sum(secs, 'after');
+    return before === after ? [[secs, after]] : [[secs, before], [secs, after]];
+  });
+}

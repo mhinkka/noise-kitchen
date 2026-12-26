@@ -2,7 +2,7 @@
 // with their exact times. The engine runs it on the module clock, before the modules.
 import { barsOf, type Bars } from '../core/bars';
 import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
-import { audioStarting, hasAudio, type AudioPiece } from '../core/audioClips';
+import { audioStarting, hasAudio, type AudioPiece, type AudioTake } from '../core/audioClips';
 import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
 import type { Harmony } from '../core/chordFollow';
 import { isOn } from '../core/groups';
@@ -192,8 +192,9 @@ export class Transport implements SongClock {
       return { ...part, clips, lanes: LANE_KINDS.filter(k => clips.some(c => c.lanes?.[k])), audio: soundsOn && hasAudio(clips) };
     });
     const audio = this.parts.map(p => (p.audio ? p.clips.filter(c => c.audio) : []));
-    // Another tempo is another sound for those fitted to it
-    const takes = JSON.stringify([audio, ...(audio.some(x => x.some(c => c.audio?.bpm)) ? [this.map.bpm, this.map.tempos] : [])]);
+    // Another tempo is another sound for those fitted to it, and other chords for those that follow them
+    const some = (of: (a: AudioTake) => unknown) => audio.some(x => x.some(c => c.audio && of(c.audio)));
+    const takes = JSON.stringify([audio, some(a => a.follow) ? this.tones : null, ...(some(a => a.bpm || a.follow) ? [this.map.bpm, this.map.tempos] : [])]);
     const moved = takes !== this.takes;
     this.takes = takes;
     return moved;
@@ -517,7 +518,7 @@ export class Transport implements SongClock {
     if (!audio) return;
     for (const p of this.parts) {
       if (!p.audio || (only && !only.has(p.id))) continue;
-      for (const piece of audioStarting(p.clips, s.from, s.to, this.map, s.jump || !!fresh?.has(p.id))) {
+      for (const piece of audioStarting(p.clips, s.from, s.to, this.map, s.jump || !!fresh?.has(p.id), this.tones)) {
         const when = timeOf(s, piece.start);
         audio.play(p.id, piece, when, when + secondsBetween(this.map, piece.start, piece.end));
       }

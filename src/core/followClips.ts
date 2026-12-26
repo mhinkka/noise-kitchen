@@ -1,13 +1,23 @@
-// Switching on and off that clips follow the chords of the song. How their notes move is in core/chordFollow.ts.
+// Switching on and off that clips follow the chords of the song. How notes move is in core/chordFollow.ts, and for recordings in core/takeFollow.ts.
+import type { Melody } from './analysis/melody';
+import { isAudioClip, type AudioClip } from './audioClips';
 import { chordsUnder, FOLLOW_WAYS, heardPitches, settled, writtenOver, type FollowWay, type Harmony } from './chordFollow';
 import { mergedClip } from './clipOverlap';
+import { settledLine } from './clipPainting';
+import { uid } from './patch';
 import { putClip, type Clip, type Song, type Track } from './song';
 import { harmonyOf, playsDrums } from './songPlayback';
+import { heardTake, sungOver } from './takeFollow';
+import { alikeLines } from './takeLines';
+import { firstSound } from './takeRounds';
 import { placedClips } from './timeline';
 
-/** Whether a clip can begin to follow: it plays notes with pitches, over at least one chord. */
+/** How a clip follows the chords, whether it plays notes or a recording; undefined if it does not. */
+export const followWay = (c: Clip): FollowWay | undefined => (c.follow ?? c.audio?.follow)?.way;
+
+/** Whether a clip can begin to follow: it plays notes with pitches, or a recording, over at least one chord. Whether notes can be followed in the recording shows once it is listened to. */
 export const canFollow = (s: Song, t: Track, c: Clip) =>
-  c.kind === 'notes' && !!s.chords && chordsUnder(c, s.chords).some(x => x.kind !== 'none') && !playsDrums(t.instrument);
+  !!s.chords && chordsUnder(c, s.chords).some(x => x.kind !== 'none') && (isAudioClip(c) || !playsDrums(t.instrument));
 
 /** Whether a clip is heard in any of its rounds, or any later one, with other pitches than some. */
 function heardOtherwise(c: Clip, h: Harmony | undefined, pitches: readonly number[] | undefined, from = 0): boolean {
@@ -28,15 +38,45 @@ function writtenDown(s: Song, t: Track, c: Clip): Clip {
   return clip;
 }
 
+/** What two bends may differ by and still sound the same, in semitones; and the most rounds of a recording that are written out as clips of their own. */
+const UNHEARD = 0.02, MOST_ROUNDS = 500;
+
+/**
+ * A recording that no longer follows, as it is heard: what the chords bent is painted along it. One that goes round and is heard otherwise in a later
+ * round becomes a clip for each, unless `one` asks for one clip, which then goes round as the first round is heard.
+ */
+export function takeWrittenDown(s: Song, c: AudioClip, one = false): AudioClip[] {
+  const { loop, ...once } = c, { follow: _follow, ...take } = c.audio, size = loop ?? c.length, rounds = Math.max(1, Math.ceil(c.length / size - 1e-9));
+  const round = (k: number) => c.start + k * size, bendsIn = (k: number) => heardTake(c.audio, s, firstSound(s, round(k), c.audio), s).bends;
+  const written = (clip: AudioClip, k: number): AudioClip => { const bends = bendsIn(k); return settledLine(bends ? { ...clip, audio: { ...clip.audio, bends } } : clip, 'bends'); };
+  const whole = written({ ...c, audio: take }, 0);
+  if (one || rounds > MOST_ROUNDS || Array.from({ length: rounds }, (_, k) => bendsIn(k)).every(b => alikeLines(b, bendsIn(0), 'bends', UNHEARD))) return [whole];
+  const { fadeIn, fadeOut, ...inside } = take;
+  return Array.from({ length: rounds }, (_, k) => {
+    const start = tidy(round(k)), fades = { ...(fadeIn && !k ? { fadeIn } : {}), ...(fadeOut && k === rounds - 1 ? { fadeOut } : {}) };
+    return written({ ...once, id: k ? uid('clip') : c.id, start, length: tidy(Math.min(size, c.start + c.length - start)), audio: { ...inside, ...fades } }, k);
+  });
+}
+const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
+
 /**
  * The song with some clips following the chords in a way, or null for not. Beginning to follow changes nothing heard in the first round of
- * a clip, and neither does stopping. Another way moves the notes from the same chords as before, so that both can be compared.
+ * a clip, and neither does stopping. Another way moves the notes from the same chords as before, so that both can be compared. melody: that of a
+ * sample, if one could be followed; a recording without one goes on as it is.
  */
-export function followClips(s: Song, ids: readonly string[], way: FollowWay | null): Song {
+export function followClips(s: Song, ids: readonly string[], way: FollowWay | null, melody?: (sample: string) => Melody | null | undefined): Song {
   return placedClips(s, ids).reduce((out, { trackId, clip }) => {
-    const t = s.tracks.find(x => x.id === trackId)!;
-    if (!way) return clip.follow ? putClip(out, trackId, writtenDown(s, t, clip)) : out;
-    if (clip.follow) return clip.follow.way === way ? out : putClip(out, trackId, { ...clip, follow: { ...clip.follow, way } });
+    const t = s.tracks.find(x => x.id === trackId)!, was = followWay(clip);
+    if (way === (was ?? null)) return out;
+    if (isAudioClip(clip)) {
+      const { follow } = clip.audio;
+      if (!way) return takeWrittenDown(s, clip).reduce((x, c) => putClip(x, trackId, c), out);
+      const heard = follow || !canFollow(s, t, clip) ? undefined : melody?.(clip.audio.sample);
+      const now = follow ? { ...follow, way } : heard ? sungOver(clip.audio, clip.start, heard, way, s) : undefined;
+      return now ? putClip(out, trackId, { ...clip, audio: { ...clip.audio, follow: now } }) : out;
+    }
+    if (!way) return putClip(out, trackId, writtenDown(s, t, clip));
+    if (clip.follow) return putClip(out, trackId, { ...clip, follow: { ...clip.follow, way } });
     return canFollow(s, t, clip) ? putClip(out, trackId, { ...clip, follow: writtenOver(clip, way, s) }) : out;
   }, s);
 }

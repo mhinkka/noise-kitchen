@@ -3,8 +3,10 @@
 import type { Melody, MelodyNote } from './analysis/melody';
 import { isAudioClip } from './audioClips';
 import { paceOf, shownOf } from './audioTime';
+import type { Harmony } from './chordFollow';
 import { makeClip, type Clip, type Note } from './song';
 import { beatsIn, type Tempo } from './songTime';
+import { heardTake } from './takeFollow';
 import { lineValue } from './takeLines';
 import { firstSound } from './takeRounds';
 
@@ -87,11 +89,11 @@ export function melodyNotes(heard: readonly MelodyNote[], { bpm, grid, up = 0 }:
 }
 
 /** A clip of the notes in a recording, over the clip that plays it, each where it is heard, so that both sound together; undefined if none is within what the clip plays. */
-export function clipOverRecording(c: Clip, melody: Melody, t: Tempo): Clip | undefined {
+export function clipOverRecording(c: Clip, melody: Melody, t: Tempo & Harmony): Clip | undefined {
   const shown = shownOf(c, t);
   if (!isAudioClip(c) || !shown) return undefined;
   const begins = firstSound(t, c.start, c.audio), pace = paceOf(t, c.audio, begins), end = c.loop ? Math.min(c.loop, c.length) : c.length;
-  const { semis = 0, back, bends, secs } = c.audio;
+  const { semis = 0, back, bends, secs } = heardTake(c.audio, t, begins, t);
   const notes = melody.notes.flatMap((n): Note[] => {
     const at = back ? secs - n.at - n.secs : n.at, pitch = n.pitch + Math.round(semis + (bends ? lineValue(bends, n.at + n.secs / 2) : 0));
     if (at + n.secs <= 0 || pitch < 0 || pitch > 127) return [];

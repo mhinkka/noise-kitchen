@@ -23,6 +23,7 @@ import { saveTakeFile } from './audioTakes';
 import { BounceDialog } from './bounceDialog';
 import { lookLabel, lookOfAct, lineOfAct } from './clipMenu';
 import { FitMenu } from './fitMenu';
+import { pickFollow } from './followMenu';
 import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
 import { RoundsMenu } from './roundsMenu';
@@ -118,6 +119,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'repeat') clips.toggleRepeat();
     else if (act === 'loop') { if (span) edits.change(s => loopSong(s, span.start, span.end), 'Looped the song over a clip'); }
     else if (act === 'remove') clips.remove();
+    else if (pickFollow(act, selected, () => songNow.current, edits, engine.ctx, flash)) return true;
     else if (!take) return false;
     else if (act === 'louder' || act === 'quieter') change(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${one ? 'a recording' : 'recordings'} ${act}`);
     else if (act === 'level') setLevel({ x, y, db: Math.round(gainDb(take) * 10) / 10 });

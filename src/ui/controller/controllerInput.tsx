@@ -21,6 +21,7 @@ import type { SongEdits } from '../tracks/songEdits';
 import type { KnobTurns } from '../useKnobTurns';
 import type { Recording } from '../useRecording';
 import type { ControllerView } from './controllerView';
+import { useKeepMarks } from './knobMarks';
 import { useControllerScreen } from './useControllerScreen';
 import { slideOf } from './faders';
 import { browserItems, groupFrom, InstrumentBrowser, type BrowserItem } from './instrumentBrowser';
@@ -48,6 +49,7 @@ export function ControllerInput(props: ControllerProps) {
   const chosen = browser?.items[browser.at];
   const screen = useControllerScreen(props.engine, props.song, props.track, chosen && [chosen.group, chosen.name]);
   const spots = useMemo(() => controllerKnobs(instrument), [instrument]);
+  useKeepMarks(spots, props.track.id);
   const latest = useLatest({ ...props, browser, spots });
   const [takeover] = useState(() => new SoftTakeover());
   const [taps] = useState(() => new TapTempo());
@@ -79,6 +81,7 @@ export function ControllerInput(props: ControllerProps) {
         : meets(`knob${index}`, value, toNorm(param, l.knobs.heard(at, module.id, param.id)), [track.id, ...at.ids, module.id, param.id].join('/'), toNorm(param, v));
       view.touch(index, way === 'moves' ? undefined : way);
       if (way === 'moves') l.knobs.midi(at, module.id, param.id, v);
+      else l.knobs.waits(at, module.id, param.id);
       const name = `${defOf(module).name} ${param.label}`;
       screen.say(name, way === 'moves' ? param.fmt?.(v) ?? v.toFixed(2) : `Turn ${way} to meet it`);
       // Without the bar over the rack, say what moves

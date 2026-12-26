@@ -2089,3 +2089,18 @@ The recording editor has a strip (*Lane*) where the volume along recordings is p
 - **The parts of a split recording are weighed as one** (`alongWith`), so that the bend at a cut is as if it were not there, whichever of them are tuned.
 - **The key counts at the middle of each note**, where it lies in the song. A clip that repeats goes by its first round, as all rounds share the line.
 - **The assistant** does it with `tuneRecording`, after `analyze_sound` has found the notes.
+
+## 141. A recording that follows the chords remembers its notes, and is bent where it lies
+
+Clips of notes follow the chords (decision 59). A recording does too: `AudioTake.follow` (`core/takeFollow.ts`) holds the notes that `melodyOf` found, the chord each was sung over, and the way.
+
+- **The notes are kept in the clip.** They are found once, in the worker, as following is switched on. So playing, exporting and opening the song on another computer need no listening, and a better finder of melodies does not change old songs.
+- **In seconds of the sample, each with its own chord**, as `bends` is (decision 138). Moving, splitting, stretching, turning round and transposing change nothing in it.
+- **What is heard is worked out for a place**: `heardTake` gives the recording with the bends of the chords there added to the painted ones, and the rest is as for any painted pitch (decision 139). `audioStarting` and `songFitted` both ask it, so what is made is what is played. Each round of a repeating clip is one of its own; rounds bent alike are made once, as the key of what is made is told by the line.
+- **The rules are those of notes** (`followNotes`, note by note), so a recording and a clip of notes over the same chords agree. A held note does not change under a new chord.
+- **A line over the whole sample**, not only the part a clip plays, so that the parts of a split recording are bent alike and go on into each other.
+- **Tuning puts notes right over the chords they were sung over** (`sungIn`), and what they are remembered as goes along. Otherwise changing a chord afterwards would move them from the wrong place.
+- **Stopping paints what is heard.** A repeating recording whose rounds differ becomes a clip for each.
+- **Clips to launch do not follow**: their sound must be made ahead, and nobody knows over which chords they will be launched. `asSlot` writes them down.
+
+**Don't.** Ask `take.bends` for how a recording sounds at a place: ask `heardTake`. Nor `clip.follow` for whether a clip follows: ask `followWay`.

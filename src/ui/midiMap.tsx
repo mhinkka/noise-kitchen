@@ -45,8 +45,9 @@ export function MidiMapper({ patchRef, learn, onLearned, knobs, onWait }: {
           // A button has nothing to meet
           const way = isToggle(pd) || !getSettings().midiPickup ? 'moves'
             : takeover.move(id, val / 127, toNorm(pd, knobs.heard(level.path, m.id, p)), performance.now(), toNorm(pd, v));
-          if (way === 'moves') { told.delete(id); knobs.midi(level.path, m.id, p, v); }
-          else if (!told.has(id)) { told.add(id); onWait(`${defOf(m).name} ${pd.label}`, way); }
+          if (way === 'moves') { told.delete(id); knobs.midi(level.path, m.id, p, v); continue; }
+          knobs.waits(level.path, m.id, p);
+          if (!told.has(id)) { told.add(id); onWait(`${defOf(m).name} ${pd.label}`, way); }
         }
       }
     }

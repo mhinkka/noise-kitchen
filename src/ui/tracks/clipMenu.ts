@@ -109,6 +109,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
         ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
       ]),
       ...subMenu('pitch', 'Pitch', [semisItem(take), TUNE_ITEM, ...clearItems(take, 'bends'), { act: 'melody', label: 'Make notes from its melody' }]),
+      ...subMenu('chords', 'Chords', follow),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [
         ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),

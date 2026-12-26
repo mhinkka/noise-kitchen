@@ -3,7 +3,9 @@
 // ui/recording/pieceStrip.tsx is where the user paints. See decision 138.
 import { goesOn, isAudioClip, type AudioClip } from './audioClips';
 import { paceOf } from './audioTime';
+import type { Harmony } from './chordFollow';
 import type { Clip } from './song';
+import { heardTake } from './takeFollow';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
 import { LINES, lineValue, MAX_TAKE_POINTS, paintedOver, sameLine, thinned, type LineKind, type TakeLine, type TakePoint } from './takeLines';
 import { firstSound } from './takeRounds';
@@ -106,6 +108,15 @@ export function lineCorners(c: AudioClip, t: Tempo, from: number, to: number, ki
     const ends = (beat: number, side: 'before' | 'after') => ({ beat, value: lineValue(line, r.secsAt(beat), back === (side === 'before') ? 'after' : 'before') });
     const inside = line.filter(p => p[0] > low && p[0] < high).map(([secs, value]) => ({ beat: r.beatAt(secs), value }));
     return [ends(a, 'after'), ...(back ? inside.reverse() : inside), ends(b, 'before')];
+  });
+}
+
+/** The pitch along a clip that follows the chords, as painted and with what the chords add, in the same form as lineSpots: a row for each round, as each may have other chords. */
+export function heardSpots(c: AudioClip, t: Tempo & Harmony, from: number, to: number): Spot[][] {
+  const size = c.loop ?? c.length, { loop: _loop, ...once } = c, rounds = Math.ceil(c.length / size - HAIR);
+  return Array.from({ length: rounds }, (_, k) => c.start + k * size).filter(start => start < to && start + size > from).flatMap(start => {
+    const round = { ...once, start, length: Math.min(size, c.start + c.length - start) };
+    return lineSpots({ ...round, audio: heardTake(c.audio, t, firstSound(t, start, c.audio), t) }, t, from, to, 'bends');
   });
 }
 

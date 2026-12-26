@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { LANE_KINDS, LANES } from '../../core/lanes';
 import type { Clip, Track } from '../../core/song';
 import type { Harmony } from '../../core/chordFollow';
-import { followText } from '../../core/followClips';
+import { followText, followWay } from '../../core/followClips';
 import { harmonyOf } from '../../core/songPlayback';
 import { isAudioClip } from '../../core/audioClips';
 import type { Bars } from '../../core/bars';
@@ -15,6 +15,7 @@ import { ClipFades, type FadeHandlers } from './clipFades';
 import { ClipNotes, useNoteSound } from './clipNotes';
 import { ClipWave } from './clipWave';
 import { FitMark } from './fitMenu';
+import { FollowMark } from './followMark';
 import { RoundBadge } from './roundsMenu';
 
 /** What a lane's clips do when pressed (see useClips). */
@@ -48,11 +49,11 @@ export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, 
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
           <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '') + (!sel && c.link && links.includes(c.link) ? ' tl-mate' : '')} tabIndex={0} role="button" aria-pressed={sel}
-            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.link ? ', linked' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.audio?.semis ? `, transposed by ${semisText(c.audio.semis)} semitones` : ''}${c.audio?.back ? ', backwards' : ''}${c.follow ? `, ${followText(c.follow.way)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
+            aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.link ? ', linked' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.audio?.semis ? `, transposed by ${semisText(c.audio.semis)} semitones` : ''}${c.audio?.back ? ', backwards' : ''}${followWay(c) ? `, ${followText(followWay(c)!)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>
             {audio ? <ClipWave clip={c} take={c.audio} zoom={zoom} tempo={tempo} /> : <ClipNotes clip={c} harmony={c.follow && harmony} sound={sound} zoom={zoom} tempo={tempo} />}
-            {c.follow && <i className="tl-follow" aria-hidden="true" data-tip-title="Follows the chords" data-tip={`This clip ${followText(c.follow.way)}: change a chord, and its notes move along. Right-click it to choose how, or to stop.`}>♪</i>}
+            <FollowMark clip={c} />
             {c.link && <i className="tl-link" aria-hidden="true" data-tip-title="Linked" data-tip="This clip and those linked to it stay the same: change one, and the others change too. Select it to see them, and right-click it to unlink it.">⧉</i>}
             {c.loop && <span className="tl-rounds" />}
             <ClipEdges clip={c} width={c.length * zoom} onDown={(e, edge, stretch) => on.edgeDown(e, track.id, c, edge, stretch)} />

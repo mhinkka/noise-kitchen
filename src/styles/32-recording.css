@@ -2,6 +2,7 @@
 .rec-area{position:relative;min-height:90px;overflow:clip;background:var(--lane);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .rec-lanepiece{fill:color-mix(in srgb,var(--trk) 14%,var(--lane))}
 .rec-editor .roll-lanearea{background:color-mix(in srgb,var(--outside) 67%,var(--lane))}
+.rec-lanechords{fill:none;stroke:var(--ink-soft);stroke-width:1.5;stroke-dasharray:2 3}
 .rec-editor .rec-lanesemi{opacity:.45;stroke-dasharray:1 5}
 .rec-lanes{gap:6px}
 .rec-waves{position:absolute;top:0;pointer-events:none}

@@ -2,7 +2,7 @@
 // passes, and a click sets one step of the grid. It is the strip of the piano roll (roll/laneFrame.tsx); the rules are in core/clipPainting.ts. See decision 138.
 import { useRef, type RefObject } from 'react';
 import { isAudioClip, type AudioClip } from '../../core/audioClips';
-import { clearedLine, lineSpots, paintedPieces, settledLine, withoutLine, type Spot } from '../../core/clipPainting';
+import { clearedLine, heardSpots, lineSpots, paintedPieces, settledLine, withoutLine, type Spot } from '../../core/clipPainting';
 import { semisText } from '../../core/audioTurn';
 import { dbText } from '../../core/levels';
 import { clamp } from '../../core/params';
@@ -26,7 +26,7 @@ const KINDS: Record<Exclude<RecLane, 'off'>, LineKind> = { volume: 'levels', pit
 /** What the strip says of the two. */
 const ABOUT: Record<LineKind, { label: string; text(v: number): string; tip: string }> = {
   levels: { label: 'Volume', text: v => `${dbText(v)} dB`, tip: 'Volume along the recordings, on top of the volume of each piece. Drag to paint it, or click for one step of the grid. The dashed line is as loud as recorded.' },
-  bends: { label: 'Pitch', text: v => `${semisText(Math.round(v * 100) / 100)} st`, tip: 'Pitch along the recordings, in semitones, on top of Transpose. Drag to paint a slide, or click for one step of the grid. The dashed line is as high as recorded. The new sound is made when you let go.' },
+  bends: { label: 'Pitch', text: v => `${semisText(Math.round(v * 100) / 100)} st`, tip: 'Pitch along the recordings, in semitones, on top of Transpose. Drag to paint a slide, or click for one step of the grid. The dashed line is as high as recorded. The new sound is made when you let go. Where a recording follows the chords, the dotted line is where they take it.' },
 };
 
 /** The strip. pieces: the recordings as they are in the song; shown: with a drag's change; selected: those painted first where some overlap; reach: how far the pitch goes up and down here, in semitones; beats: how many the page shows; width: of what is in sight. */
@@ -78,11 +78,14 @@ export function PieceStrip({ lane, reach, trackId, song, pieces, shown, selected
   };
   const from = part.x0 / zoom, to = Math.min(beats, (part.x0 + part.wide) / zoom), x = (beat: number) => (beat * zoom - part.x0).toFixed(1);
   const rows = shown.filter(c => c.start < to && c.start + c.length > from).flatMap(c => lineSpots(c, song, from, to, kind).map((spots, i) => ({ key: `${c.id}-${i}`, spots })));
+  // What the chords add to the pitch of pieces that follow them, which is not painted here
+  const chords = kind === 'bends' ? shown.filter(c => c.audio.follow && c.start < to && c.start + c.length > from).flatMap(c => heardSpots(c, song, from, to).map((spots, i) => ({ key: `${c.id}-${i}`, spots }))) : [];
+  const pathOf = (spots: readonly Spot[]) => spots.map((p, i) => `${i ? 'L' : 'M'}${x(p.beat)} ${yOf(p.down).toFixed(1)}`).join('');
   return (
     <LaneFrame label={name} about={`${name} along the recordings`} area={area} from={0} beats={beats} end={beats} zoom={zoom} part={part} onDown={down} say={e => `${name} ${text(valueOf(at(e).down))}`}
       tip={tip}>
       {rows.map(({ key, spots }) => {
-        const line = spots.map((p, i) => `${i ? 'L' : 'M'}${x(p.beat)} ${yOf(p.down).toFixed(1)}`).join(''), [a, b] = [spots[0].beat, spots[spots.length - 1].beat];
+        const line = pathOf(spots), [a, b] = [spots[0].beat, spots[spots.length - 1].beat];
         return (
           <g key={key}>
             <rect className="rec-lanepiece" x={x(a)} width={Math.max(1, (b - a) * zoom)} height={HEIGHT} />
@@ -93,13 +96,14 @@ export function PieceStrip({ lane, reach, trackId, song, pieces, shown, selected
           </g>
         );
       })}
+      {chords.map(({ key, spots }) => <path key={key} className="rec-lanechords" d={pathOf(spots)} />)}
     </LaneFrame>
   );
 }
 
 /** How far the strip reaches for the pitch: as chosen, or further where more is painted. */
-export const reachFor = (chosen: number, pieces: readonly AudioClip[]) =>
-  (pieces.some(c => c.audio.bends?.some(p => Math.abs(p[1]) > REACHES[0] + 1e-6)) ? REACHES[1] : chosen);
+export const reachFor = (chosen: number, pieces: readonly AudioClip[], song: Song) =>
+  (pieces.some(c => c.audio.bends?.some(p => Math.abs(p[1]) > REACHES[0] + 1e-6) || (c.audio.follow && heardSpots(c, song, c.start, c.start + c.length).some(r => r.some(p => Math.abs(LINES.bends.valueOf(p.down)) > REACHES[0] + 1e-6)))) ? REACHES[1] : chosen);
 
 /** What the strip shows, with a button that clears it on some recordings: the selected pieces, or all if none is selected. reach: as it is now, for the pitch; wide: whether what is painted needs all of it. */
 export function LaneChoice({ lane, onChoose, reach, wide, onReach, ids, song, edits }: {
@@ -115,7 +119,7 @@ export function LaneChoice({ lane, onChoose, reach, wide, onReach, ids, song, ed
           {REC_LANES.map(l => <option key={l} value={l}>{l === 'off' ? 'Off' : `${ABOUT[KINDS[l]].label}${paintedOn(KINDS[l]).length ? ' •' : ''}`}</option>)}
         </select>
       </label>
-      {lane === 'pitch' && <button disabled={wide} onClick={() => onReach(REACHES[(REACHES.indexOf(reach) + 1) % REACHES.length])} title="How many semitones the strip reaches up and down. It stays wide while more than 2 are painted.">±{reach}</button>}
+      {lane === 'pitch' && <button disabled={wide} onClick={() => onReach(REACHES[(REACHES.indexOf(reach) + 1) % REACHES.length])} title="How many semitones the strip reaches up and down. It stays wide while more than 2 are painted, or added by the chords.">±{reach}</button>}
       {kind && <button disabled={!count} title={`Clears the ${LINES[kind].name} painted on the selected pieces, or on all if none is selected`} onClick={() => edits.change(cleared, clearedLine(kind, count))}>Clear</button>}
     </span>
   );

@@ -3,6 +3,7 @@
 import { clipWithin } from './clipCut';
 import { freshLinks, unlinked } from './clipLinks';
 import { isAudioClip } from './audioClips';
+import { takeWrittenDown } from './followClips';
 import { LANE_KINDS, withLane, type LanePoint } from './lanes';
 import { uid } from './patch';
 import { placedSections, sectionColor, type PlacedSection } from './sections';
@@ -108,7 +109,8 @@ const even = ({ loop, length }: Clip) => !loop || loop >= length - HAIR || Math.
  * it repeats. s: the song it is in, if it is, for the chords it follows.
  */
 export function asSlot(s: Song, c: Clip): Clip {
-  const whole = even(c) || isAudioClip(c) ? c : unlinked(writtenOut(s, c).clip), { loop } = whole;
+  // A recording is made ahead of playing, and nobody knows over which chords it will be launched: it stays as it is heard here
+  const whole = isAudioClip(c) ? (c.audio.follow ? takeWrittenDown(s, c, true)[0] : c) : even(c) ? c : unlinked(writtenOut(s, c).clip), { loop } = whole;
   const { loop: _loop, ...once } = whole;
   return { ...(loop && loop < whole.length ? whole : once), start: 0, length: loop && loop < whole.length ? loop : whole.length };
 }

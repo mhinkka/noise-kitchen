@@ -155,6 +155,17 @@ describe('the assistant’s clip operations', () => {
     expect(() => tune({}, song, heard, 'clip-notes')).toThrow(/holds notes/);
   });
 
+  it('let a recording follow the chords once its melody is known', () => {
+    const note = (at: number, sung: number) => ({ at, secs: 0.9, pitch: sung, sung, vel: 1, sure: true });
+    const heard = { ...world, melody: () => ({ notes: [note(0, 60), note(1, 64)], tuning: 0, slides: 0, heard: 10 }) };
+    const over = { ...song, chords: [{ beat: 0, root: 0, kind: 'maj' as const }] }, op = (way: string) => [{ op: 'followChords', clips: ['clip-rec'], way }];
+    const done = editSong(over, op('near'), heard).song, c = done.tracks[0].clips.find(x => x.id === 'clip-rec')!;
+    expect(describeClip(c, done).follows).toMatch(/move as little as possible.*bent/);
+    expect(editSong(done, op('off'), heard).song.tracks[0].clips.find(x => x.id === 'clip-rec')!.audio).toEqual(rec.audio);
+    expect(() => editSong(over, op('near'), world)).toThrow(/analyze_sound/);
+    expect(() => editSong(song, op('near'), heard)).toThrow(/no chords/);
+  });
+
   it('fit a recording to the tempo, as guessed or told, and back', () => {
     const at = (ops: object[]) => editSong({ ...song, bpm: 90 }, ops, world).song;
     const clip = (s: typeof song) => s.tracks[0].clips.find(c => c.id === 'clip-rec')!;

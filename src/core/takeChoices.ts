@@ -6,7 +6,7 @@ import type { Clip } from './song';
 import { isWhole, withRound } from './takeRounds';
 
 /** A recording that lies under the one that plays. off: how many beats later than that one's `at` its own is. */
-export type SpareTake = Pick<AudioTake, 'sample' | 'secs' | 'gain' | 'levels' | 'bends' | 'rounds' | 'bpm' | 'paces' | 'semis' | 'back'> & { off: number };
+export type SpareTake = Pick<AudioTake, 'sample' | 'secs' | 'gain' | 'levels' | 'bends' | 'follow' | 'rounds' | 'bpm' | 'paces' | 'semis' | 'back'> & { off: number };
 
 /** The recordings beside the one that plays, from the oldest, and which place that one has among them. */
 export interface Spares { now: number; others: readonly SpareTake[] }
@@ -15,8 +15,8 @@ export interface Spares { now: number; others: readonly SpareTake[] }
 const MAX_TAKES = 100, FURTHEST = 1e5;
 
 /** What a recording is, apart from where it lies in the clip and how the clip fades. */
-function soundOf({ sample, secs, gain, levels, bends, rounds, bpm, paces, semis, back }: AudioTake | SpareTake): Omit<SpareTake, 'off'> {
-  return { sample, secs, ...(gain !== undefined ? { gain } : {}), ...(levels ? { levels } : {}), ...(bends ? { bends } : {}), ...(rounds ? { rounds } : {}), ...(bpm ? { bpm } : {}), ...(paces ? { paces } : {}), ...(semis ? { semis } : {}), ...(back ? { back } : {}) };
+function soundOf({ sample, secs, gain, levels, bends, follow, rounds, bpm, paces, semis, back }: AudioTake | SpareTake): Omit<SpareTake, 'off'> {
+  return { sample, secs, ...(gain !== undefined ? { gain } : {}), ...(levels ? { levels } : {}), ...(bends ? { bends } : {}), ...(follow ? { follow } : {}), ...(rounds ? { rounds } : {}), ...(bpm ? { bpm } : {}), ...(paces ? { paces } : {}), ...(semis ? { semis } : {}), ...(back ? { back } : {}) };
 }
 
 /** The other takes of a clip read back from storage, or undefined if there are none. read: checks one as it does the take that plays. */
@@ -38,7 +38,7 @@ export function takesIn(a: AudioTake): SpareTake[] {
 
 /** A recording with these to choose from, the one at `now` playing; `at` stays that of the first sound of whichever plays. */
 export function withTakes(a: AudioTake, all: readonly SpareTake[], now: number): AudioTake {
-  const { spares: _was, gain: _gain, levels: _levels, bends: _bends, rounds: _rounds, bpm: _bpm, paces: _paces, semis: _semis, back: _back, ...clip } = a, { off, ...own } = all[now];
+  const { spares: _was, gain: _gain, levels: _levels, bends: _bends, follow: _follow, rounds: _rounds, bpm: _bpm, paces: _paces, semis: _semis, back: _back, ...clip } = a, { off, ...own } = all[now];
   const others = all.filter((_, i) => i !== now).map(t => ({ ...t, off: tidy(t.off - off) }));
   return { ...clip, ...own, at: tidy(a.at + off), ...(others.length ? { spares: { now, others } } : {}) };
 }

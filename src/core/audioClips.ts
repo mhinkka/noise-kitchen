@@ -5,6 +5,7 @@
 // Pure rules only: audio/clipPlayer.ts plays them, ui/tracks draws them.
 import { fittedAt, fittedFor, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, sanitizePaces, type Fitted, type PartPace } from './audioTime';
 import { tidySemis } from './audioTurn';
+import type { Harmony } from './chordFollow';
 import { fadesOf, type PieceShape } from './clipFades';
 import { dbOf, MAX_CLIP_GAIN } from './levels';
 import { uid } from './patch';
@@ -13,6 +14,7 @@ import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
 import { playedLine, sameLine, sanitizeLine, type TakeLine } from './takeLines';
 import { clipSamples, sanitizeSpares, takesIn, type Spares } from './takeChoices';
+import { heardTake, sameFollow, sanitizeTakeFollow, type TakeFollow } from './takeFollow';
 import { firstSound, sanitizeRounds, type Rounds } from './takeRounds';
 
 /** The recording an audio clip plays. */
@@ -30,6 +32,8 @@ export interface AudioTake {
   levels?: TakeLine;
   /** How much higher it sounds along the way, in semitones, beside `semis`: likewise. */
   bends?: TakeLine;
+  /** For one that follows the song's chords: its notes and the chords they were sung over. Ask heardTake for how it sounds at a place. See core/takeFollow.ts. */
+  follow?: TakeFollow;
   /** How long it fades in at the start of the clip, and out at its end, in seconds; missing for not at all. See core/clipFades.ts. */
   fadeIn?: number;
   fadeOut?: number;
@@ -65,11 +69,11 @@ export function sanitizeTake(x: unknown): AudioTake | null {
   const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain), fadeIn = num(r.fadeIn) ?? 0, fadeOut = num(r.fadeOut) ?? 0;
   if (secs <= 0) return null;
   // Those have none of their own
-  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), paces = sanitizePaces(r.paces), semis = tidySemis(num(r.semis) ?? 0), levels = sanitizeLine(r.levels, secs), bends = sanitizeLine(r.bends, secs, 'bends'), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
+  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), paces = sanitizePaces(r.paces), semis = tidySemis(num(r.semis) ?? 0), levels = sanitizeLine(r.levels, secs), bends = sanitizeLine(r.bends, secs, 'bends'), follow = sanitizeTakeFollow(r.follow), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
   return {
     sample: r.sample, at: Math.max(-1e5, Math.min(1e5, at)), secs: Math.min(MAX_TAKE_SECS, secs),
     ...(gain !== undefined && gain !== 1 ? { gain: Math.max(0, Math.min(MAX_CLIP_GAIN, gain)) } : {}),
-    ...(levels ? { levels } : {}), ...(bends ? { bends } : {}),
+    ...(levels ? { levels } : {}), ...(bends ? { bends } : {}), ...(follow ? { follow } : {}),
     ...(fadeIn > 0 ? { fadeIn: Math.min(MAX_TAKE_SECS, fadeIn) } : {}), ...(fadeOut > 0 ? { fadeOut: Math.min(MAX_TAKE_SECS, fadeOut) } : {}), ...(rounds ? { rounds } : {}),
     ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm, ...(paces ? { paces } : {}) } : {}), ...(semis ? { semis } : {}), ...(r.back === true ? { back: true } : {}), ...(spares ? { spares } : {}),
   };
@@ -107,6 +111,7 @@ export function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
   if (a.audio.sample !== b.audio.sample) return hasTake(a, b) || hasTake(b, a);
   // One stretched between its hits has one where it meets the other, which lies in its place in both
   if ((!(a.audio.paces || b.audio.paces) && a.audio.bpm !== b.audio.bpm) || a.audio.semis !== b.audio.semis || a.audio.back !== b.audio.back || !sameLine(a.audio.bends, b.audio.bends)) return false;
+  if (!sameFollow(a.audio.follow, b.audio.follow)) return false;
   const was = placeAt(a, 'end', t), now = placeAt(b, 'start', t);
   if (was === undefined || now === undefined || now >= b.audio.secs) return false;
   const each = (a.audio.rounds ?? b.audio.rounds)?.each, off = was - now;
@@ -115,9 +120,9 @@ export function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
 
 /**
  * The pieces of recordings that start from beat `from` up to but not including `to`: where a round of a clip, or the recording in it, begins.
- * jump: the song arrives at `from` by starting, looping or being moved, so what is already under way there starts in the middle.
+ * harmony: the song's chords and keys, which recordings may follow. jump: the song arrives at `from` by starting, looping or being moved, so what is already under way there starts in the middle.
  */
-export function audioStarting(clips: readonly Clip[], from: number, to: number, tempo: Tempo, jump: boolean): AudioPiece[] {
+export function audioStarting(clips: readonly Clip[], from: number, to: number, tempo: Tempo, jump: boolean, harmony?: Harmony): AudioPiece[] {
   const out: AudioPiece[] = [];
   for (const c of clips) {
     if (!isAudioClip(c)) continue;
@@ -131,7 +136,7 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
       const start = begin >= from && begin < to ? begin : jump && from > begin && from < roundEnd ? from : undefined;
       if (start === undefined || start >= roundEnd) continue;
       if (secondsBetween(paceOf(tempo, c.audio, anchor), anchor, start) >= c.audio.secs) continue;
-      const fitted = fittedFor(c, tempo, anchor, c.audio), offset = secondsBetween(tempo, anchor, start) - (fitted?.late ?? 0);
+      const fitted = fittedFor(c, tempo, anchor, heardTake(c.audio, tempo, anchor, harmony)), offset = secondsBetween(tempo, anchor, start) - (fitted?.late ?? 0);
       const others = clips.filter(isAudioClip);
       out.push({
         clip: c.id, sample: c.audio.sample, start, end: roundEnd, anchor, offset, ...(fitted ? { fitted } : {}), gain: c.audio.gain ?? 1, ...(c.audio.levels ? { levels: playedLine(c.audio.levels, c.audio.secs, !!c.audio.back, fitted) } : {}), fades: fadesOf(c, tempo),
@@ -149,7 +154,7 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
 export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => allClips(t).flatMap(clipSamples)))];
 
 /** Whether a recording does not simply play as it was recorded. */
-const isMade = (a: AudioTake) => !!(a.bpm || a.semis || a.back || a.bends);
+const isMade = (a: AudioTake) => !!(a.bpm || a.semis || a.back || a.bends || a.follow);
 
 /** How the song's recordings are stretched to its tempo, transposed and turned round, each way once: what must be ready before they play. */
 export function songFitted(s: Song): Fitted[] {
@@ -159,9 +164,12 @@ export function songFitted(s: Song): Fitted[] {
   for (const c of s.tracks.flatMap(slotClips)) if (isAudioClip(c) && isMade(c.audio)) for (const beat of [0, ...(s.tempos ?? []).map(t => t.beat)]) add(fittedAt(s, firstSound(s, beat, c.audio), c.audio));
   for (const c of s.tracks.flatMap(t => t.clips)) {
     if (!isAudioClip(c) || !isMade(c.audio)) continue;
-    // Where the tempo never changes, all rounds are stretched alike
-    const rounds = c.loop && s.tempos?.length ? Math.ceil(c.length / c.loop - 1e-9) : 1;
-    for (let k = 0; k < rounds; k++) add(fittedFor(c, s, firstSound(s, c.start + k * (c.loop ?? 0), c.audio), c.audio));
+    // Where the tempo never changes, all rounds are stretched alike, but each may have other chords to follow
+    const rounds = c.loop && (s.tempos?.length || c.audio.follow) ? Math.ceil(c.length / c.loop - 1e-9) : 1;
+    for (let k = 0; k < rounds; k++) {
+      const first = firstSound(s, c.start + k * (c.loop ?? 0), c.audio);
+      add(fittedFor(c, s, first, heardTake(c.audio, s, first, s)));
+    }
   }
   return [...all.values()];
 }

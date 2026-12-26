@@ -33,6 +33,8 @@ import { ClipEdges } from '../tracks/clipEdges';
 import { ClipFades } from '../tracks/clipFades';
 import { clipItems } from '../tracks/clipMenu';
 import { FitMark } from '../tracks/fitMenu';
+import { FollowMark } from '../tracks/followMark';
+import { followItems } from '../tracks/followMenu';
 import { ClipNotes } from '../tracks/clipNotes';
 import { OverlapDialog } from '../tracks/overlapDialog';
 import { RoundBadge } from '../tracks/roundsMenu';
@@ -72,7 +74,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const alone = !!inGrid, grid = gridOf(snap, song), draft = useDraft(song, edits), { shown } = draft;
   const { trackId, clip: first } = placedClips(song, [clipId])[0], track = song.tracks.find(t => t.id === trackId)!;
   const pieces = useMemo(() => recordingsOn(shown.tracks.find(t => t.id === trackId)), [shown, trackId]);
-  const [chosenReach, setReach] = useState(2), reach = reachFor(chosenReach, pieces);
+  const [chosenReach, setReach] = useState(2), reach = reachFor(chosenReach, pieces, song);
   const others = (shown.tracks.find(t => t.id === trackId)?.clips ?? []).filter(c => !isAudioClip(c));
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; clipId: string; beat: number } | null>(null);
@@ -216,7 +218,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         tempo: <PieceTempo clip={lead} song={song} selected={selected} edits={edits} onFit={(x, y) => { if (lead) acts.openFit(x, y, lead.id); }}
           change={() => acts.change(c => withBpm(c, undefined, song), chosen.length > 1 ? 'Gave recordings their own speed back' : 'Gave a recording its own speed back')} />,
         snap: <SnapChoice title="What pieces, their edges and cuts snap to, here and on the timeline. Hold Alt to place them freely." />,
-        lane: <LaneChoice lane={recLane} onChoose={lane => setSettings({ recLane: lane })} reach={reach} wide={reachFor(0, pieces) > 0} onReach={setReach} ids={selected.length ? selected : pieces.map(c => c.id)} song={song} edits={edits} />,
+        lane: <LaneChoice lane={recLane} onChoose={lane => setSettings({ recLane: lane })} reach={reach} wide={reachFor(0, pieces, song) > 0} onReach={setReach} ids={selected.length ? selected : pieces.map(c => c.id)} song={song} edits={edits} />,
         zoom: (
           <span className="tgroup">
             <button className="icon" aria-label="Zoom the recording out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= zooms[0]} onClick={() => zoomBy(-1, size.w / 2)}>−</button>
@@ -248,6 +250,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
                     onPointerDown={e => does.gainDown(e, c)} onKeyDown={e => does.gainKey(e, c)}><b>{dbText(gain)} dB</b></i>
                   <ClipFades clip={c} trackId={trackId} tempo={shown} selected={sel} on={fades} />
                   {choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => acts.openRounds(x, y, c.id)} />}
+                  <FollowMark clip={c} />
                   <FitMark take={c.audio} />
                 </div>
               );
@@ -263,7 +266,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
           onPick={act => does.pick(act, hits) || acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat })}
           items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, allSelected: clips.allSelected, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
-            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: [], notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: alone ? [] : followItems(song, selected), notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
       )}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
       {acts.boxes}

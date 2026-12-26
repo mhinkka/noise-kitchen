@@ -9,6 +9,7 @@ import type { SubPath } from '../core/subPath';
 import { knobAt } from '../core/trackLines';
 import type { Patch } from '../core/types';
 import { changedKnob } from '../core/undoLabels';
+import { turnedKnobs, type Turned } from './turnedKnobs';
 
 /** A pause this long between the messages of a controller starts a new undo step, in ms. */
 const GESTURE = 1000;
@@ -23,6 +24,8 @@ export interface KnobTurns {
   grab(at: SubPath, mid: string, param: string, held: boolean): void;
   /** A controller, which does not say when a movement starts or ends, gives a knob a value. */
   midi(at: SubPath, mid: string, param: string, v: number): void;
+  /** A controller was turned for a knob that it has yet to meet: the knob is lit, and stays where it is. */
+  waits(at: SubPath, mid: string, param: string): void;
   /** The value heard now: where a line or a recording holds the knob, or else its own. */
   heard(at: SubPath, mid: string, param: string): number;
   /** Changes a knob's own value and takes it off its line, without recording it or making an undo step: for the panels' own buttons. */
@@ -58,6 +61,10 @@ export function useKnobTurns({ engine, rootRef, trackRef, begin, setRoot }: {
       fresh.current = false;
       set(at, mid, param, v);
     };
+    const light = (at: SubPath, mid: string, param: string, how: Turned) => {
+      const k = find(at, mid, param);
+      if (k) turnedKnobs.touch(k.id, k.param, how);
+    };
     const touch = () => { fresh.current = true; };
     return {
       touch, turn, set,
@@ -69,8 +76,10 @@ export function useKnobTurns({ engine, rootRef, trackRef, begin, setRoot }: {
         const now = performance.now();
         if (now - moved.current > GESTURE) touch();
         moved.current = now;
+        light(at, mid, param, 'moves');
         turn(at, mid, param, v);
       },
+      waits: (at, mid, param) => light(at, mid, param, 'waits'),
       heard: (at, mid, param) => find(at, mid, param)?.heard ?? 0,
     };
   }, [engine, rootRef, trackRef, begin, setRoot]);

@@ -8,6 +8,7 @@ import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
 import { sampleIds } from './subpatch';
 import { takesIn, withTakes, type SpareTake } from './takeChoices';
+import { followPart } from './takeFollow';
 import { linePart } from './takeLines';
 
 /** How much is kept around what a clip plays, for making it a little longer again or fading over, in seconds. */
@@ -67,7 +68,8 @@ const pacesFrom = (paces: readonly PartPace[], beats: number): PartPace[] =>
 /** A take that plays a part of its sample where it played the whole, each sound where it was. */
 function onPart(take: SpareTake, first: number, t: Tempo, { id, from, to }: SamplePart): SpareTake {
   const cut = take.back ? take.secs - to : from, beats = cut > 0 ? beatsIn(paceOf(t, take, first), first, cut) : 0;
-  return { ...take, sample: id, secs: Math.min(to, take.secs) - from, off: take.off + beats, ...(take.paces ? { paces: pacesFrom(take.paces, beats) } : {}), ...(take.levels ? { levels: linePart(take.levels, from, to) } : {}), ...(take.bends ? { bends: linePart(take.bends, from, to) } : {}) };
+  const { follow: all, ...own } = take, follow = all && followPart(all, from, to);
+  return { ...own, ...(follow ? { follow } : {}), sample: id, secs: Math.min(to, take.secs) - from, off: take.off + beats, ...(take.paces ? { paces: pacesFrom(take.paces, beats) } : {}), ...(take.levels ? { levels: linePart(take.levels, from, to) } : {}), ...(take.bends ? { bends: linePart(take.bends, from, to) } : {}) };
 }
 
 /** The song playing parts instead of whole samples. made: the parts that became samples, by the id of the whole. */

@@ -145,6 +145,8 @@ Right-click a clip and choose *Chords → Follow the chords: keep the shape* (ba
 
 Such a clip carries a ♪. The piano roll shows its notes as you hear them and lets you edit them so, and *Write these notes down* there keeps them that way and stops the following. Drums and sequencers inside instruments do not follow.
 
+**Recordings can follow too**, if they are of one voice or instrument at a time: singing, humming, a bass line. Right-click one and choose the same. The app listens for its notes, and from then on each is bent from the chord it was sung over to the chord there now. So sing a phrase once, repeat it or copy it over other chords, and it fits there; change a chord, and it changes along. *Move as little as possible* sounds most natural, as a voice bent far sounds unlike itself. Where a repeating recording comes round to another chord, that round is bent by itself. Notes that are not clear, and what comes after the first three minutes, stay as they are. In the recording editor, *Lane → Pitch* shows with a dotted line how far the chords bend it, beside what you paint. *Don’t follow the chords* keeps it as you hear it now. A recording put into the grid to launch is also kept as it is heard, and follows no more.
+
 #### Modules that follow the chords
 
 Turn **Song** on QUANT to *Chords*, and whatever goes through it, such as a random melody from TURING, lands on the notes of the chord there now, and changes the moment the chord does. *Key* uses the notes of the song's key instead. Where the song has neither, QUANT uses the keys switched on its panel.
@@ -301,7 +303,7 @@ A track's **volume and pan** and the **master volume** can follow lines too (rig
 
 #### Arturia MiniLab 3
 
-Plug it in and it works. Its eight knobs move the knobs that matter most in the instrument you see, named in a bar over the rack, and you can choose others: right-click a knob on screen. The faders set the volume of the tracks. The main knob goes through the tracks; click it for a list of instruments, turn, and click to load one.
+Plug it in and it works. Its eight knobs move the knobs that matter most in the instrument you see, named in a bar over the rack and marked on the rack itself with a thin ring and the number of the MiniLab’s knob, and you can choose others: right-click a knob on screen. A knob lights up while you turn it, with a dashed ring while yours still has to meet it. If it is inside a sub-patch, the button that opens the sub-patch lights up. The faders set the volume of the tracks. The main knob goes through the tracks; click it for a list of instruments, turn, and click to load one.
 
 In its DAW mode (Shift + pad 3, marked *Prog*), hold Shift and press pads 4 to 8 to loop, stop, play, record and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it; if a key you hold plays over and over, the arpeggiator is on, and Shift + pad 1 (*Arp*) switches it off.
 
@@ -576,7 +578,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Make a recording louder or quieter, set its volume in dB, get back what was trimmed, or save it as a WAV file | Right-click the recording | Hold the recording |
 | Record the microphone onto a track | Switch on **Mic** on the track, arm it with **R**, and press record | Tap the same |
 | Put a knob you turned while the song played back on its line | *Back to the line* in the toolbar, or stop the song | The same |
-| Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control | Hold the knob, MIDI learn |
+| Map a MIDI controller to a knob | Right-click the knob, MIDI learn, then move the hardware control. The knob keeps a ring and the control’s number, and lights up while you turn it | Hold the knob, MIDI learn |
 | Choose what a MiniLab 3 knob moves | Right-click the knob on screen, then pick *Knob 1* to *8* | Hold the knob on screen, then pick *Knob 1* to *8* |
 | See what the controls of a MIDI device do | Settings (cog) → *Show what each control does* | Settings (cog) → *Show what each control does* |
 | Choose MIDI devices, or see what one sends | Settings (cog) → *MIDI devices* | Settings (cog) → *MIDI devices* |

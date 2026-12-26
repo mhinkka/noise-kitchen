@@ -21,8 +21,8 @@ const short = (n: number) => String(Math.round(n * 100) / 100);
 /** What was done to a recording, on its clip: the tempo it was played at if it is fitted, how far it is transposed, and that it plays backwards; or that its sound is being made, while it is silent. */
 export function FitMark({ take }: { take: AudioTake }) {
   const busy = useSyncExternalStore(fittedTakes.subscribe, () => fittedTakes.busy(take.sample));
-  const marks = takeMarks(take);
-  return marks ? <span className="tl-fit" aria-hidden="true">{busy ? 'Working…' : marks}</span> : null;
+  const marks = takeMarks(take), text = busy && (marks || take.follow) ? 'Working…' : marks;
+  return text ? <span className="tl-fit" aria-hidden="true">{text}</span> : null;
 }
 
 /** The box, for the clip with this id, or for all selected that play the same recording if it is one of them. */

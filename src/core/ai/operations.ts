@@ -8,7 +8,8 @@ import { putMeter, putMeterFor } from '../meterEdits';
 import { FOLLOW_WAYS } from '../chordFollow';
 import { CHORD_KINDS, chordRowText, CHORDS, parseChord } from '../chords';
 import { clearChords, putTimedChords, type TimedChord } from '../chordTrack';
-import { canFollow, followClips } from '../followClips';
+import { isAudioClip } from '../audioClips';
+import { canFollow, followClips, followWay } from '../followClips';
 import { freezeTrack, whyNotFreeze } from '../freeze';
 import { blockOf, membersOf } from '../groups';
 import { keepLinks } from '../clipLinks';
@@ -138,8 +139,7 @@ function clipIn(s: Song, id: string): { track: Track; clip: Clip } {
 
 /** Why a clip cannot follow the chords, for Claude to put right. */
 function whyNot(s: Song, t: Track, c: Clip): string {
-  if (c.kind === 'audio') return `The clip ${c.id} is an audio recording, which cannot follow the chords.`;
-  if (playsDrums(t.instrument)) return `${quote(t)} plays drums, which do not follow chords.`;
+  if (c.kind !== 'audio' && playsDrums(t.instrument)) return `${quote(t)} plays drums, which do not follow chords.`;
   return `The song has no chords where the clip ${c.id} is: set them with setChords first. The notes are taken as written over the chords there at that moment.`;
 }
 
@@ -429,12 +429,18 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         if (f.has('track') === f.has('clips')) throw new ToolInputError('followChords needs either a track, for all its clips, or clips.');
         const named = f.has('clips') ? f.strings('clips').map(id => clipIn(s, id)) : undefined, t = named ? undefined : track();
         const picked = (named ?? t!.clips.map(clip => ({ track: t!, clip }))).filter(({ track: on, clip }) => {
-          const able = way === 'off' ? !!clip.follow : !!clip.follow || canFollow(s, on, clip);
+          const able = way === 'off' ? !!followWay(clip) : !!followWay(clip) || canFollow(s, on, clip);
           if (able || !named || way === 'off') return able;
           throw new ToolInputError(whyNot(s, on, clip));
         });
         if (!picked.length && way !== 'off') throw new ToolInputError(t?.clips.length ? whyNot(s, t, t.clips[0]) : 'There are no clips to follow the chords.');
-        s = followClips(s, picked.map(p => p.clip.id), way === 'off' ? null : way);
+        const heard = (id: string) => w.melody?.(id);
+        if (way !== 'off') for (const { clip: c } of picked) {
+          if (!isAudioClip(c) || followWay(c)) continue;
+          if (!heard(c.audio.sample)) throw new ToolInputError(`No melody of the sample ${c.audio.sample} is known, which the recording ${c.id} needs to follow the chords: call analyze_sound with it first. If it tells of no melody, it cannot follow: name the other clips.`);
+          if (!followWay(followClips(s, [c.id], way, heard).tracks.flatMap(x => x.clips).find(x => x.id === c.id)!)) throw new ToolInputError(`The recording ${c.id} has no notes that are sure over a chord, so it cannot follow.`);
+        }
+        s = followClips(s, picked.map(p => p.clip.id), way === 'off' ? null : way, heard);
         const count = picked.length === 1 ? 'a clip' : `${picked.length} clips`, on = new Set(picked.map(p => p.track));
         const where = on.size === 1 ? ` on ${quote(picked[0].track)}` : '';
         changes.push({

@@ -1,6 +1,5 @@
 // What a song does with its keys: setting them, finding them from the notes, and moving the song, or a part of it, to another. Drums are
 // left alone everywhere here, as their notes name drums, not pitches. A song starts in Song.key; Song.keys change it along the way.
-import { hasAudio } from './audioClips';
 import { barAt, nearestBar } from './bars';
 import { chordAt, transposeChord, type ChordChange } from './chords';
 import { splitClips } from './clipCut';
@@ -95,5 +94,5 @@ export function transposeSong(s: Song, semis: number, from = 0, to = Infinity): 
   }), keys);
 }
 
-/** Whether the song has recordings, which cannot be transposed. */
-export const hasRecordings = (s: Song) => s.tracks.some(t => hasAudio(allClips(t)));
+/** Whether the song has recordings that keep their pitch as it is transposed: all but those that follow its chords. */
+export const hasRecordings = (s: Song) => s.tracks.some(t => allClips(t).some(c => c.audio && !c.audio.follow));

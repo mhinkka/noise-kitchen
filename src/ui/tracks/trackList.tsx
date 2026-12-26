@@ -52,7 +52,7 @@ import { clipItems, LINKED_TIP } from './clipMenu';
 import { Mixer } from './mixer';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
-import { followItems, pickFollow } from './followMenu';
+import { followItems } from './followMenu';
 import { Lane, type LaneHandlers } from './lane';
 import { KeyButton, KeyMenu, type SongPart } from './keyMenu';
 import { TransposeDialog } from './transposeDialog';
@@ -364,7 +364,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     else if (act === 'paste' || act === 'pastelinked') paste(menu!.trackId!, snapTo(menu!.beat!, grid), act === 'pastelinked');
     else if (act === 'humanize') setHuman({ x: menu!.x, y: menu!.y, targets: humanTargets(song, clips.selected) });
     else if (act === 'bounce') setBouncing({ clips: placedClips(song, clips.selected).filter(p => !isAudioClip(p.clip)).map(p => p.clip.id) });
-    else if (pickFollow(act, clips.selected, edits)) return;
   };
   /** Selects the recordings just made, or shows the track they are on. */
   const bounced = (next: Song) => {

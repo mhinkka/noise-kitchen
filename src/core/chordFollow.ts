@@ -16,8 +16,9 @@ export type Harmony = Pick<Song, 'chords' | 'key' | 'keys'>;
 /** The ways, as the user reads them. */
 export const FOLLOW_WAYS: Record<FollowWay, string> = { shape: 'keep the shape', near: 'move as little as possible' };
 
-/** A note played this much ahead of a chord was meant for it; notes less apart than the second make one chord. In beats. */
-const AHEAD = 0.1, TOGETHER = 1 / 16;
+/** A note played this much ahead of a chord was meant for it, in beats; and notes less apart than TOGETHER make one chord. */
+export const AHEAD = 0.1;
+const TOGETHER = 1 / 16;
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 
 /** What a clip remembers, read back from storage; undefined if it does not follow. */
