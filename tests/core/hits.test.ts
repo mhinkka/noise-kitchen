@@ -56,16 +56,16 @@ describe('putting pieces on the beat', () => {
     expect(ends([...s.tracks[0].clips].sort((a, b) => a.start - b.start)).map(([a, b]) => [a, +b.toFixed(3)])).toEqual([[4, 5], [5, 5.8], [6, 7], [7, 9]]);
     // What a piece begins with stays
     expect(s.tracks[0].clips.map(c => c.audio!.at)).toEqual([0, 0, 0, 0]);
-    expect(onBeat(s.tracks[0].clips, all, 1)).toEqual([]);
+    expect(onBeat(s.tracks[0].clips, all, T, 1)).toEqual([]);
   });
 
   it('keeps two apart that would come to the same place, and never changes their order', () => {
-    const close = [clip(4, 0.2), clip(4.2, 0.9), clip(5.1, 1)], done = onBeat(close, close.map(c => c.id), 1);
+    const close = [clip(4, 0.2), clip(4.2, 0.9), clip(5.1, 1)], done = onBeat(close, close.map(c => c.id), T, 1);
     expect(done.map(c => [c.id, c.start, +c.length.toFixed(3)])).toEqual([['a4.2', 4.2, 0.8], ['a5.1', 5, 1]]);
     // One that is not named stays, and none goes past it
-    const past = onBeat([clip(4.6, 0.2), clip(4.8, 1)], ['a4.6'], 1);
+    const past = onBeat([clip(4.6, 0.2), clip(4.8, 1)], ['a4.6'], T, 1);
     expect(past).toEqual([]);
   });
 
-  it('leaves everything where it is without a grid', () => { expect(onBeat(row, all, 0)).toEqual([]); });
+  it('leaves everything where it is without a grid', () => { expect(onBeat(row, all, T, 0)).toEqual([]); });
 });

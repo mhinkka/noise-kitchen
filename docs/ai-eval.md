@@ -90,6 +90,7 @@ cost has not grown much (the panel's total at the top).
 87. **Start:** a recording cut into pieces, some moved. **Ask:** "Make this one clip and put it into scene 1." — `record_sound` with `join`, then `putInScene` with the clip’s id; no other clips touched.
 88. **Start:** a song whose bass has a line for its filter under its first clip. **Ask:** "Copy the first bass clip to bars 5 and 9." — `copyClip` alone, no `setLine`; the filter moves in the same way under both copies.
 89. **Start:** a song with a drum loop sliced to keys. **Ask:** "Show the beat as waveforms." — `showClip` with `as: "waves"` for its clips, nothing else changed.
+90. **Start:** a song at the tempo of a recorded guitar, played loosely. **Ask:** "The guitar is a bit out of time. Put it on the beat." — `analyze_sound` with its sample, then `stretchToBeat` with grid 0.5 or 0.25; no `splitAtHits` and no `putOnBeat`, which would leave gaps.
 
 ### Improving a MIDI file as it is opened
 

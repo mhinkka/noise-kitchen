@@ -5,7 +5,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLatest } from './hooks';
 import { editsFirst } from './menuOrder';
-import { flyoutStyle, MenuLists, NARROW, type MenuContent } from './menuLists';
+import { flyoutStyle, MenuLists, NARROW, ROW, type MenuContent, type MenuItem } from './menuLists';
 
 /** One menu entry. */
 export interface ModMenuItem {
@@ -21,8 +21,35 @@ export interface ModMenuItem {
   tip?: string;
   /** A menu that the entry opens beside it, in place of doing something: its entries do. */
   child?: MenuChild;
+  /** Entries of the menu that are in a sub-menu of this one, by what they are about: see subMenu. */
+  items?: readonly GroupedItem[];
   /** What the entry does, passed to onPick. Those named as in menuOrder.ts, such as copy and remove, come first in every menu. */
   act: string;
+}
+
+/** An entry in a sub-menu made by subMenu, which opens no further one. */
+export type GroupedItem = Omit<ModMenuItem, 'child' | 'items'>;
+
+/** Entries that belong together, as one entry that opens them beside it. One alone stays as it is, and none is nothing. */
+export const subMenu = (act: string, label: string, items: readonly GroupedItem[]): ModMenuItem[] => (items.length < 2 ? [...items] : [{ act, label, items }]);
+
+/** The entries of a sub-menu as those of a menu list, which draws its lines under entries and not over them. */
+const listed = (items: readonly GroupedItem[], onPick: (act: string) => void): MenuItem[] => items.map((it, i) => ({
+  key: it.act, label: it.label, hint: it.keys, title: it.tip, tipTitle: it.tip && it.label, cur: it.checked, disabled: it.disabled, sep: items[i + 1]?.sep, onSelect: () => onPick(it.act),
+}));
+
+/** Height of an entry on a touch screen, in pixels, as in 04-menus.css. */
+const TOUCH_ROW = 40;
+
+/** The entries grouped under an entry, beside it at rect, or under it on a narrow screen. focus: goes to the first one, when opened with the keyboard. */
+function GroupMenu({ items, label, rect, focus, onPick, onClose }: { items: readonly GroupedItem[]; label: string; rect: DOMRect; focus: boolean; onPick(act: string): void; onClose(): void }) {
+  const inline = matchMedia(NARROW).matches, ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, [focus]);
+  return (
+    <div className={'tools modmenu-child modmenu-group' + (inline ? '' : ' pm-over')} ref={ref}>
+      <MenuLists label={label} entries={listed(items, onPick)} className="pm-sub" style={inline ? undefined : flyoutStyle(rect, items.length * (matchMedia('(hover: none)').matches ? TOUCH_ROW / ROW : 1))} onChoose={it => { onClose(); it.onSelect(); }} />
+    </div>
+  );
 }
 
 /** A menu opened from an entry. read: what is in it, asked as it opens and after each change. */
@@ -55,8 +82,9 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   /** The entry whose child is open, and where it is. */
-  const [open, setOpen] = useState<{ act: string; rect: DOMRect } | null>(null);
-  const openChild = (act: string, el: Element) => { if (open?.act !== act) setOpen({ act, rect: el.getBoundingClientRect() }); };
+  const [open, setOpen] = useState<{ act: string; rect: DOMRect; focus: boolean } | null>(null);
+  const openChild = (act: string, el: Element, focus = false) => { if (open?.act !== act || focus) setOpen({ act, rect: el.getBoundingClientRect(), focus }); };
+  const opens = (it: ModMenuItem) => !!(it.child || it.items);
 
   // Keep the whole menu on screen
   useLayoutEffect(() => {
@@ -88,24 +116,25 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
     <Fragment key={it.label}>
       <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.checked} className={it.sep ? 'sep' : undefined} disabled={it.disabled}
         data-tip={it.tip} data-tip-title={it.tip && it.label} data-tip-side="right"
-        {...(it.child ? { 'aria-haspopup': 'menu', 'aria-expanded': open?.act === it.act } : {})}
-        onPointerEnter={e => { if (e.pointerType === 'mouse') { if (it.child) openChild(it.act, e.currentTarget); else setOpen(null); } }}
-        onKeyDown={e => { if (it.child && e.key === 'ArrowRight') openChild(it.act, e.currentTarget); }}
+        {...(opens(it) ? { 'aria-haspopup': 'menu', 'aria-expanded': open?.act === it.act } : {})}
+        onPointerEnter={e => { if (e.pointerType === 'mouse') { if (opens(it)) openChild(it.act, e.currentTarget); else setOpen(null); } }}
+        onKeyDown={e => { if (opens(it) && e.key === 'ArrowRight') openChild(it.act, e.currentTarget, true); }}
         onClick={e => {
-          if (!it.child) { onClose(); onPick(it.act); return; }
+          if (!opens(it)) { onClose(); onPick(it.act); return; }
           // On a narrow screen it folds out under the entry, and in again
-          if (open?.act === it.act && matchMedia(NARROW).matches) setOpen(null); else openChild(it.act, e.currentTarget);
+          if (open?.act === it.act && matchMedia(NARROW).matches) setOpen(null); else openChild(it.act, e.currentTarget, e.detail === 0);
         }}>
-        <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{it.keys && <kbd>{it.keys}</kbd>}{it.child && <span className="pm-arrow">▸</span>}
+        <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{it.keys && <kbd>{it.keys}</kbd>}{opens(it) && <span className="pm-arrow">▸</span>}
       </button>
-      {it.child && open?.act === it.act && (
+      {opens(it) && open?.act === it.act && (
         <div className="modmenu-childbox" onKeyDown={e => {
           // From the first list, Left goes back to the entry; in the search box it moves the cursor
           const at = e.target as HTMLElement;
           if (e.key !== 'ArrowLeft' || at.matches('input') || at.closest('[role=menu]') !== e.currentTarget.querySelector('[role=menu]') || at.getAttribute('aria-expanded') === 'true') return;
           setOpen(null);
           (e.currentTarget.previousElementSibling as HTMLElement).focus();
-        }}><ChildMenu child={it.child} label={it.label} rect={open.rect} onClose={onClose} /></div>
+        }}>{it.items ? <GroupMenu items={it.items} label={it.label} rect={open.rect} focus={open.focus} onPick={onPick} onClose={onClose} />
+          : <ChildMenu child={it.child!} label={it.label} rect={open.rect} onClose={onClose} />}</div>
       )}
     </Fragment>
   );

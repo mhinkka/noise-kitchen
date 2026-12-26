@@ -48,7 +48,7 @@ const SPEEDS = { half: 0.5, double: 2 } as const;
 
 /** How a clip's recording goes, and how fast it plays: 1 as it was recorded. */
 export function paceNow(c: Clip, s: Song): { pace: Pace; speed: number } {
-  const shown = shownOf(c, s), bpm = c.audio?.bpm;
+  const shown = shownOf(c, s), bpm = shown?.bpm;
   if (!bpm || !shown) return { pace: 'own', speed: 1 };
   const speed = speedAt(s, shown.from, bpm), near = (x: number) => Math.abs(speed / x - 1) < 1e-3;
   return { pace: near(SPEEDS.half) ? 'half' : near(SPEEDS.double) ? 'double' : 'follow', speed };

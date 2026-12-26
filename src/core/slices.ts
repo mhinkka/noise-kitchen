@@ -25,14 +25,14 @@ export interface Slices { track: string; from: readonly string[]; pieces: readon
 
 /** How strong the hit is that a piece begins with; 0 if it begins with none. */
 function hitOf(c: AudioClip, s: Song, hits: readonly Hit[]): number {
-  const secs = secondsBetween(paceOf(s, c.audio), firstSound(s, c.start, c.audio), c.start), at = (c.audio.back ? c.audio.secs - secs : secs) + EDGE;
+  const first = firstSound(s, c.start, c.audio), secs = secondsBetween(paceOf(s, c.audio, first), first, c.start), at = (c.audio.back ? c.audio.secs - secs : secs) + EDGE;
   return hits.reduce((most, h) => (Math.abs(h.at - at) < NEAR ? Math.max(most, h.strength) : most), 0);
 }
 
 /** What two pieces that sound the same have in common, as the rounds of a loop do: they share a key. */
 function soundKey(c: AudioClip, s: Song): string {
-  const { sample, at, secs, bpm, semis, back, gain, fadeIn, fadeOut } = c.audio;
-  return JSON.stringify([sample, secs, bpm, semis, back, gain, fadeIn, fadeOut, ...[at, c.length, c.loop ?? 0, secondsBetween(s, c.start, c.start + c.length)].map(x => x.toFixed(3))]);
+  const { sample, at, secs, bpm, paces, semis, back, gain, fadeIn, fadeOut } = c.audio;
+  return JSON.stringify([sample, secs, bpm, paces, semis, back, gain, fadeIn, fadeOut, ...[at, c.length, c.loop ?? 0, secondsBetween(s, c.start, c.start + c.length)].map(x => x.toFixed(3))]);
 }
 
 /**

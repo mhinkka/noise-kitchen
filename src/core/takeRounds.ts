@@ -38,7 +38,7 @@ export const roundStart = (r: Rounds, k = r.now) => r.first + (k - 1) * r.each;
 
 /** The beat at which the first sound of a recording lies, or would, for a clip (or a round of a repeating one) that starts at a beat. */
 export function firstSound(tempo: Tempo, start: number, { at, rounds, bpm }: Pick<AudioTake, 'at' | 'rounds' | 'bpm'>): number {
-  const t = paceOf(tempo, { bpm });
+  const t = paceOf(tempo, { bpm }, start); // one with rounds has one pace
   const place = start + at, into = rounds ? roundStart(rounds) : 0;
   return into > 0 ? place - beatsBack(t, place, into) : into < 0 ? place + beatsIn(t, place, -into) : place;
 }

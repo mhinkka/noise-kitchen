@@ -13,10 +13,10 @@ export const fileName = (n: string, noun: string, ending = '.json') => plainName
 
 /**
  * noun: what goes in and out, "instrument" or "song". name: its name, for the file's. text: makes the file's
- * text; onImport: takes a file's, or the text pasted. say: shows a message in the dialog. children: further buttons.
+ * text; onImport: takes a file's, or the text pasted. say: shows a message in the dialog. children: further buttons; options: how files are made, under them.
  */
-export function FileTab({ noun, name, about, text, onImport, say, children }: {
-  noun: string; name: string; about: string; text(): Promise<string>; onImport(text: string): void; say(n: Note): void; children?: React.ReactNode;
+export function FileTab({ noun, name, about, text, onImport, say, options, children }: {
+  noun: string; name: string; about: string; text(): Promise<string>; onImport(text: string): void; say(n: Note): void; options?: React.ReactNode; children?: React.ReactNode;
 }) {
   const [paste, setPaste] = useState('');
   const title = noun[0].toUpperCase() + noun.slice(1);
@@ -49,6 +49,7 @@ export function FileTab({ noun, name, about, text, onImport, say, children }: {
         </label>
         {children}
       </div>
+      {options}
       <p className="sub">Or paste {noun} JSON</p>
       <CodeEditor className="json-box" language="json" label={`${title} JSON`} value={paste} onChange={setPaste}
         placeholder={`Paste ${noun} JSON here`} />

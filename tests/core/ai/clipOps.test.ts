@@ -99,6 +99,18 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(cut.song, [{ op: 'putOnBeat', clip: parts[1], to: 'clip-rec', grid: 1 }], heard)).toThrow(/later clip/);
   });
 
+  it('stretch a recording between its hits without cutting it, and give it its own speed back', () => {
+    const hits = [{ at: 0, strength: 1 }, { at: 0.95, strength: 0.9 }, { at: 2.1, strength: 0.8 }], heard = { ...world, hits: (id: string) => (id === 'smp-a' ? hits : undefined) };
+    const ask = { op: 'stretchToBeat', clip: 'clip-rec', grid: 1 };
+    expect(() => editSong(song, [ask], world)).toThrow(/analyze_sound/);
+    const s = editSong(song, [ask], heard).song, clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(s.tracks[0].clips).toHaveLength(song.tracks[0].clips.length);
+    expect(clip.audio!.paces!.length).toBeGreaterThan(1);
+    expect(describeClip(clip, s)).toMatchObject({ hitsStretchedToTheGrid: true });
+    expect(() => editSong(s, [ask], heard)).toThrow(/Nothing to stretch/);
+    expect(editSong(s, [{ op: 'fitTempo', clip: 'clip-rec', own: true }], heard).song.tracks[0].clips.find(c => c.id === 'clip-rec')!.audio!.paces).toBeUndefined();
+  });
+
   it('set the volume of a recording, which is then read, and of no clip of notes', () => {
     const s = editSong(song, [{ op: 'clipVolume', clip: 'clip-rec', volume: -6 }], world).song, clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
     expect(describeClip(clip, s)).toMatchObject({ volume: '-6 dB' });

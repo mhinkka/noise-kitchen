@@ -23,25 +23,31 @@ const nextChange = ({ tempos }: Tempo, beat: number) => tempos?.find(t => t.beat
 
 /** How long the song takes from one beat to another, in seconds. */
 export function secondsBetween(t: Tempo, from: number, to: number): number {
-  let sum = 0;
-  for (let at = from; at < to;) {
-    const end = Math.min(to, nextChange(t, at));
-    sum += (end - at) * 60 / tempoAt(t, at);
-    at = end;
+  // One walk along the changes, as a stretched recording has hundreds
+  const { tempos = [] } = t;
+  let sum = 0, at = from, now = t.bpm;
+  for (const c of tempos) {
+    if (c.beat >= to) break;
+    if (c.beat > at) { sum += (c.beat - at) * 60 / now; at = c.beat; }
+    now = c.bpm;
   }
-  return sum;
+  return at < to ? sum + (to - at) * 60 / now : sum;
 }
 
 /** How many beats go by in some seconds from a beat on. */
 export function beatsIn(t: Tempo, from: number, seconds: number): number {
-  let at = from;
-  for (let left = seconds; left > 0;) {
-    const end = nextChange(t, at), spb = 60 / tempoAt(t, at), needs = (end - at) * spb;
-    if (needs >= left) return at + left / spb - from;
-    left -= needs;
-    at = end;
+  if (!(seconds > 0)) return 0;
+  let at = from, left = seconds, now = t.bpm;
+  for (const c of t.tempos ?? []) {
+    if (c.beat > at) {
+      const needs = (c.beat - at) * 60 / now;
+      if (needs >= left) break;
+      left -= needs;
+      at = c.beat;
+    }
+    now = c.bpm;
   }
-  return at - from;
+  return at + left * now / 60 - from;
 }
 
 /** How many beats go by in some seconds up to a beat: how long before it something started. */

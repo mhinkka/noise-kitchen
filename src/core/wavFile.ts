@@ -53,14 +53,43 @@ function reader(v: DataView, format: number, bits: number): ((at: number) => num
   }
 }
 
+/** The chunks of a WAV file: the name of each, where it begins and how long it is, no further than the file goes. Undefined for anything else. */
+function chunksOf(v: DataView): { id: string; at: number; bytes: number }[] | undefined {
+  const size = v.byteLength, out: { id: string; at: number; bytes: number }[] = [];
+  const text = (at: number) => (at + 4 > size ? '' : String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3)));
+  if (text(0) !== 'RIFF' || text(8) !== 'WAVE') return undefined;
+  for (let at = 12; at + 8 <= size;) {
+    const said = v.getUint32(at + 4, true);
+    out.push({ id: text(at), at: at + 8, bytes: Math.min(said, size - at - 8) });
+    at += 8 + said + (said % 2);
+  }
+  return out;
+}
+
+/** A part of a WAV file as a file of its own, every number in it as it was, and which seconds of the whole it holds, as it begins and ends with a frame. Null for anything else than a WAV file. */
+export function cutWav(bytes: ArrayBuffer, from: number, to: number): { bytes: ArrayBuffer; from: number; to: number } | null {
+  const v = new DataView(bytes), chunks = chunksOf(v), format = chunks?.find(c => c.id === 'fmt ' && c.bytes >= 16), data = chunks?.find(c => c.id === 'data');
+  if (!format || !data) return null;
+  const rate = v.getUint32(format.at + 4, true), frame = v.getUint16(format.at + 12, true);
+  if (!rate || !frame) return null;
+  const count = Math.floor(data.bytes / frame), first = Math.max(0, Math.floor(from * rate)), last = Math.min(count, Math.ceil(to * rate));
+  if (last <= first) return null;
+  const length = (last - first) * frame, head = 12 + 8 + format.bytes + (format.bytes % 2) + 8, out = new Uint8Array(head + length + (length % 2)), w = new DataView(out.buffer);
+  out.set(new Uint8Array(bytes, 0, 12));
+  w.setUint32(4, out.length - 8, true);
+  out.set(new Uint8Array(bytes, format.at - 8, 8 + format.bytes), 12);
+  out.set([...'data'].map(c => c.charCodeAt(0)), head - 8);
+  w.setUint32(head - 4, length, true);
+  out.set(new Uint8Array(bytes, data.at + first * frame, length), head);
+  return { bytes: out.buffer, from: first / rate, to: last / rate };
+}
+
 /** Reads a WAV file. Null for anything else, and for one whose sound is packed in a way not read here, which the browser may still decode. */
 export function readWav(bytes: ArrayBuffer): WavSound | null {
-  const v = new DataView(bytes), size = v.byteLength;
-  const text = (at: number) => (at + 4 > size ? '' : String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3)));
-  if (text(0) !== 'RIFF' || text(8) !== 'WAVE') return null;
+  const v = new DataView(bytes), chunks = chunksOf(v);
+  if (!chunks) return null;
   let format = 0, count = 0, rate = 0, bits = 0, data: { at: number; bytes: number } | undefined, loop: Loop | undefined, root: number | undefined;
-  for (let at = 12; at + 8 <= size;) {
-    const id = text(at), body = at + 8, left = size - body, said = v.getUint32(at + 4, true), len = Math.min(said, left);
+  for (const { id, at: body, bytes: len } of chunks) {
     if (id === 'fmt ' && len >= 16) {
       format = v.getUint16(body, true); count = v.getUint16(body + 2, true); rate = v.getUint32(body + 4, true); bits = v.getUint16(body + 14, true);
       if (format === 0xfffe && len >= 26) format = v.getUint16(body + 24, true); // the "extensible" form names the real one further on
@@ -73,7 +102,6 @@ export function readWav(bytes: ArrayBuffer): WavSound | null {
         loop = { from: v.getUint32(body + SMPL + 8, true), to: v.getUint32(body + SMPL + 12, true) + 1, kind: kind === 1 ? 'both' : 'forward' };
       }
     }
-    at = body + said + (said % 2);
   }
   const read = reader(v, format, bits), step = bits / 8;
   if (!data || !read || !count || !rate) return null;

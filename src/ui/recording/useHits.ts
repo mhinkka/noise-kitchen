@@ -17,13 +17,15 @@ export interface Hits {
   busy: boolean;
   /** Where each piece can be cut, by its id; empty while they do not show. */
   places: ReadonlyMap<string, readonly number[]>;
+  /** As many of the hits of a sample as would show, or undefined while they are not known. */
+  known(sample: string): readonly Hit[] | undefined;
 }
 
 /** How many show at first. */
 const SHARE = 0.7;
 
-/** The hits of these pieces. ctx: for decoding; able: whether they can be cut at all. */
-export function useHits(ctx: BaseAudioContext, pieces: readonly AudioClip[], song: Song, able: boolean): Hits {
+/** The hits of these pieces. ctx: for decoding; able: whether they can be cut at all; wanted: finds the hits also while they do not show. */
+export function useHits(ctx: BaseAudioContext, pieces: readonly AudioClip[], song: Song, able: boolean, wanted: boolean): Hits {
   // As before the page was loaded again
   const [left] = useState(() => keptText('recording hits')), [wants, setOn] = useState(left !== undefined), on = wants && able;
   const [share, setShare] = useState(() => { const s = Number(left ?? SHARE); return s >= 0 && s <= 1 ? s : SHARE; });
@@ -33,14 +35,15 @@ export function useHits(ctx: BaseAudioContext, pieces: readonly AudioClip[], son
   const ids = [...new Set(pieces.map(c => c.audio.sample))].sort().join('\n');
   useEffect(() => onSampleSounds(ids => setFound(f => new Map([...f].filter(([id]) => !ids.has(id))))), []);
   useEffect(() => {
-    if (!on || !ids) return;
+    if (!(on || wanted) || !ids) return;
     let gone = false;
     for (const id of ids.split('\n')) {
       if (found.has(id)) continue;
       void soundAnalysis.hits(ctx, id).catch(() => null).then(hits => { if (!gone) setFound(f => (f.has(id) ? f : new Map([...f, [id, hits]]))); });
     }
     return () => { gone = true; };
-  }, [on, ids, ctx, found]);
+  }, [on, wanted, ids, ctx, found]);
+  const known = (sample: string) => { const hits = found.get(sample); return hits === undefined ? undefined : hitsAt(hits ?? [], share); };
   const places = useMemo(() => new Map(!on ? [] : pieces.map(c => [c.id, hitPlaces(c, song, hitsAt(found.get(c.audio.sample) ?? [], share)).map(p => p.beat)] as const)), [on, pieces, song, found, share]);
-  return { on, setOn, share, setShare, busy: on && !!ids && ids.split('\n').some(id => !found.has(id)), places };
+  return { on, setOn, share, setShare, busy: on && !!ids && ids.split('\n').some(id => !found.has(id)), places, known };
 }

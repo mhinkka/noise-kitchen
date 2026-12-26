@@ -25,6 +25,9 @@ import { instrumentTip } from './presetMenu';
 import { SavedItems } from './savedItems';
 import { sameName } from './savedStore';
 import { savedSongs, songFromFile, songToFile } from './songLibrary';
+import { loadedTakes } from './fileSamples';
+import { Toggle } from './settingRows';
+import { setSettings, useSettings } from './settings';
 import { tabPanelProps, Tabs, type TabDef } from './tabs';
 
 type Tab = 'general' | 'files';
@@ -50,7 +53,7 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
   ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
   onLoad(s: Song): void; onMidi(): void; onSaveMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
-  const [note, setNote] = useState<Note | null>(null);
+  const [note, setNote] = useState<Note | null>(null), { smallFiles } = useSettings();
   const [tab, setTab] = useState<Tab>('general');
   const nameInput = useRef<HTMLInputElement>(null);
   const nameField = useLiveField(onName);
@@ -113,7 +116,9 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
         empty="Nothing saved yet. Songs you save appear here, in this browser only." />
     </>
   );
-  const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song)} onImport={importText} say={setNote}
+  const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song, smallFiles)} onImport={importText} say={setNote}
+    options={loadedTakes(song).length > 0 && <Toggle label="Leave out what no clip plays" value={smallFiles} onChange={on => setSettings({ smallFiles: on })}
+      help="The file holds only the parts of recordings that the song needs, with a second around each, so it is smaller. The recordings in this browser stay whole. Turn it off to keep everything that was trimmed away." />}
     about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file is for other music programs: it holds the notes, but not the sounds.">
     <button onClick={() => onMidi()}>Import MIDI or tracker file…</button>
     <button onClick={onSaveMidi}>Save as MIDI file…</button>

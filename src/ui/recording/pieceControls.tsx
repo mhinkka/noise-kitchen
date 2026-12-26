@@ -59,7 +59,7 @@ export function PieceHitsButton({ hits: { on, setOn, share, setShare, busy }, wh
   return (
     <span className="tgroup">
       <button className={'tl-metro' + (on ? ' on' : '')} aria-pressed={on} disabled={!!why} onClick={() => setOn(!on)}
-        title={why ?? 'Hits: marks where drums, notes or words are struck in the recordings. Click the flag of one to split there, or split at all of them at once.'}><i className="swled" />Hits</button>
+        title={why ?? 'Hits: marks where drums, notes or words are struck in the recordings. Click the flag of one to split there. The right-click menu of a piece splits at all of them, or puts them on the beat.'}><i className="swled" />Hits</button>
       {on && <input type="range" className="rec-hits" min={0} max={100} value={Math.round(share * 100)} disabled={busy} onChange={e => setShare(Number(e.target.value) / 100)} aria-label="How many hits" title="How many hits are marked: at the left only the strongest, at the right all" />}
     </span>
   );

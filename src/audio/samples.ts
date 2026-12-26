@@ -266,11 +266,14 @@ export async function addSample(ctx: BaseAudioContext, name: string, bytes: Arra
 /** Loaded samples as they are stored inside an instrument file: name, base64 bytes and category, by id. */
 export type EmbeddedSamples = Record<string, { name: string; data: string; category?: string }>;
 
+/** A sample as it is stored inside a file. */
+export const embedded = (s: StoredSample): EmbeddedSamples[string] => ({ name: s.name, data: bytesToBase64(new Uint8Array(s.bytes)), ...(s.category ? { category: s.category } : {}) });
+
 /** The loaded samples with the given ids, ready to embed in an instrument file. */
 export async function exportSamples(ids: string[]): Promise<EmbeddedSamples> {
   await ready;
   const out: EmbeddedSamples = {};
-  for (const id of ids) { const s = mem.get(id); if (s) out[id] = { name: s.name, data: bytesToBase64(new Uint8Array(s.bytes)), ...(s.category ? { category: s.category } : {}) }; }
+  for (const id of ids) { const s = mem.get(id); if (s) out[id] = embedded(s); }
   return out;
 }
 

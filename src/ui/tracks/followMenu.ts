@@ -4,7 +4,7 @@ import { canFollow, followClips } from '../../core/followClips';
 import type { Song } from '../../core/song';
 import { placedClips } from '../../core/timeline';
 import { clipsLabel } from '../../core/undoLabels';
-import type { ModMenuItem } from '../moduleMenu';
+import type { GroupedItem } from '../moduleMenu';
 import type { SongEdits } from './songEdits';
 
 /** What is chosen in the menu, by the act of its entry. */
@@ -16,13 +16,13 @@ const TIPS: Record<string, string> = {
 };
 
 /** The entries for some clips: none in a song without chords, and dimmed where no clip has pitches and a chord. */
-export function followItems(s: Song, ids: readonly string[]): ModMenuItem[] {
+export function followItems(s: Song, ids: readonly string[]): GroupedItem[] {
   const placed = placedClips(s, ids), notes = placed.filter(p => p.clip.kind === 'notes');
   if (!notes.length || !(s.chords || notes.some(p => p.clip.follow))) return [];
   const able = notes.filter(p => p.clip.follow || canFollow(s, s.tracks.find(t => t.id === p.trackId)!, p.clip));
   const ways = new Set((able.length ? able : notes).map(p => p.clip.follow?.way ?? null));
-  return Object.entries(CHOICES).map(([act, way], i) => ({
-    act, label: way ? `Follow the chords: ${FOLLOW_WAYS[way]}` : 'Don’t follow the chords', tip: TIPS[act], sep: !i,
+  return Object.entries(CHOICES).map(([act, way]) => ({
+    act, label: way ? `Follow the chords: ${FOLLOW_WAYS[way]}` : 'Don’t follow the chords', tip: TIPS[act],
     disabled: !able.length, checked: ways.size === 1 && ways.has(way),
   }));
 }

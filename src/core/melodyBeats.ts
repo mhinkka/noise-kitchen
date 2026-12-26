@@ -89,7 +89,7 @@ export function melodyNotes(heard: readonly MelodyNote[], { bpm, grid, up = 0 }:
 export function clipOverRecording(c: Clip, melody: Melody, t: Tempo): Clip | undefined {
   const shown = shownOf(c, t);
   if (!isAudioClip(c) || !shown) return undefined;
-  const pace = paceOf(t, c.audio), begins = firstSound(t, c.start, c.audio), end = c.loop ? Math.min(c.loop, c.length) : c.length;
+  const begins = firstSound(t, c.start, c.audio), pace = paceOf(t, c.audio, begins), end = c.loop ? Math.min(c.loop, c.length) : c.length;
   const { semis = 0, back, secs } = c.audio;
   const notes = melody.notes.flatMap((n): Note[] => {
     const at = back ? secs - n.at - n.secs : n.at, pitch = n.pitch + Math.round(semis);

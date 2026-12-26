@@ -1,6 +1,6 @@
 // The menu of a place in the grid of clips to launch: what is done with the clip there, or what can go into an empty place.
 import { useState } from 'react';
-import { GAIN_STEP_DB, isAudioClip, MAX_CLIP_GAIN, withGain } from '../../core/audioClips';
+import { GAIN_STEP_DB, isAudioClip, withGain } from '../../core/audioClips';
 import { withBack, withSemis } from '../../core/audioTurn';
 import { lookOf, showClips } from '../../core/clipLook';
 import { barAt } from '../../core/bars';
@@ -11,8 +11,8 @@ import { slotState, type LaunchState } from '../../core/launch';
 import type { Clip, Song } from '../../core/song';
 import { clipsLabel } from '../../core/undoLabels';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
-import { ModuleMenu, type MenuChild, type ModMenuItem } from '../moduleMenu';
-import { BOUNCE_ITEM, inGroups, LINKED_TIP, lookItems, lookLabel, lookOfAct, turnItems } from '../tracks/clipMenu';
+import { ModuleMenu, subMenu, type MenuChild, type ModMenuItem } from '../moduleMenu';
+import { backItem, BOUNCE_ITEM, fitItem, gainItems, inGroups, LINKED_TIP, lookItems, lookLabel, lookOfAct, semisItem } from '../tracks/clipMenu';
 import { FitMenu } from '../tracks/fitMenu';
 import { NumberMenu } from '../tracks/numberMenu';
 import type { SongEdits } from '../tracks/songEdits';
@@ -72,8 +72,8 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     [{ act: 'launch', label: is === 'plays' ? 'Stop it' : 'Launch it', keys: 'Enter' }],
     [
       ...(take ? [
-        { act: 'edit', label: 'Edit the recording', keys: 'Double-click', disabled: some }, { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN }, { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
-        { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled: some }, ...turnItems(take), { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
+        { act: 'edit', label: 'Edit the recording', keys: 'Double-click', disabled: some }, fitItem(take, some), ...subMenu('volume', 'Volume', gainItems(take)),
+        semisItem(take), backItem(take), { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
       ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }, BOUNCE_ITEM, ...lookItems(lookOf(song, selected, clip.id))]),
       { act: 'length', label: 'Length', child: lengths },
     ],

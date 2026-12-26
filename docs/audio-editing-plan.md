@@ -161,5 +161,5 @@ By measurement: how long a four-minute recording takes, and the memory it needs,
 
 ## Later
 
-Recordings that follow the chords or are transposed (the stretcher makes that possible); making song files smaller by leaving out what no clip plays; a recording played backwards;
+Recordings that follow the chords or are transposed (the stretcher makes that possible); making song files smaller by leaving out what no clip plays (built, decision 136); a recording played backwards;
 finding silence and splitting there; the assistant choosing rounds by their level.

@@ -142,7 +142,8 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
     if (c.audio && choiceCount(c.audio) > 1 && notesFrom !== undefined) out.takeList = takeList(c.audio);
     const shown = shownOf(c, s);
     if (shown) out.seconds = beats(shown.secs);
-    if (c.audio?.bpm) out.fittedToTempo = `played at ${beats(c.audio.bpm)} bpm`;
+    if (shown?.bpm) out.fittedToTempo = `played at ${beats(shown.bpm)} bpm`;
+    if (c.audio?.paces) out.hitsStretchedToTheGrid = true;
     if (c.audio?.semis) out.transposed = `${c.audio.semis} semitones`;
     if (c.audio?.back) out.playsBackwards = true;
     if (c.audio?.gain !== undefined) out.volume = `${Math.round(gainDb(c.audio) * 10) / 10} dB`;

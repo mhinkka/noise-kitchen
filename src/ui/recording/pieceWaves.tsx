@@ -48,14 +48,14 @@ const backwards = (columns: Float32Array) => columns.map((_, i) => columns[colum
 function drawPiece(g: CanvasRenderingContext2D, c: AudioClip, { song, zoom }: Picture, x0: number, w: number, h: number, density: number) {
   const peaks = takePeaks.get(c.audio.sample);
   if (typeof peaks === 'string') return;
-  const pace = paceOf(song, c.audio), size = c.loop ?? c.length, end = c.start + c.length, gain = c.audio.gain ?? 1, tall = h / 2 - EDGE;
+  const steady = paceOf(song, c.audio, firstSound(song, c.start, c.audio)), size = c.loop ?? c.length, end = c.start + c.length, gain = c.audio.gain ?? 1, tall = h / 2 - EDGE;
   const bins = { values: peaks.values, bins: peaks.bins, each: 1 / BINS_PER_SECOND };
-  const near = needsSound(secondsBetween(pace, c.start, c.start + 1) / (zoom * density), bins.each), sound = near ? waveSounds.get(c.audio.sample) : undefined;
+  const near = needsSound(secondsBetween(steady, c.start, c.start + 1) / (zoom * density), bins.each), sound = near ? waveSounds.get(c.audio.sample) : undefined;
   const first = Math.max(0, Math.floor((x0 / zoom - c.start) / size));
   for (let from = c.start + first * size; from < end - 1e-9 && from * zoom < x0 + w; from += size) {
     const left = Math.max(0, Math.floor((from * zoom - x0) * density)), right = Math.min(w * density, Math.ceil((Math.min(from + size, end) * zoom - x0) * density));
     if (right <= left) continue;
-    const anchor = firstSound(song, from, c.audio), beat = (x: number) => (x / density + x0) / zoom;
+    const anchor = firstSound(song, from, c.audio), pace = paceOf(song, c.audio, anchor), beat = (x: number) => (x / density + x0) / zoom;
     const times = Float64Array.from({ length: right - left + 1 }, (_, i) => secsInto(pace, anchor, beat(left + i)));
     const columns = c.audio.back ? backwards(waveColumns(times.map(t => c.audio.secs - t).reverse(), bins, sound)) : waveColumns(times, bins, sound);
     for (let i = 0; i < right - left; i++) {

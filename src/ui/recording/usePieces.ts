@@ -2,18 +2,22 @@
 // (tracks/useClips.ts), so that both views treat a clip alike. Here are cutting with the Split button on, the line of the volume, and what a
 // clip of the grid to launch, which has its place to itself, cannot do.
 import { useState } from 'react';
+import { hitsOfSamples } from '../../audio/soundAnalysis';
 import { gainDb, isAudioClip, withGain, type AudioClip } from '../../core/audioClips';
 import { withSemis } from '../../core/audioTurn';
 import { splitPlace } from '../../core/clipCut';
-import { cutAtAll, MOST_CUTS, putOnBeat } from '../../core/hits';
+import { cutAtAll, hitPlaces, hitsAt, MOST_CUTS, putOnBeat } from '../../core/hits';
+import { stretchToGrid } from '../../core/hitStretch';
 import { dbOf } from '../../core/levels';
 import { gainOfLine, lineOfGain } from '../../core/recordingPieces';
 import { putClip, type Clip, type Song } from '../../core/song';
 import { placedClips, type Grid } from '../../core/timeline';
+import { useLatest } from '../hooks';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
 import { addsToSelection, useSelecting } from '../selectMore';
 import type { TimelineView, useClips } from '../tracks/useClips';
+import type { Hits } from './useHits';
 
 /** Why a clip of the grid cannot be split or moved. */
 export const ALONE = 'A place in the grid holds one clip, so it cannot be split or moved here. Put a copy on the timeline to do that.';
@@ -26,9 +30,9 @@ const louder = (s: Song, ids: readonly string[], db: number) => placedClips(s, i
 /** The recordings among these clips moved by some semitones from where each is. */
 const higher = (s: Song, ids: readonly string[], by: number) => placedClips(s, ids).reduce((x, p) => putClip(x, p.trackId, withSemis(p.clip, (p.clip.audio?.semis ?? 0) + by)), s);
 
-/** The handlers. clips: those of the timeline; alone: a clip of the grid is open; height: of a piece, in pixels; onMenu: opens the menu of a piece, or closes it. */
-export function usePieces({ clips, song, edits, draft, view, grid, alone, height, flash, onMenu }: {
-  clips: ReturnType<typeof useClips>; song: Song; edits: SongEdits; draft: Draft; view: TimelineView; grid: Grid; alone: boolean; height(): number;
+/** The handlers. ctx: for decoding; clips: those of the timeline; alone: a clip of the grid is open; height: of a piece, in pixels; onMenu: opens the menu of a piece, or closes it. */
+export function usePieces({ ctx, clips, song, edits, draft, view, grid, alone, height, flash, onMenu }: {
+  ctx: BaseAudioContext; clips: ReturnType<typeof useClips>; song: Song; edits: SongEdits; draft: Draft; view: TimelineView; grid: Grid; alone: boolean; height(): number;
   flash(text: string): void; onMenu(x: number, y: number, clipId: string, beat: number): void;
 }) {
   const [selecting, setSelecting] = useSelecting();
@@ -84,11 +88,13 @@ export function usePieces({ clips, song, edits, draft, view, grid, alone, height
     // Holding the key down is one undo step
     if (e.repeat) edits.set(fn); else edits.change(fn, label(ids));
   };
-  /** Cuts pieces at the hits that show, places being where, by their ids: the selected ones, or all if none is. The parts are selected then. */
-  const cutAtHits = (places: ReadonlyMap<string, readonly number[]>) => {
-    const cuts = [...places].filter(([id]) => !selected.length || selected.includes(id)).map(([id, beats]) => ({ id, beats })), count = cuts.reduce((n, c) => n + c.beats.length, 0);
-    if (!count) { flash(selected.length ? 'No hits are marked in the selected pieces.' : 'No hits are marked.'); return; }
-    if (count > MOST_CUTS) { flash(`That would be ${count} cuts, and ${MOST_CUTS} at once is the most: select fewer pieces, or mark fewer hits.`); return; }
+  /** Cuts the selected pieces at their hits: those that show, or as many of them as would. The parts are selected then. */
+  const cutAtHits = async ({ on, share, places }: Hits) => {
+    const found = on ? undefined : await hitsOfSamples(ctx, placedClips(song, selected).flatMap(p => p.clip.audio?.sample ?? []));
+    const cuts = placedClips(song, selected).flatMap(({ clip }) => (!isAudioClip(clip) ? []
+      : [{ id: clip.id, beats: found ? hitPlaces(clip, song, hitsAt(found(clip.audio.sample), share)).map(p => p.beat) : places.get(clip.id) ?? [] }])), count = cuts.reduce((n, c) => n + c.beats.length, 0);
+    if (!count) { flash(`No hits ${on ? 'are marked' : 'were found'} in the selected pieces.`); return; }
+    if (count > MOST_CUTS) { flash(`That would be ${count} cuts, and ${MOST_CUTS} at once is the most: select fewer pieces, or switch on Hits and mark fewer.`); return; }
     const { song: next, parts } = cutAtAll(song, cuts);
     edits.change(s => (s === song ? next : cutAtAll(s, cuts).song), `Split at ${count === 1 ? 'a hit' : `${count} hits`}`);
     select([...cuts.map(c => c.id), ...parts]);
@@ -99,14 +105,39 @@ export function usePieces({ clips, song, edits, draft, view, grid, alone, height
     if (putOnBeat(song, ids, grid) === song) { flash('They are on the beat already.'); return; }
     edits.change(s => putOnBeat(s, ids, grid), `Put ${ids.length === 1 ? 'a recording' : 'recordings'} on the beat`);
   };
+  const now = useLatest(song);
+  /** Stretches the selected pieces, or all if none is selected, so that their hits come to the grid. share: how many of the hits, as marked. */
+  const stretchToBeat = async (all: readonly string[], share: number) => {
+    const ids = selected.length ? selected : all, one = ids.length === 1;
+    const found = await hitsOfSamples(ctx, placedClips(song, ids).flatMap(p => p.clip.audio?.sample ?? [])), hits = (id: string) => hitsAt(found(id), share);
+    if (stretchToGrid(now.current, ids, hits, grid) === now.current) { flash(ids.some(id => placedClips(song, [id]).some(p => hits(p.clip.audio?.sample ?? '').length)) ? 'The hits are on the beat already.' : 'No hits were found to put on the beat.'); return; }
+    edits.change(s => stretchToGrid(s, ids, hits, grid), `Stretched ${one ? 'a recording' : 'recordings'} to the beat`);
+  };
+  /** What would change nothing in the selected pieces, by the names of the menu's entries. As long as their hits are not known, those that go by them are not in it. */
+  const done = ({ known }: Hits): string[] => {
+    const those = placedClips(song, selected).map(p => p.clip).filter(isAudioClip), heard = those.every(c => known(c.audio.sample)), of = (id: string) => known(id) ?? [];
+    return [
+      ...(heard && !those.some(c => hitPlaces(c, song, of(c.audio.sample)).length) ? ['cuthits'] : []),
+      ...(putOnBeat(song, selected, grid) === song ? ['onbeat'] : []),
+      ...(heard && stretchToGrid(song, selected, of, grid) === song ? ['stretchbeat'] : []),
+    ];
+  };
+  /** Carries out what the menu of a piece has only here. Returns whether this is one of those. */
+  const pick = (act: string, hits: Hits): boolean => {
+    if (act === 'cuthits') void cutAtHits(hits);
+    else if (act === 'onbeat') onBeat(selected);
+    else if (act === 'stretchbeat') void stretchToBeat(selected, hits.share);
+    else return false;
+    return true;
+  };
   /** Keys that a clip of the grid has no use for. Returns whether this is one. */
   const refused = (e: React.KeyboardEvent) => {
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
     const moves = k.startsWith('arrow') && !e.shiftKey && !(e.target as HTMLElement).closest('[role=slider],input,select');
-    if (!alone || !(ctrl ? ['e', 'd', 'v', 'x'].includes(k) : moves || k === 'q')) return false;
+    if (!alone || !(ctrl ? ['e', 'd', 'v', 'x'].includes(k) : moves || (k === 'q' && !e.shiftKey))) return false;
     flash(ALONE);
     return true;
   };
-  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, cutAtHits, onBeat, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
+  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, pick, done, onBeat, stretchToBeat, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
     higherBy: (s: Song, semis: number) => higher(s, selected, semis), semisLabel: () => `Transposed ${selected.length === 1 ? 'a recording' : 'recordings'}` };
 }

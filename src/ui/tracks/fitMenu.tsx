@@ -32,7 +32,7 @@ export function FitMenu({ x, y, clipId, song, selected, edits, onClose }: {
   const field = useRef<HTMLInputElement>(null);
   const [guess] = useState(() => {
     if (!take || !shown) return { beats: 1, bpm: song.bpm };
-    return take.bpm ? { beats: (shown.secs * take.bpm) / 60, bpm: take.bpm } : guessBeats(shown.secs, tempoAt(song, shown.from), barAt(song, shown.from).length, sampleName(take.sample));
+    return shown.bpm ? { beats: (shown.secs * shown.bpm) / 60, bpm: shown.bpm } : guessBeats(shown.secs, tempoAt(song, shown.from), barAt(song, shown.from).length, sampleName(take.sample));
   });
   const [text, setText] = useState(short(guess.beats));
   useEffect(() => {

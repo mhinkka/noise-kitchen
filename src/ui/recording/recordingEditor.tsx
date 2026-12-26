@@ -110,8 +110,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     if (was && near && first.length * near > size.w) setZoom(zoomToFit(first.length, size.w, zooms));
   }
   const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onJoined: onOpen, onSampleInfo, onAnalyse });
-  const does = usePieces({ clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: (x, y, id, beat) => setMenu({ x, y, clipId: id, beat }) }), { splitting } = does;
-  const hits = useHits(engine.ctx, pieces, shown, !alone), marked = [...hits.places].reduce((n, [id, at]) => n + (!selected.length || selected.includes(id) ? at.length : 0), 0);
+  const does = usePieces({ ctx: engine.ctx, clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: (x, y, id, beat) => setMenu({ x, y, clipId: id, beat }) }), { splitting } = does;
+  const hits = useHits(engine.ctx, pieces, shown, !alone, !!menu), marked = [...hits.places].reduce((n, [id, at]) => n + (!selected.length || selected.includes(id) ? at.length : 0), 0);
   const cutHere = useLatest((id: string, beat: number) => clips.split(beat, [id])), [cutHit] = useState(() => (id: string, beat: number) => cutHere.current(id, beat));
   const fades = useFades({ tempo: song, edits, draft, view, selected, select: clips.select });
 
@@ -174,7 +174,11 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     if (e.shiftKey && !ctrl && e.code === 'Space') { if (!e.repeat) (inGrid ? launched.toggle : passage.play)(); return true; }
     if (k === 'escape') { if (splitting) does.setSplitting(false); else onClose(); return true; }
     if (does.refused(e)) return true;
-    if (k === 'q' && !ctrl && !e.altKey) { if (grid) does.onBeat(pieces.map(c => c.id)); return true; }
+    if (k === 'q' && !ctrl && !e.altKey) {
+      const ids = pieces.map(c => c.id);
+      if (grid && !e.repeat) { if (e.shiftKey) does.stretchToBeat(ids, hits.share); else does.onBeat(ids); }
+      return true;
+    }
     if (ctrl && !e.altKey && k === 'v') { paste(e.shiftKey); return true; }
     if (ctrl && !e.altKey && !e.shiftKey && (k === 'c' || k === 'x') && selected.length) { acts.copy(k === 'x'); return true; }
     return clips.key(e);
@@ -200,9 +204,6 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
             title={alone ? ALONE : splitting ? 'Split: click a piece to split it there. It snaps to the grid chosen in Snap, unless you hold Alt. Esc or a click here ends it.' : 'Split: click here, and then a piece wherever to split it. Ctrl+E splits the selected pieces at the playhead.'}><i className="swled" />Split</button>
         ),
         hits: <PieceHitsButton hits={hits} why={alone ? ALONE : undefined} />,
-        cuthits: hits.on && <button disabled={!marked} onClick={() => does.cutAtHits(hits.places)} title="Split the selected pieces, or all of them if none is selected, at every hit that is marked">Split at hits</button>,
-        onbeat: <button disabled={!grid || alone || !pieces.length} onClick={() => does.onBeat(pieces.map(c => c.id))}
-          title={alone ? ALONE : 'Moves the start of each selected piece, or of all if none is selected, to the grid chosen in Snap (Q). Split at the hits first. Nothing is stretched, so a piece that comes later leaves a short gap.'}>Put on the beat</button>,
         says: <span className="roll-says" role="status">{says}</span>,
         volume: <PieceVolume clip={lead} change={does.louderBy} edits={edits} label={does.gainLabel} />,
         transpose: <PieceTranspose clip={lead} change={does.higherBy} edits={edits} label={does.semisLabel} />,
@@ -253,8 +254,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       </div>
       {menu && menuClip && (
         <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
-          onPick={act => acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat })}
-          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          onPick={act => does.pick(act, hits) || acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat })}
+          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, allSelected: clips.allSelected, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: [], notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
       )}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}

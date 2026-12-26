@@ -233,6 +233,8 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
   };
   /** Unlinks the selected clips, so that each changes by itself. */
   const unlink = () => edits.change(s => unlinkClips(s, selected), clipsLabel('Unlinked', selected.length));
+  /** Selects all clips of the song, or where only some rows show, such as in the recording editor, all of those. */
+  const every = () => song.tracks.flatMap(t => (only ? (rowIds.includes(t.id) ? t.clips.filter(only) : []) : t.clips).map(c => c.id)), selectAll = () => select(every());
   const selectLinked = () => select(withLinked(song, selected));
   /** Splits clips at a beat, the selected ones unless others are given, and selects the parts after it. */
   const split = (beat: number, ids: readonly string[] = selected) => {
@@ -274,7 +276,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
     if (target.closest('[role=slider]')) return false;
     if (e.ctrlKey || e.metaKey) {
       if (k === 'd') duplicate(e.shiftKey);
-      else if (k === 'a') select(song.tracks.flatMap(t => (only ? (rowIds.includes(t.id) ? t.clips.filter(only) : []) : t.clips).map(c => c.id)));
+      else if (k === 'a') selectAll();
       else return false;
       return true;
     }
@@ -305,5 +307,5 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
     return true;
   };
 
-  return { selected, select, lifted, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, unlink, selectLinked, split, copy, paste, asking, settle, repeats, toggleRepeat, gaps: closing.length > 0, closeGaps, key, isEmpty: songEnd(song) === 0 };
+  return { selected, select, lifted, clipDown, edgeDown, laneDown, addAt, add, remove, duplicate, unlink, selectAll, allSelected: every().every(id => selected.includes(id)), selectLinked, split, copy, paste, asking, settle, repeats, toggleRepeat, gaps: closing.length > 0, closeGaps, key, isEmpty: songEnd(song) === 0 };
 }

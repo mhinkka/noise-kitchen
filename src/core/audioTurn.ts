@@ -2,7 +2,7 @@
 // sound ahead of playing. A recording played backwards is measured from its other end, so that everything that asks how far into it a beat lies
 // goes by the rules it has. Pure rules. See decision 128.
 import type { AudioTake } from './audioClips';
-import { paceOf } from './audioTime';
+import { paceOf, turnedPaces } from './audioTime';
 import type { Clip } from './song';
 import { beatsBack, beatsIn, secondsBetween, type Tempo } from './songTime';
 import { startingAt } from './takeChoices';
@@ -28,17 +28,18 @@ export function withSemis(c: Clip, to: number): Clip {
  */
 export function withBack(c: Clip, back: boolean, t: Tempo): Clip {
   if (!c.audio || back === !!c.audio.back) return c;
-  const pace = paceOf(t, c.audio), first = firstSound(t, c.start, c.audio), ends = c.start + (c.loop ? Math.min(c.loop, c.length) : c.length);
+  const first = firstSound(t, c.start, c.audio), pace = paceOf(t, c.audio, first), ends = c.start + (c.loop ? Math.min(c.loop, c.length) : c.length);
   // As long as the recording goes on after the clip it now has begun before it; where it ended before, it begins later
   const over = c.audio.secs - secondsBetween(pace, first, ends) + secondsBetween(pace, ends, first);
-  const at = over > 0 ? -beatsBack(pace, c.start, over) : beatsIn(pace, c.start, -over);
-  const { rounds: _rounds, back: _was, ...audio } = startingAt(c.audio, Math.round(at * 1e6) / 1e6 || 0);
-  return { ...c, audio: { ...audio, ...(back ? { back: true } : {}) } };
+  const { paces } = c.audio, lasts = beatsIn(pace, first, c.audio.secs);
+  const at = paces ? ends - first - lasts : over > 0 ? -beatsBack(pace, c.start, over) : beatsIn(pace, c.start, -over);
+  const { rounds: _rounds, back: _was, paces: _paces, ...audio } = startingAt(c.audio, Math.round(at * 1e6) / 1e6 || 0);
+  return { ...c, audio: { ...audio, ...(paces ? { paces: turnedPaces(paces, c.audio.secs) } : {}), ...(back ? { back: true } : {}) } };
 }
 
 /** Semitones as people write them: “+3”, “−0.5”. */
 export const semisText = (semis: number) => `${semis > 0 ? '+' : semis < 0 ? '−' : ''}${Math.abs(semis)}`;
 
 /** How a recording differs from the way it was recorded, in short, for a mark on its clip; empty if it does not. */
-export const takeMarks = (a: Pick<AudioTake, 'bpm' | 'semis' | 'back'>): string =>
-  [...(a.back ? ['◀'] : []), ...(a.semis ? [`${semisText(a.semis)} st`] : []), ...(a.bpm ? [`${Math.round(a.bpm)} bpm`] : [])].join(' · ');
+export const takeMarks = (a: Pick<AudioTake, 'bpm' | 'paces' | 'semis' | 'back'>): string =>
+  [...(a.back ? ['◀'] : []), ...(a.semis ? [`${semisText(a.semis)} st`] : []), ...(a.bpm ? [`${Math.round(a.bpm)} bpm`] : []), ...(a.paces ? ['in time'] : [])].join(' · ');

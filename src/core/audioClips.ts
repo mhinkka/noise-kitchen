@@ -3,7 +3,7 @@
 // place is the beat where its first sound plays, and how far into it a beat lies is worked out in seconds. One fitted to the tempo is measured by
 // the tempo it was played at instead (paceOf in core/audioTime.ts).
 // Pure rules only: audio/clipPlayer.ts plays them, ui/tracks draws them.
-import { fittedAt, fittedFor, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, type Fitted } from './audioTime';
+import { fittedAt, fittedFor, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, sanitizePaces, type Fitted, type PartPace } from './audioTime';
 import { tidySemis } from './audioTurn';
 import { fadesOf, type PieceShape } from './clipFades';
 import { dbOf } from './levels';
@@ -34,6 +34,8 @@ export interface AudioTake {
   spares?: Spares;
   /** The tempo it was played at, for one that follows the song's; without it, it keeps its own speed. See core/audioTime.ts. */
   bpm?: number;
+  /** For one stretched between its hits: the tempo each part of it was played at, in the order they play; `bpm` is then that of the whole, as a name for it. See core/hitStretch.ts. */
+  paces?: readonly PartPace[];
   /** How many semitones higher than it was recorded it sounds, or lower if below 0; it lasts as long. See core/audioTurn.ts. */
   semis?: number;
   /** Whether it plays backwards. `at` is then where its last sound lies, with which it begins. */
@@ -60,12 +62,12 @@ export function sanitizeTake(x: unknown): AudioTake | null {
   const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain), fadeIn = num(r.fadeIn) ?? 0, fadeOut = num(r.fadeOut) ?? 0;
   if (secs <= 0) return null;
   // Those have none of their own
-  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), semis = tidySemis(num(r.semis) ?? 0), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
+  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), paces = sanitizePaces(r.paces), semis = tidySemis(num(r.semis) ?? 0), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
   return {
     sample: r.sample, at: Math.max(-1e5, Math.min(1e5, at)), secs: Math.min(MAX_TAKE_SECS, secs),
     ...(gain !== undefined && gain !== 1 ? { gain: Math.max(0, Math.min(MAX_CLIP_GAIN, gain)) } : {}),
     ...(fadeIn > 0 ? { fadeIn: Math.min(MAX_TAKE_SECS, fadeIn) } : {}), ...(fadeOut > 0 ? { fadeOut: Math.min(MAX_TAKE_SECS, fadeOut) } : {}), ...(rounds ? { rounds } : {}),
-    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm } : {}), ...(semis ? { semis } : {}), ...(r.back === true ? { back: true } : {}), ...(spares ? { spares } : {}),
+    ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm, ...(paces ? { paces } : {}) } : {}), ...(semis ? { semis } : {}), ...(r.back === true ? { back: true } : {}), ...(spares ? { spares } : {}),
   };
 }
 
@@ -84,7 +86,7 @@ const MEET_TAKES = 1e-4;
 function placeAt(c: AudioClip, edge: 'start' | 'end', t: Tempo): number | undefined {
   const round = edge === 'end' && c.loop ? c.start + (Math.ceil(c.length / c.loop - 1e-9) - 1) * c.loop : c.start;
   const anchor = firstSound(t, round, c.audio), beat = edge === 'end' ? c.start + c.length : c.start;
-  return anchor > beat ? undefined : secondsBetween(paceOf(t, c.audio), anchor, beat);
+  return anchor > beat ? undefined : secondsBetween(paceOf(t, c.audio, anchor), anchor, beat);
 }
 
 /** Whether what a clip plays is, at the same place, among the takes of another: the two are parts of one performance. */
@@ -99,7 +101,8 @@ const hasTake = (a: AudioClip, b: AudioClip) =>
 function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
   if (a === b || Math.abs(a.start + a.length - b.start) > MEET_BEATS || a.audio.fadeOut || b.audio.fadeIn) return false;
   if (a.audio.sample !== b.audio.sample) return hasTake(a, b) || hasTake(b, a);
-  if (a.audio.bpm !== b.audio.bpm || a.audio.semis !== b.audio.semis || a.audio.back !== b.audio.back) return false;
+  // One stretched between its hits has one where it meets the other, which lies in its place in both
+  if ((!(a.audio.paces || b.audio.paces) && a.audio.bpm !== b.audio.bpm) || a.audio.semis !== b.audio.semis || a.audio.back !== b.audio.back) return false;
   const was = placeAt(a, 'end', t), now = placeAt(b, 'start', t);
   if (was === undefined || now === undefined || now >= b.audio.secs) return false;
   const each = (a.audio.rounds ?? b.audio.rounds)?.each, off = was - now;
@@ -123,7 +126,7 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
       const begin = Math.max(round, anchor);
       const start = begin >= from && begin < to ? begin : jump && from > begin && from < roundEnd ? from : undefined;
       if (start === undefined || start >= roundEnd) continue;
-      if (secondsBetween(paceOf(tempo, c.audio), anchor, start) >= c.audio.secs) continue;
+      if (secondsBetween(paceOf(tempo, c.audio, anchor), anchor, start) >= c.audio.secs) continue;
       const fitted = fittedFor(c, tempo, anchor, c.audio), offset = secondsBetween(tempo, anchor, start) - (fitted?.late ?? 0);
       const others = clips.filter(isAudioClip);
       out.push({
@@ -199,8 +202,8 @@ export const gainDb = (t: AudioTake) => dbOf(Math.max(1e-4, t.gain ?? 1));
  */
 export function wholeTake(c: Clip, t: Tempo): Clip {
   if (!isAudioClip(c)) return c;
-  const secs = c.audio.rounds?.each ?? c.audio.secs, pace = paceOf(t, c.audio);
-  if (c.loop) return { ...c, loop: Math.max(1 / 16, takeBeats(pace, c.start, secs)), audio: { ...c.audio, at: 0 } };
-  const anchor = c.start + c.audio.at, start = Math.max(0, anchor), end = anchor + takeBeats(pace, anchor, secs);
+  const secs = c.audio.rounds?.each ?? c.audio.secs, anchor = c.start + c.audio.at;
+  if (c.loop) return { ...c, loop: Math.max(1 / 16, takeBeats(paceOf(t, c.audio, c.start), c.start, secs)), audio: { ...c.audio, at: 0 } };
+  const start = Math.max(0, anchor), end = anchor + takeBeats(paceOf(t, c.audio, anchor), anchor, secs);
   return { ...c, start, length: Math.max(1 / 16, end - start), audio: { ...c.audio, at: anchor - start } };
 }

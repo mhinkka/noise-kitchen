@@ -19,6 +19,18 @@ export function shownBins(bins: number, x0: number, x1: number, from: number, to
   return end > first ? { first, end } : undefined;
 }
 
+/** The parts of a recording that go evenly, in the order they play: all of it, `beats` long, or each part of one stretched between its hits. In beats from its first sound, with its bins. */
+export function evenParts({ paces }: Pick<AudioTake, 'paces'>, { bins, secs }: Pick<Peaks, 'bins' | 'secs'>, beats: number): { from: number; to: number; first: number; end: number }[] {
+  if (!paces) return [{ from: 0, to: beats, first: 0, end: bins }];
+  let at = 0;
+  return paces.flatMap(({ beat, bpm }, i) => {
+    const to = Math.min(beats, paces[i + 1]?.beat ?? beats), first = Math.round((at / secs) * bins);
+    at += (Math.max(0, to - beat) * 60) / bpm;
+    const end = Math.min(bins, Math.round((at / secs) * bins));
+    return end > first ? [{ from: beat, to, first, end }] : [];
+  });
+}
+
 /** The bins from `first` to `end` of a recording that plays backwards, counted from its other end. */
 export function turned({ values, bins }: Pick<Peaks, 'values' | 'bins'>, first: number, end: number): Float32Array {
   const out = new Float32Array(2 * (end - first));
@@ -47,12 +59,15 @@ export const ClipWave = memo(function ClipWave({ clip, take, zoom, tempo }: { cl
     if (typeof peaks === 'string') return '';
     const size = clip.loop ?? clip.length, rounds = clip.loop ? Math.min(MAX_ROUNDS, Math.ceil(clip.length / size)) : 1, paths: string[] = [];
     for (let k = 0; k < rounds; k++) {
-      const anchor = firstSound(tempo, clip.start + k * size, take) - clip.start, beats = takeBeats(paceOf(tempo, take), clip.start + anchor, peaks.secs);
-      // Only what shows, as a take of several rounds is drawn once for each
-      const shown = shownBins(peaks.bins, anchor, anchor + beats, k * size, Math.min((k + 1) * size, clip.length));
-      if (!shown) continue;
-      const { first, end } = shown, each = beats / peaks.bins, part = { values: take.back ? turned(peaks, first, end) : peaks.values.subarray(2 * first, 2 * end), bins: end - first };
-      paths.push(outline(part, anchor + first * each, anchor + end * each, Math.round((end - first) * each * zoom * PER_PIXEL)));
+      const anchor = firstSound(tempo, clip.start + k * size, take) - clip.start, pace = paceOf(tempo, take, clip.start + anchor), beats = takeBeats(pace, clip.start + anchor, peaks.secs);
+      for (const p of evenParts(take, peaks, beats)) {
+        // Only what shows, as a take of several rounds is drawn once for each
+        const x0 = anchor + p.from, x1 = anchor + p.to, shown = shownBins(p.end - p.first, x0, x1, k * size, Math.min((k + 1) * size, clip.length));
+        if (!shown) continue;
+        const first = p.first + shown.first, end = p.first + shown.end, each = (x1 - x0) / (p.end - p.first);
+        const part = { values: take.back ? turned(peaks, first, end) : peaks.values.subarray(2 * first, 2 * end), bins: end - first };
+        paths.push(outline(part, x0 + shown.first * each, x0 + shown.end * each, Math.round((end - first) * each * zoom * PER_PIXEL)));
+      }
     }
     return paths.join('');
   }, [peaks, clip, take, zoom, tempo]);

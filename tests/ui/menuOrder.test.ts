@@ -12,6 +12,7 @@ describe('the order of a context menu', () => {
   it('puts the common entries first, in the same order everywhere', () => {
     expect(order('edit |split |remove dup copy |paste cut')).toEqual(['copy cut paste dup remove', 'edit |split']);
     expect(order('rename |dupc dup |pastec paste |delete remove')).toEqual(['paste pastec dup dupc remove delete', 'rename']);
+    expect(order('all |edit |remove copy')).toEqual(['copy remove all', '|edit']);
   });
   it('keeps the lines between the groups that are left', () => {
     expect(order('a |copy b |cut |c d')[1]).toBe('a |b |c d');

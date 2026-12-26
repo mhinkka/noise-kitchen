@@ -3,7 +3,7 @@ import { barAt, barNumberAt } from '../../core/bars';
 import { emptyBars, loopBars, overLimit } from '../../core/rearrange';
 import { deleteTime, insertTime } from '../../core/sections';
 import type { Song } from '../../core/song';
-import type { ModMenuItem } from '../moduleMenu';
+import type { GroupedItem } from '../moduleMenu';
 import { NumberMenu } from './numberMenu';
 import type { SongEdits } from './songEdits';
 
@@ -18,10 +18,10 @@ export function barsText(s: Song, from: number, to: number): string {
 }
 
 /** The menu's entries about bars, for a press on a beat. */
-export function barItems(s: Song, beat: number): ModMenuItem[] {
+export function barItems(s: Song, beat: number): GroupedItem[] {
   const looped = loopBars(s);
   return [
-    { act: 'insertbars', label: `Insert empty bars before bar ${barNumber(s, barAt(s, beat).start)}…`, sep: true, tip: 'Everything from that bar on moves later, on all tracks: clips, chords, changes of tempo and bar length, and lines.' },
+    { act: 'insertbars', label: `Insert empty bars before bar ${barNumber(s, barAt(s, beat).start)}…`, tip: 'Everything from that bar on moves later, on all tracks: clips, chords, changes of tempo and bar length, and lines.' },
     ...(looped ? [{ act: 'deletebars', label: `Delete ${barsText(s, looped.from, looped.to)}, where the loop is`, tip: 'Takes these bars out of all tracks. What comes after moves up to fill their place.' }] : []),
   ];
 }

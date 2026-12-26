@@ -10,7 +10,8 @@ import { withFades } from '../clipFades';
 import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
 import { gapsClosedIn, putBefore, runOf } from '../clipOrder';
 import { bringing, broughtBy, linesCarried, type Brought } from '../lineMoves';
-import { cutAtAll, hitPlaces, MOST_CUTS, putOnBeat, strongest, type Hit } from '../hits';
+import { stretchToGrid } from '../hitStretch';
+import { cutAtAll, hitPlaces, hitsAt, MOST_CUTS, putOnBeat, strongest, type Hit } from '../hits';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
@@ -19,7 +20,7 @@ import type { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'showClip'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
@@ -73,6 +74,7 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
   }
   if (op === 'splitAtHits') return splitAtHits(s, track, clip, f, hits);
   if (op === 'putOnBeat') return onTheBeat(s, track, clip, f);
+  if (op === 'stretchToBeat') return stretchToBeat(s, track, clip, f, hits);
   if (op === 'clipVolume') {
     if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have a volume of their own. For notes, change their velocity with changeNotes, or the track with mix.`);
     const db = f.num('volume', MIN_GAIN_DB, MAX_GAIN_DB);
@@ -95,13 +97,29 @@ function splitAtHits(s: Song, track: Track, clip: Clip, f: Fields, hits?: (sampl
   return { song, text: `Split a recording on “${trackName(track)}” at ${beats.length === 1 ? 'a hit' : `${beats.length} hits`}`, made: parts };
 }
 
-/** Puts a recording on the grid, or all from it to another. */
-function onTheBeat(s: Song, track: Track, clip: Clip, f: Fields) {
+/** The recordings of a track from one to another, or only the one, and the grid they are put on. */
+function rowAndGrid(track: Track, clip: Clip, f: Fields): { ids: string[]; grid: number; what: string } {
   const grid = f.num('grid', 1 / 8 - 1e-3, 16), to = f.has('to') ? f.str('to') : clip.id, last = track.clips.find(c => c.id === to);
   if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes: quantize them with changeNotes.`);
   if (!last || last.start < clip.start) throw new ToolInputError(`“to” must be a later clip on “${trackName(track)}”.`);
   const ids = track.clips.filter(c => isAudioClip(c) && c.start >= clip.start && c.start <= last.start).map(c => c.id);
-  return { song: putOnBeat(s, ids, grid), text: `Put ${ids.length === 1 ? 'a recording' : `${ids.length} recordings`} on “${trackName(track)}” on the beat`, made: [] };
+  return { ids, grid, what: `${ids.length === 1 ? 'a recording' : `${ids.length} recordings`} on “${trackName(track)}”` };
+}
+
+/** Puts a recording on the grid, or all from it to another. */
+function onTheBeat(s: Song, track: Track, clip: Clip, f: Fields) {
+  const { ids, grid, what } = rowAndGrid(track, clip, f);
+  return { song: putOnBeat(s, ids, grid), text: `Put ${what} on the beat`, made: [] };
+}
+
+/** Stretches a recording, or all from it to another, so that their hits come to the grid. */
+function stretchToBeat(s: Song, track: Track, clip: Clip, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined) {
+  const { ids, grid, what } = rowAndGrid(track, clip, f), share = (f.optNum('share', 0, 100) ?? 70) / 100;
+  const unknown = track.clips.find(c => ids.includes(c.id) && !hits?.(c.audio!.sample));
+  if (unknown) throw new ToolInputError(`The hits of ${unknown.id} are not known yet: call analyze_sound with its sample “${unknown.audio!.sample}” first.`);
+  const song = stretchToGrid(s, ids, id => hitsAt(hits!(id)!, share), grid);
+  if (song === s) throw new ToolInputError('Nothing to stretch: no hit was found inside, or all are on that grid already.');
+  return { song, text: `Stretched ${what} to the beat`, made: [] };
 }
 
 /** The most copies made at once. */

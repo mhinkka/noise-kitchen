@@ -33,7 +33,7 @@ import { addSample, onSampleSounds, sampleName } from './audio/samples';
 import type { Actions } from './ui/context';
 import { Defs } from './ui/controls';
 import { ModuleHelp } from './ui/help';
-import { ModuleMenu, type ModMenuItem } from './ui/moduleMenu';
+import { ModuleMenu, subMenu, type ModMenuItem } from './ui/moduleMenu';
 import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, clearMidiCc, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
@@ -1241,15 +1241,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       { act: 'pastec', label: 'Paste after this with cables', keys: 'Ctrl+Shift+V', disabled: !hasClip },
       { act: 'bypass', label: ids.every(id => patch.modules.find(m => m.id === id)?.bypass) ? `Stop bypassing${n}` : `Bypass${n}`, keys: 'Ctrl+E', sep: true },
       { act: 'group', label: `Make sub-patch${n ? ' of' + n : ''}`, keys: 'Ctrl+G', sep: true },
-      ...(subs.length ? [
+      ...subMenu('subpatch', 'Sub-patch', subs.length ? [
         ...(subs.length === 1 ? [{ act: 'opensub', label: 'Open sub-patch', keys: 'Double-click' }, { act: 'editsub', label: 'Jacks and knobs…' }] : []),
         { act: 'ungroup', label: subs.length > 1 ? `Ungroup ${subs.length} sub-patches` : 'Ungroup', keys: 'Ctrl+Shift+G' },
         ...(subs.length === 1 ? [{ act: 'savesub', label: 'Save to My sub-patches' }] : []),
         ...(subs.length === 1 && isSavedSub(subs[0].sub!.name) ? [{ act: 'forgetsub', label: 'Remove from My sub-patches' }] : []),
       ] : []),
       ...(presets ? [{ act: 'presets', label: 'Presets…', sep: true }] : []),
-      { act: 'init', label: `Initialize${n}`, sep: !presets },
-      { act: 'rand', label: `Randomize${n}` },
+      ...subMenu('knobs', 'Knobs', [{ act: 'init', label: `Initialize${n}` }, { act: 'rand', label: `Randomize${n}` }]),
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
       { act: 'remove', label: `Remove${n || ' module'}`, keys: 'Del' },
     ];

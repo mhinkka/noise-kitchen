@@ -35,6 +35,8 @@ export interface MenuItem {
   markdown?: boolean;
   /** Marks the current choice. */
   cur?: boolean;
+  /** Cannot be chosen now. */
+  disabled?: boolean;
   /** For an entry that is a switch: whether it is on. Draws a light before the label. */
   on?: boolean;
   /** Draws a separator below the entry. */
@@ -148,7 +150,7 @@ export function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
 
 /** Moves keyboard focus to the next (step 1) or previous (−1) entry inside root, wrapping around. which: what counts as one. */
 export function focusEntry(root: HTMLElement, step: number, which = 'input.pm-search, [role^=menuitem]') {
-  const all = [...root.querySelectorAll<HTMLElement>(which)];
+  const all = [...root.querySelectorAll<HTMLElement>(which)].filter(e => !e.matches(':disabled'));
   const i = all.indexOf(document.activeElement as HTMLElement);
   all[(i + step + all.length) % all.length]?.focus();
 }
@@ -192,7 +194,7 @@ export function MenuLists({ label, entries: list, search, className, style, onCh
   // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
   const narrow = window.matchMedia(NARROW).matches;
   const item = (it: MenuItem) => (
-    <button {...(it.on === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': it.on })} {...tipOf(it)} className={it.cur ? 'cur' : undefined} onClick={() => choose(it)}>
+    <button {...(it.on === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': it.on })} {...tipOf(it)} className={it.cur ? 'cur' : undefined} disabled={it.disabled} onClick={() => choose(it)}>
       {it.on !== undefined && <i className={'swled pm-led' + (it.on ? ' on' : '')} />}{it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}{it.badge && <span className="pm-badge">{it.badge}</span>}
     </button>
   );

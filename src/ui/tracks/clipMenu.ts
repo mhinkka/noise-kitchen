@@ -4,7 +4,7 @@ import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioCli
 import { semisText } from '../../core/audioTurn';
 import type { ClipLook } from '../../core/clipLook';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
-import type { MenuChild, ModMenuItem } from '../moduleMenu';
+import { subMenu, type GroupedItem, type MenuChild, type ModMenuItem } from '../moduleMenu';
 
 /** What the menu needs to know of the clips it is for. */
 export interface ClipMenuFacts {
@@ -22,6 +22,10 @@ export interface ClipMenuFacts {
   splitAt?: string;
   /** The ways of following the chords, for notes (followMenu.ts). */
   follow: ModMenuItem[];
+  /** In the recording editor, for what is done with the hits of recordings: how many are marked in the selected pieces, if they show, whether there is a grid to put them on, and which of the entries would change nothing. */
+  hits?: { marked?: number; grid: boolean; done: readonly string[] };
+  /** Whether every clip there is is selected. */
+  allSelected: boolean;
   /** Whether the clips have notes to humanize. */
   notes: boolean;
   /** How the clips of notes look, if they can look both ways. */
@@ -51,68 +55,87 @@ export const lookLabel = (look: ClipLook, n: number) => `Showed ${n === 1 ? 'a c
 /** How transposing sounds, for wherever it is offered. */
 export const SEMIS_TIP = 'A few semitones sound best: further, voices seem smaller or larger.';
 
-/** What changes the pitch and the way of a recording, on the timeline, in the editor and in the grid. */
-export const turnItems = (take: AudioTake, disabled = false): ModMenuItem[] => [
-  { act: 'semis', label: take.semis ? `Transposed by ${semisText(take.semis)}: change…` : 'Transpose…', disabled, tip: `Plays it higher or lower, as long as before. ${SEMIS_TIP}` },
-  { act: 'back', label: take.back ? 'Play forwards again' : 'Play backwards', disabled },
+/** What changes the pitch of a recording and which way it plays, on the timeline, in the editor and in the grid. */
+export const semisItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'semis', label: take.semis ? `Transposed by ${semisText(take.semis)}: change…` : 'Transpose…', disabled, tip: `Plays it higher or lower, as long as before. ${SEMIS_TIP}` });
+export const backItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'back', label: take.back ? 'Play forwards again' : 'Play backwards', disabled });
+/** What fits a recording to the tempo of the song. */
+export const fitItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled });
+/** What makes a recording louder or quieter by a step. */
+export const gainItems = (take: AudioTake): GroupedItem[] => [
+  { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
+  { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
 ];
 
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
 export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuItem[] =>
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
-/** The entries for a clip of notes or a recording. */
-export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, follow, notes, linked, grid, look }: ClipMenuFacts): ModMenuItem[] {
+/** What is done with the hits of recordings, in their editor. A clip of the grid to launch can only be stretched, as it has its place to itself. */
+const hitItems = ({ marked, grid, done }: NonNullable<ClipMenuFacts['hits']>, alone: boolean): GroupedItem[] => {
+  const off = grid ? '' : 'Choose a grid in Snap first. ';
+  return [
+    ...(alone ? [] : [
+      { act: 'cuthits', label: !marked ? 'Split at hits' : `Split at ${marked === 1 ? 'the hit' : `the ${marked} hits`} marked`, disabled: done.includes('cuthits'), tip: 'Splits where drums, notes or words are struck. Switch on Hits to see where that is, and choose how many.' },
+      { act: 'onbeat', label: 'Put on the beat', keys: 'Q', disabled: !grid || done.includes('onbeat'), tip: `${off}Moves the start of each selected piece to the grid chosen in Snap. Split at the hits first. Nothing is stretched, so a piece that comes later leaves a short gap: that suits drums.` },
+    ]),
+    { act: 'stretchbeat', label: 'Stretch to the beat', keys: 'Shift+Q', disabled: !grid || done.includes('stretchbeat'), tip: `${off}Moves the hits inside each selected piece to the grid chosen in Snap, and stretches the sound between them. Nothing is cut and no gaps come, which suits guitars, basses and voices. With Hits on, only those marked are moved. Own speed in Tempo takes it back.` },
+  ];
+};
+
+/** The entries for a clip of notes or a recording. What is about the same thing is in a sub-menu, so that the menu itself stays short (decision 137). */
+export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look }: ClipMenuFacts): ModMenuItem[] {
+  const slot = where === 'slot', repeat = (what: string): GroupedItem => ({ act: 'repeat', label: repeats ? `Play the ${what} only once` : `Repeat the ${what} when made longer` });
+  const loop: GroupedItem[] = slot ? [] : [{ act: 'loop', label: 'Loop the song here' }];
   const own = take ? [
     where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
-      { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
-      { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
-      { act: 'level', label: 'Set the volume…' },
-      ...(crossfades ? [{ act: 'crossfade', label: 'Crossfade where it overlaps' }] : []),
-      ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
-    ],
-    [
-      { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…' },
-      ...turnItems(take),
-      { act: 'repeat', label: repeats ? 'Play the recording only once' : 'Repeat the recording when made longer' },
-      ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),
-      ...(stacks ? [{ act: 'stack', label: 'Stack as takes, to pick the best parts' }] : []),
-      ...(take.spares ? [{ act: 'onetake', label: 'Forget the other takes', tip: 'The clip keeps only the recording that plays. The others stay in the samples window.' }] : []),
-      { act: 'whole', label: `Show the whole ${take.rounds ? 'round' : 'recording'}` },
+      ...subMenu('beat', 'Beat', [...(hits ? hitItems(hits, slot) : []), fitItem(take)]),
+      ...subMenu('volume', 'Volume', [
+        ...gainItems(take),
+        { act: 'level', label: 'Set the volume…' },
+        ...(crossfades ? [{ act: 'crossfade', label: 'Crossfade where it overlaps' }] : []),
+        ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
+      ]),
+      ...subMenu('pitch', 'Pitch', [semisItem(take), { act: 'melody', label: 'Make notes from its melody' }]),
+      ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
+      ...subMenu('takes', 'Takes', [
+        ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),
+        ...(stacks ? [{ act: 'stack', label: 'Stack as takes, to pick the best parts' }] : []),
+        ...(take.spares ? [{ act: 'onetake', label: 'Forget the other takes', tip: 'The clip keeps only the recording that plays. The others stay in the samples window.' }] : []),
+      ]),
+      ...subMenu('sample', 'Sample', [
+        ...(slot ? [] : [{ act: 'slice', label: 'Slice to keys, on a new track', tip: 'Puts each piece on a key of its own, with notes that play them where they were: a single recording is cut at its hits, several selected ones stay as they are cut. Each piece is kept as a sample.' }]),
+        { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' },
+      ]),
     ],
   ] : [
     [
       { act: 'edit', label: 'Edit the notes', keys: 'Double-click' },
-      { act: 'repeat', label: repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
       { act: 'humanize', label: 'Humanize the notes…', disabled: !notes, tip: 'Varies when and how hard the notes are played a little, so that they sound less mechanical.' },
       BOUNCE_ITEM,
       ...lookItems(look),
     ],
-    follow,
+    [...subMenu('chords', 'Chords', follow), ...subMenu('playback', 'Playback', [repeat('notes'), ...loop])],
   ];
   return inGroups([
     ...own,
-    where === 'slot' ? [] : [
-      { act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt },
-      ...(gaps ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
-      ...(joins ? [{ act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }] : []),
-      { act: 'loop', label: 'Loop the song here' },
+    [
+      ...(slot ? [] : [{ act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt }]),
+      ...(gaps && !slot ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
+      ...(joins && !slot ? [{ act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }] : []),
+      ...(take ? [{ act: 'whole', label: `Show the whole ${take.rounds ? 'round' : 'recording'}` }] : []),
     ],
-    take ? [{ act: 'melody', label: 'Make notes from its melody' },
-      ...(where === 'slot' ? [] : [{ act: 'slice', label: 'Slice to keys, on a new track', tip: 'Puts each piece on a key of its own, with notes that play them where they were: a single recording is cut at its hits, several selected ones stay as they are cut. Each piece is kept as a sample.' }]),
-      { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' }] : [],
-    where === 'slot' ? [] : [
+    slot ? [] : [
       { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
       { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
       ...(take ? [] : [{ act: 'duplinked', label: 'Duplicate linked', keys: 'Ctrl+Shift+D', tip: LINKED_TIP }]),
     ],
-    where === 'slot' ? [] : [
+    slot ? [] : [
       { act: 'grid', label: 'Put into the grid, to launch', child: grid(false) },
       ...(take ? [] : [{ act: 'gridlinked', label: 'Put into the grid, linked', tip: LINKED_TIP, child: grid(true) }]),
     ],
-    linked ? [{ act: 'selectlinked', label: 'Select all linked to it' }, { act: 'unlink', label: 'Unlink', tip: 'From now on it changes by itself. Its notes stay as they are.' }] : [],
-    [{ act: 'remove', label: 'Remove', keys: 'Del' }],
+    linked ? subMenu('links', 'Linked clips', [{ act: 'selectlinked', label: 'Select all linked to it' }, { act: 'unlink', label: 'Unlink', tip: 'From now on it changes by itself. Its notes stay as they are.' }]) : [],
+    [{ act: 'remove', label: 'Remove', keys: 'Del' }, ...(slot ? [] : [{ act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: allSelected, tip: where ? 'Selects all recordings of this track.' : 'Selects all clips of the song.' }])],
   ]);
 }

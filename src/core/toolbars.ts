@@ -90,8 +90,6 @@ export const TOOLBARS = {
     { id: 'others', name: 'Other tracks', rank: 50, group: 'play', named: true },
     { id: 'split', name: 'Split', rank: 90, group: 'cut', named: true },
     { id: 'hits', name: 'Hits', rank: 88, group: 'cut', named: true },
-    { id: 'cuthits', name: 'Split at hits', rank: 87, group: 'cut', named: true },
-    { id: 'onbeat', name: 'Put on the beat', rank: 78, group: 'cut', named: true },
     { id: 'says', name: 'Selected pieces', rank: 30, group: 'says', named: true },
     { id: 'volume', name: 'Volume', rank: 70, group: 'piece', named: true, end: true },
     { id: 'transpose', name: 'Transpose', rank: 65, group: 'piece', named: true, end: true },

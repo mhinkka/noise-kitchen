@@ -68,7 +68,7 @@ A *Hits* button with a light shows thin marks at the hits found, and a slider sa
 
 *Put on the beat* then moves each piece so that it starts on the grid. Nothing is stretched. The plan was to close a gap left behind a piece by letting it play on into the sound that followed it, but that sound is the hit of the next piece, which would then be heard twice; so the gap stays (decision 129).
 
-**Later, perhaps:** stretching between the hits instead of moving pieces, so that sustained sounds have no seams.
+**Built since (decision 135):** *Stretch to the beat*, which stretches between the hits instead of moving pieces, so that sustained sounds have no seams.
 
 ### 5. The controls are in one bar over the waveform, for the pieces selected
 

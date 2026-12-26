@@ -108,6 +108,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'gaps') clips.closeGaps();
     else if (act === 'dup' || act === 'duplinked') clips.duplicate(act === 'duplinked');
     else if (act === 'unlink') clips.unlink();
+    else if (act === 'all') clips.selectAll();
     else if (act === 'selectlinked') clips.selectLinked();
     else if (act === 'copy' || act === 'cut') copy(act === 'cut');
     else if (act === 'repeat') clips.toggleRepeat();

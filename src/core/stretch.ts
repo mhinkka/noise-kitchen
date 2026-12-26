@@ -31,8 +31,9 @@ interface Move { at: number; over: number; shift: number; alike: number }
 function along(map: TimeMap, x: number, from: 0 | 1): number {
   const to = from ? 0 : 1;
   if (map.length < 2) return x + (map.length ? map[0][to] - map[0][from] : 0);
+  // The first place at or after x, by halves, as a recording stretched between its hits has hundreds
   let i = 1;
-  while (i < map.length - 1 && x > map[i][from]) i++;
+  for (let last = map.length - 1; i < last;) { const mid = (i + last) >> 1; if (x > map[mid][from]) i = mid + 1; else last = mid; }
   const a = map[i - 1], b = map[i], k = (b[to] - a[to]) / (b[from] - a[from]);
   return a[to] + (x - a[from]) * k;
 }

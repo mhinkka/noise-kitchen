@@ -13,7 +13,7 @@ import { FrozenChip } from '../frozen';
 import type { FrozenView } from '../useFrozenTracks';
 import { LevelMeter } from '../levelMeter';
 import { loadLevel } from '../loadMeter';
-import { ModuleMenu } from '../moduleMenu';
+import { ModuleMenu, subMenu } from '../moduleMenu';
 import { instrumentTip } from '../presetMenu';
 import { useSettings } from '../settings';
 import { Swatches } from '../swatches';
@@ -171,17 +171,19 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
             { act: 'cut', label: `Cut ${what}`, keys: 'Ctrl+X' },
             { act: 'paste', label: 'Paste track below', keys: 'Ctrl+V', disabled: trackClipboard.read()?.kind !== 'track' },
             { act: 'dup', label: `Duplicate ${what}`, keys: 'Ctrl+D' },
-            { act: 'up', label: 'Move up', disabled: !group.step(-1), sep: true },
-            { act: 'down', label: 'Move down', disabled: !group.step(1) },
-            ...(t.isGroup ? [{ act: 'ungroup', label: 'Dissolve: keep its tracks', sep: true }]
-              : t.group !== undefined ? [{ act: 'leave', label: `Take out of “${group.all.find(g => g.id === t.group)?.name}”`, sep: true }]
-                : [{ act: 'group', label: 'New group with this track', sep: true }]),
-            ...(t.isGroup ? [] : group.all.filter(g => g.id !== t.group).map(g => ({ act: `join ${g.id}`, label: `Put into “${g.name}”` }))),
-            ...(under.length ? [{ act: 'duck', label: 'Duck under', sep: true, child: duckChoices(t, under, edits, () => setDucking(menu)), tip: 'Makes this track softer whenever another sounds, such as a bass under the kick drum, so that both are heard clearly.' }] : []),
+            ...subMenu('place', 'Move and group', [
+              { act: 'up', label: 'Move up', disabled: !group.step(-1) },
+              { act: 'down', label: 'Move down', disabled: !group.step(1) },
+              ...(t.isGroup ? [{ act: 'ungroup', label: 'Dissolve: keep its tracks', sep: true }]
+                : t.group !== undefined ? [{ act: 'leave', label: `Take out of “${group.all.find(g => g.id === t.group)?.name}”`, sep: true }]
+                  : [{ act: 'group', label: 'New group with this track', sep: true }]),
+              ...(t.isGroup ? [] : group.all.filter(g => g.id !== t.group).map(g => ({ act: `join ${g.id}`, label: `Put into “${g.name}”` }))),
+            ]),
+            ...(under.length ? [{ act: 'duck', label: 'Duck under', child: duckChoices(t, under, edits, () => setDucking(menu)), tip: 'Makes this track softer whenever another sounds, such as a bass under the kick drum, so that both are heard clearly.' }] : []),
             ...(under.some(x => x.id === t.duck?.by) ? [{ act: 'ducking', label: 'Ducking settings…' }] : []),
-            ...(plays ? [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor', sep: true },
+            ...subMenu('sound', 'Sound', [...(plays ? [{ act: 'freeze', label: t.frozen ? 'Unfreeze' : 'Freeze: spare the processor' },
               { act: 'bounce', label: 'Turn into recordings on a new track', tip: 'What the instrument plays becomes recordings, which you can split, fade and stretch. This track stays, switched off. Other programs call this bouncing.' }] : []),
-            ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…', sep: !plays }]),
+            ...(effect ? [] : [{ act: 'analyse', label: 'Analyse the sound…' }])]),
             { act: 'remove', label: t.isGroup ? 'Delete with its tracks' : 'Delete track', keys: 'Del', sep: true },
           ]}>
           <Swatches label="Track colour" palette={palette} current={t.color}

@@ -39,7 +39,7 @@ describe('a recording fitted to the tempo', () => {
     const c: Clip = { ...loop(), length: 4, audio: { ...loop().audio, at: -2 } }; // seconds 1 to 3
     const f = withBpm(c, 60, T);
     expect(f).toMatchObject({ start: 8, length: 2, audio: { at: -1 } });
-    expect(shownOf(f, T)).toEqual({ from: 8, secs: 2 });
+    expect(shownOf(f, T)).toEqual({ from: 8, secs: 2, bpm: 60 });
     expect(withBpm(f, undefined, T)).toEqual(c);
     const late = withBpm({ ...loop(), length: 10, audio: { ...loop().audio, at: 2 } }, 60, T);
     expect(late).toMatchObject({ length: 6, audio: { at: 2 } });
@@ -62,7 +62,7 @@ describe('a recording fitted to the tempo', () => {
     const c: Clip = { ...loop(), length: 4, audio: { ...loop().audio, secs: 6, rounds: { first: 2, each: 2, count: 3, now: 0 } } };
     const f = withBpm(c, 120, T);
     expect(whole([withRound(f, 2)], { bpm: 60 })[0]).toMatchObject({ start: 8, offset: 8 });
-    expect(shownOf(withRound(f, 2), { bpm: 60 })).toEqual({ from: 8, secs: 2 });
+    expect(shownOf(withRound(f, 2), { bpm: 60 })).toEqual({ from: 8, secs: 2, bpm: 120 });
   });
 
   it('tells each stretched sound a song needs once', () => {

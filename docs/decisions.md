@@ -2016,3 +2016,37 @@ Going through the app as a tablet user showed that all worked with a finger but 
 - **In the recording editor one finger moves any piece, and two scroll.** On the timeline a finger moves only a selected clip and scrolls from anywhere else, but pieces fill the whole height of the editor, so there it seemed that they could not be dragged (`fingerDrags` in `useClips`).
 - **A context menu longer than the screen scrolls.** That of a recording is about 900 px high with the rows a finger needs, more than a tablet on its side has. Scrolling it closes an open sub-menu, which would stay behind its entry.
 - **Small controls on modules look as before**, but take presses from around them. Lists and boxes, where there is room, are larger.
+
+## 135. Stretching between hits gives a recording a pace for each part
+
+*Put on the beat* (record 129) leaves gaps, which sustained sounds make heard. *Stretch to the beat* brings the hits inside a recording to the grid and stretches the sound between them (`core/hitStretch.ts`).
+
+- **The clip stays whole.** `AudioTake.paces` holds the tempo each part was played at, counted in beats from the first sound, as a song's tempo changes are. `paceOf` gives them as a `Tempo`, so all that asks how far into a recording a beat lies works by the rules it had, and the stretcher follows a map with more bends. It keeps attacks where the map puts them already.
+- **It follows the song's tempo from then on**, as the hits belong to beats. `bpm` stays as the tempo of the whole, for names; what a clip shows, taken together, is `shownOf(…).bpm`. *Own speed* takes the paces away.
+- **The strongest hits come first.** One that would land where a stronger one is, or needs more stretching than a recording can take, goes along with what is around it.
+- **The ends of a clip stay**, unless it begins with a hit, which goes to the grid with it. Pieces of a cut recording are stretched up to each other, and go over into each other as before, since both have the hit where they meet in its place.
+- **Rounds are let go of**, but for the one that plays, as when playing backwards: they are told by their time from the front, at one pace.
+- **The hits moved are those the slider allows**, also while the marks do not show.
+- **It is in the menu of a piece**, with *Split at hits* and *Put on the beat*, as the user wished: they were buttons of the toolbar at first, where there was seldom room for them.
+
+## 136. Song files leave out what no clip plays
+
+A long take of which a song plays a few seconds went whole into its file. Now only the parts needed do (`core/sampleParts.ts`), unless the user turns that off in *Song properties → Export / Import*.
+
+- **The recordings in the browser are never cut.** Only the song in the file is changed: it plays parts, which are samples of their own.
+- **A part is named by the sample it is of and its place in it**, so opening the file twice brings it once, and it never stands for the whole recording where that is here.
+- **A second is kept at each side**, for making a clip a little longer again. Parts nearer than two seconds become one, and a sample of which less than two seconds would go stays whole.
+- **What can still be chosen is kept:** the other takes of a clip at its place, and recordings with rounds whole.
+- **Also whole:** what an instrument plays too, and recordings at their own speed begun before their clip in a song whose tempo changes, as that place then depends on where the clip is played.
+- **WAV files are cut without changing a number.** Compressed ones cannot be cut, so a part becomes a WAV file, if that is smaller.
+- **The way out after a crash saves everything whole** (`main.tsx`).
+
+## 137. Long context menus have sub-menus by what they are about
+
+The menu of a recording had grown to some 24 entries, more than fit on a tablet. What is about the same thing is now behind one entry: *Beat*, *Volume*, *Pitch*, *Playback*, *Takes* and *Sample* for clips, *Move and group* and *Sound* for tracks, *Sub-patch* and *Knobs* for modules, *Change from here* on the timeline.
+
+- **`subMenu(act, label, items)`** (`ui/moduleMenu.tsx`) makes one. A single entry stays in the menu itself, as opening a sub-menu for it would only cost a click: so *Fit to the song’s tempo…* is under *Beat* in the recording editor, but not on the timeline.
+- **Copying, removing and selecting all stay at the top** of every menu, never in a sub-menu (`ui/menuOrder.ts`).
+- **What would change nothing is shown dimmed**, not left out, so that the menu looks the same each time. For the hits, the recording editor finds them as the menu opens (`useHits`), and dims nothing until they are known.
+- **On the beat means within a few milliseconds** (`startsOnBeat` in `core/hits.ts`), since a cut lies 2 ms before its hit.
+- **Stretching goes on until nothing is left to move** (`stretchToGrid`): a hit that found no room at first may have some once those around it have moved.

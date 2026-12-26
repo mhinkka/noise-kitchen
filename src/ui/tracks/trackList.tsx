@@ -35,7 +35,7 @@ import { copyOfSlots } from '../../core/launchCopy';
 import { addScene, putSlot, scenesOf, slotPlace } from '../../core/launchGrid';
 import { quoted } from '../../core/undoLabels';
 import type { AnalyseSubject } from '../analysis/subject';
-import { ModuleMenu } from '../moduleMenu';
+import { ModuleMenu, subMenu } from '../moduleMenu';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { humanTargets } from '../../core/humanize';
 import { InstrumentPalette } from '../instrumentPalette';
@@ -481,7 +481,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={clipItems({ take: menuTake, joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ allSelected: clips.allSelected, take: menuTake, joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, look: lookOf(song, clips.selected, menu.clipId), linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
@@ -489,9 +489,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
             ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
             { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind(), sep: true },
             ...(copiedKind() === 'clips' ? [{ act: 'pastelinked', label: 'Paste linked clips here', keys: 'Ctrl+Shift+V', tip: LINKED_TIP }] : [])] : []),
-            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, { act: 'tempo', label: 'Change the tempo here…' },
+            { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, ...subMenu('change', 'Change from here', [{ act: 'tempo', label: 'Change the tempo here…' },
             { act: 'meter', label: `Change the bar length from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a bar of 2/4 in a song of 4/4, or a part in three. The notes stay where they are.' },
-            { act: 'key', label: `Change the key from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a part of the song in another key. The notes stay as they are, unless you transpose them.' }, ...barItems(song, menu.beat ?? 0)]} />)}
+            { act: 'key', label: `Change the key from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a part of the song in another key. The notes stay as they are, unless you transpose them.' }]), ...subMenu('bars', 'Bars', barItems(song, menu.beat ?? 0))]} />)}
       <SlotMenu slots={slots} song={song} state={state} edits={edits} samples={samplesForSlot} onTimeline={slotsOnTimeline} onOpen={onOpen} onSampleInfo={onSampleInfo} onBounce={ids => setBouncing({ clips: ids })} />
       {bouncing && <BounceDialog engine={engine} song={song} what={bouncing} edits={edits} flash={flash} onDone={bounced} onClose={endBounce} />}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}
