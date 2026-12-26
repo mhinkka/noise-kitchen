@@ -35,7 +35,6 @@ export const TOOLBARS = {
   ] },
   tracks: { label: 'Tracks', items: [
     { id: 'menu', name: 'Song menu', rank: 100, group: 'menu', named: true },
-    { id: 'metronome', name: 'Metronome', rank: 80, group: 'listen', named: true, end: true },
     { id: 'launch', name: 'Launch', rank: 85, group: 'listen', named: true, end: true },
     { id: 'autoscroll', name: 'Auto-scroll', rank: 75, group: 'listen', named: true, end: true },
     { id: 'bar', name: 'Bar', rank: 40, group: 'time', named: true, end: true },

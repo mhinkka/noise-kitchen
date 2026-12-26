@@ -12,7 +12,7 @@ export function PassageBar({ passage, place, of = 'notes', noRecord }: { passage
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d={playing ? 'M2 2h6v6H2z' : 'M2.5 1.2 8.8 5 2.5 8.8z'} /></svg>
       </button>
       {!noRecord && <button className={'rec' + (recording ? ' on' : '')} aria-pressed={recording} aria-label={recording ? 'Stop recording the notes' : 'Record notes'} onClick={passage.record}
-        title={recording ? 'Stop recording' : `Record what you play on the computer keyboard, the on-screen keys or MIDI into ${what}. ${loop ? 'It goes round until you stop it, and each round adds to the notes.' : 'It stops by itself at the end.'} The metronome and Record snap in the Tracks view count here too; in the drum view, its own Snap comes first.`}>
+        title={recording ? 'Stop recording' : `Record what you play on the computer keyboard, the on-screen keys or MIDI into ${what}. ${loop ? 'It goes round until you stop it, and each round adds to the notes.' : 'It stops by itself at the end.'} The metronome (in the menu beside Record at the top) and Record snap in the Tracks view count here too; in the drum view, its own Snap comes first.`}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="currentColor" /></svg>
       </button>}
       <button className={loop ? 'on' : ''} aria-pressed={loop} aria-label={`Loop the ${of}`} onClick={() => passage.setLoop(!loop)}

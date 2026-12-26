@@ -137,7 +137,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, launch, chordRow, sectionRow, linesFollow } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, showCpu, followPlayhead: follow, view: shownView, mixer, launch, chordRow, sectionRow, linesFollow } = useSettings();
   /** Whether the timeline shows, rather than the mixer or the grid of clips to launch. */
   const timeline = !mixer && !launch, state = useLaunchState(engine), scenes = scenesOf(song);
   const grid = gridOf(snap, song), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections);
@@ -379,10 +379,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     <section className={'trk-pane' + (narrow ? ' narrow' : heads === 'compact' ? ' compact' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) e.preventDefault(); }}>
       <Toolbar id="tracks" className="viewbar" nodes={{
         menu: <SongMenu song={song} actions={songActions} />,
-        metronome: (
-          <button className={'tl-metro' + (metronome ? ' on' : '')} aria-pressed={metronome} onClick={() => setSettings({ metronome: !metronome })}
-            title="Metronome: counts one bar in before a recording, and clicks on every beat of it"><i className="swled" />Metronome</button>
-        ),
         launch: <LaunchButton engine={engine} />,
         autoscroll: timeline && (
           <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}

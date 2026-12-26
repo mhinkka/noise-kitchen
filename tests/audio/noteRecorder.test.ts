@@ -7,7 +7,8 @@ import type { Engine as EngineType } from '../../src/audio/Engine';
 import { NoteRecorder, type Recorded, type RecordedLane } from '../../src/audio/noteRecorder';
 import { TrackPlayer } from '../../src/audio/trackPlayer';
 import { Transport } from '../../src/audio/transport';
-import { setTempo, songEnginePatch, songFromPatch, type Song } from '../../src/core/song';
+import { addScene, putSlot } from '../../src/core/launchGrid';
+import { makeClip, setTempo, songEnginePatch, songFromPatch, type Song } from '../../src/core/song';
 
 /** A song at 60 bpm, so a beat is a second. */
 const song = (more: Partial<Song> = {}): Song => ({ ...setTempo(songFromPatch(voicePatch()), 60), ...more });
@@ -293,5 +294,30 @@ describe('recording in the engine', () => {
     expect(clicks()).toBe(before + 4);
     run(8.2); // the count-in ends at about 6.15, so two beats and a little more have been scheduled
     expect(clicks()).toBe(before + 7);
+  });
+
+  it('clicks as well for a passage of the piano roll and for a clip of the grid', () => {
+    const { engine, ctx, track, run } = make();
+    const clicks = () => ctx.nodes.filter(n => n instanceof (globalThis as unknown as { OscillatorNode: new () => object }).OscillatorNode).length;
+    const p = { from: 0, to: 2, loop: true };
+    let before = clicks();
+    engine.transport.playPassage(p, 4);
+    engine.recorder.start(p);
+    run(0.2);
+    expect(clicks()).toBe(before + 4);
+    run(8.2); // the count-in ends at about 4.05: two rounds of two beats, and the start of a third
+    expect(clicks()).toBe(before + 9);
+    engine.transport.stop();
+    run(8.5);
+    const s = addScene(song(), 'One', undefined, 'scene'), clip = makeClip(0, 4, []);
+    engine.syncSong(putSlot({ ...s, tracks: s.tracks.map(t => ({ ...t, id: track })) }, track, 'scene', clip));
+    before = clicks();
+    engine.recorder.arm(track);
+    engine.recorder.start({ from: 0, to: Infinity });
+    engine.transport.launcher.clip(track, 'scene', 4);
+    run(8.7);
+    expect(clicks()).toBe(before + 4);
+    run(14.8);
+    expect(clicks()).toBeGreaterThanOrEqual(before + 6);
   });
 });

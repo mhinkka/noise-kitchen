@@ -50,7 +50,7 @@ It has its own play and record buttons, apart from the song's: drag along the ba
 
 #### Recording
 
-Press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, *Record snap* lines the notes up as you play, and with the loop on you can add more in each round.
+Press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, in every kind of recording (the arrow beside Record switches it off; a small metronome shows in the button while it is on), *Record snap* lines the notes up as you play, and with the loop on you can add more in each round.
 
 The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, into the *Pitch bend* and *Modulation* lanes of the clip, where the piano roll shows them and they can be painted over; a second take writes over only where the wheel moved.
 
@@ -228,7 +228,7 @@ Noise Kitchen has **59 modules** in the spirit of Eurorack and VCV Rack: sound s
 
 There is **built-in help** for every module, knob and jack. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for. At your first visit the **Welcome** dialog says what the app is and how to begin. From there you can open an example song and hear it at once, or open any built-in instrument alone in a new song, or a MIDI file of your own with *Import MIDI file…*. The song and the instrument are chosen from menus like those of the main view, by category or by searching, with the same colours and tooltips. **Welcome…** in Settings opens it again.
 
-Modules that do similar jobs **share a colour** (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family. Instruments have the colour of their category, in the menus, in *Add track* and as a bar before their names on the tracks; a track keeps a colour of its own. **Each view has a toolbar:** the tracks have their own (Song menu, metronome, bar length, swing, quantize, snap, zoom), and so does the instrument (Instrument menu, zoom, cables). The one at the top holds what serves both.
+Modules that do similar jobs **share a colour** (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family. Instruments have the colour of their category, in the menus, in *Add track* and as a bar before their names on the tracks; a track keeps a colour of its own. **Each view has a toolbar:** the tracks have their own (Song menu, bar length, swing, quantize, snap, zoom), and so does the instrument (Instrument menu, zoom, cables). The one at the top holds what serves both.
 
 **Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone. The **drum kit**, KIT, plays the 47 drums of General MIDI, from a track, the computer keyboard, a MIDI keyboard, its pads or triggers. The kick, snare and hi-hats have jacks of their own, for effects on just one of them. Load *GM drum kit* to play it, or *Drum kit tour* to hear what it does.
 

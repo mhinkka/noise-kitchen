@@ -74,7 +74,7 @@
 .roll-step.full{border-color:var(--bad)}
 @media (pointer:coarse){.rn i{width:min(12px,30%)}.roll-ruler:has(.roll-corner button){height:38px}.roll-corner button{height:32px}}
 
-/* Recording: the button in the toolbar, each track's, and the metronome */
+/* Recording: the button in the toolbar and each track's; and .tl-metro, the look of every toolbar button with a light */
 .tools .tport .rec{color:var(--bad-text)}
 /* Record and the arrow of its menu stand as one button */
 .recsplit{display:inline-flex}
