@@ -2,7 +2,6 @@
 // and the cables. What concerns both views is in the toolbar at the top of the window (App.tsx).
 import type { Engine } from '../audio/Engine';
 import { PauseButton } from './pauseButton';
-import { SelectButton, useTouchThere } from './selectMore';
 import { CABLE_OPACITY, setSettings, useSettings } from './settings';
 import { Toolbar } from './toolbar';
 import { ZoomControl } from './zoom';
@@ -22,12 +21,10 @@ function CablesControl() {
 
 /** The instrument view's toolbar. menu: the Instrument menu, at the left. */
 export function RackBar({ engine, zoom, zoomTo, menu }: { engine: Engine; zoom: number; zoomTo(z: number): void; menu: React.ReactNode }) {
-  const touch = useTouchThere();
   return (
     <Toolbar id="rack" className="viewbar" nodes={{
       menu: menu,
       pause: <PauseButton engine={engine} />,
-      select: touch && <SelectButton what="modules" />,
       zoom: <ZoomControl zoom={zoom} zoomTo={zoomTo} />,
       cables: <CablesControl />,
     }} />

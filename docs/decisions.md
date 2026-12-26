@@ -2008,6 +2008,7 @@ Going through the app as a tablet user showed that all worked with a finger but 
 
 - **A button, not a gesture.** Holding a finger already opens the menu of a clip, and a drag scrolls. *Select* (`ui/selectMore.tsx`) stands in for the Ctrl key, with the light the other switches have. A hold still opens the menu, now for all selected.
 - **One switch for all views, not kept over a reload**, as Ctrl is one key, and a forgotten switch would puzzle.
+- **It stands once, in the main toolbar.** At first each view had one in its own, but they were the same switch, two or three of them in sight at a time.
 - **While it is on, a press anywhere on a clip is a press on the clip**, also on its edges, fades and volume line, which a finger can hardly avoid. In the recording editor *Select* and *Split* switch each other off, as a tap can do only one of them.
 - **It shows only where a screen can be touched**, also on a laptop with one. With a mouse and keyboard it would only take room.
 - **In the piano roll a drag then draws a box**, as with Ctrl, so one finger does not scroll there meanwhile; two do.

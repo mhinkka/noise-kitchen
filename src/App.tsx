@@ -125,7 +125,7 @@ import { BackToLine } from './ui/backToLine';
 import { placedClips } from './core/timeline';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
-import { addsToSelection } from './ui/selectMore';
+import { addsToSelection, SelectButton, useTouchThere } from './ui/selectMore';
 import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
 
 /** Where in the palette new cables start: a different colour each visit. */
@@ -146,6 +146,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const dragRef = useLatest(drag);
   /** The cable drag's touch handlers while one is under way: touch events keep it going if Safari cancels the pointer. */
   /** Locks scrolling for a touch that starts a drag on the given element (set by the touch-lock effect). */
+  const touchThere = useTouchThere();
   const touchLock = useRef<((el: Element) => void) | null>(null);
   const touchDrag = useRef<{ move(x: number, y: number): void; end(x: number, y: number, cancelled: boolean): void } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
@@ -1284,6 +1285,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <Toolbar id="main" nodes={{
           undo: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span>,
           view: <ViewSwitch view={settings.view} />,
+          select: touchThere && <SelectButton />,
           play: <PlayButtons engine={engine} />,
           record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
           loop: <LoopButton song={song} edits={history} />,

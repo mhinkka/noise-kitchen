@@ -70,7 +70,6 @@ import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { sampleMenu } from '../samples/sampleMenu';
 import { SectionRow } from './sectionRow';
-import { SelectButton, useTouchThere } from '../selectMore';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { SnapChoice } from './snapChoice';
 import { CursorLine, useCursorInSight, useTellCursor } from './timelineCursor';
@@ -293,7 +292,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     });
   };
 
-  const touch = useTouchThere();
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
   useKeptScroll(scrollerRef, launch ? 'launch' : 'tracks');
   // The grid and the timeline are scrolled sideways each by itself
@@ -419,7 +417,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
             </select>
           </label>
         ),
-        select: touch && !mixer && <SelectButton what="clips" />,
         snap: timeline && <SnapChoice title="What clips, the playhead and the line under the mouse snap to, here and in the recording editor. Hold Alt while dragging to place them freely." />,
         zoom: timeline && (
           <span className="tgroup">

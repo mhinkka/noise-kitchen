@@ -27,12 +27,12 @@ const touchScreen = () => (screen ??= matchMedia('(any-pointer:coarse)'));
 /** Whether there is a screen to touch. */
 export const useTouchThere = () => useSyncExternalStore(cb => { const s = touchScreen(); s.addEventListener('change', cb); return () => s.removeEventListener('change', cb); }, () => touchScreen().matches);
 
-/** The switch, for a toolbar. what: what a tap adds, as in "clips"; box: what a drag does meanwhile, if it selects too. */
-export function SelectButton({ what, box = '' }: { what: string; box?: string }) {
+/** The switch, for the toolbar at the top, as it counts in every view. */
+export function SelectButton() {
   const [on, set] = useSelecting();
   return (
     <button className={'tl-metro' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set(!on)}
-      title={on ? `Select is on: a tap adds ${what} to the selection, or takes away.${box && ` ${box}`} Hold a finger on one of them for their menu. Tap here when you are done.`
-        : `Select several ${what}: tap here, then each of them. A keyboard does the same with Ctrl held.`}><i className="swled" />Select</button>
+      title={on ? 'Select is on: a tap adds a clip, note, piece or module to the selection, or takes it away. In the piano roll, drag over an empty place for all in a box. Hold a finger on one of them for their menu. Tap here when you are done.'
+        : 'Select several clips, notes, pieces or modules: tap here, then each of them. A keyboard does the same with Ctrl held.'}><i className="swled" />Select</button>
   );
 }

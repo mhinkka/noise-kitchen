@@ -25,7 +25,6 @@ import { LinkNote } from './linkNote';
 import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
 import { barLines } from '../tracks/barLines';
-import { SelectButton, useTouchThere } from '../selectMore';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
@@ -84,7 +83,6 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [human, setHuman] = useState<HumanizeAt | null>(null);
-  const touch = useTouchThere();
   const [coarse] = useState(() => matchMedia('(pointer:coarse)').matches), row = coarse ? size.touchRow : size.row;
 
   // Notes sound while they are pressed
@@ -256,7 +254,6 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
             </select>
           </label>
         ),
-        select: touch && <SelectButton what="notes" box="Drag over an empty place for all in a box." />,
         snap: (
           <label className="tl-snap" title="What notes snap to. Hold Alt while dragging to place them freely.">Snap
             <select value={snap} onChange={e => setSettings({ rollSnap: e.target.value as Snap })}>
