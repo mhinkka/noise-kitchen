@@ -36,7 +36,7 @@ export function Mixer({ engine, song, shownId, effects, ducks, folds, lines, edi
           <MasterFader engine={engine} song={song} edits={edits} lines={lines} live={live} />
         </section>
         {tracksInSight(song, folds.has).map(t => (
-          <Strip key={t.id} track={t} group={groupOf(song, t)} count={membersOf(song, t.id).length} folds={folds} engine={engine} shown={t.id === shownId} effects={effects} ducks={ducks} lines={lines} edits={edits}
+          <Strip key={t.id} track={t} number={song.tracks.indexOf(t) + 1} group={groupOf(song, t)} count={membersOf(song, t.id).length} folds={folds} engine={engine} shown={t.id === shownId} effects={effects} ducks={ducks} lines={lines} edits={edits}
             actions={actions} onName={() => actions.onInstrument(t.id)} loudness={live ? loudness : null} />
         ))}
       </div>
@@ -44,9 +44,9 @@ export function Mixer({ engine, song, shownId, effects, ducks, folds, lines, edi
   );
 }
 
-/** One track's strip. loudness: reads how loud a track is, or null while the meters rest. */
-function Strip({ track: t, group, count, folds, engine, shown, effects, ducks, lines, edits, actions, onName, loudness }: {
-  track: Track; engine: Engine; shown: boolean; effects: readonly SendTarget[]; ducks: Ducks;
+/** One track's strip. number: its place in the song, from 1, as in its head; loudness: reads how loud a track is, or null while the meters rest. */
+function Strip({ track: t, number, group, count, folds, engine, shown, effects, ducks, lines, edits, actions, onName, loudness }: {
+  track: Track; number: number; engine: Engine; shown: boolean; effects: readonly SendTarget[]; ducks: Ducks;
   /** The group it is in; how many tracks it has, if it is one; and which are folded. */
   group?: Track; count: number; folds: GroupFolds; lines: MixLineActions; edits: SongEdits;
   actions: InstrumentActions; onName(): void; loudness: ((id: string) => readonly [number, number]) | null;
@@ -55,6 +55,7 @@ function Strip({ track: t, group, count, folds, engine, shown, effects, ducks, l
   const sends = <TrackSends track={t} engine={engine} effects={effects} ducks={ducks} edits={edits} />;
   return (
     <section className={'mix-strip' + (t.off || group?.off ? ' off' : '') + (group ? ' in-group' : '')} aria-label={name} style={{ '--trk': t.color, ...(group ? { '--grp': group.color } : {}) } as React.CSSProperties}>
+      <span className="trk-num">{number}</span>
       <button className="mix-name" aria-current={shown} onClick={onName} title={`${name}, played by ${instrumentName(t.instrument)}. Click to show its instrument.`}>{name}</button>
       {!t.isGroup && <InstrumentPick track={t} wide actions={actions} />}
       <div className="mix-togs"><MixToggles track={t} edits={edits} /></div>

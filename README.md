@@ -296,7 +296,7 @@ A track ducks the same whatever the volume of the other, so you can turn that on
 
 #### Track groups
 
-Tracks are numbered from the top, in the corner of their heads. A track in a folded group keeps its number.
+Tracks are numbered from the top, in the corner of their heads and of their strips in the mixer. A track in a folded group keeps its number.
 
 Put tracks that belong together, such as the drums or all the strings, into a **group**: drag one by its **⠿** right on top of another, and let go when it says *Group with …*. Drag more tracks onto the group or among its tracks to add them, and drag a track above or below the group to take it out. The ⋯ menu of a track can do the same, with *Move and group → New group with this track* and *Put into*. The sound of its tracks goes through the group, so its volume, pan, mute, solo, sends and lines work on all of them at once.
 
