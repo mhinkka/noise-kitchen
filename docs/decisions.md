@@ -1744,6 +1744,7 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **Place and length are each clip's own**, so that the last round of a riff can be cut short.
 - **Trimming the start unlinks**, as the notes then start elsewhere in the clip, and the others would shift. So does a split for the part after it.
 - **Plain copies are linked to each other, not to what they were copied from.** Whoever copies a verse of linked bars to write a second one wants its bars alike, and the first verse left alone.
+- **Following the chords ends for each as it is heard.** Linked clips over other chords are heard with other notes, so writing those of one into all would change the others. Those heard alike stop together and stay linked; the rest are parted from them and go on following (`stopped` in `core/followClips.ts`).
 - **When several linked clips change differently at once**, as by humanizing them all, the first one wins.
 - **A clip left alone loses its link**, so that a mark always means that there are others.
 - **Recordings are not linked.** Copies of one already play the same sample, and there is nothing in it to edit.

@@ -2,6 +2,7 @@
 // them by itself. core/chords.ts holds what chords are; core/tempo.ts does the same for tempos.
 import { chordAt, chordPitches, MAX_CHORDS, type Chord, type ChordChange } from './chords';
 import { writtenOver } from './chordFollow';
+import { isOn } from './groups';
 import { isEffectTrack } from './sends';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type Track } from './song';
 import { playsDrums, playsSeveral } from './songPlayback';
@@ -67,7 +68,7 @@ export const canPlayChords = (t: Track) => !t.isGroup && !isEffectTrack(t) && !p
 
 /** The track that lets chords be heard: this one, or else the first, that sounds several notes at once; without any, one that can play notes at all. */
 export function chordTrackOf(s: Song, id: string): Track | undefined {
-  const all = [...s.tracks.filter(t => t.id === id), ...s.tracks].filter(t => !t.off && canPlayChords(t));
+  const all = [...s.tracks.filter(t => t.id === id), ...s.tracks].filter(t => isOn(s, t) && canPlayChords(t));
   return all.find(t => playsSeveral(t.instrument)) ?? all[0];
 }
 

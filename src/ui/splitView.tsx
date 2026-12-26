@@ -14,6 +14,9 @@ export function showView(view: View) {
   setSettings(view === 'split' ? { view } : { view, singleView: view });
 }
 
+/** How the panes are laid out: as the view chosen says, but a clip opened while only the tracks show lies under them, until it is closed. */
+export const layoutOf = (view: View, clipOpen: boolean): View => (view === 'tracks' && clipOpen ? 'split' : view);
+
 /** Where a drag leaves the divider: from share `at`, moved dy pixels in a view `height` pixels tall. */
 export const dividerAt = (at: number, dy: number, height: number) =>
   (height > 0 ? clamp(at + dy / height, SPLIT.min, SPLIT.max) : at);
@@ -25,12 +28,12 @@ const ICONS: Record<View, React.ReactNode> = {
   instrument: <><circle cx="5.5" cy="5.5" r="2.4" /><circle cx="12.5" cy="5.5" r="2.4" /><path d="M3 13.5h12" /></>,
 };
 
-/** The toolbar's buttons that choose the view. */
-export function ViewSwitch({ view }: { view: View }) {
+/** The toolbar's buttons that choose the view. onView: shows the one chosen. */
+export function ViewSwitch({ view, onView }: { view: View; onView(view: View): void }) {
   return (
     <span className="tgroup viewsw" role="group" aria-label="View">
       {VIEWS.map(v => (
-        <button key={v.id} className={v.id === view ? 'on' : ''} aria-pressed={v.id === view} onClick={() => showView(v.id)} aria-label={v.label} title={v.tip}>
+        <button key={v.id} className={v.id === view ? 'on' : ''} aria-pressed={v.id === view} onClick={() => onView(v.id)} aria-label={v.label} title={v.tip}>
           <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{ICONS[v.id]}</svg>
         </button>
       ))}
@@ -38,15 +41,15 @@ export function ViewSwitch({ view }: { view: View }) {
   );
 }
 
-/** The tracks and instrument panes. at: the tracks' share of the height when both show. */
-export function SplitView({ view, at, tracks, instrument }: { view: View; at: number; tracks: React.ReactNode; instrument: React.ReactNode }) {
+/** The tracks and instrument panes. view: how they are laid out (layoutOf); at: the tracks' share of the height when both show; onView: shows one of them alone. */
+export function SplitView({ view, at, onView, tracks, instrument }: { view: View; at: number; onView(view: View): void; tracks: React.ReactNode; instrument: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const { now, bar } = useDivider({
     axis: 'y', value: at, ...SPLIT, step: KEY_STEP, place: (from, px) => dividerAt(from, px, box.current?.clientHeight ?? 0), onSet: splitAt => setSettings({ splitAt }),
     label: 'Divider between the tracks and the instrument', told: 100,
     tip: 'Drag to share the space between the tracks and the instrument, or use the arrow keys. Double-click to go back to one view.',
   });
-  const single = () => showView(getSettings().singleView);
+  const single = () => { const s = getSettings(); onView(s.view === 'split' ? s.singleView : s.view); };
 
   const rows = view === 'split' ? `minmax(0,${now * 100}fr) auto minmax(0,${(1 - now) * 100}fr)`
     : view === 'tracks' ? 'minmax(0,1fr) 0 0' : '0 0 minmax(0,1fr)';

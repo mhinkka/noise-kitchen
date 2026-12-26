@@ -4,6 +4,7 @@
 // the approvals of phase 5. See "The tools" in docs/ai-plan.md.
 import { barAt, beatOfBar } from '../bars';
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { offBy } from '../groups';
 import { trackName, type Song } from '../song';
 import { SubPath } from '../subPath';
 import type { ModType, Patch } from '../types';
@@ -273,7 +274,8 @@ export function planTransport(input: unknown, s: Song, shownTrack = s.tracks[0]?
     case 'loopOff': return { do: 'loopOn', on: false };
     case 'record': {
       const t = has('track') ? trackIn(s, i.track as string) : s.tracks.find(x => x.id === shownTrack) ?? s.tracks[0];
-      if (t.off) throw new ToolInputError(`“${trackName(t)}” is switched off; switch it on (edit_song mix off: false) to record on it.`);
+      const off = offBy(s, t);
+      if (off) throw new ToolInputError(`“${trackName(off)}”${off === t ? '' : `, the group of “${trackName(t)}”,`} is switched off; switch it on (edit_song mix off: false) to record on it.`);
       return has('bar') ? { do: 'record', track: t.id, from: beatOf('bar', i.bar, s) } : { do: 'record', track: t.id };
     }
     default: throw new ToolInputError('“action” must be one of play, stop, moveTo, loop, loopOff, record, launch, stopClips, backToTimeline.');

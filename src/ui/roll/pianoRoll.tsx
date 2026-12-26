@@ -31,6 +31,7 @@ import { SoloToggle } from '../tracks/trackMix';
 import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
+import { CloseEditor } from '../passage/closeEditor';
 import { PassageBar } from '../passage/passageBar';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { Toolbar } from '../toolbar';
@@ -58,7 +59,7 @@ const rowsOf = (key?: SongKey) => `linear-gradient(${RollRows.every.pitches.slic
 /** The rows of drums as a background: all alike. */
 const DRUM_ROWS = 'linear-gradient(var(--row-white) calc(var(--row) - 1px),var(--gap) 0)';
 
-/** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows the instrument again. */
+/** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows what was there before it. */
 export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording, onClose }: {
   engine: Engine; song: Song; clipId: string; edits: SongEdits; recording: Recording; onClose(): void;
   /** For a clip of the grid to launch, which `song` holds alone (ui/launch/slotEdits.ts): the song it is really in, and what launches it. */
@@ -214,7 +215,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     <section className="roll" aria-label="Piano roll" style={{ '--trk': track.color, '--row': `${row}px`, '--keys': `${KEYS}px` } as React.CSSProperties}
       onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
       <Toolbar id="roll" className="viewbar" nodes={{
-        close: <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button>,
+        close: <CloseEditor what="the piano roll" onClose={onClose} />,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : barBeat(clip.start, song)}</span>,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, song)}`} />,
         others: !inGrid && <SoloToggle track={track} edits={edits} />,

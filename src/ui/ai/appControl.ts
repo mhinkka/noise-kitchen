@@ -126,7 +126,10 @@ export class AppControl {
     // The rack has to be in sight for what is shown on it
     const rackInSight = () => { if (getSettings().view === 'tracks') showView('split'); };
     switch (st.do) {
-      case 'view': showView(st.view); break;
+      case 'view':
+        if (st.view === 'tracks') act.openRoll(null);
+        showView(st.view);
+        break;
       case 'mixer':
         setSettings({ mixer: st.on });
         if (st.on && getSettings().view === 'instrument') showView('split');
@@ -141,8 +144,8 @@ export class AppControl {
       case 'show': rackInSight(); act.select([st.id]); act.reveal(st.id); break;
       case 'roll':
         act.openRoll(st.clip);
-        // The piano roll lies over the rack and under the tracks, so it needs both
-        if (st.clip && getSettings().view !== 'split') showView('split');
+        // The piano roll lies under the tracks, also where they show alone, but not over the rack alone
+        if (st.clip && getSettings().view === 'instrument') showView('split');
         break;
       case 'palettes':
         setSettings({ ...(st.modules !== undefined ? { showModules: st.modules } : {}), ...(st.instruments !== undefined ? { showInstruments: st.instruments } : {}) });

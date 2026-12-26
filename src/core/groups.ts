@@ -17,8 +17,14 @@ export const membersOf = (s: Pick<Song, 'tracks'>, groupId: string): Track[] => 
 /** The groups of a song, from the top. */
 export const groupsOf = (s: Pick<Song, 'tracks'>): Track[] => s.tracks.filter(isGroup);
 
+/** The track that is switched off where one is not computed: itself, or its group; undefined if it is computed. */
+export function offBy(s: Pick<Song, 'tracks'>, t: Track): Track | undefined {
+  const group = groupOf(s, t);
+  return t.off ? t : group?.off ? group : undefined;
+}
+
 /** Whether a track is computed: it is on, and so is its group. */
-export const isOn = (s: Pick<Song, 'tracks'>, t: Track) => !t.off && !groupOf(s, t)?.off;
+export const isOn = (s: Pick<Song, 'tracks'>, t: Track) => !offBy(s, t);
 
 /** Where the sound of a track goes: into its group, straight to the group's volume when nothing in the group's instrument takes it; undefined for the song's output. */
 export function outputOf(s: Pick<Song, 'tracks'>, t: Track): { to: string; direct: boolean } | undefined {

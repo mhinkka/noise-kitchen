@@ -85,8 +85,8 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
   effects: readonly SendTarget[];
   /** The ducking of the song. */
   ducks: Ducks;
-  /** What concerns groups: those of the song, which are folded, how many tracks this one has if it is a group, and what moves the track a step up (−1) or down, or null where it cannot go. */
-  group: { all: readonly { id: string; name: string }[]; folds: GroupFolds; members: number; step(by: 1 | -1): ((s: Song) => Song) | null };
+  /** What concerns groups: those of the song, which are folded, how many tracks this one has if it is a group, whether it is in one that is switched off, and what moves the track a step up (−1) or down, or null where it cannot go. */
+  group: { all: readonly { id: string; name: string }[]; folds: GroupFolds; members: number; off: boolean; step(by: 1 | -1): ((s: Song) => Song) | null };
   shown: boolean; armed: boolean; count: number; load?: number; loudness: ((id: string) => readonly [number, number]) | null; lines: { count: number; open: boolean; toggle(): void }; edits: SongEdits; actions: TrackActions; onGrip(e: React.PointerEvent): void;
 }) {
   const name = trackName(t), played = instrumentName(t.instrument);
@@ -148,7 +148,7 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
           ? <EffectChip />
           : t.isGroup ? <GroupButton name={name} count={group.members} folded={group.folds.has(t.id)} onFold={() => group.folds.toggle(t.id)} />
           : toggle('arm', armed, 'R', 'Arm', 'Arm: play this track from the computer keyboard and MIDI, ready to record. The record button in the toolbar starts recording.',
-            { act: () => actions.onArm(t.id), disabled: t.off })} />
+            { act: () => actions.onArm(t.id), disabled: t.off || group.off })} />
         {plays && toggle('mic', !!t.mic, MIC_ICON, 'Record the microphone on',
           t.mic ? 'Mic: recording this track records the microphone or line input, as a recording on the track. Click to record notes instead.'
             : 'Mic: switch on to record a voice or an instrument from the microphone onto this track, in place of notes. Arm it with R and press record.',

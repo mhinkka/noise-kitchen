@@ -23,6 +23,7 @@ import { useLatest, useRaf } from '../hooks';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { scenesMenu } from '../launch/scenesMenu';
 import { ModuleMenu } from '../moduleMenu';
+import { CloseEditor } from '../passage/closeEditor';
 import { PassageBar } from '../passage/passageBar';
 import { PassageRuler } from '../passage/passageRuler';
 import { usePassage } from '../passage/usePassage';
@@ -202,7 +203,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (alone ? ' alone' : '') + (lifted.length ? ' lifting' : '')} aria-label="Recording editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
       onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
       <Toolbar id="recording" className="viewbar" nodes={{
-        close: <button onClick={onClose} title="Close the recording editor and show the instrument (Esc)">← Instrument</button>,
+        close: <CloseEditor what="the recording editor" onClose={onClose} />,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'}</span>,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} of="recording" noRecord />,
         others: !inGrid && <SoloToggle track={track} edits={edits} />,

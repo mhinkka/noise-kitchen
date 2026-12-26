@@ -3,6 +3,7 @@
 // measuring. See decision 71.
 import { barAt, barNumberAt, barOf, barsBetween, beatOfBar } from '../bars';
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { isOn } from '../groups';
 import { dbText } from '../levels';
 import { HIGH_START, LOW_END, type Tone } from '../loudness';
 import { isEffectTrack } from '../sends';
@@ -72,7 +73,7 @@ export function measurePlan(s: Song, input: unknown): MeasurePlan {
   f.done();
   const start = beatOfBar(s, bar ?? 1), around = secondsBetween(s, start, barAt(s, start).end);
   const bars = named ?? Math.max(1, Math.min(MOST_BARS, last - (bar ?? 1) + 1, Math.round(SECONDS / around)));
-  const whole = bar === undefined ? busiest(s, s.tracks.filter(t => !t.off && !t.mute), bars) : { from: start, to: beatOfBar(s, bar + bars) };
+  const whole = bar === undefined ? busiest(s, s.tracks.filter(t => isOn(s, t) && !t.mute), bars) : { from: start, to: beatOfBar(s, bar + bars) };
   if (named !== undefined && secondsBetween(s, whole.from, whole.to) > MOST_SECONDS) throw new ToolInputError(`${named} bars are more than ${MOST_SECONDS} seconds of this song. Measure fewer at a time.`);
   return { whole, of: t => (bar !== undefined || isEffectTrack(t) || playsIn(s, t, whole) ? whole : busiest(s, [t], bars)) };
 }

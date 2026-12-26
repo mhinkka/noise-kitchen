@@ -1,5 +1,6 @@
 // Which track the pads of a MIDI controller play: its drums, whatever the keys play.
 import { enginePatch } from './bypass';
+import { isOn } from './groups';
 import type { Song, Track } from './song';
 import { noteTargets } from './songPlayback';
 
@@ -16,6 +17,6 @@ function players(t: Track) {
 export function padTrack(song: Song, shownId: string, padChannel = 10): string | undefined {
   const shown = song.tracks.find(t => t.id === shownId);
   if (shown && players(shown).some(m => m.type === 'midicv' && Math.round(m.params.ch) === padChannel)) return undefined;
-  const drums = (t: Track) => !t.off && players(t).some(m => m.type === 'kit');
+  const drums = (t: Track) => isOn(song, t) && players(t).some(m => m.type === 'kit');
   return (shown && drums(shown) ? shown : song.tracks.find(drums))?.id;
 }

@@ -2,6 +2,7 @@
 import type { Melody } from './analysis/melody';
 import { isAudioClip, type AudioClip } from './audioClips';
 import { chordsUnder, FOLLOW_WAYS, heardPitches, settled, writtenOver, type FollowWay, type Harmony } from './chordFollow';
+import { alikeLinks, sameContents, withLinked } from './clipLinks';
 import { mergedClip } from './clipOverlap';
 import { settledLine } from './clipPainting';
 import { uid } from './patch';
@@ -35,7 +36,18 @@ const roundsDiffer = (c: Clip, h: Harmony | undefined) => !!c.loop && heardOther
 /** A clip that no longer follows, with its notes as they are heard: all its rounds written out, if they are not all alike. */
 function writtenDown(s: Song, t: Track, c: Clip): Clip {
   const h = harmonyOf(s, t), { follow: _gone, ...clip } = roundsDiffer(c, h) ? mergedClip([c], h) : settled(c, h);
-  return clip;
+  return c.link ? { ...clip, link: c.link } : clip;
+}
+
+/**
+ * The song with some clips of notes following no more, each as it is heard where it is. Clips linked to them that are heard the same stop with them and
+ * stay linked; one over other chords, which these notes would be wrong for, is parted from them.
+ */
+function stopped(s: Song, ids: readonly string[]): Song {
+  const all = placedClips(s, withLinked(s, ids)).flatMap(({ trackId, clip }) => (clip.follow ? [{ trackId, clip: writtenDown(s, s.tracks.find(t => t.id === trackId)!, clip) }] : []));
+  const chosen = all.filter(p => ids.includes(p.clip.id)), link = alikeLinks();
+  return all.filter(p => chosen.includes(p) || chosen.some(x => x.clip.link === p.clip.link && sameContents(x.clip, p.clip)))
+    .reduce((x, p) => putClip(x, p.trackId, link(p.clip)), s);
 }
 
 /** What two bends may differ by and still sound the same, in semitones; and the most rounds of a recording that are written out as clips of their own. */
@@ -65,7 +77,7 @@ const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
  * sample, if one could be followed; a recording without one goes on as it is.
  */
 export function followClips(s: Song, ids: readonly string[], way: FollowWay | null, melody?: (sample: string) => Melody | null | undefined): Song {
-  return placedClips(s, ids).reduce((out, { trackId, clip }) => {
+  return placedClips(s, ids).reduce((out, { trackId, clip }) => { // clips of notes that stop are done already
     const t = s.tracks.find(x => x.id === trackId)!, was = followWay(clip);
     if (way === (was ?? null)) return out;
     if (isAudioClip(clip)) {
@@ -75,10 +87,10 @@ export function followClips(s: Song, ids: readonly string[], way: FollowWay | nu
       const now = follow ? { ...follow, way } : heard ? sungOver(clip.audio, clip.start, heard, way, s) : undefined;
       return now ? putClip(out, trackId, { ...clip, audio: { ...clip.audio, follow: now } }) : out;
     }
-    if (!way) return putClip(out, trackId, writtenDown(s, t, clip));
+    if (!way) return out;
     if (clip.follow) return putClip(out, trackId, { ...clip, follow: { ...clip.follow, way } });
     return canFollow(s, t, clip) ? putClip(out, trackId, { ...clip, follow: writtenOver(clip, way, s) }) : out;
-  }, s);
+  }, way ? s : stopped(s, ids));
 }
 
 /** What a clip that follows does, in words for the user. */

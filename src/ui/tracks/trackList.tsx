@@ -24,7 +24,7 @@ import type { BounceWhat } from '../../core/bounce';
 import { joinsOf } from '../../core/joinClips';
 import { allClips } from '../../core/slots';
 import { addedTrack, masterVol, trackName, type Song, type Track } from '../../core/song';
-import { groupOf, groupsOf, membersOf, placeTrack, stepTrack } from '../../core/groups';
+import { groupOf, groupsOf, isOn, membersOf, placeTrack, stepTrack } from '../../core/groups';
 import { canGroupOnto, groupOnto } from '../../core/groupTrack';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
@@ -450,8 +450,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
                 <TrackHeader track={t} engine={engine} ducks={ducks} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
-                  group={{ all: groups, folds, members: members.length, step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
-                {launch ? <SlotRow track={t} song={shown} tempo={speed} name={trackName(t)} state={state} engine={engine} selected={slots.selected} links={slotLinks} armed={t.id === armed && !t.off} recording={newSlot?.trackId === t.id ? newSlot.sceneId : undefined}
+                  group={{ all: groups, folds, members: members.length, off: !isOn(song, t), step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                {launch ? <SlotRow track={t} song={shown} tempo={speed} name={trackName(t)} state={state} engine={engine} selected={slots.selected} links={slotLinks} armed={t.id === armed && isOn(song, t)} recording={newSlot?.trackId === t.id ? newSlot.sceneId : undefined}
                   over={slots.over?.trackId === t.id ? slots.over.sceneId : undefined} open={open} on={slots.on} />
                 : <Lane track={t} harmony={harmony} name={trackName(t)} zoom={zoom} bars={barsShown} tempo={speed} selected={clips.selected} links={links} open={open} on={lane}
                   hint={t.isGroup ? (members.length ? undefined : 'An empty group: drag tracks under it by their ⠿, or choose “Put into” in their ⋯ menus.') : isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined}>{members.length > 0 && <GroupClips tracks={members} zoom={zoom} />}</Lane>}

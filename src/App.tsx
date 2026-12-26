@@ -74,7 +74,7 @@ import { isSavedSub, savedSubs, saveSub } from './ui/subLibrary';
 import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
 import { keptText, useKeptScroll, useLeft } from './ui/viewMemory';
-import { getSettings, setSettings, useSettings } from './ui/settings';
+import { getSettings, setSettings, useSettings, type View } from './ui/settings';
 import { FrozenNote } from './ui/frozen';
 import { useFrozenTracks } from './ui/useFrozenTracks';
 import { freezeTrack, whyNotFreeze } from './core/freeze';
@@ -89,7 +89,7 @@ import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom } from './ui/zoom';
 import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
-import { showView, SplitView, ViewSwitch } from './ui/splitView';
+import { layoutOf, showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { LoopButton, PlayButtons, SongTempo, useSpacePlays } from './ui/transportBar';
@@ -388,6 +388,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const home = useClipHome(song, history, openClip);
   const large = openClip && settings.view !== 'instrument' ? placedClips(home.song, [openClip])[0]?.clip : undefined, roll = large?.id ?? null, notesOpen = !!large && !isAudioClip(large);
   const closeRoll = useCallback(() => setOpened(null), []);
+  /** Shows the view chosen. Only the tracks means without a clip open under them. */
+  const pickView = (v: View) => { if (v === 'tracks') closeRoll(); showView(v); };
 
   // The engine plays every track, with bypassed modules taken out (see songEnginePatch), and frozen ones as recordings. One that is armed or has
   // its notes open is played by hand, for which its instrument is needed
@@ -414,11 +416,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     showTrack(placed.trackId);
     return true;
   };
-  /** Shows a clip large under the tracks. */
-  const editNotes = (id: string) => {
-    if (!openLarge(id)) return;
-    if (settings.view === 'tracks') showView('split');
-  };
+  /** Shows a clip large under the tracks, also while they show alone (layoutOf). */
+  const editNotes = (id: string) => { openLarge(id); };
 
   // Say so when the audio output was restarted because the sound was lagging (see audio/outputDelay.ts)
   // (A restart because the page came back happens quietly: nothing was heard late yet.)
@@ -1289,7 +1288,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
         <Toolbar id="main" nodes={{
           undo: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span>,
-          view: <ViewSwitch view={settings.view} />,
+          view: <ViewSwitch view={settings.view} onView={pickView} />,
           select: touchThere && <SelectButton />,
           play: <PlayButtons engine={engine} />,
           record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
@@ -1302,7 +1301,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         }} last={<SettingsButton onOpen={openSettings} />} />
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
-        <SplitView view={settings.view} at={settings.splitAt}
+        <SplitView view={layoutOf(settings.view, !!roll)} at={settings.splitAt} onView={pickView}
           tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">

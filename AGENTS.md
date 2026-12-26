@@ -20,7 +20,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
-| `npm test` | Vitest, about 1780 tests, ten seconds |
+| `npm test` | Vitest, about 2130 tests, under twenty seconds |
 | `npm run check:firefox` | Builds, then tries the app in the Firefox of this computer (`tools/firefox/`, decision 133): run it after changes to drawing, sound or storage, and add a check to `page.ts` for a fault that only a browser shows |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
@@ -115,6 +115,8 @@ clips, `headLayout.ts` says how the heads fit beside the timeline, `pressDrag.ts
 **draft** (`useDraft` in `songEdits.ts`): the view draws the changed song, and the song itself changes once, on the
 drop. See decision 15. Clips dropped on others are first asked about (`core/clipOverlap.ts`, decision 31); changing the order of clips that touch is `core/clipOrder.ts`, for the timeline, the recording editor and the assistant. Copied tracks and clips are in
 `trackClipboard.ts`, with the rules in `core/trackCopy.ts`; the rack's clipboard for modules is another (`core/clipboard.ts`).
+
+Which panes show is `layoutOf` (`ui/splitView.tsx`), from `settings.view` and whether a clip is open: one opened while only the tracks show lies under them, and the setting stays. `CloseEditor` (`ui/passage/`) is the button that closes either editor.
 
 The timeline tells which beats it shows in `timelineWindow` (`ui/tracks/timelineWindow.ts`), which the toolbar's progress bar (`ui/songPlace.tsx`) marks.
 

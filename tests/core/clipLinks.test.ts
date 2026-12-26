@@ -58,6 +58,17 @@ describe('linked clips', () => {
     s = change(s, x => followClips(x, [clipsOf(x)[0].id], null));
     expect(clipsOf(s).some(c => c.follow)).toBe(false);
   });
+  it('stop following the chords each as it is heard: those heard alike together, one over another chord by itself', () => {
+    const chord = (name: string, beat: number) => ({ ...parseChord(name)!, beat });
+    // Over C, F and C again
+    let s = change({ ...linked(), chords: [chord('C', 0)] }, x => followClips(x, clipsOf(x).map(c => c.id), 'shape'));
+    s = { ...s, chords: [chord('C', 0), chord('F', 4), chord('C', 8)] };
+    const [a, b] = clipsOf(s), heard = trackNotes(s, s.tracks[0]), stop = (ids: string[]) => change(s, x => followClips(x, ids, null));
+    expect(heard.map(n => n.pitch)).toEqual([60, 64, 65, 69, 60, 64]);
+    for (const ids of [[a.id], [b.id], [a.id, b.id], clipsOf(s).map(c => c.id)]) { const now = stop(ids); expect(trackNotes(now, now.tracks[0])).toEqual(heard); }
+    expect(clipsOf(stop([a.id])).map(c => [!!c.follow, !!c.link])).toEqual([[false, true], [true, false], [false, true]]);
+    expect(clipsOf(stop([b.id])).map(c => [!!c.follow, !!c.link])).toEqual([[true, true], [false, false], [true, true]]);
+  });
   it('keep a place and a length of their own', () => {
     const s = linked(), [a, b, c] = clipsOf(s), moved = change(s, x => putClip(putClip(x, x.tracks[0].id, { ...b, start: 20 }), x.tracks[0].id, resizeClip(c, 'end', 10)));
     expect(clipsOf(moved).map(x => [x.start, x.length])).toEqual([[0, 4], [20, 4], [8, 2]]);

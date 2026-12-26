@@ -1,6 +1,7 @@
 // Track groups: which tracks are in one, how tracks move into and out of them, what is heard, and what goes along in copies, links and stems.
 import { describe, expect, it } from 'vitest';
-import { gathered, joinGroup, membersOf, placeTrack, stepTrack, ungroup } from '../../src/core/groups';
+import { chordTrackOf } from '../../src/core/chordTrack';
+import { gathered, isOn, joinGroup, membersOf, offBy, placeTrack, stepTrack, ungroup } from '../../src/core/groups';
 import { canGroupOnto, groupOnto, makeGroup } from '../../src/core/groupTrack';
 import { whyNotFreeze } from '../../src/core/freeze';
 import { pieceOf } from '../../src/core/analysis/songParts';
@@ -160,6 +161,13 @@ describe('what is heard of a group', () => {
     const inside = joinGroup(sent, fx, 'g');
     expect(sendsOf(inside, inside.tracks[1])).toEqual([]);
     expect(sendsOf(inside, inside.tracks[2])).toEqual([{ to: fx, gain: 0.5 }]);
+  });
+
+  it('switches its tracks off with it, which says so, and none of them is chosen to play chords', () => {
+    const s = band(), quiet = mixTrack(s, 'g', { off: true }), [a, g, b] = quiet.tracks;
+    expect([a, b].map(t => isOn(quiet, t))).toEqual([true, false]);
+    expect([offBy(quiet, b), offBy(quiet, a), offBy(s, s.tracks[2])]).toEqual([g, undefined, undefined]);
+    expect([chordTrackOf(s, 'b')?.id, chordTrackOf(quiet, 'b')?.id]).toEqual(['b', 'a']);
   });
 
   it('is in the stems and the analysis, with what it goes through', () => {

@@ -13,7 +13,8 @@ const SHARED = ['notes', 'lanes', 'loop', 'follow'] as const satisfies readonly 
 
 /** Whether two clips hold the very same contents, or equal ones. */
 const identical = (a: Clip, b: Clip) => SHARED.every(k => a[k] === b[k]);
-const equal = (a: Clip, b: Clip) => SHARED.every(k => a[k] === b[k] || JSON.stringify(a[k]) === JSON.stringify(b[k]));
+/** Whether two clips hold what linked clips have in common alike. */
+export const sameContents = (a: Clip, b: Clip) => SHARED.every(k => a[k] === b[k] || JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
 /** A clip with the contents of another. */
 function withContents({ notes: _notes, lanes: _lanes, loop: _loop, follow: _follow, ...own }: Clip, from: Clip): Clip {
@@ -45,7 +46,7 @@ export function keepLinks(before: Song, after: Song): Song {
   const was = new Map(before.tracks.flatMap(t => allClips(t).map(c => [c.id, c] as const))), by = new Map<Clip, Clip>();
   for (const clips of groups.values()) {
     if (clips.length < 2) { by.set(clips[0], unlinked(clips[0])); continue; }
-    const known = clips.filter(c => was.has(c.id)), leader = known.find(c => !equal(c, was.get(c.id)!)) ?? known[0] ?? clips[0];
+    const known = clips.filter(c => was.has(c.id)), leader = known.find(c => !sameContents(c, was.get(c.id)!)) ?? known[0] ?? clips[0];
     for (const c of clips) if (!identical(c, leader)) by.set(c, withContents(c, leader));
   }
   return replaced(after, by);
@@ -55,7 +56,7 @@ export function keepLinks(before: Song, after: Song): Song {
 export function tidyLinks(s: Song): Song {
   const by = new Map<Clip, Clip>();
   for (const [first, ...others] of linkGroups(s).values()) {
-    const alike = others.filter(c => equal(c, first));
+    const alike = others.filter(c => sameContents(c, first));
     if (!alike.length) by.set(first, unlinked(first));
     for (const c of others) by.set(c, alike.includes(c) ? withContents(c, first) : unlinked(c));
   }
@@ -69,6 +70,17 @@ export function freshLinks(): (c: Clip) => Clip {
     if (!c.link) return c;
     if (!links.has(c.link)) links.set(c.link, uid('link'));
     return { ...c, link: links.get(c.link)! };
+  };
+}
+
+/** For linked clips that were each changed in their own way: gives those that were linked and still hold the same a new link, and so parts them from the others. */
+export function alikeLinks(): (c: Clip) => Clip {
+  const seen: { was: string; clip: Clip; link: string }[] = [];
+  return c => {
+    if (!c.link) return c;
+    let one = seen.find(x => x.was === c.link && sameContents(x.clip, c));
+    if (!one) seen.push(one = { was: c.link, clip: c, link: uid('link') });
+    return { ...c, link: one.link };
   };
 }
 

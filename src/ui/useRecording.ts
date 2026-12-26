@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { isAudioClip } from '../core/audioClips';
+import { isOn, offBy } from '../core/groups';
 import { putSlot, removeSlots, slotOf, slotPlace, takesSlots } from '../core/launchGrid';
 import { uid } from '../core/patch';
 import type { BeatRange, Passage } from '../core/passage';
@@ -62,8 +63,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 
   useEffect(() => engine.knobs.setOn(recordKnobs), [engine, recordKnobs]);
 
-  // What is played goes to the instrument on show, so the arm goes with it; a track that is off cannot be played
-  const off = !!track.off;
+  // What is played goes to the instrument on show, so the arm goes with it; a track that is off, or in a group that is, cannot be played
+  const off = !isOn(song, track);
   useEffect(() => { if (recorder.state().armed) recorder.arm(off ? null : track.id); }, [recorder, track.id, off]);
   // The microphone is let go of once the armed track no longer records it, which the browser shows
   const micArmed = armed === track.id && !!track.mic;
@@ -173,8 +174,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   const { ready, countIn } = useMemo(() => ({
     /** Gets the track on show ready to be recorded, or says why it cannot be. */
     ready: () => {
-      const { track: t, flash: say } = latest.current;
-      if (t.off) { say('This track is off. Switch on Enabled to record on it.'); return false; }
+      const { song: s, track: t, flash: say } = latest.current, isOff = offBy(s, t);
+      if (isOff) { say(`${isOff === t ? 'This track is' : `The group “${trackName(isOff)}” is`} off. Switch on ${isOff === t ? '' : 'its '}Enabled to record on ${isOff === t ? 'it' : 'this track'}.`); return false; }
       if (!t.mic && !getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
       recorder.arm(t.id);
       soundOn(engine);

@@ -20,6 +20,10 @@ describe('the track the pads play', () => {
     const s = song(['keys'], ['kit']);
     expect(padTrack({ ...s, tracks: s.tracks.map(t => ({ ...t, off: t.id === 't1' })) }, 't0')).toBeUndefined();
   });
+  it('is not one in a group that is off', () => {
+    const s = song(['return'], ['kit'], ['kit']), tracks = s.tracks.map((t, i) => (i === 0 ? { ...t, isGroup: true as const, off: true } : i === 1 ? { ...t, group: 't0' } : t));
+    expect(padTrack({ ...s, tracks }, 't1')).toBe('t2');
+  });
   it('is none when the instrument on show listens to the pads itself', () => {
     const s = song(['midicv'], ['kit']);
     expect(padTrack(s, 't0')).toBe('t1');

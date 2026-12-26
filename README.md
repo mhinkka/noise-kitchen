@@ -14,7 +14,7 @@ Noise Kitchen is also a small music studio (a DAW, or digital audio workstation)
 
 #### Tracks, meters and bars
 
-Play several instruments at once, each on a track of its own with volume, pan, mute, solo and a level meter, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. The computer keyboard and MIDI play the track on show.
+Play several instruments at once, each on a track of its own with volume, pan, mute, solo and a level meter, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. While only the tracks show, a clip you open is shown under them, and closing it leaves the tracks alone again. The computer keyboard and MIDI play the track on show.
 
 Every track has a level meter, green through yellow to red, for its left and right channel, and so does the whole output, on the **Mixer** button in the top toolbar. Click it to open the mixer, where the **master volume** goes from 0% to 200%; it is saved with the song, and an export uses it too.
 
@@ -558,7 +558,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | Hold a finger on the lane → *Add a sample at …* → *Load a sound file…* |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
-| Edit a recording up close | Double-click it, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on it, *Edit the recording* |
+| Edit a recording up close | Double-click it, or Enter on it; Esc or *← Instrument* (*Close*, while only the tracks show) goes back | Hold a finger on it, *Edit the recording* |
 | Cut a recording there | *Split*, then click where; Alt ignores the grid; Esc ends it | *Split*, then tap where |
 | Scroll the recording editor | The scrollbar, or Shift + mouse wheel | Two fingers, as one finger moves the piece under it; while *Split* is on, one finger too |
 | Put a piece elsewhere in a row of pieces that touch | Drag it over another: it goes after that when dragged to the right, and before it when dragged to the left; Alt moves it freely | Drag it over another |
@@ -633,7 +633,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Keep the play position in view, or scroll freely | *Auto-scroll* over the tracks: on, the tracks, the piano roll and the recording editor scroll along with the play position; off, they stay where you scroll them, and show the place under the mouse. Switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
 | Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | Two-finger pinch, also in the piano roll and the recording editor; or the − / + buttons |
 | Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
-| Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |
+| Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* (*Close*, while only the tracks show) goes back | Hold a finger on the clip, Edit the notes |
 | Add a note in the piano roll | Click, or drag to draw its length | Tap |
 | Select notes | Click; Shift- or Ctrl-click for more; Shift or Ctrl + drag a box; Ctrl+A for all; ← / → steps through them | Tap; for several, switch on **Select** at the top and tap each, or drag a box over an empty place |
 | Paint velocities | *Lane* → *Velocity*, then drag a bar or across several; with notes selected, only those change | The same |
