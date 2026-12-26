@@ -46,4 +46,4 @@ export const prelude = (name: string): Song => makeSong(name, 66, [{
       ...melody('4/ C2+E4+G4+C5').map(n => ({ ...n, start: n.start + 8 })),
     ]),
   ],
-}], { sections: [['Opening', 0], ['To G', 4], ['Back to C', 11], ['Darker', 19], ['Over a low G', 23], ['Ending', 31]], key: { root: 0, scale: 'major' }, chords: NAMES });
+}], { vol: 0.67, sections: [['Opening', 0], ['To G', 4], ['Back to C', 11], ['Darker', 19], ['Over a low G', 23], ['Ending', 31]], key: { root: 0, scale: 'major' }, chords: NAMES });

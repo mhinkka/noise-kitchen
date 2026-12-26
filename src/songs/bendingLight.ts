@@ -57,5 +57,5 @@ export const bendingLight = (name: string): Song => makeSong(name, 108, [
   { name: 'Voice', instrument: example('Talking lead'), clips: [bars(8, 24, TALK, 8), bars(44, 52, swell(TALK, 0.7))], vol: 0.39, pan: -0.05 },
   { name: 'Lead', instrument: example('Tearing lead'), clips: [bars(28, 44, HOOK, 8), bars(56, 72, HOOK, 8)], vol: 0.28,
     lines: { 'wave.warp': [[28, 0], [44, 0.12], [56, 0.05], [72, 0.25]] } },
-], { sections: [['Intro', 0], ['Verse', 8], ['Rise', 24], ['Chorus', 28], ['Break', 44], ['Rise', 52], ['Chorus', 56], ['Outro', 72]], key: { root: 11, scale: 'minor' },
+], { vol: 0.95, sections: [['Intro', 0], ['Verse', 8], ['Rise', 24], ['Chorus', 28], ['Break', 44], ['Rise', 52], ['Chorus', 56], ['Outro', 72]], key: { root: 11, scale: 'minor' },
   chords: [ROUND, ROUND, ROUND, RISE, LIFT, LIFT, ROUND, RISE, LIFT, LIFT, END].flat().join(' ') });

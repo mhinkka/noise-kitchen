@@ -57,7 +57,7 @@ export function stageLights(name: string): Song {
     { name: 'Arpeggio', instrument: example('Macro pluck'), clips: [], vol: 0.26, pan: 0.3 },
     { name: 'Pad', instrument: example('Poly PWM strings'), clips: [], vol: 0.3, duck: { under: 'Drums', depth: 8 } },
     { name: 'Lead', instrument: example('Square lead'), clips: [], vol: 0.6, pan: 0.05 },
-  ], { key: { root: 2, scale: 'minor' }, swing: { unit: 1 / 4, share: 0.54 } });
+  ], { vol: 0.9, key: { root: 2, scale: 'minor' }, swing: { unit: 1 / 4, share: 0.54 } });
   const hats = bars(0, 1, DRUMS.hats), four = bars(0, 1, DRUMS.four), walk = bars(0, 4, BASS.walk), keys = bars(0, 4, KEYS), pad = bars(0, 4, PAD), drops = bars(0, 4, ARP.drops);
   const grid = withScenes(plain, [
     { name: 'Intro', rounds: 2, clips: { Drums: hats, Arpeggio: drops, Pad: pad } },

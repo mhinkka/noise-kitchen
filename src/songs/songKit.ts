@@ -218,15 +218,16 @@ const HALL = 'Shared hall';
  * key, swing: the song's. meters, keys: where its bars change their length, and its key, each with the bar it starts at, counted from 0.
  * chords: the song's from its start, as text or made by progression, one to a bar unless told otherwise.
  * sections: its parts, each a name with the bar it starts at, counted from 0; the last goes on to the end. Names that repeat are numbered.
+ * vol: its master volume, with which the example songs are about as loud as each other (see docs/recipes.md).
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [] }: { beatsPerBar?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
+  { beatsPerBar = 4, vol = 1, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [] }: { beatsPerBar?: number; vol?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
   const beatOf = barStarts(meters, beatsPerBar);
   const song: Song = {
-    name, bpm, beatsPerBar, ...(meters.length ? { meters: meters.map(([bar, length]) => ({ beat: beatOf(bar), beatsPerBar: length })) } : {}),
+    name, bpm, beatsPerBar, ...(vol !== 1 ? { vol } : {}), ...(meters.length ? { meters: meters.map(([bar, length]) => ({ beat: beatOf(bar), beatsPerBar: length })) } : {}),
     ...(keys.length ? { keys: keys.map(([bar, k]) => ({ ...k, beat: beatOf(bar) })) } : {}), ...(key ? { key } : {}), ...(swing ? { swing } : {}), ...(tempos ? { tempos } : {}),
     tracks: [
       ...tracks.map(({ vol = 1, pan = 0, lines = {}, volume, hall: send = hall, duck: _duck, ...t }, i): Track => ({
