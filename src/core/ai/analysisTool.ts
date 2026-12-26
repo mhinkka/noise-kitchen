@@ -12,7 +12,7 @@ import { dbText } from '../levels';
 import { guessBeats } from '../loopTempo';
 import { noteName } from '../params';
 import { letGo } from '../silence';
-import { makeClip, songFromPatch, trackName, type Song } from '../song';
+import { makeClip, songFromPatch, trackName, type Song, type Track } from '../song';
 import { noteRoute } from '../songPlayback';
 import { heardTracks } from '../songShare';
 import { flatten } from '../subpatch';
@@ -20,6 +20,7 @@ import type { SongPiece } from '../analysis/songParts';
 import type { Loop } from '../wavFile';
 import { barsText, measurePlan, type Stretch } from './measureTool';
 import { melodyFacts } from './melodyOps';
+import { sampleInSong } from './playedAt';
 import { Fields } from './opFields';
 import { pitchOf as pitchGiven } from './operations';
 import { ToolInputError, trackIn } from './toolInput';
@@ -34,17 +35,17 @@ const MOST_HOLD = 4, RINGS = 3;
 export const ANALYSIS_TOOL: BetaTool = {
   name: 'analyze_sound', eager_input_streaming: true,
   description: `Analyses sound, as you cannot hear it. Changes nothing. Give either
-- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Also whether its waves can become a wavetable for WAVE.
+- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time; and at which note the song plays it, which makes it faster and shorter or slower and longer than measured. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Also whether its waves can become a wavetable for WAVE.
 - or track, and perhaps against: a track of the song over a few bars: its level, octaves, partials, how wide it is, its first attack, when things start and its course in time, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
-- or track and note: that one note played on the track's instrument alone, apart from the song, without the track's volume, pan, sends and lines. It tells the most of a sound you shape with edit_instrument: how far it is in tune, its attack and what it does when let go, its partials and course, which notes that overlap would blur. Use it before and after a change to see what it did.
+- or track and note: that one note played on the track's instrument alone, apart from the song, without the track's volume, pan, sends and lines. It tells the most of a sound you shape with edit_instrument: how far it is in tune, its attack and what it does when let go, its partials and course, which notes that overlap would blur. Use it before and after a change to see what it did, at a note and length the clips play (read_instrument tells them). With against, another track plays the same note, to compare two instruments; tracks that are off or muted can be tested too.
 These are numbers, not hearing: say what they suggest (“probably a snare”) as a guess, and what was measured as measured.`,
   input_schema: {
     type: 'object', additionalProperties: false,
     properties: {
       samples: { type: 'array', items: { type: 'string' }, description: `Samples by id or name, at most ${MOST_SAMPLES}.` },
       track: { type: 'string', description: 'A track (id or name), or "mix" for the whole song.' },
-      against: { type: 'string', description: 'With a track: another track to compare it with, or "rest" for the rest of the mix. Left out: the rest.' },
-      note: { type: 'string', description: 'With a track: a test note, such as “C4”, or the pitch of a drum. No bars and nothing against it then.' },
+      against: { type: 'string', description: 'With a track: another track to compare it with, or "rest" for the rest of the mix. Left out: the rest. With a note: a track that plays the same note.' },
+      note: { type: 'string', description: 'With a track: a test note, such as “C4”, or the pitch of a drum. No bars then.' },
       hold: { type: 'number', description: `With a note: how many seconds it is held, up to ${MOST_HOLD}; 1 if left out. What rings on after it is heard too.` },
       velocity: { type: 'integer', description: 'With a note: how hard it is struck, 1 to 100; 80 if left out.' },
       bar: { type: 'integer', description: 'With a track: the first bar, from 1. Left out: where most happens.' },
@@ -55,18 +56,27 @@ These are numbers, not hearing: say what they suggest (“probably a snare”) a
 
 /** A test note: the song that plays only it, where in that it starts and ends with what rings on, and how long it is held, in seconds. */
 export interface TestNote { song: Song; name: string; pitch: number; at: Stretch; hold: number }
+/** What is compared: the same note on another track. */
+export interface TestAsked { test: TestNote; over?: TestNote }
 
 /** What is asked: samples as they were named, one note on a track's instrument, or pieces of the song over some bars. */
 export type AnalysisAsked =
   | { samples: string[] }
-  | { test: TestNote }
+  | TestAsked
   | { piece: SongPiece; name: string; over?: { piece: SongPiece; name: string }; at: Stretch };
 
-/** A test note on a track's instrument: a song of that alone, at the tempo of the song, in whose second bar the note is played. */
-function testNote(s: Song, f: Fields): TestNote {
-  const t = trackIn(s, f.str('track')), given = f.raw('note'), pitch = pitchGiven(given), hold = f.optNum('hold', 0.05, MOST_HOLD) ?? 1, vel = (f.optNum('velocity', 1, 100) ?? 80) / 100;
+/** Reads a test note on a track's instrument, and on another to compare it with: each a song of that alone, at the tempo of the song, in whose second bar the note is played. */
+function testNotes(s: Song, f: Fields): TestAsked {
+  const t = trackIn(s, f.str('track')), other = f.optStr('against'), o = other === undefined ? undefined : trackIn(s, other), given = f.raw('note'), pitch = pitchGiven(given), hold = f.optNum('hold', 0.05, MOST_HOLD) ?? 1, vel = (f.optNum('velocity', 1, 100) ?? 80) / 100;
   f.done();
   if (pitch === undefined) throw new ToolInputError(`“note” must be a pitch such as “C4”, not ${JSON.stringify(given)}.`);
+  if (o?.id === t.id) throw new ToolInputError('“against” must be another track.');
+  const on = (x: Track) => testNoteOn(s, x, pitch, hold, vel);
+  return { test: on(t), ...(o ? { over: on(o) } : {}) };
+}
+
+/** That note on one track. */
+function testNoteOn(s: Song, t: Track, pitch: number, hold: number, vel: number): TestNote {
   if (!noteRoute(t.instrument).names.length) throw new ToolInputError(`Nothing in the instrument of ${trackName(t)} plays notes, so it cannot play a test note. Analyse the track over some bars instead.`);
   const plain = songFromPatch(withoutLines(t.instrument)), beats = (secs: number) => (secs * s.bpm) / 60, from = plain.beatsPerBar, length = beats(hold + RINGS);
   const song: Song = { ...plain, bpm: s.bpm, tracks: [{ ...plain.tracks[0], id: t.id, vol: 1, pan: 0, clips: [makeClip(from, length, [{ pitch, start: 0, length: beats(hold), vel }])] }] };
@@ -85,7 +95,7 @@ export function analysisAsked(s: Song, input: unknown): AnalysisAsked {
     return { samples };
   }
   if (!f.has('track')) throw new ToolInputError('analyze_sound needs samples, or a track.');
-  if (f.has('note')) return { test: testNote(s, f) };
+  if (f.has('note')) return testNotes(s, f);
   const key = f.str('track'), other = f.optStr('against'), plan = measurePlan(s, { bar: f.raw('bar'), bars: f.raw('bars') });
   f.done();
   const mix = key.trim().toLowerCase() === 'mix' && !s.tracks.some(t => trackName(t).toLowerCase() === 'mix');
@@ -137,9 +147,10 @@ const courseOf = (f: SoundFacts) => f.course.filter((_, i) => f.course.slice(i).
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
 function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
+  const inSong = sampleInSong(s, id, f.secs);
   const beats = f.hits.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
   return {
-    sample: name, id,
+    sample: name, id, ...(inSong.length ? { inTheSong: inSong } : {}),
     length: `${timeText(f.secs)}, ${sidesText(f)}${rate ? `, a file at ${rate} Hz, which can hold nothing above ${hzText(rate / 2)}` : ''}`,
     level: `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB${f.clipped ? `, cut off flat in ${f.clipped} place${f.clipped === 1 ? '' : 's'}` : ''}`,
     silence: `${timeText(f.before)} before, ${timeText(f.after)} after`,
@@ -183,15 +194,20 @@ function releaseText(f: SoundFacts, hold: number): string {
 }
 
 /** What was measured of a test note. */
-export function testNoteText({ name, pitch, hold }: TestNote, f: SoundFacts): string {
-  const played = { sound: `${noteName(pitch - 60)} on the instrument of ${name}, by itself` };
-  if (!f.peak) return JSON.stringify({ ...played, level: 'silent: at this note, held this long, nothing comes out' });
-  return JSON.stringify({
+export function testNoteText(note: TestNote, f: SoundFacts, over?: { note: TestNote; facts: SoundFacts }): string {
+  return JSON.stringify({ ...testNoteObject(note, f), ...(over ? { against: testNoteObject(over.note, over.facts) } : {}),
+    howToRead: `${HOW_TO_READ} The track's volume, pan, sends and lines are left out, and knobs with a line stand at their own values.` });
+}
+
+/** The same for one of them, as an object. */
+function testNoteObject({ song, name, pitch, hold }: TestNote, f: SoundFacts) {
+  const played = { sound: `${noteName(pitch - 60)} on the instrument of ${name} (${song.tracks[0].id}), by itself` };
+  if (!f.peak) return { ...played, level: 'silent: at this note, held this long, nothing comes out' };
+  return {
     ...played, level: `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB, ${sidesText(f)}`,
     note: `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
     ...madeOf(f), attack: timeText(f.attack), release: releaseText(f, hold), ...startsIn(f), course: courseOf(f),
-    howToRead: `${HOW_TO_READ} The track's volume, pan, sends and lines are left out, and knobs with a line stand at their own values.`,
-  });
+  };
 }
 
 /** What was measured of a piece of the song, and of another over the same bars. */

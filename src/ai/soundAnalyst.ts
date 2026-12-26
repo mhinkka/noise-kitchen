@@ -1,6 +1,6 @@
 // Analyses sounds for the assistant (core/ai/analysisTool.ts): samples of this browser, or bars of the song or a test note rendered as
 // the measurer does. It stops with the answer. See decisions 92 and 151.
-import { analysisAsked, loopOf, pieceText, samplesText, testNoteText, type AnalysedSampleFacts, type AnalysisAsked, type TestNote } from '../core/ai/analysisTool';
+import { analysisAsked, loopOf, pieceText, samplesText, testNoteText, type AnalysedSampleFacts, type AnalysisAsked, type TestAsked, type TestNote } from '../core/ai/analysisTool';
 import { barsText } from '../core/ai/measureTool';
 import { ToolInputError } from '../core/ai/toolInput';
 import type { Melody } from '../core/analysis/melody';
@@ -38,7 +38,7 @@ export class SoundAnalyst {
   async run(s: Song, input: unknown, signal: AbortSignal): Promise<ToolOutcome> {
     try {
       const asked = analysisAsked(s, input);
-      if ('test' in asked) return await this.#test(asked.test, signal);
+      if ('test' in asked) return await this.#test(asked, signal);
       return 'samples' in asked ? await this.#samples(s, asked.samples, signal) : await this.#piece(s, asked, signal);
     } catch (e) {
       if (e instanceof ToolInputError) return { text: e.message, error: true };
@@ -69,9 +69,11 @@ export class SoundAnalyst {
     return { text: samplesText(s, found, missing), error: false, chip: `Analysed ${found.length === 1 ? `“${found[0].name}”` : `${found.length} samples`}` };
   }
 
-  async #test(note: TestNote, signal: AbortSignal): Promise<ToolOutcome> {
-    const began = this.parts.now(), sound = await trueSound(this.parts.render, note.song, note.at, () => signal.aborted || this.parts.now() - began > TOO_LONG);
-    return { text: testNoteText(note, await this.parts.facts(sound)), error: false, chip: `Analysed ${noteName(note.pitch - 60)} on ${note.name}` };
+  async #test({ test, over }: TestAsked, signal: AbortSignal): Promise<ToolOutcome> {
+    const began = this.parts.now(), stop = () => signal.aborted || this.parts.now() - began > TOO_LONG;
+    const read = async (n: TestNote) => this.parts.facts(await trueSound(this.parts.render, n.song, n.at, stop));
+    const of = await read(test), other = over && { note: over, facts: await read(over) };
+    return { text: testNoteText(test, of, other), error: false, chip: `Analysed ${noteName(test.pitch - 60)} on ${test.name}${over ? ` against ${over.name}` : ''}` };
   }
 
   async #piece(s: Song, asked: Extract<AnalysisAsked, { piece: SongPiece }>, signal: AbortSignal): Promise<ToolOutcome> {

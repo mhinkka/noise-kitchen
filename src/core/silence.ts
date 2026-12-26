@@ -23,8 +23,8 @@ export function levelCourse(channels: readonly Float32Array[], rate: number): Le
 
 /** What happens to a sound once its key is let go: how far below its loudest it was then, in decibels, and how long it took from there to fall by `fall` more and stay there; undefined if it never did. at: when the key was let go, in seconds. */
 export function letGo(course: LevelCourse, at: number, fall: number): { down: number; fell?: number } {
-  // The loudest of the tenth of a second before, as a low tone goes up and down
-  const key = Math.min(course.length, Math.round(at / STEP)), then = topOf(course.subarray(Math.max(0, key - 0.1 / STEP), Math.max(1, key)));
+  // The loudest of a moment before, as a low tone goes up and down: no longer than that, as a short sound falls fast
+  const key = Math.min(course.length, Math.round(at / STEP)), then = topOf(course.subarray(Math.max(0, key - 0.025 / STEP), Math.max(1, key)));
   const quiet = (v: number) => v === 255 || v >= then + fall * PER_DB, stays = Math.round(0.04 / STEP);
   let run = 0;
   for (let i = key; i < course.length; i++) {

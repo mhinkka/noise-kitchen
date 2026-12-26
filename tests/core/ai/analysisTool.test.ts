@@ -8,7 +8,8 @@ import { barsAround, pieceOf, stretchesOf } from '../../../src/core/analysis/son
 import { soundFacts } from '../../../src/core/analysis/soundFacts';
 import { tunedTo } from '../../../src/core/multi';
 import { makeModule } from '../../../src/core/patch';
-import { addTrack, mixTrack, songFromPatch, type Song } from '../../../src/core/song';
+import { clipsPlay, sampleInSong } from '../../../src/core/ai/playedAt';
+import { addTrack, makeClip, mixTrack, songFromPatch, type Song } from '../../../src/core/song';
 import type { Patch } from '../../../src/core/types';
 
 const RATE = 16000;
@@ -57,7 +58,7 @@ describe('what the assistant is told of a sample', () => {
     expect(t.instrument.modules.every(m => !m.auto)).toBe(true);
     const silent: Song = { ...s, tracks: [{ ...s.tracks[0], instrument: { modules: [makeModule('audio', 'o')], cables: [] } }] };
     expect(() => analysisAsked(silent, { track: silent.tracks[0].id, note: 'C4' })).toThrow(/plays notes/);
-    for (const bad of [{ note: 'H9' }, { note: 'C4', bar: 1 }, { note: 'C4', against: 'Drums' }, { note: 'C4', hold: 9 }]) expect(() => analysisAsked(song, { track: 'Bass', ...bad })).toThrow(ToolInputError);
+    for (const bad of [{ note: 'H9' }, { note: 'C4', bar: 1 }, { note: 'C4', against: 'Bass' }, { note: 'C4', hold: 9 }]) expect(() => analysisAsked(song, { track: 'Bass', ...bad })).toThrow(ToolInputError);
   });
 
   it('tells what a test note does when it is let go', () => {
@@ -68,6 +69,8 @@ describe('what the assistant is told of a sample', () => {
     expect(pad.release).toMatch(/^as loud as ever when let go after 1.00 s, then 20 dB quieter in 2[2-4]\d ms$/);
     expect(told(() => 1).release).toContain('never stops');
     expect(told(t => Math.exp(-t * 9)).release).toBe('it had died away before it was let go');
+    // One that falls fast is told by how loud it was just then, not a little before
+    expect(told(t => (t < 0.93 ? 1 : t < 1 ? 0.1 : 0.1 * Math.exp(-(t - 1) * 10))).release).toMatch(/^20 dB below its loudest .* in 2[1-5]\d ms$/);
     expect(told(() => 0).level).toContain('silent');
   });
 
@@ -82,6 +85,30 @@ describe('what the assistant is told of a sample', () => {
     expect(multi.zones).toEqual([
       { zone: 1, sample: 's1', name: 'Low', keys: 'C-1 to B3', root: 'E2', loop: { from: 100, to: 900, kind: 'forward' } },
       { zone: 2, sample: 's2', name: 'not known here', keys: 'C4 to G9', root: 'E4', cents: 5, volume: '50%' }]);
+  });
+});
+
+describe('how the song plays a sample', () => {
+  /** MULTI with s1 on its own note E2 over the low keys, patched to KEYS, and a clip of these notes. */
+  const played = (pitches: number[], instrument = inst('Shake')): Song => {
+    const s = songFromPatch({ ...instrument, cables: [{ id: 'c', color: '#ffffff', from: { m: 'k', p: 'voct' }, to: { m: 'm', p: 'voct' } }] });
+    return { ...s, bpm: 60, tracks: [{ ...s.tracks[0], clips: [makeClip(0, 16, pitches.map((pitch, i) => ({ pitch, start: i, length: 0.5, vel: 0.8 })))] }] };
+  };
+
+  it('is told with its analysis: the note it plays most, and how much faster and shorter that is', () => {
+    const low = played([52, 52, 45]);
+    expect(sampleInSong(low, 's1', 0.4)).toEqual([`“Shake” (${low.tracks[0].id}) plays it mostly at E3, 12 semitones above its own note, so 2.00 times as fast: brighter`]); // it loops
+    expect(sampleInSong(played([76, 76, 64]), 's2', 0.4)[0]).toMatch(/E5, 12 semitones above its own note, so 2\.\d+ times as fast: brighter, and (199|200) ms long in place of 400 ms$/);
+    expect(sampleInSong(played([40]), 's1', 0.4)[0]).toContain('sounds as measured');
+    expect(sampleInSong(played([40]), 's2', 0.4)).toEqual([]);
+    expect(sampleInSong(three(), 's1', 0.4)).toEqual([]); // nothing is patched to its pitch
+    expect(JSON.parse(samplesText(played([52]), [{ id: 's1', name: 'Shake', facts: tone }], [])).samples[0].inTheSong).toHaveLength(1);
+  });
+
+  it('is told with the instrument: its notes, how long and how hard', () => {
+    const s = played([76, 76, 64]);
+    expect(clipsPlay(s, s.tracks[0])).toEqual({ mostOften: 'E5 ×2, E4 ×1', pitches: '2, from E4 to E5', held: 'mostly about 500 ms', velocity: 'mostly about 80%' });
+    expect(clipsPlay(three(), three().tracks[0])).toBeUndefined();
   });
 });
 

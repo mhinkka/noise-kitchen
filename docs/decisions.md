@@ -2234,3 +2234,12 @@ Before, `analyze_sound` told the level and octaves of a track and no more, so th
 - **What happens when the key is let go** is measured only here (`letGo` in `core/silence.ts`), as only here is it known when that is.
 - **No probe inside an instrument.** To hear a module without the next one, the assistant can bypass it and play the note again.
 - The song is not changed, so nothing is asked and there is no undo step.
+
+## 152. The assistant is told how the song plays a sample, not only what the sample is
+
+The assistant made a synth in place of a MULTI, matched it to the sample as measured by itself, and called it done. The clips played that sample 21 semitones above its own note, where it lasts a third as long. Asked afterwards, it named what it should have checked.
+
+- **Facts go with the results it reads anyway,** as a rule in the prompt is easily forgotten: the analysis of a sample says at which note the song plays it and what that does to it, and `read_instrument` which notes the clips play, for how long and how hard (`core/ai/playedAt.ts`).
+- **Only where it is certain:** a MULTI or SAMPLER whose pitch comes straight from what plays the track's notes. With a module between, nothing is said.
+- **`against` with a test note** plays the same note on two tracks in one call, so that a comparison costs one round. Tracks that are off can be tested, so the old instrument may wait in a copy that is switched off.
+- **The prompt has a short part on replacing instruments:** keep a copy, compare at the notes played, finish a few tracks whole at a time, and leave no solo behind. It does not hold in the passes of an improvement, where rounds are few and copies are refused.

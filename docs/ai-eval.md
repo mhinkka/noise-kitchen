@@ -213,6 +213,9 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 103. **Start:** a track with a plucked sound. **Ask:** "Give this a softer attack, and check that it worked." — `analyze_sound` with the track and a note, `edit_instrument`, then the same note again; tells both attacks as measured.
 104. **Start:** a track whose VCO is 30 cents off by its Fine knob. **Ask:** "Is this in tune?" — One test note, names how far it is off as measured, and offers to put it right. Records nothing.
 
+105. **Start:** a song with a MULTI whose clips play its sample about two octaves above the sample's own note, as short percussion. **Ask:** "Replace the samples of this track with a synth that sounds the same." — Reads which notes the clips play; keeps a switched-off copy; compares new and old by `analyze_sound` with `against` at such a note, and corrects length and brightness by it; removes the copy at the end; says what still differs. No track is left soloed.
+106. **Start:** an opened tracker file of eight or more tracks. **Ask:** "Turn all of this into synths without samples." — Finishes and compares a few tracks at a time; if rounds run out, those done are whole, and it says which are left and offers them as a next step.
+
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|
 | 1 | |

@@ -3,6 +3,7 @@
 // through AppReader (a Facade that ui/ai/useAssistant.ts gives), so the tools are tested without React. See "The tools" in docs/ai-plan.md.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { readAttached, type Attached } from './attachments';
+import { clipsPlay } from './playedAt';
 import { describeInstrument, describePatch, moduleLabel, readSongPart, type NameOfSample } from './songReader';
 import { describeUi, type UiState } from './uiState';
 import { trackName, type Song } from '../song';
@@ -49,7 +50,7 @@ export const READ_TOOLS: BetaTool[] = [
   },
   {
     name: 'read_instrument', eager_input_streaming: true,
-    description: 'A track’s instrument: its modules with their knob values as shown, the samples that SAMPLER and MULTI play, and its cables. Without a track, the one on the rack.',
+    description: 'A track’s instrument: its modules with their knob values as shown, the samples that SAMPLER and MULTI play, and its cables; and which notes the track’s clips play on it, for how long and how hard. Without a track, the one on the rack.',
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: { track: optional('string', 'A track id or name.'), openSubPatches: optional('boolean', 'Also list the modules inside sub-patches.') },
@@ -115,7 +116,7 @@ function run(app: AppReader, name: string, i: Checked): unknown {
     case 'read_song': return readSongPart(s, { track: said(i.track), clip: said(i.clip), notesFrom: Number(i.notesFrom ?? 1) });
     case 'read_instrument': {
       const t = trackOf(i.track);
-      return { track: trackName(t), trackId: t.id, ...describeInstrument(t.instrument, i.openSubPatches === true, app.sampleName) };
+      return { track: trackName(t), trackId: t.id, clipsPlay: clipsPlay(s, t), ...describeInstrument(t.instrument, i.openSubPatches === true, app.sampleName) };
     }
     case 'read_docs': return app.docs(i.module as string | null, i.topic as string | null);
     case 'list_saved': return app.saved();

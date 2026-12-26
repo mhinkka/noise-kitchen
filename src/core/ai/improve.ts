@@ -43,7 +43,7 @@ const rules = (file: ImprovedFile, level: ImproveLevel, n: number, of: number) =
 What must stay, or the app refuses the whole call: ${KEPT[level]}. Also the song's name and description, drums played by KIT, and ${KINDS[file].instruments}.
 What you cannot do now: change the view, play the song or use the library. You cannot hear the song: judge by what you know of music and by the numbers, and do not claim how it sounds as if you had heard it. measure_song is for the last pass only.
 
-You have only a few rounds of tools. So call several tools in one round, put many operations into each call, and do not read again what is told below. If a call is refused, correct it and go on.${n < of ? ' Write no <next>: the next pass follows by itself.' : ''}`;
+You have only a few rounds of tools. So call several tools in one round, put many operations into each call, and do not read again what is told below. Here, choose new instruments by what is told of them, without copies of tracks to compare them with. If a call is refused, correct it and go on.${n < of ? ' Write no <next>: the next pass follows by itself.' : ''}`;
 
 /** The user's wish, which is an instruction, and what to do without one. */
 const wishText = (wish: string) => (wish

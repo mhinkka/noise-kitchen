@@ -54,6 +54,15 @@ describe('analysing for the assistant', () => {
     expect(r.text.length).toBeLessThan(2400);
   });
 
+  it('plays the same note on two tracks to compare them', async () => {
+    const keyed = (name: string): Patch => ({ name, modules: [makeModule('keys', 'k'), makeModule('audio', 'o')], cables: [] }), two = addTrack(songFromPatch(keyed('New')), keyed('Old'), []);
+    const { parts } = analyst(), r = await new SoundAnalyst(parts).run(two, { track: 'New', against: 'Old', note: 'A5', hold: 0.1 }, new AbortController().signal), out = JSON.parse(r.text);
+    expect(parts.render).toHaveBeenCalledTimes(2);
+    expect(out.sound).toBe(`A5 on the instrument of New (${two.tracks[0].id}), by itself`); // a copy has the same name
+    expect(out.against).toMatchObject({ sound: `A5 on the instrument of Old (${two.tracks[1].id}), by itself`, release: expect.any(String) });
+    expect(r.chip).toBe('Analysed A5 on New against Old');
+  });
+
   it('stops with the answer, and does without what cannot be rendered', async () => {
     const stop = new AbortController();
     stop.abort();
