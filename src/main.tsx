@@ -19,6 +19,7 @@ import { isShareHash, isSongHash } from './core/shareLink';
 import { WelcomeState } from './ui/welcomeState';
 import { SongStore, withOldName } from './ui/songStore';
 import { backups } from './ui/backup';
+import { savedLists } from './ui/savedLists';
 import { keepPlace } from './ui/keptPlace';
 import { viewMemory } from './ui/viewMemory';
 import { offlineApp } from './ui/offlineApp';
@@ -40,7 +41,7 @@ offlineApp.start(HAS_WORKER);
 let keptAgain: (() => void) | undefined;
 const store = new SongStore(kept => {
   keptAgain?.();
-  keptAgain = kept ? undefined : showNotice('This browser has no room for the song, so your latest changes are lost when the page closes. Export the song as a file to keep it, or make room by deleting saved songs or instruments.', {
+  keptAgain = kept ? undefined : showNotice('This browser has no room for the song, so your latest changes are lost when the page closes. Export the song as a file to keep it.', {
     label: 'Export song',
     run: () => { const s = store.current; if (s) void songToFile(s).then(text => saveFile(fileName(songName(s), 'song'), text, 'application/json')).catch(() => {}); },
   });
@@ -49,7 +50,15 @@ const onChange = (s: Song) => store.changed(s);
 /** Set once a script stalled the audio. */
 let stalled = false;
 // A change still waiting to be saved is saved as the page goes away (closed, reloaded, or swapped out on a tablet)
-addEventListener('pagehide', () => { store.flush(); viewMemory.leave(); });
+addEventListener('pagehide', () => { store.flush(); savedLists.leave(); viewMemory.leave(); });
+// Another tab may have saved something while this one was asleep
+addEventListener('visibilitychange', () => { if (!document.hidden) void savedLists.refresh(); });
+/** Takes away the notice that saved things are not kept, while there is one. */
+let listsAgain: (() => void) | undefined;
+savedLists.onLost = lost => {
+  listsAgain?.();
+  listsAgain = lost ? showNotice('This browser would not store your saved songs and instruments, so the latest changes to them last only until the page is closed. Export what you want to keep as files.') : undefined;
+};
 backups.watch(store);
 
 /**
@@ -64,7 +73,9 @@ function onStall() {
   showNotice('A script stopped the audio, maybe by looping forever. Close this tab and open the app again (reloading may not work while the script is stuck). The scripts will be bypassed, so you can fix the code.');
 }
 
-function start(data: HotData = {}) {
+async function start(data: HotData = {}) {
+  await savedLists.open(); // before anything reads what is saved
+  if (savedLists.unread) showNotice('This browser could not open your saved songs and instruments just now. They are not deleted: reload the page to try again.');
   registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
   const kept = restoreSong(data?.song, data?.patch) ?? store.load();
   const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette);
@@ -85,4 +96,4 @@ function start(data: HotData = {}) {
   createRoot(document.getElementById('root')!).render(<LiveOutputContext.Provider value={engine.liveOutput}><App engine={engine} initial={initial} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} /></LiveOutputContext.Provider>);
 }
 
-if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+if (hot?.ready) hot.ready(d => void start(d)); else void start(hot?.data ?? {});

@@ -6,6 +6,7 @@ import type { ModuleState } from '../core/types';
 import type { Removable } from '../core/savings';
 import { freeName } from './savedStore';
 import { savedChanged } from './savedChanges';
+import { savedLists } from './savedLists';
 
 /** A saved sub-patch: its name and the module itself. */
 export interface SavedSub { name: string; saved: string; module: ModuleState }
@@ -14,7 +15,7 @@ const KEY = 'modsynth.subs.v1';
 /** The saved sub-patches, skipping any that are damaged, by name. */
 export function readSubs(): SavedSub[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
+    const raw = JSON.parse(savedLists.getItem(KEY) || '[]');
     if (!Array.isArray(raw)) return [];
     return raw.flatMap(x => {
       const m = sanitize({ modules: [x?.module], cables: [] })?.modules[0];
@@ -23,7 +24,7 @@ export function readSubs(): SavedSub[] {
   } catch { return []; }
 }
 
-const write = (list: SavedSub[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); savedChanged(); return true; } catch { return false; } };
+const write = (list: SavedSub[]) => { try { savedLists.setItem(KEY, JSON.stringify(list)); savedChanged(); return true; } catch { return false; } };
 
 /** Saves a sub-patch under its name, replacing one of the same name; false if storage is unavailable. */
 export function saveSub(m: ModuleState) {

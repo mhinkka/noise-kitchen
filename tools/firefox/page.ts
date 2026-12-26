@@ -203,6 +203,23 @@ async function checks() {
     await clip('notes'); await clip('take');
     await until('The playhead where it was', () => place() === '2.1');
   });
+  await check('moves songs saved by an older version to IndexedDB, saves another, and has both after a reload', async () => {
+    const menu = () => until('The Song menu', () => all('button.inst').filter(seen)[0]).then(async b => { b.click(); await wait(150); });
+    const mine = async (name: RegExp) => { await menu(); await press(/^My songs/, '.pm-list button'); await until(`The saved song ${name}`, () => named('.pm-list button, .pm-sub button', name)); await menu(); };
+    await open({ song: { ...testSong(), name: 'Saved now' }, welcome: 1, settings: { view: 'split' }, songs: [{ name: 'Kept before', saved: '2026-01-01T00:00:00.000Z', song: testSong() }] });
+    await closeDialogs();
+    await until('The old copy gone', () => localStorage.getItem('modsynth.songs.v1') === null);
+    await mine(/^Kept before/);
+    await menu();
+    await press(/^Song properties/, '.pm-list button');
+    await press(/^Save$/, '[role=dialog] button');
+    await until('That it was saved', () => /Saved “Saved now”/.test(openDialog()?.textContent ?? ''));
+    await closeDialogs();
+    await load(() => frame.contentWindow!.location.reload());
+    await mine(/^Kept before/);
+    await mine(/^Saved now/);
+    must(localStorage.getItem('modsynth.songs.v1') === null, 'the list went back to localStorage');
+  });
   await check('plays a wavetable with all voices, and goes over to others', async () => {
     await open({ song: waveSong(), welcome: 1, settings: { view: 'rack' } });
     await closeDialogs();

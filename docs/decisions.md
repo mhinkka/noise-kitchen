@@ -2176,3 +2176,20 @@ To hear a change, build `tools/warpTrial/` after the app into `dist/warp-trial.h
 - **The sound rendered is kept while the dialog is open**, by the part chosen, so that checking, trying another loudness and saving render once. The work is done in a worker (`audio/masteringDesk.ts`): about 2 seconds for a song of three minutes.
 
 **Don't.** Measure a file with `loudnessOf` before mixing it into one channel, if it will have one: `mastered` does that first.
+
+## 147. Saved songs and instruments are in IndexedDB, and held in memory
+
+*Context.* The lists of saved songs, instruments, sub-patches and module presets shared the 5 MB of `localStorage` with the open song, which has to fit there after every change.
+
+*Decision.* `SavedLists` (`ui/savedLists.ts`) keeps these four lists in the database `modsynth-lists`. IndexedDB answers late, while menus and dialogs read a list as they are drawn. So the lists are read into memory before the app starts, and written behind each change.
+
+- **A list is still one text**, with the key and form it had. The stores changed in one word each, and a backup has the lists where it always had: old backups open here, and new ones in older versions.
+- **Nothing leaves `localStorage` before it is read back from IndexedDB** and found the same.
+- **What is found in `localStorage` later is added** (`mergedLists`): an older version open in another tab may have saved it, or this one, when IndexedDB failed or the page closed too soon. Of two of the same name the one saved last stays. So a thing deleted at just such a moment can come back, which is better than losing one.
+- **Without IndexedDB** all works as before, in `localStorage`. A mark there (`modsynth.listsmoved.v1`) says that lists were moved, so that the user is told if they cannot be read, and does not think they are gone. The app waits at most 4 seconds.
+- **`save` says yes before the list is written.** If neither place takes it, a notice says so (`onLost`).
+- **Tabs tell each other** of a change (`BroadcastChannel`), and a tab reads the lists again when it comes back into view.
+
+*What stays in `localStorage`:* the open song, which is saved after every change and as the page goes away; settings, favourites and categories, which are small; installed libraries, whose modules must be known before a song is read.
+
+**Don't.** Read a saved list while a file is being loaded: it is not there before `open`.

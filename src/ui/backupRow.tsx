@@ -29,6 +29,7 @@ export function BackupRow() {
     let saved: string;
     try { saved = await saveFile(name, file); } catch { return { t: 'The download was blocked or declined.', bad: true }; }
     const has = `Made ${saved}, with ${backupSummary(all)}.`;
+    if (all.missed.includes('lists')) return { t: `${has} This browser would not let the app read your saved songs and instruments, so they are missing. Reload the page and try again.`, bad: true };
     return all.missed.includes('samples') ? { t: `${has} This browser would not let the app read its samples, so they are missing.`, bad: true } : { t: has };
   });
   const choose = async () => {

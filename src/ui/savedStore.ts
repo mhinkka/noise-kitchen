@@ -2,11 +2,12 @@
 
 import type { PutBack, SavedItem, Shelf } from '../core/savings';
 import { savedChanged } from './savedChanges';
+import { savedLists } from './savedLists';
 
 /** The longest name of a saved thing. */
 export const MAX_SAVED_NAME = 60;
 
-/** Keeps named things of one kind in localStorage, newest first. Names differ by more than upper and lower case. */
+/** Keeps named things of one kind in this browser (savedLists.ts), newest first. Names differ by more than upper and lower case. */
 export class SavedStore<T> implements Shelf<T> {
   /**
    * key: the storage key. field: what each thing is called in the stored data. check: the thing read back,
@@ -17,7 +18,7 @@ export class SavedStore<T> implements Shelf<T> {
   /** Everything saved, skipping what is damaged. */
   read(): SavedItem<T>[] {
     try {
-      const raw: unknown = JSON.parse(localStorage.getItem(this.key) || '[]');
+      const raw: unknown = JSON.parse(savedLists.getItem(this.key) || '[]');
       if (!Array.isArray(raw)) return [];
       return raw.flatMap((x: Record<string, unknown> | null) => {
         const value = this.check(x?.[this.field]);
@@ -66,7 +67,7 @@ export class SavedStore<T> implements Shelf<T> {
 
   private write(items: SavedItem<T>[]) {
     const raw = items.map(({ value, ...x }) => ({ ...x, [this.field]: value }));
-    try { localStorage.setItem(this.key, JSON.stringify(raw)); } catch { return false; }
+    try { savedLists.setItem(this.key, JSON.stringify(raw)); } catch { return false; }
     savedChanged();
     return true;
   }

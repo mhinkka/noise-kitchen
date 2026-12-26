@@ -1,13 +1,14 @@
-// Module presets kept in this browser (localStorage), by module type. See core/modulePresets.ts.
+// Module presets kept in this browser, by module type. See core/modulePresets.ts.
 import { checkPresetState, presetName, presetOf, type ModulePreset } from '../core/modulePresets';
 import type { ModType, ModuleState } from '../core/types';
+import { savedLists } from './savedLists';
 
 const KEY = 'modsynth.modpresets.v1';
 
 /** Every saved preset, skipping any that are damaged. */
 export function readAllPresets(): ModulePreset[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
+    const raw = JSON.parse(savedLists.getItem(KEY) || '[]');
     if (!Array.isArray(raw)) return [];
     return raw.flatMap(x => {
       const state = checkPresetState(x?.state), name = presetName(String(x?.name ?? ''));
@@ -16,7 +17,7 @@ export function readAllPresets(): ModulePreset[] {
   } catch { return []; }
 }
 
-const write = (list: ModulePreset[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; } };
+const write = (list: ModulePreset[]) => { try { savedLists.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; } };
 
 /** The saved presets for modules of type t, by name. */
 export const presetsFor = (t: ModType) => readAllPresets().filter(x => x.type === t).sort((a, b) => a.name.localeCompare(b.name));

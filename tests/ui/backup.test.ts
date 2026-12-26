@@ -42,6 +42,21 @@ describe('Backups', () => {
     expect([...samples.values.keys(), song.held]).toEqual(['smp-old', 'smp-a', true]);
   });
 
+  it('takes the lists of saved things along among the texts, and puts them back where they are kept', async () => {
+    const of = (now: Record<string, string>) => ({ now, unread: false, has: (k: string) => k === 'modsynth.songs.v1', texts() { return this.now; }, async replace(t: Record<string, string>) { this.now = t; } });
+    const lists = of({ 'modsynth.songs.v1': '[1]' }), b = new Backups(() => storage, {}, lists);
+    expect((await b.collect(new Date(0))).local).toMatchObject({ 'modsynth.songs.v1': '[1]', 'modsynth.gone.v1': 'x' });
+    const from = { made: new Date(0), local: { 'modsynth.songs.v1': '[2]', 'modsynth.a.v1': 'y' }, kept: {} };
+    await b.restore(from);
+    expect([lists.now, [...texts.keys()].sort()]).toEqual([{ 'modsynth.songs.v1': '[2]' }, ['another.app', 'modsynth.a.v1']]);
+    lists.now = { 'modsynth.songs.v1': '[1]' };
+    room = 10;
+    await expect(b.restore({ ...from, local: { ...from.local, 'modsynth.b.v1': 'x'.repeat(50) } })).rejects.toThrow('no room');
+    expect(lists.now).toEqual({ 'modsynth.songs.v1': '[1]' });
+    lists.unread = true;
+    expect((await b.collect(new Date(0))).missed).toEqual(['lists']);
+  });
+
   it('changes nothing when there is no room', async () => {
     const b = new Backups(() => storage, { samples: new Kept() }), was = [...texts].sort();
     b.watch(song);

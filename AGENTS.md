@@ -3,7 +3,7 @@
 A modular synthesizer in the browser, in the spirit of VCV Rack: modules on a rack, patched with cables.
 It is a single-page app in React 18 and strict TypeScript, built with Vite into one HTML file
 (`vite-plugin-singlefile`) and published on GitHub Pages. There is no server, and everything the user
-keeps lives in `localStorage`. The README is the user guide; this file covers how the code works.
+keeps lives in the browser: `localStorage`, and IndexedDB for what is large (see **Where things are saved** below). The README is the user guide; this file covers how the code works.
 Step-by-step instructions for common changes are in [docs/recipes.md](docs/recipes.md).
 Why some things are the way they are is in [docs/decisions.md](docs/decisions.md): read the record
 before "simplifying" audio restarts, gates, the Patch fields or `sanitize`.
@@ -191,7 +191,10 @@ Clips whose notes a MULTI plays can be drawn as the waves of its samples (`core/
 **Mixer:** `ui/tracks/mixer.tsx` shows the master and the tracks as strips in place of the timeline (`settings.mixer`), switched by the button in the header that is also the meter of the whole output (`ui/mixerButton.tsx`); its controls are those of the heads, shared in `ui/tracks/trackMix.tsx` (decision 45). `ui/fader.tsx` is the fader of a track and of the master, with its dB scale, volume and peak; write a level in dB with `dbText` (`core/levels.ts`).
 Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `AudioHost.wheelMoved`, `NoteRecorder.wheel`, `recordLane` in `core/recording.ts` (decision 44).
 
-**Backups:** `core/backup.ts` is the form of a backup file, `ui/backup.ts` collects and puts back all `modsynth.*` keys of `localStorage` and the IndexedDB databases, and `ui/backupRow.tsx` is its place in Settings. A new key with that prefix is in backups by itself; a new `KeptValues` database must be added to `backups`. See decision 79.
+**Where things are saved:** the lists of saved songs, instruments, sub-patches and module presets are in IndexedDB, through `savedLists` (`ui/savedLists.ts`): it holds them in memory, so they are read and written at once with `getItem` and `setItem`, as in `localStorage`, and
+writes behind. `main.tsx` awaits `savedLists.open()` before anything else, which also moves there what an older version left in `localStorage`. Read nothing of them while a file is being loaded. A new list that can grow large goes in `LIST_KEYS`. What is small or needed before the first drawing stays in `localStorage`. See decision 147.
+
+**Backups:** `core/backup.ts` is the form of a backup file, `ui/backup.ts` collects and puts back all `modsynth.*` keys of `localStorage`, the saved lists (as if they were still there) and the IndexedDB databases, and `ui/backupRow.tsx` is its place in Settings. A new key with that prefix is in backups by itself; a new `KeptValues` database must be added to `backups`. See decision 79.
 
 **Offline and installed:** the built app has a service worker (`src/worker/`) and a manifest (`tools/offline.ts`), but not in the artifact, and the dev server has neither. `ui/offlineApp.ts` registers the worker and holds the browser's offer to install, shown by `ui/installRow.tsx` in Settings. The page comes
 from the network whenever there is one. Plain `localhost` keeps no copy: try it at `http://app.localhost:4174`. Something new that the page loads from a site must be added to `OfflineCopy.answer`, or it is missing without a network. See decision 105.
@@ -373,5 +376,5 @@ The user has asked for these; follow them in every change.
 Without them, `npm run build` and then `npx vite preview` does the same.
 - Wait for the rack to load before clicking.
 - Audio starts only after a click or a key.
-- The rack is restored from `localStorage`, so clear the `modsynth.*` keys to start fresh, or load a
+- The rack is restored from `localStorage`, so clear the `modsynth.*` keys to start fresh (and the database `modsynth-lists`, for what is saved by name), or load a
   preset from the Instrument menu.
