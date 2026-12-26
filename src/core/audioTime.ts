@@ -7,6 +7,7 @@ import type { Clip } from './song';
 import { beatsBack, beatsIn, secondsBetween, tempoAt, type Tempo } from './songTime';
 import { startingAt } from './takeChoices';
 import type { TimeMap } from './stretch';
+import { linePart, turnedLine, type TakeLine } from './takeLines';
 import { firstSound } from './takeRounds';
 
 /** The tempos a recording can be fitted from, in beats a minute. */
@@ -39,11 +40,11 @@ export function turnedPaces(paces: readonly PartPace[], secs: number): PartPace[
 }
 
 /**
- * A recording that must be made ahead of playing: stretched to the song's tempo, transposed, or turned round. map: from its time to the time it plays at,
+ * A recording that must be made ahead of playing: stretched to the song's tempo, transposed, or turned round. bends: how much higher along the way, in semitones by seconds of what is made, before it is stretched. map: from its time to the time it plays at,
  * in seconds; secs: how long it is then. of: how long the recording is as it was; part: which seconds of it, turned round if it is, are made, if not all;
  * the map counts from there, and `late` tells how long after the first sound of the whole the part plays. key: the same for the same sound.
  */
-export interface Fitted { key: string; sample: string; map: TimeMap; secs: number; of: number; late: number; part?: Stretch; semis?: number; back?: boolean }
+export interface Fitted { key: string; sample: string; map: TimeMap; secs: number; of: number; late: number; part?: Stretch; semis?: number; back?: boolean; bends?: TakeLine }
 /** Some seconds of a recording. */
 export interface Stretch { from: number; to: number }
 /** The sample a key is of: ids have no spaces. */
@@ -56,21 +57,40 @@ const LONG = 60, PART_STEP = 15;
 
 /** The part of a long recording to make for a clip whose first sound is at a beat, or undefined for all of it. */
 function partFor(c: Pick<Clip, 'start' | 'length' | 'loop'>, t: Tempo, anchor: number, take: AudioTake): Stretch | undefined {
-  if (c.loop || take.secs <= LONG || !(take.semis || take.back)) return undefined;
+  if (c.loop || take.secs <= LONG || !(take.semis || take.back || take.bends)) return undefined;
   const pace = paceOf(t, take, anchor), into = secondsBetween(pace, anchor, Math.max(anchor, c.start)), out = secondsBetween(pace, anchor, c.start + c.length);
   // A little more at both ends, for going over into the next piece
   const from = Math.max(0, Math.floor((into - 0.1) / PART_STEP) * PART_STEP), to = Math.min(take.secs, Math.ceil((out + 0.1) / PART_STEP) * PART_STEP);
   return to > from && to - from < take.secs ? { from, to } : undefined;
 }
 
+/** The painted pitch of what is made. */
+function bendsOf(line: TakeLine, secs: number, back: boolean, part?: Stretch): TakeLine {
+  const turned = turnedLine(line, secs, back);
+  return part ? linePart(turned, part.from, part.to) : turned;
+}
+
+/** Short names of painted lines, which may have thousands of points: the same for the same line. */
+const names = new WeakMap<TakeLine, string>();
+function nameOf(line: TakeLine): string {
+  let name = names.get(line);
+  if (name === undefined) {
+    // Two sums of 32 bits that mix every number in, each its own way (FNV-1a)
+    let a = 0x811c9dc5, b = 0x1b873593;
+    for (const c of line.join()) { const n = c.charCodeAt(0); a = Math.imul(a ^ n, 0x01000193); b = Math.imul(b ^ (n + 97), 0x01000197); }
+    names.set(line, name = `bent${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}-${line.length}`);
+  }
+  return name;
+}
+
 /** What must be made for a clip, or for a round of it, whose first sound is at a beat of the song. */
 export const fittedFor = (c: Pick<Clip, 'start' | 'length' | 'loop'>, t: Tempo, anchor: number, take: AudioTake) => fittedAt(t, anchor, take, partFor(c, t, anchor, take));
 
 /** How a recording is made whose first sound is at a beat of the song, or only a part of it, or undefined if it plays as it is: with its own speed, or at the tempo it has. */
-export function fittedAt(t: Tempo, first: number, take: Pick<AudioTake, 'sample' | 'secs' | 'bpm' | 'paces' | 'semis' | 'back'>, part?: Stretch): Fitted | undefined {
-  const { semis, back, secs: of } = take, changed = !!(semis || back), length = part ? part.to - part.from : of;
-  const how = { sample: take.sample, of, ...(part ? { part } : {}), ...(semis ? { semis } : {}), ...(back ? { back } : {}) };
-  const key = (map: TimeMap) => [take.sample, ...map.map(p => p.join('>')), ...(semis ? [`${semis}st`] : []), ...(back ? ['back'] : []), ...(part ? [`from${part.from}`] : [])].join(' ');
+export function fittedAt(t: Tempo, first: number, take: Pick<AudioTake, 'sample' | 'secs' | 'bpm' | 'paces' | 'semis' | 'back' | 'bends'>, part?: Stretch): Fitted | undefined {
+  const { semis, back, secs: of } = take, changed = !!(semis || back || take.bends), length = part ? part.to - part.from : of;
+  const how = { sample: take.sample, of, ...(part ? { part } : {}), ...(semis ? { semis } : {}), ...(back ? { back } : {}), ...(take.bends ? { bends: bendsOf(take.bends, of, !!back, part) } : {}) };
+  const key = (map: TimeMap) => [take.sample, ...map.map(p => p.join('>')), ...(semis ? [`${semis}st`] : []), ...(back ? ['back'] : []), ...(take.bends ? [nameOf(take.bends)] : []), ...(part ? [`from${part.from}`] : [])].join(' ');
   if (!take.bpm) {
     if (!changed) return undefined;
     const map = [[0, 0], [tidy(length), tidy(length)]] as const;

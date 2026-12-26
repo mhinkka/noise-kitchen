@@ -461,21 +461,18 @@ export interface TrackLevel {
 /**
  * Every track's level. While any track is soloed, only soloed ones sound; a muted track is silent even
  * then. A track switched off does not count as soloed, as it could only leave silence.
- * only: a track to hear by itself, whatever is muted or soloed.
- * Effect tracks are heard whatever others are soloed, or heard by themselves, unless they are muted: a soloed track keeps its reverb.
- * A track in a group that is muted or off is silent too, and to hear one by itself is to hear it through its group.
+ * Effect tracks are heard whatever others are soloed, unless they are muted: a soloed track keeps its reverb.
+ * A track in a group that is muted or off is silent too.
  */
-export function trackLevels(s: Song, only?: string): TrackLevel[] {
-  const solo = soloedTracks(s, t => isOn(s, t) && !isEffectTrack(t)), alone = s.tracks.find(t => t.id === only);
+export function trackLevels(s: Song): TrackLevel[] {
+  const solo = soloedTracks(s, t => isOn(s, t) && !isEffectTrack(t));
   const own = (t: Track) => {
-    if (isEffectTrack(t) && t.id !== only) return !!t.mute;
-    // By itself a track is heard through its group, and a group with its tracks
-    if (alone) return t.id !== only && t.id !== alone.group && t.group !== only;
+    if (isEffectTrack(t)) return !!t.mute;
     return !!t.mute || (!!solo && !solo.has(t.id));
   };
   const silent = (t: Track) => {
     const g = groupOf(s, t);
-    return own(t) || (!!g && !alone && (!!g.mute || !!g.off));
+    return own(t) || (!!g && (!!g.mute || !!g.off));
   };
   return s.tracks.map(t => {
     const quiet = silent(t), out = outputOf(s, t), duck = duckOf(s, t);

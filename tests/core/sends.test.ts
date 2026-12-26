@@ -37,12 +37,11 @@ describe('effect tracks', () => {
     expect(setSend(s, a, fx, 0).tracks[0]).not.toHaveProperty('sends');
   });
 
-  it('gives levels with the sends, and keeps an effect track heard while another track is soloed or heard alone', () => {
-    const { s, a, b, fx } = mixed();
+  it('gives levels with the sends, and keeps an effect track heard while another track is soloed', () => {
+    const { s, a, fx } = mixed();
     const solo = trackLevels(mixTrack(s, a, { solo: true }));
     expect(solo.map(l => l.silent)).toEqual([false, true, false]);
     expect(solo[0].sends).toEqual([{ to: fx, gain: 0.4 }]);
-    expect(trackLevels(s, b).map(l => l.silent)).toEqual([true, false, false]);
     expect(trackLevels(mixTrack(s, fx, { mute: true })).map(l => l.silent)).toEqual([false, false, true]);
     // Soloing only the effect track leaves the others as they are, as it alone would be silence
     expect(trackLevels(mixTrack(s, fx, { solo: true })).map(l => l.silent)).toEqual([false, false, false]);

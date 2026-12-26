@@ -2,8 +2,10 @@
 import { memo, useMemo, useSyncExternalStore } from 'react';
 import { takeBeats, type AudioTake } from '../../core/audioClips';
 import { paceOf } from '../../core/audioTime';
+import { MAX_CLIP_GAIN } from '../../core/levels';
 import type { Clip } from '../../core/song';
 import type { Tempo } from '../../core/songTime';
+import { lineValue } from '../../core/takeLines';
 import { firstSound } from '../../core/takeRounds';
 import { takePeaks, type Peaks } from './takePeaks';
 
@@ -38,6 +40,12 @@ export function turned({ values, bins }: Pick<Peaks, 'values' | 'bins'>, first: 
   return out;
 }
 
+/** Bins as loud as the volume painted along the recording makes them. first: the first of them, counted from where it begins to play. */
+function painted(values: Float32Array, first: number, { levels, back, gain = 1 }: AudioTake, { bins, secs }: Pick<Peaks, 'bins' | 'secs'>): Float32Array {
+  if (!levels) return values;
+  return values.map((v, i) => { const at = ((first + (i >> 1) + 0.5) / bins) * secs; return v * Math.min(MAX_CLIP_GAIN / gain, lineValue(levels, back ? secs - at : at)); });
+}
+
 /** The outline of a recording's peaks from beat `x0` to `x1`, in `points` steps, between −1 (bottom) and 1 (top). */
 export function outline(p: Pick<Peaks, 'values' | 'bins'>, x0: number, x1: number, points: number): string {
   const n = Math.max(2, Math.min(points, p.bins)), top: string[] = [], bottom: string[] = [];
@@ -65,7 +73,7 @@ export const ClipWave = memo(function ClipWave({ clip, take, zoom, tempo }: { cl
         const x0 = anchor + p.from, x1 = anchor + p.to, shown = shownBins(p.end - p.first, x0, x1, k * size, Math.min((k + 1) * size, clip.length));
         if (!shown) continue;
         const first = p.first + shown.first, end = p.first + shown.end, each = (x1 - x0) / (p.end - p.first);
-        const part = { values: take.back ? turned(peaks, first, end) : peaks.values.subarray(2 * first, 2 * end), bins: end - first };
+        const part = { values: painted(take.back ? turned(peaks, first, end) : peaks.values.subarray(2 * first, 2 * end), first, take, peaks), bins: end - first };
         paths.push(outline(part, x0 + shown.first * each, x0 + shown.end * each, Math.round((end - first) * each * zoom * PER_PIXEL)));
       }
     }

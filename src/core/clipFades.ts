@@ -2,8 +2,10 @@
 // seconds, as a recording runs by the clock, and belong to the start and end of the clip: in a repeating clip, to its first and last round.
 // Pure rules only: audio/clipPlayer.ts carries them out, ui/tracks/clipFades.tsx draws them. See decision 76.
 import type { AudioTake } from './audioClips';
+import { MAX_CLIP_GAIN } from './levels';
 import type { Clip } from './song';
 import { secondsBetween, type Tempo } from './songTime';
+import { lineValue, type TakeLine } from './takeLines';
 
 /** How long a recording takes to come and go where it is cut, in seconds, so that the cut does not click. */
 export const EDGE = 0.004;
@@ -40,6 +42,8 @@ export function withFades(c: Clip, set: Partial<Fades>): Clip {
 export interface PieceShape {
   /** How loud it plays, as a gain. */
   gain: number;
+  /** What is painted along it: gains by seconds of the sound that plays. */
+  levels?: TakeLine;
   /** The fades of its clip as they are played, in seconds. */
   fades: Fades;
   /** How long the clip has played where the piece starts, and how long it goes on after the piece, in seconds. */
@@ -64,7 +68,7 @@ export function gainPoints(p: PieceShape, { late, length, offset, rest }: { late
   const end = Math.min(length - late + (p.joinOut ? EDGE : 0), rest);
   if (!(end > 0)) return [];
   const into = p.into + late, left = p.left + length - late, { fades } = p;
-  const at = (x: number) => p.gain
+  const at = (x: number) => Math.min(MAX_CLIP_GAIN, p.gain * lineValue(p.levels, offset + x))
     * (fades.in ? fadeLevel((into + x) / fades.in) : 1) * (fades.out ? fadeLevel((left - x) / fades.out) : 1)
     // One played from its first sound keeps its attack
     * (offset > 0 || p.joinIn ? Math.min(1, x / EDGE) : 1) * Math.min(1, Math.max(0, (end - x) / EDGE));
@@ -73,6 +77,7 @@ export function gainPoints(p: PieceShape, { late, length, offset, rest }: { late
     if (fades.in) places.push((k / STEPS) * fades.in - into);
     if (fades.out) places.push(left - (k / STEPS) * fades.out);
   }
+  for (const [secs] of p.levels ?? []) places.push(secs - offset);
   const kept = [...new Set(places.filter(x => x >= 0 && x <= end))].sort((a, b) => a - b);
   return kept.map((x): GainPoint => [x, at(x)]);
 }

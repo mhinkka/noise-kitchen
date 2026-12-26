@@ -1,7 +1,9 @@
 // The entries of a clip's menu, in groups of what belongs together with a line between them: how loud it is, what of it plays and when,
 // cutting and looping at its place, and its sample. Copying and removing come first, as in every menu (../menuOrder.ts). trackList.tsx shows them and carries them out.
-import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioClips';
+import { GAIN_STEP_DB, type AudioTake } from '../../core/audioClips';
+import { MAX_CLIP_GAIN } from '../../core/levels';
 import { semisText } from '../../core/audioTurn';
+import { LINES, type LineKind } from '../../core/takeLines';
 import type { ClipLook } from '../../core/clipLook';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { subMenu, type GroupedItem, type MenuChild, type ModMenuItem } from '../moduleMenu';
@@ -66,6 +68,12 @@ export const gainItems = (take: AudioTake): GroupedItem[] => [
   { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
 ];
 
+/** Takes away the volume or pitch painted in the recording editor, where there is some: the entry is named after the field, as `nolevels`. */
+export const clearItems = (take: AudioTake, kind: LineKind): GroupedItem[] => (take[kind]
+  ? [{ act: `no${kind}`, label: `Clear the painted ${LINES[kind].name}`, tip: `What was painted along it in its editor, under Lane. ${kind === 'levels' ? 'Its volume as a whole' : 'How far it is transposed'} stays.` }] : []);
+/** What such an entry clears, if it is one. */
+export const lineOfAct = (act: string): LineKind | undefined => (act === 'nolevels' ? 'levels' : act === 'nobends' ? 'bends' : undefined);
+
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
 export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuItem[] =>
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
@@ -93,10 +101,11 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       ...subMenu('volume', 'Volume', [
         ...gainItems(take),
         { act: 'level', label: 'Set the volume…' },
+        ...clearItems(take, 'levels'),
         ...(crossfades ? [{ act: 'crossfade', label: 'Crossfade where it overlaps' }] : []),
         ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
       ]),
-      ...subMenu('pitch', 'Pitch', [semisItem(take), { act: 'melody', label: 'Make notes from its melody' }]),
+      ...subMenu('pitch', 'Pitch', [semisItem(take), ...clearItems(take, 'bends'), { act: 'melody', label: 'Make notes from its melody' }]),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [
         ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),

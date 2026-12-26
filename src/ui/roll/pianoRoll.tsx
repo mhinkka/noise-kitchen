@@ -27,10 +27,11 @@ import { useKeptScroll } from '../viewMemory';
 import { barLines } from '../tracks/barLines';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
+import { SoloToggle } from '../tracks/trackMix';
 import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
-import { OthersButton, PassageBar } from '../passage/passageBar';
+import { PassageBar } from '../passage/passageBar';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
@@ -110,7 +111,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     onPlace: steps.on ? steps.place : undefined, onMenu: (x, y) => setMenu({ x, y }), onClose });
   const { selected } = notes;
   const stepping = useStepInput(engine, trackId, clip, steps, notes);
-  const passage = usePassage(engine, clip, trackId, recording), { range: chosen } = passage;
+  const passage = usePassage(engine, clip, recording), { range: chosen } = passage;
   const launched = useLaunchedClip(engine, inGrid?.song ?? song, clipId, inGrid?.launch);
   const length = chosen ? +(chosen.to - chosen.from).toFixed(2) : 0;
   /** Chooses the beats of the selected notes to play and record, or the whole clip without any. */
@@ -215,7 +216,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         close: <button onClick={onClose} title="Close the piano roll and show the instrument (Esc)">← Instrument</button>,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : barBeat(clip.start, song)}</span>,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, song)}`} />,
-        others: !inGrid && <OthersButton passage={passage} />,
+        others: !inGrid && <SoloToggle track={track} edits={edits} />,
         step: (<span className="tgroup">
           <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen?.from ?? 0)}
             title={steps.on ? 'Step: play a note or a chord, and it is written at the bright column, which then moves on. → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it. Steps are as long as Snap says.'

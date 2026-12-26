@@ -241,10 +241,10 @@ export class Transport implements SongClock {
     this.play(countIn, p.to);
   }
 
-  /** Changes how the passage playing plays: which track is heard (one, or all without it), and whether it loops. */
-  changePassage(p: Pick<Passage, 'only'> | Pick<Passage, 'loop'>) {
+  /** Changes whether the passage playing plays over and over. */
+  loopPassage(loop: boolean) {
     if (!this.part) return;
-    this.part = { ...this.part, ...p };
+    this.part = { ...this.part, loop };
     this.tell();
   }
 
@@ -355,9 +355,6 @@ export class Transport implements SongClock {
   pitchesNow(trackId: string): number[] { return this.played.at(trackId, this.host.now()); }
 
   follows(id: string) { return this.following.has(trackOf(id) ?? ''); }
-  plays(id: string) { return this.on && this.hears(trackOf(id)); }
-  /** Whether a track is heard, as far as the passage playing decides. */
-  private hears(trackId?: string) { return this.part?.only === undefined || this.part.only === trackId; }
   isHeld(id: string) { return this.held.has(id); }
   release(id: string) { this.held.delete(id); }
 
@@ -461,7 +458,7 @@ export class Transport implements SongClock {
       for (const e of events) this.move(p, kind, e.value, late(playTimeOf(s, e.beat)), starts.has(e.beat) ? AT_ONCE : undefined);
     }
     for (const p of parts) {
-      if (!(p.targets.length || p.frozen) || !this.hears(p.id)) continue;
+      if (!(p.targets.length || p.frozen)) continue;
       for (const n of notesStarting(p.clips, s.from, s.to, p.harmony)) {
         // Notes end before others start, also when the same pitch is played again before its end
         const t = late(playTimeOf(s, n.start));
@@ -519,7 +516,7 @@ export class Transport implements SongClock {
     const { audio } = this.host;
     if (!audio) return;
     for (const p of this.parts) {
-      if (!p.audio || !this.hears(p.id) || (only && !only.has(p.id))) continue;
+      if (!p.audio || (only && !only.has(p.id))) continue;
       for (const piece of audioStarting(p.clips, s.from, s.to, this.map, s.jump || !!fresh?.has(p.id))) {
         const when = timeOf(s, piece.start);
         audio.play(p.id, piece, when, when + secondsBetween(this.map, piece.start, piece.end));

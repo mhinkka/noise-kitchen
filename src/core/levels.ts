@@ -1,6 +1,9 @@
 // How loud something is: a gain in decibels, a signal's peak as the height of a meter's bar, and how the bar falls.
 
 /** A gain, or a peak, in dB: 0 for 1, −∞ for none. */
+/** The loudest an audio clip plays, as a gain. */
+export const MAX_CLIP_GAIN = 4;
+
 export const dbOf = (gain: number) => (gain > 0 ? 20 * Math.log10(gain) : -Infinity);
 
 /** Quieter than this is written as silence, in dB: the quietest that 16-bit sound can hold. */

@@ -148,4 +148,4 @@ Each can be used by itself, and ends with tests, the README, a record in decisio
 
 ## Left out
 
-Drawing in the waveform, removing noise, and effects written into a sample: they change the sound itself, and modules do the last better. Changing the volume within a piece by a line: splitting and fades, or a line for the track's volume, do it for now.
+Drawing in the waveform, removing noise, and effects written into a sample: they change the sound itself, and modules do the last better. Changing the volume within a piece by a line: splitting and fades, or a line for the track's volume, do it for now; painting it, and the pitch, came later: see [clip-envelopes-plan.md](clip-envelopes-plan.md).

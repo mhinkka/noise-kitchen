@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import type { AudioClip } from '../../core/audioClips';
 import { paceOf } from '../../core/audioTime';
 import { barsBetween } from '../../core/bars';
+import { MAX_CLIP_GAIN } from '../../core/levels';
 import type { Song } from '../../core/song';
 import { secondsBetween } from '../../core/songTime';
+import { lineValue } from '../../core/takeLines';
 import { firstSound } from '../../core/takeRounds';
 import { beatLine, gridStep, type Snap } from '../../core/timeline';
 import { needsSound, waveColumns } from '../../core/waveColumns';
@@ -48,7 +50,7 @@ const backwards = (columns: Float32Array) => columns.map((_, i) => columns[colum
 function drawPiece(g: CanvasRenderingContext2D, c: AudioClip, { song, zoom }: Picture, x0: number, w: number, h: number, density: number) {
   const peaks = takePeaks.get(c.audio.sample);
   if (typeof peaks === 'string') return;
-  const steady = paceOf(song, c.audio, firstSound(song, c.start, c.audio)), size = c.loop ?? c.length, end = c.start + c.length, gain = c.audio.gain ?? 1, tall = h / 2 - EDGE;
+  const steady = paceOf(song, c.audio, firstSound(song, c.start, c.audio)), size = c.loop ?? c.length, end = c.start + c.length, { gain = 1, levels, back, secs } = c.audio, tall = h / 2 - EDGE;
   const bins = { values: peaks.values, bins: peaks.bins, each: 1 / BINS_PER_SECOND };
   const near = needsSound(secondsBetween(steady, c.start, c.start + 1) / (zoom * density), bins.each), sound = near ? waveSounds.get(c.audio.sample) : undefined;
   const first = Math.max(0, Math.floor((x0 / zoom - c.start) / size));
@@ -60,7 +62,8 @@ function drawPiece(g: CanvasRenderingContext2D, c: AudioClip, { song, zoom }: Pi
     const columns = c.audio.back ? backwards(waveColumns(times.map(t => c.audio.secs - t).reverse(), bins, sound)) : waveColumns(times, bins, sound);
     for (let i = 0; i < right - left; i++) {
       if (times[i + 1] <= 0 || times[i] >= peaks.secs) continue;
-      const top = Math.min(1, columns[2 * i + 1] * gain) * tall, bottom = Math.max(-1, columns[2 * i] * gain) * tall;
+      const loud = levels ? Math.min(MAX_CLIP_GAIN, gain * lineValue(levels, back ? secs - times[i] : times[i])) : gain;
+      const top = Math.min(1, columns[2 * i + 1] * loud) * tall, bottom = Math.max(-1, columns[2 * i] * loud) * tall;
       g.fillRect((left + i) / density, h / 2 - top - 0.5, 1 / density, top - bottom + 1);
     }
   }

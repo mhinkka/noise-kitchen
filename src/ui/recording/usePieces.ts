@@ -9,7 +9,7 @@ import { splitPlace } from '../../core/clipCut';
 import { cutAtAll, hitPlaces, hitsAt, MOST_CUTS, putOnBeat } from '../../core/hits';
 import { stretchToGrid } from '../../core/hitStretch';
 import { dbOf } from '../../core/levels';
-import { gainOfLine, lineOfGain } from '../../core/recordingPieces';
+import { gainOfLine, lineOfGain } from '../../core/takeLines';
 import { putClip, type Clip, type Song } from '../../core/song';
 import { placedClips, type Grid } from '../../core/timeline';
 import { useLatest } from '../hooks';

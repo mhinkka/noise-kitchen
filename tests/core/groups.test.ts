@@ -25,7 +25,7 @@ function band(): Song {
 }
 /** The tracks as text, those in a group in brackets after it. */
 const text = (s: Pick<Song, 'tracks'>) => s.tracks.map(t => (t.group ? `(${t.id})` : t.id)).join('');
-const levels = (s: Song, only?: string) => trackLevels(s, only).filter(l => !l.silent).map(l => l.id).join('');
+const levels = (s: Song) => trackLevels(s).filter(l => !l.silent).map(l => l.id).join('');
 
 describe('the tracks of a group', () => {
   it('stand after it, and go with it as it moves', () => {
@@ -148,9 +148,6 @@ describe('what is heard of a group', () => {
     expect(levels(mixTrack(s, 'g', { solo: true }))).toBe('gbc');
     expect(levels(mixTrack(s, 'b', { solo: true }))).toBe('gb');
     expect(levels(mixTrack(mixTrack(s, 'b', { solo: true }), 'g', { mute: true }))).toBe('');
-    expect(levels(s, 'c')).toBe('gc');
-    expect(levels(mixTrack(s, 'g', { mute: true }), 'c')).toBe('gc');
-    expect(levels(s, 'g')).toBe('gbc');
     const off = mixTrack(s, 'g', { off: true });
     expect(levels(off)).toBe('agd'); // the group itself is off, not silenced
     expect(new Set(songEnginePatch(off).modules.map(m => m.id.split('|')[0]))).toEqual(new Set(['a', 'd']));

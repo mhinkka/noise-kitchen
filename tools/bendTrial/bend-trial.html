@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painted pitch trial – Noise Kitchen</title>
+</head>
+<body>
+<button id="stop">Stop</button>
+<h1>Painted pitch trial</h1>
+<p>Each sound goes round and round. Press another button while it plays and it goes on from the same place. The upper buttons play the recording with its pitch painted. The lower ones play the same music made anew with those bends: the best that painting could do.</p>
+<p>Listen for roughness, a wobble or an echo while the pitch slides, and for notes that begin too soon or too late. <b>Put right</b> should sound like <b>Original</b>.</p>
+<div id="sounds"></div>
+<section>
+<h2>Your own recording</h2>
+<p>A real voice tells most: the one above is a synthesizer’s. The bends are spread over the whole file, so choose a short one, of about 5 to 15 seconds. The file stays in this browser.</p>
+<label class="file"><input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a">Choose a sound file…</label>
+<p class="note" id="problem" role="status"></p>
+<div id="own"></div>
+</section>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

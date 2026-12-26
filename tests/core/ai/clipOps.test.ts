@@ -119,6 +119,29 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(song, [{ op: 'clipVolume', clip: 'clip-rec', volume: 20 }], world)).toThrow(/volume/);
   });
 
+  it('paint the volume along a recording, which is then read, and clear it', () => {
+    const op = 'setClipVolumeLine', line = (points: object[], s = song, clip = 'clip-rec') => editSong(s, [{ op, clip, points }], world).song;
+    const s = line([{ bar: 2.5, volume: -6 }, { bar: 3, volume: -6 }, { bar: 3, volume: -60 }, { bar: 3.5, volume: -60 }]), clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(describeClip(clip, s, 1).volumeLine).toBe('0 dB at bar 2, 0 dB at bar 2.5, -6 dB at bar 2.5, -6 dB at bar 3, silence at bar 3, silence at bar 3.5, 0 dB at bar 3.5, 0 dB at bar 4');
+    expect(describeClip(clip, s).volumeLine).toMatch(/ask for this clip/);
+    expect(line([], s).tracks[0].clips.find(c => c.id === 'clip-rec')!.audio).toEqual(rec.audio);
+    expect(() => line([])).toThrow(/No volume is painted/);
+    expect(() => line([{ bar: 2, volume: 0 }])).toThrow(/2 to/);
+    expect(() => line([{ bar: 2, volume: 0 }, { bar: 5, volume: 0 }])).toThrow(/from bar 2 to 4/);
+    expect(() => line([{ bar: 3, volume: 0 }, { bar: 2, volume: 0 }])).toThrow(/in order/);
+    expect(() => line([{ bar: 5, volume: 0 }, { bar: 6, volume: 0 }], song, 'clip-notes')).toThrow(/holds notes/);
+  });
+
+  it('bend the pitch along a recording, beside its volume', () => {
+    const line = (points: object[], s = song, clip = 'clip-rec') => editSong(s, [{ op: 'setClipPitchLine', clip, points }], world).song;
+    const s = line([{ bar: 2.5, semitones: 0 }, { bar: 3, semitones: 2 }, { bar: 3, semitones: 0 }]), clip = s.tracks[0].clips.find(c => c.id === 'clip-rec')!;
+    expect(describeClip(clip, s, 1).pitchLine).toBe('0 semitones at bar 2, 0 semitones at bar 2.5, 2 semitones at bar 3, 0 semitones at bar 3, 0 semitones at bar 4');
+    expect(clip.audio!.levels).toBeUndefined();
+    expect(line([], s).tracks[0].clips.find(c => c.id === 'clip-rec')!.audio).toEqual(rec.audio);
+    expect(() => line([{ bar: 2, semitones: 0 }, { bar: 3, semitones: 13 }])).toThrow(/12/);
+    expect(() => line([{ bar: 5, semitones: 0 }, { bar: 6, semitones: 0 }], song, 'clip-notes')).toThrow(/changeNotes/);
+  });
+
   it('fit a recording to the tempo, as guessed or told, and back', () => {
     const at = (ops: object[]) => editSong({ ...song, bpm: 90 }, ops, world).song;
     const clip = (s: typeof song) => s.tracks[0].clips.find(c => c.id === 'clip-rec')!;

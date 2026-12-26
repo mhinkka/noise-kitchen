@@ -33,7 +33,7 @@ describe('the range chosen in a clip', () => {
   });
 
   it('is played where the clip is in the song, or the clip as a whole', () => {
-    expect(passageOf(clip, { from: 1, to: 3 }, 't')).toEqual({ from: 5, to: 7, only: 't' });
-    expect(passageOf({ ...clip, loop: 2 })).toEqual({ from: 4, to: 6, only: undefined });
+    expect(passageOf(clip, { from: 1, to: 3 })).toEqual({ from: 5, to: 7 });
+    expect(passageOf({ ...clip, loop: 2 })).toEqual({ from: 4, to: 6 });
   });
 });

@@ -6,6 +6,7 @@ import { clipWithin } from './clipCut';
 import { uid } from './patch';
 import { putClip, type Clip, type Song, type Track } from './song';
 import { choiceCount, choiceNow, takesIn, withChoice, withTakes, type SpareTake } from './takeChoices';
+import { sameLine } from './takeLines';
 
 /** The shortest piece worth making, in beats: takes that only touch are left alone, and a pick this near the end of a clip goes up to it. */
 const LEAST = 1 / 8;
@@ -19,7 +20,7 @@ const holds = (c: Clip): c is AudioClip => isAudioClip(c) && !c.loop;
 const meet = (a: Clip, b: Clip) => Math.min(endOf(a), endOf(b)) - Math.max(a.start, b.start) >= LEAST;
 /** Whether two are stretched alike: the parts of a split recording have the same paces, or, once read back, equal ones. */
 const samePaces = (a: SpareTake['paces'], b: SpareTake['paces']) => a === b || (a?.length === b?.length && !!a?.every((p, i) => p.beat === b![i].beat && p.bpm === b![i].bpm));
-const sameTake = (a: SpareTake, b: SpareTake) => a.sample === b.sample && a.bpm === b.bpm && samePaces(a.paces, b.paces) && a.semis === b.semis && a.back === b.back && near(a.off, b.off);
+const sameTake = (a: SpareTake, b: SpareTake) => a.sample === b.sample && a.bpm === b.bpm && samePaces(a.paces, b.paces) && a.semis === b.semis && a.back === b.back && sameLine(a.bends, b.bends) && near(a.off, b.off);
 
 /** Some clips of a track in place of one, the first of them under its id, so that what is selected or open stays so. */
 const named = (id: string, parts: readonly Clip[]) => parts.map((p, i) => ({ ...p, id: i ? uid('clip') : id }));
@@ -81,7 +82,7 @@ export const putTake = (s: Song, trackId: string, clips: readonly Clip[]): Song 
 function isRestOf(a: Clip, b: Clip): boolean {
   if (!holds(a) || !holds(b) || !near(endOf(a), b.start) || a.audio.fadeOut || b.audio.fadeIn || choiceNow(a.audio) !== choiceNow(b.audio)) return false;
   const by = b.start + b.audio.at - (a.start + a.audio.at), one = takesIn(a.audio), two = takesIn(b.audio);
-  return one.length === two.length && one.every((t, i) => sameTake(t, { ...two[i], off: two[i].off + by }) && (t.gain ?? 1) === (two[i].gain ?? 1));
+  return one.length === two.length && one.every((t, i) => sameTake(t, { ...two[i], off: two[i].off + by }) && (t.gain ?? 1) === (two[i].gain ?? 1) && sameLine(t.levels, two[i].levels));
 }
 
 /** The clips of a track with those put together that go on into each other, where both have takes to choose from and touch a stretch. */

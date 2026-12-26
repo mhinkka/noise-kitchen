@@ -7,10 +7,10 @@ import { snapDown, stepEnd, type Grid } from './timeline';
 export interface BeatRange { from: number; to: number }
 
 /**
- * A stretch of the song played apart from the song itself, in beats from the start of the song.
- * only: the one track to be heard; every track is, as they are mixed, without it. loop: over and over, not once.
+ * A stretch of the song played apart from the song itself, in beats from the start of the song. All tracks sound as they are mixed.
+ * loop: over and over, not once.
  */
-export interface Passage { from: number; to: number; only?: string; loop?: boolean }
+export interface Passage { from: number; to: number; loop?: boolean }
 
 /** What is left of a range inside the part of the clip that plays; undefined if that is nothing. */
 export function fitRange(r: BeatRange | undefined, clip: Clip): BeatRange | undefined {
@@ -32,5 +32,5 @@ export const rangeOfNotes = (clip: Clip, notes: readonly Note[], grid: Grid): Be
   (notes.length ? rangeBetween(clip, Math.min(...notes.map(n => n.start)), Math.max(...notes.map(n => n.start + n.length)), grid) : undefined);
 
 /** The stretch of the song that a range of a clip is, or the whole clip, in its first round if it repeats. */
-export const passageOf = (clip: Clip, range?: BeatRange, only?: string): Passage =>
-  ({ from: clip.start + (range?.from ?? 0), to: clip.start + (range?.to ?? playedBeats(clip)), only });
+export const passageOf = (clip: Clip, range?: BeatRange): Passage =>
+  ({ from: clip.start + (range?.from ?? 0), to: clip.start + (range?.to ?? playedBeats(clip)) });

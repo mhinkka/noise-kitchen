@@ -1,26 +1,29 @@
 // The assistant's operations that copy, cut, mix, fade and fit clips (part of edit_song): copies of a clip, linked or not, splitting a clip at a
-// place, the order of the pieces of a recording, the volume, fades, pitch and direction of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
+// place, the order of the pieces of a recording, the volume and pitch painted along it, the volume, fades, pitch and direction of a recording, and fitting one to the song's tempo. The rules are in core/clipLinks.ts, core/clipCut.ts, core/clipFades.ts and core/audioTime.ts.
 import { barAt, barOfBeat, beatOfBar } from '../bars';
 import { isAudioClip, MAX_GAIN_DB, MAX_TAKE_SECS, MIN_GAIN_DB, withGainDb } from '../audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, SPEEDS_TEXT, withBpm } from '../audioTime';
 import { MAX_SEMIS, semisText, withBack, withSemis } from '../audioTurn';
 import { lookOf, showClips } from '../clipLook';
 import { splitClips, splitsAt } from '../clipCut';
+import { painted, settledLine, withoutLine } from '../clipPainting';
 import { withFades } from '../clipFades';
 import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
 import { gapsClosedIn, putBefore, runOf } from '../clipOrder';
 import { bringing, broughtBy, linesCarried, type Brought } from '../lineMoves';
 import { stretchToGrid } from '../hitStretch';
 import { cutAtAll, hitPlaces, hitsAt, MOST_CUTS, putOnBeat, strongest, type Hit } from '../hits';
+import { dbOf, MAX_CLIP_GAIN } from '../levels';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
+import { LINES, MAX_BEND_ST, type LineKind } from '../takeLines';
 import { putClip, trackName, type Clip, type Song, type Track } from '../song';
 import { copyClips } from '../timeline';
-import type { Fields } from './opFields';
+import { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
@@ -43,8 +46,7 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
   if (op === 'splitClip') {
     const bar = f.num('bar', 1, 10_000), beat = beatOfBar(s, bar);
     if (!splitsAt(clip, beat)) {
-      const at = (b: number) => Math.round(barOfBeat(s, b) * 1000) / 1000;
-      throw new ToolInputError(`Bar ${bar} is not inside the clip ${clip.id}, which goes from bar ${at(clip.start)} to ${at(clip.start + clip.length)}.`);
+      throw new ToolInputError(`Bar ${bar} is not inside the clip ${clip.id}, which goes from bar ${tidyBar(s, clip.start)} to ${tidyBar(s, clip.start + clip.length)}.`);
     }
     const { song, after } = splitClips(s, [clip.id], beat);
     return { song, text: `Split a clip ${where} at bar ${bar}`, made: after };
@@ -80,11 +82,43 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     const db = f.num('volume', MIN_GAIN_DB, MAX_GAIN_DB);
     return { song: putClip(s, track.id, withGainDb(clip, db)), text: `Set a recording ${where} to ${db} dB`, made: [] };
   }
+  if (op === 'setClipVolumeLine' || op === 'setClipPitchLine') return clipLine(s, op, track, clip, f);
   if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings fade. For notes, draw a line for the volume of the track with setLine.`);
   const fadeIn = f.optNum('in', 0, MAX_TAKE_SECS), fadeOut = f.optNum('out', 0, MAX_TAKE_SECS);
   if (fadeIn === undefined && fadeOut === undefined) throw new ToolInputError('setFades needs “in” or “out”, in seconds.');
   return { song: putClip(s, track.id, withFades(clip, { in: fadeIn, out: fadeOut })), text: `Changed the fades of a recording ${where}`, made: [] };
 }
+
+/** The most points a line may be given, and the softest a point says in decibels: from there down is silence. */
+const MOST_POINTS = 500, SILENCE_DB = -60;
+
+/** A gain given in decibels. */
+const gainFrom = (db: number) => (db <= SILENCE_DB ? 0 : 10 ** (db / 20));
+
+/** Paints the volume or the pitch along a recording, from the first point given to the last, or clears it. */
+function clipLine(s: Song, op: 'setClipVolumeLine' | 'setClipPitchLine', track: Track, clip: Clip, f: Fields) {
+  const kind: LineKind = op === 'setClipPitchLine' ? 'bends' : 'levels', { name, downOf } = LINES[kind];
+  const where = `on “${trackName(track)}”`, list = f.list('points');
+  if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes; only recordings have a ${name} painted along them. ${kind === 'bends' ? 'For notes, change them with changeNotes.' : 'For notes, change their velocity, or draw a line for the volume of the track with setLine.'}`);
+  if (!list.length) {
+    if (!clip.audio[kind]) throw new ToolInputError(`No ${name} is painted on the clip ${clip.id}.`);
+    return { song: putClip(s, track.id, withoutLine(clip, kind)), text: `Cleared the painted ${name} of a recording ${where}`, made: [] };
+  }
+  if (list.length === 1 || list.length > MOST_POINTS) throw new ToolInputError(`${op} takes 2 to ${MOST_POINTS} points, or none to clear it.`);
+  const end = clip.start + clip.length, spots = list.map((x, i) => {
+    const p = new Fields((x && typeof x === 'object' && !Array.isArray(x) ? x : {}) as Record<string, unknown>, `${op}, point ${i + 1}`);
+    const bar = p.num('bar', 1, 10_000), value = kind === 'bends' ? p.num('semitones', -MAX_BEND_ST, MAX_BEND_ST) : gainFrom(p.num('volume', SILENCE_DB, dbOf(MAX_CLIP_GAIN))), beat = beatOfBar(s, bar);
+    p.done();
+    if (beat < clip.start - 1e-3 || beat > end + 1e-3) throw new ToolInputError(`Bar ${bar} is not in the clip ${clip.id}, which goes from bar ${tidyBar(s, clip.start)} to ${tidyBar(s, end)}.`);
+    return { beat, down: downOf(value) };
+  });
+  if (spots.some((p, i) => i && p.beat < spots[i - 1].beat)) throw new ToolInputError('The points must be in order, from the first bar to the last.');
+  const drawn = settledLine(spots.slice(1).reduce((c, p, i) => painted(c, s, spots[i], p, kind), clip), kind);
+  return { song: putClip(s, track.id, drawn), text: `Painted the ${name} of a recording ${where}`, made: [] };
+}
+
+/** A beat as a bar, for a message. */
+const tidyBar = (s: Song, beat: number) => Math.round(barOfBeat(s, beat) * 1000) / 1000;
 
 /** Splits a recording at its hits, all or the strongest. */
 function splitAtHits(s: Song, track: Track, clip: Clip, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined) {

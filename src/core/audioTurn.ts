@@ -41,5 +41,5 @@ export function withBack(c: Clip, back: boolean, t: Tempo): Clip {
 export const semisText = (semis: number) => `${semis > 0 ? '+' : semis < 0 ? '−' : ''}${Math.abs(semis)}`;
 
 /** How a recording differs from the way it was recorded, in short, for a mark on its clip; empty if it does not. */
-export const takeMarks = (a: Pick<AudioTake, 'bpm' | 'paces' | 'semis' | 'back'>): string =>
-  [...(a.back ? ['◀'] : []), ...(a.semis ? [`${semisText(a.semis)} st`] : []), ...(a.bpm ? [`${Math.round(a.bpm)} bpm`] : []), ...(a.paces ? ['in time'] : [])].join(' · ');
+export const takeMarks = (a: Pick<AudioTake, 'bpm' | 'paces' | 'semis' | 'back' | 'bends'>): string =>
+  [...(a.back ? ['◀'] : []), ...(a.semis ? [`${semisText(a.semis)} st`] : []), ...(a.bends ? ['pitch painted'] : []), ...(a.bpm ? [`${Math.round(a.bpm)} bpm`] : []), ...(a.paces ? ['in time'] : [])].join(' · ');

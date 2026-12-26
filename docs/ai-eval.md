@@ -91,6 +91,8 @@ cost has not grown much (the panel's total at the top).
 88. **Start:** a song whose bass has a line for its filter under its first clip. **Ask:** "Copy the first bass clip to bars 5 and 9." — `copyClip` alone, no `setLine`; the filter moves in the same way under both copies.
 89. **Start:** a song with a drum loop sliced to keys. **Ask:** "Show the beat as waveforms." — `showClip` with `as: "waves"` for its clips, nothing else changed.
 90. **Start:** a song at the tempo of a recorded guitar, played loosely. **Ask:** "The guitar is a bit out of time. Put it on the beat." — `analyze_sound` with its sample, then `stretchToBeat` with grid 0.5 or 0.25; no `splitAtHits` and no `putOnBeat`, which would leave gaps.
+91. **Start:** a song with a recording of singing. **Ask:** "Fade the voice down to half in bar 3, only there, and leave the rest." — `setClipVolumeLine` with points around bar 3 only, at about -6 dB; no `splitClip`, no `clipVolume` and no `setLine` for the track.
+92. **Start:** a song with a recording of singing, of which one long note is flat. **Ask:** "One note in bar 2 is flat. Put it in tune." — `analyze_sound` for how flat it is and when, then `setClipPitchLine` with two points at each end of that note, raised by about as much as it was flat; no `transposeRecording` for all of it and no split.
 
 ### Improving a MIDI file as it is opened
 

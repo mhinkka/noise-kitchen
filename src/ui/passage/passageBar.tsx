@@ -1,4 +1,4 @@
-// The play and record buttons of the piano roll and the recording editor, for the chosen bars and beats, and the button for whether the other tracks play along.
+// The play and record buttons of the piano roll and the recording editor, for the chosen bars and beats.
 import { LoopIcon } from '../loopIcon';
 import type { PassageControls } from './usePassage';
 
@@ -20,15 +20,5 @@ export function PassageBar({ passage, place, of = 'notes', noRecord }: { passage
         <LoopIcon />
       </button>
     </span>
-  );
-}
-
-/** Whether the other tracks play along. */
-export function OthersButton({ passage: { others, setOthers } }: { passage: PassageControls }) {
-  return (
-      <button className={'roll-others' + (others ? ' on' : '')} aria-pressed={others} onClick={() => setOthers(!others)}
-        title={others ? 'The other tracks play along with these buttons. Click to hear only this track.' : 'These buttons play only this track. Click to hear the other tracks too.'}>
-        <i className="swled" />Other tracks
-      </button>
   );
 }

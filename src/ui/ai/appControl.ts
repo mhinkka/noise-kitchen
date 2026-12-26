@@ -5,6 +5,7 @@ import type { Engine } from '../../audio/Engine';
 import { sceneState, slotState } from '../../core/launch';
 import { STAMPS } from '../../core/chordStamp';
 import { ROLL_LANES } from '../../core/lanes';
+import { REC_LANES } from '../../core/recordingPieces';
 import { loopSong, toggleLoop, trackName, type Song } from '../../core/song';
 import type { SubPath } from '../../core/subPath';
 import { THEMES } from '../../core/themes';
@@ -75,7 +76,7 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   rollLane: { kind: 'choice', values: [...ROLL_LANES], about: 'the strip under the piano roll: velocities (vel) or a lane' },
   rollDrums: { kind: 'bool', about: 'show a drum kit’s notes as a grid of drums in the piano roll' },
   rollStamp: { kind: 'choice', values: STAMPS.map(o => o.id), about: 'what a click in the piano roll writes: one note (off), the key’s chord (key) or a kind of chord' },
-  rollOthers: { kind: 'bool', about: 'let the other tracks play along with the piano roll’s or the recording editor’s own play button' },
+  recLane: { kind: 'choice', values: [...REC_LANES], about: 'the strip under the recording editor, where the volume or the pitch along recordings is painted' },
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
   sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },
   rollScale: { kind: 'bool', about: 'keep new and moved notes in the song’s key in the piano roll (the Scale button)' },

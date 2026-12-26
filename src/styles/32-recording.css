@@ -1,5 +1,9 @@
 /* The recording editor (ui/recording), which is laid out as the piano roll. From below: the backs of the pieces, the canvas with all waves, and the pieces with their handles */
 .rec-area{position:relative;min-height:90px;overflow:clip;background:var(--lane);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.rec-lanepiece{fill:color-mix(in srgb,var(--trk) 14%,var(--lane))}
+.rec-editor .roll-lanearea{background:color-mix(in srgb,var(--outside) 67%,var(--lane))}
+.rec-editor .rec-lanesemi{opacity:.45;stroke-dasharray:1 5}
+.rec-lanes{gap:6px}
 .rec-waves{position:absolute;top:0;pointer-events:none}
 .rec-back{position:absolute;top:3px;bottom:3px;border-radius:calc(5px*var(--corner));background:color-mix(in srgb,var(--trk) 50%,var(--clip-base))}
 .rec-back.sel{background:color-mix(in srgb,var(--trk) 74%,var(--clip-base))}

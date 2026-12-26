@@ -137,7 +137,6 @@ export class Engine implements AudioHost {
    */
   constructor(offline?: OfflineAudioContext) {
     this.useContext(offline ?? Engine.liveContext(this.rates.current()));
-    this.transport.subscribe(() => this.hearOnly(this.transport.passage?.only));
     if (offline) return;
     window.setInterval(() => { if (this.ctx.state === 'running') this.tick(); }, TICK_MS);
     // Restarting is left alone while sound is off or a module is busy, such as AUDIO recording
@@ -329,7 +328,7 @@ export class Engine implements AudioHost {
     this.setMaster(masterVol(s));
     const p = songEnginePatch(s, frozen);
     this.playing = s;
-    this.sync(p, trackLevels(s, this.alone));
+    this.sync(p, trackLevels(s));
     this.clips.load(songTakes(s));
     this.clips.fit(songFitted(s));
     this.frozen.set(frozen);
@@ -344,17 +343,8 @@ export class Engine implements AudioHost {
     if (this.playing) { this.clips.load(songTakes(this.playing)); this.clips.fit(songFitted(this.playing)); }
   }
 
-  /** The song last synced, and the track that is heard by itself while a passage of it plays alone. */
+  /** The song last synced. */
   private playing?: Song;
-  private alone?: string;
-
-  /** Lets only one track be heard, or all as they are mixed without it. */
-  private hearOnly(trackId?: string) {
-    if (trackId === this.alone || !this.playing) return;
-    this.alone = trackId;
-    this.levels = trackLevels(this.playing, trackId);
-    this.syncBuses(this.levels);
-  }
 
   /** Adds, changes and removes channel strips so they match the levels. */
   private syncBuses(levels: readonly TrackLevel[]) {

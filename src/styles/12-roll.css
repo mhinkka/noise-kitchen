@@ -21,10 +21,6 @@
 .roll-range i[data-edge=start]{left:-2px}
 .roll-range i[data-edge=end]{right:-2px}
 .roll-part{position:absolute;top:0;bottom:0;box-sizing:border-box;background:color-mix(in srgb,var(--focus) 12.2%,transparent);border:solid color-mix(in srgb,var(--focus-ink) 60%,transparent);border-width:0 1px;pointer-events:none}
-.tools .roll-others{display:flex;align-items:center;gap:6px;color:var(--mute);white-space:nowrap}
-.tools .roll-others.on{color:var(--ink)}
-.roll-others .swled{background:var(--lamp-dark);box-shadow:inset 0 0 0 1px var(--lamp-edge)}
-.roll-others.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
 .roll-bars span{position:absolute;bottom:2px;padding-left:5px;color:var(--mute);font:600 13px/1 var(--cond);pointer-events:none}
 .roll-main{display:flex}
 .roll-keys{--front:90deg;position:sticky;left:0;z-index:3;flex:none;width:var(--keys);box-sizing:border-box;background:var(--key-bed);border-right:1px solid var(--gap);touch-action:none;user-select:none;-webkit-user-select:none}

@@ -31,8 +31,8 @@ function hitOf(c: AudioClip, s: Song, hits: readonly Hit[]): number {
 
 /** What two pieces that sound the same have in common, as the rounds of a loop do: they share a key. */
 function soundKey(c: AudioClip, s: Song): string {
-  const { sample, at, secs, bpm, paces, semis, back, gain, fadeIn, fadeOut } = c.audio;
-  return JSON.stringify([sample, secs, bpm, paces, semis, back, gain, fadeIn, fadeOut, ...[at, c.length, c.loop ?? 0, secondsBetween(s, c.start, c.start + c.length)].map(x => x.toFixed(3))]);
+  const { sample, at, secs, bpm, paces, semis, back, gain, levels, bends, fadeIn, fadeOut } = c.audio;
+  return JSON.stringify([sample, secs, bpm, paces, semis, back, gain, levels, bends, fadeIn, fadeOut, ...[at, c.length, c.loop ?? 0, secondsBetween(s, c.start, c.start + c.length)].map(x => x.toFixed(3))]);
 }
 
 /**

@@ -242,12 +242,10 @@ then catches, so it has to come before it.
 
 **Decision.** The piano roll's play and record buttons run a `Passage` (`core/passage.ts`) on the one `Transport`
 (`playPassage`): some beats, once, without the song's loop, and then the playhead goes back to where the song stood.
-With *Other tracks* off, their notes and sequencers are left out, and their channel strips are silent too
-(`trackLevels(song, only)`). A recording gets the same beats as its bounds (`NoteRecorder.start(bounds)`).
+All tracks play along as they are mixed: to hear one alone, *S* in the editors is the solo of its track. (There was a setting
+*Other tracks* for the passage alone, until the user asked for the one switch.) A recording gets the same beats as its bounds (`NoteRecorder.start(bounds)`).
 
-**Why.** A second transport would play the same modules as the first, and each would end the other's notes. Leaving out
-the notes alone would not silence a sequencer that keeps its own tempo, and silencing the strips alone would let the
-tails of notes nobody heard come through when the passage ends.
+**Why.** A second transport would play the same modules as the first, and each would end the other's notes.
 
 **Don't.**
 - Leave the beat to stop at behind when a passage ends: the toolbar's Play would take it for the end of the song.
@@ -2050,3 +2048,31 @@ The menu of a recording had grown to some 24 entries, more than fit on a tablet.
 - **What would change nothing is shown dimmed**, not left out, so that the menu looks the same each time. For the hits, the recording editor finds them as the menu opens (`useHits`), and dims nothing until they are known.
 - **On the beat means within a few milliseconds** (`startsOnBeat` in `core/hits.ts`), since a cut lies 2 ms before its hit.
 - **Stretching goes on until nothing is left to move** (`stretchToGrid`): a hit that found no room at first may have some once those around it have moved.
+
+## 138. The volume painted along a recording is kept in seconds of its sample
+
+The recording editor has a strip (*Lane*) where the volume along recordings is painted: `AudioTake.levels`, points of `[seconds, gain]` joined by straight lines (`core/takeLines.ts`), where two at one moment make a jump.
+
+- **Seconds of the sample as it was recorded**, not beats of the clip. So moving, splitting, trimming, stretching and turning a clip round change no points: the piece just reads another part of the same line. A clip's `lanes` are in beats, and their volume moves the whole track, so they did not fit.
+- **`core/clipPainting.ts` goes between the song and the sample** by `firstSound`, `paceOf` and `back`. Painting one round of a repeating clip paints all, as all play the same seconds.
+- **A line, not steps.** The piano roll's lanes keep steps of 1/16 beat, as MIDI does. Here the points of the pointer are joined, which is smooth however near or far one looks. A click still sets one step of the grid.
+- **Played by `gainPoints`** with the fades, times `gain`, and never louder than `MAX_CLIP_GAIN`. A jump takes 4 ms (`JUMP`). Nothing is made ahead, so a stroke is heard at once.
+- **Thinned as a stroke ends** (`thinned`), judged by the height it is drawn at, and at most `MAX_TAKE_POINTS`. A 20-minute recording painted from end to end made 2800 points and 53 kB.
+- **Each take has its own** (`soundOf` in `core/takeChoices.ts`), as it belongs to the sound. A part cut out for a small file takes its stretch along (`linePart`).
+- **Pieces that were only split join without rendering** only while their lines are the same (`isRestOf`).
+
+**Don't.** Read `levels` by itself for how loud a clip is: `gain` counts too.
+
+## 139. The pitch painted along a recording is made by stretching it the other way first
+
+*Pitch* in the strip of the recording editor paints `AudioTake.bends`: semitones by seconds of the sample, kept and painted as the volume is (decision 138).
+
+- **Made ahead, with transposing** (`makeTake`), in the worker: the clip says *Working…* until it is there, and is silent meanwhile. A minute in stereo takes about a second.
+- **The recording is stretched along a map that bends as much the other way** (`PitchPath.stretchMap`), and then read at the changing speed. So a slide neither moves what comes after it nor makes the piece longer, and attacks stay within a few milliseconds. The speed is worked out every millisecond and goes evenly in between, so a jump in pitch does not click.
+- **One reader** (`between` in `core/madeTake.ts`) serves transposing and bending: the faster it reads, the wider its weights reach, which keeps out what would be too high.
+- **Up to 12 semitones either way, on top of `semis`.** The formants move along, as in transposing: a voice bent far up sounds smaller. The user listened to a trial (`tools/bendTrial/`) and found it good enough.
+- **Pieces that go on into each other share one line**, for the volume as well (`alongWith` in `core/clipPainting.ts`): a stroke within one is written into the others too, where it does not show. If they differed, each would be made by itself: the sound would not go on over the cut without a seam, and they could not be joined without rendering.
+- **The key of what is made holds a short name for the line** (`nameOf` in `core/audioTime.ts`), worked out from its points, as there may be thousands.
+- **Notes written from the melody of a recording** take the bend in the middle of each note into account.
+
+**Don't.** Smooth what is painted to avoid clicks: there are none to avoid, and a note put right would slide into its pitch.

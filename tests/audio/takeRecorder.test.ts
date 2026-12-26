@@ -132,7 +132,7 @@ describe('TakeRecorder', () => {
     chunk(0.3);
     transport.stop();
     // As recording a passage does while a take of the song runs: the passage plays before its take begins
-    transport.playPassage({ from: 4, to: 8, only: undefined, loop: true });
+    transport.playPassage({ from: 4, to: 8, loop: true });
     takes.begin('second', { from: 4, to: 8 });
     await wait(); // the first take ends meanwhile, and leaves the second alone
     run(1.0);

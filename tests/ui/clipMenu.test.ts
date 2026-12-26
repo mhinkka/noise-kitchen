@@ -20,8 +20,8 @@ describe('the menu of a clip', () => {
       ['edit'], ['fit', 'Volume: louder quieter level', 'Pitch: semis melody', 'Playback: back repeat loop', 'Sample: slice sampleinfo analyse save'],
       ['split', 'whole'], ['copy', 'cut', 'dup'], ['grid'], ['remove', 'all']]);
     expect(groups(facts)).toEqual([['edit', 'humanize', 'bounce'], ['Playback: repeat loop'], ['split'], ['copy', 'cut', 'dup', 'duplinked'], ['grid', 'gridlinked'], ['remove', 'all']]);
-    const more = { ...facts, crossfades: true, stacks: true, take: { ...take, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };
-    expect(groups(more)[1]).toEqual(expect.arrayContaining(['Volume: louder quieter level crossfade nofades', 'Takes: round stack']));
+    const more = { ...facts, crossfades: true, stacks: true, take: { ...take, levels: [[0, 0.5]] as const, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };
+    expect(groups(more)[1]).toEqual(expect.arrayContaining(['Volume: louder quieter level nolevels crossfade nofades', 'Takes: round stack']));
   });
   it('leaves out what the recording editor has no use for, and what a place in the grid cannot do', () => {
     expect(has({ ...facts, take, where: 'editor' })).not.toContain('edit');

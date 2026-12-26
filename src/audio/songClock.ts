@@ -22,8 +22,6 @@ export interface SongClock {
   position(): number;
   /** Whether the sequencer with this engine id keeps to the song: it is on a track that follows it. */
   follows(id: string): boolean;
-  /** Whether the song is playing the track of the module with this engine id: not while another track is played alone. */
-  plays(id: string): boolean;
   /** Whether the sequencer was stopped with the song, and so waits although its Run is on. */
   isHeld(id: string): boolean;
   /** Lets a held sequencer go, so that its Run works again while the song is stopped. */
@@ -52,7 +50,7 @@ export class SongFollower {
     const song = this.clock();
     if (!run) { if (!song.playing) song.release(this.id); return 'off'; }
     if (!song.follows(this.id)) return 'free';
-    if (song.playing) return song.plays(this.id) ? 'song' : 'off';
+    if (song.playing) return 'song';
     return song.isHeld(this.id) ? 'off' : 'free';
   }
 

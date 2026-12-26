@@ -118,6 +118,8 @@
 /* Buttons with a light, as Cables in the toolbar; Mute and Solo light up in the colours they have on MIX-8 */
 .trk-head .trk-tog{display:flex;align-items:center;gap:5px;padding-inline:6px;font-size:13px;font-weight:600;color:var(--mute)}
 .trk-head .trk-tog.on{color:var(--ink-soft)}
+.tools .viewbar .trk-tog,.tools.viewbar .trk-tog{display:flex;align-items:center;gap:6px;color:var(--mute)}
+:is(.tools .viewbar,.tools.viewbar) .trk-tog.on{color:var(--ink)}
 .trk-tog .swled{background:var(--lamp-dark);box-shadow:inset 0 0 0 1px var(--lamp-edge)}
 .trk-tog.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
 .trk-mute.on .swled{background:var(--bad);box-shadow:0 0 calc(8px*var(--glow)) var(--bad)}

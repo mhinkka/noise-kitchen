@@ -1,8 +1,9 @@
 // The rules of the recording editor, and that it cuts, trims and moves as the timeline does.
 import { describe, expect, it } from 'vitest';
 import { audioClip, type AudioClip } from '../../src/core/audioClips';
-import { atSpeed, gainOfLine, lineOfGain, paceNow, recordingsOn, recordingZooms, stillOpen, zoomToFit } from '../../src/core/recordingPieces';
+import { atSpeed, paceNow, recordingsOn, recordingZooms, stillOpen, zoomToFit } from '../../src/core/recordingPieces';
 import { changeInSlot, slotSong } from '../../src/core/slotSong';
+import { gainOfLine, lineOfGain } from '../../src/core/takeLines';
 import { makeClip, songFromPatch, putClip, type Clip, type Song } from '../../src/core/song';
 import { resizeClip } from '../../src/core/timeline';
 import { needsSound, waveColumns } from '../../src/core/waveColumns';

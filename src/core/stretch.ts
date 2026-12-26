@@ -28,7 +28,7 @@ const COARSE = 8000;
 interface Move { at: number; over: number; shift: number; alike: number }
 
 /** The other side of a map: x at one side to the other side. */
-function along(map: TimeMap, x: number, from: 0 | 1): number {
+export function along(map: TimeMap, x: number, from: 0 | 1): number {
   const to = from ? 0 : 1;
   if (map.length < 2) return x + (map.length ? map[0][to] - map[0][from] : 0);
   // The first place at or after x, by halves, as a recording stretched between its hits has hundreds

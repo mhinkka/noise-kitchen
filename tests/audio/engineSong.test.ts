@@ -53,26 +53,6 @@ describe('Engine.syncSong', () => {
     }
   });
 
-  it('lets one track be heard alone while a passage of it plays, even a muted one, and then mixes as before', () => {
-    const { engine, song } = playing(), [a, b] = song.tracks.map(t => t.id);
-    const mixed = { ...song, tracks: song.tracks.map(t => (t.id === a ? { ...t, mute: true } : t)) };
-    engine.syncSong(mixed);
-    const gains = () => {
-      const levels = (engine as unknown as { levels: { id: string; gain: number }[] }).levels;
-      return [a, b].map(id => levels.find(l => l.id === id)!.gain > 0);
-    };
-    expect(gains()).toEqual([false, true]);
-    engine.transport.playPassage({ from: 0, to: 4, only: a });
-    expect(gains()).toEqual([true, false]);
-    engine.syncSong({ ...mixed, bpm: 90 }); // a change of the song meanwhile
-    expect(gains()).toEqual([true, false]);
-    engine.transport.changePassage({ only: undefined });
-    expect(gains()).toEqual([false, true]);
-    engine.transport.changePassage({ only: a });
-    engine.transport.stop();
-    expect(gains()).toEqual([false, true]);
-  });
-
   it('takes a removed track out of the sound, strip and all', () => {
     const { engine, song } = playing(), strip = speakersOf(audioOf(engine, song, 0));
     engine.syncSong(removeTrack(song, song.tracks[0].id));

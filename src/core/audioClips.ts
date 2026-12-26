@@ -6,11 +6,12 @@
 import { fittedAt, fittedFor, MAX_TAKE_BPM, MIN_TAKE_BPM, paceOf, sanitizePaces, type Fitted, type PartPace } from './audioTime';
 import { tidySemis } from './audioTurn';
 import { fadesOf, type PieceShape } from './clipFades';
-import { dbOf } from './levels';
+import { dbOf, MAX_CLIP_GAIN } from './levels';
 import { uid } from './patch';
 import { allClips, slotClips } from './slots';
 import type { Clip, Song } from './song';
 import { beatsIn, secondsBetween, type Tempo } from './songTime';
+import { playedLine, sameLine, sanitizeLine, type TakeLine } from './takeLines';
 import { clipSamples, sanitizeSpares, takesIn, type Spares } from './takeChoices';
 import { firstSound, sanitizeRounds, type Rounds } from './takeRounds';
 
@@ -25,6 +26,10 @@ export interface AudioTake {
   secs: number;
   /** How loud it plays, as a gain; 1 when missing. */
   gain?: number;
+  /** How loud it plays along the way, beside `gain`: points in seconds of the sample. See core/takeLines.ts. */
+  levels?: TakeLine;
+  /** How much higher it sounds along the way, in semitones, beside `semis`: likewise. */
+  bends?: TakeLine;
   /** How long it fades in at the start of the clip, and out at its end, in seconds; missing for not at all. See core/clipFades.ts. */
   fadeIn?: number;
   fadeOut?: number;
@@ -44,8 +49,6 @@ export interface AudioTake {
 
 /** The ids an audio clip can name: those samples are stored under, and those of the app's own samples. */
 export const SAMPLE_ID = /^(?:smp-[\w-]+|builtin:\w+)$/;
-/** The loudest an audio clip plays, as a gain. */
-export const MAX_CLIP_GAIN = 4;
 /** The longest a recording can be, in seconds: what 25 MB of 16-bit mono at 48 kHz holds, and more than enough for a loop. */
 export const MAX_TAKE_SECS = 30 * 60;
 
@@ -62,10 +65,11 @@ export function sanitizeTake(x: unknown): AudioTake | null {
   const at = num(r.at) ?? 0, secs = num(r.secs) ?? 0, gain = num(r.gain), fadeIn = num(r.fadeIn) ?? 0, fadeOut = num(r.fadeOut) ?? 0;
   if (secs <= 0) return null;
   // Those have none of their own
-  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), paces = sanitizePaces(r.paces), semis = tidySemis(num(r.semis) ?? 0), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
+  const rounds = sanitizeRounds(r.rounds), bpm = num(r.bpm), paces = sanitizePaces(r.paces), semis = tidySemis(num(r.semis) ?? 0), levels = sanitizeLine(r.levels, secs), bends = sanitizeLine(r.bends, secs, 'bends'), spares = sanitizeSpares(r.spares, o => sanitizeTake({ ...(o as object), spares: undefined }));
   return {
     sample: r.sample, at: Math.max(-1e5, Math.min(1e5, at)), secs: Math.min(MAX_TAKE_SECS, secs),
     ...(gain !== undefined && gain !== 1 ? { gain: Math.max(0, Math.min(MAX_CLIP_GAIN, gain)) } : {}),
+    ...(levels ? { levels } : {}), ...(bends ? { bends } : {}),
     ...(fadeIn > 0 ? { fadeIn: Math.min(MAX_TAKE_SECS, fadeIn) } : {}), ...(fadeOut > 0 ? { fadeOut: Math.min(MAX_TAKE_SECS, fadeOut) } : {}), ...(rounds ? { rounds } : {}),
     ...(bpm && bpm >= MIN_TAKE_BPM && bpm <= MAX_TAKE_BPM ? { bpm, ...(paces ? { paces } : {}) } : {}), ...(semis ? { semis } : {}), ...(r.back === true ? { back: true } : {}), ...(spares ? { spares } : {}),
   };
@@ -98,11 +102,11 @@ const hasTake = (a: AudioClip, b: AudioClip) =>
  * Parts that play different rounds go on too, at the same place of the loop: the player went on there, though in another round. So do parts
  * that play different takes of those laid over each other.
  */
-function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
+export function goesOn(a: AudioClip, b: AudioClip, t: Tempo): boolean {
   if (a === b || Math.abs(a.start + a.length - b.start) > MEET_BEATS || a.audio.fadeOut || b.audio.fadeIn) return false;
   if (a.audio.sample !== b.audio.sample) return hasTake(a, b) || hasTake(b, a);
   // One stretched between its hits has one where it meets the other, which lies in its place in both
-  if ((!(a.audio.paces || b.audio.paces) && a.audio.bpm !== b.audio.bpm) || a.audio.semis !== b.audio.semis || a.audio.back !== b.audio.back) return false;
+  if ((!(a.audio.paces || b.audio.paces) && a.audio.bpm !== b.audio.bpm) || a.audio.semis !== b.audio.semis || a.audio.back !== b.audio.back || !sameLine(a.audio.bends, b.audio.bends)) return false;
   const was = placeAt(a, 'end', t), now = placeAt(b, 'start', t);
   if (was === undefined || now === undefined || now >= b.audio.secs) return false;
   const each = (a.audio.rounds ?? b.audio.rounds)?.each, off = was - now;
@@ -130,7 +134,7 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
       const fitted = fittedFor(c, tempo, anchor, c.audio), offset = secondsBetween(tempo, anchor, start) - (fitted?.late ?? 0);
       const others = clips.filter(isAudioClip);
       out.push({
-        clip: c.id, sample: c.audio.sample, start, end: roundEnd, anchor, offset, ...(fitted ? { fitted } : {}), gain: c.audio.gain ?? 1, fades: fadesOf(c, tempo),
+        clip: c.id, sample: c.audio.sample, start, end: roundEnd, anchor, offset, ...(fitted ? { fitted } : {}), gain: c.audio.gain ?? 1, ...(c.audio.levels ? { levels: playedLine(c.audio.levels, c.audio.secs, !!c.audio.back, fitted) } : {}), fades: fadesOf(c, tempo),
         into: secondsBetween(tempo, c.start, start), left: secondsBetween(tempo, roundEnd, clipEnd),
         // After a jump the clip before it does not play, so there is nothing to go on from
         joinIn: start === c.start && !(jump && start === from) && others.some(a => goesOn(a, c, tempo)),
@@ -145,7 +149,7 @@ export function audioStarting(clips: readonly Clip[], from: number, to: number, 
 export const songTakes = (s: Song): string[] => [...new Set(s.tracks.flatMap(t => allClips(t).flatMap(clipSamples)))];
 
 /** Whether a recording does not simply play as it was recorded. */
-const isMade = (a: AudioTake) => !!(a.bpm || a.semis || a.back);
+const isMade = (a: AudioTake) => !!(a.bpm || a.semis || a.back || a.bends);
 
 /** How the song's recordings are stretched to its tempo, transposed and turned round, each way once: what must be ready before they play. */
 export function songFitted(s: Song): Fitted[] {

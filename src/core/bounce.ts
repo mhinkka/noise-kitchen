@@ -2,7 +2,7 @@
 // sound is cut into clips, and the song with those in it. Pure rules: audio/bouncer.ts renders and keeps the sound, ui/tracks/bounceDialog.tsx
 // shows how far it is. See decision 125.
 import type { AudioTake } from './audioClips';
-import { MAX_CLIP_GAIN } from './audioClips';
+import { MAX_CLIP_GAIN } from './levels';
 import { barAt, barNumberAt, barsBetween } from './bars';
 import { EDGE } from './clipFades';
 import { placedSlot, putSlot, sceneName, slotPlace } from './launchGrid';

@@ -1,7 +1,7 @@
 // What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
 import { barAt, barNumberAt, barOfBeat } from '../bars';
-import { gainDb, type AudioTake } from '../audioClips';
+import { gainDb, type AudioClip, type AudioTake } from '../audioClips';
 import { shownOf } from '../audioTime';
 import { noteName } from '../params';
 import { chordName } from '../chords';
@@ -10,6 +10,9 @@ import { placedSections } from '../sections';
 import { followText } from '../followClips';
 import { heardClip } from '../songPlayback';
 import { linkedTo } from '../clipLinks';
+import { lineCorners } from '../clipPainting';
+import type { LineKind } from '../takeLines';
+import { dbOf } from '../levels';
 import { keyAt, keyName } from '../scales';
 import { instrumentName } from '../instrumentInfo';
 import { barCount, trackName, type Clip, type Note, type Song, type Track } from '../song';
@@ -130,6 +133,15 @@ function takeList(a: AudioTake): string[] {
   return all.length > said.length ? [...said, `and ${all.length - said.length} more`] : said;
 }
 
+/** The volume or pitch painted along a recording, by bar and in dB or semitones as setClipVolumeLine and setClipPitchLine take it, in its first round; or only that there is one, unless the clip itself was asked for. */
+function paintedLine(c: AudioClip, s: Song, kind: LineKind, whole: boolean): string {
+  if (!whole) return 'painted; ask for this clip to see it';
+  const all = lineCorners(c, s, c.start, c.start + (c.loop ?? c.length), kind)[0] ?? [];
+  const text = (v: number) => (kind === 'bends' ? `${Math.round(v * 100) / 100} semitones` : v > 1e-3 ? `${Math.round(dbOf(v) * 10) / 10} dB` : 'silence');
+  const said = all.slice(0, POINTS_LISTED).map(p => `${text(p.value)} at bar ${beats(barOfBeat(s, p.beat))}`);
+  return `${said.join(', ')}${all.length > said.length ? `, and ${all.length - said.length} more points` : ''}`;
+}
+
 /** A clip in one line, or with its notes: as many as are listed at a time, from note number notesFrom on, counted from 1. */
 export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<string, unknown> {
   const out: Record<string, unknown> = {
@@ -147,6 +159,8 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
     if (c.audio?.semis) out.transposed = `${c.audio.semis} semitones`;
     if (c.audio?.back) out.playsBackwards = true;
     if (c.audio?.gain !== undefined) out.volume = `${Math.round(gainDb(c.audio) * 10) / 10} dB`;
+    if (c.audio?.levels) out.volumeLine = paintedLine(c as AudioClip, s, 'levels', notesFrom !== undefined);
+    if (c.audio?.bends) out.pitchLine = paintedLine(c as AudioClip, s, 'bends', notesFrom !== undefined);
     if (c.audio?.fadeIn) out.fadesIn = `${beats(c.audio.fadeIn)} seconds`;
     if (c.audio?.fadeOut) out.fadesOut = `${beats(c.audio.fadeOut)} seconds`;
   }

@@ -68,7 +68,7 @@ export class FittedTakes {
     const buffer = await getBuffer(ctx, f.sample);
     if (!buffer) return null;
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => soundOf(buffer.getChannelData(c), buffer.sampleRate, f));
-    const out = await this.stretcher.run({ channels, rate: buffer.sampleRate, map: f.map, secs: f.secs, semis: f.semis, back: f.back }), length = out[0].length;
+    const out = await this.stretcher.run({ channels, rate: buffer.sampleRate, map: f.map, secs: f.secs, semis: f.semis, back: f.back, bends: f.bends }), length = out[0].length;
     if (!length) return null;
     const made = new AudioBuffer({ numberOfChannels: out.length, length, sampleRate: buffer.sampleRate });
     out.forEach((x, c) => made.copyToChannel(x, c));

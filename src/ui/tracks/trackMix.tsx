@@ -45,6 +45,11 @@ export function TrackToggle({ track, kind, on, text, label, title, set, edits }:
   );
 }
 
+/** The button that solos a track, in its head, its strip in the mixer, and the editors of its clips. */
+export const SoloToggle = ({ track: t, edits }: { track: Track; edits: SongEdits }) => (
+  <TrackToggle track={t} kind="solo" on={!!t.solo} text="S" label="Solo" title="Solo: hear only the soloed tracks" edits={edits} set={s => mixTrack(s, t.id, { solo: !t.solo })} />
+);
+
 /** The buttons every track has in the mix: Enabled, Mute and Solo. Arm and the rest belong to the head of its row. between: what goes after Enabled. */
 export function MixToggles({ track: t, edits, between }: { track: Track; edits: SongEdits; between?: React.ReactNode }) {
   return (
@@ -53,7 +58,7 @@ export function MixToggles({ track: t, edits, between }: { track: Track; edits: 
         title={t.off ? 'Enabled: this track is off and is not computed. Switch it on to play it.' : 'Enabled: switch off to stop computing this track, which spares the processor'} />
       {between}
       <TrackToggle track={t} kind="mute" on={!!t.mute} text="M" label="Mute" title="Mute: silence this track" edits={edits} set={s => mixTrack(s, t.id, { mute: !t.mute })} />
-      <TrackToggle track={t} kind="solo" on={!!t.solo} text="S" label="Solo" title="Solo: hear only the soloed tracks" edits={edits} set={s => mixTrack(s, t.id, { solo: !t.solo })} />
+      <SoloToggle track={t} edits={edits} />
     </>
   );
 }

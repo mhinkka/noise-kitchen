@@ -75,7 +75,7 @@ describe('Transport', () => {
   it('tells them for a passage that loops, too', () => {
     const s = song([note(60, 2, 1)]), { id } = s.tracks[0];
     load(s);
-    transport.playPassage({ from: 2, to: 4, loop: true, only: id });
+    transport.playPassage({ from: 2, to: 4, loop: true });
     const heard = [0.5, 1.5, 2.5, 3.5].map(t => { run(t); return transport.pitchesNow(id); });
     expect(heard).toEqual([[60], [], [60], []]);
   });
@@ -288,7 +288,7 @@ describe('Transport', () => {
       transport.playPassage({ from: 2, to: 4, loop: true });
       run(4.5);
       expect(log.filter(l => l[0] === '+')).toEqual(['+60@0.050 track', '+60@2.050 track', '+60@4.050 track']);
-      transport.changePassage({ loop: false });
+      transport.loopPassage(false);
       run(6.5);
       expect(log.filter(l => l[0] === '+')).toHaveLength(3);
       expect([transport.playing, transport.position()]).toEqual([false, 0]);
@@ -298,21 +298,10 @@ describe('Transport', () => {
       load(song([note(60, 0, 1)]));
       transport.playPassage({ from: 0, to: 2 });
       run(1);
-      transport.changePassage({ loop: true });
+      transport.loopPassage(true);
       run(3);
       expect(log.filter(l => l[0] === '+')).toEqual(['+60@0.050 track', '+60@2.050 track']);
       transport.stop();
-    });
-
-    it('can leave out the other tracks, also while it plays', () => {
-      const s = song([note(60, 0, 0.5), note(62, 2, 0.5)]);
-      load(s);
-      transport.playPassage({ from: 0, to: 4, only: 'another' });
-      run(1);
-      expect(log.filter(l => l[0] === '+')).toEqual([]);
-      transport.changePassage({ only: undefined });
-      run(3);
-      expect(log.filter(l => l[0] === '+')).toEqual(['+62@2.050 track']);
     });
   });
 
@@ -379,14 +368,11 @@ describe('sequencers in a song', () => {
     expect(rises('seq', 'gate')).toEqual([]);
   });
 
-  it('step in a passage of their own track, and wait in one of another', () => {
-    const { run, rises, transport, s } = playing(seq8(1));
-    transport.playPassage({ from: 0, to: 1, only: s.tracks[0].id });
+  it('step in a passage of the song', () => {
+    const { run, rises, transport } = playing(seq8(1));
+    transport.playPassage({ from: 0, to: 1 });
     run(1.5);
     expect(rises('seq', 'gate')).toEqual([0.05, 0.3, 0.55, 0.8]);
-    transport.playPassage({ from: 0, to: 1, only: 'another' });
-    run(0.5);
-    expect(rises('seq', 'gate')).toEqual([]);
   });
 
   it('run by themselves again once Run is switched off and on', () => {
