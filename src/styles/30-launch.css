@@ -63,3 +63,4 @@
 .lg-says{color:var(--on-text);font-size:13px;white-space:nowrap}
 .lg-on{width:8px;height:8px;border-radius:50%;background:var(--on-text)}
 .tools.viewbar.lg-bar{z-index:49}
+@media (any-pointer:coarse){.lg-more{width:34px;height:38px}}

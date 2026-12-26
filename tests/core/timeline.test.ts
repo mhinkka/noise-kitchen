@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addTrack, loopSong, makeClip, putClip, songFromPatch, type Clip } from '../../src/core/song';
 import { notesStarting } from '../../src/core/songPlayback';
-import { beatInClip, clipsBetween, barStep, drawnSpan, duplicateClips, gridOf, intoSight, landingPlace, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
+import { beatInClip, clipsBetween, barStep, drawnSpan, duplicateClips, gridOf, intoSight, landingPlace, nearestZoom, placedClips, resizeClip, shiftClips, snapDown, snapTo, spanOf, timelineBeats, ZOOMS, zoomStep, type PlacedClip } from '../../src/core/timeline';
 import { voicePatch } from '../fixtures';
 
 const note = (pitch: number, start: number) => ({ pitch, start, length: 0.5, vel: 1 });
@@ -34,6 +34,7 @@ describe('landingPlace', () => {
 describe('zoom and grid', () => {
   it('steps through the levels and stops at the last', () => {
     expect([zoomStep(16, 1), zoomStep(16, -1), zoomStep(17, -1)]).toEqual([24, 12, 16]);
+    expect([nearestZoom(16), nearestZoom(19), nearestZoom(20), nearestZoom(0.1), nearestZoom(999), nearestZoom(5, [1, 4, 9])]).toEqual([16, 16, 24, 2, 128, 4]);
     expect([zoomStep(ZOOMS[0], -1), zoomStep(ZOOMS[ZOOMS.length - 1], 1)]).toEqual([2, 128]);
   });
 

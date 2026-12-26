@@ -14,6 +14,7 @@ import { bringing, broughtBy, linesCarried } from '../../core/lineMoves';
 import { copyOfClips, placeCopies, type Copied } from '../../core/trackCopy';
 import { clipsBetween, copyClips, duplicateClips, placedClips, resizeClip, shiftClips, drawnSpan, snapTo, spanOf, stepAt, type Grid, type PlacedClip } from '../../core/timeline';
 import { useLatest } from '../hooks';
+import { addsToSelection } from '../selectMore';
 import { useSettings } from '../settings';
 import type { OverlapChoice } from './overlapDialog';
 import { pressDrag } from './pressDrag';
@@ -115,7 +116,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
   const clipDown = (e: React.PointerEvent, trackId: string, clip: Clip) => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.stopPropagation();
-    const was = selected.includes(clip.id), add = e.shiftKey || e.ctrlKey || e.metaKey, mouse = e.pointerType === 'mouse';
+    const was = selected.includes(clip.id), add = addsToSelection(e), mouse = e.pointerType === 'mouse';
     if (mouse && !was && !add) select([clip.id]);
     const beat0 = beatAt(e.clientX), row0 = rowAt(e.clientY);
     let moving: PlacedClip[] = [], landing: PlacedClip[] | null = null, swap: PlacedClip[] = [], rearranged: Rearranged | undefined, copying = false;

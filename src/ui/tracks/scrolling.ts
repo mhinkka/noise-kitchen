@@ -2,15 +2,17 @@
 // the playhead.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Transport } from '../../audio/transport';
-import { zoomStep } from '../../core/timeline';
+import { nearestZoom, zoomStep } from '../../core/timeline';
 import { useLatest, useRaf } from '../hooks';
+import { watchPinch } from '../pinch';
 import { PlayheadView } from './playheadView';
+import { isDragging } from './pressDrag';
 
 /** How much wheel, in pixels, makes one zoom step: a notch of a mouse wheel, or a short pinch on a trackpad. */
 const WHEEL_STEP = 60;
 
 /**
- * Zooming a scroller, with Ctrl or ⌘ and the wheel too. zoom: pixels per beat; inset: the width of what covers its
+ * Zooming a scroller, with Ctrl or ⌘ and the wheel too, or with two fingers. zoom: pixels per beat; inset: the width of what covers its
  * left side; onZoom: keeps a new zoom; zooms: the steps, if not those of the timeline. Returns a function that zooms a step in (1) or out (−1), keeping the beat at
  * `at` pixels from the left in place.
  */
@@ -43,6 +45,27 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
     s.addEventListener('wheel', wheel, { passive: false });
     return () => s.removeEventListener('wheel', wheel);
   }, [scroller, zoomRef, insetRef]);
+
+  // Two fingers: the beat first between them stays between them, so that they also scroll. In steps, as the lines and names of bars are made for those
+  const now = useLatest({ zoom, zooms });
+  useEffect(() => {
+    const s = scroller.current!, xIn = (x: number) => Math.max(0, x - s.getBoundingClientRect().left - insetRef.current);
+    let from = 1, beat = 0;
+    return watchPinch(s, {
+      begin: middle => {
+        if (isDragging()) return false;
+        from = now.current.zoom;
+        beat = (s.scrollLeft + xIn(middle.x)) / from;
+        return true;
+      },
+      move: (ratio, middle) => {
+        const next = nearestZoom(from * ratio, now.current.zooms), x = xIn(middle.x);
+        if (next === now.current.zoom) { s.scrollLeft = beat * next - x; return; }
+        keep.current = { beat, x };
+        onZoomRef.current(next);
+      },
+    });
+  }, [scroller, now, insetRef, onZoomRef]);
   return zoomBy;
 }
 

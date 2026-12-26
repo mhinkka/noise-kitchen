@@ -42,3 +42,4 @@
 .mlt-noenv{display:grid;justify-items:center;gap:10px;padding:26px 20px;color:var(--panel-soft);text-align:center}
 .mlt-bottom{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:end}
 .mlt-main{display:flex;gap:6px}
+@media (any-pointer:coarse){.mlt-row{height:30px}.mlt-row button{width:32px;height:30px}.mlt-tabs .tg{height:30px}}

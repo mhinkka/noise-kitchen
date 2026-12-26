@@ -10,6 +10,7 @@ import { MIN_LENGTH, type Clip, type Note } from '../../core/song';
 import { snapDown, snapTo, stepAt, stepEnd, type Grid } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
+import { addsToSelection } from '../selectMore';
 import { notesLabel } from '../../core/undoLabels';
 
 /** The piano roll as a drag sees it. */
@@ -85,7 +86,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
   const noteDown = (e: React.PointerEvent, note: Note, edge?: 'start' | 'end') => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.stopPropagation();
-    const was = selected.includes(note), add = e.shiftKey || e.ctrlKey || e.metaKey, mouse = e.pointerType === 'mouse';
+    const was = selected.includes(note), add = addsToSelection(e), mouse = e.pointerType === 'mouse';
     if (mouse && !was && !add) select([note]);
     if (mouse) hear([note]);
     const beat0 = beatAt(e.clientX), pitch0 = pitchAt(e.clientY), prev = selected;
@@ -126,7 +127,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
   const gridDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     const mouse = e.pointerType === 'mouse', beat0 = beatAt(e.clientX), at = pitchAt(e.clientY), pitch = fit(at, beat0, e.altKey), prev = selected;
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    if (addsToSelection(e)) {
       pressDrag(e, {
         scroller, inset,
         move: p => {

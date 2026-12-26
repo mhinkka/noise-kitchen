@@ -2,6 +2,7 @@
 // and a two-finger pinch on touch screens. The rack is scaled with a CSS transform, so its layout is the
 // same at every zoom; code that turns screen points into rack points divides by rackScale.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { watchPinch } from './pinch';
 
 const ZOOM_KEY = 'modsynth.zoom.v1';
 export const ZOOM_MIN = 0.25;
@@ -104,49 +105,17 @@ export function useRackZoom() {
   useEffect(() => {
     const s = scroller.current;
     if (!s) return;
-    let pinch: { d0: number; z0: number; rack: Pt } | null = null;
-    let onControl = false;
-    let frame = 0, pending: { z: number; at: Pt; rack: Pt } | null = null;
-    const two = (e: TouchEvent) => {
-      const [a, b] = [e.touches[0], e.touches[1]];
-      return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), mid: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 } };
-    };
-    const start = (e: TouchEvent) => {
-      if (e.touches.length === 1) onControl = !!(e.target as Element | null)?.closest?.(TOUCH_CONTROLS);
-      else if ((e.target as Element | null)?.closest?.(TOUCH_CONTROLS)) onControl = true;
-      if (e.touches.length !== 2 || onControl) { pinch = null; return; }
-      const { d, mid } = two(e);
-      const r = s.getBoundingClientRect(), z = zoomRef.current;
-      pinch = { d0: Math.max(d, 1), z0: z, rack: { x: (s.scrollLeft + mid.x - r.left) / z, y: (s.scrollTop + mid.y - r.top) / z } };
-    };
-    const move = (e: TouchEvent) => {
-      if (!pinch || e.touches.length !== 2) return;
-      if (e.cancelable) e.preventDefault();
-      const { d, mid } = two(e);
-      pending = { z: pinch.z0 * d / pinch.d0, at: mid, rack: pinch.rack };
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pending) zoomTo(pending.z, pending.at, pending.rack); pending = null; });
-    };
-    const end = (e: TouchEvent) => {
-      if (e.touches.length < 2) pinch = null;
-      if (!e.touches.length) onControl = false;
-    };
-    // Safari's own pinch gesture would zoom the whole page
-    const gesture = (e: Event) => { if (pinch) e.preventDefault(); };
-    s.addEventListener('touchstart', start, { passive: true });
-    s.addEventListener('touchmove', move, { passive: false });
-    s.addEventListener('touchend', end);
-    s.addEventListener('touchcancel', end);
-    s.addEventListener('gesturestart', gesture);
-    s.addEventListener('gesturechange', gesture);
-    return () => {
-      cancelAnimationFrame(frame);
-      s.removeEventListener('touchstart', start);
-      s.removeEventListener('touchmove', move);
-      s.removeEventListener('touchend', end);
-      s.removeEventListener('touchcancel', end);
-      s.removeEventListener('gesturestart', gesture);
-      s.removeEventListener('gesturechange', gesture);
-    };
+    let z0 = 1, held: Pt = { x: 0, y: 0 };
+    return watchPinch(s, {
+      begin: (mid, touched) => {
+        if (touched.some(el => el?.closest?.(TOUCH_CONTROLS))) return false;
+        const r = s.getBoundingClientRect(), z = zoomRef.current;
+        z0 = z;
+        held = { x: (s.scrollLeft + mid.x - r.left) / z, y: (s.scrollTop + mid.y - r.top) / z };
+        return true;
+      },
+      move: (ratio, mid) => zoomTo(z0 * ratio, mid, held),
+    });
   }, [zoomTo]);
 
   return { scroller, box, rack, zoom, zoomTo };

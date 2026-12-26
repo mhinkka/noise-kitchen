@@ -2001,3 +2001,14 @@ A clip that is moved or copied takes the stretch of each line of its track that 
 - **A wave counts as drawn when it covers 8 % of the height.** The flat line of that fault covers 3 %, the quietest sample 15 %. The check was tried against a build with the fault put back, which it finds.
 - **Errors count too**: anything in the console, not caught, or refused by the page's own policy fails the check during which it came.
 - **Not part of `npm run check`**, as it needs Firefox and a build. Run it after changes to drawing, sound or storage.
+
+## 134. A Select button and two fingers, for touch screens
+
+Going through the app as a tablet user showed that all worked with a finger but selecting several clips, notes or modules, and so whatever is done to several: joining, closing gaps, changing how they look.
+
+- **A button, not a gesture.** Holding a finger already opens the menu of a clip, and a drag scrolls. *Select* (`ui/selectMore.tsx`) stands in for the Ctrl key, with the light the other switches have. A hold still opens the menu, now for all selected.
+- **One switch for all views, not kept over a reload**, as Ctrl is one key, and a forgotten switch would puzzle.
+- **It shows only where a screen can be touched**, also on a laptop with one. With a mouse and keyboard it would only take room.
+- **In the piano roll a drag then draws a box**, as with Ctrl, so one finger does not scroll there meanwhile; two do.
+- **A pinch zooms the tracks and the editors in the steps their buttons have**, as grids and names of bars are drawn for those. The beat first between the fingers stays between them. A second finger ends a press that is not yet a drag, so that a pinch never opens a menu; a drag goes on.
+- **Small controls on modules look as before**, but take presses from around them. Lists and boxes, where there is room, are larger.

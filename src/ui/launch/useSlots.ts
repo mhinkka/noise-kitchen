@@ -11,6 +11,7 @@ import { useLatest } from '../hooks';
 import { pressDrag } from '../tracks/pressDrag';
 import type { SongEdits } from '../tracks/songEdits';
 import { trackClipboard } from '../tracks/trackClipboard';
+import { addsToSelection } from '../selectMore';
 import type { SlotHandlers } from './slotRow';
 
 /** Where the menu of a place is open. clip: the one pressed, if any. */
@@ -77,7 +78,7 @@ export function useSlots({ song, shownId, edits, launch, scroller, inset, flash,
     },
     down: (e, trackId, sceneId, clip) => {
       if (e.button !== 0 || !e.isPrimary) return;
-      const l = latest.current, was = !!clip && l.selected.includes(clip.id), mouse = e.pointerType === 'mouse', add = e.shiftKey || e.ctrlKey || e.metaKey;
+      const l = latest.current, was = !!clip && l.selected.includes(clip.id), mouse = e.pointerType === 'mouse', add = addsToSelection(e);
       const ids = !clip ? [] : was ? l.selected : add ? [...l.selected, clip.id] : [clip.id];
       if (mouse && clip && !was && !add) select([clip.id]);
       let moves: ReturnType<typeof shiftSlots>, copies = false;

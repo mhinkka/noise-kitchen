@@ -9,7 +9,7 @@
 .tl-keypick select:last-child{flex:1}
 .tl-transpose{display:flex;align-items:center;gap:10px;margin-top:10px}
 .tl-transpose select{flex:1;min-width:0;min-height:36px;padding:4px 8px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit;font:inherit}
-.tl-scroll{flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
+.tl-scroll{touch-action:pan-x pan-y;flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
 .tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:var(--bar);border-bottom:1px solid var(--gap)}

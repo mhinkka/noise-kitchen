@@ -40,6 +40,8 @@
 .mod:hover .x,.x:focus-visible,.mod:hover .help-btn,.help-btn:focus-visible{opacity:1}
 /* Touch screens have no hover: keep both header buttons visible */
 @media (hover:none),(any-pointer:coarse){.x,.help-btn{opacity:1}}
+/* A finger may miss them by a little: they look as small, but take a press from around them */
+@media (any-pointer:coarse){.x::after{content:"";position:absolute;inset:-8px -4px -10px -1px}.help-btn::before{inset:-8px 0 -10px -14px}}
 .x:hover{background:var(--danger);color:var(--on-fill)}
 /* Narrow modules: the title moves left so the two header buttons fit beside it */
 @container (max-width:130px){.mod-head{justify-content:flex-start;padding:4px 42px 0 6px}.screw.tl{display:none}}

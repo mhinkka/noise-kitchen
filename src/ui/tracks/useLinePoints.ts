@@ -9,6 +9,7 @@ import { DOUBLE_TAP } from '../gestures';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
 import type { Song } from '../../core/song';
+import { addsToSelection } from '../selectMore';
 import type { TimelineView } from './useClips';
 
 /** The height of a line's strip, and the room above the highest and below the lowest value, in pixels. */
@@ -63,7 +64,7 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     area.current!.focus({ preventScroll: true });
-    const from = spot(e), touch = e.pointerType !== 'mouse', more = e.shiftKey || e.ctrlKey || e.metaKey, hit = met(from, touch);
+    const from = spot(e), touch = e.pointerType !== 'mouse', more = addsToSelection(e), hit = met(from, touch);
     const drag = { scroller: view.scroller, inset: view.inset };
     const again = performance.now() - last.current.t < DOUBLE_TAP && Math.abs(e.clientX - last.current.x) < FINGER;
     const clicked = (made: boolean) => { last.current = { t: performance.now(), x: e.clientX, made }; };

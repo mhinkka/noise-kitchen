@@ -60,3 +60,4 @@
   .smw-row{grid-template-columns:24px minmax(0,1fr) 56px 40px;min-height:42px}
   .smw-row>span:nth-child(4),.smw-row>span:nth-child(5){display:none}
 }
+@media (any-pointer:coarse){.smw-row:not(.smw-heads){min-height:40px}.smw-row input{width:24px;height:24px}.smw-link{padding-block:8px!important}}

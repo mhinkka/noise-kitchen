@@ -125,6 +125,7 @@ import { BackToLine } from './ui/backToLine';
 import { placedClips } from './core/timeline';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
+import { addsToSelection } from './ui/selectMore';
 import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
 
 /** Where in the palette new cables start: a different colour each visit. */
@@ -945,7 +946,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         navigator.vibrate?.(15);
         setModMenu({ x, y, mid });
       }, LONG_PRESS);
-      modPress.current = { mid, x, y, add: e.shiftKey || e.ctrlKey || e.metaKey, timer };
+      modPress.current = { mid, x, y, add: addsToSelection(e), timer };
     },
     midiLearn: (mid, p) => {
       engine.resume();

@@ -19,6 +19,9 @@ export function zoomStep(zoom: number, dir: 1 | -1, zooms: readonly number[] = Z
   return (dir > 0 ? zooms.find(z => z > zoom) : [...zooms].reverse().find(z => z < zoom)) ?? zoom;
 }
 
+/** The zoom level nearest to a zoom between them, for a pinch. */
+export const nearestZoom = (zoom: number, zooms: readonly number[] = ZOOMS) => zooms.reduce((a, z) => (Math.abs(Math.log(z / zoom)) < Math.abs(Math.log(a / zoom)) ? z : a));
+
 /** What clips snap to. */
 export type Snap = 'bar' | 'beat' | 'half' | 'third' | 'quarter' | 'sixth' | 'eighth' | 'off';
 /** The grids to choose from. */

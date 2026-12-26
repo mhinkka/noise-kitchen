@@ -34,6 +34,7 @@ import { FitMark } from '../tracks/fitMenu';
 import { ClipNotes } from '../tracks/clipNotes';
 import { OverlapDialog } from '../tracks/overlapDialog';
 import { RoundBadge } from '../tracks/roundsMenu';
+import { SelectButton, useTouchThere } from '../selectMore';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { SnapChoice } from '../tracks/snapChoice';
@@ -136,6 +137,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   }, [clipId, target]);
   useEffect(() => { scroller.current!.focus({ preventScroll: true }); }, []);
   useKeptScroll(scroller, 'recording', alone ? clipId : trackId, ready);
+  const touch = useTouchThere();
   const zoomBy = useZoomSteps(scroller, zoom, 0, setZoom, zooms);
 
   /** Where the playhead is, in pixels, or null while a clip of the grid does not play. */
@@ -209,6 +211,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         back: <PieceBack clip={lead} onBack={acts.turn} />,
         tempo: <PieceTempo clip={lead} song={song} selected={selected} edits={edits} onFit={(x, y) => { if (lead) acts.openFit(x, y, lead.id); }}
           change={() => acts.change(c => withBpm(c, undefined, song), chosen.length > 1 ? 'Gave recordings their own speed back' : 'Gave a recording its own speed back')} />,
+        select: touch && <SelectButton what="pieces" />,
         snap: <SnapChoice title="What pieces, their edges and cuts snap to, here and on the timeline. Hold Alt to place them freely." />,
         zoom: (
           <span className="tgroup">

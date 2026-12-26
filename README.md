@@ -231,7 +231,7 @@ The NEW ROW strip starts a **row of your own**: it makes the module after it sta
 
 The **CPU meter** in the toolbar is a rough estimate: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the sound of all tracks uses now, more while more notes sound) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the most the sound can take, with every voice sounding, and the heaviest modules of the instrument on show; Settings can hide it. **Pause**, in the instrument view's toolbar, stops all sound, of every track, and stays paused after a reload until you press Resume, or play or record the song.
 
-It works on **desktop and tablet**, with mouse, touch and pen. This includes long press and double tap for cables, and rack zoom from 25% to 200% with pinch support. The app **ships as a single HTML file** (plus icons and a small script for offline use), with no server, and nothing to install.
+It works on **desktop and tablet**, with mouse, touch and pen. This includes long press and double tap for cables, and zooming with two fingers in the rack, the tracks and the editors. On a touch screen a **Select** button over each view stands in for the Ctrl key: while it is on, taps add clips, notes, pieces or modules to those selected. The app **ships as a single HTML file** (plus icons and a small script for offline use), with no server, and nothing to install.
 
 It also **works without a network**: after your first visit to the GitHub Pages version the browser keeps a copy of the app, fonts included, and opens that when there is no network or it is very slow. With a network you always get the newest version. If you like, **install it** as an app of its own, with an icon and a window without the browser's bars: *Settings → General → Install* in Chrome and Edge, *Share → Add to Home Screen* on an iPhone or iPad, or your browser's own menu. The installed app has the songs you made in that browser, except on an iPhone or iPad, where it starts empty: take them along with a backup. Browsers can delete what a page keeps, so make a backup now and then anyway. Only the assistant needs a network.
 
@@ -519,7 +519,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Change a cable's colour | Click the cable for the next colour, or right-click it and pick one | Hold a finger on the cable, then pick a colour |
 | Hide or show all cables | Click *Cables* over the rack | Tap *Cables* over the rack |
 | Turn a knob | Drag up and down (Shift for fine), or use the wheel | Drag up and down |
-| Reset a knob | Double-click | – |
+| Reset a knob | Double-click | Hold a finger on it, then *Default* |
 | Put a knob back to where it was in the original instrument (the orange mark) | Right-click, then *Original* | Hold a finger on it, then *Original* |
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Make a knob follow a line along the song | Right-click the knob or switch, Automate | Hold it, Automate |
@@ -538,7 +538,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Fold the tracks of a group away, or show them | Click *Group of …* on the group | Tap it |
 | Make a track duck under another | *Duck under* in its **⋯** menu; then its **↓** slider | The same |
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
-| Put an audio file on a track | Drop the file on the track, where it should start | – |
+| Put an audio file on a track | Drop the file on the track, where it should start | Hold a finger on the lane → *Add a sample at …* → *Load a sound file…* |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
 | Edit a recording up close | Double-click it, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on it, *Edit the recording* |
 | Cut a recording there | *Split*, then click where; Alt ignores the grid; Esc ends it | *Split*, then tap where |
@@ -592,7 +592,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Remove the loop, or delete the bars it covers | Click the loop on the strip and press Del, which takes away only the mark; right-click it → *Remove the loop*, or *Delete bars …* on all tracks | Hold a finger on it |
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
 | Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar; it starts at the line under the mouse | Hold a finger on the lane, New clip here |
-| Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap |
+| Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap; for several, switch on **Select** over the tracks and tap each |
 | Put a stored sample on a track | Right-click the lane where it should start → *Add a sample at …* → a category; or type to find one, Enter takes the first | Hold a finger on the lane, same entry |
 | Hear, rename, sort and delete samples | *Settings → General → Samples…*; Ctrl or Shift chooses several, Delete deletes them, drag them to a category | Same window; the boxes choose several |
 | Hear a recording’s sample, and see its length, format, sample rate, size and use | Right-click the recording → *Sample properties…* | Hold the recording, same entry |
@@ -608,11 +608,11 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
 | See the place under the mouse | Move it over the tracks, the piano roll or the recording editor: a line shows it in both views, on the grid of *Snap*; Alt goes without the grid. With *Auto-scroll* off, the other view scrolls to it | – |
 | Keep the play position in view, or scroll freely | *Auto-scroll* over the tracks: on, the tracks, the piano roll and the recording editor scroll along with the play position; off, they stay where you scroll them, and show the place under the mouse. Switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
-| Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | The − / + buttons |
+| Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | Two-finger pinch, also in the piano roll and the recording editor; or the − / + buttons |
 | Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
 | Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on the clip, Edit the notes |
 | Add a note in the piano roll | Click, or drag to draw its length | Tap |
-| Select notes | Click; Shift- or Ctrl-click for more; Shift or Ctrl + drag a box; Ctrl+A for all; ← / → steps through them | Tap |
+| Select notes | Click; Shift- or Ctrl-click for more; Shift or Ctrl + drag a box; Ctrl+A for all; ← / → steps through them | Tap; for several, switch on **Select** and tap each, or drag a box over an empty place |
 | Paint velocities | *Lane* → *Velocity*, then drag a bar or across several; with notes selected, only those change | The same |
 | Write notes step by step | *Step*, then play; → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it | *Step*, then play the keys at the left; tap the grid to go elsewhere |
 | Switch a drum hit on or off | Click its cell; drag across several to paint; Shift- or Ctrl-click a hit to select it | Tap its cell |
@@ -648,7 +648,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move a dialog | Drag its title bar | Drag its title bar with a finger |
 | Resize Settings, Samples, or the properties of an instrument, a song or a sample | Drag the grip in the bottom-right corner | Drag the grip with a finger |
 | Move a module | Drag its name (Esc puts it back); dragging a selected module moves the whole selection | Drag its name |
-| Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
+| Select modules | Click a name; Shift-click to add more; drag a rectangle across the empty rack; Ctrl+A for all | Tap a name; for several, switch on **Select** over the rack and tap each; hold a finger on the empty rack, then drag a rectangle; Select all in the module menu |
 | See a jack's signal | Hover over the jack: its tooltip shows the voltage now | Tap the jack; the next touch closes the tooltip |
 | Read about the instrument on the rack | Hover over its name over the rack, or over the track's name | Hold a finger on its name; lifting the finger does not open the menu |
 | Import a MIDI or tracker (MOD, XM, S3M) file | Song menu → *Import MIDI or tracker file…*, or drop the file on the tracks | Song menu → *Import MIDI or tracker file…* |

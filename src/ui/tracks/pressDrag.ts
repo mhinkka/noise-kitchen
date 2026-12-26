@@ -34,6 +34,11 @@ const EDGE = 32, MAX_SCROLL = 18;
 export const edgeScroll = (p: number, a: number, b: number) =>
   Math.max(-MAX_SCROLL, Math.min(MAX_SCROLL, (p < a + EDGE ? p - (a + EDGE) : p > b - EDGE ? p - (b - EDGE) : 0) / 2));
 
+/** How many drags are under way. */
+let drags = 0;
+/** Whether something is being dragged, so that a second finger is not taken for a pinch. */
+export const isDragging = () => drags > 0;
+
 /** Follows a press from its pointerdown event until the pointer is released. */
 export function pressDrag(down: React.PointerEvent, h: PressHandlers) {
   const { pointerId, clientX: x0, clientY: y0 } = down, touch = down.pointerType !== 'mouse';
@@ -58,6 +63,7 @@ export function pressDrag(down: React.PointerEvent, h: PressHandlers) {
       window.clearTimeout(timer);
       if (h.pan) { stop(); return; }
       dragging = true;
+      drags++;
       h.start?.(e);
       frame = requestAnimationFrame(scroll);
     }
@@ -69,10 +75,16 @@ export function pressDrag(down: React.PointerEvent, h: PressHandlers) {
     if (dragging) h.drop?.(); else h.click?.(e);
   };
   const cancel = () => { stop(); if (dragging) h.cancel?.(); };
+  // A second finger makes a press that is no drag yet a pinch, or nothing: neither a hold nor a tap
+  const other = (e: PointerEvent) => { if (touch && !dragging && e.pointerId !== pointerId) stop(); };
   const cancelled = (e: PointerEvent) => { if (e.pointerId === pointerId) cancel(); };
   // Before everyone else, so that Esc only gives up the drag
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && dragging) { e.stopPropagation(); cancel(); } };
+  let over = false;
   function stop() {
+    if (dragging && !over) drags--;
+    over = true;
+    removeEventListener('pointerdown', other, true);
     window.clearTimeout(timer);
     cancelAnimationFrame(frame);
     removeEventListener('pointermove', move);
@@ -81,6 +93,7 @@ export function pressDrag(down: React.PointerEvent, h: PressHandlers) {
     removeEventListener('blur', cancel);
     removeEventListener('keydown', key, true);
   }
+  addEventListener('pointerdown', other, true);
   addEventListener('pointermove', move);
   addEventListener('pointerup', up);
   addEventListener('pointercancel', cancelled);

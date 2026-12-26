@@ -326,6 +326,7 @@ The user has asked for these; follow them in every change.
   - Dragging the header moves any such dialog (`ui/dialogDrag.ts`).
   - `<ResizeGrip />` as the dialog's last child makes it resizable (`ui/dialogResize.tsx`).
   - `ui/tabs.tsx` gives a dialog tabs.
+- **Touch.** What Shift, Ctrl or ⌘ does to a selection needs a way for fingers: ask `addsToSelection(e)` (`ui/selectMore.tsx`), which also counts the *Select* button, and put a `SelectButton` in the toolbar of a new view, shown with `useTouchThere`. Two fingers are `watchPinch` (`ui/pinch.ts`); a scroller that uses it has `touch-action:pan-x pan-y`. Small controls get a larger size, or a larger area around them, under `@media (any-pointer:coarse)`. See decision 134.
 - **Toolbars.** Each is a `Toolbar` (`ui/toolbar.tsx`), which keeps to one line by the rule in `core/toolbarFit.ts` and moves the rest into its ⋯ menu (`ui/toolsMenu.tsx`).
   What is in them, in order, is listed in `core/toolbars.ts`, from which Settings makes its Toolbars tab (`ui/toolbarSettings.tsx`): a new tool goes there and in the `nodes` of its toolbar.
   A tool may be in the page twice, or out of sight: keep keys and other work that must happen once out of it (as `useSpacePlays`), and draw its menus over the page. See decision 80.
