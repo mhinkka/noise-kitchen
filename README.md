@@ -291,6 +291,8 @@ Or **record** it: choose **Knobs** from the arrow beside Record (a small knob th
 
 A track's **volume and pan** and the **master volume** can follow lines too (right-click the slider), and so can **SCENES** Morph, A and B, which then move the knobs the scenes store. DELAY Time moves smoothly along its line, without steps.
 
+**Lines follow their clips:** move or copy a clip, and the part of each line under it goes along, so a sweep stays with its notes. Click *Lines follow* over the tracks to switch that off and leave the lines where they are; the button is there once the song has a line.
+
 #### Arturia MiniLab 3
 
 Plug it in and it works. Its eight knobs move the knobs that matter most in the instrument you see, named in a bar over the rack, and you can choose others: right-click a knob on screen. The faders set the volume of the tracks. The main knob goes through the tracks; click it for a list of instruments, turn, and click to load one.
@@ -325,7 +327,7 @@ Your own samples can be loaded into SAMPLER, or recorded straight into it from t
 
 **Hum a melody and get its notes.** Right-click a recording on the timeline → *Make notes from its melody*, and its notes appear on a new track below it, each where it is heard. It works for one voice at a time: humming, singing, whistling or a single instrument. It copes with some noise and with singing that is out of tune, but it is a draft, and only a sketch where the voice swoops rather than holds notes: play both together and mend what is wrong in the piano roll.
 
-**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop; a dot on the line shows where each note that sounds is. While it plays, the wave is that of the sample played last, with its name; as soon as you point at the wave or the settings, it is the chosen one again. On the timeline and in the grid of clips, notes played by a MULTI show as the waves of their samples, as loud, as fast and as long as they sound, with the notes behind them where a sample plays several. *Find the notes* listens to all samples and tunes each to the note it plays, leaving those without one, such as drums. *Choir and kalimba* in the Instrument menu shows how it works.
+**An instrument of several samples** is made with **MULTI**: up to 16 of them, each with the keys it plays for, its own note, tuning, volume, pan and loop (forwards or to and fro). Drop audio files on it, or press *Load files*: a note in a file’s name (*Piano C3.wav*), or the note and loop written in a WAV file, puts it on the right keys. Drop a file on a sample in the list to replace that one. Double-click one for its *Sample properties*, where you can hear it and see all that uses it. Under *Volume* and *Pan* you draw envelopes, with a point where a held note waits, or a loop; a dot on the line shows where each note that sounds is. While it plays, the wave is that of the sample played last, with its name; as soon as you point at the wave or the settings, it is the chosen one again. On the timeline and in the grid of clips, notes played by a MULTI can show as the waves of their samples, as loud, as fast and as long as they sound, with the notes behind them where a sample plays several: select clips, right-click one and choose *Show as waves*, or *Show as notes* to go back. *Find the notes* listens to all samples and tunes each to the note it plays, leaving those without one, such as drums. *Choir and kalimba* in the Instrument menu shows how it works.
 
 #### Sub-patches
 
@@ -426,6 +428,7 @@ npm install
 npm run dev      # development server with hot reload, usually at http://localhost:5173
 npm run build    # type-checks, then builds dist/index.html
 npm test         # runs the unit tests once (npm run test:watch reruns them on every change)
+npm run check:firefox   # builds, then tries the app in the Firefox on this computer
 ```
 
 `npm run build` produces one self-contained file, `dist/index.html`, with all scripts and styles inlined. Beside it are the icons (copied from `public/`), `manifest.webmanifest`, which lets browsers install the app, and `sw.js`, the service worker that keeps a copy for opening it without a network. The page works without them too. Open it from any https web server, or from `localhost` during development.
@@ -463,6 +466,8 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Presets:** each one loads unchanged, survives a share link, and has every module cabled into AUDIO, inside sub-patches too.
 
 `tests/fixtures.ts` holds the shared test patches, written in the preset wiring notation of `src/presetKit.ts`. Test files are type-checked with the app by `npm run build`.
+
+`npm run check:firefox` tries the built app in a real Firefox: opening and playing a song, waves, the editors, the mixer, Settings, undo and a reload. It needs Firefox and Node 22.18 or newer, opens no window, and uses an empty profile of its own, so your Firefox is not touched. If Firefox is not found, put its path in the environment variable `FIREFOX`.
 
 ## Deployment
 
@@ -521,6 +526,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Make a track's volume or pan, or the master volume, follow a line | Right-click the slider, Automate | Hold the slider, Automate |
 | Record only a part of the song anew | Mark it on the strip above the bar numbers, click the arrow beside Record and choose **Punch in**, then record | The same |
 | Record knobs into their lines | Click the arrow beside Record and choose **Knobs**, record, and turn knobs or sliders | The same |
+| Leave the lines of knobs in place when clips move | Click **Lines follow** over the tracks to switch it off | Tap it |
 | Show or hide the lines of a track | Click **▸** beside its name in the tracks view | Tap it |
 | Fold one line to a thin strip, or open it | Click **▾** before the line's name, or click the strip to open it; **⋯** folds or opens every line of the track | Tap the same |
 | Add a point to a line, or remove one | Click; double-click the point, or Delete | Tap; double-tap the point |

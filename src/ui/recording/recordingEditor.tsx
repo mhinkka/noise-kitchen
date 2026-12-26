@@ -166,7 +166,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const paste = (linked: boolean) => {
     const copied = trackClipboard.read();
     if (copied?.kind !== 'clips') { flash('Nothing to paste yet: copy a clip first.'); return; }
-    clips.paste(copied.rows, trackId, snapTo(mouse.current ?? transport.position(), grid), linked);
+    clips.paste(copied, trackId, snapTo(mouse.current ?? transport.position(), grid), linked);
   };
   const onKey = (e: React.KeyboardEvent): boolean => {
     const field = !!(e.target as HTMLElement).closest('input,select,textarea,[role=menu],[role=dialog]'), k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;

@@ -146,3 +146,5 @@ Saving a song as MIDI leaves the lines out and says so: a controller number mean
 - **Voices that rest** (decision 22) depend on envelopes and cables, not on knobs, so a line cannot wake or silence one wrongly. Keep a test for it.
 - **Tracks that are off** have no modules in the engine: skip their lines, and drive them when they are switched on.
 - **Limits:** a line keeps at most `MAX_LANE_POINTS`, and `sanitize` puts points in order, clamps values to the knob's range and drops knobs that are gone.
+
+Built since: lines go along with clips that are moved or copied (decision 132).

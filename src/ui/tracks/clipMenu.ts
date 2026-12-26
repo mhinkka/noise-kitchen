@@ -2,6 +2,7 @@
 // cutting and looping at its place, and its sample. Copying and removing come first, as in every menu (../menuOrder.ts). trackList.tsx shows them and carries them out.
 import { GAIN_STEP_DB, MAX_CLIP_GAIN, type AudioTake } from '../../core/audioClips';
 import { semisText } from '../../core/audioTurn';
+import type { ClipLook } from '../../core/clipLook';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import type { MenuChild, ModMenuItem } from '../moduleMenu';
 
@@ -23,6 +24,8 @@ export interface ClipMenuFacts {
   follow: ModMenuItem[];
   /** Whether the clips have notes to humanize. */
   notes: boolean;
+  /** How the clips of notes look, if they can look both ways. */
+  look?: ClipLook;
   /** The menu of scenes to put copies of the clips into, in the grid of clips to launch. */
   grid(linked: boolean): MenuChild;
   /** Whether some are linked to other clips. */
@@ -34,6 +37,16 @@ export const LINKED_TIP = 'Linked clips stay the same: change the notes of one, 
 
 /** What turns clips of notes into recordings of themselves. */
 export const BOUNCE_ITEM: ModMenuItem = { act: 'bounce', label: 'Turn into a recording', tip: 'The sound of the notes takes their place, so that you can split, fade and stretch it. Other programs call this bouncing.' };
+
+/** What switches how clips of notes look, for those that can look both ways. */
+export const lookItems = (look?: ClipLook): ModMenuItem[] => (!look ? [] : [look === 'waves'
+  ? { act: 'asnotes', label: 'Show as notes', tip: 'Shows which keys are played and when, in place of the waves of their samples.' }
+  : { act: 'aswaves', label: 'Show as waves', tip: 'Shows the waves of the samples that MULTI plays for the notes. It sounds the same.' }]);
+
+/** Whether an entry is one of these, and which look it asks for. */
+export const lookOfAct = (act: string): ClipLook | undefined => (act === 'aswaves' ? 'waves' : act === 'asnotes' ? 'notes' : undefined);
+/** What switching the look is called in the undo history. */
+export const lookLabel = (look: ClipLook, n: number) => `Showed ${n === 1 ? 'a clip' : `${n} clips`} as ${look}`;
 
 /** How transposing sounds, for wherever it is offered. */
 export const SEMIS_TIP = 'A few semitones sound best: further, voices seem smaller or larger.';
@@ -49,7 +62,7 @@ export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuIt
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
 
 /** The entries for a clip of notes or a recording. */
-export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, follow, notes, linked, grid }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, follow, notes, linked, grid, look }: ClipMenuFacts): ModMenuItem[] {
   const own = take ? [
     where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
@@ -74,6 +87,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       { act: 'repeat', label: repeats ? 'Play the notes only once' : 'Repeat the notes when made longer' },
       { act: 'humanize', label: 'Humanize the notes…', disabled: !notes, tip: 'Varies when and how hard the notes are played a little, so that they sound less mechanical.' },
       BOUNCE_ITEM,
+      ...lookItems(look),
     ],
     follow,
   ];

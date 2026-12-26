@@ -85,6 +85,8 @@ export interface Settings {
   rollLoop: boolean;
   /** Auto-scroll: whether the timeline, the piano roll and the recording editor keep the play position in view. Without it they show the place under the mouse (ui/tracks/timelineCursor.tsx). */
   followPlayhead: boolean;
+  /** Whether the lines under a clip go along when it is moved or copied (core/lineMoves.ts). */
+  linesFollow: boolean;
   /** Whether the tracks pane shows the mixer, a strip for each track, in place of the timeline. */
   mixer: boolean;
   /** Whether the tracks pane shows the grid of clips to launch in place of the timeline, and when what is launched there starts. */
@@ -183,7 +185,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, recordKnobs: false, punchIn: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, rollOthers: true, rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, recordKnobs: false, punchIn: false, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -215,7 +217,7 @@ function load(): Settings {
     s.improveMidi = !!s.improveMidi; s.improveLevel = levelOf(s.improveLevel);
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide; s.midiShow = !!s.midiShow;
     for (const k of ['cablePalette', 'trackPalette', 'sectionPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
-    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.recordKnobs = !!s.recordKnobs; s.punchIn = !!s.punchIn; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollScale = !!s.rollScale; s.rollDrums = !!s.rollDrums; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
+    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.recordKnobs = !!s.recordKnobs; s.punchIn = !!s.punchIn; s.linesFollow = !!s.linesFollow; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollOthers = !!s.rollOthers; s.rollScale = !!s.rollScale; s.rollDrums = !!s.rollDrums; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }

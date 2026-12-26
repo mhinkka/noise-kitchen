@@ -46,6 +46,8 @@ export interface Clip {
   follow?: Follow;
   /** What it has in common with the clips it is linked to, whose contents stay the same as its own (see core/clipLinks.ts). */
   link?: string;
+  /** Shown as the waves of the samples a MULTI plays for its notes; missing shows the notes (see core/clipLook.ts). */
+  waves?: true;
 }
 
 /** One track: an instrument of its own, and when it plays. */
@@ -543,6 +545,7 @@ function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
     ...(lanes ? { lanes } : {}),
     ...(follow ? { follow } : {}),
     ...(!audio && typeof x.link === 'string' && x.link && x.link.length <= MAX_LINK_NAME ? { link: x.link } : {}),
+    ...(!audio && x.waves === true ? { waves: true as const } : {}),
   };
 }
 

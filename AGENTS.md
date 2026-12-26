@@ -21,6 +21,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
 | `npm test` | Vitest, about 1780 tests, ten seconds |
+| `npm run check:firefox` | Builds, then tries the app in the Firefox of this computer (`tools/firefox/`, decision 133): run it after changes to drawing, sound or storage, and add a check to `page.ts` for a fault that only a browser shows |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
 
@@ -159,6 +160,7 @@ engine: whatever changes a knob for the user's hand must call its `turning` firs
 Every change by the hand goes through `ui/useKnobTurns.ts`, which asks `engine.knobs` (`audio/knobRecorder.ts`) whether it is recorded; `core/recordedLine.ts` writes a movement into its line (decision 38).
 A track's volume and pan and the master volume are knobs of made-up modules (`MIX`, `MASTER` in `core/mixLines.ts`) with lines in `Track.auto` and `Song.auto`; the engine moves anything with `drive`
 (`Drivable`). SCENES lines move the knobs the scenes store (`core/sceneLines.ts`). See decision 39. A knob marked `timed` glides in slopes with `AudioModule.follow` (decision 40).
+The stretch of a line under a clip goes along when the clip is moved or copied: `linesCarried(before, after, brought)` (`core/lineMoves.ts`) works it out from the song before and after. Whatever moves or copies clips calls it, as `putThem` in `useClips.ts` and `withLinesAlong` in `core/ai/clipOps.ts` do; what copies clips gives them what they bring with `bringing`. See decision 132.
 
 **Saving MIDI files:** `core/midiExport.ts` makes events of the tracks chosen, `core/midiWrite.ts` bytes of those, and `ui/midiExport/` is the dialog. The numbers
 MIDI gives to controllers are in `core/midiNumbers.ts`, and `ui/midiParts.tsx` is the list both dialogs show. A new kind of lane needs a place in both directions. See decision 32.
@@ -181,7 +183,7 @@ The menu of a clip is made in groups by `ui/tracks/clipMenu.ts`; `ui/samples/sam
 
 **Samples:** all that plays a sample names it by its id (`core/sampleId.ts`); its name and category are kept with it in `audio/samples.ts`. The samples window is `ui/samples/` (`samplesDialog.tsx` lays it out, rules in `core/sampleList.ts`). Change stored samples only through
 `SampleEdits` there, so that Undo covers it, ask `samplesOf` (`core/multi.ts`) which samples a module plays, and add any new place that can hold a sample to `sampleHolders.ts`. A module that plays samples overrides `samplesChanged`. See decision 82. To let the user hear one in a dialog use `ui/samples/samplePreview.ts`, which plays through the song's own output: never open another `AudioContext` for it (decision 95).
-Clips whose notes a MULTI plays are drawn as the waves of its samples (`core/noteWave.ts`, `ui/tracks/clipNotes.tsx`, decision 131), and its panel shows the wave of what plays by `ui/multi/shownZone.ts`. MULTI keeps its zones and envelopes in `ModuleState.multi` (`core/multi.ts`, `core/envelope.ts`; sound in `audio/multiAudio.ts`, panel in `ui/multi/`). WAV files are read and written by `core/wavFile.ts`, loops the browser cannot play exactly are written out by `core/loopSound.ts`. See decision 83.
+Clips whose notes a MULTI plays can be drawn as the waves of its samples (`core/noteWave.ts`, `ui/tracks/clipNotes.tsx`, decision 131) where the user chose that (`Clip.waves`, `core/clipLook.ts`), and its panel shows the wave of what plays by `ui/multi/shownZone.ts`. MULTI keeps its zones and envelopes in `ModuleState.multi` (`core/multi.ts`, `core/envelope.ts`; sound in `audio/multiAudio.ts`, panel in `ui/multi/`). WAV files are read and written by `core/wavFile.ts`, loops the browser cannot play exactly are written out by `core/loopSound.ts`. See decision 83.
 
 **Mixer:** `ui/tracks/mixer.tsx` shows the master and the tracks as strips in place of the timeline (`settings.mixer`), switched by the button in the header that is also the meter of the whole output (`ui/mixerButton.tsx`); its controls are those of the heads, shared in `ui/tracks/trackMix.tsx` (decision 45). `ui/fader.tsx` is the fader of a track and of the master, with its dB scale, volume and peak; write a level in dB with `dbText` (`core/levels.ts`).
 Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `AudioHost.wheelMoved`, `NoteRecorder.wheel`, `recordLane` in `core/recording.ts` (decision 44).

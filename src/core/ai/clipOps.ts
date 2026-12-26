@@ -4,10 +4,12 @@ import { barAt, barOfBeat, beatOfBar } from '../bars';
 import { isAudioClip, MAX_GAIN_DB, MAX_TAKE_SECS, MIN_GAIN_DB, withGainDb } from '../audioClips';
 import { MAX_SPEED, MIN_SPEED, shownOf, speedAt, SPEEDS_TEXT, withBpm } from '../audioTime';
 import { MAX_SEMIS, semisText, withBack, withSemis } from '../audioTurn';
+import { lookOf, showClips } from '../clipLook';
 import { splitClips, splitsAt } from '../clipCut';
 import { withFades } from '../clipFades';
 import { asLinks, linkOrigin, unlinkClips, type LinkedCopy } from '../clipLinks';
 import { gapsClosedIn, putBefore, runOf } from '../clipOrder';
+import { bringing, broughtBy, linesCarried, type Brought } from '../lineMoves';
 import { cutAtAll, hitPlaces, MOST_CUTS, putOnBeat, strongest, type Hit } from '../hits';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
@@ -17,7 +19,7 @@ import type { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'fitTempo', 'transposeRecording', 'reverseRecording', 'splitAtHits', 'putOnBeat', 'showClip'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
@@ -25,8 +27,14 @@ export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly stri
 
 /** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. hits: those known of a sample. */
 export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, hits?: (sample: string) => readonly Hit[] | undefined): { song: Song; text: string; made: string[] } {
-  const where = `on “${trackName(track)}”`;
+  const where = `on “${trackName(track)}”`, along = (next: Song) => withLinesAlong(s, next, f);
   if (op === 'copyClip') return copyClip(s, track, clip, f);
+  if (op === 'showClip') {
+    const as = f.str('as');
+    if (as !== 'waves' && as !== 'notes') throw new ToolInputError('“as” must be "waves" or "notes".');
+    if (!lookOf(s, [clip.id], clip.id)) throw new ToolInputError(`The clip ${clip.id} looks only one way: waves are for notes played by a MULTI that is all that sounds in its instrument.`);
+    return { song: showClips(s, [clip.id], as), text: `Showed a clip ${where} as ${as}`, made: [] };
+  }
   if (op === 'unlinkClip') {
     if (!clip.link) throw new ToolInputError(`The clip ${clip.id} is not linked.`);
     return { song: unlinkClips(s, [clip.id]), text: `Unlinked a clip ${where}`, made: [] };
@@ -46,12 +54,12 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
       throw new ToolInputError(`“before” must be another clip in the same row without gaps, or "end". ${run.length > 1 ? `The row: ${run.map(c => c.id).join(', ')}.` : 'No other clip touches this one: use moveClip.'}`);
     }
     const moved = putBefore(run, [clip.id], before === 'end' ? null : before);
-    return { song: moved.reduce((x, c) => putClip(x, track.id, c), s), text: `Changed the order of clips ${where}`, made: [] };
+    return { song: along(moved.reduce((x, c) => putClip(x, track.id, c), s)), text: `Changed the order of clips ${where}`, made: [] };
   }
   if (op === 'closeGaps') {
     const to = f.str('to');
     if (to === clip.id || !track.clips.some(c => c.id === to)) throw new ToolInputError(`“to” must be another clip ${where}.`);
-    return { song: gapsClosedIn(s, [clip.id, to]).reduce((x, p) => putClip(x, p.trackId, p.clip), s), text: `Closed the gaps between clips ${where}`, made: [] };
+    return { song: along(gapsClosedIn(s, [clip.id, to]).reduce((x, p) => putClip(x, p.trackId, p.clip), s)), text: `Closed the gaps between clips ${where}`, made: [] };
   }
   if (op === 'fitTempo') return fitTempo(s, track, clip, f);
   if (op === 'transposeRecording' || op === 'reverseRecording') {
@@ -99,16 +107,20 @@ function onTheBeat(s: Song, track: Track, clip: Clip, f: Fields) {
 /** The most copies made at once. */
 const MOST_COPIES = 200;
 
+/** The song after clips were moved or copied, with the lines under them, unless the operation says “lines: false”. */
+export const withLinesAlong = (before: Song, after: Song, f: Fields, brought?: ReadonlyMap<string, Brought>) => ((f.optBool('lines') ?? true) ? linesCarried(before, after, brought) : after);
+
 /** Puts copies of a clip at the starts of bars, linked to it if asked to. */
 function copyClip(s: Song, from: Track, clip: Clip, f: Fields): { song: Song; text: string; made: string[] } {
   const bars = f.list('bars'), linked = f.optBool('linked') ?? false, to = f.has('track') ? trackIn(s, f.str('track')) : from;
   if (!bars.length || bars.length > MOST_COPIES || bars.some(b => typeof b !== 'number' || !(b >= 1 && b <= 10_000))) throw new ToolInputError(`copyClip needs “bars”, a list of 1 to ${MOST_COPIES} bars to put copies at.`);
   if (to.isGroup) throw new ToolInputError(`“${trackName(to)}” is a group, which has no clips.`);
   if (linked && isAudioClip(clip)) throw new ToolInputError('Only clips of notes can be linked. Copies of a recording play the same sample anyway.');
-  const plain = (bars as number[]).flatMap(bar => copyClips([{ trackId: to.id, clip: { ...clip, start: beatOfBar(s, bar) } }]));
+  const [made] = bringing(s, [{ trackId: from.id, clip }]);
+  const plain = (bars as number[]).flatMap(bar => copyClips([{ ...made, trackId: to.id, clip: { ...clip, start: beatOfBar(s, bar) } }]));
   const copies: LinkedCopy[] = linked ? asLinks(s, plain, plain.map(() => clip.id)) : plain;
   return {
-    song: copies.reduce((x, p) => putClip(linkOrigin(x, p), p.trackId, p.clip), s), made: copies.map(p => p.clip.id),
+    song: withLinesAlong(s, copies.reduce((x, p) => putClip(linkOrigin(x, p), p.trackId, p.clip), s), f, broughtBy(copies)), made: copies.map(p => p.clip.id),
     text: `Copied a clip ${`on “${trackName(from)}”`} to ${bars.length === 1 ? `bar ${bars[0]}` : `${bars.length} places`}${to === from ? '' : ` on “${trackName(to)}”`}${linked ? ', linked' : ''}`,
   };
 }

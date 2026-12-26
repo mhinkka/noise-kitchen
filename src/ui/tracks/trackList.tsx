@@ -2,6 +2,8 @@
 // it, under a ruler. Choosing a track shows its instrument in the rack. This file lays the parts out and
 // keeps the scrolling and the zoom; the parts are in the files beside it.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lookOf } from '../../core/clipLook';
+import { hasLines } from '../../core/automation';
 import type { Engine } from '../../audio/Engine';
 import { sampleName } from '../../audio/samples';
 import { instrumentName } from '../../core/instrumentInfo';
@@ -135,7 +137,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, launch, chordRow, sectionRow } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, metronome, showCpu, followPlayhead: follow, view: shownView, mixer, launch, chordRow, sectionRow, linesFollow } = useSettings();
   /** Whether the timeline shows, rather than the mixer or the grid of clips to launch. */
   const timeline = !mixer && !launch, state = useLaunchState(engine), scenes = scenesOf(song);
   const grid = gridOf(snap, song), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections);
@@ -237,7 +239,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     const copied = copyOfSlots(song, slots.selected), first = song.tracks.find(t => Object.values(t.slots ?? {}).some(c => slots.selected.includes(c.id)));
     if (copied?.kind !== 'clips' || !first) return;
     setSettings({ launch: false });
-    clips.paste(copied.rows, first.id, snapTo(transport.position(), grid), linked);
+    clips.paste(copied, first.id, snapTo(transport.position(), grid), linked);
   };
   const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
@@ -331,7 +333,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     if (!copied) flash('Nothing to paste yet: copy a track or a clip first.');
     else if (copied.kind === 'track') actions.onPaste(trackId);
     else {
-      const end = clips.paste(copied.rows, trackId, beat ?? snapTo(transport.position(), grid), linked);
+      const end = clips.paste(copied, trackId, beat ?? snapTo(transport.position(), grid), linked);
       if (beat === undefined && end !== undefined && !transport.playing) transport.seek(end);
     }
   };
@@ -403,6 +405,10 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
         chords: timeline && (
           <RowToggle row="chordRow" name="Chords" shown={withChords} about={{
               shown: 'the row over the tracks holds the chords of the song. Click a bar there to put one.', hidden: `show a row for the chords of the song over the tracks${song.chords ? '. This song has some' : ''}` }} />
+        ),
+        lines: timeline && song.tracks.some(t => t.auto || hasLines(t.instrument)) && (
+          <button className={'tl-metro' + (linesFollow ? ' on' : '')} aria-pressed={linesFollow} onClick={() => setSettings({ linesFollow: !linesFollow })}
+            title={linesFollow ? 'The lines of a track’s knobs go along with its clips: a clip you move or copy takes the stretch of each line under it. Click to switch it off: then lines stay where they are.' : 'The lines of a track’s knobs stay where they are when you move or copy clips. Click to have the stretch under a clip go along with it.'}><i className="swled" />Lines follow</button>
         ),
         quantize: (
           <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
@@ -476,7 +482,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={clipItems({ take: menuTake, joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
-            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, look: lookOf(song, clips.selected, menu.clipId), linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
             { act: 'sample', label: `Add a sample at ${barBeat(snapTo(menu.beat ?? 0, grid), song)}`, child: samplesFor({ trackId: menu.trackId, beat: snapTo(menu.beat ?? 0, grid) }) },

@@ -3,6 +3,7 @@
 // Volume, pan, sends, mute and recordings on the track are not in it: those work on a frozen track as on any other. See decision 100.
 import { enginePatch } from './bypass';
 import { unlinked } from './clipLinks';
+import { withoutLook } from './clipLook';
 import type { Lanes } from './lanes';
 import { samplesOf } from './multi';
 import { isEffectTrack } from './sends';
@@ -45,7 +46,7 @@ export interface FrozenPart { song: Song; to: number }
 /** The lanes that move the instrument; those of volume and pan move the track, frozen or not. */
 function playedLanes({ vol: _vol, pan: _pan, ...own }: Lanes): { lanes?: Lanes } { return Object.keys(own).length ? { lanes: own } : {}; }
 
-const playedClip = ({ lanes, ...c }: Clip, i: number): Clip => ({ ...c, id: `clip-${i}`, ...(lanes ? playedLanes(lanes) : {}) });
+const playedClip = ({ lanes, waves: _waves, ...c }: Clip, i: number): Clip => ({ ...c, id: `clip-${i}`, ...(lanes ? playedLanes(lanes) : {}) });
 
 /** A song that is nothing but some clips played by a track's instrument, as loud as it is before its place in the mix. */
 export function playedAlone(s: Song, t: Track, clips: Clip[]): Song {
@@ -74,7 +75,7 @@ export interface FrozenNeed { key: string; samples: readonly string[] }
 /** What the recording of a part depends on. version: of the app, as another may sound different. */
 export function frozenNeed({ song, to }: FrozenPart, version: string): FrozenNeed {
   const [t] = song.tracks, patch = enginePatch(t.instrument);
-  const text = JSON.stringify([version, to, FROZEN_TAIL, { ...song, tracks: [] }, t.clips.map(unlinked), heardPatch(patch)]);
+  const text = JSON.stringify([version, to, FROZEN_TAIL, { ...song, tracks: [] }, t.clips.map(c => withoutLook(unlinked(c))), heardPatch(patch)]);
   return { key: `${hash(text, 1)}${hash(text, 2)}`, samples: [...new Set(patch.modules.flatMap(samplesOf))] };
 }
 

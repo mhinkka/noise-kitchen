@@ -19,6 +19,14 @@ describe('the assistant’s clip operations', () => {
     expect(() => editSong(song, [{ op: 'splitClip', clip: 'clip-rec', bar: 5 }], world)).toThrow(/from bar 2 to 4/);
   });
 
+  it('takes the lines under a clip along as it is moved or copied, unless told not to', () => {
+    const drawn = editSong(song, [{ op: 'setLine', track: id, knob: 'volume', points: [{ bar: 5, value: 20 }, { bar: 6, value: 100 }] }], world).song;
+    const after = (op: object) => editSong(drawn, [{ clip: 'clip-notes', ...op }], world).song.tracks[0].auto!.vol!;
+    expect(after({ op: 'moveClip', bar: 9 })).toEqual([[32, 0.2], [36, 1]]);
+    expect(after({ op: 'copyClip', bars: [9] })).toEqual([[16, 0.2], [20, 1], [32, 1], [32, 0.2], [36, 1]]);
+    expect(after({ op: 'moveClip', bar: 9, lines: false })).toEqual([[16, 0.2], [20, 1]]);
+  });
+
   it('pick takes for some bars, stack recordings, and let go of the takes that do not play', () => {
     const two = putClip(song, id, { ...rec, id: 'clip-new', audio: { sample: 'smp-b', at: 0, secs: 8 } });
     const stacked = editSong(two, [{ op: 'stackTakes', clip: 'clip-new' }], world), read = (c: Clip) => describeClip(c, stacked.song, 1);

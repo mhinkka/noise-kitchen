@@ -1,5 +1,6 @@
 // The rules of the timeline, apart from how it is drawn: its zoom levels and grid, how long it is, and where
 // clips end up when they are moved, resized or copied. Places are in beats. ui/tracks/ draws it.
+import type { Brought } from './lineMoves';
 import { barAt, barLineFrom, barOf, barsOf, runAt, type Bars } from './bars';
 import { shiftFollow } from './chordFollow';
 import { LANE_KINDS, LANES, shiftLane, withLane } from './lanes';
@@ -124,8 +125,8 @@ export function landingPlace(rows: readonly { top: number; bottom: number }[], h
   return onto < 0 ? { to } : { to, onto };
 }
 
-/** A clip and the track it is on. */
-export interface PlacedClip { trackId: string; clip: Clip }
+/** A clip and the track it is on. brings: for a copy, the lines that come along with it (see core/lineMoves.ts). */
+export interface PlacedClip { trackId: string; clip: Clip; brings?: Brought }
 
 /** The song's clips with these ids, and their tracks, from the top track down. */
 export const placedClips = (s: Song, ids: readonly string[]): PlacedClip[] =>
@@ -151,7 +152,7 @@ export function shiftClips(placed: readonly PlacedClip[], beats: number, rows: n
   const at = placed.map(p => trackIds.indexOf(p.trackId));
   const by = Math.max(beats, -Math.min(...placed.map(p => p.clip.start)));
   const down = clamp(rows, -Math.min(...at), trackIds.length - 1 - Math.max(...at));
-  return placed.map((p, i) => ({ trackId: trackIds[at[i] + down], clip: { ...p.clip, start: p.clip.start + by } }));
+  return placed.map((p, i) => ({ ...p, trackId: trackIds[at[i] + down], clip: { ...p.clip, start: p.clip.start + by } }));
 }
 
 /** Copies of clips, in the same places, with ids of their own. They are linked to each other as the clips were, but not to those. */

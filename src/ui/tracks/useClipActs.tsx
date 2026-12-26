@@ -5,6 +5,7 @@ import type { Engine } from '../../audio/Engine';
 import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
 import { MAX_SEMIS, withBack, withSemis } from '../../core/audioTurn';
 import { withFades } from '../../core/clipFades';
+import { showClips } from '../../core/clipLook';
 import { crossfadeOverlaps } from '../../core/clipOverlap';
 import { loopSong, putClip, type Clip, type Song } from '../../core/song';
 import { stackTakes } from '../../core/takePicking';
@@ -19,6 +20,7 @@ import type { AnalyseSubject } from '../analysis/subject';
 import { useLatest } from '../hooks';
 import { saveTakeFile } from './audioTakes';
 import { BounceDialog } from './bounceDialog';
+import { lookLabel, lookOfAct } from './clipMenu';
 import { FitMenu } from './fitMenu';
 import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
@@ -100,7 +102,9 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   };
   const pick = (act: string, { x, y, clipId, splitBeat }: ClipMenuAt): boolean => {
     const clip = placedClips(song, [clipId])[0]?.clip, take = clip && isAudioClip(clip) ? clip.audio : undefined, span = spanOf(placedClips(song, selected));
-    if (act === 'split') { if (splitBeat !== undefined) clips.split(splitBeat); }
+    const look = lookOfAct(act);
+    if (look) edits.change(s => showClips(s, selected, look), lookLabel(look, selected.length));
+    else if (act === 'split') { if (splitBeat !== undefined) clips.split(splitBeat); }
     else if (act === 'gaps') clips.closeGaps();
     else if (act === 'dup' || act === 'duplinked') clips.duplicate(act === 'duplinked');
     else if (act === 'unlink') clips.unlink();

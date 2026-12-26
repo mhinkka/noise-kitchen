@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { GAIN_STEP_DB, isAudioClip, MAX_CLIP_GAIN, withGain } from '../../core/audioClips';
 import { withBack, withSemis } from '../../core/audioTurn';
+import { lookOf, showClips } from '../../core/clipLook';
 import { barAt } from '../../core/bars';
 import { humanTargets } from '../../core/humanize';
 import { changeSlot, slotLength, slotPlace } from '../../core/launchGrid';
@@ -11,7 +12,7 @@ import type { Clip, Song } from '../../core/song';
 import { clipsLabel } from '../../core/undoLabels';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { ModuleMenu, type MenuChild, type ModMenuItem } from '../moduleMenu';
-import { BOUNCE_ITEM, inGroups, LINKED_TIP, turnItems } from '../tracks/clipMenu';
+import { BOUNCE_ITEM, inGroups, LINKED_TIP, lookItems, lookLabel, lookOfAct, turnItems } from '../tracks/clipMenu';
 import { FitMenu } from '../tracks/fitMenu';
 import { NumberMenu } from '../tracks/numberMenu';
 import type { SongEdits } from '../tracks/songEdits';
@@ -43,8 +44,9 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
   const [semis, setSemis] = useState<{ x: number; y: number; now: number } | null>(null);
   const each = (fn: (c: Clip) => Clip, did: string) => edits.change(s => selected.reduce((x, id) => changeSlot(x, id, fn), s), `${did.replace('#', some ? 'recordings' : 'a recording')}`);
   const pick = (act: string) => {
-    const at = menu!;
-    if (act === 'launch') slots.on.press(at.trackId, at.sceneId);
+    const at = menu!, look = lookOfAct(act);
+    if (look) edits.change(s => showClips(s, selected, look), lookLabel(look, selected.length));
+    else if (act === 'launch') slots.on.press(at.trackId, at.sceneId);
     else if (act === 'edit') onOpen(at.clipId!);
     else if (act === 'new') onOpen(slots.add(at));
     else if (act === 'humanize') { const own = slotSong(song, at.clipId!); if (own) setHuman({ x: at.x, y: at.y, clipId: at.clipId!, targets: humanTargets(own, [at.clipId!]) }); }
@@ -72,7 +74,7 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
       ...(take ? [
         { act: 'edit', label: 'Edit the recording', keys: 'Double-click', disabled: some }, { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN }, { act: 'quieter', label: `Quieter (−${GAIN_STEP_DB} dB)` },
         { act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled: some }, ...turnItems(take), { act: 'sampleinfo', label: 'Sample properties…', disabled: some },
-      ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }, BOUNCE_ITEM]),
+      ] : [{ act: 'edit', label: 'Edit the notes', keys: 'Double-click', disabled: some }, { act: 'humanize', label: 'Humanize the notes…', disabled: some || !clip.notes.length }, BOUNCE_ITEM, ...lookItems(lookOf(song, selected, clip.id))]),
       { act: 'length', label: 'Length', child: lengths },
     ],
     [

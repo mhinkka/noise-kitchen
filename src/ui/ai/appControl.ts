@@ -64,6 +64,7 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   splitAt: { kind: 'range', min: SPLIT.min, max: SPLIT.max, about: 'the share of the height the tracks take in the split view' },
   followPlayhead: { kind: 'bool', about: 'Auto-scroll: keep the play position in view, in the timeline and the editors under it; off, they show the place under the mouse instead' },
   metronome: { kind: 'bool', about: 'the click while recording' },
+  linesFollow: { kind: 'bool', about: 'Lines follow: the lines of knobs under a clip go along when the user moves or copies it' },
   recordKnobs: { kind: 'bool', about: 'a recording also writes knobs turned as lines (Knobs in the menu beside Record)' },
   punchIn: { kind: 'bool', about: 'a recording keeps to the part marked for the loop, on or off, and replaces the notes there (Punch in, in the menu beside Record)' },
   recordSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what recorded notes snap to' },

@@ -1968,11 +1968,36 @@ Several recordings of a track become one (`core/joinClips.ts`), or the keys of a
 
 ## 131. What MULTI plays is seen as waves, on its panel and in clips
 
-The wave on the panel follows the sample played last, and clips whose notes a MULTI plays show the waves of its samples (`core/noteWave.ts`).
+The wave on the panel follows the sample played last, and clips whose notes a MULTI plays can show the waves of its samples (`core/noteWave.ts`).
 
 - **Only the picture on the panel follows, not the settings.** Knobs that changed what they turn while a song plays could not be used. While the mouse is over the wave or the settings, and for four seconds after a press or a key there, the chosen sample stays.
+- **Clips show their notes unless waves are chosen** in their menu, for all selected at once (`Clip.waves`, `core/clipLook.ts`). At first waves showed by themselves, but the user wanted to see the keys played, and to pick waves where they help. It is kept in the song and undoable; linked clips each have their own, and it is no reason to record a frozen track anew. The entry is only there for clips that can look both ways.
 - **A wave stays 0.7 seconds after its note**, so that a beat does not flicker between it and the chosen one.
 - **Waves only where they are true:** MULTI must be all that makes the instrument's sound, and take the pitch and gate right from what plays the track's notes. With an ARP or QUANT between, or an oscillator beside it, a clip shows its notes as bars.
 - **Drawn as they sound:** speed, loop, volume, velocity, release and volume envelope count, so a sliced recording looks like the recording it was made from. Start, bends and lanes do not count.
 - **The bars stay, faint, where a sample plays several pitches**, as waves say nothing of a melody. With a sound to each key they would only be in the way.
 - **One outline to a clip, a column to a pixel**, of at most 12,000, made from the same small outlines of samples that recordings have. So the cost goes by the width of the clip. It is made again only when the clip, the zoom, the tempo or the MULTI changes, never as the song plays. With eight tracks of 4,000 notes each, zooming took about 30 ms and moving a clip 20 to 33 ms, as with bars, and playing stayed at 60 pictures a second.
+
+## 132. The lines of knobs go along with the clips over them
+
+A clip that is moved or copied takes the stretch of each line of its track that lies under it (`core/lineMoves.ts`), so a filter sweep stays with its notes. *Lines follow* in the toolbar of the tracks switches it off (`Settings.linesFollow`), and shows once the song has lines.
+
+- **Lines still belong to the track, not to clips.** They are worked out from the song before and after an edit, whatever the edit was: dragging, copying, pasting, swapping, closing gaps. So a sweep can go over several clips, and nothing new is kept in the song.
+- **The place a clip leaves holds the value from before it**, up to where the line goes on as it was. A line that was drawn for the clips alone goes with them as a whole, and leaves nothing.
+- **A stretch that another clip needs stays**: with two clips over each other, moving one leaves the line to the other and takes a copy of it.
+- **The seams are those of rearranged bars** (`rearrangedLine`): a value on each side, and none where the line is level.
+- **To another track, volume and pan go always, knobs only to an instrument built alike**, as in a duplicated track: the same modules in the same order. Elsewhere the knob would not exist, or mean something else.
+- **A clip whose length changed was not moved**, so trimming and stretching leave the lines alone.
+- **Steps with the arrow keys start from the song before the first of them.** Worked out step by step, a clip would wipe out every line it passes over.
+- **A copy on the clipboard brings its lines**, cut to the clips copied. The grid of clips to launch has no place along the song, so nothing goes there or comes from it.
+- **The assistant's operations do the same**, unless told `lines: false`; its operations are pure and do not read the setting, which is in what it is told of the app.
+
+## 133. The built app is checked in a real Firefox
+
+`npm run check:firefox` (`tools/firefox/`) opens the built app in the Firefox of the computer and tries the main views. Unit tests have no browser, and a fault that only Firefox has, waves that went flat once their sample was played, was found by the user.
+
+- **No library for driving browsers.** A page on the same address as the app reaches into it through a frame, and tells the command what it saw. That is enough for clicks and pictures, and adds nothing to install or to license.
+- **A Firefox of its own**, without a window, with an empty profile that is deleted afterwards. The user's Firefox can stay open.
+- **A wave counts as drawn when it covers 8 % of the height.** The flat line of that fault covers 3 %, the quietest sample 15 %. The check was tried against a build with the fault put back, which it finds.
+- **Errors count too**: anything in the console, not caught, or refused by the page's own policy fails the check during which it came.
+- **Not part of `npm run check`**, as it needs Firefox and a build. Run it after changes to drawing, sound or storage.

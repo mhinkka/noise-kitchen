@@ -32,7 +32,7 @@ import { defOf, makeSub } from '../subpatch';
 import { SubPath } from '../subPath';
 import type { ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
-import { applyClipOp, CLIP_OPS, isClipOp } from './clipOps';
+import { applyClipOp, CLIP_OPS, isClipOp, withLinesAlong } from './clipOps';
 import { Fields, operationsOf } from './opFields';
 import { applyGroupOp, GROUP_OPS, isGroupOp } from './groupOps';
 import { applyLineOp } from './lineOps';
@@ -370,7 +370,8 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         const to = f.has('track') ? playing(track()) : from, at = f.optNum('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000);
         if (at === undefined && bars === undefined && to === from) throw new ToolInputError('moveClip needs a bar, bars or a track.');
         const start = at !== undefined ? beatOfBar(s, at) : clip.start;
-        s = putClip(s, to.id, { ...clip, start, ...(bars !== undefined ? { length: beatsOf(s, start, bars) } : {}) });
+        s = withLinesAlong(s, putClip(s, to.id, { ...clip, start }), f);
+        if (bars !== undefined) s = putClip(s, to.id, { ...clip, start, length: beatsOf(s, start, bars) });
         changes.push({ text: `${bars !== undefined && at === undefined && to === from ? 'Resized' : 'Moved'} a clip on ${quote(to)}`, track: to.id, clip: clip.id });
         break;
       }

@@ -19,8 +19,9 @@ export function useNoteSound(instrument: Patch): NoteSound | undefined {
   return useMemo(() => multi && { multi, pitch, rel, several, vel }, [multi, pitch, rel, several, vel]);
 }
 
-/** A clip's notes as little bars, highest on top, or as waves where a MULTI plays them. harmony: what it follows, if it does; zoom: pixels to the beat; tempo: the song's. */
-export const ClipNotes = memo(function ClipNotes({ clip, harmony, sound, zoom, tempo }: { clip: Clip; harmony?: Harmony; sound?: NoteSound; zoom: number; tempo: Tempo }) {
+/** A clip's notes as little bars, highest on top, or as waves where that is chosen and a MULTI plays them (sound). harmony: what it follows, if it does; zoom: pixels to the beat; tempo: the song's. */
+export const ClipNotes = memo(function ClipNotes({ clip, harmony, sound: played, zoom, tempo }: { clip: Clip; harmony?: Harmony; sound?: NoteSound; zoom: number; tempo: Tempo }) {
+  const sound = clip.waves ? played : undefined;
   const notes = useMemo(() => {
     const { start } = clip, length = clip.loop ? Math.min(clip.length, clip.loop * MAX_ROUNDS) : clip.length;
     return notesStarting([clip], start, start + length, harmony);

@@ -7,7 +7,7 @@ const UI: UiState = {
   transport: { playing: false, position: '1.1', loop: null, armed: null, countingIn: false },
   view: { shown: 'split', mixer: false }, track: { id: 't1', name: 'Bass', instrument: 'Acid bass', subPatch: [] },
   selectedModules: [], pianoRoll: null, dialog: null, palettes: { modules: true, instruments: false },
-  audio: 'on', midiInputs: [], settings: { theme: 'mixed', recordKnobs: false, punchIn: false, metronome: true, followPlayhead: true, recordSnap: 'off' },
+  audio: 'on', midiInputs: [], settings: { theme: 'mixed', recordKnobs: false, punchIn: false, metronome: true, followPlayhead: true, linesFollow: true, recordSnap: 'off' },
   recentActions: [], recentMessages: [],
 };
 

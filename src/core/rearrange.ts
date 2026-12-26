@@ -20,8 +20,8 @@ import type { ParamDef } from './types';
 /** A stretch of the song, from a beat up to another (Infinity for all the rest), or that many empty beats. */
 export type Stretch = { from: number; to: number } | { empty: number };
 
-/** A stretch of the old song in its place in the new one, where it starts at beat `at`. from: undefined for empty beats. */
-interface Piece { at: number; end: number; from?: number; to: number }
+/** A stretch of the old song in its place in the new one, where it starts at beat `at`. from: undefined for empty beats; line: the line it is of, where not the one at hand. */
+export interface Piece { at: number; end: number; from?: number; to: number; line?: Line }
 /** One that holds a part of the old song. */
 type Kept = Piece & { from: number };
 const isKept = (p: Piece): p is Kept => p.from !== undefined;
@@ -102,7 +102,7 @@ function rearrangedMeters(s: Song, pieces: readonly Kept[]): MeterChange[] {
 }
 
 /** A line in its new places. At a seam it gets the value it had on either side, and no point where it is level there. Over empty beats it stays where it was. */
-export function rearrangedLine(points: Line, pd: ParamDef, pieces: readonly Piece[]): Line {
+export function rearrangedLine(all: Line, pd: ParamDef, pieces: readonly Piece[]): Line {
   const out: { point: LanePoint; added?: boolean }[] = [];
   const add = (beat: number, value: number) => out.push({ point: [beat, value], added: true });
   for (const p of pieces) {
@@ -111,7 +111,7 @@ export function rearrangedLine(points: Line, pd: ParamDef, pieces: readonly Piec
       if (last !== undefined) { add(p.at, last); add(p.end, last); }
       continue;
     }
-    const inside = points.filter(([beat]) => beat > p.from + HAIR && beat < p.to - HAIR);
+    const points = p.line ?? all, inside = points.filter(([beat]) => beat > p.from + HAIR && beat < p.to - HAIR);
     out.push({ point: [p.at, lineAt(points, pd, p.from + HAIR / 2)], added: !points.some(([beat]) => near(beat, p.from)) });
     for (const [beat, v] of inside) out.push({ point: [tidy(beat - p.from + p.at), v] });
     // The value it comes to, before a jump that may be right at the end; a switch goes on as it is by itself

@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"tests/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "check:firefox": "npm run build && node tools/firefox/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

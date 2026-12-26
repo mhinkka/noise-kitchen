@@ -156,6 +156,7 @@ export function describeClip(c: Clip, s: Song, notesFrom?: number): Record<strin
   }
   if (c.follow) out.follows = `${followText(c.follow.way)}; the notes are listed as heard${c.loop ? ' in the first round' : ''}`;
   if (c.link) out.linkedWith = linkedTo(s, c).map(x => x.id);
+  if (c.waves) out.shownAs = 'waves';
   if (c.loop) out.repeatsEvery = `${beats(c.loop)} beats`;
   if (c.lanes && Object.keys(c.lanes).length) out.lanes = Object.keys(c.lanes);
   if (notesFrom !== undefined && c.kind !== 'audio') {

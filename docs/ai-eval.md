@@ -88,6 +88,8 @@ cost has not grown much (the panel's total at the top).
 85. **Start:** a song at the tempo of a drum recording of two bars, played loosely. **Ask:** "Tighten this drum loop to sixteenths, and swap the last two hits." — `analyze_sound` with its sample, then `splitAtHits`, `putOnBeat` with grid 0.25 from the first to the last piece, and `movePiece`; says that short gaps may be heard. It does not use `fitTempo` where the tempo is already right.
 86. **Start:** a song with a drum loop as a recording. **Ask:** "Chop this loop up and make a new beat with it." — `record_sound` with `sliceToKeys`, then new notes with `setNotes` on the clip it made, at pitches from 36 up and no others; says that the old track is switched off.
 87. **Start:** a recording cut into pieces, some moved. **Ask:** "Make this one clip and put it into scene 1." — `record_sound` with `join`, then `putInScene` with the clip’s id; no other clips touched.
+88. **Start:** a song whose bass has a line for its filter under its first clip. **Ask:** "Copy the first bass clip to bars 5 and 9." — `copyClip` alone, no `setLine`; the filter moves in the same way under both copies.
+89. **Start:** a song with a drum loop sliced to keys. **Ask:** "Show the beat as waveforms." — `showClip` with `as: "waves"` for its clips, nothing else changed.
 
 ### Improving a MIDI file as it is opened
 
