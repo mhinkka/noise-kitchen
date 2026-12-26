@@ -410,7 +410,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
             title={linesFollow ? 'The lines of a track’s knobs go along with its clips: a clip you move or copy takes the stretch of each line under it. Click to switch it off: then lines stay where they are.' : 'The lines of a track’s knobs stay where they are when you move or copy clips. Click to have the stretch under a clip go along with it.'}><i className="swled" />Lines follow</button>
         ),
         quantize: (
-          <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them.">Quantize
+          <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them. While the drum view is open, its own Snap comes first.">Record snap
             <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
               {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>

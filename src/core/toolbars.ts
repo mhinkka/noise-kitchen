@@ -44,7 +44,7 @@ export const TOOLBARS = {
     { id: 'sections', name: 'Sections', rank: 35, group: 'rows', named: true, end: true },
     { id: 'chords', name: 'Chords', rank: 30, group: 'rows', named: true, end: true },
     { id: 'lines', name: 'Lines follow', rank: 28, group: 'rows', named: true, end: true },
-    { id: 'quantize', name: 'Quantize', rank: 25, group: 'grid', named: true, end: true },
+    { id: 'quantize', name: 'Record snap', rank: 25, group: 'grid', named: true, end: true },
     { id: 'snap', name: 'Snap', rank: 60, group: 'grid', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 70, group: 'zoom', end: true },
   ] },

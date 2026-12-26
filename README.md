@@ -18,7 +18,7 @@ Play several instruments at once, each on a track of its own with volume, pan, m
 
 Every track has a level meter, green through yellow to red, for its left and right channel, and so does the whole output, on the **Mixer** button in the top toolbar. Click it to open the mixer, where the **master volume** goes from 0% to 200%; it is saved with the song, and an export uses it too.
 
-*Bar* in the tracks' toolbar sets the length of a bar, from 2/4 to 7/4 and 5/8 to 11/8. **It can change along the way**, for a bar of 2/4 or a part in three: right-click a bar number and choose *Change from here → Change the bar length from bar … on…*. The changes show as marks above the bars, to drag, click or remove, and *Only bar …* in the same menu changes a single bar. The notes stay where they are; bar numbers, snapping, the metronome, sections and chords follow. *Snap* and *Quantize* have grids of triplets (1/3 and 1/6 of a beat) and of 1/8 of a beat. *Swing* plays every second eighth or sixteenth note a little late, from light to a full triplet feel. The notes stay where you wrote them, so you can change it at any time; sequencers swing along, triplets stay even, and what you record is written straight.
+*Bar* in the tracks' toolbar sets the length of a bar, from 2/4 to 7/4 and 5/8 to 11/8. **It can change along the way**, for a bar of 2/4 or a part in three: right-click a bar number and choose *Change from here → Change the bar length from bar … on…*. The changes show as marks above the bars, to drag, click or remove, and *Only bar …* in the same menu changes a single bar. The notes stay where they are; bar numbers, snapping, the metronome, sections and chords follow. *Snap* and *Record snap* have grids of triplets (1/3 and 1/6 of a beat) and of 1/8 of a beat. *Swing* plays every second eighth or sixteenth note a little late, from light to a full triplet feel. The notes stay where you wrote them, so you can change it at any time; sequencers swing along, triplets stay even, and what you record is written straight.
 
 #### Timeline
 
@@ -39,7 +39,7 @@ Double-click a clip to write its notes. Click to add a note, drag to draw one, a
 There are other ways to write them:
 
 - **Step** writes notes one after another, without playing in time. Play a note or a chord on any keyboard, and it is written at the bright column, which then moves on. Steps are as long as *Snap* says.
-- **Drum view** opens by itself for a drum kit: a row for each common drum, by name, and for any other as soon as you use or play it (*All drums* shows them all). Beside a name stands the key of the computer keyboard that plays it; Z and X move the keys to other drums. A click switches a hit on or off and a drag paints several. It shows the same notes as the piano keys do, so you can switch between the two at any time.
+- **Drum view** opens by itself for a drum kit: a row for each common drum, by name, and for any other as soon as you use or play it (*All drums* shows them all). Beside a name stands the key of the computer keyboard that plays it; Z and X move the keys to other drums. A click switches a hit on or off and a drag paints several. It shows the same notes as the piano keys do, so you can switch between the two at any time. Hits you record while it is open go into its cells, by *Snap*; with *Snap* off, *Record snap* over the tracks counts, as elsewhere.
 - **Chord** makes a click write a whole chord: one kind, such as minor sevenths, or the chord of the song's key on the note you click.
 
 **Humanize…** makes notes sound less mechanical: the selected ones, or all, come a little early or late and a little softer or louder, as when a person plays. Two sliders say how much, *Try again* rolls the dice again, and if the song is playing you hear every change at once. Notes that start together stay nearly together. In a repeating clip every repeat gets changes of its own, so its repeats are written out as notes. For whole clips it is in their right-click menu.
@@ -50,7 +50,7 @@ It has its own play and record buttons, apart from the song's: drag along the ba
 
 #### Recording
 
-Press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, *Quantize* lines the notes up as you play, and with the loop on you can add more in each round.
+Press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, *Record snap* lines the notes up as you play, and with the loop on you can add more in each round.
 
 The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, into the *Pitch bend* and *Modulation* lanes of the clip, where the piano roll shows them and they can be painted over; a second take writes over only where the wheel moved.
 

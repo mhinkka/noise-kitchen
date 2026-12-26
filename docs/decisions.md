@@ -1525,6 +1525,7 @@ the two would drift apart. As a view, a beat drawn in cells can be recorded over
 
 - **A hit belongs to the cell it starts in**, also when it was played off the grid, and is drawn where it is. So the drum view hides nothing, and a click
   on such a cell takes the hit out instead of doubling it. A hit is drawn as long as the grid, as a drum rings the same however long its note is.
+- **What is recorded while the drum view is open snaps by its *Snap*** (`recordedSnap` in `core/recording.ts`), as a grid of cells promises. With piano keys only *Record snap* over the tracks counts, which is off at first (it was called *Quantize*, as is the button that moves notes already there): there, Snap is for writing, and moving what was played would spoil its feel.
 - **A drum played by hand gets a row, and is scrolled to if out of sight.** Otherwise a drum was heard with nothing lit, as only the common ones and
   those in the clips had rows. The rows in sight stay in place as one is added.
 - **Drums keep their row while the roll is open.** Otherwise, taking out the last hit of a rare drum would move all rows under the pointer.

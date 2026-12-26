@@ -1,7 +1,7 @@
 // Where recorded notes land in the song.
 import { describe, expect, it } from 'vitest';
 import { voicePatch } from '../fixtures';
-import { quantizeBeat, recordLane, recordNote } from '../../src/core/recording';
+import { quantizeBeat, recordedSnap, recordLane, recordNote } from '../../src/core/recording';
 import { makeClip, putClip, songFromPatch, type Clip, type Note, type Song } from '../../src/core/song';
 
 const note = (start: number, length = 0.5): Note => ({ pitch: 60, start, length, vel: 0.8 });
@@ -13,6 +13,13 @@ describe('quantizeBeat', () => {
   it('takes a note just ahead of the end of the loop to its start', () => {
     const loop = { start: 4, end: 8 };
     expect([quantizeBeat(7.9, 1, loop), quantizeBeat(7.2, 1, loop), quantizeBeat(8.9, 1, loop)]).toEqual([4, 7, 9]);
+  });
+});
+
+describe('recordedSnap', () => {
+  it('is that of the drum view while it is open and snaps, and else the setting for recording', () => {
+    expect([recordedSnap('off', 'quarter'), recordedSnap('beat', 'quarter')]).toEqual(['quarter', 'quarter']);
+    expect([recordedSnap('beat', 'off'), recordedSnap('beat'), recordedSnap('off')]).toEqual(['beat', 'beat', 'off']);
   });
 });
 

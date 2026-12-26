@@ -81,6 +81,9 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const inKeys = drums ? [] : keySpans.flatMap(k => (k.key ? [k.key] : [])), key: SongKey | undefined = inKeys[0], keyText = key && (inKeys.length > 1 ? 'the key of each place' : keyName(key));
   const drumView = drums && rollDrums, nameOf = (n: Note) => (drums ? drumName(n.pitch) : pitchName(n.pitch, keyOver(n.start)));
   const stamp: Stamp = drums || (rollStamp === 'key' && !key) ? 'off' : rollStamp;
+  // Hits recorded while the drum view is open go into its cells
+  const { snapToCells } = recording, cells = drumView ? snap : undefined;
+  useEffect(() => { snapToCells(cells); return () => snapToCells(undefined); }, [snapToCells, cells]);
   const drumRows = useDrumRows(engine, track, drumView), { rows, all: allDrums, setAll: setAllDrums } = drumRows;
   const size = drumView ? DRUMS : PIANO, KEYS = size.keys;
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
@@ -258,7 +261,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
           </label>
         ),
         snap: (
-          <label className="tl-snap" title="What notes snap to. Hold Alt while dragging to place them freely.">Snap
+          <label className="tl-snap" title={`What notes snap to${drumView ? ', also the hits you record' : ''}. Hold Alt while dragging to place them freely.`}>Snap
             <select value={snap} onChange={e => setSettings({ rollSnap: e.target.value as Snap })}>
               {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>

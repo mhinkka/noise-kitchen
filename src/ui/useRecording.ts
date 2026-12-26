@@ -8,7 +8,7 @@ import { uid } from '../core/patch';
 import type { BeatRange, Passage } from '../core/passage';
 import { leadInFrom, notesOut, punchRange, takesOut } from '../core/punch';
 import { recordLine } from '../core/recordedLine';
-import { recordLane, recordNote } from '../core/recording';
+import { recordedSnap, recordLane, recordNote } from '../core/recording';
 import { recordedClips } from '../core/recordedTake';
 import { endSlotTake, OPEN_END, putSlotTake, recordInSlot, recordLaneInSlot, type SlotTake } from '../core/slotRecording';
 import { choiceCount } from '../core/takeChoices';
@@ -18,7 +18,7 @@ import { keepTake } from './tracks/audioTakes';
 import { localId, makeClip, trackName, type Song, type Track } from '../core/song';
 import { noteRoute } from '../core/songPlayback';
 import { barAt } from '../core/bars';
-import { gridOf } from '../core/timeline';
+import { gridOf, type Snap } from '../core/timeline';
 import { useLatest } from './hooks';
 import { getSettings, useSettings } from './settings';
 import { soundOn } from './soundOn';
@@ -47,6 +47,8 @@ export interface Recording {
   launch(trackId: string, sceneId: string): void;
   /** The place of the grid where a new clip is being recorded. */
   newSlot: { trackId: string; sceneId: string } | null;
+  /** Has recorded notes snap as the cells of the drum view do, from when it opens until it closes (undefined). Stays the same function. */
+  snapToCells(snap: Snap | undefined): void;
 }
 
 /** Recording into the track on show. show: shows another track; flash: says something for a moment. */
@@ -58,7 +60,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   const { recordSnap, metronome, recordKnobs, takeShift } = useSettings();
   useEffect(() => engine.setTakeShift(takeShift / 1000), [engine, takeShift]);
   const { beatsPerBar, meters } = song;
-  useEffect(() => recorder.setGrid(gridOf(recordSnap, { beatsPerBar, meters })), [recorder, recordSnap, beatsPerBar, meters]);
+  const [cells, snapToCells] = useState<Snap>(), snap = recordedSnap(recordSnap, cells);
+  useEffect(() => recorder.setGrid(gridOf(snap, { beatsPerBar, meters })), [recorder, snap, beatsPerBar, meters]);
   useEffect(() => engine.setMetronome(metronome), [engine, metronome]);
 
   useEffect(() => engine.knobs.setOn(recordKnobs), [engine, recordKnobs]);
@@ -232,7 +235,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 
   const newSlot = useMemo(() => (slot?.fresh ? { trackId: slot.trackId, sceneId: slot.sceneId } : null), [slot]);
   return useMemo(() => ({
-    armed, recording, heard, newSlot,
+    armed, recording, heard, newSlot, snapToCells,
     launch: (trackId, sceneId) => {
       const p = slotting.current, { song: s } = latest.current, t = s.tracks.find(x => x.id === trackId);
       if (p?.fresh && p.trackId === trackId && p.sceneId === sceneId) { if (p.range.to === Infinity) end(p); return; }

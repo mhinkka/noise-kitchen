@@ -7,11 +7,17 @@ import { harmonyOf } from './songPlayback';
 import { withLane, type LaneKind, type LanePoint } from './lanes';
 import { putClip, type Clip, type Note, type Song, type SongLoop, type Track } from './song';
 import { keyAt } from './scales';
-import { snapTo, type Grid } from './timeline';
+import { snapTo, type Grid, type Snap } from './timeline';
 
 /** Slack for a note that ends a hair into a bar: it does not need that bar. In bars. */
 const SLACK = 1e-3;
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
+
+/**
+ * What recorded notes snap to. quantize: the setting for recording; cells: what the drum view snaps to, while it is open. A hit played there goes
+ * into a cell, as one that is clicked does; with its Snap off, the setting counts as anywhere else.
+ */
+export const recordedSnap = (quantize: Snap, cells?: Snap): Snap => (cells && cells !== 'off' ? cells : quantize);
 
 /**
  * The nearest line of a grid to a beat played, or the beat itself without a grid. In a loop, a note played just
