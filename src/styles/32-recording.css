@@ -35,6 +35,9 @@
 .rec-piece .tl-stretch~.tl-round{left:21px}
 /* While a piece is dragged over others, their handles would show through it */
 .rec-editor.lifting .rec-piece>*{visibility:hidden}
+/* Pieces fill the height, so one finger moves them, and two scroll. While splitting, and where nothing can be moved, one scrolls */
+.rec-piece{touch-action:none}
+.rec-editor.alone .rec-piece{touch-action:auto}
 /* While Split is on, a press anywhere on a piece splits it */
 .rec-editor.splitting .rec-piece{cursor:crosshair;touch-action:auto}
 .rec-editor.splitting :is(.tl-fade,.rec-gain,.tl-edge,.tl-stretch,.tl-round){pointer-events:none}

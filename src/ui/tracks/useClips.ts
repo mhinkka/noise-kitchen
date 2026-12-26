@@ -47,12 +47,12 @@ const NONE: readonly string[] = [];
 
 const putAll = (s: Song, placed: readonly LinkedCopy[]) => placed.reduce((x, p) => putClip(linkOrigin(x, p), p.trackId, p.clip), s);
 
-/** The clips' state and handlers. picks: which are selected; rowIds: the tracks in sight, as view.rowAt counts them; only: which clips of those tracks can be selected, where not all, so that nothing out of sight is changed; grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
+/** The clips' state and handlers. fingerDrags: a finger moves any clip, not only those selected, as two fingers scroll. picks: which are selected; rowIds: the tracks in sight, as view.rowAt counts them; only: which clips of those tracks can be selected, where not all, so that nothing out of sight is changed; grid: what they snap to, in beats, or 0; playhead: the beat it is at; flash: says something for a moment. onClick: a clip was
  * chosen by a click; onOpen: its notes are to be edited. onto: what becomes of clips dragged to a beat, by so many, instead of moving there, or undefined; held: the one taken hold of; Alt goes without. onMenu opens the menu of a clip or an empty place. */
-export function useClips({ song, picks: [picked, select], rowIds, only, edits, draft, view, grid, playhead, flash, onto, onShow, onClick, onOpen, onMenu }: {
+export function useClips({ song, picks: [picked, select], rowIds, only, edits, draft, view, grid, playhead, flash, onto, fingerDrags = false, onShow, onClick, onOpen, onMenu }: {
   song: Song; picks: ClipPicks; rowIds: readonly string[]; only?(c: Clip): boolean; edits: SongEdits; draft: Draft; view: TimelineView; grid: Grid; playhead(): number; flash(text: string): void;
   onto?(ids: readonly string[], held: string, beat: number, by: number): Rearranged | undefined;
-  onShow(trackId: string): void; onClick(clipId: string): void; onOpen(clipId: string): void; onMenu(x: number, y: number, at: { clipId: string; beat: number } | { trackId: string; beat: number }): void;
+  fingerDrags?: boolean; onShow(trackId: string): void; onClick(clipId: string): void; onOpen(clipId: string): void; onMenu(x: number, y: number, at: { clipId: string; beat: number } | { trackId: string; beat: number }): void;
 }) {
   /** The clip clicked last without Shift, where a Shift-click selects from. */
   const [anchor, setAnchor] = useState('');
@@ -122,8 +122,8 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
     let moving: PlacedClip[] = [], landing: PlacedClip[] | null = null, swap: PlacedClip[] = [], rearranged: Rearranged | undefined, copying = false;
     pressDrag(e, {
       scroller, inset,
-      // A finger moves only a selected clip, so that the timeline can be scrolled from anywhere else
-      pan: !mouse && !was,
+      // A finger moves only a selected clip, so that the timeline can be scrolled from anywhere else, unless fingerDrags
+      pan: !mouse && !was && !fingerDrags,
       hold: (x, y) => { if (!was) select([clip.id]); onMenu(x, y, { clipId: clip.id, beat: beat0 }); },
       click: () => {
         if (e.shiftKey) {
@@ -137,7 +137,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
         onClick(clip.id);
       },
       start: p => {
-        const placed = placedClips(song, was ? selected : e.shiftKey ? [...selected, clip.id] : [clip.id]);
+        const placed = placedClips(song, was ? selected : e.shiftKey || (add && !e.ctrlKey && !e.metaKey) ? [...selected, clip.id] : [clip.id]);
         copying = p.ctrlKey || p.metaKey;
         moving = copying ? copyClips(bringing(song, placed)) : placed;
         select(moving.map(m => m.clip.id));
@@ -173,6 +173,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
   const edgeDown = (e: React.PointerEvent, trackId: string, clip: Clip, edge: 'start' | 'end', stretch: boolean) => {
     if (e.button !== 0 || !e.isPrimary) return;
     if (e.pointerType !== 'mouse' && !selected.includes(clip.id)) return; // a press on the clip itself
+    if (addsToSelection(e) && !e.shiftKey) return; // the same: it selects. Shift at an edge stretches
     e.stopPropagation();
     select([clip.id]);
     const from = edge === 'start' ? clip.start : clip.start + clip.length, beat0 = beatAt(e.clientX);

@@ -2,7 +2,7 @@
 // the playhead.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Transport } from '../../audio/transport';
-import { nearestZoom, zoomStep } from '../../core/timeline';
+import { nearestZoom, ZOOMS, zoomStep } from '../../core/timeline';
 import { useLatest, useRaf } from '../hooks';
 import { watchPinch } from '../pinch';
 import { PlayheadView } from './playheadView';
@@ -46,7 +46,8 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
     return () => s.removeEventListener('wheel', wheel);
   }, [scroller, zoomRef, insetRef]);
 
-  // Two fingers: the beat first between them stays between them, so that they also scroll. In steps, as the lines and names of bars are made for those
+  // Two fingers: the beat first between them stays between them, so that they also scroll. In steps, as the lines and names of bars are made for those;
+  // the zoom there was at first is one more, as an editor may open between two steps, and fingers that only scroll must not change it
   const now = useLatest({ zoom, zooms });
   useEffect(() => {
     const s = scroller.current!, xIn = (x: number) => Math.max(0, x - s.getBoundingClientRect().left - insetRef.current);
@@ -59,7 +60,7 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
         return true;
       },
       move: (ratio, middle) => {
-        const next = nearestZoom(from * ratio, now.current.zooms), x = xIn(middle.x);
+        const next = nearestZoom(from * ratio, [from, ...(now.current.zooms ?? ZOOMS)]), x = xIn(middle.x);
         if (next === now.current.zoom) { s.scrollLeft = beat * next - x; return; }
         keep.current = { beat, x };
         onZoomRef.current(next);

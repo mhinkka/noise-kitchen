@@ -2008,7 +2008,9 @@ Going through the app as a tablet user showed that all worked with a finger but 
 
 - **A button, not a gesture.** Holding a finger already opens the menu of a clip, and a drag scrolls. *Select* (`ui/selectMore.tsx`) stands in for the Ctrl key, with the light the other switches have. A hold still opens the menu, now for all selected.
 - **One switch for all views, not kept over a reload**, as Ctrl is one key, and a forgotten switch would puzzle.
+- **While it is on, a press anywhere on a clip is a press on the clip**, also on its edges, fades and volume line, which a finger can hardly avoid. In the recording editor *Select* and *Split* switch each other off, as a tap can do only one of them.
 - **It shows only where a screen can be touched**, also on a laptop with one. With a mouse and keyboard it would only take room.
 - **In the piano roll a drag then draws a box**, as with Ctrl, so one finger does not scroll there meanwhile; two do.
 - **A pinch zooms the tracks and the editors in the steps their buttons have**, as grids and names of bars are drawn for those. The beat first between the fingers stays between them. A second finger ends a press that is not yet a drag, so that a pinch never opens a menu; a drag goes on.
+- **In the recording editor one finger moves any piece, and two scroll.** On the timeline a finger moves only a selected clip and scrolls from anywhere else, but pieces fill the whole height of the editor, so there it seemed that they could not be dragged (`fingerDrags` in `useClips`).
 - **Small controls on modules look as before**, but take presses from around them. Lists and boxes, where there is room, are larger.

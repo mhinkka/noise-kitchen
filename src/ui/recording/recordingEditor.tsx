@@ -97,7 +97,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     focus: id => requestAnimationFrame(() => (id ? area.current?.querySelector<HTMLElement>(`[data-clip="${id}"]`) : scroller.current)?.focus({ preventScroll: true })),
   };
   const launched = useLaunchedClip(engine, inGrid?.song ?? song, clipId, inGrid?.launch);
-  const clips = useClips({ song, picks, rowIds: [trackId], only: isAudioClip, edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: nothing,
+  const clips = useClips({ song, picks, rowIds: [trackId], only: isAudioClip, fingerDrags: true, edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: nothing,
     onto: (ids, held, beat, by) => {
       const to = droppedOnto(recordingsOn(track), ids, held, beat, by, NEAR_END / zoom), on = (cs: readonly Clip[]) => cs.map(clip => ({ trackId, clip }));
       return to && { settled: on(to.settled), lifted: on(to.lifted) };
@@ -190,7 +190,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const place = range ? `${text(range.to - range.from)} from ${barBeat(range.from, bars)}` : chosen.length ? (chosen.length > 1 ? 'the selected pieces' : 'the selected piece') : 'all recordings of the track';
 
   return (
-    <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (lifted.length ? ' lifting' : '')} aria-label="Recording editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
+    <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (alone ? ' alone' : '') + (lifted.length ? ' lifting' : '')} aria-label="Recording editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
       onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
       <Toolbar id="recording" className="viewbar" nodes={{
         close: <button onClick={onClose} title="Close the recording editor and show the instrument (Esc)">← Instrument</button>,
@@ -211,7 +211,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         back: <PieceBack clip={lead} onBack={acts.turn} />,
         tempo: <PieceTempo clip={lead} song={song} selected={selected} edits={edits} onFit={(x, y) => { if (lead) acts.openFit(x, y, lead.id); }}
           change={() => acts.change(c => withBpm(c, undefined, song), chosen.length > 1 ? 'Gave recordings their own speed back' : 'Gave a recording its own speed back')} />,
-        select: touch && <SelectButton what="pieces" />,
+        select: touch && !alone && <SelectButton what="pieces" />,
         snap: <SnapChoice title="What pieces, their edges and cuts snap to, here and on the timeline. Hold Alt to place them freely." />,
         zoom: (
           <span className="tgroup">

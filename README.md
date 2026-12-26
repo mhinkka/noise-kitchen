@@ -542,7 +542,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
 | Edit a recording up close | Double-click it, or Enter on it; Esc or *← Instrument* goes back | Hold a finger on it, *Edit the recording* |
 | Cut a recording there | *Split*, then click where; Alt ignores the grid; Esc ends it | *Split*, then tap where |
-| Put a piece elsewhere in a row of pieces that touch | Drag it over another: it goes after that when dragged to the right, and before it when dragged to the left; Alt moves it freely | Tap it, then drag it over another |
+| Scroll the recording editor | The scrollbar, or Shift + mouse wheel | Two fingers, as one finger moves the piece under it; while *Split* is on, one finger too |
+| Put a piece elsewhere in a row of pieces that touch | Drag it over another: it goes after that when dragged to the right, and before it when dragged to the left; Alt moves it freely | Drag it over another |
 | Transpose recordings, or turn them round | *Transpose* and *Backwards* over the pieces; or right-click → *Transpose…*, *Play backwards* | Hold a finger on it → *Transpose…*, *Play backwards* |
 | Split at the hits, and put the pieces on the beat | *Hits* over the pieces, then click the flag of a mark, or *Split at hits* for all; then Q, or *Put on the beat* | The same buttons; some may be under ⋯ |
 | Join pieces into one recording | Select them, then right-click one → *Join into one recording* | Hold a finger on one of those selected, same entry |

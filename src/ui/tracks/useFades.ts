@@ -6,6 +6,7 @@ import { beatsBack, beatsIn, secondsBetween, type Tempo } from '../../core/songT
 import type { FadeEnd, FadeHandlers } from './clipFades';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
+import { addsToSelection } from '../selectMore';
 import type { TimelineView } from './useClips';
 
 /** How much an arrow key changes a fade, in seconds, and with Shift. */
@@ -28,7 +29,7 @@ export function useFades({ tempo, edits, draft, view, selected, select }: {
   return {
     fadeDown: (e, trackId, clip, end) => {
       if (e.button !== 0 || !e.isPrimary) return;
-      if (e.pointerType !== 'mouse' && !selected.includes(clip.id)) return; // a press on the clip itself
+      if (addsToSelection(e) || (e.pointerType !== 'mouse' && !selected.includes(clip.id))) return; // a press on the clip itself
       e.stopPropagation();
       select([clip.id]);
       const was = fadesOf(clip, tempo)[end], beat0 = view.beatAt(e.clientX);

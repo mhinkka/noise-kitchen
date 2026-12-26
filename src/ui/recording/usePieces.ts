@@ -12,6 +12,7 @@ import { putClip, type Clip, type Song } from '../../core/song';
 import { placedClips, type Grid } from '../../core/timeline';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
+import { addsToSelection, useSelecting } from '../selectMore';
 import type { TimelineView, useClips } from '../tracks/useClips';
 
 /** Why a clip of the grid cannot be split or moved. */
@@ -30,7 +31,11 @@ export function usePieces({ clips, song, edits, draft, view, grid, alone, height
   clips: ReturnType<typeof useClips>; song: Song; edits: SongEdits; draft: Draft; view: TimelineView; grid: Grid; alone: boolean; height(): number;
   flash(text: string): void; onMenu(x: number, y: number, clipId: string, beat: number): void;
 }) {
-  const [wantsSplit, setSplitting] = useState(false), splitting = wantsSplit && !alone;
+  const [selecting, setSelecting] = useSelecting();
+  const [wantsSplit, setWantsSplit] = useState(false), splitting = wantsSplit && !alone && !selecting;
+  // A tap either selects a piece or splits it: the one switched on last
+  if (selecting && wantsSplit) setWantsSplit(false);
+  const setSplitting = (on: boolean) => { if (on) setSelecting(false); setWantsSplit(on); };
   const { selected, select } = clips;
   /** The beat where a press at a screen x would split a clip. free: not on the grid. */
   const cutAt = (clip: Clip, x: number, free: boolean) => splitPlace([clip], view.beatAt(x), free ? 0 : grid);
@@ -56,7 +61,7 @@ export function usePieces({ clips, song, edits, draft, view, grid, alone, height
   /** A press on the line of the volume: a drag changes that of all pieces selected, if it is one of them. */
   const gainDown = (e: React.PointerEvent, clip: AudioClip) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    if (e.pointerType !== 'mouse' && !selected.includes(clip.id)) return; // a press on the piece itself
+    if (addsToSelection(e) || (e.pointerType !== 'mouse' && !selected.includes(clip.id))) return; // a press on the piece itself
     e.stopPropagation();
     const ids = selected.includes(clip.id) ? selected : [clip.id], was = gainDb(clip.audio), line = lineOfGain(clip.audio.gain ?? 1), y0 = e.clientY;
     if (ids !== selected) select(ids);
