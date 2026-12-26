@@ -1,4 +1,4 @@
-// The Song menu in the tracks' toolbar: the song's properties, going back to how it was saved, a new song, the songs saved in this browser,
+// The Song menu in the tracks' toolbar: the song's properties, going back to how it was saved, having the assistant modify it, a new song, the songs saved in this browser,
 // and those and the examples by category, with a search.
 import { useMemo } from 'react';
 import { songCategories } from '../core/categories';
@@ -17,6 +17,8 @@ import { savedSongs, unchangedSong } from './songLibrary';
 export interface SongActions {
   /** Opens Song properties. */
   onManage(): void;
+  /** Asks how the assistant is to modify the song; left out while it is not enabled. */
+  onModify?(): void;
   onNew(): void;
   /** Opens a saved or example song in place of the one worked on. */
   onLoad(s: Song): void;
@@ -60,6 +62,8 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
     return [
       { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: actions.onManage },
       ...(unchanged ? [{ key: 'reload', label: 'Reload song', title: 'Opens the song again as you last saved it, or an example song as it came, without the changes made since. Undo brings them back.', onSelect: () => actions.onReload(unchanged) }] : []),
+      ...(actions.onModify ? [{ key: 'modify', label: 'Modify with the assistant…', disabled: !song.tracks.some(t => t.clips.length),
+        title: 'Has the assistant work on the whole song by itself: its sounds, effects and mix and, if you allow it, new parts and the order of the song. You choose how far it may go. Undo brings back the song as it was.', onSelect: actions.onModify }] : []),
       { key: 'new', label: 'New song', title: 'Starts over with one track, which has no instrument yet. Undo brings back the song you had.', onSelect: actions.onNew },
       { key: 'midi', label: 'Import MIDI or tracker file…', title: 'Makes a song of a .mid file, with an instrument for each of its parts, or of a tracker’s .mod, .xm or .s3m file, with its own samples. You can also drop the file on the tracks.', sep: true, onSelect: () => actions.onMidi() },
       all.saved(),

@@ -4,7 +4,7 @@ import { editInstrument, editSong, type EditWorld } from '../../../src/core/ai/o
 import { ToolInputError } from '../../../src/core/ai/toolInput';
 import { MAX_DESC } from '../../../src/core/instrumentInfo';
 import { songOfParts, type MidiPart } from '../../../src/core/midiImport';
-import { barCount, sanitizeSong, type Note, type Song } from '../../../src/core/song';
+import { barCount, makeClip, sanitizeSong, type Note, type Song } from '../../../src/core/song';
 import { playsDrums, playsSeveral } from '../../../src/core/songPlayback';
 import type { TrackerModule } from '../../../src/core/tracker/module';
 import { readTracker } from '../../../src/core/tracker/readTracker';
@@ -79,6 +79,21 @@ describe('what an improvement keeps', () => {
     expect(edited(imported(), soloed(other), 'free').tracks).toHaveLength(4);
   });
 
+  it('lets what was soloed, muted or turned down before stay so in the song at hand', () => {
+    const s = imported(), was: Song = { ...editSong(s, [{ op: 'groupTracks', tracks: ['Strings', 'Lead'], name: 'Tune' }, { op: 'mix', track: 'Tune', mute: true }, { op: 'mix', track: 'Drums', solo: true }], world).song, vol: 0.01 };
+    expect(() => edited(was, [{ op: 'mix', track: 'Lead', pan: 20 }])).not.toThrow();
+  });
+
+  it('keeps recordings as they are cut and turned, and the clips to launch', () => {
+    const s = imported(), clip = { ...makeClip(0, 4, []), kind: 'audio' as const, audio: { sample: 'smp-hum', at: 0, secs: 2 } };
+    const was = sanitizeSong({ ...s, scenes: [{ id: 'a' }], tracks: s.tracks.map((t, i) => (i === 1 ? { ...t, clips: [clip], slots: { a: makeClip(0, 4, line.slice(0, 1)) } } : t)) })!;
+    const id = was.tracks[1].clips[0].id, rule = (after: Song) => new KeepRule(was, 'parts', [], '').whatWasLost(after);
+    expect(rule(was)).toBeUndefined();
+    refused(() => edited(was, [{ op: 'transposeRecording', clip: id, semitones: 2 }]), /recordings must stay/);
+    expect(rule({ ...was, tracks: was.tracks.map(t => ({ ...t, slots: undefined })) })).toMatch(/must stay/);
+    expect(rule({ ...was, scenes: [{ id: 'a' }, { id: 'b' }] })).toMatch(/scenes/);
+  });
+
   it('takes no example song for changed when nothing was done to it', () => {
     for (const e of EXAMPLE_SONGS) {
       const s = e.make();
@@ -89,8 +104,8 @@ describe('what an improvement keeps', () => {
   it('refuses changed notes, clips, tempo, length and parts at the first two levels, and lets them be at the last', () => {
     const s = imported(), clip = s.tracks[1].clips[0].id;
     const changes: [unknown, RegExp][] = [
-      [{ op: 'setNotes', clip, notes: [{ pitch: 'C4', beat: 0, length: 1 }] }, /notes must stay/],
-      [{ op: 'moveClip', clip, bar: 2 }, /notes must stay/],
+      [{ op: 'setNotes', clip, notes: [{ pitch: 'C4', beat: 0, length: 1 }] }, /recordings must stay/],
+      [{ op: 'moveClip', clip, bar: 2 }, /recordings must stay/],
       [{ op: 'removeTrack', track: 'Lead' }, /must stay/],
       [{ op: 'tempo', bpm: 100 }, /tempo/],
       [{ op: 'mix', track: 'Lead', mute: true }, /be heard/],
@@ -128,7 +143,7 @@ describe('what an improvement keeps', () => {
 
   it('keeps an instrument chosen by hand, whose knobs may be turned', () => {
     const s = imported(), t = s.tracks[1], rule = new KeepRule(s, 'free', [t.id], '');
-    refused(() => edited(s, [{ op: 'setInstrument', track: 'Lead', instrument: other }], 'free', [t.id]), /chose its instrument/);
+    refused(() => edited(s, [{ op: 'setInstrument', track: 'Lead', instrument: other }], 'free', [t.id]), /wants its instrument kept/);
     expect(() => edited(s, [{ op: 'setInstrument', track: 'Strings', instrument: other }], 'free', [t.id])).not.toThrow();
     const m = t.instrument.modules.find(x => 'cutoff' in x.params) ?? t.instrument.modules[0];
     expect(() => rule.rule(editInstrument(s, t.id, [], [{ op: 'bypass', module: m.id }], world).song)).not.toThrow();

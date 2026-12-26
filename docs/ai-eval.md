@@ -201,6 +201,13 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 
 ## Results
 
+### Modifying the song at hand
+
+*Modify with the assistant…* in the Song menu. Listen before and after with Undo and Redo, and write down whether it got better.
+
+101. **Start:** the example song *Neon harbour*, *Sounds and mix*, *Keep the instruments* on, no words. — Two passes; every instrument stays; it uses the effect tracks there are rather than add the same again; lines that work are left; the notes stay; at most a refused call or two per pass.
+102. **Start:** a song of your own with a recording, a muted track and plain sounds, *Also add parts*, *Keep the instruments* off, words: "warm and slow". — The recording stays as it was cut, the muted track stays muted, and the new parts fit the chords.
+
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|
 | 1 | |

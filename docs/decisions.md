@@ -2214,3 +2214,13 @@ The ▾ in the head of a track and in its strip of the mixer (`ui/tracks/instrum
 - **A track without a name of its own has only the arrow**, as its name is the instrument's already, and a click on it opens the rack as before. In the mixer, where the instrument has a line to itself, it is always named: a wide button with only an arrow looks empty.
 - **An effect track is offered only instruments that hold RETURN**, since others would no longer hear what is sent to it. **A group has no dropdown**: its instrument is what makes it one.
 - **The view stays**, so that sounds can be compared while the song plays. Only a new, empty instrument opens its rack.
+
+## 150. The assistant modifies the song at hand in the same passes as a file
+
+*Modify with the assistant…* in the Song menu (`ui/ai/modifyDialog.tsx`), for any song with clips on the timeline, shown only while the assistant is enabled.
+
+- **The same passes and the same rule** as for a MIDI file (decision 69), told as a third kind, `song`: it may be finished already, so the assistant is asked to build on its mix, effects and lines.
+- **The instruments are kept unless the user lets go of them,** as they are often made by hand. Then no list of instruments is sent for the sounds. Those with samples the user loaded are always kept.
+- **The rule compares more than an imported file has:** recordings with all that was done to them, clips to launch and their scenes. What was soloed, muted or turned down before may stay so: otherwise every edit of such a song would be refused.
+- **Only what the user loaded or recorded is measured** and told: the names of the app's own samples say enough.
+- **A song modified twice in the same words** gets the line about it in its description once.

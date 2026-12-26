@@ -15,6 +15,8 @@ import { loopJump } from '../../core/analysis/soundFacts';
 import { oneChannel } from '../../core/analysis/spectrogram';
 import { soundFileFacts } from '../../core/soundFile';
 import { sampleIds } from '../../core/subpatch';
+import { isLoadedId } from '../../core/sampleId';
+import { clipSamples } from '../../core/takeChoices';
 import { offeredModels, usableModel } from '../../core/ai/models';
 import { READ_TOOLS, runReadTool, type AppReader } from '../../core/ai/tools';
 import { describeUi, type UiState } from '../../core/ai/uiState';
@@ -64,12 +66,12 @@ export interface AppView {
 /** Which of the app's dialogs and windows is open, for the dialog's title. */
 export interface OpenDialogs {
   settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
-  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null;
+  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | null;
 }
 
 /** The titles of the dialogs App keeps in one state. */
 const OTHER: Record<NonNullable<OpenDialogs['other']>, string> = {
-  samples: 'Samples', sample: 'Sample properties', analyse: 'Analyse (a picture of a sound)', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', saveMidi: 'Save MIDI file',
+  samples: 'Samples', sample: 'Sample properties', analyse: 'Analyse (a picture of a sound)', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', modifySong: 'Modify the song with the assistant', saveMidi: 'Save MIDI file',
 };
 
 /** The title of the dialog open, the topmost first, or null. help: the name of the module whose documentation is open. */
@@ -262,7 +264,7 @@ function modelNow() {
 /** The assistant: its loop, and what shows a change it made. */
 export interface Assistant { loop: AssistantLoop; show(c: Change): void; /** What to suggest asking, for what the user sees now. */ suggest(): string[];
   /** What to suggest after an answer that offered no next steps itself. */ suggestAfter(changed: boolean): string[];
-  /** Opens the panel and improves a song just opened from a MIDI or tracker file, given as it was opened. */ improve(opened: Song, how: Improvement): void }
+  /** Opens the panel and improves the song at hand, or one just opened from a MIDI or tracker file, given as it was opened. */ improve(opened: Song, how: Improvement): void }
 
 /** The assistant's loop, made once, reading the app as it is at each question and tool call. */
 export function useAssistant(app: AppView, actions: AppActions): Assistant {
@@ -291,7 +293,11 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
   }));
   return useMemo(() => {
     const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: () => savedHere.instrumentList(),
-      samples: async song => (await bridge.analyst.facts([...new Set(song.tracks.flatMap(t => sampleIds(t.instrument)))].slice(0, MAX_SAMPLES_TOLD))).map(sampleLine) });
+      samples: async (song, file) => {
+        // Of the song at hand only what the user recorded or loaded: the app's own samples have names that tell
+        const ids = song.tracks.flatMap(t => [...sampleIds(t.instrument), ...(file === 'song' ? allClips(t).flatMap(clipSamples) : [])]).filter(id => file !== 'song' || isLoadedId(id));
+        return (await bridge.analyst.facts([...new Set(ids)].slice(0, MAX_SAMPLES_TOLD))).map(sampleLine);
+      } });
     return {
       loop, show: bridge.show, suggest: () => suggestionsFor(bridge.ui()), suggestAfter: changed => suggestionsAfter(bridge.ui(), changed),
       improve: (opened, how) => { setSettings({ assistantOpen: true }); void improver.improve(opened, how); },

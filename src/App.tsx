@@ -20,6 +20,7 @@ import { useAssistantWay } from './ui/ai/assistantAccess';
 import { AssistantDock } from './ui/ai/assistantDock';
 import { AssistantVeil } from './ui/ai/assistantVeil';
 import type { Improvement } from './ui/ai/improver';
+import { ModifyDialog } from './ui/ai/modifyDialog';
 import { openDialogTitle, useAssistant } from './ui/ai/useAssistant';
 import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
@@ -178,7 +179,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const audioOff = !audioOn && engine.isOff();
   const [libOpen, setLibOpen] = useState(false);
   /** The Share link or Export audio dialog of the instrument or the song, or Song properties, when open. */
-  const [dialog, setDialog] = useState<'samples' | 'sample' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'saveMidi' | null>(null);
+  const [dialog, setDialog] = useState<'samples' | 'sample' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   /** The sample the samples window begins with, if it was opened from one. */
   const [sampleAt, setSampleAt] = useState<string | undefined>();
@@ -578,6 +579,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   });
   const songActions: SongActions = {
     onManage: () => setDialog('song'),
+    ...(aiOn ? { onModify: () => setDialog('modifySong') } : {}),
     onNew: () => {
       loadSong(songFromPatch({ modules: [], cables: [] }, getSettings().trackPalette));
       if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
@@ -1381,6 +1383,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
+      {dialog === 'modifySong' && <ModifyDialog song={song} loop={assistant.loop} onClose={closeDialog} onModify={how => { closeDialog(); assistant.improve(song, how); }} />}
       {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
       {midi.opened?.kind === 'midi' && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
         onOpen={(s, how) => openImported(s, '', how)} onAdd={addImported} />}

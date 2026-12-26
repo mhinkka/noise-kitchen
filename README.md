@@ -169,6 +169,8 @@ Opening or reloading a song can be undone. Point at a song in the menu, or at th
 
 #### Import MIDI files
 
+Once the assistant is enabled, the Song menu also has **Modify with the assistant…**, which works on the whole song at hand, one of yours or an example. Say if you like how it should sound, and choose what may change, as for a [MIDI file](#import-midi-files): the sounds and the mix, new parts too, or anything. *Keep the instruments*, on at first, lets it turn their knobs and add effects, but not swap them. Samples and recordings of yours always stay. One Undo brings back the song as it was.
+
 *Import MIDI or tracker file…* in the Song menu, or a `.mid` file dropped on the tracks, makes a song of it: a track for each part, with the built-in instrument that stands for its MIDI program, its volume, its pan and its notes, lengthened where the pedal holds them. Tempo changes, pitch bends, vibrato, fades and moving pans come along, and bars may be of any length, such as 7/8.
 
 A dialog first shows the parts; leave some out, choose other instruments, and then open them as a new song or add them to the one you have.

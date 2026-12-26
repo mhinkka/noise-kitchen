@@ -1,14 +1,15 @@
-// What the assistant may not change while it improves a song just opened from a MIDI or tracker file, by how far the user lets it go: at the first two
+// What the assistant may not change while it improves a song, one just opened from a MIDI or tracker file or the one at hand, by how far the user lets it go: at the first two
 // levels the notes, the tempo and the length of it stay, and every part is still heard; at every level the instruments the user chose by
-// hand and those that play samples of the file stay, and what the file says about itself. Whatever operation was used, the song it makes is compared with the
-// one opened, so new operations need no rule of their own. It also adds to the description that the song was modified. See decision 69.
+// hand and those that play samples of their own stay, and what the file says about itself. Whatever operation was used, the song it makes is compared with the
+// one there was, so new operations need no rule of their own. What the user had muted or soloed already may stay so. It also adds to the description that the song was modified. See decisions 69 and 150.
 import { lineAt } from '../automation';
 import { masterLine, mixLinesOf } from '../mixLines';
 import { MAX_DESC } from '../instrumentInfo';
 import { groupOf } from '../groups';
 import { isEffectTrack } from '../sends';
-import { barCount, sanitizeSong, trackName, type Note, type Song, type Track } from '../song';
+import { barCount, sanitizeSong, trackName, type Clip, type Note, type Song, type Track } from '../song';
 import { heardClip, noteRoute, playsDrums, playsSeveral, trackNotes } from '../songPlayback';
+import { allClips } from '../slots';
 import { sampleIds } from '../subpatch';
 import { ToolInputError } from './toolInput';
 
@@ -18,7 +19,7 @@ export type ImproveLevel = 'sounds' | 'parts' | 'free';
 /** The levels, from the least to the most, with what each means for the user. */
 export const IMPROVE_LEVELS: readonly { id: ImproveLevel; label: string; about: string }[] = [
   { id: 'sounds', label: 'Sounds and mix', about: 'New instruments, effects and levels. Every note, the tempo and the length stay as they are.' },
-  { id: 'parts', label: 'Also add parts', about: 'New tracks too, such as a pad or drums. The file’s notes, tempo and length stay as they are.' },
+  { id: 'parts', label: 'Also add parts', about: 'New tracks too, such as a pad or drums. The notes there are, the tempo and the length stay as they are.' },
   { id: 'free', label: 'Rearrange freely', about: 'Anything may change: notes, tempo, and the order and length of the song.' },
 ];
 
@@ -40,9 +41,12 @@ export function playsChords(notes: readonly Pick<Note, 'start'>[]): boolean {
   return together > 0 && together >= at.length * CHORD_SHARE;
 }
 
-/** What a track plays, as text to compare: its clips, with their notes as heard and their lanes. */
-const playedBy = (s: Song, t: Track) =>
-  JSON.stringify(t.clips.map(c => [c.kind, c.start, c.length, c.loop ?? 0, c.lanes ?? {}, heardClip(s, c).notes.map(n => [n.pitch, n.start, n.length, n.vel])]));
+/** What a clip plays: its notes as heard and its lanes, or its recording with all that was done to it. */
+const clipPlays = (s: Song, c: Clip) => [c.kind, c.start, c.length, c.loop ?? 0, c.lanes ?? {}, heardClip(s, c).notes.map(n => [n.pitch, n.start, n.length, n.vel]), c.audio ?? 0,
+  ...(c.audio?.follow ? [s.chords ?? 0, s.key ?? 0, s.keys ?? 0] : [])]; // one that follows the chords sounds different when they change
+
+/** What a track plays, as text to compare: its clips on the timeline, and those in the scenes. */
+const playedBy = (s: Song, t: Track) => JSON.stringify([t.clips.map(c => clipPlays(s, c)), Object.entries(t.slots ?? {}).map(([scene, c]) => [scene, clipPlays(s, c)])]);
 
 /** Below this volume nothing is heard, and the share of a part's notes that a line may silence, as fades do. */
 const SILENT = 0.02, FADED_SHARE = 0.25;
@@ -57,6 +61,9 @@ function silenced(s: Song, t: Track): boolean {
 
 /** What sets the time of a song, as text to compare. */
 const timeOf = (s: Song) => JSON.stringify([s.bpm, s.tempos ?? [], s.beatsPerBar, s.meters ?? [], s.swing ?? 0]);
+
+/** What stops a whole group from being heard. */
+const shut = (g: Track | undefined) => !!g && (!!g.mute || !!g.off || g.vol < SILENT);
 
 /** The line for the description of a song the assistant worked on. It says modified, as whether that is better is for the listener. wish: the user's words on it, shown as they are, not as Markdown. */
 export const modifiedLine = (wish: string) =>
@@ -75,21 +82,22 @@ export class KeepRule {
     this.original = sanitizeSong(opened) ?? opened;
     this.time = timeOf(this.original);
     this.played = new Map(this.original.tracks.map(t => [t.id, playedBy(this.original, t)]));
-    const was = this.original.desc?.trim() ?? '', line = modifiedLine(wish), desc = was ? `${was}\n\n${line}` : line;
+    const was = this.original.desc?.trim() ?? '', line = modifiedLine(wish), desc = was.endsWith(line) ? was : was ? `${was}\n\n${line}` : line;
     this.desc = desc.length <= MAX_DESC ? desc : was; // what the file says of itself matters more
   }
 
   /** What should have stayed and did not, in words for the assistant; undefined if all did. */
   whatWasLost(after: Song): string | undefined {
     if ((after.name ?? '') !== (this.original.name ?? '')) return 'The song’s name is the user’s: leave it as it is.';
-    if (![this.original.desc ?? '', this.desc].includes(after.desc ?? '')) return 'The song’s description holds what the file says about itself: leave it as it is. The app adds that the song was modified.';
-    if ((after.vol ?? 1) < 0.05) return 'The master volume must stay above 5%.';
+    if (![this.original.desc ?? '', this.desc].includes(after.desc ?? '')) return 'The song’s description is not yours to change now: leave it as it is. The app adds that the song was modified.';
+    if ((after.vol ?? 1) < Math.min(0.05, this.original.vol ?? 1)) return 'The master volume must stay above 5%.';
     const free = this.level === 'free';
     if (!free && timeOf(after) !== this.time) return 'The tempo, its changes, the bar length and the swing of the song must stay as they are.';
-    if (free && !after.tracks.some(t => trackNotes(after, t).length)) return 'The song would have no notes left.';
+    if (!free && JSON.stringify(after.scenes ?? []) !== JSON.stringify(this.original.scenes ?? [])) return 'The scenes of clips to launch must stay as they are.';
+    if (free && !after.tracks.some(t => trackNotes(after, t).length || allClips(t).some(c => c.audio))) return 'The song would have nothing left to play.';
     for (const t of this.original.tracks) {
       const now = after.tracks.find(x => x.id === t.id), name = `“${trackName(t)}”`;
-      if (!now) { if (free) continue; return `The track ${name} must stay: every part of the file is kept.`; }
+      if (!now) { if (free) continue; return `The track ${name} must stay: every part of the song is kept.`; }
       const lost = (free ? undefined : this.lostNotes(t, now, after)) ?? this.lostSound(t, now);
       if (lost) return `${name} (${t.id}): ${lost}`;
     }
@@ -97,9 +105,9 @@ export class KeepRule {
     if (barCount(after) > barCount(this.original)) return `The song must stay ${barCount(this.original)} bars long: no clip may go on after that.`;
     // Effect tracks do not count: a solo on one silences nobody (trackLevels in core/song.ts)
     const solo = after.tracks.find(t => t.solo && !this.played.has(t.id) && !isEffectTrack(t));
-    if (solo) return `“${trackName(solo)}” is soloed, which silences the parts of the file: every part must still be heard. Turn its volume up instead.`;
+    if (solo) return `“${trackName(solo)}” is soloed, which silences the parts there were: every part must still be heard. Turn its volume up instead.`;
     if (this.level === 'parts') return undefined;
-    const added = after.tracks.find(t => !this.played.has(t.id) && (t.clips.length || !(isEffectTrack(t) || t.isGroup)));
+    const added = after.tracks.find(t => !this.played.has(t.id) && (allClips(t).length || !(isEffectTrack(t) || t.isGroup)));
     return added && `“${trackName(added)}” is a new track that is no effect track. Only groups and effect tracks may be added now, whose instrument holds RETURN, and with no clips. Add one of the examples, such as “Shared hall”.`;
   }
 
@@ -112,10 +120,10 @@ export class KeepRule {
 
   /** What of a track's music is lost. */
   private lostNotes(was: Track, now: Track, after: Song): string | undefined {
-    if (playedBy(after, now) !== this.played.get(was.id)) return 'its clips and notes must stay exactly as they are, and be heard as they are.';
-    if ((now.mute && !was.mute) || (now.off && !was.off) || now.solo || (now.vol < SILENT && was.vol >= SILENT)) return 'every part must still be heard: do not mute, solo or switch off tracks, or turn one down to nothing.';
+    if (playedBy(after, now) !== this.played.get(was.id)) return 'its clips, notes and recordings must stay exactly as they are, and be heard as they are.';
+    if ((now.mute && !was.mute) || (now.off && !was.off) || (now.solo && !was.solo) || (now.vol < SILENT && was.vol >= SILENT)) return 'every part must still be heard: do not mute, solo or switch off tracks, or turn one down to nothing.';
     const group = groupOf(after, now);
-    if (group && (group.mute || group.off || group.vol < SILENT)) return `it is in the group “${trackName(group)}”, which is muted, switched off or turned down to nothing: every part must still be heard.`;
+    if (group && shut(group) && !shut(groupOf(this.original, was))) return `it is in the group “${trackName(group)}”, which is muted, switched off or turned down to nothing: every part must still be heard.`;
     if (silenced(after, now) && !silenced(this.original, was)) return 'the line of its volume, its group’s or the master volume silences more than a quarter of its notes. A fade is fine at the start or the end; every part must still be heard.';
     return undefined;
   }
@@ -130,7 +138,7 @@ export class KeepRule {
     const samples = this.kept.includes(was.id) ? sampleIds(now.instrument) : [];
     if (this.kept.includes(was.id) && sampleIds(was.instrument).some(id => !samples.includes(id))) return 'it plays its own samples: none of them may be taken out or changed for another.';
     if (this.kept.includes(was.id) && !was.instrument.modules.every(m => now.instrument.modules.some(x => x.id === m.id && x.type === m.type))) {
-      return 'the user chose its instrument by hand, or it plays the file’s own samples: keep it, with all its modules. You may turn its knobs and add to it.';
+      return 'the user wants its instrument kept, or it plays samples of its own: keep it, with all its modules. You may turn its knobs and add to it.';
     }
     return undefined;
   }

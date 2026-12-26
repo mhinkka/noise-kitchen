@@ -29,6 +29,7 @@ export const DIALOGS = {
   help: 'The documentation of a module type (give helpModule)',
   shareSong: 'Share the song as a link',
   exportSong: 'Export the song as audio, or as stems',
+  modifySong: 'Modify with the assistant: has you work on the whole song in passes; the user starts it there once this answer has ended',
   saveMidi: 'Save the song as a MIDI file',
   share: 'Share the instrument as a link',
   export: 'Export the instrument’s sound as audio',

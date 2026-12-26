@@ -32,6 +32,14 @@ describe('improving a song from a MIDI file', () => {
     expect(rules[0]({ ...opened }).desc).toContain('Jarre composition');
   });
 
+  it('works on the song at hand at once, with what was measured of its samples', async () => {
+    const { it: i, opened, ran } = improver(0);
+    await i.improve(opened, { file: 'song', level: 'sounds', wish: '', tracks: [{ byHand: true }] });
+    expect(ran[0].shown).toBe('Modify this song. First the sounds (1 of 2).');
+    expect(ran[0].sent()).toContain('no clear note');
+    expect(ran[1].closing).toMatch(/^Undo brings back the song as it was before this/);
+  });
+
   it('leaves alone a song that never came, and does not start beside another answer', async () => {
     for (const x of [improver(100), improver(0, true)]) {
       await x.it.improve(x.opened, how);

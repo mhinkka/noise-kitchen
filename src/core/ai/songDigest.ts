@@ -9,7 +9,7 @@ import { keyAt, keyName } from '../scales';
 import { placedSections } from '../sections';
 import { duckSource } from '../ducking';
 import { effectTracks } from '../sends';
-import { barCount, trackName, type Song, type Track } from '../song';
+import { barCount, trackName, type Song, type Clip, type Track } from '../song';
 import { playsDrums, playsSeveral, trackNotes } from '../songPlayback';
 import { barBeat } from '../songTime';
 import { playsChords } from './keepRule';
@@ -54,6 +54,7 @@ function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: Tr
   const notes = trackNotes(s, t), drums = playsDrums(t.instrument), pitches = notes.map(n => n.pitch);
   const lanes = [...new Set(t.clips.flatMap(c => Object.keys(c.lanes ?? {})))];
   const lines = linesOfTrack(t).map(l => l.name);
+  const recordings = t.clips.filter((c: Clip) => c.kind === 'audio'), toLaunch = Object.keys(t.slots ?? {}).length;
   const sends = Object.entries(t.sends ?? {}).map(([id, v]) => `${pct(v)} to ${id}`);
   return [
     `- ${t.id} “${trackName(t)}”: played by “${instrumentName(t.instrument)}”${origin?.byHand ? ' (chosen by the user: keep it)' : origin?.ownSamples ? ' (the file’s own samples: keep it)' : ''}`,
@@ -69,7 +70,10 @@ function trackLine(s: Song, t: Track, stretches: readonly Stretch[], origin?: Tr
       !drums && !playsSeveral(t.instrument) && 'its instrument plays one note at a time',
       `${notes.length} notes, average velocity ${pct(notes.reduce((sum, n) => sum + n.vel, 0) / notes.length)}`,
       `notes by stretch: ${stretches.map(x => notes.filter(n => n.start >= x.from && n.start < x.to).length).join(' ')}`,
-    ] : ['no notes']),
+    ] : recordings.length ? [] : ['no notes']),
+    recordings.length > 0 && `plays recordings, whose clips lie by stretch: ${stretches.map(x => recordings.filter(c => c.start < x.to && c.start + c.length > x.from).length).join(' ')}`,
+    toLaunch > 0 && `${toLaunch} clips to launch by hand, apart from the timeline`,
+    t.mute && 'muted', t.off && 'switched off', t.solo && 'soloed',
   ].filter(Boolean).join('; ');
 }
 

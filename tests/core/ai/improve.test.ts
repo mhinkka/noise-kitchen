@@ -18,6 +18,9 @@ function song(notes: { pitch: number; start: number; length: number }[], bars = 
   return { ...s, tracks: [{ ...s.tracks[0], clips: [makeClip(0, bars * 4, notes.map(n => ({ ...n, vel: 0.5 })))] }] };
 }
 
+/** A recording of a bar at the start of a song. */
+const makeAudioClip = () => ({ ...makeClip(0, 4, []), kind: 'audio' as const, audio: { sample: 'smp-hum', at: 0, secs: 2 } });
+
 describe('the passes of an improvement', () => {
   it('are those the level allows, the mix last', () => {
     const names = (l: ImproveLevel) => passes(l).map(p => /(the sounds|the arrangement|new parts|the mix)/.exec(p.shown)![1]);
@@ -48,6 +51,18 @@ describe('the passes of an improvement', () => {
     expect(sent).not.toContain('Bass: Fat bass');
     expect(last.shown).toContain('the mix');
     expect(songDigest(s, new Map([[s.tracks[0].id, { ownSamples: true }]]))).toMatch(/the file’s own samples: keep it\)(?!.*asked for)/);
+  });
+
+  it('build on the song at hand, and tell of its recordings and own samples', () => {
+    const s = example('Neon harbour'), [first] = improvePasses({ file: 'song', level: 'sounds', wish: '', origins: new Map(s.tracks.map(t => [t.id, { byHand: true }])), instruments: 'Bass: Fat bass', samples: ['“Hum”: 4 s'] });
+    expect(first.shown).toBe('Modify this song. First the sounds (1 of 2).');
+    const sent = first.sent({ ...s, tracks: s.tracks.map((t, i) => (i ? t : { ...t, mute: true, clips: [makeAudioClip()] })) });
+    expect(sent).toMatch(/build on what is there/);
+    expect(sent).not.toMatch(/MIDI file|just opened/);
+    expect(sent).toContain('“Hum”: 4 s');
+    expect(sent).toMatch(/do not use setInstrument/); // as every instrument is kept
+    expect(sent).not.toContain('<instruments>');
+    expect(sent).toMatch(/plays recordings, whose clips lie by stretch: 1 0.*; muted/);
   });
 
   it('take the user’s words as one line, not too long', () => {

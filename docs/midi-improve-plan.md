@@ -147,7 +147,7 @@ Each ends with `npm run check`, both builds, a look in the browser on a mouse an
 
 ## Later
 
-*Improve this song…* in the Song menu for any song, which phase 1 makes nearly free; improving the tracks added to a song; asking for two versions to choose from; keeping the words about the music with the song.
+*Improve this song…* in the Song menu for any song, which phase 1 makes nearly free (built as *Modify with the assistant…*, decision 150); improving the tracks added to a song; asking for two versions to choose from; keeping the words about the music with the song.
 
 ## Traps
 
