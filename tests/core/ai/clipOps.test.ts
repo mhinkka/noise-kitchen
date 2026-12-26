@@ -142,6 +142,19 @@ describe('the assistant’s clip operations', () => {
     expect(() => line([{ bar: 5, semitones: 0 }, { bar: 6, semitones: 0 }], song, 'clip-notes')).toThrow(/changeNotes/);
   });
 
+  it('put a recording in tune once its melody is known, by the key if the song has one', () => {
+    const note = (at: number, sung: number) => ({ at, secs: 0.9, pitch: Math.round(sung), sung, vel: 1, sure: true });
+    const heard = { ...world, melody: () => ({ notes: [note(0, 60.3), note(1, 63.2)], tuning: null, slides: 0, heard: 10 }) };
+    const tune = (more: object, s = song, w = heard, clip = 'clip-rec') => editSong(s, [{ op: 'tuneRecording', clip, ...more }], w).song;
+    const values = (s: typeof song) => s.tracks[0].clips.find(c => c.id === 'clip-rec')!.audio!.bends!.map(p => +p[1].toFixed(2));
+    expect(values(tune({}))).toEqual(expect.arrayContaining([-0.3, -0.2]));
+    expect(values(tune({ strength: 50 }, { ...song, key: { root: 0, scale: 'major' } }))).toEqual(expect.arrayContaining([-0.15, 0.4]));
+    expect(() => tune({ to: 'key' })).toThrow(/has no key/);
+    expect(() => tune({}, song, world as typeof heard)).toThrow(/analyze_sound/);
+    expect(() => tune({}, tune({}))).toThrow(/in tune already/);
+    expect(() => tune({}, song, heard, 'clip-notes')).toThrow(/holds notes/);
+  });
+
   it('fit a recording to the tempo, as guessed or told, and back', () => {
     const at = (ops: object[]) => editSong({ ...song, bpm: 90 }, ops, world).song;
     const clip = (s: typeof song) => s.tracks[0].clips.find(c => c.id === 'clip-rec')!;

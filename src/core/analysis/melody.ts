@@ -4,8 +4,8 @@
 import { alikeness, hillsOf, roundAt } from './pitch';
 import { noteOf } from './scale';
 
-/** A note heard. at, secs: its start and length in seconds; vel: how loud, 0 to 1, beside the loudest; sure: whether the pitch was clear. */
-export interface MelodyNote { at: number; secs: number; pitch: number; vel: number; sure: boolean }
+/** A note heard. at, secs: its start and length in seconds; sung: the pitch it was held at, with decimals, before any tuning is left out; vel: how loud, 0 to 1, beside the loudest; sure: whether the pitch was clear. */
+export interface MelodyNote { at: number; secs: number; pitch: number; sung: number; vel: number; sure: boolean }
 /**
  * What was found. tuning: how far from the notes of the keyboard it is sung as a whole, in semitones, which the pitches leave out, or null if its notes
  * keep to no tuning; slides: how much of the time the voice slides rather than holds a note, 0 to 1; heard: how many seconds were listened to.
@@ -194,7 +194,7 @@ export function melodyOf(x: Float32Array, rate: number): Melody | null {
   const tuning = agreed.agree >= IN_TUNE ? agreed.by : null, runs = cut(tuning ?? 0).filter(r => (r.to - r.from) * HOP >= SHORTEST - 1e-9);
   const loudest = Math.max(...runs.map(r => Math.max(...level.slice(r.from, r.to))));
   const notes = runs.map((r): MelodyNote => ({
-    at: r.from * HOP + LOOK / 2, secs: (r.to - r.from) * HOP, pitch: r.pitch,
+    at: r.from * HOP + LOOK / 2, secs: (r.to - r.from) * HOP, pitch: r.pitch, sung: middleOf(steady(r.from, r.to)) || r.pitch + (tuning ?? 0),
     vel: Math.round((0.4 + 0.6 * Math.sqrt(Math.max(...level.slice(r.from, r.to)) / loudest)) * 100) / 100,
     sure: mean(clear.slice(r.from, r.to)) >= SURE && held(r) >= SHORTEST,
   })).filter(n => n.pitch >= 0 && n.pitch <= 127);

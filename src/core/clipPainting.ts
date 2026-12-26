@@ -16,10 +16,10 @@ const HAIR = 1e-9;
 const STEP = 0.03;
 
 /** One round of a clip in which its recording sounds: from which beat to which, and the seconds of the sample there. */
-interface Round { from: number; to: number; secsAt(beat: number): number; beatAt(secs: number): number }
+export interface Round { from: number; to: number; secsAt(beat: number): number; beatAt(secs: number): number }
 
 /** The rounds of a clip that sound between two beats. */
-function roundsOf(c: AudioClip, t: Tempo, from: number, to: number): Round[] {
+export function roundsOf(c: AudioClip, t: Tempo, from: number, to: number): Round[] {
   const size = c.loop ?? c.length, end = c.start + c.length, out: Round[] = [], { secs, back } = c.audio;
   for (let k = Math.max(0, Math.floor((from - c.start) / size)); c.start + k * size < Math.min(end, to) - HAIR; k++) {
     const start = c.start + k * size, first = firstSound(t, start, c.audio), pace = paceOf(t, c.audio, first);
@@ -57,6 +57,12 @@ function alongWith(c: AudioClip, all: readonly AudioClip[], kind: LineKind, t: T
   for (let i = at; i > 0 && alike(all[i - 1], all[i]); i--) out.push(all[i - 1]);
   for (let i = at; i + 1 < all.length && alike(all[i], all[i + 1]); i++) out.push(all[i + 1]);
   return out;
+}
+
+/** The recordings of a track with a line put over what is painted on one of them, from its first moment to its last, also on those that go on with it as the parts of one. */
+export function withLineOver(clips: readonly AudioClip[], c: AudioClip, over: TakeLine, kind: LineKind, t: Tempo): AudioClip[] {
+  const line = paintedOver(c.audio[kind], over, c.audio.secs, kind), along = alongWith(c, [...clips].sort((p, q) => p.start - q.start), kind, t);
+  return clips.map(x => (x === c || along.includes(x) ? withLine(x, kind, line) : x));
 }
 
 /**

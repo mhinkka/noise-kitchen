@@ -17,7 +17,7 @@ const take = { sample: 'smp-a', at: 0, secs: 4 };
 describe('the menu of a clip', () => {
   it('has what is about the same thing in a sub-menu', () => {
     expect(groups({ ...facts, take })).toEqual([
-      ['edit'], ['fit', 'Volume: louder quieter level', 'Pitch: semis melody', 'Playback: back repeat loop', 'Sample: slice sampleinfo analyse save'],
+      ['edit'], ['fit', 'Volume: louder quieter level', 'Pitch: semis tune melody', 'Playback: back repeat loop', 'Sample: slice sampleinfo analyse save'],
       ['split', 'whole'], ['copy', 'cut', 'dup'], ['grid'], ['remove', 'all']]);
     expect(groups(facts)).toEqual([['edit', 'humanize', 'bounce'], ['Playback: repeat loop'], ['split'], ['copy', 'cut', 'dup', 'duplinked'], ['grid', 'gridlinked'], ['remove', 'all']]);
     const more = { ...facts, crossfades: true, stacks: true, take: { ...take, levels: [[0, 0.5]] as const, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };
@@ -25,7 +25,7 @@ describe('the menu of a clip', () => {
   });
   it('leaves out what the recording editor has no use for, and what a place in the grid cannot do', () => {
     expect(has({ ...facts, take, where: 'editor' })).not.toContain('edit');
-    expect(groups({ ...facts, take, where: 'slot' })).toEqual([['fit', 'Volume: louder quieter level', 'Pitch: semis melody', 'Playback: back repeat', 'Sample: sampleinfo analyse save'], ['whole'], ['remove']]);
+    expect(groups({ ...facts, take, where: 'slot' })).toEqual([['fit', 'Volume: louder quieter level', 'Pitch: semis tune melody', 'Playback: back repeat', 'Sample: sampleinfo analyse save'], ['whole'], ['remove']]);
   });
   it('begins with the beat in the recording editor, where a place in the grid can only be stretched', () => {
     const editor = { ...facts, take, where: 'editor' as const, hits: { grid: false, done: ['cuthits'] } };

@@ -98,6 +98,10 @@ describe('the rows of the drum view', () => {
     expect(few.inSight(56, { top: 60, room, row })).toBe(0);
     expect(few.inSight(56, { top: 15, room, row })).toBe(15);
     expect(few.inSight(36, { top: 0, room, row })).toBe(few.pitches.length * row - room);
+    // Whole, and with some rows beyond it where it has to scroll
+    const at = RollRows.every.rowOf(60) * row, see = (top: number, whole = true) => RollRows.every.inSight(60, { top, room, row, whole, beyond: 2 });
+    expect([see(at + 1), see(at), see(at + row - room), see(at + row - room - 1)]).toEqual([at - 2 * row, at, at + row - room, at + 3 * row - room]);
+    expect([see(at + 1, false), see(at + row, false), see(at - room, false)]).toEqual([at + 1, at - 2 * row, at + 3 * row - room]);
   });
   it('move notes from drum to drum together, as far as all have a row', () => {
     const rows = RollRows.drums([]), at = (...ps: number[]) => ps.map(pitch => ({ pitch }));
