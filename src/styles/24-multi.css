@@ -19,7 +19,7 @@
 .mlt-row button{flex:none;width:22px;height:22px;padding:0;border:0;background:none;color:var(--screen-dim);font-size:15px;cursor:pointer}
 .mlt-row button:hover{color:var(--screen-bright)}
 .mlt-none{margin:26px 10px;text-align:center;color:var(--screen-dim)}
-.mlt-wave.still{cursor:default}
+.mlt-wave.still{cursor:default;touch-action:auto}
 .mlt .smprow :is(select,.smp-pick){min-width:0;height:26px}
 .mlt .smprow .tg{height:26px}
 .mlt-loop label{display:flex;align-items:center;gap:3px;color:var(--panel-soft);font:600 12px var(--cond)}
@@ -42,4 +42,4 @@
 .mlt-noenv{display:grid;justify-items:center;gap:10px;padding:26px 20px;color:var(--panel-soft);text-align:center}
 .mlt-bottom{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:end}
 .mlt-main{display:flex;gap:6px}
-@media (any-pointer:coarse){.mlt-row{height:30px}.mlt-row button{width:32px;height:30px}.mlt-tabs .tg{height:30px}}
+@media (any-pointer:coarse){.mlt-reach{r:19px}.mlt-row{height:30px}.mlt-row button{width:32px;height:30px}.mlt-tabs .tg{height:30px}}

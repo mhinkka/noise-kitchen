@@ -17,6 +17,9 @@
 .mod.sel{outline:3px solid var(--select);outline-offset:-3px}
 .mod.sel .mod-head h3{color:var(--panel-sel)}
 .modmenu{position:fixed;z-index:200;display:flex;flex-direction:column;min-width:240px;padding:4px;background:var(--menu);border:1px solid var(--edge);border-radius:calc(8px*var(--corner));box-shadow:0 10px 30px var(--cast);color:var(--ink);font-size:13px}
+/* One longer than the screen scrolls. Its sub-menus are fixed to the page, so this does not cut them */
+.modmenu{box-sizing:border-box;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:hidden auto;overscroll-behavior:contain}
+.modmenu>*{flex-shrink:0}
 .modmenu-title{padding:5px 10px 6px;color:var(--mute);font-size:12px;white-space:nowrap}
 .modmenu button{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:32px;padding:5px 10px;border:0;border-radius:calc(5px*var(--corner));background:none;color:inherit;font:inherit;text-align:left;white-space:nowrap;cursor:pointer}
 .modmenu-on{color:var(--accent-ink);font-style:normal}

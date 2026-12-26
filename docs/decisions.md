@@ -2014,4 +2014,5 @@ Going through the app as a tablet user showed that all worked with a finger but 
 - **In the piano roll a drag then draws a box**, as with Ctrl, so one finger does not scroll there meanwhile; two do.
 - **A pinch zooms the tracks and the editors in the steps their buttons have**, as grids and names of bars are drawn for those. The beat first between the fingers stays between them. A second finger ends a press that is not yet a drag, so that a pinch never opens a menu; a drag goes on.
 - **In the recording editor one finger moves any piece, and two scroll.** On the timeline a finger moves only a selected clip and scrolls from anywhere else, but pieces fill the whole height of the editor, so there it seemed that they could not be dragged (`fingerDrags` in `useClips`).
+- **A context menu longer than the screen scrolls.** That of a recording is about 900 px high with the rows a finger needs, more than a tablet on its side has. Scrolling it closes an open sub-menu, which would stay behind its entry.
 - **Small controls on modules look as before**, but take presses from around them. Lists and boxes, where there is room, are larger.

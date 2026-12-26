@@ -111,7 +111,8 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
   );
 
   return createPortal(
-    <div className={'modmenu' + (open ? ' childopen' : '')} ref={ref} role="menu" aria-label={title} style={pos} onContextMenu={e => e.preventDefault()}>
+    <div className={'modmenu' + (open ? ' childopen' : '')} ref={ref} role="menu" aria-label={title} style={pos} onContextMenu={e => e.preventDefault()}
+      onScroll={() => { if (open && !matchMedia(NARROW).matches) setOpen(null); /* a sub-menu would stay behind its entry */ }}>
       <div className="modmenu-title" data-tip={purpose} data-tip-title={purpose && title} data-tip-side="right">{color && <i className="pm-bar" style={{ background: color }} />}{title}</div>
       {edits.map(entry)}
       {edits.length > 0 && (children || rest.length > 0) && <hr />}
