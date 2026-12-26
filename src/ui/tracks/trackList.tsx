@@ -445,7 +445,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} engine={engine} ducks={ducks} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
+                <TrackHeader track={t} number={shown.tracks.indexOf(t) + 1} engine={engine} ducks={ducks} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
                   group={{ all: groups, folds, members: members.length, off: !isOn(song, t), step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 {launch ? <SlotRow track={t} song={shown} tempo={speed} name={trackName(t)} state={state} engine={engine} selected={slots.selected} links={slotLinks} armed={t.id === armed && isOn(song, t)} recording={newSlot?.trackId === t.id ? newSlot.sceneId : undefined}
                   over={slots.over?.trackId === t.id ? slots.over.sceneId : undefined} open={open} on={slots.on} />

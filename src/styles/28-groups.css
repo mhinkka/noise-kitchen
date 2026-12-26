@@ -3,6 +3,7 @@
 .mix-group{grid-row:4;display:flex;flex-direction:column;gap:6px}
 .mix-strip .trk-group{align-self:center}
 .trk-slot.in-group .trk-head{padding-left:10px;border-left:8px solid var(--grp)}
+.trk-slot.in-group .trk-num{left:9px}
 .trk-slot.in-group .trk-head::before{content:"";position:absolute;left:2px;top:0;bottom:0;width:5px;background:var(--trk)}
 .trk-slot.silent-group .tl-clip{opacity:.45}
 /* A track dragged onto another, to be grouped with it: both show, and the dragged one says what a drop does */

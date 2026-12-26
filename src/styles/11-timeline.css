@@ -96,6 +96,8 @@
 .tl-body:has(.trk-row.lifted){overflow:clip;cursor:grabbing}
 .trk-head{position:sticky;left:0;z-index:3;flex:none;box-sizing:border-box;width:var(--head);display:flex;flex-direction:column;gap:5px;padding:5px 6px 6px 5px;background:var(--menu);border-left:5px solid var(--trk);border-right:1px solid var(--gap)}
 .trk-row.shown .trk-head{background:var(--lifted)}
+/* The number of the track, in the corner over its grip, which can be pressed through it */
+.trk-num{position:absolute;left:4px;top:2px;font-size:10px;line-height:1;color:var(--mute);font-variant-numeric:tabular-nums;pointer-events:none}
 .trk-line{display:flex;align-items:center;gap:5px;min-width:0}
 .trk-head button{min-height:28px;padding:2px 8px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised);cursor:pointer}
 .trk-head button:hover:not(:disabled){background:var(--hover)}

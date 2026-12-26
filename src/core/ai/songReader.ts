@@ -202,12 +202,12 @@ function lineText(l: TrackLine, s: Song): string {
   return `${l.name}: ${points.join(', ')}${l.points.length > points.length ? `, and ${l.points.length - points.length} more points` : ''}`;
 }
 
-/** One track: its mix, sends and clips, the clips summarised unless `whole`. */
+/** One track: its number as its head shows it, its mix, sends and clips, the clips summarised unless `whole`. */
 export function describeTrack(t: Track, s: Song, whole = false): Record<string, unknown> {
   const clips = [...t.clips].sort((a, b) => a.start - b.start);
   const shown = whole ? clips : clips.slice(0, CLIPS_LISTED);
   const out: Record<string, unknown> = {
-    id: t.id, name: trackName(t), instrument: instrumentName(t.instrument), volume: pct(t.vol), pan: panText(t.pan),
+    id: t.id, number: s.tracks.findIndex(x => x.id === t.id) + 1, name: trackName(t), instrument: instrumentName(t.instrument), volume: pct(t.vol), pan: panText(t.pan),
     clips: shown.map(c => describeClip(c, s)),
   };
   if (clips.length > shown.length) out.clipsLeftOut = clips.length - shown.length;

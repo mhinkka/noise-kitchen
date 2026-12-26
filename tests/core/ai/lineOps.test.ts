@@ -66,6 +66,7 @@ it('the readers tell lines: their points for one track, their names in the song 
   const s = draw({ track: id, module: 'vcf', knob: 'cutoff', points: [{ bar: 1, value: 200 }, { bar: 9, value: 4000 }] }).song;
   const [line] = describeTrack(s.tracks[0], s, true).linesFollowed as string[];
   expect(line).toMatch(/^VCF Cutoff: .*200.* at bar 1, .*4000.* at bar 9$/);
+  expect(describeTrack(s.tracks[0], s).number).toBe(1);
   expect(describeTrack(s.tracks[0], s).linesFollowed).toEqual(['VCF Cutoff']);
   expect(songDigest(s)).toContain('lines followed by VCF Cutoff');
 });

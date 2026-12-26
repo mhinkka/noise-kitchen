@@ -76,9 +76,9 @@ export interface TrackActions extends InstrumentActions {
 export const EffectChip = () =>
   <span className="trk-fx" title="An effect track: other tracks send some of their sound here with their → sliders. It stays heard when you solo another track.">Effect track</span>;
 
-/** The head of a track's row. armed: whether it is the one recorded; count: how many tracks the song has; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
-export function TrackHeader({ track: t, engine, ducks, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
-  track: Track; engine: Engine; frozen: FrozenView; lineActions: MixLineActions;
+/** The head of a track's row. number: its place in the song, from 1; armed: whether it is the one recorded; count: how many tracks the song has; load: its share of the processor, once measured; loudness: reads how loud a track is, for its meter, or null while no one sees it; lines: how many of its knobs follow a line, and whether those are shown. */
+export function TrackHeader({ track: t, number, engine, ducks, lineActions, effects, shown, armed, count, group, load, loudness, lines, frozen, edits, actions, onGrip }: {
+  track: Track; number: number; engine: Engine; frozen: FrozenView; lineActions: MixLineActions;
   /** The song's effect tracks, which this one can send to, with their names. */
   effects: readonly SendTarget[];
   /** The ducking of the song. */
@@ -126,6 +126,7 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
 
   return (
     <div className="trk-head" {...press} onContextMenu={e => { if (!(e.target as Element).closest('input')) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
+      <span className="trk-num">{number}</span>
       <div className="trk-line">
         <button className="trk-grip" aria-label={`Move ${name}`} title={t.isGroup ? 'Drag to move the group with its tracks, or use the up and down arrow keys' : 'Drag to move the track, into a group and out of it too, or use the up and down arrow keys. Drop it right on another track to group the two.'} disabled={count === 1} onPointerDown={onGrip}
           onKeyDown={e => {
