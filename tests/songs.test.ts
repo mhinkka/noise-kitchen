@@ -159,6 +159,16 @@ describe('Waltz in the middle', () => {
   });
 });
 
+describe('Bending light', () => {
+  it('plays all but the drums with WAVE, and opens the pad towards both choruses', () => {
+    const s = song('Bending light'), waves = s.tracks.map(t => t.instrument.modules.find(m => m.type === 'wave'));
+    expect(waves.map(Boolean)).toEqual([false, true, true, true, true, true, true]);
+    const line = waves[2]!.auto!.pos, at = (bar: number) => line.find(([beat]) => beat === beatOfBar(s, bar))![1];
+    for (const chorus of placedSections(s).filter(x => x.name.startsWith('Chorus'))) expect(at(barAt(s, chorus.start).index + 1)).toBe(1);
+    expect(at(1)).toBe(0);
+  });
+});
+
 describe('House arrangement', () => {
   it('pumps: its bass, stabs and pad duck under the kick', () => {
     const { tracks } = song('House arrangement'), kick = tracks.find(t => t.name === 'Kick')!.id;

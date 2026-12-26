@@ -58,7 +58,7 @@ describe('recording a clip', () => {
   it('is refused for what cannot be recorded, in words of its own', () => {
     const s = made(), id = s.tracks[0].id;
     expect(() => bounceJobs(updateInstrument(s, id, p => ({ ...p, modules: [...p.modules, makeModule('input')] })), { clips: ['c1'] })).toThrow(/INPUT.*recorded/);
-    expect(() => bounceJobs(followTrack(s, id, false), { track: id })).toThrow(/Follow to record/);
+    expect(() => bounceJobs(followTrack(s, id, false), { track: id })).toThrow(/F \(Follow\) to record/);
     expect(() => bounceJobs(putClip(s, id, recorded('r')), { clips: ['r'] })).toThrow(/clips of notes/);
     expect(() => bounceJobs(songFromPatch(voicePatch()), { track: id })).toThrow();
     expect(cutOf(s, { clips: ['c1'] }, () => 0)).toEqual([]);

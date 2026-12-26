@@ -155,7 +155,7 @@ async function checks() {
     await openClip('take');
     await until('The editor', () => all('.rec-editor')[0]);
     await waveOf('.rec-waves');
-    await press(/^← /, '.rec-editor button');
+    await press(/^Close the /, '.rec-editor button');
   });
   for (const [name, button, there] of [['mixer', /^Mixer/, '.mix-strip'], ['grid to launch clips from', /^Launch/, '.lg-bar']] as const) {
     await check(`shows the ${name} and goes back`, async () => {
@@ -193,10 +193,15 @@ async function checks() {
     await press(/^Undo/);
     await until('The clip back', () => all('.tl-lane [data-clip]').length === had);
   });
-  await check('has the song still after a reload', async () => {
+  await check('has the song and its playhead still after a reload', async () => {
+    const place = () => all('.tport-now')[0]?.innerText;
+    // The checks before this one played the song, so it goes to the start first
+    for (const key of ['Home', 'PageUp']) all('.tl-bars')[0].dispatchEvent(new (frame.contentWindow as Window & typeof globalThis).KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await until('The next bar', () => place() === '2.1');
     await wait(700);
     await load(() => frame.contentWindow!.location.reload());
     await clip('notes'); await clip('take');
+    await until('The playhead where it was', () => place() === '2.1');
   });
   await check('plays a wavetable with all voices, and goes over to others', async () => {
     await open({ song: waveSong(), welcome: 1, settings: { view: 'rack' } });
@@ -263,6 +268,22 @@ async function checks() {
     await press(/^Make the wavetable$/);
     await until('The table made', () => named('button', /^Wavetable: My own$/));
     await waveOf('.wt-view');
+  });
+  await check('tells how loud an export is, and makes it louder', async () => {
+    await open({ song: waveSong(), welcome: 1, export: { seconds: 2, startStopped: true }, settings: { view: 'instrument' } });
+    await closeDialogs();
+    (await until('The Instrument menu', () => all('button.inst').filter(seen).pop())).click();
+    await press(/^Instrument properties/, '.pm-list button');
+    await press(/^Export/, '[role=tab]');
+    await press(/^Export audio/);
+    await press(/^Check the loudness$/);
+    await until('The report', () => all('.loudrep tbody tr').length === 1, 15_000);
+    must(/LUFS/.test(all('.loudrep')[0].innerText), 'no loudness was told');
+    const choice = all('.exportrow select').find(e => /LUFS/.test(e.textContent!)) as HTMLSelectElement;
+    choice.value = 'stream';
+    choice.dispatchEvent(new (frame.contentWindow as Window & typeof globalThis).Event('change', { bubbles: true }));
+    await until('The levelled file', () => /The file\s+−1[34]\.\d LUFS/.test(all('.loudrep')[0]?.innerText ?? ''), 8000);
+    await closeDialogs();
   });
 }
 

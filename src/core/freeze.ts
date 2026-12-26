@@ -24,7 +24,7 @@ const LIVE: Readonly<Record<string, string>> = { input: 'INPUT, which plays what
 function whyNot(t: Track, act: string, done: string): string | null {
   if (t.isGroup) return `A group plays the sound of its tracks. ${act[0].toUpperCase()}${act.slice(1)} those instead.`;
   if (isEffectTrack(t)) return `An effect track plays what other tracks send to it, so it cannot be ${done}.`;
-  if (!followsSong(t)) return `This track keeps its own tempo. Switch on Follow to ${act} it.`;
+  if (!followsSong(t)) return `This track keeps its own tempo. Switch on F (Follow) to ${act} it.`;
   const live = enginePatch(t.instrument).modules.find(m => LIVE[m.type]);
   return live ? `This instrument has ${LIVE[live.type]}, so it cannot be ${done}.` : null;
 }

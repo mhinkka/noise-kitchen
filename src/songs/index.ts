@@ -4,6 +4,7 @@ import type { Song } from '../core/song';
 import { categorizeSong, describeSong } from '../core/songShare';
 import { allegretto } from './allegretto';
 import { ambient } from './ambient';
+import { bendingLight } from './bendingLight';
 import { canon, CANON_CREDIT } from './canon';
 import { entertainer } from './entertainer';
 import { greensleeves } from './greensleeves';
@@ -51,13 +52,13 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'The second movement of Ludwig van Beethoven’s seventh symphony, from beginning to end, for an orchestra on twelve tracks.\n\n' +
     'One rhythm, long, short, short, long, long, runs through nearly all of it. The low strings begin alone; the second violins and then the first join in, each time with a new melody above, until the whole orchestra plays from bar 75. A gentle middle part in A major begins at bar 102, and from bar 184 the strings chase each other in a small fugue.\n\n' +
     '**Try:**\n- press **S** on Violas and Cellos and start at bar 27, to hear the melody that hides under the rhythm\n- press **M** on the winds, and see what is left\n- look at the clips from far out: they show how the music grows\n\n' +
-    HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
+    HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **ON** on some tracks to switch them off.\n\n' +
     'Notes from the public domain edition by Stelios Samelis for the Mutopia Project. Where the winds (but the bassoons) or the cellos split in two, only the upper line is played.'),
   exampleSong('In the Hall of the Mountain King', 'Classical', mountainKing,
     'Edvard Grieg’s music for Peer Gynt’s escape from the trolls, arranged for an orchestra on fourteen tracks.\n\n' +
     'One tune of four bars is played eighteen times. It starts on a bassoon over plucked basses, climbs from instrument to instrument, and gets louder. From bar 50 the brass, the drums and the piccolo join in, and from bar 58 every bar is faster than the one before.\n\n' +
     '**Try:**\n- drag the tempo marks above the bars, or add more, for an even wilder chase\n- drag a clip to another track to change who plays the tune\n- press **M** on Bass drum and cymbals\n\n' +
-    HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **Enabled** on some tracks to switch them off.\n\n' +
+    HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **ON** on some tracks to switch them off.\n\n' +
     'Notes after the public domain piano score in the Mutopia Project; the arrangement is Noise Kitchen’s.'),
   exampleSong('New World Symphony: Largo', 'Classical', largo,
     'The famous tune from the second movement of Antonín Dvořák’s ninth symphony, which he wrote in America in 1893, for a small orchestra on nine tracks.\n\n' +
@@ -96,6 +97,11 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     '- **Intro**, **Groove**, **Verse**, **Build**, **Drop** and **Break** go on to the next by themselves, after the rounds that their heads show\n- **Outro** plays until you stop it\n- **Jam** has no lead: that is yours\n\n' +
     '**Try:**\n- press **Launch**, and then ▶ of the Intro\n- press ▶ of a scene while another plays: it waits for the bar\n- start the Drop, and swap only its drums for those of Break\n- start Jam, press **R** on Lead and then ● in its empty place, and play the keys: press ● again, and what you played goes round\n- press **Put into the song…** when you have stopped, and your performance is on the timeline\n- right-click a scene to let it stay, or to go on by itself\n\n' +
     'The bass and the pad duck under the kick drum, and clips with a **⧉** are linked: change one, and it changes in every scene.' + OURS),
+  exampleSong('Bending light', 'Electronic', bendingLight,
+    'An electronic piece in B minor around **WAVE**, the wavetable oscillator. Everything but the drums is played by it.\n\n' +
+    'A wavetable is a row of waves, and **Position** goes from one to the next. Here lines along the song turn it: the pad starts hollow and opens up to the choruses, and the plucks brighten with it. Voice says a vowel at the start of each note and another at its end, and Lead tears its wave with the **Sync** warp, more and more towards the end.\n\n' +
+    '- **Verse**, from bar 9\n- **Chorus**, from bars 29 and 57\n- **Break**, from bar 45, with the pad hollow again\n\n' +
+    '**Try:**\n- press **S** on Pad and play from bar 21, to hear Position move alone\n- press **▸ 1** on Pad to see that line, and drag its points\n- press **Edit…** on WAVE in Pad, and draw a wave of your own\n- choose another warp on Lead, such as **Squeeze**' + OURS),
   exampleSong('Rubber ball', 'Electronic', rubberBall,
     'A cheerful instrumental that hops along on short notes.\n\n' +
     'A plucked synth has the tune, and a xylophone answers in its gaps. The part from bar 21 has long notes for once. From bar 41 everything is a whole tone higher, an old trick to make the end feel brighter.\n\n' +

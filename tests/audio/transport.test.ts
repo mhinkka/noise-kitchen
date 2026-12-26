@@ -72,6 +72,17 @@ describe('Transport', () => {
     expect(transport.pitchesNow(id)).toEqual([]);
   });
 
+  it('tells where the playhead would rest, also while a passage plays elsewhere', () => {
+    load(song([note(60, 2, 1)]));
+    transport.seek(5);
+    transport.playPassage({ from: 2, to: 4, loop: true });
+    run(1);
+    expect(transport.position()).toBeLessThan(4);
+    expect(transport.restsAt).toBe(5);
+    transport.stop();
+    expect(transport.position()).toBe(5);
+  });
+
   it('tells them for a passage that loops, too', () => {
     const s = song([note(60, 2, 1)]), { id } = s.tracks[0];
     load(s);

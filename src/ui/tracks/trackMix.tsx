@@ -50,11 +50,11 @@ export const SoloToggle = ({ track: t, edits }: { track: Track; edits: SongEdits
   <TrackToggle track={t} kind="solo" on={!!t.solo} text="S" label="Solo" title="Solo: hear only the soloed tracks" edits={edits} set={s => mixTrack(s, t.id, { solo: !t.solo })} />
 );
 
-/** The buttons every track has in the mix: Enabled, Mute and Solo. Arm and the rest belong to the head of its row. between: what goes after Enabled. */
+/** The buttons every track has in the mix: ON, Mute and Solo. Arm and the rest belong to the head of its row. between: what goes after ON. */
 export function MixToggles({ track: t, edits, between }: { track: Track; edits: SongEdits; between?: React.ReactNode }) {
   return (
     <>
-      <TrackToggle track={t} kind="enabled" on={!t.off} text="Enabled" label="Enable" edits={edits} set={s => mixTrack(s, t.id, { off: !t.off })}
+      <TrackToggle track={t} kind="enabled" on={!t.off} text="ON" label="Enable" edits={edits} set={s => mixTrack(s, t.id, { off: !t.off })}
         title={t.off ? 'Enabled: this track is off and is not computed. Switch it on to play it.' : 'Enabled: switch off to stop computing this track, which spares the processor'} />
       {between}
       <TrackToggle track={t} kind="mute" on={!!t.mute} text="M" label="Mute" title="Mute: silence this track" edits={edits} set={s => mixTrack(s, t.id, { mute: !t.mute })} />

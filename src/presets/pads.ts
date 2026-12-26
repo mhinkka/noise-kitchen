@@ -1,4 +1,5 @@
 // Built-in instruments, Pads & strings: pads and strings.
+import { toneFrame } from '../core/waveFrame';
 import { build } from '../presetKit';
 import { KEYS, KEYS_AT, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
@@ -6,6 +7,9 @@ import type { Preset } from './index';
 /** The cables of the solo strings: two saws, filtered and shaped by an envelope and the velocity, through CHORUS and PLATE. */
 const BOWED = `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv
   vca.out>vel.in keys.vel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`;
+
+/** The waves of Rising tide: the even overtones come in, and the higher ones grow. */
+const TIDE = [0, 0.25, 0.5, 0.75, 1].map(t => toneFrame(Array.from({ length: 6 + 42 * t }, (_, i) => (i % 2 ? t : 1) * (i + 1) ** (1.2 * t - 2.2))));
 
 /** The built-in instruments in the category Pads & strings. */
 export const PADS: Preset[] = [
@@ -187,5 +191,17 @@ export const PADS: Preset[] = [
         ['plate', 'plate', { dry: 0.75, wet: 0.5, size: 0.8, decay: 0.75, vhigh: 6000 }], OUT, SCOPE],
       `keys.pv>wave1.voct keys.pv>wave2.voct lfo1.tri>wave1.pos lfo2.tri>wave2.pos wave1.out>vcf.in wave2.out>vcf.in vcf.lpf>vca.in keys.pg>env.gate env.env>vca.cv env.env>vcf.cutoff
        vca.out>vel.in keys.pvel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r lfo1.tri>scope.ch1 vel.out>scope.ch2`),
+  },
+  {
+    name: 'Rising tide', category: 'Pads & strings',
+    desc: 'A wide pad with a wavetable of its own, built of overtones in WAVE’s editor: from a hollow tone, as of a clarinet, to a full and bright one. **Unison** makes three voices of each note, spread to both sides.\n\n' +
+      '**Play:** hold a chord, and turn **Position** slowly up.\n\n' +
+      '**Try:**\n- Press **Edit…** on WAVE to see and change its waves.\n- Draw a line for **Position** along a song, as *Bending light* does.\n- Turn **Detune** for a wider or calmer sound.',
+    patch: build(
+      [KEYS, ['wave', 'wave', { pos: 0.4, pcv: 0.15, uni: 3, det: 0.18 }, { frames: TIDE }], ['lfo', 'lfo', { rate: 0.09, amp: 0.6 }], ['env', 'adsr', { a: 0.5, d: 1, s: 0.85, r: 1.1 }],
+        ['vcal', 'vca', { level: 0.7 }], ['vcar', 'vca', { level: 0.7 }], ['vell', 'vca', { level: 0.7 }], ['velr', 'vca', { level: 0.7 }],
+        ['plate', 'plate', { dry: 0.8, wet: 0.4, size: 0.75, decay: 0.7, vhigh: 7000 }], OUT, SCOPE],
+      `keys.pv>wave.voct lfo.tri>wave.pos keys.pg>env.gate wave.out>vcal.in wave.out2>vcar.in env.env>vcal.cv env.env>vcar.cv vcal.out>vell.in vcar.out>velr.in keys.pvel>vell.cv keys.pvel>velr.cv
+       vell.out>plate.l velr.out>plate.r plate.l>out.l plate.r>out.r vell.out>scope.ch1 lfo.tri>scope.ch2`),
   },
 ];

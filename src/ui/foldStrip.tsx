@@ -1,5 +1,6 @@
 // What folds a panel at the side of a view away: the narrow strip that stands in its place, and the button in its header. Shared by the
-// palettes at the left (palette.tsx) and the assistant at the right (ai/assistantDock.tsx).
+// palettes at the left (palette.tsx) and the assistant at the right (ai/assistantDock.tsx); the button also closes the editors at the bottom
+// (passage/closeEditor.tsx).
 
 /** The side of the view a panel is at: it folds towards that side. */
 export type PanelSide = 'left' | 'right';
@@ -16,11 +17,14 @@ export function FoldStrip({ label, title, tip, side = 'left', busy = false, onOp
   );
 }
 
-/** The button that folds an open panel away. keys: its shortcut, if any. */
-export function FoldButton({ title, side = 'left', keys, onFold }: { title: string; side?: PanelSide; keys?: string; onFold(): void }) {
+/** The triangle on the button, which points to where the panel goes. */
+const POINTS: Record<PanelSide | 'down', string> = { left: '◂', right: '▸', down: '▾' };
+
+/** The button that folds an open panel away. keys: its shortcut, if any; label, tip: what it is called and tells, where that is not folding. */
+export function FoldButton({ title, side = 'left', keys, label, tip, onFold }: { title: string; side?: PanelSide | 'down'; keys?: string; label?: string; tip?: string; onFold(): void }) {
   return (
-    <button className="pal-fold" aria-expanded aria-label={`Fold away ${title}`} title={`Fold this panel away${keys ? ` (${keys})` : ''}`} onClick={onFold}>
-      {side === 'left' ? '◂' : '▸'}
+    <button className="pal-fold" aria-expanded aria-label={label ?? `Fold away ${title}`} title={`${tip ?? 'Fold this panel away'}${keys ? ` (${keys})` : ''}`} onClick={onFold}>
+      {POINTS[side]}
     </button>
   );
 }

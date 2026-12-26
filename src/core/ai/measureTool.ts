@@ -6,6 +6,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/message
 import { isOn } from '../groups';
 import { dbText } from '../levels';
 import { HIGH_START, LOW_END, type Tone } from '../loudness';
+import { limiterWork } from '../mastering';
 import { isEffectTrack } from '../sends';
 import { barCount, type Song, type Track } from '../song';
 import { trackNotes } from '../songPlayback';
@@ -20,7 +21,7 @@ const SECONDS = 8, MOST_BARS = 8, MOST_SECONDS = 20;
 /** The tool. */
 export const MEASURE_TOOL: BetaTool = {
   name: 'measure_song', eager_input_streaming: true,
-  description: `Measures the song, as you cannot hear it: plays a few bars silently, faster than real time, and gives the loudness (LUFS), peak (dB) and share of lows, middle and highs of the whole and of each track as it is in the mix, and how much of this computer the sound takes (freeze in edit_song makes a heavy track light). Changes nothing. It takes the bars where most happens, or those you name; a track that rests there is measured where it plays. It takes from a few seconds to a minute, so use it after setting a mix, not between small changes.`,
+  description: `Measures the song, as you cannot hear it: plays a few bars silently, faster than real time, and gives the loudness (LUFS), peak (dB) and share of lows, middle and highs of the whole and of each track as it is in the mix, and how much of this computer the sound takes (freeze in edit_song makes a heavy track light). Changes nothing. Exporting the song as audio can bring the whole file to a usual loudness (−14, −16 or −10 LUFS), so do not raise the master volume only for that. It takes the bars where most happens, or those you name; a track that rests there is measured where it plays. It takes from a few seconds to a minute, so use it after setting a mix, not between small changes.`,
   input_schema: {
     type: 'object', additionalProperties: false,
     properties: {
@@ -93,8 +94,6 @@ export interface Measured {
   heaviest: { name: string; load: number }[];
 }
 
-/** The peak from which the limiter at the output starts to press the sound (−2 dB), and the one from which that is plainly heard (+4 dB). */
-const LIMITED = 10 ** (-2 / 20), PRESSED = 10 ** (4 / 20);
 /** The share of real time from which a song may crackle. */
 const TOO_HEAVY = 0.7;
 /** The load from which the heaviest tracks are told. */
@@ -106,8 +105,8 @@ const reading = (r: Reading) => ({ loudness: loudText(r.loudness), ...(r.peak ? 
 
 /** What was measured, in words and numbers for the assistant. */
 export function measuredText(s: Song, plan: MeasurePlan, m: Measured): string {
-  const pressed = m.whole.peak > PRESSED ? 'The limiter presses the sound hard: lower the tracks or the master volume.'
-    : m.whole.peak > LIMITED ? 'The limiter touches the highest peaks, which is fine.' : 'The limiter has nothing to do.';
+  const work = limiterWork(m.whole.peak), pressed = work === 'presses' ? 'The limiter presses the sound hard: lower the tracks or the master volume.'
+    : work === 'touches' ? 'The limiter touches the highest peaks, which is fine.' : 'The limiter has nothing to do.';
   return JSON.stringify({
     measured: barsText(s, plan.whole),
     whole: { ...reading(m.whole), limiter: pressed },

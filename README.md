@@ -14,7 +14,7 @@ Noise Kitchen is also a small music studio (a DAW, or digital audio workstation)
 
 #### Tracks, meters and bars
 
-Play several instruments at once, each on a track of its own with volume, pan, mute, solo and a level meter, and an *Enabled* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. While only the tracks show, a clip you open is shown under them, and closing it leaves the tracks alone again. The computer keyboard and MIDI play the track on show.
+Play several instruments at once, each on a track of its own with volume, pan, mute, solo and a level meter, and an *ON* button that stops computing it. The view buttons in the toolbar show the tracks, the instrument of the track you chose, or both with a divider to share the space. While only the tracks show, a clip you open is shown under them, and closing it leaves the tracks alone again. The computer keyboard and MIDI play the track on show.
 
 Every track has a level meter, green through yellow to red, for its left and right channel, and so does the whole output, on the **Mixer** button in the top toolbar. Click it to open the mixer, where the **master volume** goes from 0% to 200%; it is saved with the song, and an export uses it too.
 
@@ -84,13 +84,13 @@ Recordings are drawn as waveforms; drag them, trim them at their edges, or make 
 
 #### Position and length
 
-Beside the play buttons, the toolbar shows the bar and beat the song is at and how many bars it has, as `12.3 / 64`, over a bar that fills as the song goes on. Two upright marks in it show which part of the song you see in the tracks view; they follow as you scroll or zoom.
+Beside the play buttons, the toolbar shows the bar and beat the song is at and how many bars it has, as `12.3 / 64`, over a bar that fills as the song goes on. A thin frame in it shows which part of the song you see in the tracks view; it follows as you scroll or zoom. When you reload the page, the song is still where it was, ready to play on from there.
 
 Press or drag on the bar to move the tracks view to that part of the song (the song goes on playing where it was). This switches *Auto-scroll* off. Rest the pointer on it (or hold a finger) to see the position and the length in seconds and minutes, counting along while the song plays.
 
 #### Song tempo
 
-Press Play in the toolbar, or Space, and the sequencers on every track start together at the song's tempo. SEQ-8, SEQ-3x8, CLOCK, EUCLID and TRIGS follow by themselves if their Run is on, and so does ARP, unless a clock is patched into them, and stop with the song; *Follow* on a track lets it keep its own tempo. While the song is stopped, a sequencer runs on its own as before: switch its Run off and on if it stopped with the song.
+Press Play in the toolbar, or Space, and the sequencers on every track start together at the song's tempo. SEQ-8, SEQ-3x8, CLOCK, EUCLID and TRIGS follow by themselves if their Run is on, and so does ARP, unless a clock is patched into them, and stop with the song; switching off *F* (Follow) on a track lets it keep its own tempo. While the song is stopped, a sequencer runs on its own as before: switch its Run off and on if it stopped with the song.
 
 **TRACK IN** gives the song's clock to modules without a tempo, such as TURING and DIV. The song stops by itself after its last bar, and Play then starts it over; a loop, a recording and a song without clips play on.
 
@@ -209,6 +209,15 @@ A dialog lists the tracks with the General MIDI instrument that stands for each;
 
 Choose the whole song, the loop, or a number of bars, and how long the end rings out; with 0 seconds a loop repeats without a gap. *Each track as its own file* saves every track that is heard as a file (a stem), all equally long, in one ZIP file, for mixing or working on in another program.
 
+**Is it loud enough?** *Check the loudness* in the same dialog, also for an instrument, renders the sound without saving it, and tells how loud it is to the ear, in LUFS, how high it peaks, and what that means beside other music. With *Loudness* you can bring the file to a usual level:
+
+- **As it is mixed** changes nothing.
+- **Streaming (−14 LUFS)** is what most streaming services play music at.
+- **Softer (−16 LUFS)** leaves more room between soft and loud.
+- **Loud (−10 LUFS)** is for a file played beside loud ones. Drums may lose some of their punch.
+
+The highest peaks are held back smoothly at −1 dB, so nothing is cut off, in MP3 either. The dialog says by how much. The song itself does not change, and stems always keep their levels.
+
 ### Build instruments
 
 #### The essentials
@@ -257,7 +266,7 @@ Click the pin beside a tool in the menu to keep it in the toolbar at every width
 
 #### Mixer
 
-**Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), *Enabled*, *M* and *S*, what it sends to effect tracks, how much it ducks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.
+**Mixer** in the top toolbar, with the level meter, shows every track as a strip side by side, in place of the timeline (its green light is then on): its name (click it to show its instrument), *ON*, *M* and *S*, what it sends to effect tracks, how much it ducks, its pan, a fader for its volume with a scale in dB, and its meter, with the **master** first, at the left. All faders are equally high.
 
 Under each fader is its volume in percent and dB, and over the meter the loudest peak so far, in dB: it turns red over full scale, and a click starts it again.
 
@@ -337,7 +346,7 @@ Your own samples can be loaded into SAMPLER, or recorded straight into it from t
 
 **Put a recording in tune.** Right-click it → *Pitch → Put in tune…*: each note is bent to the nearest of the song’s key, of the chord there, or simply to the nearest semitone. At 100 % strength it lands right on the note; about 70 % keeps more of the singer. Vibrato and slides stay. It works for one voice or instrument at a time. What it did is painted under *Lane → Pitch* in the recording’s editor, where you can change any note by hand, or clear it all.
 
-**A tone that changes by itself** comes from **WAVE**, a wavetable oscillator. A wavetable is a row of single waves, and *Position* goes from the first to the last, blending those between. Choose one of the 14 tables with the button at the top, such as *Vowels*, *Sync sweep* or *Growl*, and turn *Position* while you hold a note, or drag up and down on the picture. Patch an LFO or an envelope into *Pos* to have it move by itself, or draw a line for *Position* along the song. *Blend* off makes it jump from wave to wave. High notes stay clean with every table. To hear it, load *Drifting clouds*, *Snarling bass*, *Talking lead*, *Tearing lead*, *Glass bells* or *Wave sequence*.
+**A tone that changes by itself** comes from **WAVE**, a wavetable oscillator. A wavetable is a row of single waves, and *Position* goes from the first to the last, blending those between. Choose one of the 14 tables with the button at the top, such as *Vowels*, *Sync sweep* or *Growl*, and turn *Position* while you hold a note, or drag up and down on the picture. Patch an LFO or an envelope into *Pos* to have it move by itself, or draw a line for *Position* along the song. *Blend* off makes it jump from wave to wave. High notes stay clean with every table. To hear it, load *Drifting clouds*, *Snarling bass*, *Talking lead*, *Tearing lead*, *Rising tide*, *Bright plucks*, *Glass bells* or *Wave sequence*, or the example song *Bending light*, where lines along the song turn *Position*.
 
 - **Your own waves:** press *Edit…*, or double-click the picture. A table has up to 16 frames, which you *Draw*, set by *Points*, or build of *Overtones*, and hear on the keys below as you go. *Start from* puts in a simple shape or a copy of another table, *Fill between* makes the frames between two, *Tidy* smooths and lines up, and *Snap* holds what you draw to a grid. With *Hear this frame* WAVE stays at the frame you work on. *Even volume* makes all frames equally loud. The table is kept in the instrument; to use it in others, save it as a preset of the module.
 - **From a recording:** in the menu of tables, choose *From a recording…*, a sample and the part of it. Single waves are taken out of it, so that *Position* goes through a sung word or a plucked string. It needs one clear note at a time.
@@ -558,7 +567,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Humanize notes | *Humanize…* over the piano roll, or right-click notes or clips | The same; hold notes or clips |
 | Put an audio file on a track | Drop the file on the track, where it should start | Hold a finger on the lane → *Add a sample at …* → *Load a sound file…* |
 | Split clips, of notes or recordings | Select them, put the playhead where to split, and press Ctrl+E; or right-click the clip → *Split at …* | Hold the clip at the place → *Split at …* |
-| Edit a recording up close | Double-click it, or Enter on it; Esc or *← Instrument* (*Close*, while only the tracks show) goes back | Hold a finger on it, *Edit the recording* |
+| Edit a recording up close | Double-click it, or Enter on it; Esc or **▾**, first in its toolbar, goes back | Hold a finger on it, *Edit the recording* |
 | Cut a recording there | *Split*, then click where; Alt ignores the grid; Esc ends it | *Split*, then tap where |
 | Scroll the recording editor | The scrollbar, or Shift + mouse wheel | Two fingers, as one finger moves the piece under it; while *Split* is on, one finger too |
 | Put a piece elsewhere in a row of pieces that touch | Drag it over another: it goes after that when dragged to the right, and before it when dragged to the left; Alt moves it freely | Drag it over another |
@@ -633,7 +642,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Keep the play position in view, or scroll freely | *Auto-scroll* over the tracks: on, the tracks, the piano roll and the recording editor scroll along with the play position; off, they stay where you scroll them, and show the place under the mouse. Switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
 | Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | Two-finger pinch, also in the piano roll and the recording editor; or the − / + buttons |
 | Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
-| Write a clip's notes | Double-click the clip, or Enter on it; Esc or *← Instrument* (*Close*, while only the tracks show) goes back | Hold a finger on the clip, Edit the notes |
+| Write a clip's notes | Double-click the clip, or Enter on it; Esc or **▾**, first in its toolbar, goes back | Hold a finger on the clip, Edit the notes |
 | Add a note in the piano roll | Click, or drag to draw its length | Tap |
 | Select notes | Click; Shift- or Ctrl-click for more; Shift or Ctrl + drag a box; Ctrl+A for all; ← / → steps through them | Tap; for several, switch on **Select** at the top and tap each, or drag a box over an empty place |
 | Paint velocities | *Lane* → *Velocity*, then drag a bar or across several; with notes selected, only those change | The same |

@@ -1,5 +1,5 @@
 // Where the song is, in the toolbar: the playhead's bar and beat, the song's length in bars, and behind them a bar that fills as the song
-// goes on, with a mark at each end of the part that the tracks view shows. A press
+// goes on, with a frame around the part that the tracks view shows. A press
 // or a drag on it moves that view, and switches Auto-scroll off, as the view would jump back to the playhead at once. The position is written straight into the page at every frame, without a render (useRaf).
 import { useEffect, useMemo, useRef } from 'react';
 import type { Engine } from '../audio/Engine';
@@ -16,12 +16,12 @@ import { timelineWindow, useTimelineWindow } from './tracks/timelineWindow';
 const timeText = (at: number, length: number) =>
   (length ? `${at.toFixed(1)} of ${length.toFixed(1)} seconds (${minutes(at)} of ${minutes(length)})` : `${at.toFixed(1)} seconds (${minutes(at)})`);
 
-/** The room around the texts, in pixels: the padding at both sides and the gap between them (see .tport-at). */
+/** The room around the texts, in pixels: the padding and border at both sides and the gap between them (see .tport-at). */
 const AROUND = 21;
 /** The least width of the box: that of the last place in the song, so that the toolbar stays still while it plays. The slash and its space take a digit's room. */
 const widest = (song: Song, bars: number, end: number) => `calc(${placeInSong(end, song, end).length + `${bars}`.length + 1}ch + ${AROUND}px)`;
 
-/** The marks at the ends of the part of the song that the tracks view shows. Nothing while it shows no timeline. */
+/** The frame around the part of the song that the tracks view shows. Nothing while it shows no timeline. */
 function ShownPart({ length }: { length: number }) {
   const stretch = useTimelineWindow();
   if (!stretch) return null;
@@ -61,7 +61,7 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
 
   return (
     <span ref={box} {...press} className={'tport-at' + (bars ? ' long' : '') + (moves ? ' moves' : '')} style={bars ? { minWidth: widest(song, bars, end) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
-      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on, and the two marks in it show which part of the song you see in the tracks view.${moves ? ` Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : ''}`
+      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on, and the frame in it shows which part of the song you see in the tracks view.${moves ? ` Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : ''}`
         : 'Bar and beat. The length of the song shows once it has clips.'}>
       <span className="tport-fill" ref={fill} aria-hidden="true" />
       {!!bars && <ShownPart length={end} />}

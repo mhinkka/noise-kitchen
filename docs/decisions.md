@@ -2162,3 +2162,17 @@ The editor of WAVE (`ui/wavetable/waveEditor.tsx`) makes tables of up to 16 fram
 - **`core/waveWarp.ts` has the same sums for the picture**, as a processor must hold all it needs. A test compares them.
 
 To hear a change, build `tools/warpTrial/` after the app into `dist/warp-trial.html` with `npx vite build --config tools/warpTrial/vite.config.ts`.
+
+## 146. An export is measured and levelled after the app's own limiter
+
+*Check the loudness* and *Loudness* in the export dialogs (`ui/renderDialog.tsx`, rules in `core/mastering.ts`).
+
+- **What is levelled is the sound as it is heard**, after the limiter at the output (decision 86). Levelling the mix before it would change how hard that limiter works, and so the sound.
+- **A limiter of our own holds the peaks** (`heldUnder`). The browser's is made for live sound: it lets the start of a drum through, so exports could peak over full scale (*House arrangement* did, by 1.2 dB), and it differs between browsers. This one knows the whole sound: it goes down smoothly 4 ms before a peak and comes back in about 0.1 s, the same on both sides.
+- **Peaks between the samples count** (`truePeakOf`), worked out at four times the rate, as players and MP3 make them heard. The ceiling is −1 dB, which leaves room for MP3.
+- **Holding peaks back makes a sound softer**, so the gain is tried up to four times.
+- **As it is mixed is the default**, and changes no sample: a song exported again must not sound different by itself. The report tells if it peaks over full scale.
+- **Stems are left alone**, as their levels beside each other are the mix.
+- **The sound rendered is kept while the dialog is open**, by the part chosen, so that checking, trying another loudness and saving render once. The work is done in a worker (`audio/masteringDesk.ts`): about 2 seconds for a song of three minutes.
+
+**Don't.** Measure a file with `loudnessOf` before mixing it into one channel, if it will have one: `mastered` does that first.

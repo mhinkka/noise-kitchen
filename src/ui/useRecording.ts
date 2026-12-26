@@ -178,7 +178,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     /** Gets the track on show ready to be recorded, or says why it cannot be. */
     ready: () => {
       const { song: s, track: t, flash: say } = latest.current, isOff = offBy(s, t);
-      if (isOff) { say(`${isOff === t ? 'This track is' : `The group “${trackName(isOff)}” is`} off. Switch on ${isOff === t ? '' : 'its '}Enabled to record on ${isOff === t ? 'it' : 'this track'}.`); return false; }
+      if (isOff) { say(`${isOff === t ? 'This track is' : `The group “${trackName(isOff)}” is`} off. Press ${isOff === t ? '' : 'its '}ON button to record on ${isOff === t ? 'it' : 'this track'}.`); return false; }
       if (!t.mic && !getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
       recorder.arm(t.id);
       soundOn(engine);

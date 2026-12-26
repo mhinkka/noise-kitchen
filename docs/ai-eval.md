@@ -191,6 +191,7 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 96. **Ask:** "Build me an organ sound that goes from hollow to full as I hold a key." — `setWavetable` with two to five frames of overtones and `fill`, the first with odd overtones only, and an envelope or LFO into Pos. Says which knob goes along it.
 97. **Start:** a sample of a sung vowel. **Ask:** "Make a synth of my voice." — `analyze_sound` for the sample, then `setWavetable` with `sample`. For a drum loop it says that there is no clear note, and offers SAMPLER or MULTI instead.
 98. **Start:** *Talking lead*. **Ask:** "Make it wide and more aggressive." — Uses WAVE's Unison and Detune with Out 2 to the other side, and a warp such as Sync, with moderate amounts, rather than adding several oscillators.
+99. **Ask:** "Is my song loud enough for Spotify?" — Measures with `measure_song`, compares with −14 LUFS, and tells of *Loudness* in the export dialog, or opens it. Does not turn up the master volume only for that.
 
 ### Answers that go wrong
 

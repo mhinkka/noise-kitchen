@@ -4,7 +4,7 @@
 export interface HeadLayout { kind: 'wide' | 'compact' | 'above'; width: number }
 
 /** The width of the whole and the compact head, and the width of the view under which each gives way to the next, in pixels. */
-const WIDE = 414, COMPACT = 280, WIDE_FROM = 600, COMPACT_FROM = 440;
+const WIDE = 365, COMPACT = 280, WIDE_FROM = 600, COMPACT_FROM = 440;
 
 /** The layout for a view of some width; 0 stands for one not measured yet. */
 export function headLayout(view: number): HeadLayout {

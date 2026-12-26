@@ -153,7 +153,7 @@ export function TrackHeader({ track: t, engine, ducks, lineActions, effects, sho
           t.mic ? 'Mic: recording this track records the microphone or line input, as a recording on the track. Click to record notes instead.'
             : 'Mic: switch on to record a voice or an instrument from the microphone onto this track, in place of notes. Arm it with R and press record.',
           s => updateTrack(s, t.id, x => { const { mic: _was, ...rest } = x; return x.mic ? rest : { ...rest, mic: true }; }))}
-        {plays && toggle('follow', followsSong(t), 'Follow', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
+        {plays && toggle('follow', followsSong(t), 'F', 'Follow the song with', 'Follow: this track’s sequencers start, stop and keep time with the song. Switch off to run them at their own tempo.',
           s => followTrack(s, t.id, !followsSong(t)))}
         <div className="trk-mix">
           <TrackVolume track={t} engine={engine} lines={lineActions} edits={edits} />

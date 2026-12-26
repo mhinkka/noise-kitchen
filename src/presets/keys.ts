@@ -159,4 +159,15 @@ export const KEYS_PLUCKS: Preset[] = [
       `keys.pv>wave.voct keys.pg>env.gate env.env>wave.pos wave.out>vca.in env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv vel.out>plate.l plate.l>out.l plate.r>out.r
        vel.out>scope.ch1 env.env>scope.ch2`),
   },
+  {
+    name: 'Bright plucks', category: 'Keys & plucks',
+    desc: 'Short, bright plucks without a filter: WAVE’s *Opening saw* wavetable sounds like one, and an envelope runs back through it as each note dies away. Two copies of each note lie to the left and right, and DDL-2 repeats them.\n\n' +
+      '**Play:** quick notes, or chords.\n\n' +
+      '**Try:**\n- Turn **Position** up for brighter notes, or draw a line for it along a song.\n- Turn **Decay** for longer ones.\n- Choose **Tines** or **Pulse width** as the wavetable.',
+    patch: build(
+      [KEYS, ['wave', 'wave', { pos: 0.12, pcv: 0.55, uni: 2, det: 0.14 }, { built: 'opening' }], ['env', 'adsr', { a: 0.002, d: 0.38, s: 0, r: 0.25 }], ['vcal', 'vca', { level: 1 }], ['vcar', 'vca', { level: 1 }],
+        ['vell', 'vca', { level: 1.6 }], ['velr', 'vca', { level: 1.6 }], ['echo', 'ddl', { time: 0.417, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
+      `keys.pv>wave.voct keys.pg>env.gate env.env>wave.pos wave.out>vcal.in wave.out2>vcar.in env.env>vcal.cv env.env>vcar.cv vcal.out>vell.in vcar.out>velr.in keys.pvel>vell.cv keys.pvel>velr.cv
+       vell.out>echo.inl velr.out>echo.inr echo.outl>out.l echo.outr>out.r vell.out>scope.ch1 env.env>scope.ch2`),
+  },
 ];

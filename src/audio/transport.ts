@@ -249,10 +249,13 @@ export class Transport implements SongClock {
     this.tell();
   }
 
+  /** The beat the playhead would stand at if all stopped now: where it is, or was before a passage or launched clips. */
+  get restsAt() { return this.part ? this.home : this.launcher.active ? this.launcher.home : this.position(); }
+
   /** Stops, leaving the playhead where it is, and releases every note. Sequencers that follow the song stop too. ended: the song came to its end, so what frozen tracks have recorded of it rings on. */
   stop(ended = false) {
     if (!this.on) return;
-    const at = this.position(), beat = this.part ? this.home : this.launcher.active ? this.launcher.home : at;
+    const at = this.position(), beat = this.restsAt;
     if (this.part) this.part = this.until = undefined;
     this.endLaunch(at);
     this.on = this.closing = false;

@@ -5,6 +5,7 @@ import { FROZEN_TAIL, type FrozenPart } from '../core/freeze';
 import type { Song } from '../core/song';
 import { cutSong } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
+import { peakOf } from '../core/loudness';
 import type { LoadRange } from '../core/soundLoad';
 import type { Patch } from '../core/types';
 import { Engine } from './Engine';
@@ -18,6 +19,8 @@ export interface RenderOptions {
   onProgress?(done: number): void;
   /** Checked at every pause: when it returns true, rendering stops and the promise rejects. */
   cancelled?(): boolean;
+  /** Told how high the mix peaks before the limiter at the output, 1 being full scale. */
+  onMix?(peak: number): void;
 }
 
 /** Thrown when rendering is cancelled. */
@@ -55,6 +58,7 @@ async function render(load: (e: Engine) => void, seconds: number, o: RenderOptio
   });
   if (stop) throw new RenderCancelled();
   o.onProgress?.(1);
+  o.onMix?.(peakOf(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c))));
   return { buf, engine };
 }
 

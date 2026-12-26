@@ -34,7 +34,7 @@ export function ExportDialog({ name, patch, sampleRate, onClose }: { name: strin
     : { ...flat, modules: flat.modules.map(m => stopped.includes(m) ? { ...m, params: { ...m.params, run: 1 } } : m) };
 
   return (
-    <RenderDialog title="Export audio" noun="instrument" name={name} sampleRate={sampleRate} onClose={onClose} seconds={seconds}
+    <RenderDialog title="Export audio" noun="instrument" name={name} sampleRate={sampleRate} onClose={onClose} seconds={seconds} part={`${seconds} ${startStopped}`}
       render={o => renderPatch(toRender(), Math.min(MAX_SECONDS, Math.max(1, seconds || 1)), o)}
       about="Renders the rack to a file without playing it, usually many times faster than real time. Sequencers and clocks start from their first step, so the same rack always gives the same file."
       length={busy => <label>Length <input type="number" min={1} max={MAX_SECONDS} value={seconds} disabled={busy}

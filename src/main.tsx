@@ -19,6 +19,7 @@ import { isShareHash, isSongHash } from './core/shareLink';
 import { WelcomeState } from './ui/welcomeState';
 import { SongStore, withOldName } from './ui/songStore';
 import { backups } from './ui/backup';
+import { keepPlace } from './ui/keptPlace';
 import { viewMemory } from './ui/viewMemory';
 import { offlineApp } from './ui/offlineApp';
 import { HAS_WORKER } from './buildInfo';
@@ -71,6 +72,7 @@ function start(data: HotData = {}) {
   const greet = welcome.due(!kept, isShareHash(hash) || isSongHash(hash));
   hot?.snapshot?.(() => ({ song: store.current }));
   const engine = new Engine(); // created once, outside React rendering
+  keepPlace(engine.transport, viewMemory, initial, () => store.current ?? initial);
   // Restarting a lagging output is a setting
   const steady = () => { if (engine.outputDelay) engine.outputDelay.auto = getSettings().steadyAudio; };
   steady();

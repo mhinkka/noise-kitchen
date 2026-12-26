@@ -56,7 +56,9 @@ describe('rearranging the example songs', () => {
           if (tempoAt(now, then) !== tempoAt(s, beat)) off.push(`tempo at beat ${beat}`);
           if (chord(chordAt(now.chords, then)) !== chord(chordAt(s.chords, beat))) off.push(`chord at beat ${beat}`);
           s.tracks.forEach((t, i) => linesOfTrack(t).forEach((l, k) => {
-            if (Math.abs(lineAt(linesOfTrack(now.tracks[i])[k].points, l.pd, then + 1e-5) / lineAt(l.points, l.pd, beat + 1e-5) - 1) > 5e-5) off.push(`line ${k} of ${t.name} at beat ${beat}`);
+            // As a share of the value, but near 0 of a hundredth of the knob's travel, as rounding is all there is there
+            const is = lineAt(linesOfTrack(now.tracks[i])[k].points, l.pd, then + 1e-5), was = lineAt(l.points, l.pd, beat + 1e-5);
+            if (Math.abs(is - was) > 5e-5 * Math.max(Math.abs(was), (l.pd.max - l.pd.min) / 100)) off.push(`line ${k} of ${t.name} at beat ${beat}`);
           }));
         }
         at += to - from;

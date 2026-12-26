@@ -7,6 +7,9 @@
 .pal-top b{font:700 15px/1.2 var(--cond);color:var(--ink-soft)}
 .pal-fold{min-width:32px;min-height:28px;border:0;border-radius:calc(5px*var(--corner));background:none;color:var(--faint);font-size:15px;cursor:pointer}
 .pal-fold:hover{background:var(--hover);color:var(--ink)}
+/* The one that closes an editor stands in a toolbar, whose buttons have borders */
+.tools button.pal-fold{min-width:32px;padding:0;border-color:transparent;background:none;color:var(--faint);font-size:15px}
+.tools button.pal-fold:hover{background:var(--hover);color:var(--ink)}
 .pal .pal-search{flex:none;width:auto;margin:0 8px 6px}
 .pal-list,.pal-inner{list-style:none;margin:0;padding:0}
 .pal-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 8px}

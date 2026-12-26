@@ -18,5 +18,5 @@ export function TempoK({ size, clock }: { size?: 'lg' | 'md' | 'sm'; clock?: str
   };
   const bpm = useSyncExternalStore(engine.transport.subscribe, songTempo);
   return <K p="bpm" size={size} lock={bpm === null ? undefined
-    : { value: bpm, tip: 'The song sets the tempo while it plays. The knob’s own tempo comes back when the song stops. To keep this track on its own tempo, switch off Follow in the track list.' }} />;
+    : { value: bpm, tip: 'The song sets the tempo while it plays. The knob’s own tempo comes back when the song stops. To keep this track on its own tempo, switch off F (Follow) in the track list.' }} />;
 }

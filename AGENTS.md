@@ -129,7 +129,7 @@ Its own play and record buttons (`passageBar.tsx`, `usePassage.ts` in `ui/passag
 `ui/library.ts` (instruments) and `ui/songLibrary.ts` (songs), which also read and write the files. The rules for a
 song that leaves or enters are in `core/songShare.ts`, its link in `core/shareLink.ts`. The Instrument and Song
 properties dialogs share `fileTab.tsx`, `savedItems.tsx` and `liveField.ts`; the two audio exports share
-`renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own, in step with the module clock by `audio/renderClock.ts` (decision 28). The limiter runs over the finished mix (`audio/limiter.ts`), and a parameter that follows a control moves with `glide` (`audio/glide.ts`): see decision 86. A new field of `Song`,
+`renderDialog.tsx`. `renderSong` (`audio/offline.ts`) plays a song on an engine of its own, in step with the module clock by `audio/renderClock.ts` (decision 28). The limiter runs over the finished mix (`audio/limiter.ts`), and a parameter that follows a control moves with `glide` (`audio/glide.ts`): see decision 86. How loud an export is, and bringing it to a usual loudness, is `core/mastering.ts`, run in a worker by `audio/masteringDesk.ts` and shown by `ui/loudnessReport.tsx`: see decision 146. A new field of `Song`,
 `Track` or `Clip` must be kept by `sanitizeSong`; files and links then carry it. See decision 17.
 
 **Tempo and lanes:** a song's tempo is a map (`Song.bpm` and `Song.tempos`). Never multiply beats by `bpm`: ask `core/songTime.ts` (`secondsBetween`,
@@ -196,7 +196,7 @@ Recording also writes the wheels of a MIDI keyboard into the lanes of a clip: `A
 **Offline and installed:** the built app has a service worker (`src/worker/`) and a manifest (`tools/offline.ts`), but not in the artifact, and the dev server has neither. `ui/offlineApp.ts` registers the worker and holds the browser's offer to install, shown by `ui/installRow.tsx` in Settings. The page comes
 from the network whenever there is one. Plain `localhost` keeps no copy: try it at `http://app.localhost:4174`. Something new that the page loads from a site must be added to `OfflineCopy.answer`, or it is missing without a network. See decision 105.
 
-**Over a reload:** `ui/viewMemory.ts` keeps where views are scrolled (`useKeptScroll`) and what they show (`useLeft`, `keptText`) in `sessionStorage`, for that tab. A new view that scrolls should use it.
+**Over a reload:** `ui/viewMemory.ts` keeps where views are scrolled (`useKeptScroll`) and what they show (`useLeft`, `keptText`) in `sessionStorage`, for that tab. A new view that scrolls should use it. The playhead's place is kept the same way (`ui/keptPlace.ts`), for the same song only.
 
 **Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`).
 

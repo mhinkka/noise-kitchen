@@ -3,6 +3,7 @@
 // module's Rec button, in audio/recordSettings.ts.)
 
 import type { SongPart } from '../core/songShare';
+import { tidyLevel, type LevelId } from '../core/mastering';
 
 /** Longest export, in seconds. */
 export const MAX_SECONDS = 600;
@@ -32,6 +33,20 @@ export function loadExportSettings(): ExportSettings {
 /** Keeps the choices in this browser. */
 export function saveExportSettings(s: ExportSettings) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
+}
+
+// ---- For both -------------------------------------------------------------------------------------
+
+const LEVEL_KEY = 'modsynth.exportLevel.v1';
+
+/** How loud exported files are made, as chosen last. */
+export function loadLevel(): LevelId {
+  try { return tidyLevel(localStorage.getItem(LEVEL_KEY)); } catch { return 'mix'; }
+}
+
+/** Keeps that choice in this browser. */
+export function saveLevel(l: LevelId) {
+  try { localStorage.setItem(LEVEL_KEY, l); } catch { /* storage unavailable */ }
 }
 
 // ---- For songs ------------------------------------------------------------------------------------

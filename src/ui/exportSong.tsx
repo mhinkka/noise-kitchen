@@ -23,7 +23,7 @@ export function SongExportDialog({ song, sampleRate, onClose }: { song: Song; sa
   const inBars = (from: number, to: number) => { const n = Math.round((barOfBeat(song, to) - barOfBeat(song, from)) * 100) / 100; return `${n} bar${n === 1 ? '' : 's'}`; };
 
   return (
-    <RenderDialog title="Export song" noun="song" name={songName(song)} sampleRate={sampleRate} onClose={onClose} seconds={tooLong ? 0 : played}
+    <RenderDialog title="Export song" noun="song" name={songName(song)} sampleRate={sampleRate} onClose={onClose} seconds={tooLong ? 0 : played} part={JSON.stringify([range, tail])}
       render={o => renderSong(song, { ...range!, tail }, o)}
       takes={chosen.stems && stems.length ? stems.map(s => ({ name: s.name, render: o => renderSong(s.song, { ...range!, tail }, o) })) : undefined}
       about="Renders the song to a file without playing it, usually many times faster than real time. Every track sounds as it does when you press Play, with its volume, pan, mute and solo."

@@ -65,7 +65,7 @@ export const TOOLBARS = {
     { id: 'cables', name: 'Cables', rank: 80, group: 'cables', named: true, end: true },
   ] },
   roll: { label: 'Piano roll', items: [
-    { id: 'close', name: 'Close', rank: 100, group: 'clip', named: true },
+    { id: 'close', name: 'Close', rank: 100, group: 'clip' },
     { id: 'clip', name: 'Name of the clip', rank: 40, group: 'clip', named: true },
     { id: 'play', name: 'Play and record', rank: 95, group: 'play' },
     { id: 'others', name: 'Solo', rank: 50, group: 'play' },
@@ -84,7 +84,7 @@ export const TOOLBARS = {
     { id: 'zoom', name: 'Zoom', rank: 75, group: 'zoom', end: true },
   ] },
   recording: { label: 'Recording editor', items: [
-    { id: 'close', name: 'Close', rank: 100, group: 'clip', named: true },
+    { id: 'close', name: 'Close', rank: 100, group: 'clip' },
     { id: 'clip', name: 'Name of the recording', rank: 40, group: 'clip', named: true },
     { id: 'play', name: 'Play', rank: 95, group: 'play' },
     { id: 'others', name: 'Solo', rank: 50, group: 'play' },

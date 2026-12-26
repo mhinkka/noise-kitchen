@@ -124,15 +124,15 @@
 .trk-tog.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
 .trk-mute.on .swled{background:var(--bad);box-shadow:0 0 calc(8px*var(--glow)) var(--bad)}
 .trk-solo.on .swled{background:var(--solo);box-shadow:0 0 calc(8px*var(--glow)) var(--solo)}
-.trk-mix{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.trk-mix{flex:0 0 73px;margin-left:auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 /* With the whole width to itself, the head gives the sliders a line of their own */
 .narrow .trk-line:has(.trk-mix){flex-wrap:wrap}
-.narrow .trk-mix{flex:1 0 100%;flex-direction:row;gap:14px}
+.narrow .trk-mix{flex:1 0 100%;margin-left:0;flex-direction:row;gap:14px}
 .narrow .trk-slide{flex:1}
 /* Beside a timeline with little room, the head is slimmer and its buttons take two lines; Delete is in its menu only */
 .compact .trk-line:has(.trk-mix){flex-wrap:wrap}
 .compact .trk-head .trk-del{display:none}
-.compact .trk-mix{flex:1 1 100px}
+.compact .trk-mix{flex:0 0 117px;margin-left:0}
 .trk-slide{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:11px;line-height:13px}
 .trk-slide span{flex:none;width:20px}
 /* The knob is smaller than a row, so that those of Vol and Pan do not overlap; the browser's own are taller */
