@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HeldNotes } from '../../src/audio/heldNotes';
 import { stampPitches, STAMPS } from '../../src/core/chordStamp';
 import { hitLength, hitsIn, paintHit } from '../../src/core/drumHits';
-import { drumName, isDrum, RollRows } from '../../src/core/rollRows';
+import { ALL_DRUMS, drumName, isDrum, RollRows } from '../../src/core/rollRows';
 import { inKey } from '../../src/core/scales';
 import { makeClip, type Note } from '../../src/core/song';
 import { hasRoom, stepBack, stepLength, stepOn, writeStep } from '../../src/core/stepInput';
@@ -78,7 +78,7 @@ describe('the rows of the drum view', () => {
     const rows = RollRows.drums([54, 36, 20]);
     expect(rows.pitches).toEqual([...rows.pitches].sort((a, b) => b - a));
     expect([54, 36, 20, 52].map(p => rows.pitches.includes(p))).toEqual([true, true, true, false]);
-    expect(RollRows.drums([], true).pitches).toHaveLength(47);
+    expect(ALL_DRUMS).toHaveLength(47);
     expect([drumName(36), drumName(20)]).toEqual(['Bass Drum 1', 'Note G♯0']);
   });
   it('find pitches by row and back, and stay within the rows', () => {

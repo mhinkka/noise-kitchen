@@ -2409,3 +2409,11 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Cables, tracks and sections keep their colours in the song,** so there a button gives the chosen ones to all (`core/applyPalette.ts`), as one undo step. A colour that is in the palette stays. The others take those not in use yet, so that changing one colour of the palette changes just the cables that had it. Where all fit already, or all have one colour, the palette is dealt out in turn: otherwise a song once made all red could never get several colours back, as red is in the default palette.
 - **Sections and scenes lose the colours given to them one by one,** as the palette then colours them by their names.
 - **A theme gives its colours to everything only if the user ticks that** (`ui/themeEverywhere.ts`), as the colours in a song are the user's. Themes suggest none for modules, so each category takes the nearest colour of the theme that no other category has. A colour that fits already stays, as the button's dealing out in turn would shuffle colours at each change between two plain themes.
+
+## 169. The drums shown belong to the instrument, and a hidden drum is left alone
+
+- **`Patch.drums.shown` says which drums have a row** (`core/drumLayout.ts`), beside `Patch.gm`: it says something about that kit, so Undo, files, links and copying carry it. It is missing until the user chooses, and the view then works as it always did, with rows added as drums are used.
+- **It changes no sound,** so a frozen track is not rendered again: what a recording depends on counts modules and cables only.
+- **Once drums are chosen, one that is played gets no row by itself.** The choice would mean little otherwise. A line under the rows tells of it (`ui/roll/hiddenDrums.tsx`), as it does of drums with hits in the clip.
+- **"All" means all that is seen.** Selecting all, quantizing, humanizing, stepping through hits and the velocity strip work on `useNotes().seen`, so that nobody deletes or moves what they cannot see. `RollRows.rowOf` gives a pitch without a row that of another, so whatever draws notes must ask `has` first.
+- **Another drum kit on the track takes the choice over** unless it has its own (`withLayoutOf`, in `swapInstrument`), and other instruments do not. The kits of the app have none.

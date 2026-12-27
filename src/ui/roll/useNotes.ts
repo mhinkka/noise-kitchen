@@ -46,8 +46,10 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
 }) {
   const [picked, select] = useState<readonly Note[]>([]);
   const [box, setBox] = useState<Box | null>(null);
-  // Notes that are gone, as after an undo, are no longer selected
-  const selected = picked.filter(n => shown.notes.includes(n));
+  // Notes that are gone, as after an undo, are no longer selected, nor are the hits of a drum that has lost its row
+  const selected = picked.filter(n => shown.notes.includes(n) && (!drums || drums.has(n.pitch)));
+  /** The notes that are seen, which is what "all" means here: a drum without a row keeps its hits. */
+  const seen = drums ? clip.notes.filter(n => drums.has(n.pitch)) : clip.notes;
   /** What the next note drawn is like: as the last one worked on. */
   const next = useRef<{ length: number | null; vel: number }>({ length: null, vel: NEW_VEL });
   const added = useRef(0);
@@ -134,7 +136,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
           const b = beatAt(p.clientX), to = pitchAt(p.clientY);
           const area = { a: Math.min(beat0, b), b: Math.max(beat0, b), low: Math.min(at, to), high: Math.max(at, to) };
           setBox(area);
-          const inside = notesIn(clip.notes, area.a, area.b, area.low, area.high);
+          const inside = notesIn(seen, area.a, area.b, area.low, area.high);
           select([...prev, ...inside.filter(n => !prev.includes(n))]);
         },
         drop: () => setBox(null),
@@ -209,19 +211,19 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
   const duplicate = () => put([], duplicateNotes(selected, stepOf(Math.min(...selected.map(n => n.start)), grid)), notesLabel('Duplicated', selected.length));
   /** Moves the starts of the selected notes, or of all, to the grid. */
   const quantize = () => {
-    const from = selected.length ? selected : clip.notes, to = quantizeNotes(from, grid, clip.start);
+    const from = selected.length ? selected : seen, to = quantizeNotes(from, grid, clip.start);
     if (to.some((n, i) => n !== from[i])) put(from, to, notesLabel('Quantized', from.length));
   };
   /** Moves the selected notes, or all, to the nearest pitches of the key where each is. */
   const toKey = (key: KeyOver) => {
-    const from = selected.length ? selected : clip.notes, to = fitNotes(from, key);
+    const from = selected.length ? selected : seen, to = fitNotes(from, key);
     if (to.some((n, i) => n !== from[i])) put(from, to, notesLabel('Moved into the key', from.length));
   };
-  const selectAll = () => select(clip.notes);
+  const selectAll = () => select(seen);
 
   /** Selects the note after (1) or before (−1) the selected ones in time. */
   const step = (dir: 1 | -1) => {
-    const order = [...clip.notes].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    const order = [...seen].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
     const at = selected.map(n => order.indexOf(n));
     const from = !at.length ? (dir > 0 ? -1 : order.length) : dir > 0 ? Math.max(...at) : Math.min(...at);
     const to = order[Math.min(order.length - 1, Math.max(0, from + dir))];
@@ -255,7 +257,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
 
   /** Keeps a velocity for the next note drawn. */
   const rememberVel = (vel: number) => { next.current.vel = vel; };
-  return { selected, select, box, noteDown, gridDown, noteDouble, remove, duplicate, quantize, toKey, selectAll, key, put, preview, rememberVel };
+  return { seen, selected, select, box, noteDown, gridDown, noteDouble, remove, duplicate, quantize, toKey, selectAll, key, put, preview, rememberVel };
 }
 
 /** What useNotes gives. */

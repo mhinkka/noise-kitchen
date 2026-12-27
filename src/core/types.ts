@@ -115,9 +115,12 @@ export interface MidiMap { cc: number; ch: number }
 /** A cable from an output (from) to an input (to). */
 export interface Cable { id: string; from: End; to: End; color: string }
 
+/** How a drum kit is laid out for the hand (see core/drumLayout.ts). shown: the drums with a row in the drum view, by their notes from the lowest up; missing for the usual ones. */
+export interface DrumLayout { shown?: number[] }
+
 /**
  * A complete rack: modules in panel order, and the cables between them. The whole rack also carries
  * the instrument's name, description, category and General MIDI program (see core/instrumentInfo.ts), so Undo covers them; inside a
  * sub-patch they are unused.
  */
-export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string; gm?: GmProgram }
+export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string; gm?: GmProgram; drums?: DrumLayout }

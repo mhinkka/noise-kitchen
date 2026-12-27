@@ -1,7 +1,7 @@
 # Plan: choosing the drums of the drum view, and the pads that play them
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 24, 29, 98, 100 and 112.
-Status: **not begun**. The five questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **phase 1 is built** (decision 169); phases 2 to 4 are not begun. The five questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 
@@ -91,7 +91,7 @@ Drums shown            [Usual] [Those used] [All]
 
 Each can be used by itself, and ends with the checks, the README and a record in decisions.md.
 
-### Phase 1: choosing the rows
+### Phase 1: choosing the rows (built)
 
 - `core/drumLayout.ts`: the type, `tidyDrumLayout`, `shownDrums`, `withDrumShown`, `usedDrums`. Kept by `sanitize`, the share link's `compact` and `swapInstrument`.
 - `RollRows.drums` takes the chosen drums; `useDrumRows` reads them and gives the hidden ones that have hits.

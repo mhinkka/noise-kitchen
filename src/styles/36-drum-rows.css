@@ -1,0 +1,19 @@
+/* Choosing the drums of the drum view (ui/roll/drumPicker.tsx), and the line that tells of those without a row (ui/roll/hiddenDrums.tsx) */
+.drumpick{display:flex;flex-direction:column;gap:8px;width:270px;padding:6px 10px 8px;font-size:13px}
+.drumpick-sets{display:flex;gap:6px}
+.modmenu .drumpick-sets button{flex:1;justify-content:center;width:auto;padding:4px 6px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised)}
+.modmenu .drumpick-sets button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
+.drumpick ul{list-style:none;margin:0;padding:0;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain}
+.drumpick li{display:flex;align-items:center;gap:6px;min-height:28px}
+.modmenu button.drumpick-hear{flex:none;justify-content:center;width:28px;min-height:26px;padding:0;color:var(--mute);font-size:10px;touch-action:manipulation}
+.drumpick label{flex:1;display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
+.drumpick input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.drumpick label span{flex:1}
+.drumpick small{padding-right:6px;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.drumpick p{margin:0;color:var(--mute);font-size:12px;line-height:1.35}
+@media (any-pointer:coarse){.drumpick li,.drumpick label{min-height:38px}.modmenu button.drumpick-hear{width:38px;min-height:36px}}
+.roll-hidden{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 10px;border-top:1px solid var(--gap);background:var(--bar);color:var(--mute);font-size:13px}
+.roll-hidden p{margin:0}
+.roll-hidden .dn{color:var(--accent-ink)}
+.roll-hidden button{padding:3px 10px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised);color:var(--ink);cursor:pointer}
+.roll-hidden button:hover{background:var(--soft)}

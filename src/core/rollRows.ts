@@ -9,6 +9,9 @@ const COMMON = [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 
 /** The first and the last note of General MIDI's drum map. */
 const FIRST = 35, LAST = 81;
 
+/** Every drum of General MIDI's drum map, from the lowest note up. */
+export const ALL_DRUMS: readonly number[] = Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i);
+
 /** Whether a note plays a drum at all. */
 export const isDrum = (pitch: number) => pitch >= FIRST && pitch <= LAST;
 /** What a note plays on a drum kit, in words. */
@@ -23,11 +26,14 @@ export class RollRows {
   /** A row for every pitch. */
   static readonly every = new RollRows(Array.from({ length: MAX_PITCH + 1 }, (_, i) => MAX_PITCH - i));
 
-  /** A row for each common drum and for all that are used, or for every drum there is. */
-  static drums(used: Iterable<number>, all = false): RollRows {
-    const map = all ? Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i) : COMMON;
-    return new RollRows([...new Set([...map, ...used])].sort((a, b) => b - a));
-  }
+  /** A row for each of these pitches and no others. */
+  static of(pitches: Iterable<number>): RollRows { return new RollRows([...new Set(pitches)].sort((a, b) => b - a)); }
+
+  /** A row for each common drum and for all that are used. */
+  static drums(used: Iterable<number>): RollRows { return RollRows.of([...COMMON, ...used]); }
+
+  /** Whether a pitch has a row. One without must not be drawn: rowOf gives it that of another. */
+  has(pitch: number): boolean { return this.at.has(pitch); }
 
   /** The row of a pitch, counted from the top; for one without a row, that of the next pitch below. */
   rowOf(pitch: number): number {

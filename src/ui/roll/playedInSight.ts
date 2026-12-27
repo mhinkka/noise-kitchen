@@ -13,7 +13,7 @@ interface Shown { rows: RollRows; held: ReadonlySet<number>; row: number; drumVi
 
 /** Scrolls to a pitch. over: the element all rows are in; whole: whether all of its row must show; beyond: how many rows more, where it has to scroll. */
 function show(s: HTMLElement | null, over: HTMLElement | null, rows: RollRows, pitch: number, how: { row: number; whole: boolean; beyond: number }) {
-  if (!s || !over) return;
+  if (!s || !over || !rows.has(pitch)) return;
   // The ruler above and the strip below lie over the rows
   const room = s.clientHeight - over.offsetTop - (s.querySelector<HTMLElement>('.roll-lane')?.offsetHeight ?? 0);
   s.scrollTo({ top: rows.inSight(pitch, { top: s.scrollTop, room, ...how }), behavior: 'instant' });

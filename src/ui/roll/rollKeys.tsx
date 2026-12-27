@@ -24,9 +24,9 @@ function keyClass(pitch: number): string {
   return 'rk' + (pitch < MAX_PITCH && isBlackKey(pitch + 1) ? ' above' : '') + (pitch > 0 && isBlackKey(pitch - 1) ? ' below' : '');
 }
 
-/** The keys for these pitches, from the top down. named: whether a key has its name on it; song: the key of the song, whose names are used. drums: they are the drums of a kit, by name. */
-export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named, song, drums }: {
-  engine: Engine; trackId: string; pitches: readonly number[]; named(pitch: number, song?: SongKey): boolean; song?: SongKey; drums?: boolean;
+/** The keys for these pitches, from the top down. named: whether a key has its name on it; song: the key of the song, whose names are used. drums: they are the drums of a kit, by name; onMenu: opens the menu of a drum. */
+export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named, song, drums, onMenu }: {
+  engine: Engine; trackId: string; pitches: readonly number[]; named(pitch: number, song?: SongKey): boolean; song?: SongKey; drums?: boolean; onMenu?(drum: number, x: number, y: number): void;
 }) {
   // The one under the pointer shows by itself, as an instrument without a keyboard holds no notes
   const [down, setDown] = useState<number | null>(null), pressed = usePressedKeys(engine, trackId);
@@ -40,7 +40,8 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
   });
   return (
     <div className="roll-keys" aria-hidden="true">
-      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}>
+      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}
+        onContextMenu={drums && onMenu ? e => { e.preventDefault(); onMenu(p, e.clientX, e.clientY); } : undefined}>
         {drums ? <span>{drumName(p)}</span> : named(p, song) && pitchName(p, song)}<KeyCap letter={letters.get(p)} />
       </div>)}
     </div>

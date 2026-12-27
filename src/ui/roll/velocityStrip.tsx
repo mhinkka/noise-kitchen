@@ -16,9 +16,9 @@ const NEAR = 9;
 
 const yOf = (vel: number) => LANE_EDGE + (1 - vel) * (LANE_HEIGHT - 2 * LANE_EDGE);
 
-/** The bars. clip: as it is in the song; shown: with a drag's change; from: the beat at the left edge; beats: how many are shown. */
-export function VelocityStrip({ clip, shown, notes, from, beats, zoom, view, draft }: {
-  clip: Clip; shown: Clip; notes: NotesControls; from: number; beats: number; zoom: number; view: RollView; draft: Draft;
+/** The bars. shown: the clip with a drag's change; bars: its notes that are seen; from: the beat at the left edge; beats: how many are shown. */
+export function VelocityStrip({ shown, bars, notes, from, beats, zoom, view, draft }: {
+  shown: Clip; bars: readonly Note[]; notes: NotesControls; from: number; beats: number; zoom: number; view: RollView; draft: Draft;
 }) {
   const area = useRef<HTMLDivElement>(null), { selected } = notes, bottom = LANE_HEIGHT - LANE_EDGE;
   const at = (e: { clientX: number; clientY: number }): LaneEvent => ({
@@ -29,7 +29,7 @@ export function VelocityStrip({ clip, shown, notes, from, beats, zoom, view, dra
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     // With notes selected only they change, so that one note of a chord can be set by itself
-    const prev = selected, among = prev.length ? prev : clip.notes;
+    const prev = selected, among = prev.length ? prev : notes.seen;
     let last = at(e), stroke: VelocityStroke = new Map();
     const paint = (p: { clientX: number; clientY: number }) => {
       const next = at(p);
@@ -53,10 +53,10 @@ export function VelocityStrip({ clip, shown, notes, from, beats, zoom, view, dra
 
   return (
     <LaneFrame label="Velocity" about="Velocity of the notes" area={area} from={from} beats={beats} end={playedBeats(shown)} zoom={zoom} onDown={down}
-      say={e => { const { beat, value } = at(e), here = startingNear(shown.notes, beat, NEAR / zoom); return (here.length === 1 ? `${percent(here[0].vel)} → ` : '') + percent(value); }}
+      say={e => { const { beat, value } = at(e), here = startingNear(bars, beat, NEAR / zoom); return (here.length === 1 ? `${percent(here[0].vel)} → ` : '') + percent(value); }}
       tip="How hard each note is played. Drag a bar, or across several to draw their heights. While notes are selected, only those change.">
       <line x1={0} x2={beats * zoom} y1={yOf(0.5)} y2={yOf(0.5)} />
-      {shown.notes.map((n, i) => (
+      {bars.map((n, i) => (
         <g key={i} className={'roll-velbar' + (selected.includes(n) ? ' sel' : '')} transform={`translate(${((n.start - from) * zoom).toFixed(1)} 0)`}>
           <path d={`M1.5 ${bottom}V${yOf(n.vel).toFixed(1)}`} /><circle cx={1.5} cy={yOf(n.vel).toFixed(1)} r={3.5} />
         </g>
