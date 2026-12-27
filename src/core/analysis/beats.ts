@@ -13,7 +13,7 @@ const TOLD = 4, CLOSE = 0.35;
 /** The bars that are looked for, in beats. */
 const BARS = [4, 3];
 
-/** A way of counting the music. at: the beats, in seconds; bpm: the steady tempo nearest to them; first: which of them begins the first bar; drift: how far the beats stray from that steady tempo at most, in seconds; score: how well it fits, 1 for the best of them. */
+/** A way of counting the music. at: the beats, in seconds; bpm: the steady tempo nearest to them; first: which of them begins the first bar; drift: how far the beats stray from that steady tempo at most, in seconds; score: how well it fits, 1 for the one that fits best, which is not always the likeliest. */
 export interface BeatFound { bpm: number; at: number[]; perBar: number; first: number; drift: number; score: number }
 /** The beats without their bars, and the bars they could have (see barsOf). */
 export interface Pulse extends Omit<BeatFound, 'perBar' | 'first'> { bars: BarsLike[] }
@@ -83,6 +83,32 @@ function steady(at: readonly number[]): { start: number; gap: number; drift: num
   return { ...line, drift: left[Math.floor((left.length - 1) * 0.9)] };
 }
 
+/** How near to the best the half of its tempo must come to go before it. */
+const LEVEL = 0.85;
+/** How well a tempo must fit to be more than chance, and up to how many seconds of sound: in a longer one chance fits less and less, while soft music fits as it did. */
+const LEAST = 0.02, CHANCE = 45;
+/** How far followed beats must stray, in seconds, before an even beat is tried in their place, and how much of what they catch it must catch then. */
+const STRAY = 0.04, AS_GOOD = 0.75;
+/** How far from the line nearest to the beats an even beat is looked for: its start in seconds, and its tempo as a part of it. */
+const SHIFT = 0.15, BEND = 0.006;
+
+/**
+ * The even beat that explains the music about as well as beats that stray, if there is one: sounds that swell, as strings do, draw the beats that are
+ * followed away from where they are, while a tempo that truly changes leaves any even beat behind.
+ */
+function evenBeat(row: Float32Array, at: readonly number[], near: number, hop: number): { at: number[]; gap: number } | undefined {
+  const top = (t: number) => { const i = Math.round(t / hop); return Math.max(row[i - 1] ?? 0, row[i] ?? 0, row[i + 1] ?? 0); };
+  const mean = row.reduce((v, x) => v + x, 0) / row.length, followed = at.reduce((v, t) => v + top(t), 0) / at.length - mean;
+  let best = -Infinity, start = 0, gap = near;
+  // As fine as the last beat can tell
+  for (let g = near * (1 - BEND), step = hop / 2 / at.length; g <= near * (1 + BEND); g += step) for (let s = at[0] - SHIFT; s <= at[0] + SHIFT; s += hop / 2) {
+    let v = 0;
+    for (let i = 0; i < at.length; i++) v += top(s + i * g);
+    if (v > best) { best = v; start = s; gap = g; }
+  }
+  return best / at.length - mean < followed * AS_GOOD ? undefined : { at: at.map((_, i) => start + i * gap).filter(t => t >= 0 && t < row.length * hop), gap };
+}
+
 /** Finds the beat. */
 export function beatsOf({ hop, starts, lows, secs }: MusicCourse): BeatsHeard {
   if (secs < 3 || !starts.some(v => v > 0.001)) return { found: [], sure: false };
@@ -101,10 +127,14 @@ export function beatsOf({ hop, starts, lows, secs }: MusicCourse): BeatsHeard {
   curve.forEach((c, i) => { if (c.score > 0 && c.score >= (curve[i - 1]?.score ?? 0) && c.score > (curve[i + 1]?.score ?? 0)) tempos.push(c); });
   tempos.sort((a, b) => b.score - a.score);
   const top = tempos[0]?.score ?? 0, apart = tempos.filter((t, i) => t.score >= top * CLOSE && !tempos.slice(0, i).some(o => Math.abs(Math.log(o.bpm / t.bpm)) < 0.04)).slice(0, TOLD);
-  if (top < 0.02) return { found: [], sure: false };
+  if (top < LEAST * Math.min(1, Math.sqrt(CHANCE / secs))) return { found: [], sure: false };
+  // Where a tempo and its double fit about as well, people mostly count the slower one
+  const slower = apart.findIndex(t => t.score >= top * LEVEL && Math.abs(Math.log(apart[0].bpm / t.bpm / 2)) < 0.04);
+  if (slower > 0) apart.unshift(...apart.splice(slower, 1));
   const found = apart.map(({ bpm, score }): Pulse => {
     const beats = follow(row, 60 / bpm / hop), at = beats.map(i => refined(row, i) * hop), line = steady(at);
-    return { bpm: 60 / line.gap, at, drift: line.drift, score: score / top, bars: barsOf(at, hop, all, low) };
+    const even = line.drift > STRAY ? evenBeat(starts, at, line.gap, hop) : undefined, own = even?.at ?? at;
+    return { bpm: 60 / (even?.gap ?? line.gap), at: own, drift: even ? 0 : line.drift, score: score / top, bars: barsOf(own, hop, all, low) };
   });
   // Whether music goes at 70 or at 140 is often a matter of taste: both are there to choose
   const [likely] = found, loud = (first: number) => likely.at.reduce((v, t, i) => (i % 2 === first ? v + (row[Math.round(t / hop)] ?? 0) : v), 0);
@@ -113,7 +143,7 @@ export function beatsOf({ hop, starts, lows, secs }: MusicCourse): BeatsHeard {
     const bpm = i ? likely.bpm * 2 : likely.bpm / 2;
     if (at.length > 3 && bpm >= MIN_BPM && bpm <= MAX_BPM && !found.some(p => Math.abs(Math.log(p.bpm / bpm)) < 0.04)) found.push({ bpm, at, drift: likely.drift, score: 0, bars: barsOf(at, hop, all, low) });
   });
-  return { found, sure: !found[1] || found[1].score < 0.75 };
+  return { found, sure: !found.some((p, i) => i > 0 && p.score >= 0.75) };
 }
 
 /** The top between moments, from the three highest. */

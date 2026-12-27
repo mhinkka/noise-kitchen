@@ -1,6 +1,7 @@
 // Hearing the tempo, the bars, the key and the chords of music, with sounds made here.
 import { describe, expect, it } from 'vitest';
-import { musicCourse } from '../../../src/core/analysis/course';
+import { beatsOf } from '../../../src/core/analysis/beats';
+import { musicCourse, type MusicCourse } from '../../../src/core/analysis/course';
 import { countedAs, heardIn } from '../../../src/core/analysis/musicHeard';
 import { CHORDS, type Chord } from '../../../src/core/chords';
 import { paceOf } from '../../../src/core/audioTime';
@@ -54,6 +55,30 @@ describe('hearing music', () => {
     expect(half.beat.at[half.beat.first] - w.beat.at[w.beat.first]).toBeCloseTo(0.25, 1);
     expect(countedAs(even.course, w, { halves: 8 }).beat.first).toBe(w.beat.first);
     expect(three.beat.perBar).toBe(3);
+  });
+  /** What starts when, without a sound: swelling notes, wide seconds long, at some moments, with chance beside them. */
+  const starts = (at: readonly number[], secs: number, wide: number, chance: number): MusicCourse => {
+    const hop = 0.0116, row = new Float32Array(Math.round(secs / hop));
+    let seed = 7;
+    for (let i = 0; i < row.length; i++) { seed = (seed * 48271) % 2147483647; row[i] = 0.01 + (chance * seed) / 2147483647; }
+    for (const t of at) for (let i = Math.max(0, Math.round((t - 3 * wide) / hop)); i < Math.min(row.length, (t + 3 * wide) / hop); i++) row[i] += Math.exp(-0.5 * ((i * hop - t) / wide) ** 2);
+    return { hop, secs, starts: row, lows: row } as MusicCourse;
+  };
+  const beats = (n: number, more: (i: number) => number = () => 0) => Array.from({ length: n }, (_, i) => 0.3 + i * 0.75 + more(i));
+  it('keeps to an even beat where soft notes only seem to come late, and follows one that moves', () => {
+    const [even] = beatsOf(starts(beats(120, i => (i > 40 && i < 56 ? 0.09 : 0)), 90, 0.05, 0.1)).found;
+    expect(even.drift).toBe(0);
+    expect(even.bpm).toBeCloseTo(80, 1);
+    expect(beatsOf(starts(beats(120, i => 0.25 * Math.sin(i / 9)), 90, 0.05, 0.1)).found[0].drift).toBeGreaterThan(0.045);
+  });
+  it('counts the slower of a tempo and its double where both fit', () => {
+    const { found, sure } = beatsOf(starts([...beats(120), ...beats(119, () => 0.375).filter((_, i) => i % 8 !== 7)], 90, 0.03, 0.1));
+    expect(found.map(p => Math.round(p.bpm)).slice(0, 2)).toEqual([80, 160]);
+    expect(sure).toBe(false);
+  });
+  it('takes a weak beat for one in a long recording, and chance for none', () => {
+    expect(Math.round(beatsOf(starts(beats(240), 180, 0.03, 9)).found[0]?.bpm)).toBe(80);
+    expect(beatsOf(starts([], 180, 0.03, 9)).found).toEqual([]);
   });
   it('hears nothing where nothing repeats', () => {
     expect(hear(new Float32Array(RATE * 5)).ways).toEqual([]);
