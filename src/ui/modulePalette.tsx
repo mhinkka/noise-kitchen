@@ -13,6 +13,7 @@ import { moduleShortlists } from './moduleFavouriteStore';
 import { moduleTip } from './moduleTip';
 import { Palette } from './palette';
 import { useSavedVersion } from './savedChanges';
+import { useModuleColors } from './moduleColors';
 import { setSettings, useSettings } from './settings';
 import { shortlistEntries, starOf, useRecent } from './shortlists';
 import { readInstalled } from './subLibraries';
@@ -89,14 +90,14 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
 /** The palette. inRack: the types of the modules in the rack, one on each line, so that it changes only when they do. */
 export const ModulePalette = memo(function ModulePalette({ inRack, onAdd, onAddSub, onLibraries }: PaletteActions & { inRack: string }) {
   const { showModules: open } = useSettings();
-  const version = useSavedVersion();
+  const version = useSavedVersion(), moduleColors = useModuleColors();
   const [recent, refresh] = useRecent(moduleShortlists);
   const setOpen = (on: boolean) => { setSettings({ showModules: on }); refresh(); };
   const { entries, search } = useMemo(() => {
-    void version; // what is saved is read again when it changes
+    void [version, moduleColors]; // what is saved, and the colours, are read again when they change
     const counts = new Map<ModType, number>();
     for (const t of inRack.split('\n') as ModType[]) counts.set(t, (counts.get(t) ?? 0) + 1);
     return moduleEntries(counts, recent, { onAdd, onAddSub, onLibraries });
-  }, [inRack, version, recent, onAdd, onAddSub, onLibraries]);
+  }, [inRack, version, moduleColors, recent, onAdd, onAddSub, onLibraries]);
   return <Palette label="Add module" tip="Adds the module you click to the end of the rack." open={open} onOpen={setOpen} entries={entries} search={search} onLeave={refresh} />;
 });

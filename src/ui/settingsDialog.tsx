@@ -7,7 +7,8 @@ import { AssistantSettings } from './ai/assistantSettings';
 import { AudioDetails, LagNow } from './audioDetails';
 import { BackupRow } from './backupRow';
 import { InstallRow } from './installRow';
-import { CablePaletteEditor, SectionPaletteEditor, TrackPaletteEditor } from './paletteEditor';
+import type { Song } from '../core/song';
+import { CablePaletteEditor, ModuleColorEditor, SectionPaletteEditor, TrackPaletteEditor, type Recolor } from './paletteEditor';
 import { themeOf } from '../core/themes';
 import { ThemePicker } from './themePicker';
 import { Choice, Toggle } from './settingRows';
@@ -56,9 +57,9 @@ const TABS: readonly TabDef<Tab>[] = [
 
 /**
  * The Settings dialog, opening on General, with About behind a button in its header. delay: the engine's output delay watch,
- * for its restart button; sampleRate: the engine's, for About; onWelcome, onSamples: open the Welcome dialog or the samples window in its place.
+ * for its restart button; sampleRate: the engine's, for About; song, onRecolor: the song at hand, and giving all its cables, tracks or sections the colours chosen; onWelcome, onSamples: open the Welcome dialog or the samples window in its place.
  */
-export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRate }: { onClose(): void; onWelcome(): void; onSamples(): void; delay?: OutputDelay | null; sampleRate?: number }) {
+export function SettingsDialog({ song, onRecolor, onClose, onWelcome, onSamples, delay, sampleRate }: { song: Song; onRecolor: Recolor; onClose(): void; onWelcome(): void; onSamples(): void; delay?: OutputDelay | null; sampleRate?: number }) {
   const s = useSettings();
   const [about, setAbout] = useState(false);
   const [tab, setTab] = useState<Tab>('general');
@@ -116,9 +117,10 @@ export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRat
             <ThemePicker />
             {themeOf(s.theme).decoration && <Toggle label="Decorations" value={s.decorations} onChange={v => setSettings({ decorations: v })}
               help="The pictures of this theme, behind the rack and in the empty space of the tracks. They stand still, and never lie under text or on a module." />}
-            <CablePaletteEditor />
-            <TrackPaletteEditor />
-            <SectionPaletteEditor />
+            <ModuleColorEditor />
+            <CablePaletteEditor song={song} onRecolor={onRecolor} />
+            <TrackPaletteEditor song={song} onRecolor={onRecolor} />
+            <SectionPaletteEditor song={song} onRecolor={onRecolor} />
           </>}
           {tab === 'assistant' && <AssistantSettings />}
         </section>

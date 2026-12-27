@@ -61,6 +61,13 @@ export interface TryNote { pitch: number; vel: number; hold: number; secs: numbe
 
 /** The tempo of the song made for a note, at which its beats are half seconds. */
 const BEATS = 2;
+/** An instrument with a note it is to play. */
+export interface PlayedNote { instrument: Patch; note: TryNote }
+/** A song that plays some notes at once, each on a track of its own, in their order. */
+export function songOfNotes(notes: readonly PlayedNote[]): Song {
+  const songs = notes.map(n => songOfNote(n.instrument, n.note));
+  return { ...songs[0], tracks: songs.flatMap(s => s.tracks) };
+}
 /** A song of one track that plays that note at once. */
 export function songOfNote(instrument: Patch, { pitch, vel, hold, secs }: TryNote): Song {
   const p = withoutLines(instrument), hidden = new Set(p.modules.filter(m => SHOWS.has(m.type) && !p.cables.some(c => c.from.m === m.id)).map(m => m.id));
@@ -68,8 +75,8 @@ export function songOfNote(instrument: Patch, { pitch, vel, hold, secs }: TryNot
   return { ...plain, bpm: BEATS * 60, tracks: [{ ...plain.tracks[0], clips: [makeClip(0, secs * BEATS, [{ pitch, start: 0, length: hold * BEATS, vel }])] }] };
 }
 
-/** Plays a note on an instrument, and gives what is compared of it; null where nothing sounds. */
-export type PlayNote = (instrument: Patch, note: TryNote) => Promise<SoundPrint | null>;
+/** Plays notes of one length, each by itself, and gives what is compared of them in their order; null where nothing sounds. */
+export type PlayNotes = (notes: readonly PlayedNote[]) => Promise<readonly (SoundPrint | null)[]>;
 
 /** An instrument to begin with. */
 export interface MatchStart { name: string; patch: Patch }
@@ -89,9 +96,10 @@ export function matchedOnto(now: Patch, { from, patch, turned }: Pick<Match, 'fr
 
 /** How the work goes on. */
 export interface MatchWork {
-  play: PlayNote;
-  /** How many notes are played at a time. */
+  play: PlayNotes;
+  /** How many notes are played in one go at most, and how many such goes run side by side, 1 if left out. */
   together: number;
+  beside?: number;
   /** Told how much is done, 0 to 1, and the best so far. */
   progress?(done: number, best: Likeness): void;
   /** How much of the time for searching has gone, 0 to 1: at 1 it only tidies up what it found. */
@@ -146,21 +154,27 @@ class Matcher {
   private get over() { return !!this.work.stopped?.() || this.share >= 1; }
 
   /** How far off some places of the knobs are, a few at a time. Those not tried any more are as far off as silence. */
-  private async far(way: Pick<Way, 'patch' | 'knobs'>, places: readonly (readonly number[])[]): Promise<number[]> {
-    const out = places.map(() => SILENT);
+  private far(way: Pick<Way, 'patch' | 'knobs'>, places: readonly (readonly number[])[]): Promise<number[]> {
+    return this.farOf(places.map(at => ({ instrument: withKnobs(way.patch, way.knobs, at), note: this.note(at) })));
+  }
+  /** The same for notes on any instruments. */
+  private async farOf(notes: readonly PlayedNote[]): Promise<number[]> {
+    const { together, beside = 1, play, stopped, progress } = this.work, out = notes.map(() => SILENT);
     let next = 0;
-    const one = async () => {
-      for (let i = next++; i < places.length && !this.work.stopped?.(); i = next++) {
-        const at = places[i], print = await this.work.play(withKnobs(way.patch, way.knobs, at), this.note(at)).catch(() => null);
-        this.tries++;
-        if (!print) continue;
-        const found = likeness(this.task.to, print);
-        out[i] = found.apart;
-        if (!this.best || found.apart < this.best.apart) this.best = found;
-        this.work.progress?.(this.share, this.best);
+    const goes = async () => {
+      for (let from = (next += together) - together; from < notes.length && !stopped?.(); from = (next += together) - together) {
+        const some = notes.slice(from, from + together), prints = await play(some).catch(() => []);
+        this.tries += some.length;
+        prints.forEach((print, i) => {
+          if (!print) return;
+          const found = likeness(this.task.to, print);
+          out[from + i] = found.apart;
+          if (!this.best || found.apart < this.best.apart) this.best = found;
+        });
+        if (this.best) progress?.(this.share, this.best);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(this.work.together, places.length) }, one));
+    await Promise.all(Array.from({ length: Math.min(beside, Math.ceil(notes.length / together)) }, goes));
     return out;
   }
 
@@ -203,10 +217,14 @@ class Matcher {
   async run(): Promise<Match | null> {
     const { starts, tries } = this.task, holds = this.holds.from === this.holds.to ? [1] : starts.length > MANY ? [0.75] : [0.35, 0.65, 0.95];
     const first: Way[] = [];
-    for (const start of starts) {
-      if (this.over) break;
-      const offs = await this.far({ patch: start.patch, knobs: [] }, holds.map(h => [h])), k = offs.indexOf(Math.min(...offs));
-      if (offs[k] < SILENT) first.push({ start, patch: start.patch, knobs: [], at: [holds[k]], off: offs[k] });
+    // As many instruments in a go as keep all that can be played at a time busy
+    const at = Math.max(1, Math.ceil((this.work.together * (this.work.beside ?? 1)) / holds.length));
+    for (let i = 0; i < starts.length && !this.over; i += at) {
+      const some = starts.slice(i, i + at), all = await this.farOf(some.flatMap(s => holds.map(h => ({ instrument: s.patch, note: this.note([h]) }))));
+      some.forEach((start, n) => {
+        const offs = all.slice(n * holds.length, (n + 1) * holds.length), k = offs.indexOf(Math.min(...offs));
+        if (offs[k] < SILENT) first.push({ start, patch: start.patch, knobs: [], at: [holds[k]], off: offs[k] });
+      });
     }
     if (!first.length || !this.best) return null;
     first.sort((a, b) => a.off - b.off);
@@ -226,8 +244,7 @@ class Matcher {
     const before = first.find(w => w.start === way.start)!;
     way = await this.tidied(way);
     const patch = withKnobs(way.patch, way.knobs, way.at), note = this.note(way.at);
-    const told = async (p: Patch, at: readonly number[]) => { const print = await this.work.play(p, this.note(at)); return print && likeness(this.task.to, print); };
-    const now = await told(patch, way.at), was = await told(way.start.patch, before.at);
+    const [now, was] = (await this.work.play([{ instrument: patch, note }, { instrument: way.start.patch, note: this.note(before.at) }])).map(print => print && likeness(this.task.to, print));
     return now && was && { from: way.start, patch, before: was, now, turned: shapingKnobs(patch).filter(k => Math.abs(placeOf(way.start.patch, k) - placeOf(patch, k)) > 1e-6), note, tries: this.tries };
   }
 }

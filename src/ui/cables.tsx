@@ -8,6 +8,7 @@ import { CABLE_CLICK_WAIT, CLICK_SLOP, LONG_PRESS, LONG_PRESS_SLOP } from './ges
 import { useLatest } from './hooks';
 import { jackAt, jackKey as keyOf, type Pt } from './jackFinder';
 import { useSettings } from './settings';
+import { JackPins } from './controls';
 import { rackScale } from './zoom';
 
 /** A cable being dragged. fixed: the end that stays put. moved: the cable being re-plugged, if a plugged end was picked up. */
@@ -71,13 +72,16 @@ export function Cables({ rack, jacks, cables, poly, drag, onDelete, onJackDown, 
     return () => ro.disconnect();
   }, [measureRef, rack]);
 
-  /** A plug; jack names the jack it sits in, so its centre can show that jack's signal. */
-  const plug = (p: Pt, color: string, k: string, jack?: string) => (
+  /** A plug; jack names the jack it sits in, so its centre can show that jack's signal. wide: that of a cable with several channels, which has pins. */
+  const plug = (p: Pt, color: string, k: string, jack?: string, wide = false) => (
     <g key={k} className="plug" transform={`translate(${p.x} ${p.y})`} data-sig={jack}>
-      <circle r={9} fill={color} stroke="#0008" strokeWidth={1.5} />
+      <circle r={wide ? 11 : 9} fill={color} stroke="#0008" strokeWidth={1.5} />
+      {wide && <JackPins r={7.4} />}
       <circle r={4} className="sig" />
     </g>
   );
+  /** Whether what an output sends has several channels, and so whether the cable being dragged has. */
+  const isWide = (from: End) => poly.outChannels(from.m, from.p) > 1, dragWide = !!drag && (drag.fixedOut ? isWide(drag.fixed) : !!drag.moved && isWide(drag.moved.from));
   const dragFixed = drag && pts[keyOf(drag.fixed, drag.fixedOut)];
   /** Opens a cable's menu when a finger rests on it, unless it lifts or moves first. */
   /** Where the mouse pressed a cable, for telling a click from a drag; null after a touch or a press on a plug. */
@@ -113,9 +117,9 @@ export function Cables({ rack, jacks, cables, poly, drag, onDelete, onJackDown, 
         const a = pts[keyOf(c.from, true)], b = pts[keyOf(c.to, false)];
         if (!a || !b) return null;
         const d = cablePath(a, b, cableSag);
-        const ghost = c.id === drag?.moved?.id;
+        const ghost = c.id === drag?.moved?.id, wide = isWide(c.from);
         return (
-          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (poly.outChannels(c.from.m, c.from.p) > 1 ? ' poly' : '')} onDoubleClick={() => { clearTimeout(pendingClick.current); onDelete(c.id); }}
+          <g key={c.id} className={'cable' + (ghost ? ' ghost' : '') + (wide ? ' poly' : '')} onDoubleClick={() => { clearTimeout(pendingClick.current); onDelete(c.id); }}
             onClick={e => clicked(e, c.id)}
             onContextMenu={e => {
               if (jackAt(e.clientX, e.clientY)) return; // a jack's own menu: unplug
@@ -134,14 +138,14 @@ export function Cables({ rack, jacks, cables, poly, drag, onDelete, onJackDown, 
             <path d={d} className="shadow" />
             <path d={d} stroke={c.color} className="core" />
             <path d={d} className="hit" />
-            {plug(a, c.color, 'a', keyOf(c.from, true))}{plug(b, c.color, 'b', keyOf(c.to, false))}
+            {plug(a, c.color, 'a', keyOf(c.from, true), wide)}{plug(b, c.color, 'b', keyOf(c.to, false), wide)}
           </g>
         );
       })}
       {drag && dragFixed && (
-        <g className="cable dragging">
+        <g className={'cable dragging' + (dragWide ? ' poly' : '')}>
           <path d={drag.fixedOut ? cablePath(dragFixed, drag.pt, cableSag) : cablePath(drag.pt, dragFixed, cableSag)} stroke={drag.color} className="core" />
-          {plug(dragFixed, drag.color, 'a')}{plug(drag.pt, drag.color, 'b')}
+          {plug(dragFixed, drag.color, 'a', undefined, dragWide)}{plug(drag.pt, drag.color, 'b', undefined, dragWide)}
         </g>
       )}
     </svg>

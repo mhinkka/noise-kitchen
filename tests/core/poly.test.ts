@@ -1,9 +1,21 @@
 // Polyphonic cables: how many voices each module runs and each cable carries.
 import { describe, expect, it } from 'vitest';
-import { MAX_VOICES, polyLayout } from '../../src/core/poly';
+import { MAX_VOICES, polyLayout, wideJacks } from '../../src/core/poly';
 import { MANY_VOICES, POLY_VOICES } from '../../src/core/voiceCount';
 import { build } from '../../src/presetKit';
 import { voicePatch } from '../fixtures';
+
+describe('wideJacks', () => {
+  it('are the ends of cables with several channels, and outputs that always have them', () => {
+    const p = build([['keys', 'keys'], ['vco', 'vco'], ['lfo', 'lfo'], ['out', 'audio']], `keys.pv>vco.voct vco.saw>out.l`), wide = wideJacks(p, polyLayout(p));
+    expect(wide.get('keys')).toMatch(/ pv:o .*pg:o /);
+    expect(wide.get('keys')).not.toContain(' voct');
+    expect(wide.get('vco')).toMatch(/ saw:o .*voct:i /);
+    expect(wide.get('out')).toBe(' l:i ');
+    expect(wide.has('lfo')).toBe(false);
+    expect(wideJacks(voicePatch(), polyLayout(voicePatch())).get('vco')).toBeUndefined();
+  });
+});
 
 describe('polyLayout', () => {
   it('runs every module with one voice in a mono patch', () => {

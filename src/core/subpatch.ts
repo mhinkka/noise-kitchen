@@ -2,6 +2,7 @@
 // jacks chosen for it. The rack treats a sub-patch as a single module; the audio engine never sees it,
 // because the patch it plays has every sub-patch expanded back into its modules (see flatten), much as
 // bypass works. Sub-patches can hold sub-patches.
+import { liveColor } from './moduleGroups';
 import { samplesOf } from './multi';
 import { getDef, getSpec } from '../modules';
 import { isPlaceholder, placeholderDef } from './placeholder';
@@ -75,7 +76,7 @@ export function defOf(m: ModuleState): ModuleDef {
   let d = defs.get(m.sub);
   if (!d) {
     const s = m.sub, base = getDef('sub');
-    d = {
+    d = liveColor({
       ...base,
       name: s.name || base.name,
       hp: subLayout(s).hp,
@@ -85,7 +86,7 @@ export function defOf(m: ModuleState): ModuleDef {
         const pd = x.ends[0] && innerPort(s, x.ends[0], true);
         return { id: x.id, label: x.label, kind: pd?.kind ?? 'audio', ...(pd?.poly ? { poly: pd.poly } : {}) };
       }),
-    };
+    }, () => base.color);
     defs.set(m.sub, d);
   }
   return d;
@@ -105,7 +106,7 @@ const namedSpecs = new Map<string, ModuleSpec>();
 function named(def: ModuleDef, name: string): ModuleDef {
   const key = `${def.type}\n${name}`;
   let d = namedDefs.get(key);
-  if (!d) namedDefs.set(key, d = { ...def, name });
+  if (!d) namedDefs.set(key, d = liveColor({ ...def, name }, () => def.color));
   return d;
 }
 

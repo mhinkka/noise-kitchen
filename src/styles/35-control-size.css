@@ -21,3 +21,11 @@
 [data-sized] :is(.pm-list,.pm-sub){min-width:calc(190px*var(--ui))}
 [data-sized] .loadm-pop{width:calc(310px*var(--ui))}
 [data-sized] .tbm{min-width:calc(250px*var(--ui))}
+
+/* Controls of one line keep the height they have at the usual size: Safari on an iPad made lines of small text higher than they are, and those with a light or a picture grew.
+   Where a finger needs more, their min-height says so and wins. Those in the toolbars are in 22-toolbar.css */
+[data-sized] :is(.trk-head,.mix-strip) :is(.trk-tog,.trk-grip,.trk-more,.trk-name,.mix-name,.mix-analyse){height:28px}
+[data-sized] :is(.trk-head,.mix-strip) .trk-inst .pmenu>button{height:26px}
+[data-sized] .fader-peak{height:22px}
+[data-sized] .pal-headfold{height:24px}
+[data-sized] .pal-fold{height:28px}

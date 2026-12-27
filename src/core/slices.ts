@@ -5,7 +5,7 @@ import { paceOf } from './audioTime';
 import { EDGE } from './clipFades';
 import { cutAtAll, hitPlaces, MOST_CUTS, strongest, type Hit } from './hits';
 import { MAX_GAIN, MAX_ZONES, type Multi } from './multi';
-import { buildPatch, makeModule } from './patch';
+import { multiInstrument } from './multiInstrument';
 import { addedTrack, makeClip, mixTrack, pasteTrack, renameTrack, trackName, updateTrack, type Clip, type Note, type Song, type Track } from './song';
 import { secondsBetween } from './songTime';
 import { rejoin } from './takePicking';
@@ -72,14 +72,9 @@ export function planSlices(s: Song, ids: readonly string[], hits: (sample: strin
   return { track, from, pieces: kinds, plays, fewer: pieces.length < had };
 }
 
-/** The instrument that plays the pieces, one to a key: KEYS into MULTI into AUDIO, with all volumes up, so that they are as loud as they were. */
-function sliceInstrument(name: string, multi: Multi): Patch {
-  const modules = [makeModule('keys', 'keys', { vib: 0 }), { ...makeModule('multi', 'multi', { level: 1, rel: 0.02 }), multi }, makeModule('audio', 'out', { vol: 1 })];
-  return {
-    ...buildPatch(modules, [['keys', 'pv', 'multi', 'voct', 0], ['keys', 'pg', 'multi', 'gate', 1], ['keys', 'pvel', 'multi', 'vel', 2], ['multi', 'l', 'out', 'l', 3], ['multi', 'r', 'out', 'r', 4]]),
-    name, desc: 'Pieces of a recording, each on a key of its own from C2 up. Turn up **Release** to hear more of a piece when its key is let go early.',
-  };
-}
+/** The instrument that plays the pieces, one to a key, with all volumes up, so that they are as loud as they were. */
+const sliceInstrument = (name: string, multi: Multi): Patch =>
+  multiInstrument(multi, { name, rel: 0.02, desc: 'Pieces of a recording, each on a key of its own from C2 up. Turn up **Release** to hear more of a piece when its key is let go early.' });
 
 /** Whether the pieces are all that their track plays, so that it can be switched off and nothing else falls silent. */
 export const isAllOf = (t: Track, { from }: Pick<Slices, 'from'>) => t.clips.every(c => from.includes(c.id)) && !Object.keys(t.slots ?? {}).length;

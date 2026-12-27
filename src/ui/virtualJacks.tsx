@@ -39,9 +39,9 @@ export function VirtualJacks({ kind }: { kind: FeedKind }) {
     <Ins cols={jacks.length}>
       {jacks.map(([id, label, , about]) => (
         <div key={id} className="jack fed vjack" ref={el => { if (el) els.current.set(id, el); else els.current.delete(id); }}
-          data-tip={`${about} ${feed.text} This jack only shows what comes: no cable goes here.`} data-tip-title={`${def.name} ${label}: virtual input`} data-tip-hold="">
+          data-tip={`${about} ${feed.text} This jack only shows what comes: no cable goes here.`} data-tip-title={`${def.name} ${label}: track input`} data-tip-hold="">
           <span>{label}</span>
-          <div className="jk" role="img" aria-label={`${def.name} ${label} virtual input`}><JackFace /></div>
+          <div className="jk" role="img" aria-label={`${def.name} ${label} track input`}><JackFace /></div>
         </div>
       ))}
     </Ins>

@@ -63,7 +63,7 @@ export function TablePicture({ onEdit }: { onEdit(): void }) {
       c.g.fillText(table ? 'Wavetable missing: open its file again' : 'Reading the wavetable…', c.W / 2, c.H / 2 + 4);
       return;
     }
-    const pos = position(), of = [table.key, el.clientWidth, el.clientHeight, devicePixelRatio, theme].join(), warp = kind ? warpOf() : 0, now = `${of} ${pos.toFixed(3)} ${steps} ${kind} ${warp.toFixed(3)}`;
+    const pos = position(), of = [table.key, el.clientWidth, el.clientHeight, devicePixelRatio, theme, spec.def.color].join(), warp = kind ? warpOf() : 0, now = `${of} ${pos.toFixed(3)} ${steps} ${kind} ${warp.toFixed(3)}`;
     if (now === shown.current) return;
     const c = prepareCanvas(el);
     if (!c || !c.W) return;

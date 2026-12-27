@@ -126,7 +126,11 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
 
   /** Plays into the strip of the track's group, or into the engine's output for undefined. direct: to its volume, past its instrument. */
   setOutput(group: TrackBus | undefined, direct: boolean) {
-    const to = !group ? this.engine.speakers : direct ? group.speakers : group.sendReturn();
+    this.playInto(!group ? this.engine.speakers : direct ? group.speakers : group.sendReturn());
+  }
+
+  /** Plays into a place of its own, as where tracks are rendered apart. */
+  playInto(to: AudioNode) {
     if (to === this.out) return;
     this.panner.disconnect(this.out);
     this.panner.connect(to);

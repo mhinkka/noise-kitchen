@@ -70,6 +70,8 @@
 .jk svg{display:block;pointer-events:none}
 /* Signal strength (--sig, 0–1, set every frame for patched jacks) lights the hole of the jack */
 .jk .sig,.plug .sig{fill:color-mix(in srgb,var(--on) calc(var(--sig,0)*100%),#000)}
+:is(.jk,.plug) .pin{fill:color-mix(in srgb,var(--on) calc(var(--sig,0)*100%),var(--jack-ring))}
+.plug .pin{fill:#000a}
 .jack.hot .jk{box-shadow:0 0 0 3px var(--solo),0 0 calc(12px*var(--glow)) var(--solo)}
 
 .ledbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:42px}

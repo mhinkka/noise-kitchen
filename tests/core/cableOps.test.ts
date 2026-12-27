@@ -51,8 +51,9 @@ describe('palettes read back from storage', () => {
     expect(tidyPalette(['#AABBCC', '#aabbcc', 'red', 5, '#123', '#001122'])).toEqual(['#aabbcc', '#001122']);
   });
 
-  it('are refused with fewer than two colours, and cut to the most allowed', () => {
-    expect(tidyPalette(['#aabbcc'])).toBeNull();
+  it('are refused with no colour, one being enough, and cut to the most allowed', () => {
+    expect(tidyPalette([])).toBeNull();
+    expect(tidyPalette(['#AABBCC'])).toEqual(['#aabbcc']);
     expect(tidyPalette('nope')).toBeNull();
     const many = Array.from({ length: 20 }, (_, i) => '#0000' + i.toString(16).padStart(2, '0'));
     expect(tidyPalette(many)).toHaveLength(MAX_PALETTE);

@@ -42,7 +42,8 @@ import { ModuleMenu, subMenu, type ModMenuItem } from './ui/moduleMenu';
 import { makeClip, pasteClip, type Clip as CopiedModules } from './core/clipboard';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, clearMidiCc, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
-import { polyLayout, type PolyLayout } from './core/poly';
+import { withPalette, type Colored } from './core/applyPalette';
+import { polyLayout, wideJacks, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
 import { instrumentStore } from './ui/library';
 import { savedSongs, upToDate } from './ui/songLibrary';
@@ -247,6 +248,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const [subLibsOpen, setSubLibsOpen] = useState(false);
   const closeSubLibs = useCallback(() => setSubLibsOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const recolor = (what: Colored, palette: readonly string[]) => changeSong(s => withPalette(s, what, palette), `Gave all ${what} the colours in Settings`);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   useSpacePlays(engine);
   const [helpType, setHelpType] = useState<ModType | null>(null);
@@ -1280,6 +1282,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       inChannels: (m, p) => at(m, p, false, flat.inChannels),
     };
   }, [patch, root, here]);
+  /** The jacks that carry several channels, which look different. */
+  const wide = useMemo(() => wideJacks(patch, polyCables), [patch, polyCables]);
   /** Live signal strength at a jack, for its tooltip. */
   const jackVolts = useCallback((m: string, p: string, out: boolean) => {
     const pt = patchRef.current, flat = flatten(rootRef.current);
@@ -1402,7 +1406,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
               {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
               {shownModules.map(m => <Panel key={`${track.id}:${m.id}`} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
                 selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
-                ports={view.boundary.get(m.id)} was={wasModules?.get(m.id)} feeds={feeds.get(m.id)} />)}
+                ports={view.boundary.get(m.id)} was={wasModules?.get(m.id)} feeds={feeds.get(m.id)} wide={wide.get(m.id)} />)}
               <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
                 onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
                 onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)), 'Changed a cable’s colour')}
@@ -1436,7 +1440,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           title={menuIds.length > 1 ? `${menuIds.length} selected modules` : menuMod.sub ? `${menuMod.sub.name} · sub-patch` : defOf(menuMod).full} />
       )}
       {subLibsOpen && <LibrariesDialog ctx={engine.ctx} onChanged={libraryChanged} onClose={closeSubLibs} />}
-      {settingsOpen && <SettingsDialog onClose={closeSettings} onWelcome={() => { closeSettings(); setWelcomeOpen(true); }} onSamples={() => { closeSettings(); openSamples(); }} delay={engine.outputDelay} sampleRate={engine.ctx.sampleRate} />}
+      {settingsOpen && <SettingsDialog song={song} onRecolor={recolor} onClose={closeSettings} onWelcome={() => { closeSettings(); setWelcomeOpen(true); }} onSamples={() => { closeSettings(); openSamples(); }} delay={engine.outputDelay} sampleRate={engine.ctx.sampleRate} />}
       {subEdit && (m => m?.sub && <SubEditor key={subEdit.id} mod={m} isNew={subEdit.isNew} onClose={closeSubEdit}
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}

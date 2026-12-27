@@ -2379,3 +2379,31 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **At the usual size nothing is written on the page,** so nobody who leaves the setting alone can meet a fault of it.
 - **Only in browsers that tell places after zoom as they are on the screen.** Older ones gave them as if there were no zoom, and menus would open in wrong places. It is tried out with an element, as a version number tells little.
 - **Marks on the ruler stay as they are,** as they lie on the timeline.
+
+## 165. Tries of a search share an audio context, as tracks with channels of their own
+
+- **Firefox gives the memory of an offline context back late,** so a search that made one for each note grew to gigabytes. Six notes now play as six tracks of one song, each into two output channels of its own (`Engine.separateTracks`), past the master volume.
+- **Six together, three such contexts side by side.** A context runs on one thread: all six alone were twice as slow in Firefox, and three beside each other as fast as before.
+- **At most 16 tracks apart,** as browsers take 32 channels.
+- **It eases the memory, but does not cure it,** as the walk of one knob at a time needs each answer before its next try. The figures are in docs/rebuild-plan.md.
+
+## 166. Sounds of a recording are cut where they stand alone, never separated
+
+- **Separating instruments needs a trained model,** which the app does without. A moment where little else sounds needs none.
+- **Every sound says whether it stands nearly alone or has traces of others,** and can be heard before anything is made. The app offers the worse ones too, as the user's ears decide.
+- **A drum is judged by what is there just before it and when it has rung out,** a note by what lies between its harmonics. So something struck in the same instant and ringing as long as a drum cannot be told from it.
+- **Below a hi-hat or snare everything is filtered away,** as nothing of theirs is there. The bass goes with it.
+- **A loop is a whole number of waves, its end blended into what came before its start.** None where the note is not steady: a sample that ends is better than one that flutters.
+- **Not for chords:** a sample of a chord is always that chord. And KIT cannot fill in for a drum that is missing, as it would strike all the others too.
+
+## 167. A jack that carries several channels looks different now, not by its kind
+
+- **Round, with a wide hole and a ring of pins,** and so are the plugs of the thick cables.
+- **It goes by what it carries at the moment** (`wideJacks` in `core/poly.ts`). Most outputs of polyphonic modules carry one voice until a thick cable is plugged into the module, and any input takes both kinds of cable. A jack that always looked polyphonic would promise what is not so.
+
+## 168. The colour of a module is worked out from that of its category
+
+- **The user chooses one colour for a category; each module is an offset from it,** in hue and lightness, as before. So the modules of one category can still be told apart in any colour, and no list of 59 colours is needed. Or one colour for all, without offsets.
+- **It is a setting, not part of an instrument.** Definitions give their colour when asked (`liveColor`), so whatever makes a copy of a definition must use it again, or the copy keeps the old colour. What shows modules uses `useModuleColors`.
+- **Cables, tracks and sections keep their colours in the song,** so there a button gives the chosen ones to all (`core/applyPalette.ts`), as one undo step. A colour that is in the palette stays. The others take those not in use yet, so that changing one colour of the palette changes just the cables that had it.
+- **Sections and scenes lose the colours given to them one by one,** as the palette then colours them by their names.

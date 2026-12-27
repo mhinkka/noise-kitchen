@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundPrint } from '../../src/core/analysis/likeness';
 import { KnobSearch, KnobWalk, type Seeker } from '../../src/core/knobSearch';
-import { matched, placeOf, shapingKnobs, songOfNote, withKnobs, type MatchStart, type TryNote } from '../../src/core/soundMatch';
+import { matched, placeOf, shapingKnobs, songOfNote, songOfNotes, type PlayNotes, withKnobs, type MatchStart, type TryNote } from '../../src/core/soundMatch';
 import { firstPart, partBeside, partsOf } from '../../src/core/soundParts';
 import type { Patch } from '../../src/core/types';
 import { presetNamed, PRESETS } from '../../src/presets';
@@ -18,6 +18,7 @@ const printOf = (p: Patch, only?: string): SoundPrint => {
   shapingKnobs(p).forEach((k, i) => { if (!only || k.module === only) whole[(i * 7) % 26] += 20 * placeOf(p, k); });
   return { whole, moments: [whole], course: [0], attack: 0.01, noise: 0.1, secs: 1, ended: false };
 };
+const play: PlayNotes = async notes => notes.map(n => printOf(n.instrument));
 const turned = (p: Patch, seed: number) => { const rnd = random(seed), knobs = shapingKnobs(p); return withKnobs(p, knobs, knobs.map(() => rnd())); };
 
 describe('the search for knobs', () => {
@@ -53,10 +54,13 @@ describe('matching an instrument', () => {
     const s = songOfNote(basic, { pitch: 45, vel: 0.8, hold: 0.5, secs: 2 });
     expect(s.tracks[0].clips[0]).toMatchObject({ start: 0, length: 4, notes: [{ pitch: 45, length: 1 }] });
     expect(s.tracks[0].instrument.modules.some(m => m.type === 'scope')).toBe(false);
+    const both = songOfNotes([45, 52].map(pitch => ({ instrument: basic, note: { pitch, vel: 0.8, hold: 0.5, secs: 2 } })));
+    expect(both.tracks.map(t => t.clips[0].notes[0].pitch)).toEqual([45, 52]);
+    expect(new Set(both.tracks.map(t => t.id)).size).toBe(2);
   });
   it('comes near to a sound, and tells what it turned', async () => {
     const start: MatchStart = { name: 'It', patch: turned(basic, 3) }, seen: number[] = [], notes: TryNote[] = [];
-    const m = (await matched({ to: printOf(basic), pitch: 50, starts: [start], tries: 400 }, { together: 2, rnd: random(9), play: async (p, n) => { notes.push(n); return printOf(p); }, progress: d => seen.push(d) }))!;
+    const m = (await matched({ to: printOf(basic), pitch: 50, starts: [start], tries: 400 }, { together: 2, rnd: random(9), play: async some => some.map(({ instrument, note }) => { notes.push(note); return printOf(instrument); }), progress: d => seen.push(d) }))!;
     expect(m.now.score).toBeGreaterThan(92);
     expect(m.now.score).toBeGreaterThan(m.before.score + 10);
     expect(m.turned.length).toBeGreaterThan(0);
@@ -67,17 +71,17 @@ describe('matching an instrument', () => {
     expect(notes.length).toBeLessThan(450);
   });
   it('leaves alone the knobs it may not turn', async () => {
-    const filter = basic.modules.find(m => m.type === 'vcf')!.id, m = (await matched({ to: printOf(turned(basic, 4)), pitch: 50, starts: [{ name: 'It', patch: basic }], tries: 150, only: k => k.module === filter }, { together: 1, rnd: random(9), play: async p => printOf(p) }))!;
+    const filter = basic.modules.find(m => m.type === 'vcf')!.id, m = (await matched({ to: printOf(turned(basic, 4)), pitch: 50, starts: [{ name: 'It', patch: basic }], tries: 150, only: k => k.module === filter }, { together: 1, rnd: random(9), play }))!;
     expect(m.turned.length).toBeGreaterThan(0);
     expect(m.turned.every(k => k.module === filter)).toBe(true);
   });
   it('takes the best of several instruments, stops when told, and finds nothing in silence', async () => {
     const bass = playableIn('Bass', []), goal = bass[3], starts = bass.slice(0, 8), task = { to: printOf(goal.patch), pitch: 40, starts, tries: 300 };
-    expect((await matched(task, { together: 3, rnd: random(2), play: async p => printOf(p) }))!.from).toBe(goal);
+    expect((await matched(task, { together: 3, beside: 2, rnd: random(2), play }))!.from).toBe(goal);
     let played = 0;
-    await matched(task, { together: 1, play: async p => { played++; return printOf(p); }, stopped: () => played >= 20 });
+    await matched(task, { together: 1, play: some => { played += some.length; return play(some); }, stopped: () => played >= 20 });
     expect(played).toBeLessThan(25);
-    expect(await matched(task, { together: 1, play: async () => null })).toBeNull();
+    expect(await matched(task, { together: 1, play: async some => some.map(() => null) })).toBeNull();
   });
   it('knows the instruments of a kind, the user’s own among them', () => {
     const own = [{ name: 'Mine', patch: { ...basic, category: 'Bass' } }, { name: 'Empty', patch: { modules: [], cables: [], category: 'Bass' } }], names = playableIn('Bass', own).map(s => s.name);

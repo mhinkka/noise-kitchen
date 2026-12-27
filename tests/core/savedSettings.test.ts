@@ -33,7 +33,7 @@ describe('app settings', () => {
 
   it('are put right when what was saved is out of range or damaged', async () => {
     const { CABLE_COLORS } = await import('../../src/core/cableColors');
-    store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 7, cablePalette: ['#101010'] }));
+    store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 7, cablePalette: ['red'] }));
     expect((await reload()).getSettings()).toMatchObject({ cableOpacity: 1, cablePalette: CABLE_COLORS });
     store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 'x' }));
     expect((await reload()).getSettings().cableOpacity).toBe(0.85);

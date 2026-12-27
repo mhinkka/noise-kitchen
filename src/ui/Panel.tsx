@@ -8,6 +8,7 @@ import { groupOf } from '../core/moduleGroups';
 import { specOf } from '../core/subpatch';
 import { Actions, PanelContext } from './context';
 import { useLift, type Lift } from './lift';
+import { useModuleColors } from './moduleColors';
 import { FeedBadge } from './songFeed';
 import { panelOf } from './panels';
 
@@ -15,7 +16,7 @@ import { panelOf } from './panels';
 const HP_PX = 15;
 
 /** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
-export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn, ports, was, feeds }: {
+export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn, ports, was, feeds, wide }: {
   mod: ModuleState; a: Actions; dragDir: 'i' | 'o' | null; selected: boolean; lift: Lift | null; learn: string | null;
   /** Inside a sub-patch: which of its jacks are the sub-patch's own (see PanelCtx). */
   ports?: Record<string, string>;
@@ -23,9 +24,12 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   was?: ModuleState;
   /** What it gets from its track and the song without a cable (see PanelCtx). */
   feeds?: readonly Feed[];
+  /** Its jacks that carry several channels now. */
+  wide?: string;
 }) {
   const spec = specOf(mod), { def, doc } = spec, Body = panelOf(def.type);
   const el = useLift<HTMLElement>(lift);
+  useModuleColors();
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   const cls = 'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '') + (mod.bypass ? ' bypassed' : '');
   const menu = (e: React.MouseEvent) => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); };
@@ -38,7 +42,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
     <i className="rowbreak-end" />
   </>;
   return (
-    <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was, feeds }}>
+    <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was, feeds, wide }}>
       <section ref={el} className={cls} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onDoubleClick={mod.sub ? () => a.openSub(mod.id) : undefined}

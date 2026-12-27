@@ -1,13 +1,13 @@
 # Plan: rebuilding a recorded song as tracks
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 69, 71, 78, 91 to 94, 99, 130, 146, 151 and 152.
-Status: **phases 1 to 5 are built** (decisions 158 to 162), with the proposed answers to the questions at the end; phase 6 is not begun. What is still to be tried, and what is known to be weak, is under [Where it stands](#where-it-stands), which is for whoever goes on with this.
+Status: **all phases are built** (decisions 158 to 162, 165 and 166), with the proposed answers to the questions at the end. What is still to be tried, and what is known to be weak, is under [Where it stands](#where-it-stands), which is for whoever goes on with this.
 
 ## Where it stands
 
 Written on 2026-12-27, for handing the work over.
 
-**In the code but perhaps not committed:** phases 4 and 5. See `git status`; the user commits themself.
+**In the code but perhaps not committed:** phase 6, and the shared audio contexts of phase 5. See `git status`; the user commits themself.
 
 **Phase 5, file by file:**
 
@@ -24,11 +24,12 @@ Written on 2026-12-27, for handing the work over.
 
 **Open, in the order to take it:**
 
-1. **Memory in Firefox while a search runs.** Each note is an offline audio context of its own, and Firefox gives them back late: with about 400 notes the page grew to between 1 and 4 GB, and fell to about 0.4 GB once it could rest. A page that played 2000 notes on end reached 14 GB and crashed. That was before processors closed their ports when destroyed (`DspModule.destroy`) and renders took their engine apart (`Engine.dispose`), and since then nothing is kept for good. But the height during a search is only held down by the number of notes (`TRIES` in `matchDialog.tsx` and `instrumentMatcher.ts`). Pausing 1.5 s after each 50 notes did not help. Not tried: several tries as tracks of one context with more channels, or a search in a frame that is thrown away. Not measured at all on an iPad, where a page gets far less memory.
+1. **Memory in Firefox while a search runs.** Each note is an offline audio context of its own, and Firefox gives them back late: with about 400 notes the page grew to between 1 and 4 GB, and fell to about 0.4 GB once it could rest. A page that played 2000 notes on end reached 14 GB and crashed. That was before processors closed their ports when destroyed (`DspModule.destroy`) and renders took their engine apart (`Engine.dispose`), and since then nothing is kept for good. But the height during a search is only held down by the number of notes (`TRIES` in `matchDialog.tsx` and `instrumentMatcher.ts`). Pausing 1.5 s after each 50 notes did not help. Since then six tries share a context, as tracks with output channels of their own, and three such contexts run side by side (decision 165). Playing 240 notes on end that way took as long as before and a third of the memory (1.0 GB instead of 3.3). A real search gains less, as the walk of one knob at a time still plays single notes: one search of an instrument, cut off after 75 seconds, reached 2.2 GB instead of 2.7. Not tried: a search in a frame that is thrown away. Not measured at all on an iPad, where a page gets far less memory.
 2. **By ear.** The user has yet to judge the found sounds, in the bench or the dialog, and whether they beat the assistant's own shaping.
 3. **The assistant's part** was tested only with made-up searches, as it needs the user's key: cases 114 to 116 of [ai-eval.md](ai-eval.md).
 4. **Phase 4's goal:** whether the user recognises three of five songs from the tracks alone.
-5. **Phase 6.**
+5. **Phase 6's goal,** by ear: the drums and bass of two real songs played by their own sounds. The bench is `npx vite build --config tools/aloneTrial/vite.config.ts` after the app, then `dist/alone-trial.html?part=1/4` in four tabs, with buttons to listen.
+6. **Whether a hi-hat stands alone** is told less surely than for a bass note, as the bench shows (see phase 6).
 
 ## What the user asked for
 
@@ -174,6 +175,8 @@ It starts from several built-in instruments of the right kind, as a search from 
 ### Phase 6: instruments from the recording
 
 The moments of decision 7 put on the keys of a MULTI, each at its note, with a loop where it is steady; drum hits likewise, as KIT makes its sounds itself and plays no samples. The dialog of phase 4 offers it for each part: *a built-in instrument*, or *sounds of the recording*. The traces of other instruments are in them, so the user hears each before.
+
+**Built** (decision 166): `core/analysis/aloneHeard.ts` finds the moments, `steadyLoop.ts` the loops, `core/recordedSounds.ts` makes the MULTI and `ui/tracks/recordedSounds.tsx` is the list in the dialog. On the bench, 32 beats of the example songs were compared with the same moments of the track rendered alone. The bass notes that the app calls nearly alone were 87 of 100 alike (five notes, all of one song), the others 47 (32 notes). Most songs have no bass note that stands alone, and the app says so. For drums the call told nothing on the bench: 50 alike where it says nearly alone (four hi-hats), 48 where it does not (13 drums). These are the songs of two of the four parts. Kicks and snares were never called alone, as the bass or the hi-hat nearly always sounds with them. Loops are rare, as most notes die away.
 
 **Done when** the drums and the bass of two real songs can be played from such MULTIs without disturbing traces, or the app rightly says that no moment stands alone.
 

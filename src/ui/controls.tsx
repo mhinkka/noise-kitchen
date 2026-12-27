@@ -392,8 +392,18 @@ export function T({ p, labels, className = 'tg', onToggle }: {
   </>;
 }
 
-/** The picture of a jack. Its hole is lit by --sig. */
-export const JackFace = () => (
+/** The pins around the middle of a jack or a plug that carries several channels. */
+export const JackPins = ({ r }: { r: number }) => <>{[0, 1, 2, 3, 4, 5].map(i => <circle key={i} className="pin" cx={r * Math.sin(i * Math.PI / 3)} cy={-r * Math.cos(i * Math.PI / 3)} r={1.4} />)}</>;
+
+/** The picture of a jack. Its hole is lit by --sig. wide: it carries several channels, so it is round, with a wide hole and pins, as the thick cables have. */
+export const JackFace = ({ wide }: { wide?: boolean }) => wide ? (
+  <svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
+    <circle r={13} fill="url(#jNut)" stroke="var(--jack-edge)" strokeWidth=".6" />
+    <circle r={10.5} fill="var(--jack-hole)" stroke="var(--jack-ring)" strokeWidth="1.2" />
+    <JackPins r={7.4} />
+    <circle r={4.2} className="sig" />
+  </svg>
+) : (
   <svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
     <polygon points="0,-13 11.3,-6.5 11.3,6.5 0,13 -11.3,6.5 -11.3,-6.5" fill="url(#jNut)" stroke="var(--jack-edge)" strokeWidth=".6" />
     <circle r={7.5} fill="var(--jack-hole)" stroke="var(--jack-ring)" strokeWidth="1.2" />
@@ -403,14 +413,14 @@ export const JackFace = () => (
 
 /** Patch jack for port p; out marks an output. Outputs sit on the dark plate, as on Eurorack panels. */
 export function J({ p, out }: { p: string; out?: boolean }) {
-  const { mod, spec: { def, doc }, a, dragDir, ports, feeds } = usePanel();
+  const { mod, spec: { def, doc }, a, dragDir, ports, feeds, wide } = usePanel();
   const pd = (out ? def.outputs : def.inputs).find(x => x.id === p);
   // Inside a sub-patch, the jacks that are the sub-patch's own get a ring and say so
   const own = ports?.[`${p}:${out ? 'o' : 'i'}`];
   if (!pd) throw new Error(`${def.name} has no ${out ? 'output' : 'input'} "${p}"`);
   const dir = out ? 'o' : 'i', fed = out ? undefined : feedAt(feeds, p);
   const side = out ? 'output' : 'input';
-  const hot = dragDir !== null && dragDir !== dir;
+  const hot = dragDir !== null && dragDir !== dir, many = !!wide?.includes(` ${p}:${dir} `);
   return (
     <div className={'jack' + (hot ? ' hot' : '') + (own !== undefined ? ' own' : '') + (fed ? ' fed' : '')}>
       <span>{pd.label}</span>
@@ -423,11 +433,11 @@ export function J({ p, out }: { p: string; out?: boolean }) {
         data-dir={dir}
         aria-label={`${def.name} ${pd.label} ${side}`}
         data-tip={(own !== undefined ? `This is the sub-patch's ${side} “${own}”: cables plugged into “${own}” outside ${out ? 'carry' : 'arrive at'} this jack. ` : '') + (fed ? `${fed} No cable is needed for this. ` : '') + ((out ? doc.outputs : doc.inputs)[p] ?? '')}
-        data-tip-title={`${def.name} ${pd.label} ${side} · ${KIND[pd.kind]}`}
+        data-tip-title={`${def.name} ${pd.label} ${side} · ${KIND[pd.kind]}${many ? ', several channels' : ''}`}
         onPointerDown={e => a.jackDown(e, mod.id, p, !!out)}
         onContextMenu={e => { e.preventDefault(); a.unplugJack(mod.id, p, !!out); }}
       >
-        <JackFace />
+        <JackFace wide={many} />
       </div>
     </div>
   );

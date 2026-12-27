@@ -25,6 +25,7 @@ import { viewMemory } from './ui/viewMemory';
 import { offlineApp } from './ui/offlineApp';
 import { HAS_WORKER } from './buildInfo';
 import './styles/index.css';
+import { startModuleColors } from './ui/moduleColors';
 import { startThemes } from './ui/themes';
 import { startControlSize } from './ui/controlSize';
 
@@ -33,6 +34,7 @@ interface HotData { song?: unknown; patch?: unknown }
 interface Hot { data?: HotData; ready?(cb: (d: HotData) => void): void; snapshot?(fn: () => unknown): void }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
+startModuleColors();
 startThemes();
 startControlSize();
 installDialogDrag();

@@ -104,6 +104,8 @@ export interface PanelCtx {
   ports?: Record<string, string>;
   /** The module as it was in the instrument's original, if it has one (core/originalInstrument.ts). */
   was?: ModuleState;
+  /** Its jacks that carry several channels now (wideJacks in core/poly.ts). */
+  wide?: string;
   /** What the module gets from its track and the song without a cable. */
   feeds?: readonly Feed[];
 }

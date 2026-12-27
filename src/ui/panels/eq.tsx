@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { eqBands, eqGain } from '../../core/eqCurve';
 import { usePanel } from '../context';
 import { drawGrid, Grow, Ins, J, K, Knobs, Outs, PortRow, prepareCanvas } from '../controls';
-import { moduleColor } from '../../core/moduleGroups';
 import { RANGE } from '../../modules/eq';
 import { colors } from '../themes';
 
@@ -12,7 +11,7 @@ const LOW = 20, HIGH = 20000;
 
 /** What the knobs do to each frequency, with a dot at each band. */
 function Curve() {
-  const { mod } = usePanel();
+  const { mod, spec: { def: { color } } } = usePanel();
   const cv = useRef<HTMLCanvasElement>(null), { params } = mod;
   useEffect(() => {
     const d = prepareCanvas(cv.current);
@@ -20,14 +19,14 @@ function Curve() {
     const { g, W, H } = d, bands = eqBands(params);
     const x = (f: number) => W * Math.log(f / LOW) / Math.log(HIGH / LOW), y = (gain: number) => H / 2 - gain / (RANGE + 4) * H / 2;
     drawGrid(g, W, H, 6, 4);
-    g.strokeStyle = moduleColor('eq');
+    g.strokeStyle = color;
     g.lineWidth = 1.6;
     g.beginPath();
     for (let i = 0; i <= W; i++) g.lineTo(i, y(eqGain(bands, LOW * (HIGH / LOW) ** (i / W))));
     g.stroke();
     g.fillStyle = colors().screenBright;
     for (const b of bands.slice(1)) { g.beginPath(); g.arc(x(b.freq), y(eqGain(bands, b.freq)), 2.4, 0, 2 * Math.PI); g.fill(); }
-  }, [params]);
+  }, [params, color]);
   return <canvas ref={cv} className="scope eqcurve" aria-label="How much each frequency is raised or lowered, from low to high" />;
 }
 

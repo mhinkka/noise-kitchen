@@ -16,6 +16,10 @@
 .pal-swatch{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #0008;box-shadow:0 0 0 1px #ffffff22;cursor:pointer}
 .pal-swatch:hover,.pal-swatch:focus-within{box-shadow:0 0 0 2px var(--strong)}
 .pal-swatch{position:relative}
+.pal-named{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.pal-named .pal-reset{justify-self:start}
+.pal-family{display:flex;align-items:center;gap:8px;font-size:14px}
+.pal-family .pal-swatch{flex:none}
 .pal-swatch input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .lib .palette button.pal-del{min-width:0;min-height:0;position:absolute;top:-6px;right:-8px;width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--edge);background:var(--menu);color:var(--ink-dim);font-size:12px;line-height:1;cursor:pointer}
 @media (any-pointer:coarse){.palette{gap:14px 20px;padding-top:10px}.lib .palette button.pal-del{width:24px;height:24px;top:-10px;right:-14px}}

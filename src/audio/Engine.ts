@@ -479,6 +479,18 @@ export class Engine implements AudioHost {
     this.master.connect(this.ctx.destination);
   }
 
+  /** For rendering the tracks of the song last synced apart from each other: each plays into two channels of the output of its own, in their order, and past the master volume. */
+  separateTracks() {
+    const apart = new ChannelMergerNode(this.ctx, { numberOfInputs: 2 * this.levels.length });
+    apart.connect(this.ctx.destination);
+    this.levels.forEach(({ id }, i) => {
+      const sides = new ChannelSplitterNode(this.ctx, { numberOfOutputs: 2 });
+      sides.connect(apart, 0, 2 * i);
+      sides.connect(apart, 1, 2 * i + 1);
+      this.buses.get(id)!.playInto(sides);
+    });
+  }
+
   /** The modules that play a track's notes, for playing it by hand (see TrackPlayer). */
   receivers(trackId: string) { return this.transport.receivers(trackId); }
   /** The time on the audio clock. */

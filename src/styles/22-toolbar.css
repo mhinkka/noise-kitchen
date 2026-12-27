@@ -7,6 +7,8 @@
 .tb-items{flex:1;min-width:0;display:flex;align-items:center;row-gap:6px}
 .tb.multi>.tb-items{flex-wrap:wrap}
 .tb-item{flex:none;display:flex;align-items:center;width:max-content;white-space:nowrap}
+/* One height for all, whatever is in them: Safari keeps lines of text as high as they were when the controls are made smaller */
+.tools.tb .tb-item :is(button,select):not(:is(.pm-list,.pm-sub,.loadm-pop) *),.tools.tb>button{box-sizing:border-box;height:32px}
 /* Out of the toolbar for want of room, but still laid out, to know when it fits again */
 .tb-item.away{position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none}
 .tb .tport-at{margin-left:0}

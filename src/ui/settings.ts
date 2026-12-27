@@ -6,6 +6,7 @@ import { DEFAULT_EFFORT, DEFAULT_MODEL, effortOf, modelOf, type Effort } from '.
 import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
 import { CABLE_COLORS, SECTION_COLORS } from '../core/cableColors';
+import { tidyFamilyColors } from '../core/moduleGroups';
 import { STAMPS, type Stamp } from '../core/chordStamp';
 import { DEFAULT_HUMAN, tidyHumanizing, type Humanizing } from '../core/humanize';
 import { ROLL_LANES, type RollLane } from '../core/lanes';
@@ -48,6 +49,11 @@ export interface Settings {
   trackPalette: string[];
   /** The colours the sections of a song take by their names, and that their menu offers. */
   sectionPalette: string[];
+  /** The colours given to families of modules, by the family's id (#rrggbb); the others have their own. */
+  moduleColors: Record<string, string>;
+  /** Whether all modules have one colour instead, and which (#rrggbb). */
+  oneModuleColor: boolean;
+  moduleColor: string;
   /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
   steadyAudio: boolean;
   /** Whether all sound is paused (the instrument view's Pause button); kept so a reload stays paused. */
@@ -197,7 +203,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -231,6 +237,8 @@ function load(): Settings {
     s.aiModel = modelOf(s.aiModel).id; s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch; s.aiNextSteps = s.aiNextSteps !== false;
     s.improveMidi = !!s.improveMidi; s.improveLevel = levelOf(s.improveLevel);
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide; s.midiShow = !!s.midiShow;
+    s.moduleColors = tidyFamilyColors(s.moduleColors); s.oneModuleColor = !!s.oneModuleColor;
+    if (!/^#[0-9a-f]{6}$/.test(s.moduleColor)) s.moduleColor = d.moduleColor;
     for (const k of ['cablePalette', 'trackPalette', 'sectionPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
     s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.metronomeAlways = !!s.metronomeAlways; s.countIn = !!s.countIn; s.countInBars = s.countInBars === 2 ? 2 : 1; s.recordKnobs = !!s.recordKnobs; s.punchIn = !!s.punchIn; s.smallFiles = !!s.smallFiles; s.linesFollow = !!s.linesFollow; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollScale = !!s.rollScale; s.rollDrums = !!s.rollDrums; s.rollLoop = !!s.rollLoop; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;

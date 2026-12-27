@@ -7,7 +7,7 @@ import type { Patch } from './types';
 export { CABLE_COLOR_NAMES };
 
 /** Fewest and most colours a palette can have. */
-export const MIN_PALETTE = 2, MAX_PALETTE = 12;
+export const MIN_PALETTE = 1, MAX_PALETTE = 12;
 
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -39,8 +39,9 @@ export function nextCableColor(c: string, palette: readonly string[] = CABLE_COL
   return palette[(palette.indexOf(c.toLowerCase()) + 1) % palette.length];
 }
 
-/** Gives cable id the colour `color`. */
+/** Gives cable id the colour `color`; the same patch if it has it already. */
 export function recolorCable(p: Patch, id: string, color: string): Patch {
+  if (p.cables.some(c => c.id === id && c.color === color)) return p;
   return { ...p, cables: p.cables.map(c => (c.id === id ? { ...c, color } : c)) };
 }
 

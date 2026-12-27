@@ -1,6 +1,7 @@
 // Module families and their colours. Modules that do similar jobs share a hue, so the rack reads at a
 // glance: reds make sound, blues shape it, purples move things, greens are effects. Within a family
-// each module gets a slightly different shade of the family's hue.
+// each module gets a slightly different shade of the family's colour, as an offset from it, so that
+// they follow when the user gives the family another one in Settings.
 import type { ModType } from './types';
 
 /** A family of modules with one hue. */
@@ -75,19 +76,62 @@ function hex(h: number, s: number, l: number) {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-/** A family's own colour: the middle shade of its hue, as used for its heading in menus. */
-export const groupColor = (g: ModuleGroup) => hex(g.hue, g.sat, g.light);
+/** A #rrggbb colour as hue (0–360), saturation and lightness (%). */
+function hslOf(color: string): [h: number, s: number, l: number] {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255), most = Math.max(r, g, b), least = Math.min(r, g, b), d = most - least, l = (most + least) / 2;
+  if (!d) return [0, 0, l * 100];
+  const h = most === r ? ((g - b) / d + 6) % 6 : most === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, (d / (1 - Math.abs(2 * l - 1))) * 100, l * 100];
+}
+
+/** The families whose colour the user can choose. */
+export const COLORED_GROUPS: readonly ModuleGroup[] = [...MODULE_GROUPS, SUB_GROUP];
+
+/** The colours the user has given to families, by id, as hue, saturation and lightness; the others have their own. */
+let chosen: ReadonlyMap<string, readonly [number, number, number]> = new Map();
+
+/** The one colour that all modules have, if the user wants that, as #rrggbb. */
+let single: string | undefined;
+
+/** Gives families other colours, as #rrggbb by id; those left out have their own again. one: a colour for all modules instead. What shows modules must be drawn again after it (ui/moduleColors.ts). */
+export function setFamilyColors(colors: Readonly<Record<string, string>>, one?: string) { single = one; chosen = new Map(Object.entries(colors).map(([id, c]) => [id, hslOf(c)])); }
+
+/** Colours for families read back from storage: #rrggbb ones, of families there are. */
+export function tidyFamilyColors(x: unknown): Record<string, string> {
+  const all = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  return Object.fromEntries(COLORED_GROUPS.flatMap(({ id }) => { const c = all[id]; return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? [[id, c.toLowerCase()]] : []; }));
+}
+
+/** The middle shade of a family now, from which those of its modules are offset. */
+const middle = (g: ModuleGroup): readonly [number, number, number] => chosen.get(g.id) ?? [g.hue, g.sat, g.light];
+
+/** A family's own colour: its middle shade, as used for its heading in menus. */
+export const groupColor = (g: ModuleGroup) => single ?? hex(...middle(g));
+
+/** The colour chosen for a family, or its own, also while all modules have one. */
+export const chosenGroupColor = (g: ModuleGroup) => hex(...middle(g));
+
+/** The colour a family has if the user chooses none. */
+export const ownGroupColor = (g: ModuleGroup) => hex(g.hue, g.sat, g.light);
+
+/** Makes the colour of a module's definition one that is worked out whenever it is asked for, so that it follows what the user chooses. Gives the same object back. */
+export const liveColor = <D extends { color: string }>(def: D, color: () => string): D => Object.defineProperty(def, 'color', { get: color, enumerable: true, configurable: true });
+
+/** How far the hues of a family's modules spread around its own, in degrees, and how much lighter every second one is, in %. */
+const HUES = 24, LIGHTER = 6;
 
 /**
- * A module type's colour: its family's hue, nudged a little per member (hue spread across ±12°,
- * lightness alternating) so neighbours in a family can still be told apart.
+ * A module type's colour: its family's, offset a little for each member (hue spread across ±12°,
+ * lightness alternating) so neighbours in a family can still be told apart. The same for all if the user wants one.
  */
 export function moduleColor(type: ModType): string {
+  if (single) return single;
   const { group: g, index } = byType.get(type) ?? { group: groupOf(type), index: 0 };
-  const n = g.types.length;
-  const spread = n > 1 ? (index / (n - 1) - 0.5) * 24 : 0;
-  const light = g.light + (index % 2 ? 6 : 0);
-  return hex((g.hue + spread + 360) % 360, g.sat, light);
+  const n = g.types.length, [hue, sat, light] = middle(g);
+  const spread = n > 1 ? (index / (n - 1) - 0.5) * HUES : 0;
+  // Where the family is nearly white, every second one is darker instead
+  const step = index % 2 ? (light + LIGHTER > 96 ? -LIGHTER : LIGHTER) : 0;
+  return hex((hue + spread + 360) % 360, sat, light + step);
 }
 
 /**

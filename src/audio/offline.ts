@@ -31,8 +31,8 @@ export class RenderCancelled extends Error {
 }
 
 /** A fresh engine on an offline context, given its modules by `load`, with every sample and worklet loaded. */
-async function offlineEngine(load: (e: Engine) => void, seconds: number, sampleRate: number) {
-  const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: Math.max(1, Math.ceil(seconds * sampleRate)), sampleRate });
+async function offlineEngine(load: (e: Engine) => void, seconds: number, sampleRate: number, channels = 2) {
+  const ctx = new OfflineAudioContext({ numberOfChannels: channels, length: Math.max(1, Math.ceil(seconds * sampleRate)), sampleRate });
   const engine = new Engine(ctx);
   load(engine);
   await engine.settled();
@@ -47,8 +47,8 @@ const rack = (patch: Patch) => (e: Engine) => e.sync(enginePatch(patch));
  * milliseconds of audio, modules schedule their notes, exactly as with the live clock (see renderClock.ts).
  * What comes out has not been through the master limiter yet: that is done with `limited`. startsAt: when the transport started, in seconds.
  */
-async function render(load: (e: Engine) => void, seconds: number, o: RenderOptions) {
-  const { ctx, engine } = await offlineEngine(e => { e.bypassLimiter(); load(e); }, seconds, o.sampleRate);
+async function render(load: (e: Engine) => void, seconds: number, o: RenderOptions, channels?: number) {
+  const { ctx, engine } = await offlineEngine(e => { e.bypassLimiter(); load(e); }, seconds, o.sampleRate, channels);
   let stop = false;
   const buf = await renderWithClock(ctx, o.step ?? Engine.TICK, t => {
     if (o.cancelled?.()) stop = true;
@@ -104,11 +104,17 @@ export const renderAlone = (part: AlonePart, o: RenderOptions) => inTurn(() => r
 /** What is rendered by itself. */
 interface AlonePart { song: Song; start: number; to: number; tail: number }
 /** The same without waiting for anything, for rendering several at a time. */
-export async function renderAtOnce({ song, start, to, tail }: AlonePart, o: RenderOptions) {
-  const seconds = secondsBetween(song, start, to) + tail;
-  const { buf, startsAt } = await render(e => { e.syncSong(song); e.transport.seek(start); e.transport.play(0, to); }, seconds + START, o);
+export async function renderAtOnce(part: AlonePart, o: RenderOptions) { return (await renderParts(part, o))[0]; }
+
+/** The same for the tracks of a song apart from each other, in their order: all in one audio context, which costs far less memory than one for each. At most 16 of them, as browsers take 32 channels. */
+export const renderTracksApart = (part: AlonePart, o: RenderOptions) => renderParts(part, o, true);
+
+/** Renders a stretch of a song, mixed or with its tracks apart, and gives the sound of each. */
+async function renderParts({ song, start, to, tail }: AlonePart, o: RenderOptions, apart = false) {
+  const seconds = secondsBetween(song, start, to) + tail, count = apart ? song.tracks.length : 1;
+  const { buf, startsAt } = await render(e => { e.syncSong(song); if (apart) e.separateTracks(); e.transport.seek(start); e.transport.play(0, to); }, seconds + START, o, 2 * count);
   const skip = Math.round(startsAt * o.sampleRate), length = Math.round(seconds * o.sampleRate);
-  return { rate: o.sampleRate, channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c).subarray(skip, skip + length)) };
+  return Array.from({ length: count }, (_, i) => ({ rate: o.sampleRate, channels: [2 * i, 2 * i + 1].map(c => buf.getChannelData(c).subarray(skip, skip + length)) }));
 }
 
 /** The end of the measurement under way, if any. */

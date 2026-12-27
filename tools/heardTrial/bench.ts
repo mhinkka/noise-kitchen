@@ -20,7 +20,7 @@ export interface Truth { name: string; from: number; to: number; bpm: number; pe
 /** The notes of General MIDI that are a drum the app tells apart; a tambourine sounds as a hi-hat does, and the side stick stands for the snare. */
 const DRUM_OF: Record<DrumRow, readonly number[]> = { kick: [35, 36], snare: [37, 38, 39, 40], hat: [42, 44, 46, 54] };
 /** The tracks that are a bass line. */
-const IS_BASS = /^(bass|low notes|left hand)$|double bass|contrabass|tuba/i, IS_KICK = /^kick$/i;
+export const IS_BASS = /^(bass|low notes|left hand)$|double bass|contrabass|tuba/i, IS_KICK = /^kick$/i;
 
 /** The busiest part of a song, and what is true there. */
 export function truthOf(name: string, s: Song): Truth {

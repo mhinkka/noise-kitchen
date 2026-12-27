@@ -15,7 +15,7 @@
 //   }]
 // }
 import { hz, param, pct, sec } from './params';
-import { familyColor, MODULE_GROUPS } from './moduleGroups';
+import { familyColor, liveColor, MODULE_GROUPS } from './moduleGroups';
 import { MAX_SCRIPT } from './scriptCode';
 import type { CustomType, ModuleDef, ModuleDoc, ParamDef, PortDef, PortKind } from './types';
 
@@ -171,13 +171,13 @@ export function moduleHp(m: { params: unknown[]; inputs: unknown[]; outputs: unk
 
 /** The definition of a library module, of type libraryType(library, m.id). */
 export function libraryDef(library: string, m: LibraryModule): ModuleDef {
-  return {
+  return liveColor({
     type: libraryType(library, m.id), name: m.name, full: m.full, hp: moduleHp(m), color: familyColor(m.family),
     params: m.params.map(knobDef),
     inputs: m.inputs.map((p): PortDef => ({ id: p.id, label: p.label, kind: p.kind })),
     outputs: m.outputs.map((p): PortDef => ({ id: p.id, label: p.label, kind: p.kind })),
     ...(m.family ? { family: m.family } : {}),
-  };
+  }, () => familyColor(m.family));
 }
 
 /** The help text of a library module, saying where it comes from. */

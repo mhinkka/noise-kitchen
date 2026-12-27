@@ -2,6 +2,7 @@
 // from a poly output, such as KEYS P.V/Oct, or from a module running several voices. Modules marked
 // poly run one voice per channel of their widest input; every other module receives the sum of the voices.
 import { getDef } from '../modules';
+import { defOf } from './subpatch';
 import type { Patch } from './types';
 
 /** The most voices a poly cable carries. */
@@ -15,6 +16,17 @@ export interface PolyLayout {
   outChannels(moduleId: string, port: string): number;
   /** How many channels an input takes: a poly module's inputs take one per voice, every other input one. */
   inChannels(moduleId: string, port: string): number;
+}
+
+/**
+ * The jacks that carry several channels now, by module, each as "port:i" or "port:o" with a space around it: outputs that send them, and inputs that a cable brings them to. They look
+ * different on the panels. Text, so that a panel sees at once whether its own have changed.
+ */
+export function wideJacks(p: Patch, { outChannels }: Pick<PolyLayout, 'outChannels'>): Map<string, string> {
+  const out = new Map<string, Set<string>>(), add = (m: string, jack: string) => out.set(m, (out.get(m) ?? new Set()).add(jack));
+  for (const m of p.modules) for (const o of defOf(m).outputs) if (outChannels(m.id, o.id) > 1) add(m.id, `${o.id}:o`);
+  for (const c of p.cables) if (outChannels(c.from.m, c.from.p) > 1) add(c.to.m, `${c.to.p}:i`);
+  return new Map([...out].map(([m, jacks]) => [m, ` ${[...jacks].join(' ')} `]));
 }
 
 /**

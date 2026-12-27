@@ -1,7 +1,7 @@
 // Registry of every module type. Built-in modules: write a file exporting a ModuleSpec and list it in
 // BUILTIN below, and its panel in ui/panels/index.ts. Modules can also be added while the app runs (registerModule), from module libraries;
 // a module of a type that is neither (a library not installed) loads as a MISSING placeholder.
-import { setCustomFamilies } from '../core/moduleGroups';
+import { liveColor, moduleColor, setCustomFamilies } from '../core/moduleGroups';
 import type { BuiltinType, CustomType, ModType, ModuleDef, ModuleSpec } from '../core/types';
 import adsr from './adsr';
 import arp from './arp';
@@ -68,6 +68,9 @@ const BUILTIN: Record<BuiltinType, ModuleSpec> = {
   keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, wave, sampler, multi, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
   vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow, sub, missing,
 };
+
+// Each colour is worked out as it is asked for, as the user may change those of the families
+for (const [type, { def }] of Object.entries(BUILTIN)) liveColor(def, () => moduleColor(type as BuiltinType));
 
 /** Built-in types that are never added from the Add module panel: sub-patches are made from modules, placeholders appear on loading. */
 const NOT_ADDABLE: readonly ModType[] = ['sub', 'missing'];

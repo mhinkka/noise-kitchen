@@ -1,5 +1,6 @@
 // Analysing sounds, in a worker: of samples, whose results are kept while the page is open and their sound stays the same, and of any other
 // sound given. Nothing of it is stored. The rules are in core/analysis/.
+import { aloneFound, type AloneFound, type AloneJob } from '../core/analysis/aloneHeard';
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
 import { likenessFound, printFound, type Likeness, type LikenessFound, type LikenessJob, type PrintFound, type PrintJob, type SoundPrint } from '../core/analysis/likeness';
 import type { Melody } from '../core/analysis/melody';
@@ -41,6 +42,7 @@ export class SoundAnalysis {
   private readonly printer = new WorkerRunner<PrintJob, PrintFound>(() => new AnalysisWorker(), printFound);
   private readonly listener = new WorkerRunner<CourseJob, CourseFound>(() => new AnalysisWorker(), courseFound);
   private readonly drummer = new WorkerRunner<DrumsJob, DrumsFound>(() => new AnalysisWorker(), drumsFound);
+  private readonly cutter = new WorkerRunner<AloneJob, AloneFound>(() => new AnalysisWorker(), aloneFound);
   /** The drum hits found, by sample id: some ten kilobytes a minute. */
   private readonly drumHits = new Map<string, readonly DrumHit[]>();
   /** The music heard, by sample id, the latest used last: a third of a megabyte for each minute. */
@@ -124,6 +126,14 @@ export class SoundAnalysis {
   }
   /** The same if they were found before. */
   drumsKnown(id: string): readonly DrumHit[] | undefined { return this.drumHits.get(id); }
+
+  /** The sounds of a sample that stand alone, cut out: of the drums and the lines written from it, with their sample rate. Null if it is not in this browser. */
+  async alone(ctx: BaseAudioContext, id: string, notes: Pick<AloneJob, 'drums' | 'lines'>): Promise<(AloneFound['sounds'] & { rate: number }) | null> {
+    const plain = await zoneSounds.sample(ctx, id);
+    if (!plain) return null;
+    const rate = plain.buffer.sampleRate, { sounds } = await this.cutter.run({ alone: true, channels: channelsOf(plain.buffer), rate, ...notes });
+    return { ...sounds, rate };
+  }
 
   /** The hits of a sample; null if it is not in this browser. */
   async hits(ctx: BaseAudioContext, id: string): Promise<readonly Hit[] | null> { return (await this.measure(ctx, id))?.hits ?? null; }
