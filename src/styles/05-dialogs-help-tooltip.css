@@ -122,3 +122,9 @@
 /* The question before a backup is put back (backupRow.tsx) */
 .set-ask{margin:10px 0;padding:10px 12px;border:1px solid var(--accent-line);border-radius:calc(6px*var(--corner));background:var(--accent-bg-soft)}
 .set-ask p{margin:0 0 8px}
+/* The list of models in Settings (ui/ai/modelChoice.tsx) */
+.lib select.ai-model{min-width:min(280px,100%);min-height:44px;padding:6px 8px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--lifted);color:inherit;font:inherit}
+.set-row .ai-model-list{margin:8px 0 0;font-size:13px}
+/* The name the key is saved under: for password managers, which pass over what is display:none */
+.lib input.ai-key-name{position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+.ai-key-label{display:block;margin:0 0 6px;font-weight:600}

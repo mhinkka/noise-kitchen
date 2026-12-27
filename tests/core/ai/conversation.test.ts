@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { forKeeping, readConversation, SUMMARISED, type Conversation } from '../../../src/core/ai/conversation';
-import { costText, requestCost } from '../../../src/core/ai/cost';
-import { CLAUDE_MODELS } from '../../../src/core/ai/models';
+import { costText, requestCost, typicalCost } from '../../../src/core/ai/cost';
+import { CLAUDE_MODELS, modelFrom } from '../../../src/core/ai/models';
 import { systemPrompt } from '../../../src/core/ai/systemPrompt';
 
 const opus = CLAUDE_MODELS[0];
@@ -43,7 +43,15 @@ describe('the cost of an answer', () => {
     expect(requestCost({ input_tokens: 1e6, output_tokens: 0 }, opus)).toBeCloseTo(4);
     expect(requestCost({ input_tokens: 0, output_tokens: 1e6 }, opus)).toBeCloseTo(20);
     expect(requestCost({ input_tokens: 0, output_tokens: 0, server_tool_use: { web_search_requests: 3 } }, opus)).toBeCloseTo(0.03);
-    expect(requestCost({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6 }, opus)).toBeCloseTo(0.4 + 5);
+    expect(requestCost({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6 }, opus)).toBeCloseTo(0.2 + 5);
+  });
+  it('compares models by one typical answer, and leaves out what has no known price', () => {
+    const of = (id: string) => typicalCost(modelFrom({ id }));
+    expect(of('claude-opus-5-6')).toBeCloseTo(0.094);
+    expect(of('claude-sonnet-5-6')).toBeCloseTo(0.047);
+    expect(of('claude-haiku-5-5')!).toBeLessThan(0.01);
+    expect(of('claude-opus-9')).toBeNull();
+    expect(requestCost({ input_tokens: 1e6, output_tokens: 1e6 }, modelFrom({ id: 'claude-opus-9' }))).toBe(0);
   });
   it('sums the steps of a request that reports them, as a compaction does', () => {
     const steps = [{ input_tokens: 1e6, output_tokens: 0 }, { input_tokens: 0, output_tokens: 1e6 }];

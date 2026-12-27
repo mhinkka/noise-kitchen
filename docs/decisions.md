@@ -2442,3 +2442,22 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Firefox answers `prompt` to `permissions.query` for MIDI, also for an access it then gives without a question** (seen in Firefox with an empty profile and MIDI allowed for all sites). `MidiPorts.open` used to ask for full access (SysEx) only if that was `granted`, so in Firefox the display and the pads of a controller stayed off after each reload, though the user had switched them on.
 - **So where the user wants it, `open` asks for full access at once,** and takes the usual one if that is refused. Only `openIfAllowed`, which promises no question, still goes by what the browser says.
 - **Settings say so** when the switch is on and the access is not there.
+
+## 173. New drum kits can start with a layout the user chose, and the assistant can lay one out
+
+- **The layout of new kits is a setting** (`settings.newDrums`), taken from the kit at hand by a button in its panel, or chosen in Settings with the same list. It is copied into a kit as it is added; changing the setting later changes no kit there is.
+- **What was chosen closest wins:** the kit's own layout, then that of the kit it takes the place of, then the setting.
+- **Only what the user adds gets it:** a track, another instrument, or a KIT on a rack without one. Songs opened or imported from MIDI do not, as their drums would be hidden by a choice made for others.
+- **The assistant has one operation, `drumLayout`,** whose pads are counted from 1 as the user sees them, and which sets just the pads it names. It moves no drum off another pad by itself, unlike the panel, as what it says is then all that happens.
+
+## 174. The models offered come from the account, and each request holds only what its model takes
+
+- **The user asked for the latest models and a free choice.** With an API key all models that `models.list` gives are offered, the newest of each line first, so a new one needs no new version of the app. No id can be typed, as the list has them all. On a Claude plan there is no such list, and the three newest known are offered.
+- **What a model takes is `ClaudeModel.can`** (`core/ai/models.ts`): from the API's own words where it tells, else from the line and version in the id, a newer model than those known counting as the newest known. `requestFor` goes by that alone.
+- **A model that is gone is replaced by the newest of its line,** never by one of a dearer line that the user did not choose.
+- **The default is Claude Opus 5.6.** What a browser has kept stays: who used 5.5 goes on with it until they choose. Opus 5.6 and Fable need what is sent to be kept for 30 days, which Settings says.
+- **Prices are the app's own table,** as the API does not tell them. A model without one is offered all the same, with its cost left out and said to be. The list compares models by one typical answer (`typicalCost`), the same for all, sized from the app's tools and instructions; it is no forecast.
+- **`prefix_mismatch_behavior: 'drop_block'` is always sent** where it is taken. Opus and Sonnet 5.6 refuse a conversation whose tools or instructions changed since, and here they do: web search is switched, or a conversation kept meets a newer app.
+- **While a search still runs on the server, what the user sent meanwhile waits,** as the next message may then hold only the results of tools.
+- **An older model gets the conversation in a form it knows** (`core/ai/messagesFor.ts`): a summary told in words where it knows none. What is kept does not change.
+- **The key's field is a sign-in form to the browser,** with a hidden name, so that password managers fill it in and offer to save it. The app still keeps the key in memory only (decision 48).

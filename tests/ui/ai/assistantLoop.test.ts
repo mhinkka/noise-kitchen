@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AskFailure } from '../../../src/core/ai/apiProblems';
 import type { Attached } from '../../../src/core/ai/attachments';
 import { filesNamed } from '../../../src/core/ai/conversation';
-import { CLAUDE_MODELS } from '../../../src/core/ai/models';
+import { CLAUDE_MODELS, modelFrom } from '../../../src/core/ai/models';
 import { AssistantLoop, MAX_ROUNDS, requestFor, type AskSettings, type Streamer, type ToolRunner } from '../../../src/ui/ai/assistantLoop';
 import { CHAT_KEY, ConversationStore } from '../../../src/ui/ai/conversationStore';
 
@@ -308,6 +308,14 @@ describe('the assistant’s loop', () => {
 });
 
 describe('guidance while an answer runs', () => {
+  it('waits while a search still runs on the server, as only tool results may follow then', async () => {
+    const search = { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'dub' } };
+    const { stream, asked } = scripted([() => message([search, use('t1', 'read_song', {})], 'tool_use'), () => message([use('t2', 'read_song', {})], 'tool_use'), () => message([text('Done.')])]);
+    const { loop } = loopWith(stream, name => { if (asked.length === 1) void loop.send('Make it softer'); return { text: name, error: false }; });
+    await loop.send('Change it');
+    expect(asked[1].messages.at(-1)!.content).toHaveLength(1);
+    expect(asked[2].messages.at(-1)!.content).toContainEqual({ type: 'text', text: 'Make it softer' });
+  });
   it('goes after the tool results of the next request, and shows in the answer where it was read', async () => {
     const { stream, asked } = scripted([() => message([use('t1', 'read_song', {})], 'tool_use'), () => message([text('Softer it is.')])]);
     const { loop, store } = loopWith(stream, name => { void loop.send('Make it softer'); return { text: `${name} result`, error: false }; });
@@ -420,18 +428,26 @@ describe('a request to Claude', () => {
   it('caches the system prompt and the conversation, and sends the effort, compaction and the fallback', () => {
     const r = requestFor([{ role: 'user', content: 'Hi' }], SETTINGS);
     expect(r).toMatchObject({
-      model: 'claude-opus-5-5', thinking: { type: 'adaptive', display: 'updates' }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' },
+      model: 'claude-opus-5-6', thinking: { type: 'adaptive', display: 'updates', block_binding: { prefix_mismatch_behavior: 'drop_block' } }, output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' },
       system: [{ type: 'text', text: 'You help.', cache_control: { type: 'ephemeral' } }],
       context_management: { edits: [{ type: 'compact_20260112' }] }, fallbacks: 'default',
-      betas: ['compact-2026-01-12', 'server-side-fallback-2026-07-01', 'thinking-display-updates-2026-08-18'],
+      betas: ['compact-2026-01-12', 'server-side-fallback-2026-07-01', 'thinking-display-updates-2026-08-18', 'thinking-binding-controls-2026-08-01'],
     });
     expect(r).not.toHaveProperty('tool_choice');
   });
   it('sends no fallback with Claude Haiku 5.5, which has none', () => {
     const r = requestFor([], { ...SETTINGS, model: CLAUDE_MODELS.find(m => m.id === 'claude-haiku-5-5')! });
     expect(r).not.toHaveProperty('fallbacks');
-    expect(r.thinking).toEqual({ type: 'adaptive' });
-    expect(r.betas).toEqual(['compact-2026-01-12']);
+    expect(r.thinking).toEqual({ type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } });
+    expect(r.betas).toEqual(['compact-2026-01-12', 'thinking-binding-controls-2026-08-01']);
+  });
+  it('asks an older model only for what it takes', () => {
+    const r = requestFor([{ role: 'user', content: 'Hi' }], { ...SETTINGS, webSearch: true, model: modelFrom({ id: 'claude-haiku-4-5-20251001', max_tokens: 8000 }) });
+    for (const k of ['thinking', 'output_config', 'context_management', 'fallbacks']) expect(r).not.toHaveProperty(k);
+    expect(r).toMatchObject({ betas: [], max_tokens: 8000, tools: [{ type: 'web_search_20250305' }] });
+    const opus = requestFor([], { ...SETTINGS, model: modelFrom({ id: 'claude-opus-4-8' }) });
+    expect(opus).toMatchObject({ thinking: { type: 'adaptive' }, betas: ['compact-2026-01-12'] });
+    expect(opus.thinking).not.toHaveProperty('block_binding');
   });
 });
 

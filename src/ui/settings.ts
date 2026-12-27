@@ -1,8 +1,10 @@
 // App settings: how the page looks and behaves in this browser, not part of any instrument.
 // A small store outside React, so animation loops and the tooltip can read it without re-rendering.
+import { tidyDrumLayout } from '../core/drumLayout';
+import type { DrumLayout } from '../core/types';
 import { levelOf, type ImproveLevel } from '../core/ai/keepRule';
 import { clamp } from '../core/params';
-import { DEFAULT_EFFORT, DEFAULT_MODEL, effortOf, modelOf, type Effort } from '../core/ai/models';
+import { DEFAULT_EFFORT, DEFAULT_MODEL, effortOf, modelIdOf, type Effort } from '../core/ai/models';
 import { useSyncExternalStore } from 'react';
 import { tidyPalette } from '../core/cableOps';
 import { CABLE_COLORS, SECTION_COLORS } from '../core/cableColors';
@@ -159,6 +161,8 @@ export interface Settings {
   midiShow: boolean;
   /** Whether the pads of a MIDI controller play the track with the drum kit. */
   padDrums: boolean;
+  /** The rows and pads that a new drum kit starts with; without it, the usual ones (core/drumLayout.ts). */
+  newDrums?: DrumLayout;
   /** The toolbar items that always show, as "tracks.snap", and the toolbars that show everything on several lines, by id (ui/toolbar.tsx). */
   toolbarPins: string[];
   toolbarLines: string[];
@@ -236,9 +240,10 @@ function load(): Settings {
     if (s.faders !== 'shown') s.faders = 'tracks';
     for (const k of ['lineTracks', 'lineFolds', 'groupFolds', 'toolbarPins', 'toolbarLines'] as const) s[k] = keptIds(s[k]);
     s.takeShift = TAKE_SHIFTS.some(o => o.id === s.takeShift) ? s.takeShift : 0;
-    s.aiModel = modelOf(s.aiModel).id; s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch; s.aiNextSteps = s.aiNextSteps !== false;
+    s.aiModel = modelIdOf(s.aiModel); s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch; s.aiNextSteps = s.aiNextSteps !== false;
     s.improveMidi = !!s.improveMidi; s.improveLevel = levelOf(s.improveLevel);
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide; s.midiShow = !!s.midiShow;
+    s.newDrums = tidyDrumLayout(s.newDrums);
     s.moduleColors = tidyFamilyColors(s.moduleColors); s.oneModuleColor = !!s.oneModuleColor;
     if (!/^#[0-9a-f]{6}$/.test(s.moduleColor)) s.moduleColor = d.moduleColor;
     for (const k of ['cablePalette', 'trackPalette', 'sectionPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];

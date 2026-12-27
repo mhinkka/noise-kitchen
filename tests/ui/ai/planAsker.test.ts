@@ -42,7 +42,7 @@ describe('the assistant on the user’s Claude plan', () => {
     await loop.ask('What is this?');
     expect(got!.input[0].content).toContain('You help.');
     expect(got!.input.at(-1)).toEqual({ role: 'user', content: '<app_state>\nSong: “Tune”.\n</app_state>\n\nWhat is this?' });
-    expect([got!.o.model, got!.o.modelTier, got!.o.effort]).toEqual(['claude-sonnet-5-5', 'default', 'low']);
+    expect([got!.o.model, got!.o.modelTier, got!.o.effort]).toEqual(['claude-sonnet-5-6', 'default', 'low']);
     expect(got!.o.tools!.map(t => t.name)).toEqual(['read_song', 'edit_song']);
     expect(new TextEncoder().encode(got!.o.tools![1].description).length).toBeLessThanOrEqual(1000);
     const c = store.get();

@@ -12,6 +12,7 @@ import { fileParts, type Conversation, type ShownEntry, type ShownPart } from '.
 import { COMPACT_AT, contextOf } from '../../core/ai/context';
 import { ADDED, beforeQuestion, questionFiles, STATE_START } from '../../core/ai/editQuestion';
 import type { Approve, ToolOutcome } from '../../core/ai/toolOutcome';
+import { messagesFor, serverAtWork } from '../../core/ai/messagesFor';
 import type { ClaudeModel, Effort } from '../../core/ai/models';
 import { splitNext } from '../../core/ai/nextSteps';
 import { doingText } from '../../core/ai/workGroups';
@@ -33,6 +34,8 @@ export interface AskSettings {
 
 /** The server's web search, run by Anthropic: nothing of it passes through the page. A few searches per request at most, as each costs. */
 export const WEB_SEARCH_TOOL = { type: 'web_search_20260318', name: 'web_search', max_uses: 5 } as const;
+/** The same for models before 4.6, which do not take the newer one. */
+const BASIC_SEARCH_TOOL = { type: 'web_search_20250305', name: 'web_search', max_uses: 5 } as const;
 
 /**
  * One answer under way, as the way of asking Claude (an Asker) sees it: the loop keeps what is shown and kept, and runs the tools with
@@ -105,22 +108,29 @@ const MAX_TOKENS = 32_000;
 /** What the panel shows while an answer comes: the answer so far, with what it is doing now while a tool runs, or null when none is running. */
 export type LiveAnswer = (ShownEntry & { doing?: string }) | null;
 
-/** The request for the conversation so far: cached system prompt and tools, adaptive thinking, the effort chosen, compaction and fallbacks. */
+/**
+ * The request for the conversation so far: cached system prompt and tools, adaptive thinking, the effort chosen, compaction and fallbacks,
+ * each only where the model takes it.
+ */
 export function requestFor(api: BetaMessageParam[], s: AskSettings): BetaMessageStreamParams {
-  // Claude Haiku 5.5 has no server-side fallback for refusals
-  const fallback = s.model.id !== 'claude-haiku-5-5';
-  // The other models give their remarks between tool calls as thinking, empty unless asked for; nor does Haiku take that
-  const updates = fallback;
+  const { can } = s.model;
+  const search = !s.webSearch || !can.webSearch ? null : can.webSearch === 'new' ? WEB_SEARCH_TOOL : BASIC_SEARCH_TOOL;
   return {
-    model: s.model.id, max_tokens: MAX_TOKENS,
+    model: s.model.id, max_tokens: Math.min(MAX_TOKENS, can.maxTokens),
     system: [{ type: 'text', text: s.system, cache_control: { type: 'ephemeral' } }],
-    tools: s.webSearch ? [...(s.tools ?? []), WEB_SEARCH_TOOL] : s.tools, messages: api,
-    thinking: updates ? { type: 'adaptive', display: 'updates' } : { type: 'adaptive' }, output_config: { effort: s.effort },
+    tools: search ? [...(s.tools ?? []), search] : s.tools, messages: messagesFor(api, can),
+    // Thinking tied to a conversation that has changed since is left out, not refused: web search may have been switched, or the app be a newer
+    // one than the conversation was begun with, and so its tools
+    ...(can.adaptive ? { thinking: { type: 'adaptive' as const, ...(can.updates ? { display: 'updates' as const } : {}), ...(can.binding ? { block_binding: { prefix_mismatch_behavior: 'drop_block' as const } } : {}) } } : {}),
+    ...(can.effort ? { output_config: { effort: s.effort } } : {}),
     // The newest message is cached too, so the next request reads the whole conversation so far from the cache
     cache_control: { type: 'ephemeral' },
-    context_management: { edits: [{ type: 'compact_20260112', trigger: { type: 'input_tokens', value: COMPACT_AT } }] },
-    betas: ['compact-2026-01-12', ...(fallback ? ['server-side-fallback-2026-07-01' as const] : []), ...(updates ? ['thinking-display-updates-2026-08-18' as const] : [])],
-    ...(fallback ? { fallbacks: 'default' as const } : {}),
+    ...(can.compaction ? { context_management: { edits: [{ type: 'compact_20260112' as const, trigger: { type: 'input_tokens' as const, value: COMPACT_AT } }] } } : {}),
+    betas: [
+      ...(can.compaction ? ['compact-2026-01-12' as const] : []), ...(can.fallback ? ['server-side-fallback-2026-07-01' as const] : []),
+      ...(can.updates ? ['thinking-display-updates-2026-08-18' as const] : []), ...(can.binding ? ['thinking-binding-controls-2026-08-01' as const] : []),
+    ],
+    ...(can.fallback ? { fallbacks: 'default' as const } : {}),
   };
 }
 
@@ -388,7 +398,8 @@ export class AssistantLoop {
         results.push({ type: 'tool_result', tool_use_id: u.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
       }
       // After the results, as the API wants them first. In the last round nobody would read it: it is asked next
-      const said = ++round < MAX_ROUNDS ? turn.guidance() : null;
+      // While a search runs on the server the results must stand alone, so what the user sent goes on waiting
+      const said = ++round < MAX_ROUNDS && !serverAtWork(msg.content) ? turn.guidance() : null;
       api.push({ role: 'user', content: [...results, ...(said ? [...fileBlocks(said.attached), { type: 'text' as const, text: said.text }] : [])] });
       if (round >= MAX_ROUNDS) { turn.note(`Stopped after ${MAX_ROUNDS} rounds of tools. Ask again to go on.`); return; }
     }

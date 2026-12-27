@@ -5,7 +5,7 @@
 export interface ApiFailure { status?: number; type?: string | null; code?: string | null; offline?: boolean }
 
 /** The kinds of problem the user is told about apart. */
-export type ProblemKind = 'offline' | 'key' | 'forbidden' | 'credit' | 'spendLimit' | 'tooMany' | 'busy' | 'other';
+export type ProblemKind = 'offline' | 'key' | 'forbidden' | 'credit' | 'spendLimit' | 'tooMany' | 'busy' | 'model' | 'other';
 
 /** What the user is told for each kind. */
 const SAID: Record<ProblemKind, string> = {
@@ -16,6 +16,7 @@ const SAID: Record<ProblemKind, string> = {
   spendLimit: 'Your Claude account has reached its monthly spending limit. Raise it in the Claude Console, or wait until it resets.',
   tooMany: 'The assistant is getting too many requests from your key. Wait a moment and ask again.',
   busy: 'The assistant is busy right now. Try again in a little while.',
+  model: 'The chosen model is not offered to your key. Choose another in Settings → Assistant, then ask again.',
   other: 'Something went wrong in asking the assistant. Try again in a little while.',
 };
 
@@ -27,6 +28,7 @@ export function problemKind(f: ApiFailure): ProblemKind {
   if (f.status === 403 || f.type === 'permission_error') return 'forbidden';
   if (f.status === 429 || f.type === 'rate_limit_error') return f.code === 'enforced_spend_limit_reached' ? 'spendLimit' : 'tooMany';
   if (f.status === 529 || f.type === 'overloaded_error') return 'busy';
+  if (f.status === 404 || f.type === 'not_found_error') return 'model';
   return 'other';
 }
 

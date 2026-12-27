@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { modelFrom } from '../../../src/core/ai/models';
 import { AiKeyStore, looksLikeKey, type KeyCheck } from '../../../src/ui/ai/aiKey';
 
 const KEY = 'sk-ant-api03-' + 'x'.repeat(40);
-const accepts = (models = ['claude-opus-5-5']) => vi.fn(async (): Promise<KeyCheck> => ({ ok: true, models }));
+const accepts = (...ids: string[]) => vi.fn(async (): Promise<KeyCheck> => ({ ok: true, models: ids.map(id => modelFrom({ id })) }));
 
 /** A localStorage that records what is written to it. */
 function watchedStorage() {
@@ -31,12 +32,12 @@ describe('the Claude key', () => {
     expect(looksLikeKey(` ${KEY} `)).toBe(true);
   });
   it('turns on with a key Claude accepts, and keeps the models it may use', async () => {
-    const store = new AiKeyStore(accepts(['claude-haiku-5-5'])), seen: string[] = [];
+    const store = new AiKeyStore(accepts('claude-haiku-5-5')), seen: string[] = [];
     store.subscribe(() => seen.push(store.state.status));
     expect(await store.give(` ${KEY}\n`)).toBe(true);
     expect(seen).toEqual(['checking', 'ready']);
     expect(store.key()).toBe(KEY);
-    expect(store.state).toEqual({ status: 'ready', models: ['claude-haiku-5-5'] });
+    expect(store.state).toEqual({ status: 'ready', models: [modelFrom({ id: 'claude-haiku-5-5' })] });
   });
   it('says plainly why a key is refused', async () => {
     const store = new AiKeyStore(async () => ({ ok: false, failure: { status: 401, type: 'authentication_error' } }));

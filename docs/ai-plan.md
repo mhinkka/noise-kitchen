@@ -137,6 +137,8 @@ what it changed until then stays one undoable step (decision 5), and the convers
 
 ### 8. The model and effort can be changed; Claude Opus 5.5 by default
 
+**Changed later (decision 174):** all models of the account are offered, and the default is Claude Opus 5.6.
+
 **Decided by the user:** the model can be changed, and the default is Claude Opus 5.5.
 
 - Settings' *Claude assistant* section has a **Model** choice and an **Effort** choice (*Low*, *Medium*, *High*), each with a line saying what

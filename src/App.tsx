@@ -7,6 +7,7 @@ import { asChosen, instrumentName, withInfo, type ExampleInfo, type FoundModules
 import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
+import { withKitStarted, withStartLayout } from './core/drumLayout';
 import { appClipboard, only } from './ui/appClipboard';
 import { pasteItems } from './ui/copyEntries';
 import { copyInstrument, copySong } from './ui/copyThing';
@@ -121,6 +122,7 @@ import { stillOpen, type Opened } from './core/recordingPieces';
 import { ArmedInput } from './ui/armedInput';
 import { MidiKeysInput } from './ui/midiKeysInput';
 import { useMidiSound } from './ui/midiSound';
+import { useSilentWarning } from './ui/silentWarning';
 import { PadInput } from './ui/padInput';
 import { DrumLayoutContext } from './ui/usePads';
 import { LaunchPads } from './ui/launch/launchPads';
@@ -391,6 +393,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, []);
   const { undo, redo, jump } = useToldUndo(history, flash);
   useMidiSound(engine, flash);
+  useSilentWarning(engine, song, flash);
 
   // Samples deleted, brought back or loaded: what plays them asks for them again
   useEffect(() => onSampleSounds(ids => engine.samplesChanged(ids)), [engine]);
@@ -466,7 +469,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. after: the track it goes below, if not last. */
   const newTrack = (p: Patch, name: string, info?: ExampleInfo, after?: string) => {
-    const given = name ? asChosen(p, name, info) : p, palette = getSettings().trackPalette;
+    const given = name ? withStartLayout(asChosen(p, name, info), getSettings().newDrums) : p, palette = getSettings().trackPalette;
     const next = after ? addTrackAfter(song, given, after, palette) : addTrack(song, given, palette), made = addedTrack(song, next)!;
     changeSong(() => next, name ? `Added a track with “${name}”` : 'Added a track');
     showTrack(made.id);
@@ -539,7 +542,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const matched = matching !== null && song.tracks.find(t => t.id === matching);
   /** Gives a track the instrument found for a recording: its own with other knobs, or another one. */
   const takeMatched = (id: string, n: string, p: Patch, own: boolean) => {
-    changeSong(s => (own ? updateInstrument(s, id, () => p) : swapInstrument(s, id, asChosen(freshIds(p), n, presetNamed(n)))), `Matched “${n}” to a recording`);
+    changeSong(s => (own ? updateInstrument(s, id, () => p) : swapInstrument(s, id, asChosen(freshIds(p), n, presetNamed(n)), getSettings().newDrums)), `Matched “${n}” to a recording`);
     if (!own && id === track.id) view.go(SubPath.ROOT);
     flash(`“${n}” is set to sound like the recording. The orange marks on its knobs show where they were.`);
   };
@@ -563,7 +566,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
    * own. Fresh ids keep the audio engine from reusing old modules.
    */
   const loadInto = useCallback(({ id, instrument }: Track, p: Patch, n: string, info?: ExampleInfo) => {
-    changeSong(s => swapInstrument(s, id, asChosen(freshIds(p), n, info)), `Loaded the instrument “${n}”`);
+    changeSong(s => swapInstrument(s, id, asChosen(freshIds(p), n, info), getSettings().newDrums), `Loaded the instrument “${n}”`);
     if (id === trackRef.current.id) view.go(SubPath.ROOT);
     flash(`Loaded “${n}”.${hasLines(instrument) ? ' The lines that moved the knobs of the last instrument went with it. Undo brings them back.' : ''}`);
   }, [changeSong, trackRef, flash, view]);
@@ -678,7 +681,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   };
   /** Opens an instrument from there, alone in a new song. */
   const welcomeInstrument = ({ patch: p, name: n, ...info }: Preset) => {
-    loadSong(songFromPatch(asChosen(freshIds(p), n, info), getSettings().trackPalette));
+    loadSong(songFromPatch(withStartLayout(asChosen(freshIds(p), n, info), getSettings().newDrums), getSettings().trackPalette));
     showView('instrument');
     soundOn(engine);
     flash(`Opened “${n}” in a new song. Undo brings back the song you had.`);
@@ -793,7 +796,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     requestAnimationFrame(() => rack.current?.querySelector(`[data-mod="${ids[0]}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }));
   }, [rack]);
   /** Adds a module to the end of the rack and scrolls it into view. */
-  const addModule = useCallback((m: ModuleState) => { change(p => ({ ...p, modules: [...p.modules, m] }), addedModules([m])); reveal([m.id]); }, [change, reveal]);
+  const addModule = useCallback((m: ModuleState) => { change(p => withKitStarted(p, { ...p, modules: [...p.modules, m] }, getSettings().newDrums), addedModules([m])); reveal([m.id]); }, [change, reveal]);
   const onAddModule = useCallback((t: ModType) => addModule(makeModule(t)), [addModule]);
   const onAddSub = useCallback((m: ModuleState) => { addModule(m); flash(`Added the sub-patch “${m.sub?.name}”.`); }, [addModule, flash]);
   const openLibraries = useCallback(() => setSubLibsOpen(true), []);

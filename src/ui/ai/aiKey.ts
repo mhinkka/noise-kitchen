@@ -3,18 +3,19 @@
 // nothing, and makes no request, while there is no checked key. See decisions 2 and 3 of docs/ai-plan.md.
 import { useSyncExternalStore } from 'react';
 import { problemText, type ApiFailure } from '../../core/ai/apiProblems';
+import type { ClaudeModel } from '../../core/ai/models';
 
-/** What checking a key found: the model ids the account lists, or why it failed. */
-export type KeyCheck = { ok: true; models: string[] } | { ok: false; failure: ApiFailure };
+/** What checking a key found: the models the account lists, newest first, or why it failed. */
+export type KeyCheck = { ok: true; models: ClaudeModel[] } | { ok: false; failure: ApiFailure };
 
 /** How a key is checked (Strategy): with a request that costs nothing. Tests give one that answers at once. */
 export type KeyChecker = (key: string) => Promise<KeyCheck>;
 
-/** Where the assistant stands. models: the ids the account lists, null when unknown; problem: what the last check found wrong, in plain words. */
+/** Where the assistant stands. models: those the account lists, null when unknown; problem: what the last check found wrong, in plain words. */
 export type AiKeyState =
   | { status: 'none'; problem?: string }
   | { status: 'checking' }
-  | { status: 'ready'; models: string[] | null };
+  | { status: 'ready'; models: ClaudeModel[] | null };
 
 /** The shape a key has: Anthropic's start with `sk-ant-`. Anything else is refused before it is sent anywhere. */
 export const looksLikeKey = (key: string) => /^sk-ant-[\w-]{20,}$/.test(key.trim());

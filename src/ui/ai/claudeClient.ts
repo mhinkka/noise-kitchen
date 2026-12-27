@@ -2,6 +2,7 @@
 // runs for those who never do. The key is the user's own, used from their own browser, which is the case `dangerouslyAllowBrowser` is for.
 import Anthropic, { APIConnectionError, APIError, APIUserAbortError } from '@anthropic-ai/sdk';
 import { AskFailure, type ApiFailure } from '../../core/ai/apiProblems';
+import { modelFrom, type ClaudeModel } from '../../core/ai/models';
 import type { KeyCheck } from './aiKey';
 import type { Streamer } from './assistantLoop';
 
@@ -18,8 +19,8 @@ export function failureOf(err: unknown): ApiFailure {
 /** Checks a key by listing the models it may use, a request that costs nothing. */
 export async function checkKey(key: string): Promise<KeyCheck> {
   try {
-    const models: string[] = [];
-    for await (const m of clientFor(key).models.list({ limit: 100 })) models.push(m.id);
+    const models: ClaudeModel[] = [];
+    for await (const m of clientFor(key).models.list({ limit: 100 })) models.push(modelFrom(m));
     return { ok: true, models };
   } catch (err) {
     return { ok: false, failure: failureOf(err) };

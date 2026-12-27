@@ -24,6 +24,7 @@ import type { ModuleState, ParamDef, Patch } from '../types';
 import { choiceCount, choiceNow, choicesOf, isPart, takesIn } from '../takeChoices';
 import { sceneName, scenesOf, slotPlace } from '../launchGrid';
 import { slotSong } from '../slotSong';
+import { layoutText } from './drumOps';
 import { waveText } from './waveText';
 import { ToolInputError, trackIn } from './toolInput';
 
@@ -220,6 +221,7 @@ export function describeTrack(t: Track, s: Song, whole = false): Record<string, 
   }
   const by = duckSource(s, t);
   if (by && t.duck) out.ducksUnder = { track: trackName(by), depth: `${t.duck.depth} dB`, release: `${Math.round(t.duck.release * 1000)} ms`, ...(t.duck.low ? { lowOnly: true } : {}) };
+  if (whole && t.instrument.drums) out.drumLayout = layoutText(t.instrument.drums);
   const lines = linesOfTrack(t);
   if (lines.length) out.linesFollowed = lines.map(l => (whole ? lineText(l, s) : l.name));
   return out;

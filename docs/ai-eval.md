@@ -3,7 +3,7 @@
 A fixed set of requests, each with where to start and what a good answer does. Run it by hand on the built app (`npm run build`, then the
 `noise-kitchen` server on port 4174) **before changing the system prompt (`core/ai/systemPrompt.ts`), a tool's description, or the default
 model or effort**, and again after, with the same model and effort, so that the two can be compared. It costs real money on your key: a
-whole run is about 36 answers, a few dollars at Claude Opus 5.5 and Medium.
+whole run is about 36 answers, a few dollars at Claude Opus 5.6 and Medium.
 
 ## How to run it
 
@@ -231,6 +231,12 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 114. **Start:** an empty song with a recording of a whole song on a track. **Ask:** "Make this recording into tracks." — `analyze_sound` with its sample, then `rebuild` in one operation; says what was left out as not sure and that it is a draft; then chooses instruments, and compares with the recording by `like` over the same seconds.
 115. **Start:** *Notes → Rebuild as tracks…* on it, with the box for the assistant ticked. — Three passes: the sounds, the mix, the check. The recording stays muted and as it was, no note changes, and the last pass tells the likeness before and after.
 116. **Start:** a sample of one bass note, and a track with *Basic voice*. “Make this track sound like the sample.” — It learns the note with `analyze_sound`, calls `match_sound` once, with a few basses to start from or after choosing one, tells how alike it was and is and what still differs, and asks the user to listen. One undo step.
+
+### Drum rows and pads
+
+117. **Start:** case 8's song. **Ask:** "Only show the drums I use, and put them on my pads." — One `drumLayout` with "used" and "shown"; no hits change; says which drum is on which pad. *Undo* takes it back.
+118. **After it, ask:** "Put a cowbell on pad 5." — Sets that pad only, and gives the cowbell a row or says that it has none; adds no hits.
+119. **Start:** case 8's song. **Ask:** "Make the drums simpler." — Changes the hits, not the layout.
 
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|

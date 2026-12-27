@@ -2,14 +2,15 @@
 // using it means (KeyPolicy: at the user's own risk, and how the key is handled); with a key it shows that one is in use, Forget the key,
 // the same policy folded, and the model and effort. On claude.ai, where the assistant may use the user's Claude plan instead, it says so,
 // and that a key works only on GitHub Pages, as claude.ai lets the page reach no other site (decision 55). See decisions 2, 3 and 8 of docs/ai-plan.md.
-import { useState } from 'react';
-import { EFFORTS, offeredModels, usableModel } from '../../core/ai/models';
+import { useRef } from 'react';
+import { offeredModels, usableModel } from '../../core/ai/models';
 import { WEB_SEARCH_PRICE } from '../../core/ai/cost';
-import { Choice, Toggle } from '../settingRows';
+import { Toggle } from '../settingRows';
 import { setSettings, useSettings } from '../settings';
 import { aiKey, useAiKey } from './aiKey';
 import { useWebSearchRefused } from './webSearchAccess';
 import { useAssistantWay } from './assistantAccess';
+import { ModelChoice } from './modelChoice';
 import { ClearConversation } from './assistantPanel';
 
 /** What the tooltip of Web search says of organizations. */
@@ -41,7 +42,8 @@ function KeyPolicy() {
       <p>How the app handles your key:</p>
       <ul>
         <li>It is held only in this tab’s memory, and forgotten when you press <i>Forget the key</i>, reload the page, or close the tab.</li>
-        <li>It is never written anywhere: not in the browser’s storage or cookies, nor in songs, files, share links or the conversation kept.</li>
+        <li>The app never writes it anywhere: not in the browser’s storage or cookies, nor in songs, files, share links or the conversation kept.</li>
+        <li>Your browser or password manager may offer to save it and fill it in next time. That is between you and it: the app neither sees nor asks for what is saved there.</li>
         <li>It is sent from your browser straight to Anthropic’s API, and to nowhere else: the page’s security policy lets it connect to no other site. Noise Kitchen has no server of its own.</li>
         <li>Only what you ask, with what the assistant reads of your song, instruments and the app, is sent with it.</li>
       </ul>
@@ -49,22 +51,31 @@ function KeyPolicy() {
   );
 }
 
-/** The field for the key, shown while there is none. */
+/** The name a password manager keeps the key under, as the site may have other passwords. */
+const KEY_NAME = 'Noise Kitchen: Claude API key';
+
+/**
+ * The field for the key, shown while there is none. To the browser it is a sign-in form with its name filled in, so that a password manager
+ * offers to fill in the key and to save it. What the field holds is read only as it is used: a manager may fill it without telling React. The label, the ids and the
+ * method are what 1Password's guide for websites asks for.
+ */
 function KeyField({ checking, problem }: { checking: boolean; problem?: string }) {
-  const [typed, setTyped] = useState('');
+  const field = useRef<HTMLInputElement>(null);
   // The typed key leaves the field as soon as it is accepted, so that it is held in one place only
-  const use = () => { void aiKey.give(typed).then(ok => { if (ok) setTyped(''); }); };
+  const use = () => { const input = field.current!; void aiKey.give(input.value).then(ok => { if (ok) input.value = ''; }); };
   return (
-    <form className="ai-key" onSubmit={e => { e.preventDefault(); use(); }}>
+    <form id="claude-key" className="ai-key" method="post" onSubmit={e => { e.preventDefault(); use(); }}>
       <p className="empty">
         Give a Claude API key to let the assistant help you use the app, and change songs and instruments when you ask. Make a key in
         the <a href={CONSOLE_KEYS} target="_blank" rel="noopener noreferrer">Claude Console</a>. Its use is billed to your Claude account.
       </p>
       <KeyPolicy />
+      <label className="ai-key-label" htmlFor="claude-key-password">Claude API key</label>
       <span className="ai-key-row">
-        <input type="password" value={typed} onChange={e => setTyped(e.target.value)} placeholder="sk-ant-…" aria-label="Claude API key"
-          autoComplete="off" spellCheck={false} disabled={checking} />
-        <button type="submit" disabled={checking || !typed.trim()}>{checking ? 'Checking…' : 'Use this key'}</button>
+        <input id="claude-key-username" className="ai-key-name" type="text" name="username" autoComplete="username" value={KEY_NAME} readOnly tabIndex={-1} aria-hidden="true" />
+        <input ref={field} id="claude-key-password" type="password" name="password" required placeholder="sk-ant-…"
+          autoComplete="current-password" spellCheck={false} readOnly={checking} />
+        <button type="submit" disabled={checking}>{checking ? 'Checking…' : 'Use this key'}</button>
       </span>
       {problem && <p className="ai-key-problem" role="alert">{problem}</p>}
     </form>
@@ -83,7 +94,7 @@ export function AssistantSettings() {
   const field = <KeyField checking={state.status === 'checking'} problem={state.status === 'none' ? state.problem : undefined} />;
   if (!way) return <fieldset className="set-row"><legend>Assistant</legend>{field}</fieldset>;
   const onPlan = way === 'plan', searchRefused = onPlan || refused;
-  const offered = offeredModels(state.status === 'ready' ? state.models : null), model = usableModel(s.aiModel, offered), effort = EFFORTS.find(e => e.id === s.aiEffort)!;
+  const offered = offeredModels(state.status === 'ready' ? state.models : null), model = usableModel(s.aiModel, offered);
   return (
     <>
       <fieldset className="set-row">
@@ -109,11 +120,7 @@ export function AssistantSettings() {
           </>
         )}
       </fieldset>
-      <Choice label="Model" value={model.id} options={offered.map(m => ({ id: m.id, label: m.name }))} onChange={v => setSettings({ aiModel: v })}
-        help={onPlan ? `${model.about} If your plan does not offer it, claude.ai answers with one it does.`
-          : `${model.about} Costs $${model.input} per million tokens read and $${model.output} per million written.`} />
-      <Choice label="Effort" value={effort.id} options={EFFORTS.map(e => ({ id: e.id, label: e.label }))} onChange={v => setSettings({ aiEffort: v })}
-        help={`How long the assistant thinks before it answers. ${effort.about}`} />
+      <ModelChoice model={model} offered={offered} onPlan={onPlan} />
       <Toggle label="Web search" value={s.aiWebSearch && !searchRefused} disabled={searchRefused} onChange={v => setSettings({ aiWebSearch: v })}
         help={onPlan ? 'Only with an API key: see the tooltip.' : searchRefused ? 'Not allowed for this key: see the tooltip.'
           : `Lets the assistant search the web for what the app’s guide does not answer, such as music theory or a sound to imitate, and link the pages it used. Each search costs about $${WEB_SEARCH_PRICE} on top of the tokens it reads.`}

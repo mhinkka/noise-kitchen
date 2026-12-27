@@ -31,7 +31,7 @@ import {
 } from '../song';
 import { defOf, makeSub } from '../subpatch';
 import { SubPath } from '../subPath';
-import type { ModType, ModuleState, Patch, PortDef } from '../types';
+import type { DrumLayout, ModType, ModuleState, Patch, PortDef } from '../types';
 import { moduleLabel } from './songReader';
 import { applyClipOp, CLIP_OPS, isClipOp, withLinesAlong } from './clipOps';
 import { Fields, operationsOf } from './opFields';
@@ -43,6 +43,8 @@ import type { MusicHeard } from '../analysis/musicHeard';
 import type { Wave } from '../wavetable';
 import type { LevelCourse } from '../silence';
 import type { Hit } from '../onsets';
+import { withStartLayout } from '../drumLayout';
+import { applyDrumOp, DRUM_OPS, isDrumOp } from './drumOps';
 import { applyMelodyOp } from './melodyOps';
 import { applyPartOp, applyRebuildOp } from './heardOps';
 import { applyHumanizeOp, applyNoteOp } from './noteOps';
@@ -91,6 +93,8 @@ export interface EditWorld {
   /** The colours new tracks and cables take in turn. */
   trackPalette: readonly string[];
   cablePalette: readonly string[];
+  /** The rows and pads that new drum kits start with, if the user has chosen any. */
+  newDrums?: DrumLayout;
 }
 
 /** What a call did: the song after it, its changes, and the ids of what it made, for Claude to name them later. */
@@ -220,6 +224,13 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       f.done();
       continue;
     }
+    if (isDrumOp(op)) {
+      const { song: after, ...change } = applyDrumOp(s, f, pitchOf);
+      s = after;
+      changes.push(change);
+      f.done();
+      continue;
+    }
     if (isTakeOp(op)) {
       const { song: after, ...change } = applyTakeOp(s, op, f, id => clipIn(s, id));
       s = after;
@@ -240,7 +251,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         const name = f.optStr('instrument'), own = f.optStr('name');
         const p = name === undefined || name.trim().toLowerCase() === 'empty' ? { modules: [], cables: [] } : w.instrument(name);
         if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
-        s = addTrack(s, p, w.trackPalette);
+        s = addTrack(s, withStartLayout(p, w.newDrums), w.trackPalette);
         let t = s.tracks[s.tracks.length - 1];
         if (own) { s = renameTrack(s, t.id, own); t = s.tracks[s.tracks.length - 1]; }
         made[trackName(t)] = t.id;
@@ -286,7 +297,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       case 'setInstrument': {
         const t = track(), name = f.str('instrument'), p = w.instrument(name);
         if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
-        s = swapInstrument(s, t.id, freshIds(p));
+        s = swapInstrument(s, t.id, freshIds(p), w.newDrums);
         changes.push({ text: `Gave ${quote(t)} the instrument “${name}”`, track: t.id });
         break;
       }
@@ -494,7 +505,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'duck', 'tempo', 'barLength',
-  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'addPart', 'rebuild', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'addPart', 'rebuild', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...DRUM_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...WAVE_OPS] as const;

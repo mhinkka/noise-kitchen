@@ -37,8 +37,17 @@ export const withDrumShown = (p: Patch, now: readonly number[], drum: number, on
 /** Whether an instrument has a drum kit in it, or stands for one. */
 const hasKit = (p: Patch): boolean => p.gm === 'drums' || p.modules.some(m => m.type === 'kit' || (!!m.sub && hasKit(m.sub.patch)));
 
-/** An instrument that takes the place of another: a drum kit without a layout of its own gets that of the one before it. */
-export const withLayoutOf = (before: Patch, next: Patch): Patch => (before.drums && !next.drums && hasKit(next) ? { ...next, drums: before.drums } : next);
+/** An instrument newly chosen: a drum kit without a layout of its own starts with the one given, such as that of all new kits (the setting newDrums). */
+export const withStartLayout = (p: Patch, start?: DrumLayout): Patch => (start && !p.drums && hasKit(p) ? { ...p, drums: start } : p);
+
+/** An instrument that takes the place of another: a drum kit without a layout of its own gets that of the one before it, or else that of new kits. */
+export const withLayoutOf = (before: Patch, next: Patch, start?: DrumLayout): Patch => withStartLayout(next, before.drums ?? start);
+
+/** An instrument after something was added to it: if that made it a drum kit, it starts as new kits do. */
+export const withKitStarted = (before: Patch, after: Patch, start?: DrumLayout): Patch => (hasKit(before) ? after : withStartLayout(after, start));
+
+/** Whether two layouts are the same. */
+export const sameLayout = (a?: DrumLayout, b?: DrumLayout): boolean => JSON.stringify(tidyDrumLayout(a)) === JSON.stringify(tidyDrumLayout(b));
 
 /** How many hits each drum has among these notes, from the lowest drum up. */
 export function countHits(notes: Iterable<Pick<Note, 'pitch'>>): Map<number, number> {

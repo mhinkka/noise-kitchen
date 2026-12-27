@@ -1,6 +1,6 @@
 // Which drums of a kit have a row in the drum view, and what keeps and carries that choice.
 import { describe, expect, it } from 'vitest';
-import { countHits, tidyDrumLayout, withDrumShown, withLayoutOf, withShownDrums } from '../../src/core/drumLayout';
+import { countHits, sameLayout, tidyDrumLayout, withDrumShown, withKitStarted, withLayoutOf, withShownDrums, withStartLayout } from '../../src/core/drumLayout';
 import { frozenNeed, frozenPart } from '../../src/core/freeze';
 import { makeModule, sanitize } from '../../src/core/patch';
 import { withPads } from '../../src/core/padMap';
@@ -59,6 +59,18 @@ describe('the drums shown', () => {
     expect(withLayoutOf(p, voicePatch()).drums).toBeUndefined();
     const s = songFromPatch(p);
     expect(swapInstrument(s, s.tracks[0].id, kit()).tracks[0].instrument.drums).toEqual(p.drums);
+  });
+  it('are at first those of new kits, unless the kit or the one before it has its own', () => {
+    const start = { shown: [BELL] };
+    expect(withStartLayout(kit(), start).drums).toEqual(start);
+    expect(withStartLayout(chosen(HAT), start).drums).toEqual({ shown: [HAT] });
+    expect(withStartLayout(voicePatch(), start).drums).toBeUndefined();
+    expect(withLayoutOf(chosen(KICK), kit(), start).drums).toEqual({ shown: [KICK] });
+    expect(withLayoutOf(voicePatch(), kit(), start).drums).toEqual(start);
+    // A KIT added to a rack makes it a kit; anything added to a kit leaves it as it is
+    expect(withKitStarted({ modules: [], cables: [] }, kit(), start).drums).toEqual(start);
+    expect(withKitStarted(kit(), kit(), start).drums).toBeUndefined();
+    expect([sameLayout({ shown: [KICK, HAT] }, { shown: [HAT, KICK] }), sameLayout({ shown: [KICK] }, undefined)]).toEqual([true, false]);
   });
   it('do not make a frozen track render again', () => {
     const s = songFromPatch(kit()), id = s.tracks[0].id, full = putClip(s, id, makeClip(0, 4, [{ pitch: KICK, start: 0, length: 0.25, vel: 1 }]));

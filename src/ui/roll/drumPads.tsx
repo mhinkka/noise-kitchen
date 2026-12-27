@@ -4,15 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { MidiDevice } from '../../core/midiDevices';
 import { drumOfPad, layOnPads, padsOf, putOnPad, takeOffPads, withPads, type Pads } from '../../core/padMap';
 import { drumName } from '../../core/rollRows';
-import { updateInstrument } from '../../core/song';
-import type { SongEdits } from '../tracks/songEdits';
+import type { ChangeLayout } from './drumChoices';
 import { TeachPads } from './teachPads';
 import { padPlaces } from '../padPlaces';
 import { useStruckPad, type PadsNow } from '../usePads';
 
-/** The changes of what the pads of a device play, each one undo step. */
-export function padEdits(edits: SongEdits, trackId: string, { padNotes, padName }: MidiDevice) {
-  const change = (fn: (pads: Pads | undefined) => Pads | undefined, label: string) => edits.change(s => updateInstrument(s, trackId, p => withPads(p, fn(p.drums?.pads))), label);
+/** The changes of what the pads of a device play. */
+export function padEdits(changeLayout: ChangeLayout, { padNotes, padName }: MidiDevice) {
+  const change = (fn: (pads: Pads | undefined) => Pads | undefined, label: string) => changeLayout(p => withPads(p, fn(p.drums?.pads)), label);
   return {
     put: (drum: number, place: number, also = false) => change(pads => putOnPad(pads, place, drum, padNotes, also), `Put ${drumName(drum)} on pad ${padName(place)}`),
     takeOff: (drum: number) => change(pads => takeOffPads(pads, drum, padNotes), `Took ${drumName(drum)} off the pads`),
@@ -22,10 +21,10 @@ export function padEdits(edits: SongEdits, trackId: string, { padNotes, padName 
 }
 
 /** The field with the pads of one drum: a list to choose from, and while it is in use a pad can be struck instead. at once: opened for this drum. */
-export function PadField({ drum, pads, now, trackId, edits, atOnce }: { drum: number; pads?: Pads; now: PadsNow; trackId: string; edits: SongEdits; atOnce: boolean }) {
+export function PadField({ drum, pads, now, change, atOnce }: { drum: number; pads?: Pads; now: PadsNow; change: ChangeLayout; atOnce: boolean }) {
   const [waits, setWaits] = useState(false), ref = useRef<HTMLSelectElement>(null);
-  const { device } = now, mine = padsOf(pads, drum, device.padNotes), names = mine.map(p => device.padName(p)).join(' '), { put, takeOff } = padEdits(edits, trackId, device);
-  useStruckPad(waits, (place, struck) => { padEdits(edits, trackId, struck).put(drum, place); ref.current?.blur(); });
+  const { device } = now, mine = padsOf(pads, drum, device.padNotes), names = mine.map(p => device.padName(p)).join(' '), { put, takeOff } = padEdits(change, device);
+  useStruckPad(waits, (place, struck) => { padEdits(change, struck).put(drum, place); ref.current?.blur(); });
   useEffect(() => {
     if (!atOnce) return;
     // After the menu around it has put the focus on its first button
@@ -52,9 +51,9 @@ export function PadField({ drum, pads, now, trackId, edits, atOnce }: { drum: nu
 }
 
 /** The buttons for all pads, and what is good to know about them now. rows: the drums that have a row. */
-export function PadSets({ rows, pads, now, trackId, edits }: { rows: readonly number[]; pads?: Pads; now: PadsNow; trackId: string; edits: SongEdits }) {
+export function PadSets({ rows, pads, now, change }: { rows: readonly number[]; pads?: Pads; now: PadsNow; change: ChangeLayout }) {
   const [teaching, setTeaching] = useState(false);
-  const { device } = now, { lay, asSent } = padEdits(edits, trackId, device), count = device.padNotes.length;
+  const { device } = now, { lay, asSent } = padEdits(change, device), count = device.padNotes.length;
   const left = pads ? rows.filter(d => !padsOf(pads, d, device.padNotes).length).sort((a, b) => a - b) : [];
   if (teaching) return <TeachPads onDone={() => setTeaching(false)} />;
   return (

@@ -86,12 +86,19 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
   const openChild = (act: string, el: Element, focus = false) => { if (open?.act !== act || focus) setOpen({ act, rect: el.getBoundingClientRect(), focus }); };
   const opens = (it: ModMenuItem) => !!(it.child || it.items);
 
-  // Keep the whole menu on screen
+  // Keep the whole menu on screen, also when what is in it grows. One that shrinks stays where it is
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect(), m = 8;
-    setPos({ left: Math.max(m, Math.min(x, innerWidth - r.width - m)), top: Math.max(m, Math.min(y, innerHeight - r.height - m)) });
+    const put = (from: { left: number; top: number }) => {
+      const r = el.getBoundingClientRect(), m = 8;
+      const left = Math.max(m, Math.min(from.left, innerWidth - r.width - m)), top = Math.max(m, Math.min(from.top, innerHeight - r.height - m));
+      return left === from.left && top === from.top ? from : { left, top };
+    };
+    setPos(put({ left: x, top: y }));
+    const watch = new ResizeObserver(() => setPos(put));
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [x, y]);
 
   useEffect(() => {

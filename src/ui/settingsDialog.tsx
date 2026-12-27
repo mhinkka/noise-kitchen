@@ -16,6 +16,7 @@ import { MidiSettings } from './midiSettings';
 import { canSizeControls } from './controlSize';
 import { ResizeGrip } from './dialogResize';
 import { ToolbarSettings } from './toolbarSettings';
+import { NewKitSettings } from './newKitSettings';
 import { Tabs, tabPanelProps, type TabDef } from './tabs';
 import { CABLE_SAGS, CONTROL_SIZES, setSettings, TAKE_SHIFTS, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
@@ -101,6 +102,7 @@ export function SettingsDialog({ song, onRecolor, onClose, onWelcome, onSamples,
               help="How much of the computer's audio budget the rack uses, in the toolbar. Hidden, it also stops measuring." />
             <Choice<UiRate> label="Live displays" value={s.uiRate} options={UI_RATES} onChange={v => setSettings({ uiRate: v })}
               help="How often scopes, level meters, step lights, glowing jacks and jack readings are redrawn. Slower leaves more of the computer for the sound, which helps on tablets and big racks. The sound itself is not affected." />
+            <NewKitSettings />
             <p className="empty">Settings are kept in this browser and apply to every song and instrument.</p>
           </>}
           {tab === 'devices' && <>

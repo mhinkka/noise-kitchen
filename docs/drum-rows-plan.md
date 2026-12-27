@@ -1,7 +1,7 @@
 # Plan: choosing the drums of the drum view, and the pads that play them
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 24, 29, 98, 100 and 112.
-Status: **phases 1 to 3 are built** (decisions 169 to 171); phase 4 is not begun. The user has seen the lights right on a real MiniLab 3. Built beyond the plan, as the user asked: *On pads*, which shows only the drums that pads play, and marks on those drums in KIT. The five questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **all phases are built** (decisions 169 to 171 and 173). The user has seen the lights right on a real MiniLab 3. Built beyond the plan, as the user asked: *On pads*, which shows only the drums that pads play, and marks on those drums in KIT. The five questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 
@@ -116,7 +116,7 @@ Each can be used by itself, and ends with the checks, the README and a record in
 - The text on the pads in `MiniLab3.parts` and in the quick start.
 - **Done when** the lights of the user's MiniLab 3 agree with the rows. Only the user can check this one.
 
-### Phase 4: if wanted
+### Phase 4: if wanted (built)
 
 - A layout to start every new drum kit with, kept in Settings.
 - The assistant choosing rows and pads. This changes the description of its tools, so docs/ai-eval.md has to be run before and after.

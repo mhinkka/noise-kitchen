@@ -23,7 +23,7 @@ import { sanitizeChords, type ChordChange } from './chords';
 import { sanitizeKey, sanitizeKeys, type KeyChange, type SongKey } from './scales';
 import { sanitizeSwing, type Swing } from './swing';
 import { withLayoutOf } from './drumLayout';
-import type { Patch } from './types';
+import type { DrumLayout, Patch } from './types';
 
 /** One note of a clip. start is in beats from the start of the clip; pitch is a MIDI note number; vel is 0–1. */
 export interface Note { pitch: number; start: number; length: number; vel: number }
@@ -313,11 +313,11 @@ export const updateInstrument = (s: Song, id: string, fn: (p: Patch) => Patch): 
 
 /**
  * The song with another instrument on a track. The clips and the mix stay, and so does a name the track has of its own, unless that is only
- * the name of the instrument it had. A drum kit takes over which drums the last one showed (core/drumLayout.ts).
+ * the name of the instrument it had. A drum kit takes over the layout of the last one, or else gets that of new kits, if any (core/drumLayout.ts).
  */
-export const swapInstrument = (s: Song, id: string, instrument: Patch): Song => updateTrack(s, id, t => {
+export const swapInstrument = (s: Song, id: string, instrument: Patch, newDrums?: DrumLayout): Song => updateTrack(s, id, t => {
   const { name, ...rest } = t, own = name?.trim() && name.trim() !== instrumentName(t.instrument);
-  return { ...rest, ...(own ? { name } : {}), instrument: withLayoutOf(t.instrument, instrument) };
+  return { ...rest, ...(own ? { name } : {}), instrument: withLayoutOf(t.instrument, instrument, newDrums) };
 });
 
 /** The song with every track's instrument replaced by fn(it). Returns the song itself if fn changed none. */

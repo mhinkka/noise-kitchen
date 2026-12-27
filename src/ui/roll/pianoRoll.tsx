@@ -39,7 +39,8 @@ import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
 import { PassageRuler } from '../passage/passageRuler';
 import { usePlayedInSight } from './playedInSight';
-import { DrumPicker, drumRowEdits, DrumsButton } from './drumPicker';
+import { changeOnTrack, drumRowEdits } from './drumChoices';
+import { DrumPicker, DrumsButton } from './drumPicker';
 import { HiddenDrumsLine } from './hiddenDrums';
 import { useDrumRows } from './useDrumRows';
 import { usePassage } from '../passage/usePassage';
@@ -212,7 +213,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     : selected.length ? `${selected.length} notes` : '';
   // Stays the same, as the keys are drawn again only when they must
   const openDrumMenu = useCallback((drum: number, x: number, y: number) => setDrumMenu({ drum, x, y }), [setDrumMenu]);
-  const drumEdits = drumRowEdits(inGrid?.edits ?? edits, trackId, rows.pitches);
+  const drumEdits = drumRowEdits(changeOnTrack(inGrid?.edits ?? edits, trackId), rows.pitches);
   /** Opens Humanize at a place, for the selected notes or all. */
   const humanize = (x: number, y: number) => setHuman({ x, y, targets: humanTargets(song, [clipId], selected.length ? selected : notes.seen) });
   const pick = (act: string) => {

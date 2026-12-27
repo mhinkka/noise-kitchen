@@ -27,3 +27,10 @@
 .drumpick-teach b{color:var(--ink)}
 /* The panel was placed when it opened: what teaching takes more, the list gives */
 .drumpick:has(.drumpick-teach) ul{max-height:min(26vh,200px)}
+/* The same choices for new kits, in Settings (ui/newKitSettings.tsx) */
+.newkits{margin:0 0 10px}
+.newkits summary{min-height:36px;line-height:36px;cursor:pointer}
+.newkits .drumpick,.newkits .drumpick.has-pads{width:auto;max-width:460px;padding:6px 0}
+.newkits .drumpick-sets{flex-wrap:wrap}
+.newkits .drumpick-sets button{flex:1 1 auto}
+.lib .newkits .drumpick-sets button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
