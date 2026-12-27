@@ -1,0 +1,53 @@
+/* The lyrics (ui/lyrics/), in place of the tracks and the instrument: a bar with the three ways to use them, and under it one of those. */
+.ly{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg);color:var(--ink)}
+.ly-space{flex:1}
+.ly-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--gap);background:var(--bar)}
+.ly-modes{display:flex;gap:4px}
+:is(.ly-bar,.ly-tap,.ly-note) button,.ly-back{min-height:32px;padding:3px 12px;border:1px solid var(--edge);border-radius:calc(7px*var(--corner));background:var(--raised);color:var(--ink);cursor:pointer}
+:is(.ly-bar,.ly-tap,.ly-note) button:hover:not(:disabled),.ly-back:hover{background:var(--hover)}
+:is(.ly-bar,.ly-tap) button:disabled{opacity:.4;cursor:default}
+.ly-modes button.on{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
+.ly-size{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
+.ly-size input{width:120px}
+.ly-bar .ly-close{min-width:32px;padding:0;font-size:20px;line-height:1}
+@media (max-width:520px){.ly-size{order:1;flex-basis:100%}.ly-size input{flex:1}}
+
+/* The lines, one of them kept in the middle: the room above and below lets the first and the last get there too */
+.ly-lines{position:relative;flex:1;min-height:0;display:flex;container-type:size}
+.ly-scroll{position:relative;flex:1;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px;box-sizing:border-box}
+.ly-scroll::before,.ly-scroll::after{content:'';display:block;height:45cqh}
+.ly-line{display:block;width:100%;max-width:1100px;margin:0 auto;border:0;background:none;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.ly-line[aria-disabled]{cursor:default}
+.ly-line:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:calc(8px*var(--corner))}
+.ly-gap{height:1.1em}
+.ly-back{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);box-shadow:0 2px 10px #0006}
+.ly-note{flex:none;margin:0;padding:8px 14px;border-bottom:1px solid var(--gap);color:var(--mute);font-size:14px;text-align:center}
+.ly-note button{margin-left:6px}
+
+/* Following the song. What is sung now is told by its size and weight too, not by its colour alone */
+.ly-shown{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.ly-shown .ly-scroll{font-size:calc(clamp(20px,3.2vw,34px)*var(--ly))}
+.ly-shown .ly-line{padding:.28em .4em;font:inherit;line-height:1.25;text-align:center;opacity:.75}
+.ly-shown .ly-line.past{opacity:.4}
+.ly-shown .ly-line.unplaced{opacity:.4;font-style:italic}
+.ly-shown .ly-line.now{font-size:1.35em;font-weight:700;color:var(--strong);opacity:1}
+.ly-wait{position:absolute;right:20px;bottom:14px;margin:0;color:var(--accent-ink);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+@media (hover:hover){.ly-line:not([aria-disabled],.now):hover{background:var(--raised)}.ly-shown .ly-line:not([aria-disabled]):hover{opacity:1}}
+
+/* Writing */
+.ly-write{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:12px;box-sizing:border-box;width:100%;max-width:860px;margin:0 auto}
+.ly-write textarea{flex:1;min-height:0;resize:none;padding:12px 14px;border:1px solid var(--edge);border-radius:calc(8px*var(--corner));background:var(--well);color:var(--ink);font:inherit;font-size:17px;line-height:1.6}
+.ly-count{margin:0;color:var(--mute);font-size:13px}
+
+/* Setting the times */
+.ly-times{flex:1;min-height:0;display:flex;flex-direction:column}
+.ly-times .ly-line{display:flex;align-items:baseline;gap:14px;max-width:860px;padding:6px 10px;font:inherit;font-size:18px;line-height:1.35;text-align:left}
+.ly-times .ly-line>span{flex:1;min-width:0}
+.ly-times .ly-line.unplaced{opacity:.6}
+.ly-times .ly-line.now{border-radius:calc(8px*var(--corner));background:var(--accent-bg);color:var(--accent-ink);font-weight:700;opacity:1}
+.ly-time{flex:none;width:58px;color:var(--mute);font-size:13px;font-weight:400;font-variant-numeric:tabular-nums;text-align:right}
+.ly-tap{flex:none;padding:8px 12px 12px;border-top:1px solid var(--gap);background:var(--bar)}
+.ly-tap p{margin:0 0 8px;color:var(--mute);font-size:14px;line-height:1.4}
+.ly-tap div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ly-tap .ly-big{min-width:180px;min-height:46px;border-color:var(--accent-edge);background:var(--accent-bg);color:var(--accent-ink);font-size:17px;font-weight:600}
+@media (any-pointer:coarse){:is(.ly-bar,.ly-tap,.ly-note) button,.ly-back{min-height:40px}.ly-bar .ly-close{min-width:40px}.ly-tap .ly-big{min-height:64px}}

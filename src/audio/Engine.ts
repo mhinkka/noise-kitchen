@@ -495,6 +495,8 @@ export class Engine implements AudioHost {
   receivers(trackId: string) { return this.transport.receivers(trackId); }
   /** The time on the audio clock. */
   now() { return this.ctx.currentTime; }
+  /** The beat of the song that is heard now: a little behind the playhead where the speakers are late. */
+  heardBeat() { return this.transport.beatOf(this.now() - this.speakerDelay); }
 
   /**
    * Signal strength at a jack, 0–1 (1 = 5 V peak or more): an output shows its own signal, an input the strongest

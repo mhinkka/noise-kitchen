@@ -1,7 +1,7 @@
 # Plan: lyrics that follow the song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 17, 23, 34, 58, 63 to 65, 80 and 115.
-Status: **not started**. The questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **phase 1 is built** (decision 175); phases 2 to 4 are not. `LyricLine.words` comes with phase 2, which is the first to need it: `sanitizeLyrics`, `editedLyrics` and `compactSong` must then keep it. The questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 

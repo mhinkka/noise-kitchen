@@ -145,9 +145,11 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, showCpu, followPlayhead: follow, view: shownView, mixer, launch, chordRow, sectionRow, linesFollow } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, showCpu, followPlayhead: follow, view: chosenView, lyrics, mixer, launch, chordRow, sectionRow, linesFollow } = useSettings();
   /** Whether the timeline shows, rather than the mixer or the grid of clips to launch. */
   const timeline = !mixer && !launch, state = useLaunchState(engine), scenes = scenesOf(song);
+  // Under the lyrics nothing of it is seen, as with the instrument alone
+  const shownView = lyrics ? 'instrument' : chosenView;
   const grid = gridOf(snap, song), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);

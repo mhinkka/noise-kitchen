@@ -49,6 +49,8 @@ export type UiStep =
   | { do: 'mixer'; on: boolean }
   /** The grid of clips to launch in place of the timeline. */
   | { do: 'launch'; on: boolean }
+  /** The lyrics in place of the tracks and the instrument. */
+  | { do: 'lyrics'; on: boolean }
   | { do: 'track'; id: string }
   | { do: 'subPatch'; path: SubPath }
   | { do: 'select'; ids: string[] }
@@ -102,6 +104,7 @@ export function uiTools(settings: Readonly<Record<string, SettingRule>>): BetaTo
           view: { type: 'string', enum: [...VIEW_NAMES], description: 'tracks: only the timeline; split: the tracks above the rack; instrument: only the rack.' },
           mixer: { type: 'boolean', description: 'Show the tracks as mixer strips instead of the timeline (in the tracks or split view).' },
           launch: { type: 'boolean', description: 'Show the grid of clips to launch, with its scenes, instead of the timeline (in the tracks or split view).' },
+          lyrics: { type: 'boolean', description: 'Show the lyrics of the song in place of the tracks and the rack; there the user writes them, sets when each line is sung and sees them follow the song.' },
           track: { type: 'string', description: 'A track (id or name) whose instrument the rack shows.' },
           subPatch: ids('Opens a sub-patch on the rack: the ids of the sub-patch modules from the rack inwards. An empty list goes back to the rack.'),
           selectModules: ids('Selects these modules (ids) in the patch on the rack; an empty list clears the selection.'),
@@ -169,7 +172,7 @@ function checkSetting(name: string, v: unknown, rule: SettingRule | undefined): 
 export function planUi(input: unknown, w: UiWorld, settings: Readonly<Record<string, SettingRule>>): UiStep[] {
   const i = objectOf(input);
   checkTypes('set_ui', i, {
-    view: 'string', mixer: 'boolean', launch: 'boolean', track: 'string', subPatch: 'string[]', selectModules: 'string[]', showModule: 'string', pianoRoll: 'string',
+    view: 'string', mixer: 'boolean', launch: 'boolean', lyrics: 'boolean', track: 'string', subPatch: 'string[]', selectModules: 'string[]', showModule: 'string', pianoRoll: 'string',
     modulePalette: 'boolean', instrumentPalette: 'boolean', rackZoom: 'number', settings: 'object', dialog: 'string', helpModule: 'string',
   });
   const steps: UiStep[] = [];
@@ -180,6 +183,7 @@ export function planUi(input: unknown, w: UiWorld, settings: Readonly<Record<str
   }
   if (given('mixer')) steps.push({ do: 'mixer', on: i.mixer as boolean });
   if (given('launch')) steps.push({ do: 'launch', on: i.launch as boolean });
+  if (given('lyrics')) steps.push({ do: 'lyrics', on: i.lyrics as boolean });
 
   // Which track and which level of its instrument the rack will show, to check the modules named against
   let track = w.song.tracks.find(t => t.id === w.shownTrack) ?? w.song.tracks[0], path = w.path.validIn(track.instrument);
@@ -296,6 +300,7 @@ export function uiStepsText(steps: readonly UiStep[]): string {
       case 'view': return st.view === 'tracks' ? 'Showed the tracks' : st.view === 'split' ? 'Showed the tracks and the rack' : 'Showed the rack';
       case 'mixer': return st.on ? 'Showed the mixer' : 'Showed the timeline';
       case 'launch': return st.on ? 'Showed the grid of clips' : 'Showed the timeline';
+      case 'lyrics': return st.on ? 'Showed the lyrics' : 'Closed the lyrics';
       case 'track': return 'Showed another track';
       case 'subPatch': return st.path.isRoot ? 'Went back to the rack' : 'Opened a sub-patch';
       case 'select': return st.ids.length ? 'Selected modules' : 'Cleared the selection';

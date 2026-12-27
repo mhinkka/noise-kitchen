@@ -3,9 +3,9 @@
 
 /* What is resized as a whole. New controls outside the rack, the lanes and the editors, which have their own zoom, go here */
 [data-sized] :is(.top>h1,.tb-item,.tb>button,.pal,.pal-strip,.trk-head,.mix-row,.lg-backs,.lg-scene,.lg-add,.lg-cell,.lg-empty,.subnav,.frz-note,.cbar,.guide>*,.ai-panel>:not(.split-bar),
-  .roll-corner>button,.roll-lanehead>*,.toast,.page-notice,.cbrowse,.cdev-offer){zoom:calc(var(--ui)/var(--cz,1))}
+  .roll-corner>button,.roll-lanehead>*,.ly-bar,.ly-tap,.toast,.page-notice,.cbrowse,.cdev-offer){zoom:calc(var(--ui)/var(--cz,1))}
 [data-sized] :is(.top>h1,.tb-item,.tb>button,.pal,.pal-strip,.trk-head,.mix-row,.lg-backs,.lg-scene,.lg-add,.lg-cell,.lg-empty,.subnav,.frz-note,.cbar,.guide>*,.ai-panel>:not(.split-bar),
-  .roll-corner>button,.roll-lanehead>*,.toast,.page-notice,.cbrowse,.cdev-offer)>*{--cz:var(--ui)}
+  .roll-corner>button,.roll-lanehead>*,.ly-bar,.ly-tap,.toast,.page-notice,.cbrowse,.cdev-offer)>*{--cz:var(--ui)}
 
 /* What is placed by the app in pixels of the window, or takes a share of it: the box keeps those, and what is in it is resized */
 [data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog]){zoom:calc(1/var(--cz,1))}

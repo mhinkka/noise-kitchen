@@ -9,9 +9,14 @@ import { getSettings, setSettings, SPLIT, VIEWS, type View } from './settings';
 /** How far one press of an arrow key moves the divider, as a share of the height. */
 const KEY_STEP = 0.04;
 
-/** Shows a view, remembering the last one that filled the window, which the divider goes back to. */
+/** Shows the tracks and the instrument again where the lyrics lie in their place. */
+export function leaveLyrics() {
+  if (getSettings().lyrics) setSettings({ lyrics: false });
+}
+
+/** Shows a view, in place of the lyrics too, remembering the last one that filled the window, which the divider goes back to. */
 export function showView(view: View) {
-  setSettings(view === 'split' ? { view } : { view, singleView: view });
+  setSettings({ view, lyrics: false, ...(view === 'split' ? {} : { singleView: view }) });
 }
 
 /** How the panes are laid out: as the view chosen says, but a clip opened while only the tracks show lies under them, until it is closed. */
@@ -28,8 +33,8 @@ const ICONS: Record<View, React.ReactNode> = {
   instrument: <><circle cx="5.5" cy="5.5" r="2.4" /><circle cx="12.5" cy="5.5" r="2.4" /><path d="M3 13.5h12" /></>,
 };
 
-/** The toolbar's buttons that choose the view. onView: shows the one chosen. */
-export function ViewSwitch({ view, onView }: { view: View; onView(view: View): void }) {
+/** The toolbar's buttons that choose the view. view: the one that shows, or null for none of them; onView: shows the one chosen. */
+export function ViewSwitch({ view, onView }: { view: View | null; onView(view: View): void }) {
   return (
     <span className="tgroup viewsw" role="group" aria-label="View">
       {VIEWS.map(v => (
@@ -41,8 +46,8 @@ export function ViewSwitch({ view, onView }: { view: View; onView(view: View): v
   );
 }
 
-/** The tracks and instrument panes. view: how they are laid out (layoutOf); at: the tracks' share of the height when both show; onView: shows one of them alone. */
-export function SplitView({ view, at, onView, tracks, instrument }: { view: View; at: number; onView(view: View): void; tracks: React.ReactNode; instrument: React.ReactNode }) {
+/** The tracks and instrument panes. view: how they are laid out (layoutOf); at: the tracks' share of the height when both show; onView: shows one of them alone; cover: what shows in place of both, if anything. */
+export function SplitView({ view, at, onView, tracks, instrument, cover }: { view: View; at: number; onView(view: View): void; tracks: React.ReactNode; instrument: React.ReactNode; cover?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const { now, bar } = useDivider({
     axis: 'y', value: at, ...SPLIT, step: KEY_STEP, place: (from, px) => dividerAt(from, px, box.current?.clientHeight ?? 0), onSet: splitAt => setSettings({ splitAt }),
@@ -51,16 +56,17 @@ export function SplitView({ view, at, onView, tracks, instrument }: { view: View
   });
   const single = () => { const s = getSettings(); onView(s.view === 'split' ? s.singleView : s.view); };
 
-  const rows = view === 'split' ? `minmax(0,${now * 100}fr) auto minmax(0,${(1 - now) * 100}fr)`
+  const rows = cover ? '0 0 0 minmax(0,1fr)' : view === 'split' ? `minmax(0,${now * 100}fr) auto minmax(0,${(1 - now) * 100}fr)`
     : view === 'tracks' ? 'minmax(0,1fr) 0 0' : '0 0 minmax(0,1fr)';
   return (
     <div className="split" ref={box} style={{ gridTemplateRows: rows }}>
-      <div className={'split-pane' + (view === 'instrument' ? ' split-hid' : '')}>{tracks}</div>
-      {view === 'split' ? (
+      <div className={'split-pane' + (cover || view === 'instrument' ? ' split-hid' : '')}>{tracks}</div>
+      {view === 'split' && !cover ? (
         <div {...bar}
           onKeyDown={e => { if (e.key === 'Enter') { single(); e.preventDefault(); } else bar.onKeyDown(e); }} onDoubleClick={single} />
       ) : <div />}
-      <div className={'split-pane' + (view === 'tracks' ? ' split-hid' : '')}>{instrument}</div>
+      <div className={'split-pane' + (cover || view === 'tracks' ? ' split-hid' : '')}>{instrument}</div>
+      {cover}
     </div>
   );
 }

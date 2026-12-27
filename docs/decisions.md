@@ -2461,3 +2461,15 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **While a search still runs on the server, what the user sent meanwhile waits,** as the next message may then hold only the results of tools.
 - **An older model gets the conversation in a form it knows** (`core/ai/messagesFor.ts`): a summary told in words where it knows none. What is kept does not change.
 - **The key's field is a sign-in form to the browser,** with a hidden name, so that password managers fill it in and offer to save it. The app still keeps the key in memory only (decision 48).
+
+## 175. Lyrics are lines with a beat each, set by tapping
+
+- **A line has a beat, not a time** (`Song.lyrics`, `core/lyrics.ts`), so the words stay with the music when the tempo changes. It is the beat as written; the swing is counted when it is shown and taken away when it is tapped.
+- **A line may be without a place,** as words are written before anybody knows when they are sung. It shows dimmed and is never lit. The places of the others rise along the text; whatever breaks that loses its place, never its words.
+- **A line lasts until the next.** An empty line with a place is a rest, and one without is only space between verses.
+- **Editing the text keeps the places** by comparing the old lines with the new ones, as people paste and correct whole texts. One or two lines changed at a spot count as reworded; more are other words, and get no places by guess.
+- **A tap goes by what is heard** (`Engine.heardBeat`), not by the playhead, which is ahead where the speakers are late.
+- **All taps in a row are one undo step,** until something else changes the song.
+- **Rearranging takes the lines along with their beats.** A line without a place goes with the one placed before it, once only, and stays in the text when that one's bars are deleted: nobody has said where it is sung, so nobody asked for it to go.
+- **The view lies over the panes, which stay as they are under it** (`cover` in `ui/splitView.tsx`). To the tracks it is as if only the instrument showed, so they draw nothing meanwhile.
+- **While launched clips play nothing is lit,** as the song is then at no place of its timeline.

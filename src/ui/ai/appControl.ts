@@ -17,7 +17,7 @@ import { ToolInputError } from '../../core/ai/toolInput';
 import { playSong } from '../playSong';
 import { CABLE_OPACITY, CABLE_SAGS, getSettings, setSettings, SPLIT, TIP_DELAYS, UI_RATES, type Settings } from '../settings';
 import { soundOn } from '../soundOn';
-import { showView } from '../splitView';
+import { leaveLyrics, showView } from '../splitView';
 import type { Recording } from '../useRecording';
 import type { Deed } from '../useHistory';
 import type { Approve, ToolOutcome } from '../../core/ai/toolOutcome';
@@ -128,6 +128,8 @@ export class AppControl {
   #step(st: UiStep, act: AppActions) {
     // The rack has to be in sight for what is shown on it
     const rackInSight = () => { if (getSettings().view === 'tracks') showView('split'); };
+    // What lies under the lyrics has to be in sight to be shown
+    if (st.do !== 'settings' && st.do !== 'dialog') leaveLyrics();
     switch (st.do) {
       case 'view':
         if (st.view === 'tracks') act.openRoll(null);
@@ -141,6 +143,7 @@ export class AppControl {
         setSettings({ launch: st.on, ...(st.on ? { mixer: false } : {}) });
         if (st.on && getSettings().view === 'instrument') showView('split');
         break;
+      case 'lyrics': setSettings({ lyrics: st.on }); break;
       case 'track': act.showTrack(st.id); break;
       case 'subPatch': act.goTo(st.path); rackInSight(); break;
       case 'select': act.select(st.ids); break;

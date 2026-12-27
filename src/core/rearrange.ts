@@ -8,6 +8,7 @@ import { isAudioClip } from './audioClips';
 import { clipWithin } from './clipCut';
 import { MAX_LANE_POINTS, type LanePoint } from './lanes';
 import { freshLinks, keepLinks } from './clipLinks';
+import { isSung, MAX_LYRIC_LINES, type LyricLine } from './lyrics';
 import { uid } from './patch';
 import { keyAt, MAX_KEYS, plainKey, tidyKeys, type KeyChange } from './scales';
 import { linesOfTrack } from './trackLines';
@@ -77,7 +78,7 @@ function rearrangedClips(t: Track, pieces: readonly Kept[], old: Song, now: Song
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Chords, tempo changes, lines and the loop
+// Chords, lyrics, tempo changes, lines and the loop
 
 /** Changes that hold until the next, in their new places. at: what holds at a beat of the old song; same: whether two are the same to the ear, as then none is added at a seam. */
 function rearrangedChanges<T extends { beat: number }>(changes: readonly T[], pieces: readonly Kept[], at: (beat: number) => T | undefined, same: (a: T | undefined, b: T | undefined) => boolean): T[] {
@@ -88,6 +89,34 @@ function rearrangedChanges<T extends { beat: number }>(changes: readonly T[], pi
     for (const c of changes) if (c.beat > p.from + HAIR && c.beat < p.to - HAIR) out.push({ ...c, beat: tidy(c.beat - p.from + p.at) });
   }
   return out;
+}
+
+/**
+ * The lyrics in their new places. Lines without a place go with the one placed before them: the space between verses each time, but words only
+ * once, and never away with bars that are deleted, as nobody has said yet where they are sung.
+ */
+export function rearrangedLyrics(lines: readonly LyricLine[], pieces: readonly Kept[]): LyricLine[] {
+  const out: { line: LyricLine; from: number }[] = [], told = new Set<number>();
+  /** The lines without a place after a line, or from the first one on. */
+  const after = (from: number) => { let to = from; while (to < lines.length && lines[to].beat === undefined) to++; return lines.slice(from, to).map((line, i) => ({ line, from: from + i })); };
+  const add = (all: readonly { line: LyricLine; from: number }[]) => {
+    for (const x of all) if (!isSung(x.line) || !told.has(x.from)) { out.push(x); told.add(x.from); }
+  };
+  add(after(0));
+  for (const p of pieces) lines.forEach((line, from) => {
+    const { beat } = line;
+    if (beat === undefined || beat < p.from - HAIR || beat >= p.to - HAIR) return;
+    out.push({ line: { ...line, beat: tidy(Math.max(beat - p.from, 0) + p.at) }, from });
+    add(after(from + 1));
+  });
+  // Words whose line went away stay where they were in the text
+  lines.forEach((line, from) => {
+    if (line.beat !== undefined || !isSung(line) || told.has(from)) return;
+    let at = out.length;
+    while (at > 0 && out[at - 1].from > from) at--;
+    out.splice(at, 0, { line, from });
+  });
+  return out.map(x => x.line);
 }
 
 /** Changes of the bar length in their new places. A stretch that did not come after the one before it starts a bar of its own, as that one may end in a bar cut short; tidyMeters drops those that make no difference. */
@@ -154,7 +183,7 @@ const mapMix = (lines: MixLines, fn: (points: Line, pd: ParamDef) => Line): MixL
  */
 export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
   const pieces = placed(stretches), kept = pieces.filter(isKept);
-  const { tempos: _tempos, meters: _meters, chords: _chords, key: _key, keys: _keys, loop: _loop, ...rest } = s;
+  const { tempos: _tempos, meters: _meters, chords: _chords, lyrics, key: _key, keys: _keys, loop: _loop, ...rest } = s;
   const tempos = rearrangedChanges<TempoChange>(s.tempos ?? [], kept, beat => ({ beat, bpm: tempoAt(s, beat) }), (a, b) => a?.bpm === b?.bpm)
     .filter((x, i, all) => x.bpm !== all[i - 1]?.bpm);
   const chords = rearrangedChanges<ChordChange>(s.chords ?? [], kept, beat => chordAt(s.chords, beat) ?? { beat, root: 0, kind: 'none' },
@@ -172,9 +201,10 @@ export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
     ...(chords.length ? { chords } : {}), ...(loop ? { loop } : {}),
     ...(s.auto?.vol ? { auto: { vol: line(s.auto.vol, MASTER_PARAM) } } : {}),
   };
+  const words = rearrangedLyrics(lyrics ?? [], kept);
   const fresh = new Map(kept.map(p => [p, freshLinks()] as const)), copied = (p: Kept) => fresh.get(p)!;
   return keepLinks(s, {
-    ...now, tracks: s.tracks.map(t => ({
+    ...now, ...(words.some(isSung) ? { lyrics: words } : {}), tracks: s.tracks.map(t => ({
       ...t, clips: rearrangedClips(t, kept, s, now, copied), instrument: mapLines(t.instrument, line), ...(t.auto ? { auto: mapMix(t.auto, line) } : {}),
     })),
   });
@@ -185,6 +215,7 @@ export function overLimit(s: Song): string | undefined {
   if (Math.max(songEnd(s), sectionsEnd(s)) > MAX_BEAT) return 'The song would be too long.';
   if ((s.sections?.length ?? 0) > MAX_SECTIONS) return 'The song would have too many sections.';
   if ((s.chords?.length ?? 0) > MAX_CHORDS) return 'The song would have too many chords.';
+  if ((s.lyrics?.length ?? 0) > MAX_LYRIC_LINES) return 'The lyrics would have too many lines.';
   if ((s.tempos?.length ?? 0) > MAX_TEMPOS) return 'The song would have too many tempo changes.';
   if ((s.meters?.length ?? 0) > MAX_METERS) return 'The song would have too many changes of the bar length.';
   if ((s.keys?.length ?? 0) > MAX_KEYS) return 'The song would have too many changes of key.';

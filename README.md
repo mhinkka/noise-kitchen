@@ -113,6 +113,16 @@ Click a section to play from it, loop it, rename it, start another one within it
 
 Sections are saved with the song, in files and links too, and go into MIDI files as markers. The example songs have theirs.
 
+#### Lyrics
+
+*Lyrics* in the top toolbar shows the words of the song in place of the tracks and the instrument. Click it again, or ×, to go back. The words are saved with the song, in files and links too, and sections take theirs along when you move or copy them.
+
+- **Write:** write or paste the words, a line to a line, with an empty line between verses. You can correct them at any time: lines you leave as they are, and one you reword, keep their times.
+- **Set the times:** press Play, and then the large button or Space as each line begins. *Rest* (Enter) marks where nobody sings, and *Take back* (Backspace) takes the last time away and goes back a little. Click a line to go on from there. *Earlier* and *Later* move all lines a tenth of a second.
+- **Play along:** the line sung now is large and in the middle, and in a longer rest the seconds until the next one are counted down. Click a line to play from there. If you scroll by hand, the words stay where you put them until you press *Back to the line sung now*. *Size* makes them larger or smaller.
+
+A line belongs to a beat, so the words follow when you change the tempo. They follow the timeline only, not clips launched from the grid.
+
 #### Launch clips live
 
 **Launch** in the tracks' toolbar shows a grid of clips in place of the timeline, for playing a song live or trying its parts against each other. Each column is a **scene**, such as a verse or a break, with one clip or none for each track. The example song *Stage lights* is made for it.
@@ -699,6 +709,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Rename, colour, copy, move or delete a scene | Its **⋯**; drag it to move it; double-click it to rename it | Its **⋯**, or hold a finger on it |
 | Delete a section and its bars | Click it → *Delete the section and its bars* | Tap it, same entry |
 | Move the end of a section | Drag its end in the section row, or press ← and → on it | Drag its end |
+| Set when a line of the lyrics is sung | In *Lyrics*, *Set the times*: Space as it begins, Enter for a rest, Backspace to take the last one back | The buttons there |
+| Play from a line of the lyrics | Click it in *Play along* | Tap |
 | Put a chord, or change one | Click a bar in the chord row, or a chord's name; Del removes the chord with the focus | Tap |
 | Move a chord | Drag its name in the chord row; hold Alt to place it freely | The same |
 | Choose bars or beats in the piano roll | Drag along its bar numbers, or *R* for those of the selected notes; click the numbers for the whole clip | Drag along its bar numbers |

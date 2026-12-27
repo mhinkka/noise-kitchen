@@ -17,7 +17,7 @@ export function ShareDialog({ name, patch, onClose }: { name: string; patch: Pat
 export function ShareSongDialog({ song, onClose }: { song: Song; onClose(): void }) {
   const makeUrl = useCallback(() => songUrl(song), [song]);
   return <LinkDialog name={songName(song)} makeUrl={makeUrl} ownSamples={loadedSamples(song.tracks.map(t => t.instrument)).length > 0} takes={loadedTakes(song).length > 0} exportIn="Song properties" onClose={onClose}
-    about="Anyone who opens this link gets this song, with its tracks, instruments and notes. The song" />;
+    about="Anyone who opens this link gets this song, with its tracks, instruments, notes and lyrics. The song" />;
 }
 
 /**

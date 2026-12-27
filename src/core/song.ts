@@ -20,6 +20,7 @@ import { freshLinks, tidyLinks } from './clipLinks';
 import { mapClips, withSlots } from './slots';
 import { sanitizeFollow, type Follow } from './chordFollow';
 import { sanitizeChords, type ChordChange } from './chords';
+import { sanitizeLyrics, type LyricLine } from './lyrics';
 import { sanitizeKey, sanitizeKeys, type KeyChange, type SongKey } from './scales';
 import { sanitizeSwing, type Swing } from './swing';
 import { withLayoutOf } from './drumLayout';
@@ -132,6 +133,8 @@ export interface Song {
   chords?: ChordChange[];
   /** Its named parts, in order from its first beat; missing means none. core/sections.ts makes them. */
   sections?: SongSection[];
+  /** Its lyrics, line by line, each from a beat of its own once it is placed; missing means none. core/lyrics.ts places them. */
+  lyrics?: LyricLine[];
   /** The scenes of its grid of clips to launch, in order; missing means it has none. */
   scenes?: Scene[];
   loop?: SongLoop;
@@ -662,6 +665,8 @@ export function sanitizeSong(x: unknown): Song | null {
   if (chords.length) out.chords = chords;
   const sections = sanitizeSections(x.sections);
   if (sections.length) out.sections = sections;
+  const lyrics = sanitizeLyrics(x.lyrics);
+  if (lyrics.length) out.lyrics = lyrics;
   if (scenes.length) out.scenes = scenes;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);

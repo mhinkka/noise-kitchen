@@ -110,7 +110,7 @@ export function snapshot(a: AppView, recentMessages: readonly string[]): UiState
   return {
     song: { name: a.song.name?.trim() || 'Untitled song', tracks: a.song.tracks.length, bars: barCount(a.song), bpm: Math.round(t.bpm), beatsPerBar: a.song.beatsPerBar, barChanges: a.song.meters?.length ?? 0 },
     transport: { playing: t.playing, position: barBeat(t.position(), bars), loop, armed: armed ? trackName(armed) : null, countingIn: t.playing && t.countIn > 0 && t.position() < (t.startsAt ?? 0), recording: a.engine.recorder.state().recording },
-    view: { shown: s.view, mixer: s.mixer, launch: s.launch }, launched: launchedText(t.launcher.state(), a.song) || undefined,
+    view: { shown: s.view, mixer: s.mixer, launch: s.launch, lyrics: s.lyrics }, launched: launchedText(t.launcher.state(), a.song) || undefined,
     track: { id: track.id, name: trackName(track), instrument: instrumentName(a.root), subPatch: a.here.names(a.root) },
     selectedModules: (a.here.in(a.root)?.modules ?? []).filter(m => a.selected.includes(m.id)).map(m => ({ id: m.id, name: moduleLabel(m) })),
     pianoRoll: rollOf?.c ? { track: trackName(rollOf.tr), at: barBeat(rollOf.c.start, bars), ...(rollOf.c.kind === 'audio' ? { recording: true } : {}) } : null,
