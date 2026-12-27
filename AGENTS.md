@@ -353,6 +353,7 @@ The user has asked for these; follow them in every change.
   - `data-tip-live` is a line kept current while the tooltip is open: the component goes on writing the attribute (`ui/songPlace.tsx`).
   - `data-tip-hold` opens the tooltip on a long press on a touch screen (`ui/holdTip.ts`).
   - The tooltip cannot show a tooltip over itself, so a control inside it uses `title`.
+  - `data-tip-opens` says whose properties a click on the tooltip opens (`ui/properties/tipOpens.ts`): give it (`opens`) to every tooltip of an instrument, a song or a module. `openedBy` finds what it names, and `StoredDialogs` shows what is not open in the usual dialogs. Module properties are `ui/properties/moduleDialog.tsx` over `core/moduleFacts.ts`. See decision 153.
   - `tipAttrs` in `ui/menuLists.tsx` builds these attributes; `instrumentTip` in `ui/presetMenu.tsx`
     gives any instrument's tooltip, used by the menu entries and the toolbar's instrument name.
     `songTip` in `ui/songMenu.tsx` gives a song's, with its instruments in `data-tip-insts`

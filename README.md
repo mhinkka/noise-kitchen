@@ -332,6 +332,8 @@ Open *Instrument properties* from the Instrument menu to give the instrument a n
 
 The description can use Markdown (**bold**, *italic*, headings, lists, quotes, `code` and links); **Preview** beside it shows the result. A long description scrolls, and its icon button opens it whole in a separate dialog, in Instrument properties and in the menus' tooltips (move the pointer onto the tooltip to scroll it or press the button).
 
+Instrument properties also list the **modules** and **samples** of the instrument: a click on one opens *Module properties* or *Sample properties*. Song properties list the tracks, and a click on one opens the properties of its instrument. The properties of an instrument or a song that is not open come from its tooltip: they show a copy, and what you change there is kept when you press **Save**.
+
 Name and description apply as you type, and Undo takes them back; they travel in saved instruments, files and share links.
 
 Point at an instrument in the Instrument menu, or at the instrument's name in the toolbar for the one on the rack, to see its description and the modules it uses; a sub-patch opens up there, and in Instrument properties, into the modules inside it, grouped on a background in its colour.
@@ -696,6 +698,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Save as a MIDI file | Song menu → *Song properties…* → Export / Import → *Save as MIDI file…* | The same |
 | Read about a song and its instruments | Hover over a song in the Song menu, or over the Song button; then over an instrument in the tooltip | Hold a finger on the song; then tap an instrument in the tooltip |
 | Read about an instrument in Instruments by Module or by Category | Hover over it: its tooltip shows its description and the modules it uses. Move onto the tooltip to scroll a long description or open it in a separate dialog | Hold a finger on it; lifting the finger does not load it. Tap the tooltip's icon to open the description in a separate dialog |
+| Open the properties of an instrument, a song or a module from its tooltip | Click the tooltip, or an instrument in a song's tooltip | Tap the tooltip |
+| See a module's properties: its knob values, what is plugged into it, its samples | Module menu → *Module properties…*, click its name in Instrument properties, or click its tooltip in the Add module panel; the *?* by its name opens its documentation, and a click on a module it is patched to opens the properties of that one | The same |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
 | Module menu | Right-click a module's name | Hold a finger on the name |
 | Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |

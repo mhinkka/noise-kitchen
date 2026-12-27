@@ -2,6 +2,7 @@
 // A chip inside a usable tooltip (an instrument of a song, a module) opens a second, smaller one beside it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModuleChips, readTipModules } from './moduleChips';
+import { readTipOpens, TIP_OPENS, type TipOpens } from './properties/tipOpens';
 import { InstrumentChips, readTipInstruments, TIP_INSTRUMENTS } from './instrumentChips';
 import { useRaf } from './hooks';
 import { getSettings } from './settings';
@@ -66,10 +67,10 @@ export interface JackTaps {
 }
 
 /** A tooltip to show: its heading, the line under it and its text, the control it belongs to, and where that control is. */
-interface Shown extends Placeable { title: string; sub: string; text: string; r: DOMRect; el: HTMLElement }
+interface Shown extends Placeable { title: string; sub: string; text: string; r: DOMRect; el: HTMLElement; /** Whether a finger opened it. */ touch?: boolean }
 
 /** Whether the pointer can go onto an element's tooltip, to scroll its description or point at a chip. */
-const isUsable = (el: HTMLElement) => el.hasAttribute(TIP_MARKDOWN) || el.hasAttribute(TIP_INSTRUMENTS);
+const isUsable = (el: HTMLElement) => el.hasAttribute(TIP_MARKDOWN) || el.hasAttribute(TIP_INSTRUMENTS) || el.hasAttribute(TIP_OPENS);
 
 /** What an element's data-tip attributes say to show. */
 const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', sub: el.dataset.tipSub ?? '', text: el.dataset.tip ?? '', r: el.getBoundingClientRect(), side: el.dataset.tipSide, el });
@@ -82,8 +83,9 @@ const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '',
  * A long press opens the tooltip of an element marked data-tip-hold, such as an instrument in a menu.
  * Text marked with TIP_MARKDOWN is drawn as Markdown. A tooltip with Markdown or a song's instruments can
  * be used: the pointer can move onto it, and a chip in it (hovered, or tapped) opens the chip's own tooltip.
+ * onOpen: a tooltip that says what it opens (TIP_OPENS), such as an instrument's, or an instrument's chip in it, was clicked.
  */
-export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps }) {
+export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: JackTaps; onOpen(what: TipOpens): void }) {
   const [tip, setTip] = useState<Shown | null>(null);
   const [pointer] = useState(() => new PointerSpot());
   const box = useRef<HTMLDivElement>(null);
@@ -95,6 +97,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
   const closeReading = useCallback(() => setReading(null), []);
   /** Hides the tooltip; set by the effect below, which keeps what is shown. */
   const hideRef = useRef(() => {});
+  /** Whether the last press was a finger's, for which a chip first opens its own tooltip. */
+  const byTouch = useRef(false);
 
   useEffect(() => {
     let timer = 0, cur: HTMLElement | null = null, pressed = false;
@@ -104,7 +108,8 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     let leaveTimer = 0;
     /** Set while a press inside the tooltip goes on, so the focus it moves does not close the tooltip. */
     let pressInTip = false;
-    const inTip = (t: EventTarget | null) => t instanceof Node && !!box.current?.contains(t);
+    const inInner = (t: EventTarget | null) => t instanceof Node && !!innerBox.current?.contains(t);
+    const inTip = (t: EventTarget | null) => t instanceof Node && (!!box.current?.contains(t) || inInner(t));
     const find = (t: EventTarget | null, x?: number, y?: number) =>
       (t instanceof Element ? t.closest<HTMLElement>('[data-tip]') : null) ??
       // A cable drawn over a jack should not hide the jack's tooltip. Anything else over it, such as a dialog, does
@@ -113,12 +118,13 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
       live = isUsable(el);
       innerEl = null;
       setInner(null);
-      setTip({ ...shownOf(el), usable: live });
+      setTip({ ...shownOf(el), usable: live, touch: byTouch.current });
     };
     /** The chip inside the tooltip whose own tooltip is shown, if any. */
     let innerEl: HTMLElement | null = null;
     /** The pointer is on t inside the tooltip: show the tooltip of the chip it is on, or none. */
     const showInner = (t: EventTarget | null) => {
+      if (inInner(t)) return;
       const el = t instanceof Element ? t.closest<HTMLElement>('[data-tip]') : null;
       const chip = el && box.current?.contains(el) ? el : null;
       if (chip === innerEl) return;
@@ -150,6 +156,7 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
     let lastTap: { el: HTMLElement; t: number } | null = null;
     let tapTimer = 0;
     const down = (e: PointerEvent) => {
+      byTouch.current = e.pointerType === 'touch';
       // Scrolling the description or pressing its button keeps the tooltip
       if (inTip(e.target)) { pressInTip = true; showInner(e.target); return; }
       pressed = true;
@@ -221,25 +228,36 @@ export function Tooltip({ volts, taps }: { volts?: JackVolts; taps?: JackTaps })
   const md = !!tip?.el.hasAttribute(TIP_MARKDOWN);
   const innerMods = inner ? readTipModules(inner.el) : null;
   const read = () => { if (tip) setReading({ title: tip.title, text: tip.text }); hideRef.current(); };
+  /** A click on a tooltip, or on a chip in it, opens the properties of what it is about. Not one that marks text, or presses something of its own. */
+  const open = (e: React.MouseEvent, el: HTMLElement) => {
+    const at = e.target as Element, chip = at.closest<HTMLElement>('[data-tip]');
+    if (at.closest('a,button') || getSelection()?.toString() || (chip && byTouch.current)) return;
+    const what = (chip && readTipOpens(chip)) ?? readTipOpens(el);
+    if (what) { hideRef.current(); onOpen(what); }
+  };
+  const opens = !!tip?.el.hasAttribute(TIP_OPENS), of = opens ? readTipOpens(tip!.el) : null, innerOpens = !!inner?.el.hasAttribute(TIP_OPENS);
+  const hint = <span className="tiphint">{tip?.touch ? 'Tap' : 'Click'} for properties</span>;
   return (
     <>
       {tip && (tip.text || tip.sub || mods || insts) && (
-        <div ref={box} className={'tip' + (md || insts ? ' live' : '')} role="tooltip" style={place}>
+        <div ref={box} className={'tip' + (isUsable(tip.el) ? ' live' : '')} role="tooltip" style={place} data-opens={opens || undefined} onClick={opens ? e => open(e, tip.el) : undefined}>
           {tip.title && <b>{tip.title}</b>}
           {tip.sub && <span className="tipsub">{tip.sub}</span>}
           {tip.text && (md ? <MarkdownBox text={tip.text} className="tipmd" onOpen={read} inTooltip /> : <span>{tip.text}</span>)}
           {tip.el.dataset.tipLive && <LiveLine el={tip.el} />}
-          {insts && <div className="tipmods"><b>Instruments</b><InstrumentChips uses={insts} /></div>}
+          {insts && <div className="tipmods"><b>Instruments</b><InstrumentChips uses={insts} of={of && 'song' in of ? of : undefined} /></div>}
           {mods && <div className="tipmods"><b>Modules</b><ModuleChips uses={mods} /></div>}
           {volts && tip.el.dataset.jack !== undefined && tip.el.dataset.m && <JackSignal el={tip.el} volts={volts} />}
+          {opens && hint}
         </div>
       )}
       {inner && (
-        <div ref={innerBox} className="tip tipinner" role="tooltip" style={innerPlace}>
+        <div ref={innerBox} className="tip tipinner" role="tooltip" style={innerPlace} data-opens={innerOpens || undefined} onClick={innerOpens ? e => open(e, inner.el) : undefined}>
           {inner.title && <b>{inner.title}</b>}
           {inner.sub && <span className="tipsub">{inner.sub}</span>}
           {inner.text && (inner.el.hasAttribute(TIP_MARKDOWN) ? <div className="tipinner-md"><Markdown text={inner.text} /></div> : <span>{inner.text}</span>)}
           {innerMods && <div className="tipmods"><b>Modules</b><ModuleChips uses={innerMods} /></div>}
+          {innerOpens && hint}
         </div>
       )}
       {reading && <MarkdownDialog {...reading} onClose={closeReading} />}

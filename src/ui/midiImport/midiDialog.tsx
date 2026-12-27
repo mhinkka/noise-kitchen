@@ -88,7 +88,7 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
                 key: String(i), name: p.name, about: aboutPart(p), on, mark: c && c.gm !== p.gm ? '≈' : '',
                 choice: (
                   <select value={key} disabled={!on} aria-label={`Instrument for ${p.name}`} onChange={e => set(i, { key: e.target.value, byHand: true })}
-                    {...(c ? tipAttrs(instrumentTip(c.name, c.value, c.info)) : {})}>
+                    {...(c ? tipAttrs(instrumentTip(c.name, c.value, { instrument: c.mine ? 'saved' : 'preset', name: c.name }, c.info)) : {})}>
                     {instruments.groups.map(g => (
                       <optgroup key={g.label} label={g.label}>{g.choices.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</optgroup>
                     ))}

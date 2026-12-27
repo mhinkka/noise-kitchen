@@ -13,10 +13,10 @@ export const fileName = (n: string, noun: string, ending = '.json') => plainName
 
 /**
  * noun: what goes in and out, "instrument" or "song". name: its name, for the file's. text: makes the file's
- * text; onImport: takes a file's, or the text pasted. say: shows a message in the dialog. children: further buttons; options: how files are made, under them.
+ * text; onImport: takes a file's, or the text pasted; without it things only go out. say: shows a message in the dialog. children: further buttons; options: how files are made, under them.
  */
 export function FileTab({ noun, name, about, text, onImport, say, options, children }: {
-  noun: string; name: string; about: string; text(): Promise<string>; onImport(text: string): void; say(n: Note): void; options?: React.ReactNode; children?: React.ReactNode;
+  noun: string; name: string; about: string; text(): Promise<string>; onImport?(text: string): void; say(n: Note): void; options?: React.ReactNode; children?: React.ReactNode;
 }) {
   const [paste, setPaste] = useState('');
   const title = noun[0].toUpperCase() + noun.slice(1);
@@ -32,7 +32,7 @@ export function FileTab({ noun, name, about, text, onImport, say, options, child
   const copy = async () => {
     const data = await text();
     try { await navigator.clipboard.writeText(data); say({ t: `${title} JSON copied to the clipboard.` }); }
-    catch { setPaste(data); say({ t: 'Copying was blocked, so the JSON is in the box below: select it and copy it yourself.', bad: true }); }
+    catch { setPaste(data); say({ t: onImport ? 'Copying was blocked, so the JSON is in the box below: select it and copy it yourself.' : 'Copying was blocked. Use Export file instead.', bad: true }); }
   };
   return (
     <>
@@ -40,20 +40,20 @@ export function FileTab({ noun, name, about, text, onImport, say, options, child
       <div className="filebtns">
         <button onClick={exportFile}>Export file</button>
         <button onClick={copy}>Copy JSON</button>
-        <label className="filepick">Import file
+        {onImport && <label className="filepick">Import file
           <input type="file" accept=".json,application/json" onChange={async e => {
             const f = e.target.files?.[0];
             e.target.value = '';
             if (f) onImport(await f.text());
           }} />
-        </label>
+        </label>}
         {children}
       </div>
       {options}
-      <p className="sub">Or paste {noun} JSON</p>
+      {onImport && <><p className="sub">Or paste {noun} JSON</p>
       <CodeEditor className="json-box" language="json" label={`${title} JSON`} value={paste} onChange={setPaste}
         placeholder={`Paste ${noun} JSON here`} />
-      <button disabled={!paste.trim()} onClick={() => onImport(paste)}>Load pasted JSON</button>
+      <button disabled={!paste.trim()} onClick={() => onImport(paste)}>Load pasted JSON</button></>}
     </>
   );
 }

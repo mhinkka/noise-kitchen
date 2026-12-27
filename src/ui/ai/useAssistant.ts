@@ -65,6 +65,8 @@ export interface AppView {
 
 /** Which of the app's dialogs and windows is open, for the dialog's title. */
 export interface OpenDialogs {
+  /** Properties of something that is not in the song, over all others. */
+  stored?: 'song' | 'instrument' | 'modules';
   settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
   midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | null;
 }
@@ -76,6 +78,7 @@ const OTHER: Record<NonNullable<OpenDialogs['other']>, string> = {
 
 /** The title of the dialog open, the topmost first, or null. help: the name of the module whose documentation is open. */
 export function openDialogTitle(d: OpenDialogs): string | null {
+  if (d.stored) return d.stored === 'modules' ? 'Module properties' : d.stored === 'song' ? 'Song properties, of another song' : 'Instrument properties, of an instrument that is on no track';
   if (d.settings) return 'Settings';
   if (d.welcome) return 'Welcome';
   if (d.help) return `Documentation of ${d.help}`;

@@ -1,17 +1,20 @@
 // A small dialog that asks one thing and is closed by Esc, its cross or a press beside it. For questions that a view asks.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ResizeGrip } from './dialogResize';
 
 /** The dialog. id: for its title; className: of its own styles; onCancel: closes it without doing anything; buttons: at its bottom, always in sight while what is above them scrolls; resizable: the smallest size it can be given, for one whose size can be changed. */
 export function SmallDialog({ id, title, className = '', onCancel, buttons, resizable, children }: { id: string; title: string; className?: string; onCancel(): void; buttons: React.ReactNode; resizable?: { w: number; h: number }; children: React.ReactNode }) {
+  const over = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } };
+    // One may be opened from another: only the last, which is on top, is closed
+    const onTop = () => [...document.querySelectorAll('.overlay')].at(-1) === over.current;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && onTop()) { e.stopPropagation(); onCancel(); } };
     addEventListener('keydown', esc, true);
     return () => removeEventListener('keydown', esc, true);
   }, [onCancel]);
   return createPortal(
-    <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
+    <div className="overlay" ref={over} onPointerDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
       <div className={`lib small ovl ${className}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <header>
           <h2 id={id}>{title}</h2>

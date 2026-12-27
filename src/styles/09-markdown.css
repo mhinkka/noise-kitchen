@@ -40,13 +40,17 @@
 .lib .saveform button.mdopen{display:flex;min-height:0;width:26px;height:24px;padding:0}
 /* A tooltip with a description takes the pointer, so its text can scroll and its button be pressed */
 .tip.live{pointer-events:auto;overflow-y:auto}
+/* One of an instrument or a song opens its properties when clicked. That of a chip takes a finger only: a mouse is on the chip, and may go to the next */
+.tip[data-opens]{cursor:pointer}
+@media (any-pointer:coarse){.tip.tipinner[data-opens]{pointer-events:auto}}
+.tip .tiphint{margin-top:6px;font-size:12px;color:var(--mute)}
 .tip .tipmd{--md-max:min(220px,40vh)}
 /* The separate dialog: the whole text, scrolling in the dialog */
 .mdd-overlay{z-index:70}
 .lib.mdd{width:min(640px,100%)}
 .lib .mdd-body{overflow:auto;padding:14px 20px 20px;font-size:15px;line-height:1.55}
 /* A song's instruments in its tooltip (ui/instrumentChips.tsx): chips in the tracks' colours, each opening its instrument's tooltip */
-.tip .instchip{cursor:help;text-transform:none}
+.tip .instchip{cursor:pointer;text-transform:none}
 .tip .instchip small{font-weight:600}
 .tip .instchips .instchip:hover{background:color-mix(in srgb,var(--mc) 34%,var(--bar))}
 /* The tooltip of a chip inside a tooltip: over the first, and with its description cut to a few lines, as it cannot scroll */
@@ -54,4 +58,4 @@
 .tip.tipinner:has(.tipmods){max-width:min(360px,calc(100vw - 16px))}
 .tip .tipinner-md{max-height:min(160px,30vh);overflow:hidden}
 .tip .tipinner-md.cut{-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
-.song-tracks li[data-tip]{cursor:help}
+

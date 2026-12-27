@@ -7,8 +7,8 @@ import type { MenuEntry, MenuItem, MenuSearch, MenuSub } from './menuLists';
 /** One thing to choose. mine: saved by the user, rather than an example. matches: whether a search finds it by something other than its name. entry makes its menu entry, whose key is unique among them. */
 export interface Choice<T> { name: string; category?: string; mine?: boolean; value: T; matches?(text: string): boolean; entry(): MenuItem }
 
-/** What the lists say. saved: the heading over the user's own; none: shown while there are none of those. */
-export interface ChoiceWords { saved: string; none: string; placeholder: string; noMatch: string; emptyCategory: string }
+/** What the lists say. saved: the heading over the user's own; savedColor: the colour of the bar beside their sub-menu, if it has one; none: shown while there are none of those. */
+export interface ChoiceWords { saved: string; savedColor?: string; none: string; placeholder: string; noMatch: string; emptyCategory: string }
 
 /** A list sorted alphabetically by name, ignoring case and accents. */
 const byName = <T extends { name: string }>(list: readonly T[]) =>
@@ -37,7 +37,7 @@ export class Choices<T> {
 
   /** The sub-menu of the user's own. */
   saved(): MenuSub {
-    return { kind: 'sub', key: this.words.saved, label: this.words.saved, sep: true, empty: this.words.none, items: this.items(true) };
+    return { kind: 'sub', key: this.words.saved, label: this.words.saved, color: this.words.savedColor, sep: true, empty: this.words.none, items: this.items(true) };
   }
 
   private within(category: string) { return this.where(c => !!c.category && sameCategory(c.category, category)); }

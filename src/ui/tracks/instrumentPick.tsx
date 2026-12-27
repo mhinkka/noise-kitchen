@@ -22,7 +22,7 @@ export interface InstrumentActions {
 
 /** The tooltip of a track's instrument: what it is, and which of its modules play the notes of the track. */
 export function playedTip(t: Track): TipSource {
-  const own = instrumentTip(instrumentName(t.instrument), t.instrument), names = isEffectTrack(t) || t.isGroup ? [] : noteRoute(t.instrument).names;
+  const own = instrumentTip(instrumentName(t.instrument), t.instrument, { instrument: 'track', id: t.id }), names = isEffectTrack(t) || t.isGroup ? [] : noteRoute(t.instrument).names;
   const by = names.length ? `This track’s notes are played by ${names.join(' and ')}.` : '';
   return { ...own, title: [own.title, by].filter(Boolean).join('\n\n') || undefined };
 }
@@ -39,7 +39,7 @@ function listsFor(t: Track, actions: InstrumentActions): MenuContent {
     entries: [
       ...(alike.length ? [{ kind: 'sub' as const, key: 'alike', label: `Same kind: ${category}`, color: instrumentCategories.color(category), title: 'Instruments of the same category as this one.', items: alike }] : []),
       ...subs, propertiesEntry(() => actions.onProperties(t.id)),
-      ...(effect ? [] : [{ key: 'new', label: 'New instrument', title: 'Empties this track’s rack, to build an instrument in. The clips and the mix stay.', onSelect: () => actions.onNew(t) }]),
+      ...(effect ? [] : [{ key: 'new', label: 'Empty instrument', title: 'Empties this track’s rack, to build an instrument in. The clips and the mix stay.', onSelect: () => actions.onNew(t) }]),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
     ],
     search: all.search(),

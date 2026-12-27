@@ -4,14 +4,15 @@
 import { gmLabel } from '../core/generalMidi';
 import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
+import { TIP_OPENS, tipOpens, type SongRef } from './properties/tipOpens';
 import { TIP_MARKDOWN } from './tooltip';
 
-/** The chips for a song's instruments, labelled with their tracks' names. */
-export function InstrumentChips({ uses }: { uses: readonly InstrumentUse[] }) {
+/** The chips for a song's instruments, labelled with their tracks' names. of: the song, for a click on a chip to open the properties of its instrument. */
+export function InstrumentChips({ uses, of }: { uses: readonly InstrumentUse[]; of?: SongRef }) {
   return (
     <div className="modchips instchips">
       {uses.map((u, i) => (
-        <i key={i} className="modchip instchip" style={{ '--mc': u.color } as React.CSSProperties} {...chipTip(u)}>
+        <i key={i} className="modchip instchip" style={{ '--mc': u.color } as React.CSSProperties} {...chipTip(u, of)}>
           {u.track === u.name ? <>{bar(u)}{u.name}</> : <>{u.track}<small>{bar(u)}{u.name}</small></>}
         </i>
       ))}
@@ -23,9 +24,10 @@ export function InstrumentChips({ uses }: { uses: readonly InstrumentUse[] }) {
 const bar = (u: InstrumentUse) => <i className="pm-bar pm-inline" style={{ background: u.tint }} />;
 
 /** A chip's tooltip attributes: the instrument's name, its General MIDI program, its description as Markdown, and its modules. */
-function chipTip(u: InstrumentUse) {
+function chipTip(u: InstrumentUse, of?: SongRef) {
   return {
     'data-tip': u.desc ?? '', 'data-tip-title': u.name, 'data-tip-sub': u.gm ? gmLabel(u.gm) : undefined, [TIP_MARKDOWN]: '',
+    ...(of ? { [TIP_OPENS]: tipOpens({ instrument: 'in', of, at: u.at }) } : {}),
     ...(u.modules.length ? { [TIP_MODULES]: tipModules(u.modules) } : {}),
   };
 }

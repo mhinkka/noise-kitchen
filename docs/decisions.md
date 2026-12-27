@@ -2243,3 +2243,13 @@ The assistant made a synth in place of a MULTI, matched it to the sample as meas
 - **Only where it is certain:** a MULTI or SAMPLER whose pitch comes straight from what plays the track's notes. With a module between, nothing is said.
 - **`against` with a test note** plays the same note on two tracks in one call, so that a comparison costs one round. Tracks that are off can be tested, so the old instrument may wait in a copy that is switched off.
 - **The prompt has a short part on replacing instruments:** keep a copy, compare at the notes played, finish a few tracks whole at a time, and leave no solo behind. It does not hold in the passes of an improvement, where rounds are few and copies are refused.
+
+## 153. A tooltip opens the properties of what it tells about
+
+The user wanted a click on the tooltip of any instrument or song to open its properties, and later the same for modules.
+
+- **The tooltip names what it opens, it does not hold it.** The attribute `data-tip-opens` has a kind and a name, and the thing is looked up at the click (`openedBy`), so that it is as it is then. What is open in the song opens in place.
+- **What is not open is shown in the same dialogs, over a copy.** What is changed there is kept only by *Save*, as nothing on the page would show the change, and there is no undo step for it. A built-in instrument still needs a name of its own first.
+- **They lie one over another,** so that a song leads to its instrument, that to a module or a sample, and Esc goes back one step.
+- **Module properties only tell.** Knobs are turned on the panel, where the change is heard. Of several modules of one kind in an instrument, the dialog has a list to choose from, as their chip is one.
+- **On a touch screen** the first tap on an instrument within a song's tooltip shows its own tooltip, as before, and a tap on that opens it.

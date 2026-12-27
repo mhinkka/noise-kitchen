@@ -45,6 +45,33 @@
 .modchips,.saveform .modchips{display:block;margin:0 0 8px;font:700 12.5px var(--cond);line-height:calc(25px + var(--md,0) * 8px)}
 .modchips.none{color:var(--mute);font-size:14px}
 .modchip{display:inline-flex;vertical-align:middle;margin-right:4px;align-items:center;gap:3px;padding:1px 7px 1px 5px;border-left:3px solid var(--mc);border-radius:3px;background:color-mix(in srgb,var(--mc) 18%,var(--bar));color:var(--ink);font:700 12.5px/1.5 var(--cond);font-style:normal;letter-spacing:.02em;white-space:nowrap}
+/* A chip that opens the properties of its module */
+.modchip[role=button]{cursor:pointer}
+.modchip[role=button]:is(:hover,:focus-visible){background:color-mix(in srgb,var(--mc) 40%,var(--bar))}
+@media (any-pointer:coarse){.modchip[role=button]{padding-block:5px}.modchips:has([role=button]){line-height:calc(36px + var(--md,0) * 8px)}}
+/* Module properties (ui/properties/moduleDialog.tsx) */
+.lib.mpr{width:min(560px,100%)}
+.mpr-name{display:inline-flex;align-items:center;gap:8px}
+.lib.mpr .mpr-name button.help-btn{position:relative;inset:auto;width:18px;height:18px;min-height:0;padding:0;border:1.5px solid;border-radius:50%;font:700 12px/1 var(--cond);opacity:1;border-color:var(--mute);background:var(--raised);color:var(--ink)}
+.lib.mpr .mpr-name button.help-btn:hover{background:var(--accent);border-color:var(--accent);color:var(--on-bright)}
+@media (any-pointer:coarse){.lib.mpr .mpr-name button.help-btn{width:26px;height:26px;font-size:15px}.lib.mpr .mpr-name button.help-btn::before{inset:-9px}}
+.mpr h3{margin:16px 0 6px;font:700 15px/1.2 var(--cond);color:var(--accent-ink)}
+.mpr-which{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:14px;color:var(--mute)}
+.mpr-which select{flex:1;min-width:0;min-height:40px;padding:6px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);color:inherit;font:inherit}
+.mpr-list{margin:0}
+.mpr-list>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;cursor:help}
+.mpr-list dt{color:var(--mute);overflow-wrap:anywhere}
+.mpr-list dd{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.mpr-list b{font-weight:600}
+.mpr-list small{font-size:12.5px;color:var(--mute)}
+.mpr-list dd:has(.modchip){align-items:center}
+.lib.mpr .mpr-list button.modchip{margin:0;min-height:0;padding:3px 8px 3px 6px;border:0;border-left:3px solid var(--mc);border-radius:3px;background:color-mix(in srgb,var(--mc) 18%,var(--bar));font:700 13px/1.4 var(--cond);cursor:pointer}
+.lib.mpr .mpr-list button.modchip:is(:hover,:focus-visible){background:color-mix(in srgb,var(--mc) 40%,var(--bar))}
+.lib.mpr .mpr-list button.modchip small{font-weight:600;color:var(--ink-dim)}
+@media (any-pointer:coarse){.lib.mpr .mpr-list button.modchip{padding-block:8px}}
+/* Following cables from module to module shows one dialog at a time; Esc goes back to the one before, which is where it was */
+.overlay:has(>.mpr):has(~.overlay>.mpr){visibility:hidden}
+.mpr-free{color:var(--faint)}
 .modchip.modsub{border-left-style:double;border-left-width:4px}
 .modchip small{font-size:11px;font-weight:600;color:var(--ink-dim)}
 .tip .tipmods{margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}

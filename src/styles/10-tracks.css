@@ -50,7 +50,12 @@
 .knob.locked svg{opacity:.55}
 
 /* Song properties: the song's tracks, each with its colour */
-.song-tracks{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
-.song-tracks li{display:flex;align-items:baseline;gap:10px;min-width:0;padding:6px 10px;border-left:4px solid var(--trk);border-radius:calc(4px*var(--corner));background:var(--raised)}
-.song-tracks b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.song-tracks span{font-size:13px;color:var(--mute);white-space:nowrap}
+.prop-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+/* What the properties of a song or instrument list, each opening its own: tracks with their instruments, and samples */
+.lib .prop-list button:not(.card):not(.close){display:flex;align-items:baseline;gap:10px;box-sizing:border-box;width:100%;min-width:0;min-height:0;padding:6px 10px;border:0;border-radius:calc(4px*var(--corner));background:var(--raised);text-align:left}
+.lib .prop-list button:not(.card):not(.close):hover{background:var(--hover)}
+.lib .song-tracks button:not(.card):not(.close){border-left:4px solid var(--trk)}
+.prop-list button>.pm-bar{align-self:center;height:16px;min-height:0;margin:0}
+@media (any-pointer:coarse){.lib .prop-list button:not(.card):not(.close){min-height:40px;align-items:center}}
+.prop-list b{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prop-list span{font-size:13px;color:var(--mute);white-space:nowrap}

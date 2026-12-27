@@ -22,6 +22,7 @@ import { tipAttrs } from './menuLists';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
 import { instrumentTip } from './presetMenu';
+import type { InstrumentRef, SongRef } from './properties/tipOpens';
 import { SavedItems } from './savedItems';
 import { sameName } from './savedStore';
 import { savedSongs, songFromFile, songToFile } from './songLibrary';
@@ -47,11 +48,11 @@ export function songSummary(s: Song) {
 
 /**
  * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step), and onCategory the category; onLoad replaces the
- * song. onMidi asks for a MIDI file and opens it. onSaveMidi, onShare and onExportAudio close this dialog and open their own.
+ * song: without it, this is not the song worked on but a copy of another (properties/storedDialogs.tsx), whose changes only Save keeps. of: where the song is found; onInstrument opens the properties of the instrument of one of its tracks. onMidi asks for a MIDI file and opens it. onSaveMidi, onShare and onExportAudio close this dialog and open their own.
  */
-export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMidi, onSaveMidi, onShare, onExportAudio, onClose }: {
-  ctx: BaseAudioContext; song: Song; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
-  onLoad(s: Song): void; onMidi(): void; onSaveMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
+export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCategory, onLoad, onMidi, onSaveMidi, onShare, onExportAudio, onClose }: {
+  ctx: BaseAudioContext; song: Song; of: SongRef; onInstrument(which: InstrumentRef): void; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
+  onLoad?(s: Song): void; onMidi?(): void; onSaveMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [note, setNote] = useState<Note | null>(null), { smallFiles } = useSettings();
   const [tab, setTab] = useState<Tab>('general');
@@ -80,9 +81,9 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
   const forget = (n: string) => {
     const gone = deleteSaved(savedSongs, n);
     setSaved(savedSongs.read());
-    setNote(gone ? { t: `Deleted “${n}” from this browser. Undo brings it back. The song stays open until you open another.` } : { t: 'This browser would not let the page change its stored data.', bad: true });
+    setNote(gone ? { t: `Deleted “${n}” from this browser. Undo brings it back.${onLoad ? ' The song stays open until you open another.' : ''}` } : { t: 'This browser would not let the page change its stored data.', bad: true });
   };
-  const load = (s: Song) => { onLoad(s); onClose(); };
+  const load = (s: Song) => { onLoad?.(s); onClose(); };
   const importText = async (text: string) => {
     const r = songFromFile(text);
     if ('error' in r) { setNote({ t: r.error, bad: true }); return; }
@@ -102,25 +103,27 @@ export function SongDialog({ ctx, song, onName, onDesc, onCategory, onLoad, onMi
         <label htmlFor="song-cat">Category</label>
         <CategoryPicker store={songCategoryStore} id="song-cat" value={song.category ?? ''} disabled={example} onChange={onCategory} />
         <p className="empty">{example ? 'This is an example song. You can change its tracks freely; give it a name of your own to change its description and category, and to save it.'
+          : !onLoad ? 'This is not the song you are working on, which stays as it is. What you change here is kept when you press Save.'
           : 'The song is kept in this browser as you work. Save it under a name to come back to it after starting another.'}</p>
         <span className="instlabel">{songSummary(song)}</span>
-        <ul className="song-tracks">
-          {song.tracks.map(t => (
-            <li key={t.id} style={{ '--trk': t.color } as React.CSSProperties} {...tipAttrs(instrumentTip(instrumentName(t.instrument), t.instrument))}>
+        <ul className="prop-list song-tracks">
+          {song.tracks.map((t, at) => {
+            const which: InstrumentRef = { instrument: 'in', of, at };
+            return <li key={t.id} style={{ '--trk': t.color } as React.CSSProperties}><button type="button" onClick={() => onInstrument(which)} {...tipAttrs(instrumentTip(instrumentName(t.instrument), t.instrument, which))}>
               <b>{!t.name?.trim() && bar(t)}{trackName(t)}</b>{t.name?.trim() && <span>{bar(t)}{instrumentName(t.instrument)}</span>}
-            </li>
-          ))}
+            </button></li>;
+          })}
         </ul>
       </form>
-      <SavedItems items={saved} onDelete={forget} about={songSummary} color={s => songCategories.color(s.category)} onLoad={x => load({ ...x.value, name: x.name })}
-        empty="Nothing saved yet. Songs you save appear here, in this browser only." />
+      {onLoad && <SavedItems items={saved} onDelete={forget} about={songSummary} color={s => songCategories.color(s.category)} onLoad={x => load({ ...x.value, name: x.name })}
+        empty="Nothing saved yet. Songs you save appear here, in this browser only." />}
     </>
   );
-  const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song, smallFiles)} onImport={importText} say={setNote}
+  const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song, smallFiles)} onImport={onLoad && importText} say={setNote}
     options={loadedTakes(song).length > 0 && <Toggle label="Leave out what no clip plays" value={smallFiles} onChange={on => setSettings({ smallFiles: on })}
       help="The file holds only the parts of recordings that the song needs, with a second around each, so it is smaller. The recordings in this browser stay whole. Turn it off to keep everything that was trimmed away." />}
     about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file is for other music programs: it holds the notes, but not the sounds.">
-    <button onClick={() => onMidi()}>Import MIDI or tracker file…</button>
+    {onMidi && <button onClick={() => onMidi()}>Import MIDI or tracker file…</button>}
     <button onClick={onSaveMidi}>Save as MIDI file…</button>
     <button onClick={onShare} title="A link that opens this song, with its instruments and notes, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>
     <button onClick={onExportAudio} title="Renders the song to an audio file, faster than real time, without playing it.">Export audio…</button>

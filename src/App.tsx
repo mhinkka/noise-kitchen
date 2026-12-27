@@ -3,7 +3,7 @@ import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
 import { hasLines } from './core/automation';
 import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
-import { asChosen, instrumentName, withInfo, type ExampleInfo, type InstrumentInfo } from './core/instrumentInfo';
+import { asChosen, instrumentName, withInfo, type ExampleInfo, type FoundModules, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
@@ -62,6 +62,9 @@ import type { AnalyseSubject } from './ui/analysis/subject';
 import { SampleDialog } from './ui/samples/sampleDialog';
 import { SamplesDialog } from './ui/samples/samplesDialog';
 import { PresetDialog } from './ui/presetDialog';
+import { openedBy, type Stored } from './ui/properties/stored';
+import { StoredDialogs } from './ui/properties/storedDialogs';
+import type { TipOpens } from './ui/properties/tipOpens';
 import { CableMenu } from './ui/cableMenu';
 import { nextCableColor, recolorCable } from './core/cableOps';
 import { findNotes } from './ui/multi/findNotes';
@@ -132,7 +135,7 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
-/** The rack of a new instrument. */
+/** The rack of an empty instrument. */
 const NO_MODULES: Patch = { modules: [], cables: [] };
 
 /** The whole app: toolbar, tracks, rack with cables, and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
@@ -207,6 +210,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
    * Changes the instrument's name or description from the Instrument properties dialog. fresh starts a
    * new undo step (the first change after a field gets focus), so a burst of typing undoes in one step.
    */
+  /** Properties open of instruments and songs that are not in this song, from their tooltips; the last is on top. */
+  const [stored, setStored] = useState<readonly Stored[]>([]);
+  const showModules = useCallback((found: FoundModules) => setStored(s => [...s, { kind: 'modules', found }]), []);
   const editInfo = useCallback((info: InstrumentInfo, fresh: boolean) => {
     if (fresh) begin('Changed the instrument’s details');
     setRoot(p => withInfo(p, info));
@@ -445,7 +451,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     }
     if (name) { flash(`Added a track with “${name}”.`); return; }
     if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
-    flash('Added a track with a new instrument. Choose another for it in the Instrument menu, or add modules.');
+    flash('Added a track with an empty instrument. Choose another for it in the Instrument menu, or add modules.');
   };
   const newTrackRef = useLatest(newTrack);
   /** The same, for the palette, which is drawn again only when what it is given changes. */
@@ -557,7 +563,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const assistant = useAssistant({
     song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
-    dialog: openDialogTitle({ settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
+    dialog: openDialogTitle({ stored: stored.at(-1)?.kind, settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
       presets: !!presetFor, subPatch: !!subEdit, midiFile: midi.opened?.kind, other: analysis ? 'analyse' : dialog }),
   }, {
     // What the assistant may do to the UI: what the user's own clicks do (called while it answers, after this render)
@@ -567,7 +573,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     changeSong: (fn, label) => history.change(fn, label),
     openTransaction: history.openTransaction, commit: history.commit, record: recordDeed, loadSong, recording: () => recording,
     openDialog: (d, module) => {
-      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setAnalysis(null); setPresetFor(null); setSubEdit(null); if (welcomeOpen) closeWelcome(); }
+      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setAnalysis(null); setPresetFor(null); setSubEdit(null); setStored([]); if (welcomeOpen) closeWelcome(); }
       else if (d === 'settings') setSettingsOpen(true);
       else if (d === 'instrument') setLibOpen(true);
       else if (d === 'libraries') setSubLibsOpen(true);
@@ -594,6 +600,16 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
   /** Shows a track in place of the dialog that named it. */
   const showTrackOf = (id: string) => { closeDialog(); if (settings.view === 'instrument') showView('split'); showTrack(id); };
+  /** Closes what may lie over the samples and Analyse windows, and over the tracks. */
+  const closeProperties = () => { setLibOpen(false); setStored([]); if (welcomeOpen) closeWelcome(); };
+  /** The tooltip of an instrument or a song was clicked: its properties. */
+  const openTip = (what: TipOpens) => {
+    const x = openedBy(what, song, track.id);
+    if (!x) flash('That is no longer there.');
+    else if (x.kind === 'now') setDialog('song');
+    else if (x.kind === 'track') { closeDialog(); trackActions.onProperties(x.id); }
+    else setStored(s => [...s, x]);
+  };
   const midiImported = () => { if (midi.opened?.toTracks) showView('tracks'); midi.close(); };
   /** Opens a song made of a MIDI or tracker file, and has the assistant modify it if asked. warning: what to tell of its samples. */
   const openImported = (s: Song, warning = '', how?: Improvement) => {
@@ -1260,7 +1276,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         ...(subs.length === 1 ? [{ act: 'savesub', label: 'Save to My sub-patches' }] : []),
         ...(subs.length === 1 && isSavedSub(subs[0].sub!.name) ? [{ act: 'forgetsub', label: 'Remove from My sub-patches' }] : []),
       ] : []),
-      ...(presets ? [{ act: 'presets', label: 'Presets…', sep: true }] : []),
+      ...(ids.length === 1 && patch.modules.some(m => m.id === ids[0] && !defOf(m).rowBreak) ? [{ act: 'properties', label: 'Module properties…', sep: true }] : []),
+      ...(presets ? [{ act: 'presets', label: 'Presets…' }] : []),
       ...subMenu('knobs', 'Knobs', [{ act: 'init', label: `Initialize${n}` }, { act: 'rand', label: `Randomize${n}` }]),
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },
       { act: 'remove', label: `Remove${n || ' module'}`, keys: 'Del' },
@@ -1275,6 +1292,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     else if (act === 'all') setSelected(patchRef.current.modules.map(m => m.id));
     else if (act === 'init' || act === 'rand') setKnobs(ids, act === 'rand');
     else if (act === 'presets') setPresetFor(ids[0]);
+    else if (act === 'properties') { const p = patchRef.current; showModules({ modules: p.modules.filter(m => m.id === ids[0]), patch: p }); }
     else if (act === 'remove') removeMods(ids);
     else if (act === 'bypass') toggleBypass(ids);
     else if (act === 'group') groupMods(ids);
@@ -1287,7 +1305,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       if (act === 'forgetsub') deleteSaved(savedSubs, m.sub.name);
       else flash(saveSub(m) ? `Saved “${m.sub.name}” in My sub-patches: it is now in the Add module panel.` : 'This browser would not let the page store data.');
     }
-  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub]);
+  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub, showModules]);
 
   return (
     <div className="app">
@@ -1355,7 +1373,6 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
         <AssistantDock assistant={assistant} />
       </div>
-      {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}
         onWait={(knob, way) => flash(`Turn it ${way} until it meets ${knob}: then it moves the knob.`)} />}
       {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}
@@ -1372,11 +1389,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state), `Loaded the preset “${pr.name}” into ${defOf(m).name}`)} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} onAnalyse={id => { setSampleAt(id); analyse({ sample: id }, 'samples'); }} />}
-      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => openSamples(sampleAt)} onAnalyse={() => analyse({ sample: sampleAt }, 'sample')} onTrack={showTrackOf} onClose={closeDialog} />}
+      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => { closeProperties(); openSamples(sampleAt); }} onAnalyse={() => { closeProperties(); analyse({ sample: sampleAt }, 'sample'); }} onTrack={id => { closeProperties(); showTrackOf(id); }} onClose={closeDialog} />}
       {analysis && <AnalyseDialog subject={analysis.subject} ctx={engine.ctx} song={song} onClose={closeAnalysis} />}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
-      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}
+      {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} of={{ song: 'now' }} onInstrument={openTip} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin('Renamed the song'); setSong(s => renameSong(s, n)); }}
         onDesc={(d, fresh) => { if (fresh) begin('Changed the song’s description'); setSong(s => describeSong(s, d)); }}
         onCategory={c => changeSong(s => categorizeSong(s, c), 'Changed the song’s category')}
@@ -1388,12 +1405,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       {midi.opened?.kind === 'midi' && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
         onOpen={(s, how) => openImported(s, '', how)} onAdd={addImported} />}
       {midi.opened?.kind === 'tracker' && <TrackerDialog ctx={engine.ctx} file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close} onOpen={openImported} onAdd={addImported} />}
-      {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onClose={closeLib}
+      {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onSample={showSample} onModules={showModules} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <AssistantVeil on={history.transacting} onStop={() => assistant.loop.stop()} />
       {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => void midi.open(undefined, true)} onClose={closeWelcome} />}
       <DeviceOffer covered={welcomeOpen} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
-      <Tooltip volts={jackVolts} taps={JACK_TAPS} />
+      <StoredDialogs list={stored} ctx={engine.ctx} onOpen={openTip} onSample={showSample} onModules={showModules} onHelp={setHelpType} covered={!!helpType} onClose={() => setStored(s => s.slice(0, -1))} />
+      {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
+      <Tooltip volts={jackVolts} taps={JACK_TAPS} onOpen={openTip} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

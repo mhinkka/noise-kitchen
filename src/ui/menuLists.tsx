@@ -9,6 +9,7 @@ import type { ModuleUse } from '../core/instrumentInfo';
 import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
 import { TIP_INSTRUMENTS, tipInstruments } from './instrumentChips';
+import { TIP_OPENS, tipOpens, type TipOpens } from './properties/tipOpens';
 import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
 import { headingColor, useTheme } from './themes';
@@ -33,6 +34,8 @@ export interface MenuItem {
   holdTip?: boolean;
   /** The tooltip text is Markdown, such as an instrument's description. */
   markdown?: boolean;
+  /** What a click on the tooltip opens the properties of (see properties/tipOpens.ts). */
+  opens?: TipOpens;
   /** Marks the current choice. */
   cur?: boolean;
   /** Cannot be chosen now. */
@@ -113,7 +116,7 @@ export const NARROW = '(max-width: 700px)';
 export const ROW = 34;
 
 /** What a tooltip shows, and how it opens: the tooltip fields of a menu entry. */
-export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown'>;
+export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown' | 'opens'>;
 
 /**
  * The page tooltip's attributes for tip (see Tooltip), or none when it has nothing to show. side places
@@ -127,6 +130,7 @@ export function tipAttrs(tip: TipSource, side?: 'left' | 'right') {
     ...(insts ? { [TIP_INSTRUMENTS]: tipInstruments(insts) } : {}),
     ...(tip.holdTip ? { [TIP_HOLD]: '' } : {}),
     ...(tip.markdown ? { [TIP_MARKDOWN]: '' } : {}),
+    ...(tip.opens ? { [TIP_OPENS]: tipOpens(tip.opens) } : {}),
   } : {};
 }
 

@@ -3,7 +3,7 @@
 import { defOf, isSub } from './subpatch';
 import { instrumentCategories, tidyCategory } from './categories';
 import { tidyGm, type GmProgram } from './generalMidi';
-import type { ModType, Patch } from './types';
+import type { ModType, ModuleState, Patch } from './types';
 
 /** Instrument categories live in core/categories.ts; re-exported here for the code that uses both. */
 export { CATEGORIES, tidyCategory, type Category } from './categories';
@@ -65,6 +65,18 @@ export function moduleSummary(p: Patch): ModuleUse[] {
       ...(isSub(m) ? { sub: m.sub.patch.modules.length, inner: moduleSummary(m.sub.patch) } : { type: m.type }) });
   }
   return [...uses.values()];
+}
+
+/** Modules found in a patch: all of one kind, and the patch they are in, if they are in one. */
+export interface FoundModules { modules: ModuleState[]; patch?: Patch }
+
+/** The modules that a use in the summary of a patch stands for. path: the use, after the sub-patches it is in, from the outermost; undefined if they are not there. */
+export function modulesAt(p: Patch, path: readonly ModuleUse[]): FoundModules | undefined {
+  const [u, ...inner] = path, modules = u ? p.modules.filter(m => isSub(m) === (u.sub !== undefined) && defOf(m).name === u.name) : [];
+  if (!modules.length) return undefined;
+  if (!inner.length) return { modules, patch: p };
+  const sub = modules[0].sub;
+  return sub && modulesAt(sub.patch, inner);
 }
 
 /** A module use as text: "VCO ×2", or "BAND (sub-patch, 3 modules)". */

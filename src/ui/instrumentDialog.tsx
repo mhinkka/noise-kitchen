@@ -1,14 +1,15 @@
 // The Instrument properties dialog, in two tabs. General: the instrument's name and description
-// (applied as you type, and undone with Undo like any other change), the modules it uses, and the
+// (applied as you type, and undone with Undo like any other change), the modules and samples it uses, and the
 // instruments saved in this browser (folded away). Export / Import: instrument files, JSON,
 // sharing as a link and exporting audio. At the bottom, on both tabs: Save and, for one that is saved, Delete.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { instrumentCategories } from '../core/categories';
-import { MAX_INSTRUMENT_NAME, moduleSummary, type InstrumentInfo } from '../core/instrumentInfo';
+import { MAX_INSTRUMENT_NAME, modulesAt, moduleSummary, type FoundModules, type InstrumentInfo } from '../core/instrumentInfo';
 import { CategoryPicker } from './categoryPicker';
 import { GmPicker } from './gmPicker';
 import { instrumentCategoryStore } from './categoryStore';
+import { sampleIds } from '../core/subpatch';
 import type { Patch } from '../core/types';
 import { inEditor } from './codeEditor';
 import { deleteSaved } from './deletions';
@@ -17,6 +18,7 @@ import { DeleteSavedButton } from './deleteButton';
 import { prepareDownloads } from './download';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
+import { UsedSamples } from './samples/usedSamples';
 import { SavedItems } from './savedItems';
 import { sameName } from './savedStore';
 import { isPresetName } from '../presets';
@@ -32,13 +34,18 @@ const TABS: readonly TabDef<Tab>[] = [{ id: 'general', label: 'General' }, { id:
 /**
  * The Instrument properties dialog. patch: the whole rack, with its name and description; name: the
  * name as shown (Untitled when it has none). onInfo changes the name or description (fresh: start a new
- * undo step); onLoad replaces the rack. onShare and onExportAudio close this dialog and open the
+ * undo step); onLoad replaces the rack: without it, the
+ * instrument is not on a track but a copy from elsewhere (properties/storedDialogs.tsx), whose changes only Save keeps. onShare and onExportAudio close this dialog and open the
  * Share or Export audio dialog.
  */
-export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, onExportAudio, onClose }: {
+export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, onModules, onShare, onExportAudio, onClose }: {
   ctx: BaseAudioContext; name: string; patch: Patch;
   onInfo(info: InstrumentInfo, fresh: boolean): void;
-  onLoad(p: Patch, name: string): void; onShare(): void; onExportAudio(): void; onClose(): void;
+  /** Opens the properties of a sample that the instrument plays. */
+  onSample(id: string): void;
+  /** Opens the properties of modules in it. */
+  onModules(found: FoundModules): void;
+  onLoad?(p: Patch, name: string): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [lib, setLib] = useState(() => instrumentStore.read());
   const [note, setNote] = useState<Note | null>(null);
@@ -48,7 +55,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
   const typedName = patch.name ?? '', saveName = typedName.trim();
   /** A built-in instrument is locked: saving it and editing its description wait until it is renamed. */
   const builtin = isPresetName(saveName);
-  const modules = moduleSummary(patch);
+  const modules = moduleSummary(patch), samples = sampleIds(patch);
 
   useEffect(() => {
     nameInput.current?.focus();
@@ -64,7 +71,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
   const forget = (n: string) => {
     const gone = deleteSaved(instrumentStore, n);
     setLib(instrumentStore.read());
-    setNote(gone ? { t: `Deleted “${n}” from this browser. Undo brings it back. The rack keeps the instrument until you open another.` } : { t: 'This browser would not let the page change its stored data.', bad: true });
+    setNote(gone ? { t: !onLoad ? `Deleted “${n}” from this browser. Undo brings it back.` : `Deleted “${n}” from this browser. Undo brings it back. The rack keeps the instrument until you open another.` } : { t: 'This browser would not let the page change its stored data.', bad: true });
   };
   const save = () => {
     if (!saveName || builtin) return;
@@ -77,7 +84,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
     const r = fromFile(text);
     if (!r) { setNote({ t: 'That is not an instrument file this rack understands.', bad: true }); return; }
     if (r.samples) { setNote({ t: 'Loading samples…' }); await importSamples(ctx, r.samples); }
-    onLoad(r.patch, r.name);
+    onLoad?.(r.patch, r.name);
     onClose();
   };
 
@@ -94,16 +101,21 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onShare, on
         <GmPicker id="inst-gm" value={patch.gm} disabled={builtin} onChange={gm => onInfo({ gm }, true)} />
         {builtin
           ? <p className="note lock" role="status">This is a built-in instrument. Give it a name of your own to change its description, category and MIDI program, and to save it.</p>
+          : !onLoad ? <p className="empty">This is not the instrument of a track: your tracks stay as they are. What you change here is kept when you press Save.</p>
           : <p className="empty">Changes apply at once; Undo takes them back. Saving under a new name keeps the old copy under its old name.</p>}
         <span className="instlabel">Used modules</span>
-        <ModuleChips uses={modules} />
+        <ModuleChips uses={modules} onPick={path => { const f = modulesAt(patch, path); if (f) onModules(f); }} />
+        {samples.length > 0 && <>
+          <span className="instlabel">Used samples</span>
+          <UsedSamples list={samples.map(id => ({ id }))} onSample={onSample} />
+        </>}
       </form>
-      <SavedItems items={lib} about={p => `${p.modules.length} modules`} color={p => instrumentCategories.color(p.category)} onLoad={x => { onLoad(x.value, x.name); onClose(); }}
+      {onLoad && <SavedItems items={lib} about={p => `${p.modules.length} modules`} color={p => instrumentCategories.color(p.category)} onLoad={x => { onLoad(x.value, x.name); onClose(); }}
         onDelete={forget}
-        empty="Nothing saved yet. Instruments you save appear here, in this browser only." />
+        empty="Nothing saved yet. Instruments you save appear here, in this browser only." />}
     </>
   );
-  const files = <FileTab noun="instrument" name={name} text={() => toFile(name, patch)} onImport={importText} say={setNote}
+  const files = <FileTab noun="instrument" name={name} text={() => toFile(name, patch)} onImport={onLoad && importText} say={setNote}
     about="Share an instrument, or keep it outside this browser, as a .json file. Samples you loaded go inside the file.">
     <button onClick={onShare}
       title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>

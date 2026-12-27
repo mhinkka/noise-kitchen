@@ -10,6 +10,7 @@ import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
 import { DropMenu } from './dropMenu';
 import { type MenuEntry, type TipSource } from './menuLists';
+import type { SongRef } from './properties/tipOpens';
 import { songSummary } from './songDialog';
 import { savedSongs, unchangedSong } from './songLibrary';
 
@@ -30,17 +31,17 @@ export interface SongActions {
 
 /**
  * A song's tooltip: its name, its description (Markdown) or a few words on it, and its instruments, each of
- * which opens its own tooltip. On a touch screen a long press opens it.
+ * which opens its own tooltip. On a touch screen a long press opens it. opens: where the song is, for a click on the tooltip to open its properties.
  */
-export function songTip(name: string, song: Song): TipSource {
-  return { title: song.desc ?? songSummary(song), tipTitle: name, instruments: songInstruments(song), holdTip: true, markdown: true };
+export function songTip(name: string, song: Song, opens: SongRef): TipSource {
+  return { title: song.desc ?? songSummary(song), tipTitle: name, instruments: songInstruments(song), holdTip: true, markdown: true, opens };
 }
 
 /** Every song to choose, the examples and those saved in this browser. onLoad gets the one chosen; current: the name of the one to mark. */
 export function songsToChoose(onLoad: (s: Song) => void, current: string) {
   const choice = (key: string, name: string, value: Song, mine: boolean): Choice<Song> => ({
     name, value, mine, category: value.category,
-    entry: () => ({ key, label: name, ...songTip(name, value), cur: name === current, onSelect: () => onLoad(value),
+    entry: () => ({ key, label: name, ...songTip(name, value, { song: mine ? 'saved' : 'example', name }), cur: name === current, onSelect: () => onLoad(value),
       remove: mine ? { name, run: () => deleteSaved(savedSongs, name) } : undefined }),
   });
   return new Choices([
@@ -56,7 +57,7 @@ export function songsToChoose(onLoad: (s: Song) => void, current: string) {
 export function SongMenu({ song, actions }: { song: Song; actions: SongActions }) {
   const name = songName(song);
   // Worked out again only when the song changes
-  const ownTip = useMemo(() => songTip(name, song), [name, song]);
+  const ownTip = useMemo(() => songTip(name, song, { song: 'now' }), [name, song]);
   const entries = (): MenuEntry[] => {
     const all = songsToChoose(actions.onLoad, name), unchanged = unchangedSong(song);
     return [

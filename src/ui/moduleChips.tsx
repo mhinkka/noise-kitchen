@@ -9,13 +9,16 @@ import { moduleTip } from './moduleTip';
  * bottom border in that colour, so what belongs to it stays visible. Groups nest for sub-patches within.
  * The chips flow like words in a line of text, so a group starts right after the chip before it and
  * breaks across lines (each line's piece keeping its tint and border) instead of leaving gaps.
+ * onPick: a chip was pressed, told with the sub-patches it is in before it, from the outermost.
  */
-export function ModuleChips({ uses }: { uses: readonly ModuleUse[] }) {
+export function ModuleChips({ uses, onPick }: { uses: readonly ModuleUse[]; onPick?: PickModule }) {
   if (!uses.length) return <div className="modchips none">None yet</div>;
   // Lines are spaced for the deepest nesting, as each level of group adds a band around its chips
   const style = { '--md': Math.max(0, ...uses.map(depth)) } as React.CSSProperties;
-  return <div className="modchips" style={style}>{uses.map(u => <Chip key={chipKey(u)} u={u} />)}</div>;
+  return <div className="modchips" style={style}>{uses.map(u => <Chip key={chipKey(u)} u={u} onPick={onPick} />)}</div>;
 }
+
+type PickModule = (path: readonly ModuleUse[]) => void;
 
 /** How many levels of opened-up sub-patches a module use holds: 0 for a module, 1 for a sub-patch of modules. */
 const depth = (u: ModuleUse): number => (u.inner?.length ? 1 + Math.max(0, ...u.inner.map(depth)) : 0);
@@ -33,15 +36,16 @@ function tipOf(u: ModuleUse) {
 }
 
 /** One module's chip, or one sub-patch's group, which draws its contents with this same function. */
-function Chip({ u }: { u: ModuleUse }) {
+function Chip({ u, onPick }: { u: ModuleUse; onPick?: PickModule }) {
+  const pick = onPick && { role: 'button', tabIndex: 0, onClick: () => onPick([u]), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick([u]); } } };
   const style = { '--mc': u.color } as React.CSSProperties;
   const label = <>{u.name}{u.count > 1 && <small>×{u.count}</small>}</>;
-  if (!u.inner?.length) return <i className={'modchip' + (u.sub === undefined ? '' : ' modsub')} style={style} {...tipOf(u)}>{label}</i>;
+  if (!u.inner?.length) return <i className={'modchip' + (u.sub === undefined ? '' : ' modsub')} style={style} {...tipOf(u)} {...pick}>{label}</i>;
   // A group's band reaches further out the more groups it holds, so the bands of nested groups show inside it
   return (
     <span className="modgroup" style={{ ...style, '--gd': depth(u) } as React.CSSProperties}>
-      <i className="modchip modsub" {...tipOf(u)}>{label}</i>
-      {u.inner.map(x => <Chip key={chipKey(x)} u={x} />)}
+      <i className="modchip modsub" {...tipOf(u)} {...pick}>{label}</i>
+      {u.inner.map(x => <Chip key={chipKey(x)} u={x} onPick={onPick && (path => onPick([u, ...path]))} />)}
     </span>
   );
 }

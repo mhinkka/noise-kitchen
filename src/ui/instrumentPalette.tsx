@@ -1,5 +1,5 @@
-// The Add track palette at the left of the tracks: the instruments a new track can play, your favourites first, then
-// your own, and all of them by category.
+// The Add track palette at the left of the tracks: the instruments a new track can play, your favourites and the recently
+// added first, then your own, each under a heading, and under Presets all of them by category.
 import { memo, useMemo } from 'react';
 import type { ShortlistKey } from '../core/moduleFavourites';
 import { instrumentCategoryStore } from './categoryStore';
@@ -39,10 +39,12 @@ export const InstrumentPalette = memo(function InstrumentPalette({ inSong, onAdd
     const byKey = new Map(list.map(c => [c.key, c]));
     const all = instrumentsToChoose(list);
     const short = (k: ShortlistKey, prefix: string) => { const c = byKey.get(k); return c ? { ...all.entryOf(c), key: prefix + c.key } : null; };
+    const own = all.saved().items;
     const entries: MenuEntry[] = [
-      { key: 'new', label: 'New instrument', sep: true, title: 'A track with nothing in its rack yet, to build an instrument in.', onSelect: () => onAdd({ modules: [], cables: [] }, '') },
+      { key: 'new', label: 'Empty instrument', sep: true, title: 'A track with nothing in its rack yet, to build an instrument in.', onSelect: () => onAdd({ modules: [], cables: [] }, '') },
       ...shortlistEntries(favourites, recent, short),
-      all.saved(),
+      ...(own.length ? [{ kind: 'head' as const, key: 'mine', label: 'My instruments' }, ...own] : []),
+      { kind: 'head', key: 'presets', label: 'Presets' },
       ...all.categories(instrumentCategoryStore.all()),
     ];
     return { entries, search: all.search() };

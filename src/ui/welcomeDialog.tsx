@@ -79,10 +79,10 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClos
           </AppIntro>
           <MidiStart onStart={() => { onMidi(); onClose(); }} />
           <div className="welcome-starts">
-            <Start title="Hear a song" name={tune} color={songCategories.color(song.category)} desc={song.desc} tip={songTip(tune, song)}
+            <Start title="Hear a song" name={tune} color={songCategories.color(song.category)} desc={song.desc} tip={songTip(tune, song, { song: 'example', name: tune })}
               choices={songsToChoose(setSong, tune)}
               button="Open and play" onStart={() => { onSong(song); onClose(); }} />
-            <Start title="Play an instrument" name={inst.name} color={instrumentCategories.color(inst.category)} desc={inst.desc} tip={instrumentTip(inst.name, inst.patch, inst)}
+            <Start title="Play an instrument" name={inst.name} color={instrumentCategories.color(inst.category)} desc={inst.desc} tip={instrumentTip(inst.name, inst.patch, { instrument: 'preset', name: inst.name }, inst)}
               choices={instrumentsToChoose(instrumentChoices((_, name) => setInst(PRESETS.find(p => p.name === name)!), inst.name))}
               button="Open instrument" onStart={() => { onInstrument(inst); onClose(); }} />
           </div>

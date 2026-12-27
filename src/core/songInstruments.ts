@@ -8,6 +8,8 @@ import { trackName, type Song } from './song';
 export interface InstrumentUse {
   /** The track's name: its own, or its instrument's. */
   track: string;
+  /** Which track it is of the song's, from 0. */
+  at: number;
   /** The instrument's name. */
   name: string;
   /** The track's colour. */
@@ -24,10 +26,10 @@ export interface InstrumentUse {
 
 /** The instruments of a song's tracks, in track order. A group plays nothing itself, so it is left out. */
 export function songInstruments(s: Song): InstrumentUse[] {
-  return s.tracks.filter(t => !t.isGroup).map(t => ({
-    track: trackName(t), name: instrumentName(t.instrument), color: t.color, tint: instrumentColor(t.instrument),
+  return s.tracks.flatMap((t, at) => (t.isGroup ? [] : [{
+    track: trackName(t), at, name: instrumentName(t.instrument), color: t.color, tint: instrumentColor(t.instrument),
     ...(t.instrument.desc?.trim() ? { desc: t.instrument.desc } : {}),
     ...(t.instrument.gm ? { gm: t.instrument.gm } : {}),
     modules: moduleSummary(t.instrument),
-  }));
+  }]));
 }

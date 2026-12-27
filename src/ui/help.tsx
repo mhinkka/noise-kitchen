@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { ModType, PortDef } from '../core/types';
 import { groupColor, groupOf } from '../core/moduleGroups';
 import { readable } from '../core/themes';
@@ -17,8 +18,9 @@ export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }
     const prev = document.activeElement as HTMLElement | null;
     close.current?.focus();
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
-    addEventListener('keydown', esc);
-    return () => { removeEventListener('keydown', esc); prev?.focus?.(); };
+    // On the document, so that the dialogs it may lie over, which listen on the window, don't hear it
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('keydown', esc); prev?.focus?.(); };
   }, [onClose]);
 
   // Sequencer step knobs and gates are documented once each, not 16 times
@@ -35,7 +37,8 @@ export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }
     </>
   );
 
-  return (
+  // On the page itself, as the dialogs it may lie over are
+  return createPortal(
     <div className="overlay" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="help" role="dialog" aria-modal="true" aria-labelledby="help-title" style={{ '--acc': def.color, '--acc-ink': readable(def.color, theme.colors.dialog) } as React.CSSProperties}>
         <header>
@@ -75,6 +78,7 @@ export function ModuleHelp({ type, onClose }: { type: ModType; onClose(): void }
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -15,6 +15,7 @@ import { type MenuEntry, type MenuItem, type MenuSub, type TipSource } from './m
 import { instrumentStore, readLibrary } from './library';
 import { moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
 import { gmMenu } from './gmMenu';
+import type { InstrumentRef } from './properties/tipOpens';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 
 /** What Reload instrument does. */
@@ -29,11 +30,11 @@ export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
 /**
  * An instrument's tooltip: its name, its General MIDI program and description (Markdown) if any, and the modules it
  * uses. On a touch screen a long press opens it. info: an example instrument's details, kept beside it; any other
- * instrument carries its own in the rack.
+ * instrument carries its own in the rack. opens: where the instrument is, for a click on the tooltip to open its properties.
  */
-export function instrumentTip(name: string, patch: Patch, info?: ExampleInfo): TipSource {
+export function instrumentTip(name: string, patch: Patch, opens: InstrumentRef, info?: ExampleInfo): TipSource {
   const gm = info?.gm ?? patch.gm;
-  return { title: info?.desc ?? patch.desc, tipTitle: name, subtitle: gm ? gmLabel(gm) : undefined, modules: moduleSummary(patch), holdTip: true, markdown: true };
+  return { title: info?.desc ?? patch.desc, tipTitle: name, subtitle: gm ? gmLabel(gm) : undefined, modules: moduleSummary(patch), holdTip: true, markdown: true, opens };
 }
 
 /** Takes a chosen instrument and its name. info: an example instrument's details, kept beside it. */
@@ -49,7 +50,7 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
     const gm = info?.gm ?? value.gm;
     return {
       key, name, value, mine, gm, info, category: info?.category ?? value.category, matches: text => gmMatches(gm, text),
-      entry: () => ({ key, label: name, ...instrumentTip(name, value, info), cur: name === current, onSelect: () => onLoad(value, name, info),
+      entry: () => ({ key, label: name, ...instrumentTip(name, value, { instrument: mine ? 'saved' : 'preset', name }, info), cur: name === current, onSelect: () => onLoad(value, name, info),
         remove: mine ? { name, run: () => deleteSaved(instrumentStore, name) } : undefined }),
     };
   };
@@ -61,7 +62,7 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
 
 /** The lists made of them, in the words for instruments. */
 export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Choices(list, instrumentCategories, {
-  saved: 'My instruments', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
+  saved: 'My instruments', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
   placeholder: 'Name or MIDI program', noMatch: 'No instrument has that in its name or MIDI program.',
   emptyCategory: 'No instrument in this category yet. Choose it in Instrument properties.',
 });
@@ -95,7 +96,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
   onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
 }) {
   // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
-  const ownTip = useMemo(() => instrumentTip(name, patch), [name, patch]);
+  const ownTip = useMemo(() => instrumentTip(name, patch, { instrument: 'track' }), [name, patch]);
   const entries = (): MenuEntry[] => {
     const counts = inRack(), list = instrumentChoices(onLoad, name), all = instrumentsToChoose(list), { saved, byCategory, byGm } = instrumentLists(list);
     /** A module's entry in Instruments by Module: a sub-menu of the instruments, example and yours, that use it. */
@@ -111,7 +112,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
     return [
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
-      { key: 'new', label: 'New instrument', onSelect: () => onAction('new') },
+      { key: 'new', label: 'Empty instrument', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       saved,
       {
