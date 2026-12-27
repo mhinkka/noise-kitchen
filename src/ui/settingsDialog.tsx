@@ -117,6 +117,8 @@ export function SettingsDialog({ song, onRecolor, onClose, onWelcome, onSamples,
             <ThemePicker />
             {themeOf(s.theme).decoration && <Toggle label="Decorations" value={s.decorations} onChange={v => setSettings({ decorations: v })}
               help="The pictures of this theme, behind the rack and in the empty space of the tracks. They stand still, and never lie under text or on a module." />}
+            <Toggle label="Theme colours for everything" value={s.themeEverywhere} onChange={v => setSettings({ themeEverywhere: v })}
+              help="Gives the colours of the theme to all modules, cables, tracks and sections, now and whenever you choose another theme. They take the place of the colours chosen below. Undo gives those of the song back. A song you open later keeps its own colours." />
             <ModuleColorEditor />
             <CablePaletteEditor song={song} onRecolor={onRecolor} />
             <TrackPaletteEditor song={song} onRecolor={onRecolor} />

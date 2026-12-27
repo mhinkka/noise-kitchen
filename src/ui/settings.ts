@@ -29,6 +29,8 @@ export interface Settings {
   theme: ThemeId;
   /** Whether the pictures of a theme that has any are shown. */
   decorations: boolean;
+  /** Whether everything gets the colours of a theme as it is chosen (see ui/themeEverywhere.ts). */
+  themeEverywhere: boolean;
   /** How often the live displays redraw. Slower rates leave more of the computer for sound. */
   uiRate: UiRate;
   /** Whether the CPU meter shows in the toolbar (and measures the rack). */
@@ -203,7 +205,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -227,7 +229,7 @@ function load(): Settings {
     if (!REC_LANES.includes(s.recLane)) s.recLane = 'off';
     if (!STAMPS.some(x => x.id === s.rollStamp)) s.rollStamp = 'off';
     if (!LAUNCH_WHEN.some(x => x.id === s.launchWhen)) s.launchWhen = d.launchWhen;
-    s.launch = !!s.launch; s.padsLaunch = !!s.padsLaunch;
+    s.themeEverywhere = !!s.themeEverywhere; s.launch = !!s.launch; s.padsLaunch = !!s.padsLaunch;
     s.human = tidyHumanizing(s.human);
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
     for (const row of ['chordRow', 'sectionRow'] as const) if (s[row] !== 'on' && s[row] !== 'off') s[row] = 'auto';

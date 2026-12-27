@@ -39,7 +39,7 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
 /** A palette as a row of colour swatches, each a colour picker with a remove button. noun: what the colours are for; defaults: the colours it starts with; ofTheme: those the theme in use
     suggests, offered where they are others; what: what of the song they can be given to. */
 function PaletteEditor({ song, onRecolor, what, title, noun, help, palette, set, ofTheme, defaults = CABLE_COLORS }: OfSong & { what: Colored; title: string; noun: string; help: string; palette: readonly string[]; set(p: string[]): void; ofTheme: readonly string[]; defaults?: readonly string[] }) {
-  const fits = withPalette(song, what, palette) === song;
+  const fits = withPalette(song, what, palette, true) === song;
   return (
     <fieldset className="set-row">
       <legend>{title}</legend>
@@ -62,7 +62,7 @@ function PaletteEditor({ song, onRecolor, what, title, noun, help, palette, set,
           title="Take the colours that suit the theme in use, in place of these">Colours of the theme</button>}
         <button className="pal-reset" disabled={same(palette, defaults)} onClick={() => set([...defaults])}>Default colours</button>
         <button className="pal-reset" disabled={fits} onClick={() => onRecolor(what, palette)}
-          title={fits ? `All ${what} in the song have these colours` : `Gives all ${what} already in the song these colours. Undo takes it back.`}>Apply to all {what}</button>
+          title={fits ? (what === 'sections' ? 'All sections in the song take these colours by themselves, by their names' : `All ${what} in the song have these colours`) : `Gives all ${what} already in the song these colours. Undo takes it back.`}>Apply to all {what}</button>
       </div>
     </fieldset>
   );

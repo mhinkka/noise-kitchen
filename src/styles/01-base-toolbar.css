@@ -2,8 +2,8 @@
 :root{color-scheme:dark;--acc:var(--accent);--cond:'Barlow Condensed','Arial Narrow',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
-/* Phones and tablets are not to make text larger by their own judgement */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* Safari on an iPad adjusts the size of small text by itself, and with anything but none here, 100% too, puts text made smaller by zoom back to its full size (decision 164) */
+html{-webkit-text-size-adjust:none;text-size-adjust:none}
 /* No narrower than the smallest iPhones: in less room than that the page scrolls sideways */
 html{overflow:auto hidden}
 body{min-width:320px}

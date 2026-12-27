@@ -43,6 +43,7 @@ import { makeClip, pasteClip, type Clip as CopiedModules } from './core/clipboar
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, clearMidiCc, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
 import { withPalette, type Colored } from './core/applyPalette';
+import { useThemeEverywhere } from './ui/themeEverywhere';
 import { polyLayout, wideJacks, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
 import { instrumentStore } from './ui/library';
@@ -248,7 +249,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const [subLibsOpen, setSubLibsOpen] = useState(false);
   const closeSubLibs = useCallback(() => setSubLibsOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
-  const recolor = (what: Colored, palette: readonly string[]) => changeSong(s => withPalette(s, what, palette), `Gave all ${what} the colours in Settings`);
+  useThemeEverywhere(changeSong);
+  const recolor = (what: Colored, palette: readonly string[]) => changeSong(s => withPalette(s, what, palette, true), `Gave all ${what} the colours in Settings`);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   useSpacePlays(engine);
   const [helpType, setHelpType] = useState<ModType | null>(null);

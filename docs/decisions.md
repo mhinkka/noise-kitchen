@@ -2379,6 +2379,7 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **At the usual size nothing is written on the page,** so nobody who leaves the setting alone can meet a fault of it.
 - **Only in browsers that tell places after zoom as they are on the screen.** Older ones gave them as if there were no zoom, and menus would open in wrong places. It is tried out with an element, as a version number tells little.
 - **Marks on the ruler stay as they are,** as they lie on the timeline.
+- **`text-size-adjust` is `none`, not `100%`.** Safari on an iPad otherwise ends its styling by setting text back to the size it was given, before zoom (`adjustmentForTextAutosizing` in WebKit's `StyleAdjuster.cpp`): boxes were made smaller and their text was not. Fields to type in were right, as they hold no text of their own there. Chrome shows nothing of it, so check on an iPad.
 
 ## 165. Tries of a search share an audio context, as tracks with channels of their own
 
@@ -2405,5 +2406,6 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 
 - **The user chooses one colour for a category; each module is an offset from it,** in hue and lightness, as before. So the modules of one category can still be told apart in any colour, and no list of 59 colours is needed. Or one colour for all, without offsets.
 - **It is a setting, not part of an instrument.** Definitions give their colour when asked (`liveColor`), so whatever makes a copy of a definition must use it again, or the copy keeps the old colour. What shows modules uses `useModuleColors`.
-- **Cables, tracks and sections keep their colours in the song,** so there a button gives the chosen ones to all (`core/applyPalette.ts`), as one undo step. A colour that is in the palette stays. The others take those not in use yet, so that changing one colour of the palette changes just the cables that had it.
+- **Cables, tracks and sections keep their colours in the song,** so there a button gives the chosen ones to all (`core/applyPalette.ts`), as one undo step. A colour that is in the palette stays. The others take those not in use yet, so that changing one colour of the palette changes just the cables that had it. Where all fit already, or all have one colour, the palette is dealt out in turn: otherwise a song once made all red could never get several colours back, as red is in the default palette.
 - **Sections and scenes lose the colours given to them one by one,** as the palette then colours them by their names.
+- **A theme gives its colours to everything only if the user ticks that** (`ui/themeEverywhere.ts`), as the colours in a song are the user's. Themes suggest none for modules, so each category takes the nearest colour of the theme that no other category has. A colour that fits already stays, as the button's dealing out in turn would shuffle colours at each change between two plain themes.
