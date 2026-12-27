@@ -262,7 +262,7 @@ It also **works without a network**: after your first visit to the GitHub Pages 
 
 #### Panels for adding things
 
-At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category. Both put your favourites (☆) and what you added last first, have a search box, headings and categories that open and fold away what is under them (all are folded at first) and tell how many things that is, and show with a number such as ×2 what is in use already. Click one to add it.
+At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category, your own first in each. Both put your favourites (☆) and what you added last first, have a search box, headings and categories that open and fold away what is under them (all are folded at first) and tell how many things that is, and show with a number such as ×2 what is in use already. Click one to add it.
 
 The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. Where there is little room, as on a phone or beside the open assistant, the panels start folded; a panel then opens over the view and closes when you have chosen.
 

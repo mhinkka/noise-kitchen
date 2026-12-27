@@ -7,8 +7,8 @@ import type { MenuEntry, MenuItem, MenuSearch, MenuSub } from './menuLists';
 /** One thing to choose. mine: saved by the user, rather than an example. matches: whether a search finds it by something other than its name. entry makes its menu entry, whose key is unique among them. */
 export interface Choice<T> { name: string; category?: string; mine?: boolean; value: T; matches?(text: string): boolean; entry(): MenuItem }
 
-/** What the lists say. saved: the heading over the user's own; savedColor: the colour of the bar beside their sub-menu, if it has one; none: shown while there are none of those. */
-export interface ChoiceWords { saved: string; savedColor?: string; none: string; placeholder: string; noMatch: string; emptyCategory: string }
+/** What the lists say. saved: the heading over the user's own; examples: the heading over the examples where they come after those, which puts the user's own first in every list; savedColor: the colour of the bar beside their sub-menu, if it has one; none: shown while there are none of those. */
+export interface ChoiceWords { saved: string; examples?: string; savedColor?: string; none: string; placeholder: string; noMatch: string; emptyCategory: string }
 
 /** A list sorted alphabetically by name, ignoring case and accents. */
 const byName = <T extends { name: string }>(list: readonly T[]) =>
@@ -29,10 +29,11 @@ export class Choices<T> {
   /** One thing's entry, in the colour of its category. */
   entryOf(c: Choice<T>): MenuItem { return { color: this.rules.color(c.category), ...c.entry() }; }
 
-  /** Their entries: the examples, then, under a heading, the user's own. key keeps the heading's key apart. */
+  /** Their entries: the examples and the user's own, each under a heading where there are both, but for the examples where they come first. key keeps the keys of the headings apart. */
   entries(key: string): MenuEntry[] {
-    const mine = this.items(true);
-    return [...this.items(false), ...(mine.length ? [{ kind: 'head' as const, key: key + ':mine', label: this.words.saved }, ...mine] : [])];
+    const mine = this.items(true), examples = this.items(false), { examples: over } = this.words;
+    if (over && mine.length) return [{ kind: 'head', key: key + ':mine', label: this.words.saved }, ...mine, ...(examples.length ? [{ kind: 'head' as const, key: key + ':examples', label: over }, ...examples] : [])];
+    return [...examples, ...(mine.length ? [{ kind: 'head' as const, key: key + ':mine', label: this.words.saved }, ...mine] : [])];
   }
 
   /** The sub-menu of the user's own. */
@@ -49,10 +50,10 @@ export class Choices<T> {
     return this.order(also).map(c => ({ kind: 'sub', key: c, label: c, color: this.rules.color(c), empty: this.words.emptyCategory, items: this.within(c).entries('cat:' + c) }));
   }
 
-  /** Finds things by name (or by what else they match), under the heading of their category: examples before the user's own in each, and those without a category last. */
+  /** Finds things by name (or by what else they match), under the heading of their category, in each the examples and the user's own in the same order as in the lists, and those without a category last. */
   search(): MenuSearch {
     const under = (label: string, some: Choices<T>, category?: string): MenuEntry[] => {
-      const items = [...some.items(false), ...some.items(true)];
+      const first = !!this.words.examples, items = [...some.items(first), ...some.items(!first)];
       return items.length ? [{ kind: 'head', key: 'qh:' + label, label, color: category && this.rules.color(category) }, ...items.map(e => ({ ...e, key: `q:${label}:${e.key}` }))] : [];
     };
     return {

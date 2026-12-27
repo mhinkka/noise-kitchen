@@ -63,7 +63,7 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
 
 /** The lists made of them, in the words for instruments. */
 export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Choices(list, instrumentCategories, {
-  saved: 'My instruments', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
+  saved: 'My instruments', examples: 'Presets', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
   placeholder: 'Name or MIDI program', noMatch: 'No instrument has that in its name or MIDI program.',
   emptyCategory: 'No instrument in this category yet. Choose it in Instrument properties.',
 });

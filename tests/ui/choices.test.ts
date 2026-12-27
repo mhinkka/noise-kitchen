@@ -6,8 +6,8 @@ import type { MenuEntry } from '../../src/ui/menuLists';
 
 const choice = (name: string, category?: string, mine = false): Choice<string> =>
   ({ name, category, mine, value: name, entry: () => ({ key: (mine ? 'my:' : '') + name, label: name, onSelect: () => { /* nothing */ } }) });
-const all = new Choices([choice('Waves', 'Ambient'), choice('Bells', 'Ambient'), choice('Canon', 'Classical'), choice('Ebb', 'ambient', true), choice('Wavelet', undefined, true)],
-  songCategories, { saved: 'Mine', none: 'none', placeholder: '', noMatch: '', emptyCategory: '' });
+const some = [choice('Waves', 'Ambient'), choice('Bells', 'Ambient'), choice('Canon', 'Classical'), choice('Ebb', 'ambient', true), choice('Wavelet', undefined, true)];
+const words = { saved: 'Mine', none: 'none', placeholder: '', noMatch: '', emptyCategory: '' }, all = new Choices(some, songCategories, words);
 /** Headings in brackets, and entries by name. */
 const read = (list: MenuEntry[]) => list.map(e => (e.kind === 'head' ? `[${e.label}]` : e.label));
 
@@ -16,6 +16,12 @@ describe('Choices', () => {
     expect(all.categories().map(c => [c.label, read(c.items)])).toEqual([['Ambient', ['Bells', 'Waves', '[Mine]', 'Ebb']], ['Classical', ['Canon']]]);
     expect(all.categories(['Pop & rock']).map(c => c.label)).toEqual(['Ambient', 'Classical', 'Pop & rock']);
     expect(read(all.saved().items)).toEqual(['Ebb', 'Wavelet']);
+  });
+
+  it('puts the user’s own first where the examples have a heading, also in a search', () => {
+    const own = new Choices(some, songCategories, { ...words, examples: 'Presets' });
+    expect(own.categories().map(c => read(c.items))).toEqual([['[Mine]', 'Ebb', '[Presets]', 'Bells', 'Waves'], ['Canon']]);
+    expect(read(own.search().find('b'))).toEqual(['[Ambient]', 'Ebb', 'Bells']);
   });
 
   it('gives each thing exactly the colour of its category, in the lists and in a search', () => {
