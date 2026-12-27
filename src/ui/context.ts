@@ -5,6 +5,7 @@ import type { AudioModule } from '../audio/AudioModule';
 import type { Multi } from '../core/multi';
 import type { Wave } from '../core/wavetable';
 import type { Song } from '../core/song';
+import type { Feed } from '../core/songFeeds';
 import type { AnalyseSubject } from './analysis/subject';
 import type { ModType, ModuleSpec, ModuleState } from '../core/types';
 
@@ -103,6 +104,8 @@ export interface PanelCtx {
   ports?: Record<string, string>;
   /** The module as it was in the instrument's original, if it has one (core/originalInstrument.ts). */
   was?: ModuleState;
+  /** What the module gets from its track and the song without a cable. */
+  feeds?: readonly Feed[];
 }
 
 /** Provides PanelCtx to the controls of one module panel. */

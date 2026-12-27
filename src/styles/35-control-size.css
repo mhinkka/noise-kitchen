@@ -1,0 +1,23 @@
+/* Controls smaller or larger than usual (ui/controlSize.ts): --ui is the size, and is there only when it is not the usual one.
+   --cz is the size a thing already has from what it is in, so that nothing is made smaller twice. It is set on the children of what is resized. */
+
+/* What is resized as a whole. New controls outside the rack, the lanes and the editors, which have their own zoom, go here */
+[data-sized] :is(.top>h1,.tb-item,.tb>button,.pal,.pal-strip,.trk-head,.mix-row,.lg-backs,.lg-scene,.lg-add,.lg-cell,.lg-empty,.subnav,.frz-note,.cbar,.guide>*,.ai-panel>:not(.split-bar),
+  .roll-corner>button,.roll-lanehead>*,.toast,.page-notice,.cbrowse,.cdev-offer){zoom:calc(var(--ui)/var(--cz,1))}
+[data-sized] :is(.top>h1,.tb-item,.tb>button,.pal,.pal-strip,.trk-head,.mix-row,.lg-backs,.lg-scene,.lg-add,.lg-cell,.lg-empty,.subnav,.frz-note,.cbar,.guide>*,.ai-panel>:not(.split-bar),
+  .roll-corner>button,.roll-lanehead>*,.toast,.page-notice,.cbrowse,.cdev-offer)>*{--cz:var(--ui)}
+
+/* What is placed by the app in pixels of the window, or takes a share of it: the box keeps those, and what is in it is resized */
+[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog]){zoom:calc(1/var(--cz,1))}
+[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog])>*{--cz:1;zoom:var(--ui)}
+[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog])>*>*{--cz:var(--ui)}
+
+/* --head is the width on the screen */
+[data-sized] .trk-head{width:calc(var(--head)/var(--ui))}
+[data-sized] .lg-heads{height:calc(44px*var(--ui))}
+[data-sized] .lg-row{min-height:calc(62px*var(--ui))}
+[data-sized] .kedit{width:calc(230px*var(--ui))}
+[data-sized] .modmenu{min-width:calc(240px*var(--ui))}
+[data-sized] :is(.pm-list,.pm-sub){min-width:calc(190px*var(--ui))}
+[data-sized] .loadm-pop{width:calc(310px*var(--ui))}
+[data-sized] .tbm{min-width:calc(250px*var(--ui))}

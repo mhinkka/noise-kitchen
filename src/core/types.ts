@@ -45,6 +45,8 @@ export interface ModuleDef {
   rests?: boolean;
   /** The input whose voltage lets the others through: while that is patched and at 0 V, nothing comes out. */
   openedBy?: string;
+  /** Keeps to the song's tempo by itself while the song plays (see SongFollower), except while something is patched into the input unless. */
+  inTime?: { readonly unless?: string };
   polyWidth?(params: Readonly<Record<string, number>>): number;
   /** For a module added at run time: the id of the family it belongs with in menus (see core/moduleGroups.ts); others go under Custom. */
   family?: string;

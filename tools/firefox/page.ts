@@ -199,6 +199,21 @@ async function checks() {
     for (const t of tabs) { t.click(); await wait(120); must(dialog.textContent!.length > 100, `the tab ${t.textContent} is empty`); }
     await closeDialogs();
   });
+  await check('makes the controls smaller, and opens menus where they belong', async () => {
+    const box = (e: HTMLElement) => e.getBoundingClientRect(), head = () => box(all('.trk-head')[0]).width, was = head();
+    const size = async (name: RegExp) => { await press(/^Settings$/); await press(name, '[role=dialog] label'); await closeDialogs(); };
+    await size(/^70%/);
+    try {
+      must(Math.abs(head() / was - 0.7) < 0.02, `the heads of the tracks went from ${was} to ${head()} pixels`);
+      const more = all('.trk-more').filter(seen)[0];
+      more.click(); await wait(150);
+      const menu = all('.modmenu')[0], last = all('button', menu).pop()!;
+      must(Math.abs(box(menu).left - box(more).left) < 3 && box(menu).top >= box(more).bottom, 'the menu is not under its button');
+      must(box(last).height < 32 && box(last).bottom <= box(menu).bottom + 1, 'the entries of the menu do not fit it');
+      frame.contentWindow!.dispatchEvent(new (frame.contentWindow as Window & typeof globalThis).KeyboardEvent('keydown', { key: 'Escape' }));
+    } finally { await size(/^100%/); }
+    must(head() === was, 'the usual size did not come back');
+  });
   await check('analyses a sample in a worker', async () => {
     await press(/^Settings$/);
     all('[role=tab]')[0].click(); await wait(120);

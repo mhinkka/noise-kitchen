@@ -9,6 +9,8 @@ const VIBRATO_RATE = 5.5;
 const FOLLOW = 0.004;
 /** The usual range of a pitch wheel, in semitones. A track's bend of so much is full scale on the Bend jack. */
 const USUAL_RANGE = 2;
+/** Where the voltages of the jacks Mod and Bend are kept among those planned. */
+const MOD = 0, BEND = 1;
 
 /** What the module lends for it. */
 export interface ExpressionHost {
@@ -41,7 +43,9 @@ export class Expression {
   }
 
   /** What the jack Mod is told to be at audio time t. */
-  modAt(t: number) { return this.planned.at(0, t) ?? 0; }
+  modAt(t: number) { return this.planned.at(MOD, t) ?? 0; }
+  /** What the jack Bend is told to be at audio time t. */
+  bendAt(t: number) { return this.planned.at(BEND, t) ?? 0; }
   /** How far the pitch wheel bends now, in semitones. */
   get wheelBend() { return this.wheel * this.range; }
   /** Follows the pitch wheel, from −1 to 1. */
@@ -57,7 +61,9 @@ export class Expression {
 
   private applyBend(t: number, atOnce = false) {
     const volts = (this.wheel * this.range + this.bend) / 12;
-    this.follow(this.bendJack.offset, Math.max(-5, Math.min(5, (this.wheel + this.bend / USUAL_RANGE) * 5)), t, atOnce);
+    const jack = Math.max(-5, Math.min(5, (this.wheel + this.bend / USUAL_RANGE) * 5));
+    this.follow(this.bendJack.offset, jack, t, atOnce);
+    this.planned.set(BEND, t, jack);
     if (volts && !this.pitch) this.pitch = this.toPitches(new ConstantSourceNode(this.host.ctx, { offset: 0 }));
     if (this.pitch) this.follow(this.pitch.offset, volts, t, atOnce);
   }
@@ -65,7 +71,7 @@ export class Expression {
   private applyMod(t: number) {
     const amount = Math.max(0, ...this.mod.values()), depth = amount * this.cents / 1200;
     this.follow(this.modJack.offset, amount * 10, t);
-    this.planned.set(0, t, amount * 10);
+    this.planned.set(MOD, t, amount * 10);
     if (depth && !this.vibrato) {
       this.vibrato = this.toPitches(new GainNode(this.host.ctx, { gain: 0 }));
       this.host.own(new OscillatorNode(this.host.ctx, { frequency: VIBRATO_RATE })).connect(this.vibrato);

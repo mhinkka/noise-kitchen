@@ -10,6 +10,7 @@ import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
 import { TIP_INSTRUMENTS, tipInstruments } from './instrumentChips';
 import { TIP_OPENS, tipOpens, type TipOpens } from './properties/tipOpens';
+import { controlSize } from './controlSize';
 import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
 import { headingColor, useTheme } from './themes';
@@ -143,6 +144,8 @@ export const NARROW = '(max-width: 700px)';
 
 /** Height of one menu entry, in pixels, for estimating a flyout's height before it is drawn. */
 export const ROW = 34;
+/** The same at the size the controls have now. */
+export const rowHeight = () => ROW * controlSize();
 
 /** What a tooltip shows, and how it opens: the tooltip fields of a menu entry. */
 export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown' | 'opens'>;
@@ -172,7 +175,7 @@ const tipOf = (e: MenuItem | MenuSub) =>
 
 /** Places a flyout of n entries beside the entry at rect: to its right (or left if there is no room), kept on screen. */
 export function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
-  const h = window.innerHeight, height = Math.min(Math.max(1, n) * ROW + 10, h - 2 * EDGE);
+  const h = window.innerHeight, height = Math.min(Math.max(1, n) * rowHeight() + 10, h - 2 * EDGE);
   // Open downwards from the entry, moving up only as far as needed to fit
   const top = Math.max(EDGE, Math.min(rect.top - 5, h - EDGE - height));
   const side: React.CSSProperties = rect.right + 2 + 200 <= window.innerWidth - EDGE

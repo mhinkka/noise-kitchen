@@ -74,7 +74,7 @@ export class TrackInAudio extends NoteModule {
 
 const trackin: ModuleSpec = {
   def: {
-    type: 'trackin', name: 'TRACK IN', full: 'Track notes and clock', hp: 11, color: moduleColor('trackin'),
+    type: 'trackin', name: 'TRACK IN', full: 'Track notes and clock', hp: 11, color: moduleColor('trackin'), inTime: {},
     params: [param('rate', 'Clock', 0, RATES.length - 1, 2, { step: 1, norand: true, fmt: v => '×' + (RATES[Math.round(v)] ?? 4) }), voicesParam, vibratoParam(50)],
     polyWidth: voiceCount,
     inputs: [],

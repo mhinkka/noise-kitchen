@@ -11,6 +11,7 @@ import { KEYS_SPAN, PianoKeys } from '../pianoKeys';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
 import { useSoundingPitches } from '../soundingPitches';
+import { VirtualJacks } from '../virtualJacks';
 import { changedKnob } from '../../core/undoLabels';
 import { type KeysAudio, MIDI_C4 } from '../../modules/keys';
 
@@ -55,6 +56,7 @@ export default function KeysPanel() {
     </PianoKeys>
     <p className="hint">{keyboard && 'Keys A–\' play, W E T Y U O P are sharps, Z / X shift octave. '}{midi}</p>
     <Grow />
+    <VirtualJacks kind="notes" />
     <Outs cols={14}>
       <J p="pv" out /><J p="pg" out /><J p="pvel" out />
       <J p="voct" out /><J p="gate" out /><J p="vel" out />

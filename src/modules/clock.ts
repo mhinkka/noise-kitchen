@@ -47,6 +47,9 @@ export class ClockAudio extends AudioModule {
     this.song = new SongFollower(() => host.song, id);
   }
 
+  /** While the song plays, it stands in for a clock. */
+  fed(p: string) { return p === 'ext' && !this.isPatched('ext') ? this.song.clock(1) : null; }
+
   /** Whether the clock is running, after the button and the Run input. */
   isRunning() { return this.running; }
 
@@ -138,7 +141,7 @@ export class ClockAudio extends AudioModule {
 
 const clock: ModuleSpec = {
   def: {
-    type: 'clock', name: 'CLOCK', full: 'Master clock', hp: 14, color: moduleColor('clock'),
+    type: 'clock', name: 'CLOCK', full: 'Master clock', hp: 14, color: moduleColor('clock'), inTime: { unless: 'ext' },
     params: [tempoParam(30, 300, 120), runParam()],
     inputs: [port('ext', 'Ext', 'gate'), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate')],
     outputs: [...RATIOS.map(([p, l]) => port(p, l, 'gate')), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate')],

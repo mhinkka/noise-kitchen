@@ -25,7 +25,7 @@ describe('the menu of a clip', () => {
   });
   it('leaves out what the recording editor has no use for, and what a place in the grid cannot do', () => {
     expect(has({ ...facts, take, where: 'editor' })).not.toContain('edit');
-    expect(groups({ ...facts, take, where: 'slot' })).toEqual([['fit', 'Volume: louder quieter level', 'Pitch: semis tune', 'Notes: melody drums bass', 'Playback: back repeat', 'Sample: sampleinfo analyse save'], ['whole'], ['remove']]);
+    expect(groups({ ...facts, take, where: 'slot' })).toEqual([['fit', 'Volume: louder quieter level', 'Pitch: semis tune', 'Playback: back repeat', 'Sample: sampleinfo analyse save'], ['whole'], ['remove']]);
   });
   it('begins with the beat in the recording editor, where a place in the grid can only be stretched', () => {
     const editor = { ...facts, take, where: 'editor' as const, hits: { grid: false, done: ['cuthits'] } };

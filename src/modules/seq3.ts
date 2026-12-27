@@ -66,6 +66,9 @@ export class Seq3Audio extends AudioModule {
     this.show(0, this.ctx.currentTime);
   }
 
+  /** While the song plays, it stands in for a clock. */
+  fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
+
   /** Whether the sequencer is running, after the button and the RUN input. */
   isRunning() { return this.running; }
 
@@ -208,7 +211,7 @@ export class Seq3Audio extends AudioModule {
 
 const seq3: ModuleSpec = {
   def: {
-    type: 'seq3', name: 'SEQ-3x8', full: 'Three-row sequencer', hp: 36, color: moduleColor('seq3'),
+    type: 'seq3', name: 'SEQ-3x8', full: 'Three-row sequencer', hp: 36, color: moduleColor('seq3'), inTime: { unless: 'clk' },
     params: [
       tempoParam(30, 300, 120),
       param('tcv', 'Tempo CV', -1, 1, 1, { fmt: bip }),

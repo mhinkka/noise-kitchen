@@ -3,6 +3,7 @@ import { usePanel, useAudio } from '../context';
 import { Grow, J, K, Knobs, Led, Outs, T } from '../controls';
 import { useLiveNotes } from '../liveNotes';
 import { useMidiInput } from '../midi';
+import { VirtualJacks } from '../virtualJacks';
 import { type MidiCvAudio, VOICES } from '../../modules/midicv';
 
 /** The panel of MIDI-CV. */
@@ -11,6 +12,7 @@ export default function MidiCvPanel() {
   const { mod } = usePanel();
   const player = useLiveNotes(audio, ['midi']);
   const status = useMidiInput(d => player()?.midi(d));
+  const told = `${status}${mod.params.poly < 0.5 ? ' · Mono: voice 1' : ''}`;
   return <>
     <Knobs cols={4}>
       <T p="poly" labels={['Mono', 'Poly']} />
@@ -18,11 +20,12 @@ export default function MidiCvPanel() {
       <K p="range" size="sm" />
       <K p="vib" size="sm" />
     </Knobs>
-    <div className="ledrow midileds" aria-label="Voices playing">
-      {VOICES.map(v => <Led key={v} color="var(--on)" get={() => (audio()?.isOn(v - 1) ? 1 : 0)} />)}
+    <div className="ledrow midileds">
+      <span role="group" aria-label="Voices playing">{VOICES.map(v => <Led key={v} color="var(--on)" get={() => (audio()?.isOn(v - 1) ? 1 : 0)} />)}</span>
+      <p className="hint" data-tip={told}>{told}</p>
     </div>
-    <p className="hint">{status}{mod.params.poly < 0.5 ? ' · Mono: voice 1' : ''}</p>
     <Grow />
+    <VirtualJacks kind="notes" />
     {/* One row per kind: the four voices, then their polyphonic jack */}
     <Outs cols={5}>
       {VOICES.map(v => <J key={'v' + v} p={'v' + v} out />)}<J p="pv" out />

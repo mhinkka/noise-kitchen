@@ -26,6 +26,7 @@ import { offlineApp } from './ui/offlineApp';
 import { HAS_WORKER } from './buildInfo';
 import './styles/index.css';
 import { startThemes } from './ui/themes';
+import { startControlSize } from './ui/controlSize';
 
 /** What is carried over a hot reload: the song, or the rack of a version before songs. */
 interface HotData { song?: unknown; patch?: unknown }
@@ -33,6 +34,7 @@ interface Hot { data?: HotData; ready?(cb: (d: HotData) => void): void; snapshot
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 
 startThemes();
+startControlSize();
 installDialogDrag();
 // Before anything slow, as the browser offers to install the app only once
 offlineApp.start(HAS_WORKER);

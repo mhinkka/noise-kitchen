@@ -53,6 +53,9 @@ export class TrigsAudio extends AudioModule {
     this.song = new SongFollower(() => host.song, id);
   }
 
+  /** While the song plays, it stands in for a clock. */
+  fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
+
   /** Schedules the steps that fall in the lookahead window, the song's or its own; does nothing while Clock is patched. */
   tick(now: number) {
     const mode = this.song.mode(this.params.run >= 0.5 && !this.isPatched('clk'));
@@ -111,7 +114,7 @@ export class TrigsAudio extends AudioModule {
 
 const trigs: ModuleSpec = {
   def: {
-    type: 'trigs', name: 'TRIGS', full: 'Drum trigger grid', hp: 26, color: moduleColor('trigs'),
+    type: 'trigs', name: 'TRIGS', full: 'Drum trigger grid', hp: 26, color: moduleColor('trigs'), inTime: { unless: 'clk' },
     params: [
       tempoParam(40, 240, 110),
       param('swing', 'Swing', 0, 1, 0, { fmt: pct }),

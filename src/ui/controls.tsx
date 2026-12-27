@@ -12,6 +12,7 @@ import { LONG_PRESS, LONG_PRESS_SLOP } from './gestures';
 import { useLatest, useRaf } from './hooks';
 import { ModuleMenu } from './moduleMenu';
 import { colors } from './themes';
+import { feedAt } from './songFeed';
 import { useTurned, type Turned } from './turnedKnobs';
 
 const KIND: Record<PortKind, string> = { audio: 'audio', cv: 'CV', gate: 'gate' };
@@ -391,18 +392,27 @@ export function T({ p, labels, className = 'tg', onToggle }: {
   </>;
 }
 
+/** The picture of a jack. Its hole is lit by --sig. */
+export const JackFace = () => (
+  <svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
+    <polygon points="0,-13 11.3,-6.5 11.3,6.5 0,13 -11.3,6.5 -11.3,-6.5" fill="url(#jNut)" stroke="var(--jack-edge)" strokeWidth=".6" />
+    <circle r={7.5} fill="var(--jack-hole)" stroke="var(--jack-ring)" strokeWidth="1.2" />
+    <circle r={4.2} className="sig" />
+  </svg>
+);
+
 /** Patch jack for port p; out marks an output. Outputs sit on the dark plate, as on Eurorack panels. */
 export function J({ p, out }: { p: string; out?: boolean }) {
-  const { mod, spec: { def, doc }, a, dragDir, ports } = usePanel();
+  const { mod, spec: { def, doc }, a, dragDir, ports, feeds } = usePanel();
   const pd = (out ? def.outputs : def.inputs).find(x => x.id === p);
   // Inside a sub-patch, the jacks that are the sub-patch's own get a ring and say so
   const own = ports?.[`${p}:${out ? 'o' : 'i'}`];
   if (!pd) throw new Error(`${def.name} has no ${out ? 'output' : 'input'} "${p}"`);
-  const dir = out ? 'o' : 'i';
+  const dir = out ? 'o' : 'i', fed = out ? undefined : feedAt(feeds, p);
   const side = out ? 'output' : 'input';
   const hot = dragDir !== null && dragDir !== dir;
   return (
-    <div className={'jack' + (hot ? ' hot' : '') + (own !== undefined ? ' own' : '')}>
+    <div className={'jack' + (hot ? ' hot' : '') + (own !== undefined ? ' own' : '') + (fed ? ' fed' : '')}>
       <span>{pd.label}</span>
       <div
         ref={el => a.reg(`${mod.id}:${p}:${dir}`, el)}
@@ -412,16 +422,12 @@ export function J({ p, out }: { p: string; out?: boolean }) {
         data-p={p}
         data-dir={dir}
         aria-label={`${def.name} ${pd.label} ${side}`}
-        data-tip={(own !== undefined ? `This is the sub-patch's ${side} “${own}”: cables plugged into “${own}” outside ${out ? 'carry' : 'arrive at'} this jack. ` : '') + ((out ? doc.outputs : doc.inputs)[p] ?? '')}
+        data-tip={(own !== undefined ? `This is the sub-patch's ${side} “${own}”: cables plugged into “${own}” outside ${out ? 'carry' : 'arrive at'} this jack. ` : '') + (fed ? `${fed} No cable is needed for this. ` : '') + ((out ? doc.outputs : doc.inputs)[p] ?? '')}
         data-tip-title={`${def.name} ${pd.label} ${side} · ${KIND[pd.kind]}`}
         onPointerDown={e => a.jackDown(e, mod.id, p, !!out)}
         onContextMenu={e => { e.preventDefault(); a.unplugJack(mod.id, p, !!out); }}
       >
-        <svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
-          <polygon points="0,-13 11.3,-6.5 11.3,6.5 0,13 -11.3,6.5 -11.3,-6.5" fill="url(#jNut)" stroke="var(--jack-edge)" strokeWidth=".6" />
-          <circle r={7.5} fill="var(--jack-hole)" stroke="var(--jack-ring)" strokeWidth="1.2" />
-          <circle r={4.2} className="sig" />
-        </svg>
+        <JackFace />
       </div>
     </div>
   );

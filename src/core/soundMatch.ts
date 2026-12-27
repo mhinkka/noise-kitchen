@@ -78,6 +78,15 @@ export interface MatchTask { to: SoundPrint; pitch: number; starts: readonly Mat
 /** What came of it. from: the start it grew from; before: how near that was untouched; turned: how many knobs stand elsewhere. */
 export interface Match { from: MatchStart; patch: Patch; before: Likeness; now: Likeness; turned: ShapingKnob[]; note: TryNote; tries: number }
 
+/** Whether an instrument is still the one it was, though perhaps changed: one put in its place has modules of its own. */
+export const sameInstrument = (was: Patch, now: Patch) => was === now || !now.modules.length || now.modules.some(m => was.modules.some(x => x.id === m.id));
+/** What was found, on the instrument as it is now: only the knobs that were turned, so that whatever changed while it was searched stays. Undefined if a module with one of them is gone. */
+export function matchedOnto(now: Patch, { from, patch, turned }: Pick<Match, 'from' | 'patch' | 'turned'>): Patch | undefined {
+  if (now === from.patch) return patch;
+  if (turned.some(k => !k.at.in(now)?.modules.some(m => m.id === k.module))) return undefined;
+  return withKnobs(now, turned, turned.map(k => placeOf(patch, k)));
+}
+
 /** How the work goes on. */
 export interface MatchWork {
   play: PlayNote;

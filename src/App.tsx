@@ -142,6 +142,7 @@ import { placedClips } from './core/timeline';
 import { Cables, cableTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
 import { addsToSelection, SelectButton, useTouchThere } from './ui/selectMore';
+import { useSongFeeds } from './ui/songFeed';
 import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/gestures';
 
 /** Where in the palette new cables start: a different colour each visit. */
@@ -221,13 +222,15 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     const from = originals.of(song, track);
     return from && counterpartsAt(root, from.patch, here);
   }, [originals, song, track, root, here]);
+  /** What the modules of the level shown get from the track and the song without a cable. */
+  const feeds = useSongFeeds(song, track, here);
+  /** Properties open of instruments and songs that are not in this song, from their tooltips; the last is on top. */
+  const [stored, setStored] = useState<readonly Stored[]>([]);
+  const showModules = useCallback((found: FoundModules) => setStored(s => [...s, { kind: 'modules', found }]), []);
   /**
    * Changes the instrument's name or description from the Instrument properties dialog. fresh starts a
    * new undo step (the first change after a field gets focus), so a burst of typing undoes in one step.
    */
-  /** Properties open of instruments and songs that are not in this song, from their tooltips; the last is on top. */
-  const [stored, setStored] = useState<readonly Stored[]>([]);
-  const showModules = useCallback((found: FoundModules) => setStored(s => [...s, { kind: 'modules', found }]), []);
   const editInfo = useCallback((info: InstrumentInfo, fresh: boolean) => {
     if (fresh) begin('Changed the instrument’s details');
     setRoot(p => withInfo(p, info));
@@ -1399,7 +1402,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
               {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
               {shownModules.map(m => <Panel key={`${track.id}:${m.id}`} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
                 selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
-                ports={view.boundary.get(m.id)} was={wasModules?.get(m.id)} />)}
+                ports={view.boundary.get(m.id)} was={wasModules?.get(m.id)} feeds={feeds.get(m.id)} />)}
               <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
                 onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
                 onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)), 'Changed a cable’s colour')}

@@ -98,6 +98,7 @@ import { scenesMenu } from '../launch/scenesMenu';
 import { useClipActs } from './useClipActs';
 import { useFades } from './useFades';
 import { headLayout } from './headLayout';
+import { controlSize } from '../controlSize';
 import { useMouseLane } from './useMouseLane';
 import { useTrackLoads } from './useTrackLoads';
 import { useKeptScroll } from '../viewMemory';
@@ -184,7 +185,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     ro.observe(scrollerRef.current!);
     return () => ro.disconnect();
   }, []);
-  const { kind: heads, width: head } = headLayout(width), narrow = heads === 'above';
+  const { kind: heads, width: head } = headLayout(width, controlSize()), narrow = heads === 'above';
   const beats = timelineBeats(shown, (width - head) / zoom);
 
   /** Does what deletes a track, and puts the keyboard on the one that takes its place, so that the next press of Delete means that one. */
@@ -452,7 +453,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} ducks={ducks} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer} onScroll={launch ? undefined : cursor.scrolled}>
         <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : ''))} ref={body} {...(launch ? {} : cursor.body)} style={{
-          width: launch ? Math.max(width, head + BACKS + (scenes.length + 1) * CELL) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
+          width: launch ? Math.max(width, head + (BACKS + (scenes.length + 1) * CELL) * controlSize()) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
           '--lines-ruler': barLines(barsShown, { until: beats, zoom }, 'var(--groove)', b => b), '--lines-bar': barLines(barsShown, { until: beats, zoom }, 'var(--edge)', b => b),
           '--lines-beat': zoom < 8 ? 'none' : barLines(barsShown, { until: beats, zoom }, 'var(--grid-beat)', beatLine),
         } as React.CSSProperties}>

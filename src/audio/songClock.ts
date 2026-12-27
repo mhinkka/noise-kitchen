@@ -2,7 +2,9 @@
 // sequencers use to keep to it. The transport (transport.ts) is the clock behind it.
 import type { Bars } from '../core/bars';
 import type { Harmony } from '../core/chordFollow';
+import { wrap } from '../core/params';
 import { stepsIn, type GridStep, type Span } from '../core/songTime';
+import { gateSignal, type FedSignal } from './fedSignal';
 
 /** The song as modules see it. */
 export interface SongClock {
@@ -42,12 +44,12 @@ export class SongFollower {
   private origin = 0;
   private resetDue = false;
 
-  /** clock: the song. id: the module's engine id. */
-  constructor(private readonly clock: () => SongClock, private readonly id: string) {}
+  /** song: the song around it. id: the module's engine id. */
+  constructor(private readonly song: () => SongClock, private readonly id: string) {}
 
   /** What runs the sequencer now. run: whether it is switched on. Ask at every tick, as switching off lets go of a hold. */
   mode(run: boolean): RunMode {
-    const song = this.clock();
+    const song = this.song();
     if (!run) { if (!song.playing) song.release(this.id); return 'off'; }
     if (!song.follows(this.id)) return 'free';
     if (song.playing) return 'song';
@@ -55,14 +57,14 @@ export class SongFollower {
   }
 
   /** The song's tempo now. */
-  get bpm() { return this.clock().bpm; }
+  get bpm() { return this.song().bpm; }
 
   /**
    * The steps newly due on a grid of perBeat steps to the beat. Each is given once. n counts from the start
    * of the song, or from the last reset, until the song jumps; it can be negative only after a jump is undone.
    */
   steps(perBeat: number): GridStep[] {
-    const song = this.clock();
+    const song = this.song();
     if (song.serial === this.seen) return [];
     this.seen = song.serial;
     const out: GridStep[] = [];
@@ -74,6 +76,12 @@ export class SongFollower {
       }
     }
     return out;
+  }
+
+  /** The song as a clock of perBeat pulses to the beat, each half as long as its step, for showing what it stands in for; null while the song does not run the sequencer. */
+  clock(perBeat: number): FedSignal | null {
+    const song = this.song();
+    return song.playing && song.follows(this.id) ? gateSignal(wrap(song.position() * perBeat, 1) < 0.5) : null;
   }
 
   /** Makes the next step the first one again, as a Reset does. */

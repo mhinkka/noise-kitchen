@@ -34,6 +34,8 @@ export interface Settings {
   showCpu: boolean;
   /** Hover time before a tooltip shows, in ms; 0 = no hover tooltips (keyboard focus still shows them). */
   tipDelay: number;
+  /** How large the controls without a zoom of their own are: 1 is normal (ui/controlSize.ts). */
+  controlSize: number;
   /** How far cables droop: 1 is normal. */
   cableSag: number;
   /** How opaque cables are, from CABLE_OPACITY.min to 1; one under the pointer is always fully opaque. */
@@ -164,6 +166,8 @@ export const UI_RATES: { id: UiRate; label: string }[] = [
   { id: 0, label: 'Off: displays stand still' },
 ];
 export const TIP_DELAYS = [{ id: 250, label: 'Quickly' }, { id: 550, label: 'Normally' }, { id: 1000, label: 'Slowly' }, { id: 0, label: 'Never on hover' }];
+/** The sizes of the controls to choose from. */
+export const CONTROL_SIZES = [0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3].map(id => ({ id, label: `${Math.round(id * 100)}%${id === 1 ? ' (normal)' : ''}` }));
 export const CABLE_SAGS = [{ id: 0.4, label: 'Tight' }, { id: 1, label: 'Normal' }, { id: 1.7, label: 'Loose' }];
 /** The cable opacity slider's range and step. */
 export const CABLE_OPACITY = { min: 0.2, max: 1, step: 0.05 };
@@ -193,7 +197,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -202,6 +206,7 @@ function load(): Settings {
     s.theme = themeOf(s.theme).id;
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
+    if (!CONTROL_SIZES.some(r => r.id === s.controlSize)) s.controlSize = d.controlSize;
     if (!CABLE_SAGS.some(r => r.id === s.cableSag)) s.cableSag = d.cableSag;
     s.cableOpacity = within(s.cableOpacity, CABLE_OPACITY, d.cableOpacity);
     if (!VIEWS.some(v => v.id === s.view)) s.view = d.view;

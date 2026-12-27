@@ -2356,4 +2356,26 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Several instruments are each tried with their knobs turned once** before the nearest are searched on from: how one sounds untouched tells little of what it can do. For a plucked sound the best of the basses came to 68 of 100 without that, and to 83 with it.
 - **The clock of the modules ticks half as often** while a note is rendered. In Firefox a render waits for the page at each tick, and a note took up to ten times as long.
 - **A processor closes its port when destroyed, and a render takes its engine apart.** In Firefox an open port keeps the processor and its whole audio context, about 7 MB for each note. The live app lost memory the same way with each instrument replaced.
+- **What the user changes during the assistant's search stays.** The song is free until the assistant's first edit, and a search takes over a minute, so only the knobs that were turned are written into the instrument as it is then (`matchedOnto`). If the track got another instrument meanwhile, nothing is written.
 - **It needs a note that sounds alone.** With other instruments under it, the search would bend the sound towards those.
+
+## 163. The rack shows what comes to a module without a cable
+
+- **The rule is in one place** (`core/songFeeds.ts`), beside `noteTargets`, and worked out on the instrument as the engine plays it, so that bypass and sub-patches need no rules of their own. A sub-patch shows what the modules inside it get.
+- **A module that keeps to the song's tempo says so in its definition** (`ModuleDef.inTime`), with the input that takes its place when patched. A test finds each module that has a `SongFollower` without it.
+- **A badge, and not a cable drawn from nowhere.** A cable can be unplugged and coloured; this cannot. The jacks it stands in for have a small arrow, so that nothing on the panel moves.
+- **It says who sends,** as the names of tracks are what the user knows.
+- **What comes is shown as voltages** (`AudioModule.fed`): `Engine.volts` counts it at an input beside the cables, so the jacks a module has are lit and read by themselves. A module without such inputs shows virtual jacks (`ui/virtualJacks.tsx`), which are not jacks to the cables at all.
+- **The voltages are worked out from the notes and the song's place,** not measured: they are what would have to come in, before Glide, bends and vibrato. Notes played by hand count too, as they make the sound as well.
+- **What is only kept from the last note gives no light.** The pitch and velocity voltages do stay after a note, and are told, but a light would say that something still comes in.
+- **QUANT and RETURN have none:** chords are not a voltage, and what comes to RETURN is what its outputs show.
+
+## 164. The size of the controls is CSS zoom on what holds them, never on the page
+
+- **Zooming the whole page would zoom the music too,** which has its own zoom, and every drag there counts in pixels. So `35-control-size.css` lists what is resized, and leaves out the rack, the lanes and the editors.
+- **Nothing is made smaller twice.** Controls lie in each other, as a menu in a toolbar. `--cz` tells what size a thing already has, and each takes only what is missing.
+- **Boxes the app places by pixels of the window keep those pixels** (menus, dialogs, the ⋯ panel): only what is in them is resized. So placing, dragging and resizing them needed no change.
+- **What counts in pixels with such controls asks `controlSize()`:** the width of the track heads, the room of a palette, how much fits in a toolbar.
+- **At the usual size nothing is written on the page,** so nobody who leaves the setting alone can meet a fault of it.
+- **Only in browsers that tell places after zoom as they are on the screen.** Older ones gave them as if there were no zoom, and menus would open in wrong places. It is tried out with an element, as a version number tells little.
+- **Marks on the ruler stay as they are,** as they lie on the timeline.

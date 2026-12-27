@@ -41,6 +41,9 @@ export class EuclidAudio extends AudioModule {
     this.song = new SongFollower(() => host.song, id);
   }
 
+  /** While the song plays, it stands in for a clock. */
+  fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
+
   /** Steps in channel c's pattern, and its hits and rotation. */
   pattern(c: Ch) {
     const n = clamp(Math.round(this.params['len' + c]), 1, MAX);
@@ -112,7 +115,7 @@ const steps = (v: number) => String(Math.round(v));
 
 const euclid: ModuleSpec = {
   def: {
-    type: 'euclid', name: 'EUCLID', full: 'Euclidean rhythms', hp: 15, color: moduleColor('euclid'),
+    type: 'euclid', name: 'EUCLID', full: 'Euclidean rhythms', hp: 15, color: moduleColor('euclid'), inTime: { unless: 'clk' },
     params: [
       tempoParam(40, 240, 120),
       runParam(),

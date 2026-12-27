@@ -2,7 +2,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLatest } from './hooks';
-import { EDGE, MenuLists, ROW, tipAttrs, type MenuContent, type MenuEntry, type MenuItem, type MenuSearch, type TipSource } from './menuLists';
+import { EDGE, MenuLists, rowHeight, tipAttrs, type MenuContent, type MenuEntry, type MenuItem, type MenuSearch, type TipSource } from './menuLists';
 import { subscribeSaved } from './savedChanges';
 import { ToolsMenuClose } from './toolsMenu';
 
@@ -14,7 +14,7 @@ const LIST_WIDE = 280;
  * where there is no room below, and at the right edge of the page where there is little room beside it. The place does not change while a search changes how many entries there are.
  */
 function overPageStyle(r: DOMRect, n: number): React.CSSProperties {
-  const h = window.innerHeight, w = window.innerWidth, top = Math.max(EDGE, Math.min(r.bottom + 4, h - EDGE - (n * ROW + 10)));
+  const h = window.innerHeight, w = window.innerWidth, top = Math.max(EDGE, Math.min(r.bottom + 4, h - EDGE - (n * rowHeight() + 10)));
   const across = w - r.left - EDGE < LIST_WIDE ? { left: 'auto', right: EDGE, maxWidth: w - 2 * EDGE } : { left: r.left, maxWidth: w - r.left - EDGE };
   return { position: 'fixed', top, ...across, minWidth: r.width, maxHeight: h - top - EDGE, overflowY: 'auto' };
 }

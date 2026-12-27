@@ -55,6 +55,9 @@ export class ArpAudio extends AudioModule {
     this.song = new SongFollower(() => host.song, id);
   }
 
+  /** While the song plays, it stands in for a clock. */
+  fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(this.perBeat) : null; }
+
   plannedVolts(port: string, _voice: number, t: number) { return port === 'voct' ? this.planned.at(0, t) : undefined; }
 
   /** Whether the gate is high now. */
@@ -166,7 +169,7 @@ export class ArpAudio extends AudioModule {
 
 const arp: ModuleSpec = {
   def: {
-    type: 'arp', name: 'ARP', full: 'Arpeggiator', hp: 11, color: moduleColor('arp'),
+    type: 'arp', name: 'ARP', full: 'Arpeggiator', hp: 11, color: moduleColor('arp'), inTime: { unless: 'clk' },
     params: [
       param('mode', 'Mode', 0, ARP_MODES.length - 1, 0, { step: 1, fmt: v => ARP_MODES[Math.round(v)] }),
       param('rate', 'Rate', 0, RATES.length - 1, 3, { step: 1, fmt: v => RATES[Math.round(v)][1] }),

@@ -1,0 +1,14 @@
+/* What a module gets from its track and the song without a cable (ui/songFeed.tsx): the badge at the left of its name, and the mark at a jack */
+.feed-tag{position:absolute;left:5px;top:6px;z-index:1;display:flex;gap:3px;padding:2px 4px;border-radius:calc(4px*var(--corner));background:var(--frame);color:var(--accent);line-height:0;cursor:help}
+.mod:has(>.feed-tag) .screw.tl{display:none}
+/* A narrow module has no room for it there: under the name */
+@container (max-width:130px){.feed-tag{position:static;align-self:center;width:max-content;margin:3px auto 0}}
+.jack.fed .jk{position:relative}
+/* An arrow pointing into the jack from its left */
+.jack.fed .jk::before{content:"";position:absolute;z-index:1;left:-5px;top:9px;border:5px solid transparent;border-right:0;border-left:7px solid var(--accent);filter:drop-shadow(0 0 1px var(--frame)) drop-shadow(0 0 1px var(--frame));pointer-events:none}
+/* Virtual jacks (ui/virtualJacks.tsx): as other inputs, but with a dashed rim, as nothing can be plugged into them */
+.vjack,.vjack .jk{cursor:help}
+.vjack polygon{fill:none;stroke:currentColor;stroke-width:1.4;stroke-dasharray:3 2.2}
+.ports:has(>.vjack){padding-block:0}
+/* MIDI-CV has room for them only with its rows closer together */
+@container (max-width:260px){.ports:has(>.vjack){margin-top:-6px}.ports:has(>.vjack)+.outs{row-gap:1px;padding-block:3px}}

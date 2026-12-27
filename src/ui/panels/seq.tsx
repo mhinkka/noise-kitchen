@@ -5,6 +5,7 @@ import { usePanel, useAudio } from '../context';
 import { TempoK } from '../tempoKnob';
 import { Grow, J, K, Knobs, Outs, T } from '../controls';
 import { useRaf } from '../hooks';
+import { VirtualJacks } from '../virtualJacks';
 import { changedKnob } from '../../core/undoLabels';
 import { type SeqAudio, STEP_IDS } from '../../modules/seq';
 
@@ -39,6 +40,7 @@ export default function SeqPanel() {
       })}
     </div>
     <Grow />
+    <VirtualJacks kind="tempo" />
     <Outs><J p="gate" out /><J p="voct" out /></Outs>
   </>;
 }

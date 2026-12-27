@@ -3,7 +3,9 @@
 import type { AudioHost } from '../audio/AudioModule';
 import { DspModule } from '../audio/DspModule';
 import { KitDsp } from '../audio/kitDsp';
+import { noteSignal } from '../audio/fedSignal';
 import { LiveNotes } from '../audio/liveNotes';
+import { PlayedNotes } from '../audio/playedNotes';
 import type { NoteReceiver, NoteSource } from '../audio/noteReceiver';
 import { moduleColor } from '../core/moduleGroups';
 import { clamp, param, port } from '../core/params';
@@ -35,6 +37,8 @@ export class KitAudio extends DspModule implements NoteReceiver {
   private readonly lanes: ConstantSourceNode[] = [];
   private lane = 0;
   private readonly live: LiveNotes;
+  /** The notes given to it, by their source, for showing them at its jacks. */
+  private readonly played = new PlayedNotes();
   /** When each drum was last struck. */
   private readonly hits = new Map<number, number>();
 
@@ -63,6 +67,8 @@ export class KitAudio extends DspModule implements NoteReceiver {
       this.host.resume();
       this.live.on(n, vel, t);
     }
+    this.played.forget(this.ctx.currentTime);
+    this.played.start(source, n, t, vel);
     const { offset } = this.lanes[this.lane];
     this.lane = (this.lane + 1) % LANES;
     const byHand = source !== 'track';
@@ -70,9 +76,18 @@ export class KitAudio extends DspModule implements NoteReceiver {
     offset.setValueAtTime(0, t + (byHand ? HAND_HOLD : LANE_HOLD));
   }
 
-  /** A drum rings out by itself; only a recording needs to know that the key is up. */
-  noteOff(n: number, t = this.ctx.currentTime, source: NoteSource = 'live') { if (source === 'live') this.live.off(n, t); }
-  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') { if (source === 'live') this.live.allOff(t); }
+  /** Its notes, as the Gate, V/Oct and Vel that would strike the same drums. */
+  fed(p: string) { return noteSignal(this.played, p, this.ctx.currentTime, Math.round(this.params.drum)); }
+
+  /** A drum rings out by itself; only a recording, and the light of the Gate jack, need to know that the key is up. */
+  noteOff(n: number, t = this.ctx.currentTime, source: NoteSource = 'live') {
+    if (source === 'live') this.live.off(n, t);
+    this.played.end(source, n, t);
+  }
+  allOff(t = this.ctx.currentTime, source: NoteSource = 'live') {
+    if (source === 'live') this.live.allOff(t);
+    this.played.endAll(t, source);
+  }
 
   /** Lets go of everything played live, when the panel goes away. */
   release() { this.allOff(); }

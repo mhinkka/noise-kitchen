@@ -12,6 +12,7 @@ import type { AudioHost, AudioModule } from './AudioModule';
 import { Automation, type Drivable } from './automation';
 import { HeldNotes } from './heldNotes';
 import { KnobRecorder } from './knobRecorder';
+import { strengthOf } from './fedSignal';
 import type { NoteReceiver } from './noteReceiver';
 import { PolyModule } from './PolyModule';
 import { OutputDelay, outputDelayOf } from './outputDelay';
@@ -484,19 +485,20 @@ export class Engine implements AudioHost {
   now() { return this.ctx.currentTime; }
 
   /**
-   * Signal strength at a jack, 0–1 (1 = 5 V peak or more), for patched jacks only: an output shows
-   * its own signal, an input the strongest signal arriving on its cables. Unpatched jacks read 0.
+   * Signal strength at a jack, 0–1 (1 = 5 V peak or more): an output shows its own signal, an input the strongest
+   * signal arriving on its cables or from the song (see AudioModule.fed). Other unpatched jacks read 0.
    */
   signal(moduleId: string, port: string, out: boolean) {
     return Math.min(1, (this.volts(moduleId, port, out) ?? 0) / FULL_SCALE);
   }
 
   /**
-   * The peak voltage at a jack over the last few milliseconds, or null when no cable is plugged in.
-   * An output reads its own signal; an input the strongest signal arriving on its cables.
+   * The peak voltage at a jack over the last few milliseconds, or null when nothing comes there.
+   * An output reads its own signal; an input the strongest signal arriving on its cables or from the song.
    */
   volts(moduleId: string, port: string, out: boolean): number | null {
-    let peak: number | null = null;
+    const fed = out ? null : this.mods.get(moduleId)?.fed(port);
+    let peak = fed ? strengthOf(fed) : null;
     for (const c of this.cables.values()) {
       const end = out ? c.from : c.to;
       if (end.m !== moduleId || end.p !== port) continue;

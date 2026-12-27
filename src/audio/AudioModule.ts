@@ -1,5 +1,6 @@
 // Base class for the audio side of every module.
 import type { ModuleState } from '../core/types';
+import type { FedSignal } from './fedSignal';
 import { glide, SMOOTH } from './glide';
 import type { SongClock } from './songClock';
 
@@ -208,6 +209,9 @@ export abstract class AudioModule {
 
   /** The voltage an output will have at audio time t, from modules that schedule notes ahead; undefined from all others. voice: the channel of a polyphonic output. */
   plannedVolts(_port: string, _voice: number, _t: number): number | undefined { return undefined; }
+
+  /** What an input gets without a cable now, from the track or the song, as a voltage; null where nothing comes that way. */
+  fed(_port: string): FedSignal | null { return null; }
 
   /** Stops computing, or goes on, for modules marked rests in their definition (see VoiceRest). What is connected to nothing costs nothing. */
   rest(_on: boolean) { /* a module of browser nodes rests by itself once its outputs are unplugged */ }

@@ -7,9 +7,9 @@ import { headLayout } from '../../src/ui/tracks/headLayout';
 const SCROLLBAR = 17;
 
 it('lies over a small view, but not over one not measured yet', () => {
-  expect([0, 375, 709, 710, 1400].map(liesOver)).toEqual([false, true, true, false, false]);
+  expect([0, 375, 709, 710, 1400].map(w => liesOver(w))).toEqual([false, true, true, false, false]);
 });
 
 it('leaves room for the heads beside the timelines at every width where it stands beside the view', () => {
-  for (let row = 300; row < 1600; row++) if (!liesOver(row)) expect(headLayout(row - PALETTE_WIDTH - SCROLLBAR).kind).not.toBe('above');
+  for (const size of [0.6, 1, 1.3]) for (let row = 300; row < 1600; row++) if (!liesOver(row, size)) expect(headLayout(row - PALETTE_WIDTH * size - SCROLLBAR, size).kind, `${row} at ${size}`).not.toBe('above');
 });

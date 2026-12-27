@@ -15,6 +15,7 @@
 .pal-item{position:relative;display:inline-flex}
 .pal-swatch{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #0008;box-shadow:0 0 0 1px #ffffff22;cursor:pointer}
 .pal-swatch:hover,.pal-swatch:focus-within{box-shadow:0 0 0 2px var(--strong)}
+.pal-swatch{position:relative}
 .pal-swatch input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .lib .palette button.pal-del{min-width:0;min-height:0;position:absolute;top:-6px;right:-8px;width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--edge);background:var(--menu);color:var(--ink-dim);font-size:12px;line-height:1;cursor:pointer}
 @media (any-pointer:coarse){.palette{gap:14px 20px;padding-top:10px}.lib .palette button.pal-del{width:24px;height:24px;top:-10px;right:-14px}}
@@ -85,7 +86,7 @@
 .lib .saved-details summary{font:700 15px/1.6 var(--cond);color:var(--ink-soft)}
 .lib .saved-details .saved{margin-top:8px}
 /* Tabs in dialogs (ui/tabs.tsx) */
-.tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--line);flex:none}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;padding:0 20px;border-bottom:1px solid var(--line);flex:none}
 .lib .tabs button[role=tab]{min-height:40px;padding:8px 16px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--mute);font:700 15px/1 var(--cond);letter-spacing:.02em;cursor:pointer;margin-bottom:-1px}
 .lib .tabs button[role=tab]:hover{background:color-mix(in srgb,var(--strong) 3.9%,transparent);color:var(--ink-soft)}
 .lib .tabs button[role=tab].on{color:var(--accent-ink);border-bottom-color:var(--accent)}

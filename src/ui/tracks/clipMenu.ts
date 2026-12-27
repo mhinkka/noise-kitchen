@@ -125,7 +125,8 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
         ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
       ]),
       ...subMenu('pitch', 'Pitch', [semisItem(take), TUNE_ITEM, ...clearItems(take, 'bends')]),
-      ...subMenu('notes', 'Notes', [...NOTES_ITEMS, ...(slot ? [] : [rebuildItem(unheard)])]),
+      // They go on a track of their own, over the recording on the timeline, which a place in the grid has none of
+      ...(slot ? [] : subMenu('notes', 'Notes', [...NOTES_ITEMS, rebuildItem(unheard)])),
       ...subMenu('chords', 'Chords', follow),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [

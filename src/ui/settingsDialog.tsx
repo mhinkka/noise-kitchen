@@ -12,10 +12,11 @@ import { themeOf } from '../core/themes';
 import { ThemePicker } from './themePicker';
 import { Choice, Toggle } from './settingRows';
 import { MidiSettings } from './midiSettings';
+import { canSizeControls } from './controlSize';
 import { ResizeGrip } from './dialogResize';
 import { ToolbarSettings } from './toolbarSettings';
 import { Tabs, tabPanelProps, type TabDef } from './tabs';
-import { CABLE_SAGS, setSettings, TAKE_SHIFTS, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
+import { CABLE_SAGS, CONTROL_SIZES, setSettings, TAKE_SHIFTS, TIP_DELAYS, UI_RATES, useSettings, type UiRate } from './settings';
 
 /**
  * Buttons for sound that is late or still playing after it was stopped: start the audio afresh, or,
@@ -34,6 +35,16 @@ function RestartAudio({ delay }: { delay: OutputDelay }) {
       </span>
     </p>
   );
+}
+
+/** Gives the controls another size, with the choice kept in sight as the dialog changes with it. */
+function sizeControls(size: number) {
+  setSettings({ controlSize: size });
+  requestAnimationFrame(() => {
+    // Only the page of the dialog moves: scrollIntoView would also move the dialog's own box, which cannot be scrolled back
+    const at = document.activeElement?.closest('label'), page = at?.closest('.lib-one');
+    if (at && page) page.scrollTop += (at.getBoundingClientRect().top - page.getBoundingClientRect().top - page.getBoundingClientRect().height / 2) / size;
+  });
 }
 
 /** The tabs of Settings. */
@@ -78,6 +89,9 @@ export function SettingsDialog({ onClose, onWelcome, onSamples, delay, sampleRat
             </div>
             <InstallRow />
             <BackupRow />
+            {canSizeControls() ? <Choice label="Size of controls" value={s.controlSize} options={CONTROL_SIZES} onChange={sizeControls}
+              help="How large the buttons, menus, dialogs, toolbars, palettes, track heads and the mixer are. Smaller ones leave more room for the music, and suit a mouse or a pen; larger ones are easier to hit with a finger. The timeline, the editors and the rack have a zoom of their own." />
+              : <p className="empty">This browser is too old to change the size of the controls. A newer version of it can.</p>}
             <Choice label="Tooltips" value={s.tipDelay} options={TIP_DELAYS} onChange={v => setSettings({ tipDelay: v })}
               help="How soon help appears when the mouse rests on a knob, jack or menu entry. Keyboard focus and taps on jacks still show it." />
             <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}

@@ -2,6 +2,7 @@
 import { AudioModule, type AudioHost } from './AudioModule';
 import { voiceCount } from '../core/voiceCount';
 import { Expression } from './expression';
+import { noteSignal, type FedSignal } from './fedSignal';
 import { LiveNotes } from './liveNotes';
 import type { NoteReceiver, NoteSource } from './noteReceiver';
 import { PlannedVolts } from './plannedVolts';
@@ -92,7 +93,7 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
       this.live.on(n, vel, t);
     }
     this.played.forget(this.ctx.currentTime);
-    this.played.start(source, n, t);
+    this.played.start(source, n, t, vel);
     this.voices.noteOn(n, vel, t, source);
   }
 
@@ -139,6 +140,12 @@ export abstract class NoteModule extends AudioModule implements NoteReceiver {
 
   /** The notes whose keys are down now, whoever plays them: hands, a track or the piano roll. */
   pitchesNow(): number[] { return this.played.at(undefined, this.ctx.currentTime); }
+
+  /** Its notes and wheels as voltages, for its virtual jacks. */
+  fed(jack: string): FedSignal | null {
+    const t = this.ctx.currentTime;
+    return jack === 'bend' ? { volts: this.expression.bendAt(t) } : jack === 'mod' ? { volts: this.expression.modAt(t) } : noteSignal(this.played, jack, t);
+  }
 
   /** Whether any note is sounding. */
   gateOpen() { return this.voices.anyOn(); }

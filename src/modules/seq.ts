@@ -33,6 +33,9 @@ export class SeqAudio extends AudioModule {
     this.song = new SongFollower(() => host.song, id);
   }
 
+  /** The song stands in for a clock that it has no input for. */
+  fed(p: string) { return p === 'clk' ? this.song.clock(4) : null; }
+
   /** Schedules the steps that fall within the lookahead window, a sixteenth note each: the song's, or its own. */
   tick(now: number) {
     const mode = this.song.mode(this.params.run >= 0.5);
@@ -84,7 +87,7 @@ export class SeqAudio extends AudioModule {
 
 const seq: ModuleSpec = {
   def: {
-    type: 'seq', name: 'SEQ-8', full: 'Step sequencer', hp: 26, color: moduleColor('seq'),
+    type: 'seq', name: 'SEQ-8', full: 'Step sequencer', hp: 26, color: moduleColor('seq'), inTime: {},
     params: [
       tempoParam(40, 240, 120),
       param('len', 'Length', 0.05, 0.95, 0.5),

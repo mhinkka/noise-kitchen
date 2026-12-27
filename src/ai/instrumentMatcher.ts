@@ -6,7 +6,7 @@ import { ToolInputError } from '../core/ai/toolInput';
 import type { ToolOutcome } from '../core/ai/toolOutcome';
 import { instrumentName } from '../core/instrumentInfo';
 import { swapInstrument, trackName, updateInstrument, type Song } from '../core/song';
-import type { Match, MatchStart, MatchWork } from '../core/soundMatch';
+import { matchedOnto, sameInstrument, type Match, type MatchStart, type MatchWork } from '../core/soundMatch';
 import { freshIds } from '../core/patch';
 import type { Patch } from '../core/types';
 import type { SongEditor } from './songEditor';
@@ -38,11 +38,18 @@ export class InstrumentMatcher {
       if (!m) throw new ToolInputError('Nothing could be compared: those seconds of the sample are silent, or the instrument makes no sound with a single note. Try the note with analyze_sound.');
       const other = m.from !== own, told = matchedText(m, other, late()), what = `Matched “${m.from.name}” on ${trackName(track)} to “${sample!.name}”: ${m.before.score} → ${m.now.score} of 100 alike`;
       if (!m.turned.length && !other) return { text: told, error: false, chip: what };
+      let changed = false;
       const done = await this.editor.apply(() => {
-        if (!this.song().tracks.some(t => t.id === track.id)) throw new ToolInputError('That track is not in the song any more.');
-        return { changes: [{ text: what, track: track.id }], carryOut: set => set(other ? swapInstrument(this.song(), track.id, { ...freshIds(m.patch), name: m.from.name }) : updateInstrument(this.song(), track.id, () => m.patch)) };
+        // The song was free for the user to change during the search, and what they did stays
+        const now = this.song().tracks.find(t => t.id === track.id)?.instrument;
+        if (!now) throw new ToolInputError('That track is not in the song any more.');
+        const next = !sameInstrument(track.instrument, now) ? undefined : other ? { ...freshIds(m.patch), name: m.from.name } : matchedOnto(now, m);
+        if (!next) throw new ToolInputError(`The user changed the instrument of ${trackName(track)} during the search, so that what was found does not fit it any more. Nothing was changed. Ask them before you try again.`);
+        changed = now !== track.instrument;
+        return { changes: [{ text: what, track: track.id }], carryOut: set => set(other ? swapInstrument(this.song(), track.id, next) : updateInstrument(this.song(), track.id, () => next)) };
       });
-      return done.error ? done : { ...done, text: `${told}${other ? '\nIts modules have new ids: read_instrument tells them.' : ''}` };
+      const more = other ? '\nIts modules have new ids: read_instrument tells them.' : changed ? '\nThe user changed the instrument during the search. That was kept, so it may sound otherwise than told here.' : '';
+      return done.error ? done : { ...done, text: `${told}${more}` };
     } catch (e) {
       if (signal.aborted) return { text: 'The user stopped it.', error: true };
       if (e instanceof ToolInputError) return { text: e.message, error: true };

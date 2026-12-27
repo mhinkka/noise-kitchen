@@ -60,7 +60,7 @@ export function AskForm({ loop, running, focus, field, onFiles }: {
       {problem && <p className="ai-note problem" role="alert">{problem}</p>}
       <AttachmentChips files={files} onRemove={name => draft.removeFile(name)} />
       {way === 'plan' && files.some(f => f.kind === 'picture') && <p className="ai-note">The assistant sees a picture only with the question it comes with. Attach it again to ask more about it later.</p>}
-      <textarea ref={field} value={text} rows={2} style={{ minHeight: `min(${height}px, 50vh)` }} aria-label={running ? 'Add guidance for the assistant' : 'Ask the assistant'}
+      <textarea ref={field} value={text} rows={2} style={{ minHeight: `calc(min(${height}px, 50vh)/var(--ui, 1))` }} aria-label={running ? 'Add guidance for the assistant' : 'Ask the assistant'}
         placeholder={running ? 'Add guidance… (read at the assistant’s next step)' : 'Ask the assistant… (Enter sends, Shift+Enter starts a new line)'}
         onChange={e => draft.set(e.target.value)}
         onPaste={e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); onFiles(f); return; }

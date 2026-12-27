@@ -10,7 +10,7 @@
 /* Out of the toolbar for want of room, but still laid out, to know when it fits again */
 .tb-item.away{position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none}
 .tb .tport-at{margin-left:0}
-/* With the gap before it, as wide as MORE in ui/toolbar.tsx */
+/* With the gap before it, as wide as moreRoom in ui/toolbar.tsx */
 .tools .tb-more{box-sizing:border-box;width:36px;padding:0}
 .tools .tb-more.on{background:var(--hover)}
 .tbm{position:fixed;z-index:59;box-sizing:border-box;width:max-content;min-width:250px;max-width:calc(100vw - 16px);padding:6px;overflow-y:auto;overscroll-behavior:contain;background:var(--menu);border:1px solid var(--edge);border-radius:calc(8px*var(--corner));box-shadow:0 12px 30px var(--cast);outline:none}

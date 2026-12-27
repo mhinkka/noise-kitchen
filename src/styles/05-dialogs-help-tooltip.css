@@ -58,6 +58,8 @@
 .set-opts{display:flex;flex-wrap:wrap;gap:6px}
 .set-opts label{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--edge);border-radius:calc(18px*var(--corner));background:var(--raised);cursor:pointer;font-size:14px}
 .set-opts label.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
+/* Each hidden input lies in its own label: against the dialog, the browser would scroll the dialog itself to show the one with the focus */
+.set-opts label{position:relative}
 .set-opts input{position:absolute;opacity:0;pointer-events:none}
 .set-opts label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .set-check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
@@ -107,8 +109,8 @@
 .ai-policy-fold{margin-top:8px;font-size:13px}
 .ai-policy-fold summary{cursor:pointer;color:var(--accent-ink)}
 /* Settings' General tab: a button with a line beside it */
-.set-btn-row{display:flex;align-items:center;gap:12px;margin:0 0 10px}
-.set-btn-row .empty{flex:1;margin:0}
+.set-btn-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px}
+.set-btn-row .empty{flex:1 1 170px;margin:0}
 .set-btn-row button{flex:none}
 /* Low dialog headers: a smaller title and close button, about half the height they had */
 .lib>header h2{font-size:20px}

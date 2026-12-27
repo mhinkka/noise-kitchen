@@ -4,15 +4,16 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { fitItems, gapsAfter, type FitItem } from '../core/toolbarFit';
 import { pinKey, TOOLBARS, type ToolbarId, type ToolDef, type ToolId } from '../core/toolbars';
+import { controlSize } from './controlSize';
 import { useSettings } from './settings';
 import { ToolsMenu } from './toolsMenu';
 
-/** The room the ⋯ button takes, with the gap before it, in pixels: see .tb-more in 22-toolbar.css. */
-const MORE = 42;
+/** The room the ⋯ button takes, with the gap before it, in pixels: see .tb-more in 22-toolbar.css. The button has the size of the controls, the gap does not. */
+const moreRoom = () => 6 + 36 * controlSize();
 
 /** The toolbar. nodes: the control of each item, or nothing for one there is no use for now; last: what always shows at the right end, after the ⋯ button. */
 export function Toolbar<B extends ToolbarId>({ id, className = '', nodes, last }: { id: B; className?: string; nodes: Readonly<Record<ToolId<B>, React.ReactNode>>; last?: React.ReactNode }) {
-  const { toolbarPins, toolbarLines } = useSettings();
+  const { toolbarPins, toolbarLines, controlSize: size } = useSettings();
   const { label } = TOOLBARS[id], given = nodes as Readonly<Record<string, React.ReactNode>>;
   const items = (TOOLBARS[id].items as readonly ToolDef[]).filter(x => given[x.id]);
   const row = useRef<HTMLDivElement>(null);
@@ -24,7 +25,7 @@ export function Toolbar<B extends ToolbarId>({ id, className = '', nodes, last }
     if (!el) return;
     const of = Object.fromEntries([...el.querySelectorAll<HTMLElement>(':scope > .tb-item')].map(x => [x.dataset.tool!, Math.ceil(x.getBoundingClientRect().width)]));
     // The same whether the ⋯ button is there or not
-    const room = el.clientWidth ? el.clientWidth + (el.parentElement!.querySelector(':scope > .tb-more') ? MORE : 0) : Infinity;
+    const room = el.clientWidth ? el.clientWidth + (el.parentElement!.querySelector(':scope > .tb-more') ? moreRoom() : 0) : Infinity;
     setSizes(s => (s.room === room && Object.keys(of).length === Object.keys(s.of).length && Object.keys(of).every(k => of[k] === s.of[k]) ? s : { room, of }));
   }, []);
   const ids = items.map(x => x.id).join();
@@ -34,11 +35,11 @@ export function Toolbar<B extends ToolbarId>({ id, className = '', nodes, last }
     watch.observe(row.current!);
     row.current!.querySelectorAll(':scope > .tb-item').forEach(x => watch.observe(x));
     return () => watch.disconnect();
-  }, [ids, measure]);
+  }, [ids, measure, size]);
 
   const lines = toolbarLines.includes(id), pins = new Set(items.filter(x => toolbarPins.includes(pinKey(id, x.id))).map(x => x.id));
   const all: FitItem[] = items.map(x => ({ id: x.id, rank: x.rank, group: x.group, width: sizes.of[x.id] ?? 0 }));
-  const { shown, wraps, more } = lines ? { shown: new Set(items.map(x => x.id)), wraps: true, more: false } : fitItems(all, sizes.room, pins, MORE);
+  const { shown, wraps, more } = lines ? { shown: new Set(items.map(x => x.id)), wraps: true, more: false } : fitItems(all, sizes.room, pins, moreRoom());
   const gaps = gapsAfter(all.filter(x => shown.has(x.id)));
   const firstEnd = items.find(x => x.end)?.id;
 

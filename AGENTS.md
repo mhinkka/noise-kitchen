@@ -20,7 +20,7 @@ instrument stands for (`core/generalMidi.ts`), chords and velocity in the instru
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
-| `npm test` | Vitest, about 2150 tests, under twenty seconds |
+| `npm test` | Vitest, about 2300 tests, under twenty seconds |
 | `npm run check:firefox` | Builds, then tries the app in the Firefox of this computer (`tools/firefox/`, decision 133): run it after changes to drawing, sound or storage, and add a check to `page.ts` for a fault that only a browser shows |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
@@ -251,6 +251,10 @@ that renders (`renderAlone`) and keeps the samples; `ui/tracks/bounceDialog.tsx`
 
 **Original instruments:** `core/originalInstrument.ts` pairs the modules of a track's instrument with those of what it was made from, and `Originals` (`ui/originals.ts`) finds that: the copy in the saved or example song, the instrument saved in this browser, or the built-in one.
 *Reload instrument* goes back to it, and `PanelCtx.was` has the module as it was there, for the orange marks on knobs. See decision 113.
+
+**From the song without a cable:** `core/songFeeds.ts` says what each module gets from its track and the song (notes, tempo, chords, the sound of other tracks), and `ui/songFeed.tsx` marks it on the panels and jacks. A module with a `SongFollower` needs `inTime` in its definition. What comes that way is told as voltages by `AudioModule.fed` (`audio/fedSignal.ts`), which light the inputs concerned; a module without such inputs shows them in `ui/virtualJacks.tsx`. See decision 163.
+
+**Size of controls:** `settings.controlSize` is CSS zoom on what `styles/35-control-size.css` lists, through `ui/controlSize.ts`. A new control outside the rack, the lanes and the editors that is in none of those must be added there: in the first list, or in the second if the app places its box in pixels of the window. Pixels counted against such controls are multiplied by `controlSize()`. See decision 164.
 
 **Metronome and capture:** `audio/metronome.ts` clicks with the song, and with `settings.metronomeAlways` also alone while it stands still, in bars of its own (`placeAt`). `engine.played` (`audio/playedBuffer.ts`) then keeps what is played live, and `core/capture.ts` says which of it
 is the take and writes it in; `ui/useCapture.ts` carries that out. How many beats are counted in is `countIn` in `ui/useRecording.ts`, for every kind of recording. See decision 157.
