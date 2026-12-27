@@ -16,18 +16,18 @@
 .tools.viewbar:has([aria-expanded=true]){z-index:60}
 .rack-pane{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0}
 
-.tools .viewsw button{display:flex;align-items:center;justify-content:center;min-width:32px;padding:4px 6px}
+.tools .viewsw button{display:flex;align-items:center;justify-content:center;min-width:32px;padding:2px 6px}
 .tools .viewsw button.on{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
 
 /* The song's controls in the toolbar */
 /* On a phone they go on a second line rather than being squeezed until their texts are cut */
 .tools .tport{align-items:center;flex-wrap:wrap}
 .tport>*{flex:none}
-.tools .tport button{display:flex;align-items:center;justify-content:center;min-width:34px;padding:4px 6px}
+.tools .tport button{display:flex;align-items:center;justify-content:center;min-width:34px;padding:2px 6px}
 .tools .tport button.on:where(:not(.tl-metro)){background:var(--on-fill-bg);border-color:var(--on-edge);color:var(--on-text)}
 .tport-at{position:relative;margin-left:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;padding:0 7px;box-sizing:border-box;border:1px solid transparent;border-radius:calc(6px*var(--corner));font-variant-numeric:tabular-nums}
 /* The place in the song and the tempo stand side by side, so they share their height and lettering */
-:is(.tport-at,.tport-bpm input){height:31px;font:400 15px/1.5 Barlow,system-ui,sans-serif}
+:is(.tport-at,.tport-bpm input){height:32px;font:400 15px/1.5 Barlow,system-ui,sans-serif}
 /* With a length to go: the bar behind the numbers fills from the left */
 .tport-at.long{background:var(--bg);border-color:var(--edge)}
 /* A press or a drag moves the tracks view */

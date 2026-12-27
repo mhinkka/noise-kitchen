@@ -17,7 +17,8 @@ button,select,input{font:inherit;color:inherit}
 .tgroup{display:flex;gap:2px}
 .tspacer{flex:1}
 .tools button.icon{min-width:34px;padding:2px 8px;font-size:18px;line-height:1}
-.tools button,.tools select{min-height:32px;padding:4px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--raised);cursor:pointer}
+/* Little padding above and below, so that min-height decides for all of them: made smaller, borders stay a whole pixel and lines of text are rounded up */
+.tools button,.tools select{min-height:32px;padding:2px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--raised);cursor:pointer}
 .tools button:hover:not(:disabled),.tools select:hover{background:var(--soft)}
 .tools button:disabled{opacity:.45;cursor:default}
 .pmenu{position:relative}

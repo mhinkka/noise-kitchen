@@ -3,7 +3,7 @@
 .zoombox{height:100%}
 .zoombox.zoomed{overflow:hidden}
 .rack.zoomed{width:calc(100% / var(--z));transform:scale(var(--z));transform-origin:0 0}
-.zoomctl .zpct{min-width:54px;padding:4px 6px;font-variant-numeric:tabular-nums}
+.zoomctl .zpct{min-width:54px;padding:2px 6px;font-variant-numeric:tabular-nums}
 .rack{position:relative;display:flex;flex-wrap:wrap;align-content:flex-start;padding:14px 14px 0;min-height:100%;
   background:var(--deco-rack) 0 14px,var(--rack) repeating-linear-gradient(180deg,var(--rail) 0 3px,var(--rail-low) 3px 9px,var(--rack-back) 9px 371px,var(--rail-low) 371px 377px,var(--rail) 377px 380px,var(--rack-hole) 380px 396px) 0 14px}
 .rack.reorder .mod{cursor:grabbing}

@@ -205,6 +205,8 @@ async function checks() {
     await size(/^70%/);
     try {
       must(Math.abs(head() / was - 0.7) < 0.02, `the heads of the tracks went from ${was} to ${head()} pixels`);
+      const uneven = all('.tb-item button, .tb-item select, .tb > button').filter(e => seen(e) && !e.closest('.pm-list, .pm-sub, .tb-item.away') && Math.abs(box(e).height - 32 * 0.7) > 0.7);
+      must(!uneven.length, `these are not as high as the others: ${uneven.map(e => `${e.getAttribute('aria-label') ?? e.textContent} ${box(e).height}`).join(', ')}`);
       const more = all('.trk-more').filter(seen)[0];
       more.click(); await wait(150);
       const menu = all('.modmenu')[0], last = all('button', menu).pop()!;
