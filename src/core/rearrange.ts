@@ -9,6 +9,7 @@ import { clipWithin } from './clipCut';
 import { MAX_LANE_POINTS, type LanePoint } from './lanes';
 import { freshLinks, keepLinks } from './clipLinks';
 import { isSung, MAX_LYRIC_LINES, type LyricLine } from './lyrics';
+import { otherLyrics } from './lyricSets';
 import { uid } from './patch';
 import { keyAt, MAX_KEYS, plainKey, tidyKeys, type KeyChange } from './scales';
 import { linesOfTrack } from './trackLines';
@@ -201,10 +202,10 @@ export function rearranged(s: Song, stretches: readonly Stretch[]): Song {
     ...(chords.length ? { chords } : {}), ...(loop ? { loop } : {}),
     ...(s.auto?.vol ? { auto: { vol: line(s.auto.vol, MASTER_PARAM) } } : {}),
   };
-  const words = rearrangedLyrics(lyrics ?? [], kept);
+  const words = rearrangedLyrics(lyrics ?? [], kept), others = otherLyrics(s, lines => rearrangedLyrics(lines, kept));
   const fresh = new Map(kept.map(p => [p, freshLinks()] as const)), copied = (p: Kept) => fresh.get(p)!;
   return keepLinks(s, {
-    ...now, ...(words.some(isSung) ? { lyrics: words } : {}), tracks: s.tracks.map(t => ({
+    ...now, ...(words.some(isSung) ? { lyrics: words } : {}), ...(others ? { lyricSets: others } : {}), tracks: s.tracks.map(t => ({
       ...t, clips: rearrangedClips(t, kept, s, now, copied), instrument: mapLines(t.instrument, line), ...(t.auto ? { auto: mapMix(t.auto, line) } : {}),
     })),
   });
@@ -215,7 +216,7 @@ export function overLimit(s: Song): string | undefined {
   if (Math.max(songEnd(s), sectionsEnd(s)) > MAX_BEAT) return 'The song would be too long.';
   if ((s.sections?.length ?? 0) > MAX_SECTIONS) return 'The song would have too many sections.';
   if ((s.chords?.length ?? 0) > MAX_CHORDS) return 'The song would have too many chords.';
-  if ((s.lyrics?.length ?? 0) > MAX_LYRIC_LINES) return 'The lyrics would have too many lines.';
+  if ([s.lyrics, ...(s.lyricSets ?? []).map(x => x.lines)].some(lines => (lines?.length ?? 0) > MAX_LYRIC_LINES)) return 'The lyrics would have too many lines.';
   if ((s.tempos?.length ?? 0) > MAX_TEMPOS) return 'The song would have too many tempo changes.';
   if ((s.meters?.length ?? 0) > MAX_METERS) return 'The song would have too many changes of the bar length.';
   if ((s.keys?.length ?? 0) > MAX_KEYS) return 'The song would have too many changes of key.';

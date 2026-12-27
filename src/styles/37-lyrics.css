@@ -10,6 +10,10 @@
 .ly-size{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
 .ly-size input{width:120px}
 .ly-bar .ly-close{min-width:32px;padding:0;font-size:20px;line-height:1}
+.ly-choice{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
+.ly-choice select{min-height:32px;max-width:220px;padding:3px 8px;border:1px solid var(--edge);border-radius:calc(7px*var(--corner));background:var(--raised);color:var(--ink);font:inherit}
+.midi-open .ly-choice{margin:10px 0}
+@media (any-pointer:coarse){.ly-choice select{min-height:40px;font-size:16px}}
 @media (max-width:520px){.ly-modes{flex-basis:100%}.ly-size{order:1;flex-basis:100%}.ly-size input{flex:1}}
 
 /* The lines, one of them kept in the middle: the room above and below lets the first and the last get there too */

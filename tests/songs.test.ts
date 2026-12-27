@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { enginePatch } from '../src/core/bypass';
 import { isSung, sanitizeLyrics } from '../src/core/lyrics';
 import { barAt, beatOfBar } from '../src/core/bars';
+import { showLyrics } from '../src/core/lyricSets';
 import { chordAt, CHORDS } from '../src/core/chords';
 import { inKey, keyAt } from '../src/core/scales';
 import { songNotesAt } from '../src/core/songNotes';
@@ -266,9 +267,10 @@ describe('the shared hall', () => {
 });
 
 describe('the lyrics of the songs', () => {
-  const sung = EXAMPLE_SONGS.map(x => ({ name: x.name, s: x.make() })).filter(x => x.s.lyrics);
+  // Each of a song's lyrics, where it has several
+  const sung = EXAMPLE_SONGS.map(x => ({ name: x.name, s: x.make() })).filter(x => x.s.lyrics).flatMap(({ name, s }) => (s.lyricSets ?? [0]).map((_, i) => ({ name, s: showLyrics(s, i) })));
   it('are placed within the song, in order, with each syllable where the tune has a note', () => {
-    expect(sung.map(x => x.name)).toContain('Greensleeves');
+    expect(sung.map(x => x.name)).toEqual(['Greensleeves', 'Eisenherz', 'Eisenherz']);
     for (const { name, s } of sung) {
       expect(sanitizeLyrics(s.lyrics), name).toEqual(s.lyrics);
       expect(s.lyrics!.every(l => !isSung(l) || (l.beat !== undefined && l.beat < songEnd(s))), name).toBe(true);

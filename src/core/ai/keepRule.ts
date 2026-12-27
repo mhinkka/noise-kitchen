@@ -94,7 +94,7 @@ export class KeepRule {
     const free = this.level === 'free';
     if (!free && timeOf(after) !== this.time) return 'The tempo, its changes, the bar length and the swing of the song must stay as they are.';
     if (!free && JSON.stringify(after.scenes ?? []) !== JSON.stringify(this.original.scenes ?? [])) return 'The scenes of clips to launch must stay as they are.';
-    if (!free && JSON.stringify(after.lyrics ?? []) !== JSON.stringify(this.original.lyrics ?? [])) return 'The lyrics of the song must stay as they are.';
+    if (!free && JSON.stringify([after.lyrics ?? [], after.lyricSets ?? []]) !== JSON.stringify([this.original.lyrics ?? [], this.original.lyricSets ?? []])) return 'The lyrics of the song must stay as they are.';
     if (free && !after.tracks.some(t => trackNotes(after, t).length || allClips(t).some(c => c.audio))) return 'The song would have nothing left to play.';
     for (const t of this.original.tracks) {
       const now = after.tracks.find(x => x.id === t.id), name = `“${trackName(t)}”`;

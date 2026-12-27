@@ -15,6 +15,8 @@ import { mapClips } from './slots';
 import { isEffectTrack, sendsOf, withRenamedTracks } from './sends';
 import { flatten } from './subpatch';
 import { MAX_DESC } from './instrumentInfo';
+import type { LyricLine } from './lyrics';
+import { otherLyrics } from './lyricSets';
 import { uid } from './patch';
 
 /** The name shown for a song without one. */
@@ -69,6 +71,9 @@ const shortChords = (chords: readonly ChordChange[]) => chords.map(c => ({ ...c,
 const shortClip = ({ id: _id, ...c }: Clip) =>
   ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) });
 
+/** Lines of lyrics with their beats made short. */
+const shortLyrics = (lines: readonly LyricLine[]) => lines.map(l => (l.beat === undefined ? l : { ...l, beat: short(l.beat), ...(l.words ? { words: l.words.map(([at, beats]) => [at, short(beats)] as const) } : {}) }));
+
 /** The song as a share link holds it: without ids and default knob values, and each note as a short list. */
 export const compactSong = (s: Song) => ({
   ...s,
@@ -76,7 +81,7 @@ export const compactSong = (s: Song) => ({
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),
   ...(s.chords ? { chords: shortChords(s.chords) } : {}),
   ...(s.keys ? { keys: s.keys.map(k => ({ ...k, beat: short(k.beat) })) } : {}),
-  ...(s.lyrics ? { lyrics: s.lyrics.map(l => (l.beat === undefined ? l : { ...l, beat: short(l.beat), ...(l.words ? { words: l.words.map(([at, beats]) => [at, short(beats)] as const) } : {}) })) } : {}),
+  ...(s.lyrics ? { lyrics: shortLyrics(s.lyrics) } : {}), ...(s.lyricSets ? { lyricSets: otherLyrics(s, shortLyrics) } : {}),
   ...(s.sections ? { sections: s.sections.map(x => ({ ...x, length: short(x.length) })) } : {}),
   tracks: withRenamedTracks(s.tracks, new Map(s.tracks.map((t, i) => [t.id, linkId(i)]))).map(({ id: _id, ...t }) => ({
     ...t, instrument: compactPatch(mapPoints(t.instrument, ([beat, value]) => [short(beat), +value.toPrecision(5)])),

@@ -211,7 +211,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       continue;
     }
     if (isLyricOp(op)) {
-      const { song: after, text } = applyLyricOp(s, f);
+      const { song: after, text } = applyLyricOp(s, op, f);
       s = after;
       changes.push({ text });
       f.done();

@@ -1,7 +1,7 @@
 # Plan: lyrics that follow the song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 17, 23, 34, 58, 63 to 65, 80 and 115.
-Status: **all phases are built** (decisions 175 to 178). What is under *Later* is open. The questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **all phases are built** (decisions 175 to 178), and since then several lyrics in one song, of which one shows (decision 179). What is under *Later* is open. The questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 
@@ -122,7 +122,7 @@ Each ends with `npm run check`, both builds, a look in the browser with a mouse 
 
 ## Later
 
-A second line for a translation or another voice, words tied to notes and moved with them, the times of words by tapping, a text on a second screen, pictures or video with the words, and finding words by listening, which would need a model and is against keeping the app small.
+Two lyrics shown at once, for a translation or another voice, words tied to notes and moved with them, the times of words by tapping, a text on a second screen, pictures or video with the words, and finding words by listening, which would need a model and is against keeping the app small.
 
 ## Traps
 

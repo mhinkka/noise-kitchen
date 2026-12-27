@@ -2,12 +2,13 @@
 // rules are in core/lyrics.ts.
 import { barOfBeat, beatOfBar } from '../bars';
 import { editedLyrics, isSung, MAX_LYRIC_LINES, MAX_LYRIC_TEXT, tidyBeat, withLyrics, type LyricLine } from '../lyrics';
+import { addLyrics, lyricNames, MAX_LYRIC_SETS, MAX_LYRICS_NAME, removeLyrics, showLyrics, shownLyrics } from '../lyricSets';
 import type { Song } from '../song';
 import { Fields } from './opFields';
 import { ToolInputError } from './toolInput';
 
 /** The names of these operations. */
-export const LYRIC_OPS = ['setLyrics'] as const;
+export const LYRIC_OPS = ['setLyrics', 'showLyrics'] as const;
 /** Whether an operation is one of them. */
 export const isLyricOp = (op: string): op is typeof LYRIC_OPS[number] => (LYRIC_OPS as readonly string[]).includes(op);
 
@@ -27,8 +28,38 @@ export function lyricsInShort(s: Song): string | undefined {
   return `${sung.length} ${sung.length === 1 ? 'line' : 'lines'}, ${placed.length ? `sung from ${barText(s, placed[0])} to ${barText(s, placed[placed.length - 1])}` : 'without times'}`;
 }
 
+/** All lyrics of a song that has several, for read_song: their names, and the lines of those that do not show. */
+export const describeLyricSets = (s: Song) => s.lyricSets?.map((x, i) => (x.lines ? { name: x.name, lines: describeLyrics(showLyrics(s, i)) ?? [] } : { name: x.name, shown: true }));
+
+/** Which lyrics of a song have a name, or −1. */
+const lyricsNamed = (s: Song, name: string) => lyricNames(s).findIndex(n => n.toLowerCase() === name.trim().toLowerCase());
+
 /** Applies one of these operations: the song after it, and what it did, in the user's words. */
-export function applyLyricOp(s: Song, f: Fields): { song: Song; text: string } {
+export function applyLyricOp(s: Song, op: typeof LYRIC_OPS[number], f: Fields): { song: Song; text: string } {
+  if (op === 'showLyrics') {
+    const name = f.str('name'), at = lyricsNamed(s, name);
+    if (at < 0) throw new ToolInputError(`showLyrics: there are no lyrics called “${name}”. ${lyricNames(s).length ? `The song has ${lyricNames(s).join(', ')}.` : 'The song does not have several lyrics.'}`);
+    return { song: showLyrics(s, at), text: `Showed the lyrics “${lyricNames(s)[at]}”` };
+  }
+  const name = f.optStr('name')?.trim();
+  if (!name) return setLyrics(s, f);
+  const at = lyricsNamed(s, name);
+  if (at >= 0) {
+    const change = setLyrics(showLyrics(s, at), f), gone = !change.song.lyrics;
+    // Those that showed go on showing
+    const kept = shownLyrics(s), song = gone ? removeLyrics(showLyrics(s, at)) : showLyrics(change.song, kept);
+    return { song: gone && at !== kept ? showLyrics(song, kept - (at < kept ? 1 : 0)) : song, text: `${change.text} of “${lyricNames(s)[at]}”` };
+  }
+  if (name.length > MAX_LYRICS_NAME) throw new ToolInputError(`setLyrics: a name can have ${MAX_LYRICS_NAME} characters.`);
+  if (lyricNames(s).length >= MAX_LYRIC_SETS) throw new ToolInputError(`A song can have ${MAX_LYRIC_SETS} lyrics.`);
+  // Written over a copy of those there, so that lines of a translation take their times
+  const { song, text } = setLyrics(addLyrics(s, name, s.lyrics), f);
+  if (!song.lyrics) throw new ToolInputError(`setLyrics: there are no lyrics called “${name}” to remove.`);
+  return { song: s.lyrics && !s.lyricSets ? showLyrics(song, 0) : showLyrics(song, shownLyrics(s)), text: `${text} of “${name}”` };
+}
+
+/** Sets the lines of the lyrics that show. */
+function setLyrics(s: Song, f: Fields): { song: Song; text: string } {
   const list = f.list('lines');
   if (list.length > MAX_LYRIC_LINES) throw new ToolInputError(`Lyrics can have ${MAX_LYRIC_LINES} lines.`);
   const given = list.map((x, i) => {

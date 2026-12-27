@@ -4,13 +4,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasLines } from '../../core/automation';
 import type { GmProgram } from '../../core/generalMidi';
 import { goesAlong, midiExportTracks, midiOfSong, type MidiExportTrack } from '../../core/midiExport';
-import { isSung } from '../../core/lyrics';
+import { isSung, withLyrics } from '../../core/lyrics';
+import { FIRST_LYRICS, lyricNames, showLyrics, shownLyrics } from '../../core/lyricSets';
 import { writeMidiFile } from '../../core/midiWrite';
 import type { Song } from '../../core/song';
 import { songName } from '../../core/songShare';
 import { prepareDownloads, saveFile } from '../download';
 import { fileName, type Note } from '../fileTab';
 import { GmOptions, gmOf } from '../gmPicker';
+import { LyricChoice } from '../lyrics/lyricChoice';
 import { MidiPartList, MidiRemarks } from '../midiParts';
 
 /** What is chosen for a track: whether it goes along, and its program. */
@@ -31,7 +33,10 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
   const [picks, setPicks] = useState<readonly Pick[]>(() => tracks.map(t => ({ on: goesAlong(t), gm: t.gm })));
   const [note, setNote] = useState<Note | null>(null);
   const set = (i: number, change: Partial<Pick>) => setPicks(ps => ps.map((p, j) => (j === i ? { ...p, ...change } : p)));
-  const made = useMemo(() => midiOfSong(song, song.tracks.flatMap((track, i) => (picks[i].on ? [{ track, gm: picks[i].gm }] : []))), [song, picks]);
+  // Which lyrics go along: a MIDI file has room for one
+  const named = lyricNames(song), names = named.length ? named : song.lyrics ? [FIRST_LYRICS] : [], [sing, setSing] = useState(() => (names.length ? Math.max(shownLyrics(song), 0) : -1));
+  const sung = useMemo(() => (sing < 0 ? withLyrics(song, []) : showLyrics(song, sing)), [song, sing]);
+  const made = useMemo(() => midiOfSong(sung, song.tracks.flatMap((track, i) => (picks[i].on ? [{ track, gm: picks[i].gm }] : []))), [sung, song, picks]);
 
   const saveButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -45,7 +50,7 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
   const unknown = tracks.filter((t, i) => picks[i].on && !t.known && picks[i].gm === t.gm).length;
   const automated = song.tracks.some((t, i) => picks[i].on && hasLines(t.instrument));
   const sequenced = tracks.filter(t => t.sequenced).map(t => t.name);
-  const words = song.lyrics?.filter(isSung) ?? [], placed = words.filter(l => l.beat !== undefined).length;
+  const words = sung.lyrics?.filter(isSung) ?? [], placed = words.filter(l => l.beat !== undefined).length;
   const remarks = [
     ...(placed ? [`The lyrics are in the file, for programs and keyboards that show them.${placed < words.length ? ` ${words.length - placed} of the ${words.length} lines have no time and are left out.` : ''}`] : words.length ? ['The lyrics have no times yet, so they are not in the file. Set them in Lyrics first.'] : []),
     ...(sequenced.length ? [`${listed(sequenced)} ${sequenced.length === 1 ? 'has' : 'have'} sequencers or arpeggiators. What they play is made by the modules and is not in the file, only the notes in clips are.`] : []),
@@ -81,6 +86,7 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
               locked: t.notes ? undefined : 'This track has no notes in its clips, and a MIDI file holds nothing else.',
               choice: <select value={picks[i].gm} disabled={!picks[i].on} aria-label={`MIDI program for ${t.name}`} onChange={e => set(i, { gm: gmOf(e.target.value) })}><GmOptions /></select>,
             }))} />
+          {names.length > 0 && <LyricChoice label="Lyrics in the file" names={names} at={sing} none="None" onChange={setSing} />}
           <MidiRemarks remarks={remarks} />
         </section>
         <footer className="lib-foot">

@@ -2497,3 +2497,12 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **It says how sure it is:** the shortest pause between lines must be clearly longer than the longest within one. With fewer phrases than lines nothing is offered, as any guess would be wrong from the first line on.
 - **It hears no words.** That would need a model, which the app does not carry.
 - **The assistant may not write down the lyrics of existing songs from memory;** its tool says so. While it improves a song, the words stay unless everything is free (`keepRule`).
+
+## 179. A song's other lyrics lie beside the ones that show
+
+- **`Song.lyrics` are always the ones that show.** `Song.lyricSets` names all of them in order, and holds the lines of the others only. So the row, tapping, files and MIDI go on reading one field, an older copy of the app shows the right words, and nothing is kept twice.
+- **Which one shows is part of the song,** saved with it and an undo step, as the row, LRC files and the assistant all mean that one.
+- **A song with one text has no names at all.** They come with the second, and go with the last but one.
+- **Each has its own times,** as a translation often has other syllables. A new one starts as a copy, and a text pasted over it line for line, with the same empty lines, takes its times: that is what a translation looks like, and other words rarely do.
+- **A MIDI file holds one,** chosen as it is saved. The recommended practices of the MIDI Association and Yamaha's XF format name the character set of a file's lyrics, but as far as could be read no way to tell several apart (the full text of RP-017 and RP-026 needs an account). Programs would show both at once, or either.
+- **What improves a song may change none of them** (`keepRule`), and rearranging takes them all along.

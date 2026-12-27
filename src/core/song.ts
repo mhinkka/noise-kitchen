@@ -20,7 +20,8 @@ import { freshLinks, tidyLinks } from './clipLinks';
 import { mapClips, withSlots } from './slots';
 import { sanitizeFollow, type Follow } from './chordFollow';
 import { sanitizeChords, type ChordChange } from './chords';
-import { sanitizeLyrics, type LyricLine } from './lyrics';
+import type { LyricLine } from './lyrics';
+import { sanitizeLyricSets, type LyricSet } from './lyricSets';
 import { sanitizeKey, sanitizeKeys, type KeyChange, type SongKey } from './scales';
 import { sanitizeSwing, type Swing } from './swing';
 import { withLayoutOf } from './drumLayout';
@@ -135,6 +136,8 @@ export interface Song {
   sections?: SongSection[];
   /** Its lyrics, line by line, each from a beat of its own once it is placed; missing means none. core/lyrics.ts places them. */
   lyrics?: LyricLine[];
+  /** All its lyrics where it has several, such as in two languages, by name; the ones without lines here are those in lyrics, which show. See core/lyricSets.ts. */
+  lyricSets?: LyricSet[];
   /** The scenes of its grid of clips to launch, in order; missing means it has none. */
   scenes?: Scene[];
   loop?: SongLoop;
@@ -665,8 +668,7 @@ export function sanitizeSong(x: unknown): Song | null {
   if (chords.length) out.chords = chords;
   const sections = sanitizeSections(x.sections);
   if (sections.length) out.sections = sections;
-  const lyrics = sanitizeLyrics(x.lyrics);
-  if (lyrics.length) out.lyrics = lyrics;
+  Object.assign(out, sanitizeLyricSets(x.lyrics, x.lyricSets));
   if (scenes.length) out.scenes = scenes;
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);

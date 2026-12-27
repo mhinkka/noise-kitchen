@@ -6,6 +6,7 @@ import { allegretto } from './allegretto';
 import { ambient } from './ambient';
 import { bendingLight } from './bendingLight';
 import { canon, CANON_CREDIT } from './canon';
+import { eisenherz } from './eisenherz';
 import { entertainer } from './entertainer';
 import { greensleeves } from './greensleeves';
 import { house } from './house';
@@ -85,6 +86,11 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     '- **Verse**, from bars 5 and 21, whistled\n- **Chorus**, from bars 13 and 29, for synth brass\n- **Waltz**, from bar 37: three beats to a bar, and an accordion\n- **One short bar**, bar 53, of just two beats\n- **Chorus** twice more, from bar 54, now in E major instead of D\n\n' +
     'Clips with a **⧉** are linked: both verses and all four choruses share their notes. They also follow the chords (**♪**), so the last choruses need no notes of their own for the new key. The marks above the bars show where the bar length and the key change.\n\n' +
     '**Try:**\n- double-click a chorus on Brass, change a note, and hear it change in every chorus, in both keys\n- select a linked clip to see the others outlined\n- drag the **E major** mark above the bars a few bars back, and look at the piano roll’s shading there\n- right-click bar 54 and choose *Transpose bars 54 on…*, for an even higher end' + OURS),
+  exampleSong('Eisenherz', 'Pop & rock', eisenherz,
+    'An industrial metal march in D minor, **with words**. The name is German for *iron heart*: something forged of ore and chains tells how it was once a human being.\n\n' +
+    'Press **Lyrics** in the toolbar and play: the words light up syllable by syllable, as in karaoke. They are there in **English** and in **German**: choose under *Lyrics* there. Nobody sings them yet. The track **Deep voice line** plays the tune they are written for, one note to a syllable, so you can sing along.\n\n' +
+    '- **Riff**, from bar 9: two guitars, one at each side, over marching drums\n- **Verse**, from bars 17 and 45\n- **Chorus**, from bars 33, 61 and 85, with strings and a choir\n- **Bridge**, from bar 69: only a piano under the voice\n- the last chorus, from bar 93, has other words\n\n' +
+    '**Try:**\n- press **M** on Deep voice line, and sing it yourself\n- record your voice: add a track, and arm its microphone\n- change a line in the Lyrics view to words of your own\n- turn **Drive** on FOLD in a guitar for more or less dirt\n- press **M** on Guitar right, to hear how much two guitars do that one does not' + OURS),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
     '- **Intro**, from bar 1: kick, then hi-hats and snare\n- **Groove**, from bar 9: bass and chords, with the acid line from bar 17\n- **Break**, from bar 25: the beat stops, Acid fades away while the filter of Pad opens, and bells join softly from bar 27\n- **Drop**, from bar 33: the beat is back, and every track plays from bar 41\n- **Outro**, from bar 49: the parts leave one by one\n\n' +

@@ -1,5 +1,6 @@
 // Lyrics from files and back: LRC and plain text files, opened with a button or dropped on the view, saved as LRC, and the words as text.
 import { isSung, lyricsText, withLyrics } from '../../core/lyrics';
+import { lyricNames, shownLyrics } from '../../core/lyricSets';
 import { readLrc, writeLrc } from '../../core/lrc';
 import type { Song } from '../../core/song';
 import { songName } from '../../core/songShare';
@@ -39,7 +40,7 @@ export function useLyricFiles(song: Song, edits: SongEdits, flash: (msg: string)
   return {
     open,
     async save() {
-      const name = fileName(songName(song), 'lyrics', '.lrc');
+      const which = lyricNames(song)[shownLyrics(song)], name = fileName(which ? `${songName(song)} ${which}` : songName(song), 'lyrics', '.lrc');
       try { flash(`Saved ${await saveFile(name, writeLrc(song), 'text/plain')}.`); } catch { flash('The file could not be saved: the browser may have blocked the download.'); }
     },
     async copy() {

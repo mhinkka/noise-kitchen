@@ -1,6 +1,6 @@
 // What the assistant's read tools return about a song and its instruments: plain objects, kept short, with places as bar and beat and
 // pitches as note names, as the user sees them. Long parts are summarised, and asking for one track or clip gives the whole of it.
-import { describeLyrics } from './lyricOps';
+import { describeLyrics, describeLyricSets } from './lyricOps';
 import { barAt, barNumberAt, barOfBeat } from '../bars';
 import { gainDb, type AudioClip, type AudioTake } from '../audioClips';
 import { shownOf } from '../audioTime';
@@ -256,7 +256,7 @@ export function describeSong(s: Song): Record<string, unknown> {
     bpm: s.bpm, tempoChanges: s.tempos?.map(t => `${t.bpm} BPM at ${barBeat(t.beat, s)}`),
     beatsPerBar: s.beatsPerBar, barLengthChanges: s.meters?.map(m => `${m.beatsPerBar} beats to a bar from bar ${barOf(m.beat)}`), swing: s.swing, key: s.key && keyName(s.key), keyChanges: s.keys?.map(k => `${keyName(k)} from bar ${barOf(k.beat)}`), chords: s.chords?.map(c => `${chordName(c, keyAt(s, c.beat))} at ${barBeat(c.beat, s)}`), bars: barCount(s),
     sections: s.sections && placedSections(s).map(x => `${x.name}: bars ${barOf(x.start)} to ${barOf(x.end) - 1}${x.color ? `, coloured ${x.color}` : ''}`),
-    lyrics: describeLyrics(s),
+    lyrics: describeLyrics(s), allLyrics: describeLyricSets(s),
     scenesToLaunch: s.scenes && scenesOf(s).map(x => `${sceneName(s, x.id)}${x.color ? `, coloured ${x.color}` : ''}${x.rounds ? `, goes on to the next after ${x.rounds} rounds` : ''}`),
     loop: s.loop ? `${barBeat(s.loop.start, s)} to ${barBeat(s.loop.end, s)}${s.loop.off ? ' (switched off)' : ''}` : undefined,
     masterVolume: pct(s.vol ?? 1), masterVolumeLine: master && lineText(master, s),

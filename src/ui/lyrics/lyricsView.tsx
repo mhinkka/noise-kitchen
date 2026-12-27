@@ -2,7 +2,8 @@
 // time of each line to set. The rules are in core/lyrics.ts. See decision 175.
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../audio/Engine';
-import { isSung, withLyrics, type LyricLine } from '../../core/lyrics';
+import { isSung, type LyricLine } from '../../core/lyrics';
+import { lyricNames, MAX_LYRIC_SETS, removeLyrics, showLyrics, shownLyrics } from '../../core/lyricSets';
 import type { Song } from '../../core/song';
 import { ModuleMenu } from '../moduleMenu';
 import { playOrStop } from '../playSong';
@@ -10,7 +11,9 @@ import { LYRIC_SIZE, setSettings, useSettings } from '../settings';
 import { leaveLyrics } from '../splitView';
 import type { SongEdits } from '../tracks/songEdits';
 import { LineFinder, hasRecordings } from './lineFinder';
+import { LyricChoice } from './lyricChoice';
 import { LYRIC_ACCEPT, useLyricFiles } from './lyricFiles';
+import { LyricNameBox } from './lyricNameBox';
 import { LyricsShown } from './lyricsShown';
 import { LyricsText } from './lyricsText';
 import { LyricsTimes } from './lyricsTimes';
@@ -32,13 +35,15 @@ export function LyricsView({ engine, song, edits, flash }: { engine: Engine; son
   const [chosen, setChosen] = useState<Mode>(lines.length ? 'follow' : 'write'), mode = lines.length ? chosen : 'write';
   const files = useLyricFiles(song, edits, flash, timed => setChosen(timed ? 'follow' : 'write')), picker = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null), [finder, setFinder] = useState<{ x: number; y: number } | null>(null);
+  const names = lyricNames(song), shown = shownLyrics(song), [naming, setNaming] = useState<{ x: number; y: number; adding: boolean } | null>(null);
   const [full, setFull] = useFullScreen(), { transport } = engine, playing = useSyncExternalStore(transport.subscribe, () => transport.playing);
   const pick = (act: string) => {
     if (act === 'open') picker.current?.click();
     else if (act === 'save') void files.save();
     else if (act === 'copyWords') void files.copy();
     else if (act === 'find') setFinder(menu);
-    else edits.change(s => withLyrics(s, []), 'Removed the lyrics');
+    else if (act === 'add' || act === 'rename') { if (menu) setNaming({ ...menu, adding: act === 'add' }); }
+    else edits.change(removeLyrics, names.length ? `Removed the lyrics “${names[shown]}”` : 'Removed the lyrics');
   };
   return (
     <section className={'ly' + (full ? ' ly-full' : '')} aria-label="Lyrics" {...files.drop}>
@@ -48,6 +53,7 @@ export function LyricsView({ engine, song, edits, flash }: { engine: Engine; son
             <button key={m.id} className={m.id === mode ? 'on' : ''} aria-pressed={m.id === mode} disabled={!lines.length && m.id !== 'write'} title={lines.length || m.id === 'write' ? m.tip : 'Write or paste the words first'} onClick={() => setChosen(m.id)}>{m.label}</button>
           ))}
         </span>
+        {names.length > 0 && <LyricChoice label="Lyrics" names={names} at={shown} onChange={i => edits.change(s => showLyrics(s, i), `Showed the lyrics “${names[i]}”`)} />}
         {mode === 'follow' && (
           <label className="ly-size">Size
             <input type="range" {...LYRIC_SIZE} step={0.1} value={lyricSize} aria-label="Size of the lyrics" onChange={e => setSettings({ lyricSize: +e.target.value })} />
@@ -65,12 +71,15 @@ export function LyricsView({ engine, song, edits, flash }: { engine: Engine; son
         { act: 'save', label: 'Save as LRC file', disabled: !lines.length, tip: 'The words with their times, as many music players show them' },
         { act: 'copyWords', label: 'Copy the words', disabled: !lines.length },
         { act: 'find', label: 'Find the lines in a recording…', disabled: !lines.some(isSung) || !hasRecordings(song), tip: 'Places the lines where the phrases of a recorded voice begin', sep: true },
-        { act: 'clear', label: 'Remove the lyrics', disabled: !lines.length, tip: 'Takes all words and their times away. Undo brings them back.', sep: true },
+        { act: 'add', label: 'Add other lyrics…', disabled: names.length >= MAX_LYRIC_SETS, tip: 'A song can have several, such as the words in two languages. You choose which one shows.', sep: true },
+        ...(names.length ? [{ act: 'rename', label: `Rename “${names[shown]}”…` }] : []),
+        { act: 'clear', label: names.length ? `Remove “${names[shown]}”` : 'Remove the lyrics', disabled: !lines.length && !names.length, tip: 'Takes all words and their times away. Undo brings them back.', sep: true },
       ]} />}
+      {naming && <LyricNameBox {...naming} song={song} edits={edits} onAdded={() => setChosen('write')} onClose={() => setNaming(null)} />}
       {finder && <LineFinder {...finder} engine={engine} song={song} edits={edits} onDone={said => { setChosen('follow'); flash(said); }} onClose={() => setFinder(null)} />}
-      {mode === 'follow' ? <LyricsShown engine={engine} song={song} lines={lines} onTimes={() => setChosen('times')} />
-        : mode === 'write' ? <LyricsText lines={lines} edits={edits} onWrite={() => setChosen('write')} />
-          : <LyricsTimes engine={engine} song={song} lines={lines} edits={edits} />}
+      {mode === 'follow' ? <LyricsShown key={shown} engine={engine} song={song} lines={lines} onTimes={() => setChosen('times')} />
+        : mode === 'write' ? <LyricsText key={shown} lines={lines} edits={edits} onWrite={() => setChosen('write')} />
+          : <LyricsTimes key={shown} engine={engine} song={song} lines={lines} edits={edits} />}
     </section>
   );
 }

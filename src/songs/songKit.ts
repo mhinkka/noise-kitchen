@@ -8,14 +8,16 @@ import { CABLE_COLORS } from '../core/cableColors';
 import { usualDuck } from '../core/ducking';
 import { withInfo } from '../core/instrumentInfo';
 import type { LyricLine } from '../core/lyrics';
+import { addLyrics, renameLyrics, showLyrics } from '../core/lyricSets';
 import { addScene, changeScene, putSlot } from '../core/launchGrid';
-import { uid } from '../core/patch';
+import { buildPatch, makeModule, uid } from '../core/patch';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
 import type { Swing } from '../core/swing';
-import type { ModType, Patch } from '../core/types';
+import type { Cable, ModType, Patch } from '../core/types';
 import type { SongKey } from '../core/scales';
 import { sectionsFrom } from '../core/sections';
 import { PRESETS } from '../presets';
+import { readWires, type M } from '../presetKit';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const VEL = 0.8;
@@ -140,6 +142,13 @@ export function example(name: string, credit?: string): Patch {
   return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category, gm: p.gm });
 }
 
+/** An instrument with more modules, and with cables written as for a preset. A new cable takes the place of one that went into the same jack. */
+export function extended(p: Patch, mods: readonly M[], wires: string): Patch {
+  const { modules, cables } = buildPatch(mods.map(([id, type, params]) => makeModule(type, id, params)), readWires(wires));
+  const taken = (c: Cable) => cables.some(x => x.to.m === c.to.m && x.to.p === c.to.p);
+  return { ...p, modules: [...p.modules, ...modules], cables: [...p.cables.filter(c => !taken(c)), ...cables.map(c => ({ ...c, id: uid('c') }))] };
+}
+
 /** The longest a player's notes ring after they end, as the R knob of ADSR in seconds. */
 const LONG_RING = 0.6;
 /** The jack of KEYS for one voice in place of each for several. */
@@ -222,6 +231,12 @@ export function withScenes(song: Song, scenes: readonly SceneSpec[]): Song {
   }, song);
 }
 
+/** A song with several lyrics by their names, the first showing. */
+const withNamedLyrics = (song: Song, all: Readonly<Record<string, LyricLine[]>>): Song => {
+  const [[first, lines], ...others] = Object.entries(all), named = others.reduce<Song>((s, [name, more]) => addLyrics(s, name, more), { ...song, lyrics: lines });
+  return renameLyrics(showLyrics(named, 0), first);
+};
+
 /** The example instrument of an effect track that the tracks of a song with a hall share. */
 const HALL = 'Shared hall';
 
@@ -229,13 +244,13 @@ const HALL = 'Shared hall';
  * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
  * key, swing: the song's. meters, keys: where its bars change their length, and its key, each with the bar it starts at, counted from 0.
  * chords: the song's from its start, as text or made by progression, one to a bar unless told otherwise.
- * lyrics: its words, made by sungLine.
+ * lyrics: its words, made by sungLine; or several by their names, such as languages, of which the first shows.
  * sections: its parts, each a name with the bar it starts at, counted from 0; the last goes on to the end. Names that repeat are numbered.
  * vol: its master volume, with which the example songs are about as loud as each other (see docs/recipes.md).
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, vol = 1, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [], lyrics }: { lyrics?: LyricLine[]; beatsPerBar?: number; vol?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
+  { beatsPerBar = 4, vol = 1, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [], lyrics }: { lyrics?: LyricLine[] | Readonly<Record<string, LyricLine[]>>; beatsPerBar?: number; vol?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
   const beatOf = barStarts(meters, beatsPerBar);
@@ -260,6 +275,6 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
   }
   const parts = sectionsFrom(sections.map(([title, bar]) => ({ name: title, start: beatOf(bar) })), lastBarEnd(song) ?? 0);
   if (parts.length) song.sections = parts;
-  if (lyrics) song.lyrics = lyrics;
-  return chords ? putTimedChords(song, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : song;
+  const sung = Array.isArray(lyrics) ? { ...song, lyrics } : lyrics ? withNamedLyrics(song, lyrics) : song;
+  return chords ? putTimedChords(sung, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : sung;
 }

@@ -123,11 +123,13 @@ Sections are saved with the song, in files and links too, and go into MIDI files
 
 **The lyric row** over the tracks shows each line where it is sung, once a song has lyrics (*Lyric row* in the tracks' toolbar shows or hides it). Drag a line to move it, click it to change its words or play from there, and click an empty place to put a line there. *Take its place away* (Del) leaves the words in the text.
 
-**Files:** *File* in the lyrics view opens **LRC** files, which hold a time for each line or word, and plain text. You can also drop one on the view. *Save as LRC file* writes one for music players, and *Copy the words* puts the text on the clipboard. MIDI files bring and take lyrics too: when you open one with words, such as a karaoke file, it shows the first lines with a box to leave them out.
+**Files:** *File* in the lyrics view opens **LRC** files, which hold a time for each line or word, and plain text. You can also drop one on the view. *Save as LRC file* writes one for music players, and *Copy the words* puts the text on the clipboard. MIDI files bring and take lyrics too: when you open one with words, such as a karaoke file, it shows the first lines with a box to leave them out. A MIDI file has room for one text only, so when you save one you choose which lyrics go along, or none.
+
+**Several lyrics:** a song can have more than one, such as its words in two languages. *File → Add other lyrics…* asks for a name and starts from the words there are, or empty. Write over them line by line, or paste a translation with the same lines and the same empty lines between verses: the lines keep their times. From then on a list named *Lyrics* at the top chooses which one shows, there and in the lyric row, and *File* renames or removes the one that shows. LRC files hold the one that shows.
 
 **Find the lines in a recording…** (in *File*) places the lines for you when somebody sings them in a recording on a track. It looks for the longest pauses, one between each two lines, and does not listen to the words, so it works best on a voice alone. It says whether the pauses stand out, or that there are too few of them.
 
-A line belongs to a beat, so the words follow when you change the tempo. They follow the timeline only, not clips launched from the grid. The example song *Greensleeves* has its words, from 1584.
+A line belongs to a beat, so the words follow when you change the tempo. They follow the timeline only, not clips launched from the grid. Two example songs have words: *Greensleeves*, from 1584, and *Eisenherz*, in English and in German.
 
 #### Launch clips live
 
@@ -178,7 +180,7 @@ The example instruments that make up their own notes, such as *Wandering melody*
 
 #### Songs
 
-The Song menu, first in the tracks' toolbar, starts a new song (one track, with no instrument until you choose one), opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside fifteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, *Waltz in the middle*, which shows linked clips, a key change and bars that change their length, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and an ambient piece whose bells choose their own notes.
+The Song menu, first in the tracks' toolbar, starts a new song (one track, with no instrument until you choose one), opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside eighteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, the industrial metal march *Eisenherz*, with words that light up as it plays, *Waltz in the middle*, which shows linked clips, a key change and bars that change their length, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and an ambient piece whose bells choose their own notes.
 
 In *Song properties…* you name and describe the song, give it a category (a built-in one, or one of your own; each has a colour, and its songs have the same one in the menu and on the Song button), save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside.
 
@@ -224,7 +226,7 @@ It can also free space in the browser: export the song, import the file, and del
 
 #### Save a song as a MIDI file
 
-*Save as MIDI file…* in Song properties → Export / Import, for other music programs and keyboards. The file holds the notes, the tempo and the bar length with their changes, the sections as markers, the lyrics that have a time, and each track's volume, pan, bends, modulation and fades. It does not hold the sounds, the master volume, or what sequencers play by themselves.
+*Save as MIDI file…* in Song properties → Export / Import, for other music programs and keyboards. The file holds the notes, the tempo and the bar length with their changes, the sections as markers, the lyrics that have a time (of a song with several, the ones you choose in the dialog), and each track's volume, pan, bends, modulation and fades. It does not hold the sounds, the master volume, or what sequencers play by themselves.
 
 A dialog lists the tracks with the General MIDI instrument that stands for each; choose others, or leave tracks out. Tracks that are silent in the mix are left out to begin with. A MIDI file has 15 channels besides the drums, so in larger songs the tracks most alike share one, and the dialog says what that costs.
 

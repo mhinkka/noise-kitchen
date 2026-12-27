@@ -93,13 +93,15 @@ function commonLines(a: readonly string[], b: readonly string[]): [number, numbe
   return pairs;
 }
 
-/** The lyrics after their text was edited. Lines that are still there keep their places, and so does one that was reworded, but for those of its words. */
+/** The lyrics after their text was edited. Lines that are still there keep their places, and so does one that was reworded, but for those of its words.
+ * Other words in the very same verses, line for line, are a translation, and take all places. */
 export function editedLyrics(old: readonly LyricLine[], text: string): LyricLine[] {
   const texts = text.replace(/\r\n?/g, '\n').split('\n').slice(0, MAX_LYRIC_LINES).map(tidyLine), out = texts.map((t): LyricLine => ({ text: t }));
+  const translated = texts.length > REWORDED && texts.length === old.length && texts.some(t => !t.trim()) && texts.every((t, i) => !t.trim() === !isSung(old[i]));
   const place = (from: number, to: number) => { if (old[from]?.beat !== undefined && out[to]) out[to] = old[from].text === out[to].text ? old[from] : { ...out[to], beat: old[from].beat }; };
   let i = 0, j = 0;
   for (const [a, b] of [...commonLines(old.map(l => l.text), texts), [old.length, texts.length]]) {
-    if (a - i <= REWORDED) for (let k = 0; k < Math.min(a - i, b - j); k++) place(i + k, j + k);
+    if (translated || a - i <= REWORDED) for (let k = 0; k < Math.min(a - i, b - j); k++) place(i + k, j + k);
     place(a, b);
     i = a + 1;
     j = b + 1;
