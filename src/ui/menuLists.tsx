@@ -100,11 +100,11 @@ export type MenuEntry = MenuItem | MenuSub | MenuHeading;
 /** The entries that can be chosen or opened, without headings. */
 export const choosable = (items: MenuEntry[]) => items.filter((e): e is MenuItem | MenuSub => e.kind !== 'head');
 
-/** The entries without those under a folded heading, which reach up to the next heading. The headings stay. */
-export function withoutFolded(items: readonly MenuEntry[], folded: ReadonlySet<string>): MenuEntry[] {
+/** The entries without those under a folded heading, which reach up to the next heading. The headings stay. open: the keys of the headings that are not folded. */
+export function withoutFolded(items: readonly MenuEntry[], open: ReadonlySet<string>): MenuEntry[] {
   let hidden = false;
   return items.filter(e => {
-    if (e.kind === 'head') hidden = folded.has(e.key);
+    if (e.kind === 'head') hidden = !open.has(e.key);
     else if (e.kind !== 'sub' && e.apart) hidden = false;
     return e.kind === 'head' || !hidden;
   });

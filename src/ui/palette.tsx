@@ -35,9 +35,9 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   /** The sections that are open, by key. */
   const [sections, setSections] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`open:${label}`)));
   useLeft(`open:${label}`, useMemo(() => [...sections], [sections]));
-  /** The headings that are folded, by key: as the page opens for the first time, none are. */
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`folded:${label}`)));
-  useLeft(`folded:${label}`, useMemo(() => [...folded], [folded]));
+  /** The headings that are open, by key: as the page opens for the first time, none are. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`unfolded:${label}`)));
+  useLeft(`unfolded:${label}`, useMemo(() => [...unfolded], [unfolded]));
   /** Whether it was opened by hand, rather than with the page: then typing goes to the search box. */
   const [byHand, setByHand] = useState(false);
   const list = useRef<HTMLUListElement>(null);
@@ -89,7 +89,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   /** A heading of the list itself, which folds what is under it. */
   const heading = (e: MenuHeading) => (
     <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>
-      <button className="pal-headfold" data-entry="" aria-expanded={!folded.has(e.key)} onClick={b => { letGo(b); setFolded(s => toggled(s, e.key)); }}>
+      <button className="pal-headfold" data-entry="" aria-expanded={unfolded.has(e.key)} onClick={b => { letGo(b); setUnfolded(s => toggled(s, e.key)); }}>
         {e.label}<i className="pal-arrow" aria-hidden="true">▸</i>
       </button>
     </li>
@@ -119,7 +119,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
         onChange={e => { setText(e.target.value); list.current?.scrollTo({ top: 0 }); }} />
       <ul className="pal-list" ref={list}>
         {searching && !shown.length && <li className="pm-empty">{search.empty}</li>}
-        {searching ? shown.map(entry) : withoutFolded(shown, folded).map(e => (e.kind === 'head' ? heading(e) : entry(e)))}
+        {searching ? shown.map(entry) : withoutFolded(shown, unfolded).map(e => (e.kind === 'head' ? heading(e) : entry(e)))}
       </ul>
     </section>
     </>
