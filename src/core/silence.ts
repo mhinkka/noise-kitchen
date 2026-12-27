@@ -67,10 +67,10 @@ export function soundsIn(course: LevelCourse, { under, least }: Quiet): { from: 
   return out;
 }
 
-/** Where a clip sounds, in beats of the song, in order: each with a little silence at its ends, and at least as long as a clip can be. */
-function soundingIn(c: AudioClip, t: Tempo, sounds: readonly { from: number; to: number }[]): { from: number; to: number }[] {
+/** Where a clip sounds, in beats of the song, in order: each with a little silence at its ends (around, in seconds), and at least as long as a clip can be. */
+export function soundingIn(c: AudioClip, t: Tempo, sounds: readonly { from: number; to: number }[], around = { before: BEFORE, after: AFTER }): { from: number; to: number }[] {
   const size = c.loop ?? c.length, end = c.start + c.length, out: { from: number; to: number }[] = [], { back, secs } = c.audio;
-  const times = sounds.map(({ from, to }) => ({ sound: [from, to], kept: [from - BEFORE, to + AFTER] })).map(x => (back ? { sound: x.sound.map(at => secs - at).reverse(), kept: x.kept.map(at => secs - at).reverse() } : x))
+  const times = sounds.map(({ from, to }) => ({ sound: [from, to], kept: [from - around.before, to + around.after] })).map(x => (back ? { sound: x.sound.map(at => secs - at).reverse(), kept: x.kept.map(at => secs - at).reverse() } : x))
     .sort((a, b) => a.sound[0] - b.sound[0]);
   for (let round = c.start; round < end - 1e-6; round += size) {
     const first = firstSound(t, round, c.audio), pace = paceOf(t, c.audio, first), stop = Math.min(end, round + size);

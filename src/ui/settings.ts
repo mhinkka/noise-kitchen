@@ -79,6 +79,8 @@ export interface Settings {
   chordRow: RowShown;
   /** Whether the row of sections shows. */
   sectionRow: RowShown;
+  /** Whether the row of the lyrics shows over the tracks. */
+  lyricRow: RowShown;
   /** The piano roll's zoom, likewise, and what its notes snap to. */
   rollZoom: number;
   rollSnap: Snap;
@@ -216,7 +218,7 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, lyrics: false, lyricSize: 1, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', lyricRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, lyrics: false, lyricSize: 1, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
@@ -244,7 +246,7 @@ function load(): Settings {
     s.themeEverywhere = !!s.themeEverywhere; s.launch = !!s.launch; s.lyrics = !!s.lyrics; s.padsLaunch = !!s.padsLaunch;
     s.human = tidyHumanizing(s.human);
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
-    for (const row of ['chordRow', 'sectionRow'] as const) if (s[row] !== 'on' && s[row] !== 'off') s[row] = 'auto';
+    for (const row of ['chordRow', 'sectionRow', 'lyricRow'] as const) if (s[row] !== 'on' && s[row] !== 'off') s[row] = 'auto';
     if (s.faders !== 'shown') s.faders = 'tracks';
     for (const k of ['lineTracks', 'lineFolds', 'groupFolds', 'toolbarPins', 'toolbarLines'] as const) s[k] = keptIds(s[k]);
     s.takeShift = TAKE_SHIFTS.some(o => o.id === s.takeShift) ? s.takeShift : 0;

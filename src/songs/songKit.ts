@@ -7,6 +7,7 @@ import { putTimedChords, type TimedChord } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
 import { usualDuck } from '../core/ducking';
 import { withInfo } from '../core/instrumentInfo';
+import type { LyricLine } from '../core/lyrics';
 import { addScene, changeScene, putSlot } from '../core/launchGrid';
 import { uid } from '../core/patch';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
@@ -179,6 +180,17 @@ const automated = (p: Patch, lines: Record<string, Line>, beatOf: (bar: number) 
   return withLine(q, module, param, points.map(([bar, value]) => [beatOf(bar), value]));
 }, p);
 
+/**
+ * A line of lyrics, written with | before each further syllable of a word, such as "A|las, my love". at: the beat they are counted from; beats:
+ * when each syllable is sung after it, which may be before it for an upbeat.
+ */
+export function sungLine(at: number, beats: readonly number[], written: string): LyricLine {
+  const parts = written.split(/(?<=\s)|\|/);
+  if (parts.length !== beats.length) throw new Error(`${parts.length} syllables for ${beats.length} beats: ${written}`);
+  let length = 0;
+  return { text: parts.join(''), beat: at + beats[0], words: parts.map((p, i) => { const word = [length, beats[i] - beats[0]] as const; length += p.length; return word; }) };
+}
+
 /** The parts of a song: names, each with the bar where it starts, counted from 0. */
 type Parts = readonly (readonly [name: string, bar: number])[];
 
@@ -217,12 +229,13 @@ const HALL = 'Shared hall';
  * A song, its tracks coloured in turn. It is in 4/4 at one tempo unless told otherwise.
  * key, swing: the song's. meters, keys: where its bars change their length, and its key, each with the bar it starts at, counted from 0.
  * chords: the song's from its start, as text or made by progression, one to a bar unless told otherwise.
+ * lyrics: its words, made by sungLine.
  * sections: its parts, each a name with the bar it starts at, counted from 0; the last goes on to the end. Names that repeat are numbered.
  * vol: its master volume, with which the example songs are about as loud as each other (see docs/recipes.md).
  * hall: the level at which every track sends to a shared hall, an effect track added last (see core/sends.ts); none without it.
  */
 export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
-  { beatsPerBar = 4, vol = 1, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [] }: { beatsPerBar?: number; vol?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
+  { beatsPerBar = 4, vol = 1, tempos, hall, key, meters = [], keys = [], chords, swing, sections = [], lyrics }: { lyrics?: LyricLine[]; beatsPerBar?: number; vol?: number; meters?: Meters; keys?: readonly (readonly [bar: number, key: SongKey])[]; tempos?: TempoChange[]; hall?: number; key?: SongKey; chords?: string | readonly TimedChord[]; swing?: Swing; sections?: Parts } = {}): Song {
   const room: Track | undefined = hall === undefined ? undefined
     : { id: uid('track'), name: 'Hall', color: CABLE_COLORS[tracks.length % CABLE_COLORS.length], instrument: example(HALL), clips: [], vol: 1, pan: 0 };
   const beatOf = barStarts(meters, beatsPerBar);
@@ -247,5 +260,6 @@ export function makeSong(name: string, bpm: number, tracks: TrackSpec[],
   }
   const parts = sectionsFrom(sections.map(([title, bar]) => ({ name: title, start: beatOf(bar) })), lastBarEnd(song) ?? 0);
   if (parts.length) song.sections = parts;
+  if (lyrics) song.lyrics = lyrics;
   return chords ? putTimedChords(song, 0, typeof chords === 'string' ? progression(chords, 0, beatsPerBar) : chords) : song;
 }

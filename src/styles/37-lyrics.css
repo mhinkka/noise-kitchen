@@ -6,11 +6,11 @@
 :is(.ly-bar,.ly-tap,.ly-note) button,.ly-back{min-height:32px;padding:3px 12px;border:1px solid var(--edge);border-radius:calc(7px*var(--corner));background:var(--raised);color:var(--ink);cursor:pointer}
 :is(.ly-bar,.ly-tap,.ly-note) button:hover:not(:disabled),.ly-back:hover{background:var(--hover)}
 :is(.ly-bar,.ly-tap) button:disabled{opacity:.4;cursor:default}
-.ly-modes button.on{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
+.ly-bar button.on{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
 .ly-size{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
 .ly-size input{width:120px}
 .ly-bar .ly-close{min-width:32px;padding:0;font-size:20px;line-height:1}
-@media (max-width:520px){.ly-size{order:1;flex-basis:100%}.ly-size input{flex:1}}
+@media (max-width:520px){.ly-modes{flex-basis:100%}.ly-size{order:1;flex-basis:100%}.ly-size input{flex:1}}
 
 /* The lines, one of them kept in the middle: the room above and below lets the first and the last get there too */
 .ly-lines{position:relative;flex:1;min-height:0;display:flex;container-type:size}
@@ -51,3 +51,21 @@
 .ly-tap div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ly-tap .ly-big{min-width:180px;min-height:46px;border-color:var(--accent-edge);background:var(--accent-bg);color:var(--accent-ink);font-size:17px;font-weight:600}
 @media (any-pointer:coarse){:is(.ly-bar,.ly-tap,.ly-note) button,.ly-back{min-height:40px}.ly-bar .ly-close{min-width:40px}.ly-tap .ly-big{min-height:64px}}
+.ly-lit{color:var(--accent-ink);font-weight:inherit}
+
+/* Over the whole app, under its menus, dialogs and messages (useFullScreen.ts) */
+.ly-full{position:fixed;inset:0;z-index:56}
+.ly-full .ly-shown .ly-scroll{font-size:calc(clamp(24px,4.6vw,64px)*var(--ly))}
+
+/* The row over the tracks (ui/tracks/lyricRow.tsx) */
+.tl-lyrics{position:relative;box-sizing:border-box;height:var(--lyrics);flex:none;overflow:hidden;border-bottom:1px solid var(--gap);cursor:pointer;background:var(--lines-bar),var(--lane)}
+.tl-lyrics:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.tl-lyric{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:4px;padding:0 6px 0 5px;border:0;border-left:3px solid var(--info);border-radius:0;background:none;color:var(--info-pale);font:500 13px/22px var(--cond);white-space:nowrap;text-overflow:ellipsis;cursor:ew-resize;overflow:hidden}
+.tl-lyric:hover,.tl-lyric:focus-visible{background:color-mix(in srgb,var(--info) 20%,transparent);outline:none}
+.tl-lyricfield{padding:2px 10px 8px}
+.tl-lyricfield input{box-sizing:border-box;width:min(340px,80vw);min-height:36px;padding:4px 8px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit;font:inherit}
+.ly-findabout{max-width:320px}
+
+/* The lyrics a MIDI file brings (ui/midiImport/midiDialog.tsx) */
+.midi-words{display:flex;align-items:flex-start;gap:8px;margin:10px 0;line-height:1.4}
+.midi-words q{color:var(--mute);overflow-wrap:anywhere}

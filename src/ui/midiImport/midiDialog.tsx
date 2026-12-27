@@ -3,6 +3,7 @@
 // one at hand.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GM_DRUMS, gmLabel } from '../../core/generalMidi';
+import { isSung } from '../../core/lyrics';
 import { addParts, MAX_LIVE_VOICES, songOfParts, voicesAtOnce, type MidiPart, type MidiSong } from '../../core/midiImport';
 import { songEnd, type Song } from '../../core/song';
 import { MAX_SONG_NAME } from '../../core/songShare';
@@ -31,6 +32,8 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
   const instruments = useMemo(() => new MidiInstruments(), []);
   const { trackPalette } = useSettings();
   const [name, setName] = useState(fileName);
+  // Words in an old text coding come out as nonsense, so the user sees the first of them and may leave them out
+  const [sing, setSing] = useState(true), words = file.lyrics?.filter(isSung) ?? [];
   const [picks, setPicks] = useState<readonly Pick[]>(() => file.parts.map(p => ({ on: true, key: instruments.nearest(p.gm) })));
   const set = (i: number, change: Partial<Pick>) => setPicks(ps => ps.map((p, j) => (j === i ? { ...p, ...change } : p)));
 
@@ -61,7 +64,7 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
 
   const improvement = useImprovement(loop, 'midi', own);
   const open = () => {
-    const made = songOfParts(file, own, played, trackPalette);
+    const made = songOfParts(sing ? file : { ...file, lyrics: undefined }, own, played, trackPalette);
     const how = improvement.plan(made, tracks.map(t => t.origin));
     if (how !== null) onOpen(made, how);
   };
@@ -96,6 +99,10 @@ export function MidiDialog({ file, name: fileName, song, loop, onOpen, onAdd, on
                 ),
               };
             })} />
+          {words.length > 0 && (
+            <label className="midi-words"><input type="checkbox" checked={sing} onChange={e => setSing(e.target.checked)} />
+              <span>Lyrics, {words.length} {words.length === 1 ? 'line' : 'lines'}: <q dir="auto">{words.slice(0, 2).map(l => l.text).join(' / ')}</q> They come along in a new song.</span></label>
+          )}
           <MidiRemarks remarks={remarks} />
         </section>
         <footer className="lib-foot">

@@ -119,9 +119,15 @@ Sections are saved with the song, in files and links too, and go into MIDI files
 
 - **Write:** write or paste the words, a line to a line, with an empty line between verses. You can correct them at any time: lines you leave as they are, and one you reword, keep their times.
 - **Set the times:** press Play, and then the large button or Space as each line begins. *Rest* (Enter) marks where nobody sings, and *Take back* (Backspace) takes the last time away and goes back a little. Click a line to go on from there. *Earlier* and *Later* move all lines a tenth of a second.
-- **Play along:** the line sung now is large and in the middle, and in a longer rest the seconds until the next one are counted down. Click a line to play from there. If you scroll by hand, the words stay where you put them until you press *Back to the line sung now*. *Size* makes them larger or smaller.
+- **Play along:** the line sung now is large and in the middle, and in a longer rest the seconds until the next one are counted down. Click a line to play from there. Where a file gave the times of the words, they light up one by one. If you scroll by hand, the words stay where you put them until you press *Back to the line sung now*. *Size* makes them larger or smaller, and *Full screen* fills the screen with them, to be read from afar (Esc leaves it).
 
-A line belongs to a beat, so the words follow when you change the tempo. They follow the timeline only, not clips launched from the grid.
+**The lyric row** over the tracks shows each line where it is sung, once a song has lyrics (*Lyric row* in the tracks' toolbar shows or hides it). Drag a line to move it, click it to change its words or play from there, and click an empty place to put a line there. *Take its place away* (Del) leaves the words in the text.
+
+**Files:** *File* in the lyrics view opens **LRC** files, which hold a time for each line or word, and plain text. You can also drop one on the view. *Save as LRC file* writes one for music players, and *Copy the words* puts the text on the clipboard. MIDI files bring and take lyrics too: when you open one with words, such as a karaoke file, it shows the first lines with a box to leave them out.
+
+**Find the lines in a recording…** (in *File*) places the lines for you when somebody sings them in a recording on a track. It looks for the longest pauses, one between each two lines, and does not listen to the words, so it works best on a voice alone. It says whether the pauses stand out, or that there are too few of them.
+
+A line belongs to a beat, so the words follow when you change the tempo. They follow the timeline only, not clips launched from the grid. The example song *Greensleeves* has its words, from 1584.
 
 #### Launch clips live
 
@@ -192,7 +198,7 @@ A dialog first shows the parts; leave some out, choose other instruments, and th
 
 There is a built-in instrument for each of the 128 General MIDI programs, and drums get the *GM drum kit*. A part you give another instrument is marked ≈.
 
-What the file says about itself, such as its title, copyright, key, and the notes of whoever made it, goes into the description of a new song. Markers on bar lines, which many files have where a verse or a chorus starts, become the sections of the song.
+What the file says about itself, such as its title, copyright, key, and the notes of whoever made it, goes into the description of a new song. Markers on bar lines, which many files have where a verse or a chorus starts, become the sections of the song. Lyrics and the words of karaoke files become its lyrics, if you leave their box ticked.
 
 Once the assistant is enabled, the dialog also offers **Modify it with the assistant**, for a file opened as a new song: say if you like what the music is or how it should sound, such as *Jarre composition*, and choose what may change. *Sounds and mix* gives the parts better instruments, effects and levels, lets some knobs move along the song (a filter that opens slowly, a fade), and keeps every note, the tempo and the length; *Also add parts* may add tracks, such as a pad or drums; *Rearrange freely* may change anything. Instruments you choose yourself in the dialog are kept.
 
@@ -218,7 +224,7 @@ It can also free space in the browser: export the song, import the file, and del
 
 #### Save a song as a MIDI file
 
-*Save as MIDI file…* in Song properties → Export / Import, for other music programs and keyboards. The file holds the notes, the tempo and the bar length with their changes, the sections as markers, and each track's volume, pan, bends, modulation and fades. It does not hold the sounds, the master volume, or what sequencers play by themselves.
+*Save as MIDI file…* in Song properties → Export / Import, for other music programs and keyboards. The file holds the notes, the tempo and the bar length with their changes, the sections as markers, the lyrics that have a time, and each track's volume, pan, bends, modulation and fades. It does not hold the sounds, the master volume, or what sequencers play by themselves.
 
 A dialog lists the tracks with the General MIDI instrument that stands for each; choose others, or leave tracks out. Tracks that are silent in the mix are left out to begin with. A MIDI file has 15 channels besides the drums, so in larger songs the tracks most alike share one, and the dialog says what that costs.
 
@@ -437,7 +443,7 @@ It is a panel at the right edge of the app, which folds into a strip as *Add tra
 
 The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide. It can change chosen notes in clips of any length, such as every ride cymbal to a hi-hat.
 
-It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, make one duck under another, put them in groups, freeze them, set the tempo, the key and the chords, write clips and their notes, humanize them, pick which take of a recording plays, turn clips and tracks into recordings, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
+It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, make one duck under another, put them in groups, freeze them, set the tempo, the key and the chords, write lyrics of its own or put in yours, write clips and their notes, humanize them, pick which take of a recording plays, turn clips and tracks into recordings, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
 
 Everything it changes in one answer is **one undo step**, labelled with what it did, and listed as **Changes**: click a line to see that track, module or clip. What it did on the way to its answer (what it read, its changes, its remarks) is **folded under one line** that says what it was, such as *12 changes to Bass and Drums · Read the song*: click the line to see all of it. Problems and questions to you are never folded away.
 
@@ -710,6 +716,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Delete a section and its bars | Click it → *Delete the section and its bars* | Tap it, same entry |
 | Move the end of a section | Drag its end in the section row, or press ← and → on it | Drag its end |
 | Set when a line of the lyrics is sung | In *Lyrics*, *Set the times*: Space as it begins, Enter for a rest, Backspace to take the last one back | The buttons there |
+| Move a line of the lyrics | Drag it in the lyric row, or press ← and → on it; Del takes its place away | Drag it |
+| Change a line of the lyrics, or put one in | Click it in the lyric row, or an empty place there | Tap |
 | Play from a line of the lyrics | Click it in *Play along* | Tap |
 | Put a chord, or change one | Click a bar in the chord row, or a chord's name; Del removes the chord with the focus | Tap |
 | Move a chord | Drag its name in the chord row; hold Alt to place it freely | The same |

@@ -2,13 +2,16 @@
 // line with a place is a rest: nobody sings from there on. Pure rules; the views are in ui/lyrics/. See decision 175.
 import type { Song } from './song';
 import { beatsBack, beatsIn, MAX_BEAT, secondsBetween, type Tempo } from './songTime';
-import { swung, type Swing } from './swing';
+import { swung, unswung, type Swing } from './swing';
 
-/** A line of the lyrics. beat: where it is sung from, as written, before any swing; missing until it is placed. */
-export interface LyricLine { text: string; beat?: number }
+/** A line of the lyrics. beat: where it is sung from, as written, before any swing; missing until it is placed; words: where parts of it are
+ * sung, where a file said so, each as the index of its first character and beats after the line's own. Both rise along the line. */
+export interface LyricLine { text: string; beat?: number; words?: readonly LyricWord[] }
+/** Where a word or syllable begins in its line, and how many beats after the line it is sung. */
+export type LyricWord = readonly [at: number, beats: number];
 
-/** The most lines a song keeps, and the longest one, in characters. */
-export const MAX_LYRIC_LINES = 1000, MAX_LYRIC_TEXT = 300;
+/** The most lines a song keeps, the longest one, in characters, and the most words of a line with a time. */
+export const MAX_LYRIC_LINES = 1000, MAX_LYRIC_TEXT = 300, MAX_LYRIC_WORDS = 100;
 
 /** Slack for comparing beats. */
 const HAIR = 1e-6;
@@ -33,12 +36,23 @@ function inOrder(lines: readonly LyricLine[]): LyricLine[] {
   });
 }
 
+/** The times of words that make sense in a text: each further along it than the last, and no sooner. */
+export function tidyWords(x: unknown, text: string): LyricWord[] {
+  const out: LyricWord[] = [];
+  for (const w of Array.isArray(x) ? x : []) {
+    if (!Array.isArray(w)) continue;
+    const [at, beats] = w as unknown[], last = out[out.length - 1] ?? [-1, 0];
+    if (Number.isInteger(at) && (at as number) > last[0] && (at as number) < text.length && typeof beats === 'number' && beats >= last[1] && beats <= MAX_BEAT) out.push([at as number, beats]);
+  }
+  return out.slice(0, MAX_LYRIC_WORDS);
+}
+
 /** Lyrics read back from storage: text only where it is text, and places that make sense. */
 export function sanitizeLyrics(x: unknown): LyricLine[] {
   const lines = (Array.isArray(x) ? x : []).flatMap((l: Partial<LyricLine> | null): LyricLine[] => {
     if (!l || typeof l.text !== 'string') return [];
-    const text = tidyLine(l.text);
-    return [typeof l.beat === 'number' && l.beat >= 0 && l.beat <= MAX_BEAT ? { text, beat: l.beat } : { text }];
+    const text = tidyLine(l.text), words = tidyWords(l.words, text);
+    return [typeof l.beat === 'number' && l.beat >= 0 && l.beat <= MAX_BEAT ? { text, beat: l.beat, ...(words.length ? { words } : {}) } : { text }];
   }).slice(0, MAX_LYRIC_LINES);
   return lines.some(l => isSung(l)) ? inOrder(lines) : [];
 }
@@ -79,10 +93,10 @@ function commonLines(a: readonly string[], b: readonly string[]): [number, numbe
   return pairs;
 }
 
-/** The lyrics after their text was edited. Lines that are still there keep their places, and so does one that was reworded. */
+/** The lyrics after their text was edited. Lines that are still there keep their places, and so does one that was reworded, but for those of its words. */
 export function editedLyrics(old: readonly LyricLine[], text: string): LyricLine[] {
   const texts = text.replace(/\r\n?/g, '\n').split('\n').slice(0, MAX_LYRIC_LINES).map(tidyLine), out = texts.map((t): LyricLine => ({ text: t }));
-  const place = (from: number, to: number) => { if (old[from]?.beat !== undefined && out[to]) out[to] = { ...out[to], beat: old[from].beat }; };
+  const place = (from: number, to: number) => { if (old[from]?.beat !== undefined && out[to]) out[to] = old[from].text === out[to].text ? old[from] : { ...out[to], beat: old[from].beat }; };
   let i = 0, j = 0;
   for (const [a, b] of [...commonLines(old.map(l => l.text), texts), [old.length, texts.length]]) {
     if (a - i <= REWORDED) for (let k = 0; k < Math.min(a - i, b - j); k++) place(i + k, j + k);
@@ -132,6 +146,41 @@ export function takeBack(lines: readonly LyricLine[], index: number): { lines: L
   return undefined;
 }
 
+/** The least that lines lie apart when one is moved, in beats. */
+const APART = 0.01;
+
+/** The song with the line at a beat moved to another, but not past the ones placed before and after it. */
+export function moveLyric(s: Song, from: number, to: number): Song {
+  const lines = s.lyrics ?? [], placed = lines.flatMap(l => l.beat ?? []), i = placed.indexOf(from);
+  if (i < 0) return s;
+  const beat = tidyBeat(Math.min((placed[i + 1] ?? MAX_BEAT + APART) - APART, Math.max(i ? placed[i - 1] + APART : 0, to)));
+  return beat === from ? s : withLyrics(s, lines.map(l => (l.beat === from ? { ...l, beat } : l)));
+}
+
+/** The song without the place of the line at a beat: its words stay, and a rest goes away. */
+export const unplaceLyric = (s: Song, beat: number): Song => withLyrics(s, (s.lyrics ?? []).flatMap(l => (l.beat !== beat ? [l] : isSung(l) ? [unplaced(l)] : [])));
+
+/** Between which lines a beat lies, as indexes: from the one after the line sung then, up to the next with a place. */
+export function gapAt(lines: readonly LyricLine[], beat: number): { from: number; to: number } {
+  const next = lines.findIndex(l => l.beat !== undefined && l.beat > beat), to = next < 0 ? lines.length : next;
+  let from = to;
+  while (from > 0 && lines[from - 1].beat === undefined) from--;
+  return { from, to };
+}
+
+/** The song with a new line sung from a beat on, after the one sung then; without words it is a rest. */
+export function addLyric(s: Song, beat: number, text: string): Song {
+  const lines = s.lyrics ?? [], { from } = gapAt(lines, beat);
+  return lines.length >= MAX_LYRIC_LINES ? s : withLyrics(s, [...lines.slice(0, from), { text: tidyLine(text), beat: tidyBeat(beat) }, ...lines.slice(from)]);
+}
+
+/** The song with other words for the line at a beat. */
+export const rewordLyric = (s: Song, beat: number, text: string): Song => withLyrics(s, (s.lyrics ?? []).map(l => (l.beat === beat && l.text !== text ? { text: tidyLine(text), beat } : l)));
+
+/** The beat a line is heard at, so many seconds into the song, as it is written; and the seconds at which a beat of the lyrics is heard. */
+export const beatAtSecs = (t: Tempo, secs: number): number => tidyBeat(unswung(beatsIn(t, 0, Math.max(0, secs)), t.swing));
+export const secsAtBeat = (t: Tempo, beat: number): number => secondsBetween(t, 0, swung(beat, t.swing));
+
 /** The lines without any places. */
 export const clearPlaces = (lines: readonly LyricLine[]): LyricLine[] => lines.map(unplaced);
 
@@ -150,15 +199,16 @@ export const tidyBeat = (beat: number) => Math.round(beat * 1e4) / 1e4;
 // ---------------------------------------------------------------------------------------------------
 // While the song plays
 
-/** A line with a place, for finding what is sung. index: which line; at: the beat it is heard from, swing counted. */
-export interface PlacedLine { index: number; at: number; sung: boolean }
+/** A line with a place, for finding what is sung. index: which line; at: the beat it is heard from, swing counted; words: the same for its words, each with where it begins in the text; length: that of the text. */
+export interface PlacedLine { index: number; at: number; sung: boolean; words?: readonly LyricWord[]; length: number }
 
 /** The lines with places, in order. */
 export const placedLines = (lines: readonly LyricLine[], swing?: Swing): PlacedLine[] =>
-  lines.flatMap((l, index) => (l.beat === undefined ? [] : [{ index, at: swung(l.beat, swing), sung: isSung(l) }]));
+  lines.flatMap((l, index) => (l.beat === undefined ? [] : [{ index, at: swung(l.beat, swing), sung: isSung(l), length: l.text.length, ...(l.words ? { words: l.words.map(([at, beats]): LyricWord => [at, swung(l.beat! + beats, swing)]) } : {}) }]));
 
-/** What is sung at a moment. line: the index of the line that began last, or null before the first; wait: in a longer rest, how many whole seconds are left until someone sings, or null. */
-export interface LyricMoment { line: number | null; wait: number | null }
+/** What is sung at a moment. line: the index of the line that began last, or null before the first; wait: in a longer rest, how many whole seconds are left until someone sings, or null; lit: how many characters of the line are sung already,
+ * the word sung now among them, or null where the times of its words are not known. */
+export interface LyricMoment { line: number | null; wait: number | null; lit: number | null }
 
 /** The shortest rest that is counted down, in seconds. */
 export const LONG_REST = 4;
@@ -168,8 +218,8 @@ export function lyricsAt(placed: readonly PlacedLine[], tempo: Tempo, beat: numb
   let i = -1;
   while (i + 1 < placed.length && placed[i + 1].at <= beat + HAIR) i++;
   const now = placed[i], line = now?.index ?? null;
-  if (now?.sung) return { line, wait: null };
+  if (now?.sung) return { line, wait: null, lit: now.words ? now.words.find(([, at]) => at > beat + HAIR)?.[0] ?? now.length : null };
   const next = placed.slice(i + 1).find(p => p.sung);
-  if (!next || next.at >= until || secondsBetween(tempo, now?.at ?? 0, next.at) <= LONG_REST) return { line, wait: null };
-  return { line, wait: Math.ceil(secondsBetween(tempo, beat, next.at) - HAIR) };
+  if (!next || next.at >= until || secondsBetween(tempo, now?.at ?? 0, next.at) <= LONG_REST) return { line, wait: null, lit: null };
+  return { line, wait: Math.ceil(secondsBetween(tempo, beat, next.at) - HAIR), lit: null };
 }

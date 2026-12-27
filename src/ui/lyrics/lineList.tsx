@@ -9,10 +9,10 @@ const GLIDE = 4;
 /** Whether the user asked their system for less motion. */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The list. at: the line to keep in the middle, or null for the top; back: what the button says that goes back to it; classOf: more classes for a line;
+/** The list. at: the line to keep in the middle, or null for the top; lit: how many of its characters are sung already, where that is known; back: what the button says that goes back to it; classOf: more classes for a line;
  * before: what stands before a line, if anything; tip: what a press on a line does; canPress: whether it does anything. */
-export function LineList({ lines, at, back, classOf, before, tip, canPress = () => true, onPress }: {
-  lines: readonly LyricLine[]; at: number | null; back: string; tip: string;
+export function LineList({ lines, at, lit = null, back, classOf, before, tip, canPress = () => true, onPress }: {
+  lines: readonly LyricLine[]; at: number | null; lit?: number | null; back: string; tip: string;
   classOf(line: LyricLine, index: number): string; before?(line: LyricLine, index: number): React.ReactNode;
   canPress?(line: LyricLine): boolean; onPress(index: number): void;
 }) {
@@ -32,7 +32,7 @@ export function LineList({ lines, at, back, classOf, before, tip, canPress = () 
     <div className="ly-lines">
       <div className="ly-scroll" ref={box} onWheel={leave} onTouchMove={leave}>
         {lines.map((line, i) => (
-          <Line key={i} index={i} text={isSung(line) ? line.text : line.beat === undefined ? '' : '· · ·'} className={classOf(line, i)} current={i === at}
+          <Line key={i} index={i} text={isSung(line) ? line.text : line.beat === undefined ? '' : '· · ·'} className={classOf(line, i)} current={i === at} lit={i === at ? lit : null}
             before={before?.(line, i)} tip={canPress(line) ? tip : undefined} onPress={index => { setFollows(true); onPress(index); }} />
         ))}
       </div>
@@ -42,11 +42,11 @@ export function LineList({ lines, at, back, classOf, before, tip, canPress = () 
 }
 
 /** One line. tip: what a press on it does; without it, it cannot be pressed. */
-const Line = memo(function Line({ index, text, className, current, before, tip, onPress }: { index: number; text: string; className: string; current: boolean; before?: React.ReactNode; tip?: string; onPress(index: number): void }) {
+const Line = memo(function Line({ index, text, className, current, lit, before, tip, onPress }: { index: number; text: string; className: string; current: boolean; lit: number | null; before?: React.ReactNode; tip?: string; onPress(index: number): void }) {
   if (!text) return <div className="ly-gap" data-line={index} />;
   return (
     <button className={`ly-line ${className}`} data-line={index} aria-current={current || undefined} aria-disabled={!tip || undefined} title={tip} onClick={() => { if (tip) onPress(index); }}>
-      {before}<span dir="auto">{text}</span>
+      {before}<span dir="auto">{lit === null ? text : <><b className="ly-lit">{text.slice(0, lit)}</b>{text.slice(lit)}</>}</span>
     </button>
   );
 });

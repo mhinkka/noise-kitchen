@@ -9,6 +9,8 @@ import { LANE_KINDS, LANES, MAX_BEND, valueAt, withLane, type LaneKind, type Lan
 import type { ChordChange } from './chords';
 import { aboutMidi } from './midiAbout';
 import { chordsOfFile } from './midiChords';
+import type { LyricLine } from './lyrics';
+import { lyricsOfFile } from './midiLyrics';
 import { sectionsOfFile } from './midiSections';
 import { readMidiFile, type MidiEvent, type MidiFile } from './midiFile';
 import { DRUM_CHANNEL, FULL, MIDDLE, MIDI, USUAL_VOLUME } from './midiNumbers';
@@ -24,7 +26,7 @@ export const MAX_MIDI_NOTES = 50_000;
 export interface MidiPart { name: string; gm: GmProgram; notes: Note[]; vol: number; pan: number; lanes?: Lanes }
 
 /** What a file comes to: its parts in order, its tempo and the length of its bars with the changes of them, what of it a song cannot hold, in words for the user, and what it says about itself, as Markdown. */
-export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; meters?: MeterChange[]; parts: MidiPart[]; remarks: string[]; about?: string; key?: SongKey; keys?: KeyChange[]; chords?: ChordChange[]; sections?: SongSection[] }
+export interface MidiSong { bpm: number; tempos?: TempoChange[]; beatsPerBar: number; meters?: MeterChange[]; parts: MidiPart[]; remarks: string[]; about?: string; key?: SongKey; keys?: KeyChange[]; chords?: ChordChange[]; sections?: SongSection[]; lyrics?: LyricLine[] }
 
 const { modulation: MODULATION, data: DATA, volume: VOLUME, pan: PAN, expression: EXPRESSION, dataFine: DATA_FINE, sustain: SUSTAIN, otherFine: OTHER_FINE, other: OTHER, settingFine: SETTING_FINE, setting: SETTING } = MIDI;
 /** How far a channel's wheel bends to begin with, in semitones. */
@@ -162,13 +164,14 @@ export function midiSong(file: MidiFile): MidiSong | { error: string } {
     const own = file.tracks[d.track].name, alone = drawn.filter(x => x.track === d.track).length === 1;
     return { name: ((alone && own) || (d.gm === 'drums' ? GM_DRUMS : gmName(d.gm))).slice(0, MAX_NAME), gm: d.gm, notes: d.notes, ...movement(d, channelOf(d.channel).moves) };
   });
-  const { chords, rest: noChords } = chordsOfFile(file, tick => tidy(beat(tick)));
+  const { lyrics, rest: noLyrics } = lyricsOfFile(file, tick => tidy(beat(tick)));
+  const { chords, rest: noChords } = chordsOfFile(noLyrics, tick => tidy(beat(tick)));
   const music = parts.reduce((e, p) => p.notes.reduce((a, n) => Math.max(a, n.start + n.length), e), 0), lastBar = barLineFrom(bars, music);
   const { sections, rest } = sectionsOfFile(noChords, beat, bars, lastBar);
   const about = aboutMidi(rest, parts.map(p => p.name)), starts = beat(file.keys?.[0]?.tick ?? 0) < bars.beatsPerBar, key = starts ? keyOf(file, parts) : undefined;
   // The tracks of a file may each name the keys, and those of one place come to one change
   const keys = tidyKeys(key, (file.keys ?? []).map(k => ({ beat: tidy(beat(k.tick)), ...keyOfSignature(k) })).filter(k => k.beat >= (starts ? 1e-3 : 0))).slice(0, MAX_KEYS);
-  return { ...tempoMap(tempos), ...bars, parts, remarks, ...(about ? { about } : {}), ...(key ? { key } : {}), ...(keys.length ? { keys } : {}), ...(chords.length ? { chords } : {}), ...(sections.length ? { sections } : {}) };
+  return { ...tempoMap(tempos), ...bars, parts, remarks, ...(about ? { about } : {}), ...(key ? { key } : {}), ...(keys.length ? { keys } : {}), ...(chords.length ? { chords } : {}), ...(sections.length ? { sections } : {}), ...(lyrics.length ? { lyrics } : {}) };
 }
 
 /** The key a file says it is in. Many programs write C major into every file, so that is only believed if the notes fit it. */
@@ -297,7 +300,7 @@ function tracksOf(played: readonly PlayedPart[], bars: Bars, palette: readonly s
 
 /** A new song of some of a file's parts, at least one, described by what the file says of itself. palette: the colours tracks take in turn. */
 export const songOfParts = (m: MidiSong, name: string, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>
-  ({ name, ...(m.about ? { desc: m.about } : {}), bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), ...barsOf(m), ...(m.key ? { key: m.key } : {}), ...(m.keys ? { keys: m.keys } : {}), ...(m.chords ? { chords: m.chords } : {}), ...(m.sections ? { sections: m.sections } : {}), tracks: tracksOf(played, m, palette, 0) });
+  ({ name, ...(m.about ? { desc: m.about } : {}), bpm: m.bpm, ...(m.tempos ? { tempos: m.tempos } : {}), ...barsOf(m), ...(m.key ? { key: m.key } : {}), ...(m.keys ? { keys: m.keys } : {}), ...(m.chords ? { chords: m.chords } : {}), ...(m.sections ? { sections: m.sections } : {}), ...(m.lyrics ? { lyrics: m.lyrics } : {}), tracks: tracksOf(played, m, palette, 0) });
 
 /** A song with some of a file's parts as further tracks. It keeps its own tempo and bars. */
 export const addParts = (s: Song, played: readonly PlayedPart[], palette: readonly string[] = CABLE_COLORS): Song =>

@@ -5,7 +5,7 @@ import { setSettings, type RowShown } from '../settings';
 export const rowShows = (chosen: RowShown, used: boolean) => chosen === 'on' || (chosen === 'auto' && used);
 
 /** The button. row: the setting it switches; shown: whether the row shows now; about: what the row is for, shown and hidden. */
-export function RowToggle({ row, name, shown, about }: { row: 'chordRow' | 'sectionRow'; name: string; shown: boolean; about: { shown: string; hidden: string } }) {
+export function RowToggle({ row, name, shown, about }: { row: 'chordRow' | 'sectionRow' | 'lyricRow'; name: string; shown: boolean; about: { shown: string; hidden: string } }) {
   return (
     <button className={'tl-metro' + (shown ? ' on' : '')} aria-pressed={shown} onClick={() => setSettings({ [row]: shown ? 'off' : 'on' })}
       title={`${name}: ${shown ? `${about.shown} Click here to hide the row.` : about.hidden}`}><i className="swled" />{name}</button>

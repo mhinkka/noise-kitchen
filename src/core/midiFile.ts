@@ -2,6 +2,7 @@
 // core/midiImport.ts makes one of what is read. Files found on the web are often slightly broken, so reading goes on past
 // what it can, and says that something was missing.
 
+import { isKaraoke } from './midiLyrics';
 import type { KeySignature } from './scales';
 
 /** Something a MIDI file says, at a tick from the start. channel: 0–15, or 16 and up for a further port's. */
@@ -17,13 +18,18 @@ export type MidiEvent = { tick: number } & (
 
 /** Words in a file that nothing plays. A marker names a place in the music; an instrument text belongs to its track. */
 export interface MidiText { tick: number; kind: 'text' | 'copyright' | 'instrument' | 'marker'; text: string }
-/** Which of these a meta event is, by its number. The lyrics, 5, are not kept. */
+/** Which of these a meta event is, by its number. The lyrics, 5, are words. */
 const TEXTS: Partial<Record<number, MidiText['kind']>> = { 1: 'text', 2: 'copyright', 3: 'text', 4: 'instrument', 6: 'marker' };
 /** The most texts of a track that are kept, as karaoke files have one for each syllable. */
 const MOST_TEXTS = 1000;
 
-/** One track of a file: its events in order, its name and texts if it has any, and the tick where it ends. */
-export interface MidiTrack { name?: string; texts?: MidiText[]; events: MidiEvent[]; end: number }
+/** A syllable of the lyrics as the file has it, with its spaces and line breaks: a lyric event, or a text of a karaoke file. */
+export interface MidiWord { tick: number; kind: 'lyric' | 'text'; text: string }
+/** The numbers of those meta events, and the most of a track that are kept. */
+const LYRIC = 5, TEXT = 1, MOST_WORDS = 20_000;
+
+/** One track of a file: its events in order, its name, texts and syllables if it has any, and the tick where it ends. */
+export interface MidiTrack { name?: string; texts?: MidiText[]; words?: MidiWord[]; events: MidiEvent[]; end: number }
 
 /** What a file holds. damaged: part of it could not be read; key: the key it says it is in, by its sharps, or flats below 0; keys: every key it names, in order, each from a tick on. */
 export interface MidiFile { ticksPerBeat: number; tracks: MidiTrack[]; damaged: boolean; key?: KeySignature; keys?: (KeySignature & { tick: number })[] }
@@ -75,10 +81,13 @@ class Reader {
 }
 
 /** Text as files write it: UTF-8 in newer ones, Latin-1 in the old. */
+function decoded(bytes: Uint8Array): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('latin1').decode(bytes); }
+}
+
+/** The same on one line, without what cannot be shown. */
 function textOf(bytes: Uint8Array): string {
-  let s: string;
-  try { s = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { s = new TextDecoder('latin1').decode(bytes); }
-  return [...s].map(c => (c < ' ' || c === '\x7f' ? ' ' : c)).join('').trim();
+  return [...decoded(bytes)].map(c => (c < ' ' || c === '\x7f' ? ' ' : c)).join('').trim();
 }
 
 /** Reads the events of one track into `into`, which keeps what was read before a Cut. plain: the file counts in seconds, so tempos mean nothing; onKey: told of the keys. */
@@ -94,6 +103,7 @@ function readTrack(r: Reader, into: MidiTrack, plain: boolean, onKey: (key: KeyS
       const kind = TEXTS[type], text = kind && textOf(data);
       if (type === 0x03 && into.name === undefined) into.name = text || undefined;
       else if (kind && text && (into.texts ??= []).length < MOST_TEXTS) into.texts.push({ tick, kind, text });
+      if ((type === LYRIC || type === TEXT) && data.length && (into.words ??= []).length < MOST_WORDS) into.words.push({ tick, kind: type === LYRIC ? 'lyric' : 'text', text: decoded(data).replace(/\0/g, '') });
       if (type === 0x59 && data.length >= 2) { const sharps = data[0] << 24 >> 24; if (Math.abs(sharps) <= 7) onKey({ tick, sharps, minor: data[1] === 1 }); }
       if (type === 0x21 && data.length) port = data[0];
       if (type === 0x51 && data.length >= 3 && !plain) {
@@ -157,6 +167,10 @@ export function readMidiFile(bytes: Uint8Array): MidiFile | { error: string } {
         if (!(e instanceof Cut)) throw e;
         damaged = true;
       }
+      // Texts are only the words of a song in a karaoke file
+      const all = track.words ?? [], sings = isKaraoke(all.filter(w => w.kind === 'text')), words = all.filter(w => w.kind === 'lyric' || sings);
+      delete track.words;
+      if (words.length) track.words = words;
       tracks.push(track);
     }
     r.at = from + length;

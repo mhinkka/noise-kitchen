@@ -82,6 +82,7 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   recLane: { kind: 'choice', values: [...REC_LANES], about: 'the strip under the recording editor, where the volume or the pitch along recordings is painted' },
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
   sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },
+  lyricRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s lyrics over the tracks (auto: once the song has lyrics)' },
   rollScale: { kind: 'bool', about: 'keep new and moved notes in the song’s key in the piano roll (the Scale button)' },
   controllerBar: { kind: 'bool', about: 'the bar of a connected MIDI controller’s knobs' },
 };

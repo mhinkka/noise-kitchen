@@ -12,7 +12,7 @@
 .tl-scroll{touch-action:pan-x pan-y;flex:1;min-height:0;overflow:auto;isolation:isolate;outline:none;overscroll-behavior:contain}
 .tl-body{position:relative;min-height:100%;display:flex;flex-direction:column}
 
-.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));flex:none;background:var(--bar);border-bottom:1px solid var(--gap)}
+.tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px) + var(--lyrics,0px));flex:none;background:var(--bar);border-bottom:1px solid var(--gap)}
 .tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:var(--bar);border-right:1px solid var(--gap)}
 .narrow .tl-corner{display:none}
 .tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -34,6 +34,7 @@
 .with-keys{--keys:18px}
 .with-chords{--chords:24px}
 .with-sections{--sections:24px}
+.with-lyrics{--lyrics:24px}
 /* The sections (sectionRow.tsx). A name stays in sight while its section is, so what cuts it must not be a scroller of its own: clip, not hidden */
 .tl-sections{position:relative;height:var(--sections);flex:none;overflow:clip;border-bottom:1px solid var(--gap);cursor:pointer;background:var(--lines-bar),var(--lane)}
 .tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
@@ -82,7 +83,7 @@
 .tl-numberfield{display:flex;align-items:center;gap:8px;padding:4px 10px 8px;color:var(--ink-soft);font-size:13px}
 .tl-numberfield input{width:76px}
 .tl-mark{position:absolute;left:-6px;bottom:0;border:6px solid transparent;border-top-color:var(--on-text);border-bottom-width:0;pointer-events:none}
-.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px));bottom:0;z-index:2;width:1px;background:var(--on-text);pointer-events:none}
+.tl-head{position:absolute;left:0;top:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px) + var(--lyrics,0px));bottom:0;z-index:2;width:1px;background:var(--on-text);pointer-events:none}
 /* Where the mouse is, on the grid */
 .tl-cursor{background:var(--warn);opacity:.8}
 

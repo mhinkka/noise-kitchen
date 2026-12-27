@@ -1,5 +1,6 @@
 // A song in few words, for the assistant to improve without having to ask for it track by track: what each track is, how it is played and
 // mixed, and where in the song it plays how much. No notes are listed, so that also a large song stays small. See decision 69.
+import { lyricsInShort } from './lyricOps';
 import { barNumberAt, barsBetween, beatOfBar } from '../bars';
 import { gmLabel, type GmProgram } from '../generalMidi';
 import { chordName } from '../chords';
@@ -123,6 +124,7 @@ export function songDigest(s: Song, origins: ReadonlyMap<string, TrackOrigin> = 
     `Tempo: ${s.bpm} BPM${s.tempos?.length ? `, changing ${s.tempos.length} times` : ''}; ${s.beatsPerBar} beats to a bar${s.meters ? ` at the start, then ${some(s.meters.map(m => `${m.beatsPerBar} from bar ${barNumberAt(s, m.beat)}`))}` : ''}; ${barCount(s)} bars; master volume ${pct(s.vol ?? 1)}`,
     `Key: ${s.key ? keyName(s.key) : 'not marked'}${s.keys ? `${s.key ? '' : ' at the start'}, then ${some(s.keys.map(k => `${keyName(k)} from bar ${barNumberAt(s, k.beat)}`))}` : ''}`,
     s.chords?.length && `Chords: ${some(s.chords.map(c => `${chordName(c, keyAt(s, c.beat))} at ${barBeat(c.beat, s)}`))}`,
+    lyricsInShort(s) && `Lyrics: ${lyricsInShort(s)}`,
     `Sections: ${s.sections?.length ? 'named' : 'none named'}. The stretches counted below: ${stretches.map(x => x.name).join(', ')}`,
     `Most notes at once: ${voices}. An ordinary computer plays about ${MAX_LIVE_VOICES} without crackling.`,
     `Effect tracks: ${effects.length ? effects.map(t => `${t.id} “${trackName(t)}”`).join(', ') : 'none'}`,

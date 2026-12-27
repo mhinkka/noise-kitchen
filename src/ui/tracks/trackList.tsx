@@ -66,6 +66,7 @@ import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
 import { mostTakes, TakeRows, useOpenTakes } from './takeRows';
+import { LyricRow } from './lyricRow';
 import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { sampleMenu } from '../samples/sampleMenu';
@@ -145,12 +146,12 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, showCpu, followPlayhead: follow, view: chosenView, lyrics, mixer, launch, chordRow, sectionRow, linesFollow } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, showCpu, followPlayhead: follow, view: chosenView, lyrics, mixer, launch, chordRow, sectionRow, lyricRow, linesFollow } = useSettings();
   /** Whether the timeline shows, rather than the mixer or the grid of clips to launch. */
   const timeline = !mixer && !launch, state = useLaunchState(engine), scenes = scenesOf(song);
   // Under the lyrics nothing of it is seen, as with the instrument alone
   const shownView = lyrics ? 'instrument' : chosenView;
-  const grid = gridOf(snap, song), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections);
+  const grid = gridOf(snap, song), withChords = rowShows(chordRow, !!song.chords), withSections = rowShows(sectionRow, !!song.sections), withLyricRow = rowShows(lyricRow, !!song.lyrics);
   const scrollerRef = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const draft = useDraft(song, edits), { shown } = draft, master = masterLine(shown);
   /** The bars as shown: the same object until they change, as the lanes are drawn again with another. */
@@ -431,6 +432,10 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
           <RowToggle row="chordRow" name="Chords" shown={withChords} about={{
               shown: 'the row over the tracks holds the chords of the song. Click a bar there to put one.', hidden: `show a row for the chords of the song over the tracks${song.chords ? '. This song has some' : ''}` }} />
         ),
+        lyrics: timeline && (
+          <RowToggle row="lyricRow" name="Lyric row" shown={withLyricRow} about={{
+              shown: 'the row over the tracks holds the words of the song, each line where it is sung.', hidden: `show a row for the words of the song over the tracks, to see and move where each line is sung${song.lyrics ? '. This song has some' : ''}` }} />
+        ),
         lines: timeline && song.tracks.some(t => t.auto || hasLines(t.instrument)) && (
           <button className={'tl-metro' + (linesFollow ? ' on' : '')} aria-pressed={linesFollow} onClick={() => setSettings({ linesFollow: !linesFollow })}
             title={linesFollow ? 'The lines of a track’s knobs go along with its clips: a clip you move or copy takes the stretch of each line under it. Click to switch it off: then lines stay where they are.' : 'The lines of a track’s knobs stay where they are when you move or copy clips. Click to have the stretch under a clip go along with it.'}><i className="swled" />Lines follow</button>
@@ -454,7 +459,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       <WithPalette palette={<InstrumentPalette inSong={song.tracks.map(t => instrumentName(t.instrument)).join('\n')} onAdd={onAdd} />}>
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} ducks={ducks} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer} onScroll={launch ? undefined : cursor.scrolled}>
-        <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : ''))} ref={body} {...(launch ? {} : cursor.body)} style={{
+        <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : '') + (withLyricRow ? ' with-lyrics' : ''))} ref={body} {...(launch ? {} : cursor.body)} style={{
           width: launch ? Math.max(width, head + (BACKS + (scenes.length + 1) * CELL) * controlSize()) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
           '--lines-ruler': barLines(barsShown, { until: beats, zoom }, 'var(--groove)', b => b), '--lines-bar': barLines(barsShown, { until: beats, zoom }, 'var(--edge)', b => b),
           '--lines-beat': zoom < 8 ? 'none' : barLines(barsShown, { until: beats, zoom }, 'var(--grid-beat)', beatLine),
@@ -462,6 +467,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
           {launch ? <SceneHeads song={song} engine={engine} state={state} edits={edits} draft={draft} scroller={() => scrollerRef.current} inset={head} /> : <Ruler beats={beats} zoom={zoom} song={shown} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
             sections={withSections && <SectionRow song={song} engine={engine} edits={edits} view={view} draft={draft} zoom={zoom} flash={flash} />}
             chords={withChords && <ChordRow song={song} engine={engine} shownId={shownId} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} write={chordWriter(shownId)} />}
+            lyrics={withLyricRow && <LyricRow song={song} engine={engine} edits={edits} zoom={zoom} grid={grid} view={view} draft={draft} />}
             onMenu={(e, beat) => setMenu({ x: e.clientX, y: e.clientY, beat })} onTempo={(x, y, beat) => setTempo({ x, y, beat })} onMeter={(x, y, beat) => setMeter({ x, y, beat })} onKey={(x, y, beat) => setKeyMenu({ x, y, beat })} />}
           <ul className="trk-list">
             {inSight.map(t => {

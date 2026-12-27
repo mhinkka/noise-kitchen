@@ -1394,7 +1394,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={layoutOf(settings.view, !!roll)} at={settings.splitAt} onView={pickView}
-          cover={settings.lyrics && <LyricsView engine={engine} song={song} edits={history} />}
+          cover={settings.lyrics && <LyricsView engine={engine} song={song} edits={history} flash={flash} />}
           tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">

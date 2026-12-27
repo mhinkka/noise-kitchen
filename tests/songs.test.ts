@@ -1,6 +1,7 @@
 // Every example song must load cleanly, be heard, and fit the instruments that play it.
 import { describe, expect, it, vi } from 'vitest';
 import { enginePatch } from '../src/core/bypass';
+import { isSung, sanitizeLyrics } from '../src/core/lyrics';
 import { barAt, beatOfBar } from '../src/core/bars';
 import { chordAt, CHORDS } from '../src/core/chords';
 import { inKey, keyAt } from '../src/core/scales';
@@ -261,5 +262,19 @@ describe('the shared hall', () => {
     const s = song(name), hall = s.tracks[s.tracks.length - 1];
     expect(isEffectTrack(hall)).toBe(true);
     for (const t of s.tracks.slice(0, -1)) expect(t.sends?.[hall.id], t.name).toBeGreaterThan(0);
+  });
+});
+
+describe('the lyrics of the songs', () => {
+  const sung = EXAMPLE_SONGS.map(x => ({ name: x.name, s: x.make() })).filter(x => x.s.lyrics);
+  it('are placed within the song, in order, with each syllable where the tune has a note', () => {
+    expect(sung.map(x => x.name)).toContain('Greensleeves');
+    for (const { name, s } of sung) {
+      expect(sanitizeLyrics(s.lyrics), name).toEqual(s.lyrics);
+      expect(s.lyrics!.every(l => !isSung(l) || (l.beat !== undefined && l.beat < songEnd(s))), name).toBe(true);
+      const starts = s.tracks.flatMap((_, i) => played(s, i)).map(n => n.start);
+      const apart = s.lyrics!.flatMap(l => (l.words ?? []).filter(([, b]) => !starts.some(t => Math.abs(t - l.beat! - b) < 1e-3)).map(([at]) => `${l.text} at ${at}`));
+      expect(apart, name).toEqual([]);
+    }
   });
 });

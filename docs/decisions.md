@@ -2473,3 +2473,27 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Rearranging takes the lines along with their beats.** A line without a place goes with the one placed before it, once only, and stays in the text when that one's bars are deleted: nobody has said where it is sung, so nobody asked for it to go.
 - **The view lies over the panes, which stay as they are under it** (`cover` in `ui/splitView.tsx`). To the tracks it is as if only the instrument showed, so they draw nothing meanwhile.
 - **While launched clips play nothing is lit,** as the song is then at no place of its timeline.
+
+## 176. Words with times belong to their line
+
+- **`LyricLine.words` counts characters and beats from the line's own start,** so moving, copying or shifting a line needs to know nothing of them. A reworded line loses them, as they would point into other text.
+- **Only files bring them.** Tapping sets whole lines: tapping words is hard to do well, and a lit line is enough to sing by.
+- **LRC files count seconds and the song counts beats,** so a file is read with the tempo of the song at hand. Two lines never get one time, in either direction, as their order would be lost.
+- **A drag in the row stops at the lines beside it,** unlike a tap, which takes away the places that are in its way: a drag is a correction, and must not undo others.
+- **Full screen is the page's own,** with the view laid over it, so that menus, messages and the undo keys work there. Where the browser refuses, the view fills the window.
+
+## 177. Lyrics in MIDI files are read leniently and written plainly
+
+- **Either line break ends a line, wherever it stands,** before or after a syllable, as programs differ. Two in a row are the space between verses; one some time after the last word says that nobody sings from there.
+- **One source only:** the track with the most lyric events, or else the karaoke track with the most texts. Files often hold both, saying the same.
+- **Texts are words only in a karaoke file,** known by its slashes or its mark `@K`. Others are remarks and stay in the description.
+- **Syllables without any spaces are joined with some,** and a hyphen at the end of one joins it to the next, as notation programs write them. A file without line breaks gets them at pauses.
+- **The user sees the first lines before they come in,** as old files in other codings than UTF-8 and Latin-1 come out as nonsense, and nobody can tell that but a reader.
+- **They come only with a new song.** Parts added to a song at hand leave its own words alone.
+
+## 178. Finding the lines in a recording goes by pauses only
+
+- **There are as many phrases as lines, by definition:** the longest pauses are taken for those between lines, one fewer than there are lines. No threshold for a pause needs choosing, and breaths within a line do no harm.
+- **It says how sure it is:** the shortest pause between lines must be clearly longer than the longest within one. With fewer phrases than lines nothing is offered, as any guess would be wrong from the first line on.
+- **It hears no words.** That would need a model, which the app does not carry.
+- **The assistant may not write down the lyrics of existing songs from memory;** its tool says so. While it improves a song, the words stay unless everything is free (`keepRule`).

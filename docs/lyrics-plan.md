@@ -1,7 +1,7 @@
 # Plan: lyrics that follow the song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 17, 23, 34, 58, 63 to 65, 80 and 115.
-Status: **phase 1 is built** (decision 175); phases 2 to 4 are not. `LyricLine.words` comes with phase 2, which is the first to need it: `sanitizeLyrics`, `editedLyrics` and `compactSong` must then keep it. The questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **all phases are built** (decisions 175 to 178). What is under *Later* is open. The questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 
@@ -128,7 +128,7 @@ A second line for a translation or another voice, words tied to notes and moved 
 
 - **LRC:** a line may have several times (`[00:21.10][00:45.10]…`), which makes several lines that must be sorted. `[offset:+500]` means that the words come half a second *sooner*. Minutes may pass 59, and hundredths may be thousandths. Tags such as `[ti:…]` are not lines; offer the title only for a song without a name.
 - **Rounding:** LRC has hundredths of a second. Writing and reading again must give the same line order, also when two lines round to one time.
-- **MIDI syllables:** keep their spaces and line breaks, which `textOf` trims, for lyrics only, as names and markers must stay trimmed. In karaoke files `/` starts a line and `\` a paragraph; in lyric events a carriage return or line feed ends a line. Check the last against the standard before building, as it is from memory. Take the lyric events or the karaoke texts, never both, as files often have the two. The limit of 1000 texts is too low for syllables.
+- **MIDI syllables:** keep their spaces and line breaks, which `textOf` trims, for lyrics only, as names and markers must stay trimmed. In karaoke files `/` starts a line and `\` a paragraph; in lyric events a carriage return or line feed ends a line. The text of the standard (RP-017 of the MIDI Association) could not be read without signing in, so the reader takes either line break as the end of a line, wherever it stands. Take the lyric events or the karaoke texts, never both, as files often have the two. The limit of 1000 texts is too low for syllables.
 - **Old text codings:** files that are not UTF-8 are read as Latin-1. Words in Cyrillic or Japanese then come out as nonsense: the dialog should show the first lines with a box to leave them out.
 - **The loop:** at the end of the loop the playhead jumps back, and the display with it, without gliding over the whole text.
 - **The count-in** before a recording: show the first line already.

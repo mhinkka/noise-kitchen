@@ -1,7 +1,8 @@
 // Example song: the English tune Greensleeves, from the 1500s, as four verses for a small band of old instruments. The tune
-// belongs to nobody; the accompaniment, the second part and the variation were written for Noise Kitchen, not taken from an edition.
+// and its words, printed in 1584, belong to nobody; the accompaniment, the second part and the variation were written for Noise Kitchen, not taken from an edition.
 import type { Note, Song } from '../core/song';
-import { bars, makeSong, melody, player, progression, swell } from './songKit';
+import type { LyricLine } from '../core/lyrics';
+import { bars, makeSong, melody, player, progression, sungLine, swell } from './songKit';
 
 /** Beats to a bar: the piece is in 6/8, which is three quarter notes. */
 const BAR = 3;
@@ -67,6 +68,25 @@ const verse = (n: number, notes: readonly Note[]) => bars(STARTS[n], STARTS[n] +
 /** The chord at the end, which every instrument holds in its own place. */
 const last = (chord: string) => bars(END, END + 2, melody(`5/ ${chord}`), undefined, BAR);
 
+/** When the eight syllables of a line are sung: one before the first bar, and then on the beats of 6/8 and before them. */
+const LINE = [-0.5, 0, 1, 1.5, 2.5, 3, 4, 4.5];
+/** The same for lines that begin on the beat, and for those of the refrain, whose first syllables are long. */
+const ON_BEAT = LINE.slice(1), REFRAIN = [0, 1.5, 2.5, 3, 4, 4.5], REFRAIN_FULL = [0, 1.5, 2.25, 2.5, 3, 4, 4.5], REFRAIN_LAST = [-0.5, 0, 0.75, 1, 1.5, 2.5, 3, 4.5];
+/** The words of the verses as printed in 1584, each line with when it is sung. */
+const VERSES: readonly (readonly (readonly [beats: readonly number[], words: string])[])[] = [
+  [[LINE, 'A|las, my love, you do me wrong,'], [LINE, 'To cast me off dis|cour|teous|ly,'], [LINE, 'For I have lov|ed you so long,'], [LINE, 'De|light|ing in your com|pa|ny.']],
+  [[LINE, 'I have been rea|dy at your hand,'], [LINE, 'To grant what|ev|er you would crave,'], [LINE, 'I have both wa|gèd life and land,'], [LINE, 'Your love and good|will for to have.']],
+  [[LINE, 'I bought thee ker|chers to thy head,'], [LINE, 'That were wrought fine and gal|lant|ly,'], [LINE, 'I kept thee both at board and bed,'], [LINE, 'Which cost my purse well fa|voured|ly.']],
+  [[ON_BEAT, 'Green|sleeves, now fare|well! a|dieu!'], [ON_BEAT, 'God I pray to pros|per thee,'], [LINE, 'For I am still thy lo|ver true,'], [[-0.5, 0, 1, 1.5, 2.5, 3, 4.5], 'Come once a|gain and love me.']],
+];
+const REFRAIN_WORDS: (typeof VERSES)[number] = [[REFRAIN, 'Green|sleeves was all my joy,'], [REFRAIN, 'Green|sleeves was my de|light,'], [REFRAIN_FULL, 'Green|sleeves was my heart of gold,'], [REFRAIN_LAST, 'And who but my La|dy Green|sleeves.']];
+/** The lyrics: each line is two bars, and the refrain follows on the verse. The chord at the end has no words. */
+const LYRICS: LyricLine[] = [
+  ...STARTS.flatMap((start, n) => [VERSES[n], REFRAIN_WORDS].flatMap((part, i): LyricLine[] => [
+    ...(n || i ? [{ text: '' }] : []), ...part.map(([beats, words], k) => sungLine((start + i * VERSE / 2 + k * 2) * BAR, beats, words))])),
+  { text: '', beat: END * BAR },
+];
+
 /** The song, in bars: the lute alone 0–4, four verses of 16, slowing down in the last, and a chord held to 70. */
 export const greensleeves = (name: string): Song => makeSong(name, 96, [
   { name: 'Recorder', instrument: player('Recorder'), clips: [bars(3, 4, UPBEAT, undefined, BAR), verse(0, TUNE), verse(3, closing(TUNE)), last('A4')], vol: 0.6, pan: 0.1 },
@@ -77,4 +97,4 @@ export const greensleeves = (name: string): Song => makeSong(name, 96, [
     ...STARTS.map((_, n) => verse(n, swell(LUTE, 0.65))), last('A2+E3+A3+C4')], vol: 0.4, pan: -0.1 },
   { name: 'Cello', instrument: player('Synth cello'), clips: [...[1, 2, 3].map(n => verse(n, swell(BASS, 0.7))), last('A2')], vol: 0.5 },
   { name: 'Drum and tambourine', instrument: player('GM drum kit'), clips: [bars(STARTS[2], STARTS[2] + VERSE, DRUMS, 2, BAR), bars(STARTS[3], END - 1, DRUMS, 2, BAR)], vol: 0.5 },
-], { hall: 0.25, sections: [['Intro', 0], ...STARTS.flatMap(at => [['Verse', at], ['Refrain', at + VERSE / 2]] as const), ['Outro', END]], key: { root: 9, scale: 'dorian' }, chords: progression([names(['A', 'G', 'AE', 'A']), ...STARTS.map(() => names(CHORDS)), 'Am Am'].join(' '), 0, BAR), beatsPerBar: BAR, tempos: [{ beat: (END - 2) * BAR, bpm: 84 }, { beat: (END - 1) * BAR, bpm: 70 }] });
+], { hall: 0.25, lyrics: LYRICS, sections: [['Intro', 0], ...STARTS.flatMap(at => [['Verse', at], ['Refrain', at + VERSE / 2]] as const), ['Outro', END]], key: { root: 9, scale: 'dorian' }, chords: progression([names(['A', 'G', 'AE', 'A']), ...STARTS.map(() => names(CHORDS)), 'Am Am'].join(' '), 0, BAR), beatsPerBar: BAR, tempos: [{ beat: (END - 2) * BAR, bpm: 84 }, { beat: (END - 1) * BAR, bpm: 70 }] });

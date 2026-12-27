@@ -1,6 +1,6 @@
 // Lyrics: what is kept of them, what editing the text does to their places, tapping, and what is sung at a moment.
 import { describe, expect, it } from 'vitest';
-import { clearPlaces, editedLyrics, lyricsAt, lyricsText, MAX_LYRIC_LINES, MAX_LYRIC_TEXT, nextSung, placedLines, placeLine, placeRest, sanitizeLyrics, shiftLines, takeBack, withLyrics, type LyricLine } from '../../src/core/lyrics';
+import { addLyric, clearPlaces, editedLyrics, gapAt, lyricsAt, lyricsText, MAX_LYRIC_LINES, MAX_LYRIC_TEXT, moveLyric, nextSung, placedLines, placeLine, placeRest, rewordLyric, sanitizeLyrics, shiftLines, takeBack, unplaceLyric, withLyrics, type LyricLine } from '../../src/core/lyrics';
 import { copySection, deleteSection, moveSection, placedSections } from '../../src/core/sections';
 import { rearranged } from '../../src/core/rearrange';
 import { compactSong, expandSong } from '../../src/core/songShare';
@@ -79,7 +79,7 @@ describe('what is sung at a moment', () => {
   const tempo = { bpm: 120 }, placed = placedLines(lines('12 One', '16 Two', '- lost', '20 ', '40 Three', '44 ', '48 Four'));
   it.each([
     [0, null, 6], [11, null, 1], [12, 0, null], [15.9, 0, null], [16, 1, null], [20, 3, 10], [39.5, 3, 1], [40, 4, null], [45, 5, null], [99, 6, null],
-  ])('beat %s', (beat, line, wait) => expect(lyricsAt(placed, tempo, beat)).toEqual({ line, wait }));
+  ])('beat %s', (beat, line, wait) => expect(lyricsAt(placed, tempo, beat)).toEqual({ line, wait, lit: null }));
   it('waits for nothing past the end of the loop', () => expect(lyricsAt(placed, tempo, 21, 32).wait).toBeNull());
   it('counts the swing', () => {
     const [p] = placedLines(lines('0.5 One'), { unit: 0.5, share: 0.6 });
@@ -112,5 +112,40 @@ describe('lyrics when the song is rearranged', () => {
       for (let beat = start + 1; beat < end; beat += 0.5) expect(text(next, lyricsAt(now, s, at + beat - start).line)).toBe(text(s, lyricsAt(was, s, beat).line));
       at += end - start;
     }
+  });
+});
+
+describe('words with times', () => {
+  const words = [[0, 0], [4, 1], [8, 2.5]] as const, line = { text: 'One two three', beat: 4, words };
+  it('are kept where they make sense, and come through a file and a link', () => {
+    expect(sanitizeLyrics([{ ...line, words: [[0, 0], [4, 1], [3, 2], [8, 0.5], [9, 3], [99, 4], 'x', [10]] }])).toEqual([{ ...line, words: [[0, 0], [4, 1], [9, 3]] }]);
+    const s = songOf({ lyrics: [line] });
+    expect(sanitizeSong(JSON.parse(JSON.stringify(s)))!.lyrics).toEqual([line]);
+    expect(expandSong(JSON.parse(JSON.stringify(compactSong(s))))!.lyrics).toEqual([line]);
+  });
+  it('stay with a line that stays, and go from one that is reworded', () => {
+    expect(editedLyrics([line], 'New\nOne two three')).toEqual([{ text: 'New' }, line]);
+    expect(editedLyrics([line], 'One two four')).toEqual([{ text: 'One two four', beat: 4 }]);
+  });
+  it('light up one after another', () => {
+    const placed = placedLines([line, { text: 'Next', beat: 8 }], undefined), lit = (beat: number) => lyricsAt(placed, songOf({}), beat, 99).lit;
+    expect([3, 4, 4.9, 5, 6.5, 8].map(lit)).toEqual([null, 4, 4, 8, 13, null]);
+  });
+});
+
+describe('the row over the tracks', () => {
+  const s = songOf({ lyrics: lines('4 One', '- ', '- Two', '8 Three') });
+  it('moves a line, but not past those beside it', () => {
+    expect(said(moveLyric(s, 4, 6).lyrics!)).toEqual(['6 One', '-', '- Two', '8 Three']);
+    expect(moveLyric(s, 4, 20).lyrics![0].beat).toBeLessThan(8);
+    expect(moveLyric(s, 8, 0).lyrics![3].beat).toBeGreaterThan(4);
+    expect(moveLyric(s, 5, 6)).toBe(s);
+  });
+  it('adds, rewords and unplaces lines where they are', () => {
+    expect(gapAt(s.lyrics!, 6)).toEqual({ from: 1, to: 3 });
+    expect(said(addLyric(s, 6, 'New').lyrics!)).toEqual(['4 One', '6 New', '-', '- Two', '8 Three']);
+    expect(said(rewordLyric(s, 4, 'Uno').lyrics!)[0]).toBe('4 Uno');
+    expect(said(unplaceLyric(s, 4).lyrics!)[0]).toBe('- One');
+    expect(said(unplaceLyric(addLyric(s, 6, ''), 6).lyrics!)).toEqual(said(s.lyrics!));
   });
 });

@@ -51,6 +51,7 @@ import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
 import { ALSO_IN_GRID, applySceneOp, isSceneOp, SCENE_OPS } from './sceneOps';
+import { applyLyricOp, isLyricOp, LYRIC_OPS } from './lyricOps';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { applyTakeOp, isTakeOp, TAKE_OPS } from './takeOps';
 import { applyWaveOp, isWaveOp, WAVE_OPS } from './waveOps';
@@ -207,6 +208,13 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         changes.push(...done.changes);
         return done.song;
       });
+      continue;
+    }
+    if (isLyricOp(op)) {
+      const { song: after, text } = applyLyricOp(s, f);
+      s = after;
+      changes.push({ text });
+      f.done();
       continue;
     }
     if (isSectionOp(op)) {
@@ -505,7 +513,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'duck', 'tempo', 'barLength',
-  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'addPart', 'rebuild', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...DRUM_OPS, ...TAKE_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'addPart', 'rebuild', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...LYRIC_OPS, ...GROUP_OPS, ...DRUM_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...WAVE_OPS] as const;

@@ -9,6 +9,7 @@ import { isOn } from './groups';
 import { gmFamily, gmName, type GmProgram } from './generalMidi';
 import { laneAt, laneEvents, LANES, type LaneKind } from './lanes';
 import { chordTexts } from './midiChords';
+import { lyricWords } from './midiLyrics';
 import { sectionTexts } from './midiSections';
 import type { MidiEvent, MidiFile, MidiTrack } from './midiFile';
 import { meterOf } from './meter';
@@ -194,8 +195,9 @@ export function midiOfSong(s: Song, chosen: readonly ChosenTrack[]): { file: Mid
   const tempos = [{ beat: 0, bpm: s.bpm }, ...(s.tempos ?? [])], meters = [{ beat: 0, beatsPerBar: s.beatsPerBar }, ...(s.meters ?? [])];
   // The bar lines of a file do not swing, and neither do the sections, which start on them
   const texts = [...sectionTexts(s, tickOf), ...chordTexts(s, beat => tickOf(swung(beat, s.swing)))].sort((a, b) => a.tick - b.tick);
+  const words = lyricWords(s, tickOf);
   const head: MidiTrack = {
-    name: songName(s), end: tickOf(lastBarEnd(s) ?? 0), ...(texts.length ? { texts } : {}),
+    name: songName(s), end: tickOf(lastBarEnd(s) ?? 0), ...(texts.length ? { texts } : {}), ...(words.length ? { words } : {}),
     events: [...meters.map((m): MidiEvent => ({ tick: tickOf(m.beat), kind: 'meter', ...meterOf(m.beatsPerBar) })), ...tempos.map((t): MidiEvent => ({ tick: tickOf(t.beat), kind: 'tempo', bpm: t.bpm }))].sort((a, b) => a.tick - b.tick),
   };
   return {

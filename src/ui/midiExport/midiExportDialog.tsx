@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasLines } from '../../core/automation';
 import type { GmProgram } from '../../core/generalMidi';
 import { goesAlong, midiExportTracks, midiOfSong, type MidiExportTrack } from '../../core/midiExport';
+import { isSung } from '../../core/lyrics';
 import { writeMidiFile } from '../../core/midiWrite';
 import type { Song } from '../../core/song';
 import { songName } from '../../core/songShare';
@@ -44,7 +45,9 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
   const unknown = tracks.filter((t, i) => picks[i].on && !t.known && picks[i].gm === t.gm).length;
   const automated = song.tracks.some((t, i) => picks[i].on && hasLines(t.instrument));
   const sequenced = tracks.filter(t => t.sequenced).map(t => t.name);
+  const words = song.lyrics?.filter(isSung) ?? [], placed = words.filter(l => l.beat !== undefined).length;
   const remarks = [
+    ...(placed ? [`The lyrics are in the file, for programs and keyboards that show them.${placed < words.length ? ` ${words.length - placed} of the ${words.length} lines have no time and are left out.` : ''}`] : words.length ? ['The lyrics have no times yet, so they are not in the file. Set them in Lyrics first.'] : []),
     ...(sequenced.length ? [`${listed(sequenced)} ${sequenced.length === 1 ? 'has' : 'have'} sequencers or arpeggiators. What they play is made by the modules and is not in the file, only the notes in clips are.`] : []),
     ...(unknown ? [`${unknown === 1 ? 'One track has an instrument' : `${unknown} tracks have instruments`} without a MIDI program, marked with ≈, so a piano stands in. Choose another here, or for good in Instrument properties.`] : []),
     ...(automated ? ['Some knobs follow lines along the song. Those are not in the file, as only the instruments of this app know what they mean.'] : []),

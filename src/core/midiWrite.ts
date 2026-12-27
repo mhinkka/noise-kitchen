@@ -3,7 +3,7 @@
 import type { MidiEvent, MidiFile, MidiText } from './midiFile';
 
 /** The meta events written here. */
-const NAME = 0x03, END = 0x2f, TEMPO = 0x51, METER = 0x58, KEY = 0x59;
+const LYRIC = 0x05, NAME = 0x03, END = 0x2f, TEMPO = 0x51, METER = 0x58, KEY = 0x59;
 /** The meta events of the kinds of text. */
 const TEXTS: Record<MidiText['kind'], number> = { text: 0x01, copyright: 0x02, instrument: 0x04, marker: 0x06 };
 /** What the other two bytes of a meter say: a metronome click every quarter note, and 32nd notes to a quarter. */
@@ -49,7 +49,9 @@ export function writeMidiFile(file: MidiFile): Uint8Array {
   const out: number[] = [];
   const put = (parts: readonly (readonly number[])[]) => { for (const p of parts) append(out, p); };
   put(chunk('MThd', [...big(1, 2), ...big(file.tracks.length, 2), ...big(file.ticksPerBeat, 2)]));
-  for (const [i, { name, texts = [], events, end }] of file.tracks.entries()) {
+  for (const [i, { name, texts: plain = [], words = [], events, end }] of file.tracks.entries()) {
+    // Those of a karaoke file are among its texts
+    const texts = [...plain.map(t => ({ tick: t.tick, type: TEXTS[t.kind], text: t.text })), ...words.filter(w => w.kind === 'lyric').map(w => ({ tick: w.tick, type: LYRIC, text: w.text }))].sort((a, b) => a.tick - b.tick);
     const data: number[] = [];
     let last = 0;
     const add = (tick: number, bytes: readonly number[]) => { append(data, varying(tick - last)); append(data, bytes); last = tick; };
@@ -61,7 +63,7 @@ export function writeMidiFile(file: MidiFile): Uint8Array {
     sign(0);
     /** Writes the texts and the keys up to a tick. */
     const say = (tick: number) => {
-      for (; said < texts.length && texts[said].tick <= tick; said++) { sign(texts[said].tick); add(texts[said].tick, meta(TEXTS[texts[said].kind], new TextEncoder().encode(texts[said].text))); }
+      for (; said < texts.length && texts[said].tick <= tick; said++) { sign(texts[said].tick); add(texts[said].tick, meta(texts[said].type, new TextEncoder().encode(texts[said].text))); }
       sign(tick);
     };
     for (const e of events) { say(e.tick); add(e.tick, bytesOf(e)); }
