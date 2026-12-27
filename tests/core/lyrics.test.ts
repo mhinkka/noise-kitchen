@@ -1,6 +1,6 @@
 // Lyrics: what is kept of them, what editing the text does to their places, tapping, and what is sung at a moment.
 import { describe, expect, it } from 'vitest';
-import { addLyric, clearPlaces, editedLyrics, gapAt, lyricsAt, lyricsText, MAX_LYRIC_LINES, MAX_LYRIC_TEXT, moveLyric, nextSung, placedLines, placeLine, placeRest, rewordLyric, sanitizeLyrics, shiftLines, takeBack, unplaceLyric, withLyrics, type LyricLine } from '../../src/core/lyrics';
+import { addLyric, clearPlaces, editedLyrics, gapAt, lyricsAt, lyricsText, MAX_LYRIC_LINES, MAX_LYRIC_TEXT, moveLyric, nextSung, placedLines, placeLine, placeRest, restAt, restDone, rewordLyric, sanitizeLyrics, shiftLines, takeBack, unplaceLyric, withLyrics, type LyricLine } from '../../src/core/lyrics';
 import { copySection, deleteSection, moveSection, placedSections } from '../../src/core/sections';
 import { rearranged } from '../../src/core/rearrange';
 import { compactSong, expandSong } from '../../src/core/songShare';
@@ -78,8 +78,14 @@ describe('what is sung at a moment', () => {
   // Two beats to a second
   const tempo = { bpm: 120 }, placed = placedLines(lines('12 One', '16 Two', '- lost', '20 ', '40 Three', '44 ', '48 Four'));
   it.each([
-    [0, null, 6], [11, null, 1], [12, 0, null], [15.9, 0, null], [16, 1, null], [20, 3, 10], [39.5, 3, 1], [40, 4, null], [45, 5, null], [99, 6, null],
+    [0, null, 6], [11, null, 1], [12, 0, null], [15.9, 0, null], [16, 1, null], [20, 3, 10], [39.5, 3, 1], [40, 4, null], [45, 5, 2], [99, 6, null],
   ])('beat %s', (beat, line, wait) => expect(lyricsAt(placed, tempo, beat)).toEqual({ line, wait, lit: null }));
+  it('tells how much of a rest is over, by the clock', () => {
+    const rest = restAt(placed, tempo, 30)!;
+    expect([rest, restDone(tempo, rest, 30), restDone({ bpm: 120, tempos: [{ beat: 30, bpm: 60 }] }, rest, 30)]).toEqual([{ from: 20, to: 40 }, 0.5, 1 / 3]);
+    expect([restAt(placed, tempo, 6), restAt(placed, tempo, 13), restAt(placed, tempo, 60)]).toEqual([{ from: 0, to: 12 }, null, null]);
+    expect(restAt(placedLines(lines('0 One', '2 ', '3.9 Two')), tempo, 3)).toBeNull(); // too short to count
+  });
   it('waits for nothing past the end of the loop', () => expect(lyricsAt(placed, tempo, 21, 32).wait).toBeNull());
   it('counts the swing', () => {
     const [p] = placedLines(lines('0.5 One'), { unit: 0.5, share: 0.6 });

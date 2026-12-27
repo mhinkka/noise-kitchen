@@ -1,6 +1,7 @@
 // Where the song is, in the toolbar: the playhead's bar and beat, the song's length in bars, and behind them a bar that fills as the song
 // goes on, with a frame around the part that the tracks view shows. A press
-// or a drag on it moves that view, and switches Auto-scroll off, as the view would jump back to the playhead at once. The position is written straight into the page at every frame, without a render (useRaf).
+// or a drag on it moves that view, and switches Auto-scroll off, as the view would jump back to the playhead at once. Where no timeline shows, as in the
+// Present view, it moves the song itself. The position is written straight into the page at every frame, without a render (useRaf).
 import { useEffect, useMemo, useRef } from 'react';
 import type { Engine } from '../audio/Engine';
 import { clamp } from '../core/params';
@@ -34,14 +35,16 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   const { transport } = engine, bars = barCount(song), end = lastBarEnd(song) ?? 0;
   const length = useMemo(() => secondsBetween(song, 0, end), [song, end]);
   const box = useRef<HTMLSpanElement>(null), place = useRef<HTMLSpanElement>(null), fill = useRef<HTMLSpanElement>(null);
-  const { followPlayhead } = useSettings(), moves = useTimelineWindow() !== null && !!bars;
-  /** Brings the place under the pointer to the middle of the tracks view. */
+  const { followPlayhead } = useSettings(), views = useTimelineWindow() !== null, moves = !!bars, last = useRef(-1);
+  /** Brings the place under the pointer to the middle of the tracks view, or where no timeline shows plays from the beat there. */
   const moveTo = (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    timelineWindow.centre(clamp((e.clientX - r.left) / r.width, 0, 1) * end);
+    const beat = clamp((e.clientX - r.left) / r.width, 0, 1) * end, whole = Math.min(Math.round(beat), Math.ceil(end) - 1);
+    if (views) timelineWindow.centre(beat);
+    else if (whole !== last.current) transport.seek(last.current = whole);
   };
   const press = moves ? {
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button !== 0 || !e.isPrimary) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); if (followPlayhead) setSettings({ followPlayhead: false }); moveTo(e); },
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button !== 0 || !e.isPrimary) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); last.current = -1; if (views && followPlayhead) setSettings({ followPlayhead: false }); moveTo(e); },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) moveTo(e); },
   } : {};
   // Each is written only when it changes, as they are read at every frame
@@ -61,7 +64,7 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
 
   return (
     <span ref={box} {...press} className={'tport-at' + (bars ? ' long' : '') + (moves ? ' moves' : '')} style={bars ? { minWidth: widest(song, bars, end) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
-      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on, and the frame in it shows which part of the song you see in the tracks view.${moves ? ` Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : ''}`
+      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on${views ? `, and the frame in it shows which part of the song you see in the tracks view. Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : '. Press or drag here to move along the song.'}`
         : 'Bar and beat. The length of the song shows once it has clips.'}>
       <span className="tport-fill" ref={fill} aria-hidden="true" />
       {!!bars && <ShownPart length={end} />}

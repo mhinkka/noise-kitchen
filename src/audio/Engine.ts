@@ -18,6 +18,7 @@ import { PolyModule } from './PolyModule';
 import { OutputDelay, outputDelayOf } from './outputDelay';
 import { TrackBus } from './trackBus';
 import { glide } from './glide';
+import { BandTap } from './bandTap';
 import { LevelTap } from './levelTap';
 import { masterLimiter } from './limiter';
 import { Metronome } from './metronome';
@@ -70,6 +71,8 @@ export class Engine implements AudioHost {
   private limiter!: AudioNode;
   /** Reads what comes out of the limiter; made when its level is first read. */
   private masterTap?: LevelTap;
+  /** The same for the bands of pitch. */
+  private bandTap?: BandTap;
   /** Silent destination for analysers. */
   get silentSink(): AudioNode { return this.sink; }
   private sink!: AudioNode;
@@ -175,7 +178,7 @@ export class Engine implements AudioHost {
     this.masterDriven = undefined;
     this.master = new GainNode(ctx, { gain: this.masterVol });
     this.master.connect(lim);
-    this.masterTap = undefined; // the last one went with its context
+    this.masterTap = this.bandTap = undefined; // the last ones went with its context
     const sink = new GainNode(ctx, { gain: 0 });
     sink.connect(ctx.destination);
     this.sink = sink;
@@ -205,6 +208,7 @@ export class Engine implements AudioHost {
     this.held.contextLost();
     this.sync({ modules: [], cables: [] });
     this.masterTap?.destroy();
+    this.bandTap?.destroy();
     this.master.disconnect();
     old.removeEventListener('statechange', this.stateChanged);
     await old.close().catch(() => {});
@@ -333,6 +337,12 @@ export class Engine implements AudioHost {
     if (this.ctx.state !== 'running') return [0, 0];
     if (trackId === undefined) return (this.masterTap ??= new LevelTap(this.limiter, this.sink)).read();
     return this.buses.get(trackId)?.levels() ?? [0, 0];
+  }
+
+  /** Writes how loud the whole output is in bands of pitch now, 0–1, from the lowest up: as many as `out` holds. Nothing while the sound is off. */
+  bandsNow(out: Float32Array) {
+    if (this.ctx.state === 'running') (this.bandTap ??= new BandTap(this.limiter, this.sink)).read(out);
+    else out.fill(0);
   }
 
   /** How much softer a track is now because it ducks under another, in dB. */
@@ -495,8 +505,10 @@ export class Engine implements AudioHost {
   receivers(trackId: string) { return this.transport.receivers(trackId); }
   /** The time on the audio clock. */
   now() { return this.ctx.currentTime; }
+  /** The time on the audio clock of what is heard now. */
+  heardTime() { return this.now() - this.speakerDelay; }
   /** The beat of the song that is heard now: a little behind the playhead where the speakers are late. */
-  heardBeat() { return this.transport.beatOf(this.now() - this.speakerDelay); }
+  heardBeat() { return this.transport.beatOf(this.heardTime()); }
 
   /**
    * Signal strength at a jack, 0–1 (1 = 5 V peak or more): an output shows its own signal, an input the strongest

@@ -11,7 +11,7 @@ import type { Passage } from '../core/passage';
 import { beatAt, nextSpans, playTimeOf, secondsBetween, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
 import type { Patch } from '../core/types';
 import type { NoteReceiver } from './noteReceiver';
-import { PlayedNotes } from './playedNotes';
+import { PlayedNotes, type Played } from './playedNotes';
 import { Launcher } from './launcher';
 import type { LaunchPlace } from '../core/launch';
 import type { SongClock } from './songClock';
@@ -363,6 +363,9 @@ export class Transport implements SongClock {
   /** The pitches a track's clips sound now, from the lowest up. */
   pitchesNow(trackId: string): number[] { return this.played.at(trackId, this.host.now()); }
 
+  /** The notes of all clips that begin after one time on the audio clock and up to another, a moment ago at most. */
+  notesBegun(after: number, upTo: number): Played[] { return this.played.begun(after, upTo); }
+
   follows(id: string) { return this.following.has(trackOf(id) ?? ''); }
   isHeld(id: string) { return this.held.has(id); }
   release(id: string) { this.held.delete(id); }
@@ -477,7 +480,7 @@ export class Transport implements SongClock {
         this.endNotes(x => x.track === p.id && (x.end <= n.start || x.pitch === n.pitch), x => late(playTimeOf(s, Math.min(x.end, n.start))));
         if (!twice) {
           for (const id of p.targets) this.host.receiver(id)?.noteOn(n.pitch, n.vel, t, 'track');
-          this.played.start(p.id, n.pitch, t);
+          this.played.start(p.id, n.pitch, t, n.vel);
           this.struck.push({ track: p.id, pitch: n.pitch, t });
         }
         this.sounding.push({ track: p.id, targets: p.targets, pitch: n.pitch, end: n.end, t });

@@ -2506,3 +2506,15 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Each has its own times,** as a translation often has other syllables. A new one starts as a copy, and a text pasted over it line for line, with the same empty lines, takes its times: that is what a translation looks like, and other words rarely do.
 - **A MIDI file holds one,** chosen as it is saved. The recommended practices of the MIDI Association and Yamaha's XF format name the character set of a file's lyrics, but as far as could be read no way to tell several apart (the full text of RP-017 and RP-026 needs an account). Programs would show both at once, or either.
 - **What improves a song may change none of them** (`keepRule`), and rearranging takes them all along.
+
+## 180. Present: the lyrics over a visualizer
+
+- **One view for showing a song,** with the lyrics and a visualizer as two things that can each be left out. Both are on at first. A song without words still has something to show, and making the lyrics stays in the same place, as it is done while listening.
+- **What is on belongs to the browser, not to the song** (`presentLyrics`, `visualizer` in the settings). Which of several lyrics shows is the song's (decision 179).
+- **The words come first.** Behind them the picture is drawn at 55%, at half of that in the middle, and the letters have a halo of the ground's colour. Measured with a dense song and without counting the halo, the least contrast was 6.8:1 for coming lines and 4:1 for sung ones, where large text needs 3:1. Look at that again when adding a visualizer.
+- **Nothing flickers:** the levels rise and sink over some frames, and nothing flashes with the beat over the whole screen.
+- **Drawn on a plain canvas,** of at most 900,000 pixels, by copying soft shapes made once for each colour. That needs no library and no WebGL, and works in every theme.
+- **A visualizer gets the sound and the notes, not the engine** (`Frame`), so that a new one is a class with one method.
+- **A rest is counted down where it stands in the text,** and not in a corner as at first, where nobody saw it; and from one second on, as a bar is no trouble when it is short.
+- **The progress bar in the toolbar moves the song where no timeline shows,** as there is no view for it to move then.
+- **The toolbar's tool keeps the id `lyrics`,** as pins are kept under it.

@@ -32,7 +32,7 @@ export const TOOLBARS = {
     { id: 'place', name: 'Where the song is', rank: 60, group: 'place' },
     { id: 'tempo', name: 'Tempo', rank: 40, group: 'place' },
     { id: 'mixer', name: 'Mixer', rank: 45, group: 'mixer', named: true },
-    { id: 'lyrics', name: 'Lyrics', rank: 42, group: 'mixer', named: true },
+    { id: 'lyrics', name: 'Present', rank: 42, group: 'mixer', named: true },
     { id: 'line', name: 'Back to the line', rank: 65, group: 'mixer', named: true },
     { id: 'cpu', name: 'CPU meter', rank: 10, group: 'cpu', named: true, end: true },
   ] },

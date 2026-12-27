@@ -9,14 +9,14 @@ import { getSettings, setSettings, SPLIT, VIEWS, type View } from './settings';
 /** How far one press of an arrow key moves the divider, as a share of the height. */
 const KEY_STEP = 0.04;
 
-/** Shows the tracks and the instrument again where the lyrics lie in their place. */
-export function leaveLyrics() {
-  if (getSettings().lyrics) setSettings({ lyrics: false });
+/** Shows the tracks and the instrument again where the Present view lies in their place. */
+export function leavePresent() {
+  if (getSettings().present) setSettings({ present: false });
 }
 
-/** Shows a view, in place of the lyrics too, remembering the last one that filled the window, which the divider goes back to. */
+/** Shows a view, in place of Present too, remembering the last one that filled the window, which the divider goes back to. */
 export function showView(view: View) {
-  setSettings({ view, lyrics: false, ...(view === 'split' ? {} : { singleView: view }) });
+  setSettings({ view, present: false, ...(view === 'split' ? {} : { singleView: view }) });
 }
 
 /** How the panes are laid out: as the view chosen says, but a clip opened while only the tracks show lies under them, until it is closed. */

@@ -1,5 +1,6 @@
 // App settings: how the page looks and behaves in this browser, not part of any instrument.
 // A small store outside React, so animation loops and the tooltip can read it without re-rendering.
+import { VISUALIZERS, type VisualizerId } from '../core/visualizers';
 import { tidyDrumLayout } from '../core/drumLayout';
 import type { DrumLayout } from '../core/types';
 import { levelOf, type ImproveLevel } from '../core/ai/keepRule';
@@ -106,8 +107,10 @@ export interface Settings {
   mixer: boolean;
   /** Whether the tracks pane shows the grid of clips to launch in place of the timeline, and when what is launched there starts. */
   launch: boolean;
-  /** Whether the lyrics show, in place of the tracks and the instrument. */
-  lyrics: boolean;
+  /** Whether the Present view shows, in place of the tracks and the instrument. */
+  present: boolean;
+  /** Whether the lyrics show there, and which visualizer. */
+  presentLyrics: boolean; visualizer: VisualizerId | 'off';
   /** The size of the lyrics while they play along, as a share of the usual one. */
   lyricSize: number;
   launchWhen: LaunchWhen;
@@ -218,12 +221,12 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', lyricRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, lyrics: false, lyricSize: 1, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', lyricRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', rollLoop: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, present: false, presentLyrics: true, visualizer: 'aurora', lyricSize: 1, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
-    // Before the count-in had a switch, it went with the metronome
-    const s = { ...d, countIn: raw.metronome !== false, ...raw } as Settings;
+    // Before the count-in had a switch, it went with the metronome; and what is Present now showed only lyrics
+    const s = { ...d, countIn: raw.metronome !== false, present: raw.lyrics, ...raw } as Settings;
     s.theme = themeOf(s.theme).id;
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
@@ -243,7 +246,8 @@ function load(): Settings {
     if (!STAMPS.some(x => x.id === s.rollStamp)) s.rollStamp = 'off';
     if (!LAUNCH_WHEN.some(x => x.id === s.launchWhen)) s.launchWhen = d.launchWhen;
     s.lyricSize = within(s.lyricSize, LYRIC_SIZE, d.lyricSize);
-    s.themeEverywhere = !!s.themeEverywhere; s.launch = !!s.launch; s.lyrics = !!s.lyrics; s.padsLaunch = !!s.padsLaunch;
+    s.themeEverywhere = !!s.themeEverywhere; s.launch = !!s.launch; s.present = !!s.present; s.presentLyrics = s.presentLyrics !== false;
+    if (s.visualizer !== 'off' && !VISUALIZERS.some(v => v.id === s.visualizer)) s.visualizer = d.visualizer; s.padsLaunch = !!s.padsLaunch;
     s.human = tidyHumanizing(s.human);
     for (const k of ['midiIn', 'midiOut'] as const) s[k] = Object.fromEntries(Object.entries(s[k] ?? {}).filter(([, on]) => typeof on === 'boolean'));
     for (const row of ['chordRow', 'sectionRow', 'lyricRow'] as const) if (s[row] !== 'on' && s[row] !== 'off') s[row] = 'auto';

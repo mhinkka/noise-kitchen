@@ -27,7 +27,7 @@ export function LyricsTimes({ engine, song, lines, edits }: { engine: Engine; so
   const times = useMemo(() => lines.map(l => (l.beat === undefined ? undefined : { time: timeOf(secondsBetween(song, 0, l.beat)), place: `Bar ${barBeat(l.beat, song)}` })), [lines, song]);
   const nudge = (seconds: number) => edits.change(s => withLyrics(s, shiftLines(s.lyrics ?? [], s, seconds)), `Moved the lyrics ${seconds < 0 ? 'earlier' : 'later'}`);
   const says = launched ? 'Clips launched from the grid play now. Go back to the timeline to set the times.'
-    : done ? 'All lines have their turn behind them. Choose a line to set its time again, or look at them with Play along.'
+    : done ? 'All lines have their turn behind them. Choose a line to set its time again, or look at them with Show.'
       : playing ? 'Press the large button, or Space, as the marked line begins. Rest (Enter) marks where nobody sings, and Take back (Backspace) undoes the last one.'
         : 'Press Play, or Space, to start the song, and then again as each line begins.';
   return (

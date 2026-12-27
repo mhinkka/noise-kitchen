@@ -1,6 +1,7 @@
-/* The lyrics (ui/lyrics/), in place of the tracks and the instrument: a bar with the three ways to use them, and under it one of those. */
+/* The Present view (ui/present/), in place of the tracks and the instrument, and the lyrics in it (ui/lyrics/): a bar, and under it the song shown or its lyrics to write and time. */
 .ly{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg);color:var(--ink)}
 .ly-space{flex:1}
+.ly-right{display:flex;align-items:center;gap:8px;margin-left:auto}
 .ly-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--gap);background:var(--bar)}
 .ly-modes{display:flex;gap:4px}
 :is(.ly-bar,.ly-tap,.ly-note) button,.ly-back{min-height:32px;padding:3px 12px;border:1px solid var(--edge);border-radius:calc(7px*var(--corner));background:var(--raised);color:var(--ink);cursor:pointer}
@@ -8,13 +9,13 @@
 :is(.ly-bar,.ly-tap) button:disabled{opacity:.4;cursor:default}
 .ly-bar button.on{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
 .ly-size{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
-.ly-size input{width:120px}
+.ly-size input{width:90px}
 .ly-bar .ly-close{min-width:32px;padding:0;font-size:20px;line-height:1}
-.ly-choice{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
-.ly-choice select{min-height:32px;max-width:220px;padding:3px 8px;border:1px solid var(--edge);border-radius:calc(7px*var(--corner));background:var(--raised);color:var(--ink);font:inherit}
-.midi-open .ly-choice{margin:10px 0}
-@media (any-pointer:coarse){.ly-choice select{min-height:40px;font-size:16px}}
-@media (max-width:520px){.ly-modes{flex-basis:100%}.ly-size{order:1;flex-basis:100%}.ly-size input{flex:1}}
+.nchoice{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
+.nchoice select{min-height:32px;max-width:220px;padding:3px 8px;border:1px solid var(--edge);border-radius:calc(7px*var(--corner));background:var(--raised);color:var(--ink);font:inherit}
+.midi-open .nchoice{margin:10px 0}
+@media (any-pointer:coarse){.nchoice select{min-height:40px;font-size:16px}}
+@media (max-width:520px){.ly-modes{flex-basis:100%}.ly-size{order:1;flex-basis:100%}.ly-size input{flex:1}.ly-bar .nchoice{flex:1 1 40%;min-width:0}.ly-bar .nchoice select{flex:1;min-width:0}}
 
 /* The lines, one of them kept in the middle: the room above and below lets the first and the last get there too */
 .ly-lines{position:relative;flex:1;min-height:0;display:flex;container-type:size}
@@ -35,7 +36,23 @@
 .ly-shown .ly-line.past{opacity:.4}
 .ly-shown .ly-line.unplaced{opacity:.4;font-style:italic}
 .ly-shown .ly-line.now{font-size:1.35em;font-weight:700;color:var(--strong);opacity:1}
-.ly-wait{position:absolute;right:20px;bottom:14px;margin:0;color:var(--accent-ink);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+.ly-switch{display:inline-flex;align-items:center;gap:7px}
+.ly-switch.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
+/* A rest: how much of it is over, and the seconds left. It stands where the rest does in the text, or over the first line */
+.ly-rest{display:flex;align-items:center;justify-content:center;gap:.5em;height:1.25em;color:var(--accent-ink)}
+.ly-rest b{min-width:1.3em;font-weight:700;font-variant-numeric:tabular-nums;text-align:left}
+.ly-restbar{flex:0 1 9em;height:max(6px,.22em);border-radius:calc(99px*var(--corner));background:color-mix(in srgb,var(--ink) 25%,var(--bg));overflow:hidden}
+.ly-restbar i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
+.ly-intro{position:absolute;left:0;right:0;top:calc(45cqh - 2.4em);font-size:1.35em}
+
+/* The visualizer. Behind words it is faint, more so in the middle where they are, and the letters have a halo of the ground's colour */
+.ly-stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.ly-backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55;mask-image:linear-gradient(90deg,#000,#0008 28%,#0008 72%,#000)}
+.wordless .ly-backdrop{opacity:1;mask-image:none}
+.ly-backdrop~.ly-shown .ly-line{opacity:.9;text-shadow:0 0 3px var(--bg),0 0 10px var(--bg),0 0 22px var(--bg)}
+.ly-backdrop~.ly-shown .ly-line:is(.past,.unplaced){opacity:.6}
+.ly-backdrop~.ly-shown .ly-line.now{opacity:1}
+.ly-backdrop~.ly-note{position:relative;border:0}
 @media (hover:hover){.ly-line:not([aria-disabled],.now):hover{background:var(--raised)}.ly-shown .ly-line:not([aria-disabled]):hover{opacity:1}}
 
 /* Writing */

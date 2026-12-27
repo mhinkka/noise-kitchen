@@ -208,12 +208,22 @@ export interface PlacedLine { index: number; at: number; sung: boolean; words?: 
 export const placedLines = (lines: readonly LyricLine[], swing?: Swing): PlacedLine[] =>
   lines.flatMap((l, index) => (l.beat === undefined ? [] : [{ index, at: swung(l.beat, swing), sung: isSung(l), length: l.text.length, ...(l.words ? { words: l.words.map(([at, beats]): LyricWord => [at, swung(l.beat! + beats, swing)]) } : {}) }]));
 
-/** What is sung at a moment. line: the index of the line that began last, or null before the first; wait: in a longer rest, how many whole seconds are left until someone sings, or null; lit: how many characters of the line are sung already,
+/** What is sung at a moment. line: the index of the line that began last, or null before the first; wait: in a rest, how many whole seconds are left until someone sings, or null; lit: how many characters of the line are sung already,
  * the word sung now among them, or null where the times of its words are not known. */
 export interface LyricMoment { line: number | null; wait: number | null; lit: number | null }
 
-/** The shortest rest that is counted down, in seconds. */
-export const LONG_REST = 4;
+/** The shortest rest worth a line of its own where lines are placed by themselves, and the shortest one that is counted down, in seconds. */
+export const LONG_REST = 4, COUNTED_REST = 1;
+
+/** The rest at a beat, if somebody sings after it: from where to where, in beats. until: where the song goes back or ends, past which nothing is waited for. */
+export function restAt(placed: readonly PlacedLine[], tempo: Tempo, beat: number, until = Infinity): { from: number; to: number } | null {
+  const i = placed.findIndex(p => p.at > beat + HAIR), now = placed[(i < 0 ? placed.length : i) - 1];
+  const next = now?.sung || i < 0 ? undefined : placed.slice(i).find(p => p.sung), from = now?.at ?? 0;
+  return next && next.at < until && secondsBetween(tempo, from, next.at) > COUNTED_REST ? { from, to: next.at } : null;
+}
+
+/** How much of a rest is over at a beat, 0–1, by the clock. */
+export const restDone = (tempo: Tempo, { from, to }: { from: number; to: number }, beat: number) => Math.min(1, Math.max(0, secondsBetween(tempo, from, beat) / secondsBetween(tempo, from, to)));
 
 /** What is sung at a beat. until: where the song goes back or ends, past which nothing is waited for. */
 export function lyricsAt(placed: readonly PlacedLine[], tempo: Tempo, beat: number, until = Infinity): LyricMoment {
@@ -221,7 +231,6 @@ export function lyricsAt(placed: readonly PlacedLine[], tempo: Tempo, beat: numb
   while (i + 1 < placed.length && placed[i + 1].at <= beat + HAIR) i++;
   const now = placed[i], line = now?.index ?? null;
   if (now?.sung) return { line, wait: null, lit: now.words ? now.words.find(([, at]) => at > beat + HAIR)?.[0] ?? now.length : null };
-  const next = placed.slice(i + 1).find(p => p.sung);
-  if (!next || next.at >= until || secondsBetween(tempo, now?.at ?? 0, next.at) <= LONG_REST) return { line, wait: null, lit: null };
-  return { line, wait: Math.ceil(secondsBetween(tempo, beat, next.at) - HAIR), lit: null };
+  const rest = restAt(placed, tempo, beat, until);
+  return { line, wait: rest && Math.ceil(secondsBetween(tempo, beat, rest.to) - HAIR), lit: null };
 }

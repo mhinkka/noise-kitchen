@@ -6,6 +6,8 @@ export interface Played { track: string; pitch: number; vel: number; from: numbe
 
 /** For how long a note counts as just struck, in seconds: long enough to see. */
 const STRIKE = 0.1;
+/** For how long a note is remembered after its end, in seconds: as late as speakers are heard behind the clock, so that a picture can still tell of it then. */
+const KEPT = 0.5;
 
 /** Remembers the notes played for as long as they may still be shown. */
 export class PlayedNotes {
@@ -25,11 +27,14 @@ export class PlayedNotes {
   /** The pitches struck on a track just before time t, however short their notes are. */
   struck(track: string, t: number): number[] { return [...new Set(this.notes.filter(n => n.track === track && n.from <= t && t - n.from < STRIKE).map(n => n.pitch))]; }
 
-  /** Forgets the notes that ended before time now, but for those just struck and the newest, whose pitch a voltage keeps after it. */
+  /** Forgets the notes that ended before time now, but for those of the last moment and the newest, whose pitch a voltage keeps after it. */
   forget(now: number) {
-    const t = now - STRIKE, newest = this.newest(now);
+    const t = now - KEPT, newest = this.newest(now);
     if (this.notes.some(n => n.to <= t && n !== newest)) this.notes = this.notes.filter(n => n.to > t || n === newest);
   }
+
+  /** The notes that begin after one time and up to another. */
+  begun(after: number, upTo: number): Played[] { return this.notes.filter(n => n.from > after && n.from <= upTo); }
 
   /** The note that started last by time t, whether it sounds still or not. */
   newest(t: number): Played | undefined {

@@ -113,19 +113,27 @@ Click a section to play from it, loop it, rename it, start another one within it
 
 Sections are saved with the song, in files and links too, and go into MIDI files as markers. The example songs have theirs.
 
-#### Lyrics
+#### Present the song, with its lyrics
 
-*Lyrics* in the top toolbar shows the words of the song in place of the tracks and the instrument. Click it again, or ×, to go back. The words are saved with the song, in files and links too, and sections take theirs along when you move or copy them.
+*Present* in the top toolbar shows the song to an audience, or to those who sing along: its lyrics, large, over a picture that moves with the music. It takes the place of the tracks and the instrument. Click it again, or ×, to go back. At the top you choose what shows:
 
-- **Write:** write or paste the words, a line to a line, with an empty line between verses. You can correct them at any time: lines you leave as they are, and one you reword, keep their times.
+- **Lyrics:** on or off, or which of them in a song that has several.
+- **Visualizer:** *Northern lights* hang higher the louder their pitches are, *Notes as lights* shows every note in the colour of its track, *Flight through stars* gets faster as the music gets louder, and *Spectrum* shows how loud each pitch is. Behind words it is dimmed, so that they stay easy to read. *None* leaves it out. It follows *Live displays* in Settings, and moves slower if you asked your system for less motion.
+- *Full screen* fills the screen (Esc leaves it).
+
+Press or drag the song's progress bar in the top toolbar to move along the song. The same bar moves the tracks view while that shows.
+
+ The words are saved with the song, in files and links too, and sections take theirs along when you move or copy them.
+
+- **Write lyrics:** write or paste the words, a line to a line, with an empty line between verses. You can correct them at any time: lines you leave as they are, and one you reword, keep their times.
 - **Set the times:** press Play, and then the large button or Space as each line begins. *Rest* (Enter) marks where nobody sings, and *Take back* (Backspace) takes the last time away and goes back a little. Click a line to go on from there. *Earlier* and *Later* move all lines a tenth of a second.
-- **Play along:** the line sung now is large and in the middle, and in a longer rest the seconds until the next one are counted down. Click a line to play from there. Where a file gave the times of the words, they light up one by one. If you scroll by hand, the words stay where you put them until you press *Back to the line sung now*. *Size* makes them larger or smaller, and *Full screen* fills the screen with them, to be read from afar (Esc leaves it).
+- **Show:** the line sung now is large and in the middle. While nobody sings, also before the first line, a bar fills until the words go on, with the seconds left beside it. Click a line to play from there. Where a file gave the times of the words, they light up one by one. If you scroll by hand, the words stay where you put them until you press *Back to the line sung now*. *Size* makes them larger or smaller.
 
 **The lyric row** over the tracks shows each line where it is sung, once a song has lyrics (*Lyric row* in the tracks' toolbar shows or hides it). Drag a line to move it, click it to change its words or play from there, and click an empty place to put a line there. *Take its place away* (Del) leaves the words in the text.
 
-**Files:** *File* in the lyrics view opens **LRC** files, which hold a time for each line or word, and plain text. You can also drop one on the view. *Save as LRC file* writes one for music players, and *Copy the words* puts the text on the clipboard. MIDI files bring and take lyrics too: when you open one with words, such as a karaoke file, it shows the first lines with a box to leave them out. A MIDI file has room for one text only, so when you save one you choose which lyrics go along, or none.
+**Files:** *File* in *Present* opens **LRC** files, which hold a time for each line or word, and plain text. You can also drop one on the view. *Save as LRC file* writes one for music players, and *Copy the words* puts the text on the clipboard. MIDI files bring and take lyrics too: when you open one with words, such as a karaoke file, it shows the first lines with a box to leave them out. A MIDI file has room for one text only, so when you save one you choose which lyrics go along, or none.
 
-**Several lyrics:** a song can have more than one, such as its words in two languages. *File → Add other lyrics…* asks for a name and starts from the words there are, or empty. Write over them line by line, or paste a translation with the same lines and the same empty lines between verses: the lines keep their times. From then on a list named *Lyrics* at the top chooses which one shows, there and in the lyric row, and *File* renames or removes the one that shows. LRC files hold the one that shows.
+**Several lyrics:** a song can have more than one, such as its words in two languages. *File → Add other lyrics…* asks for a name and starts from the words there are, or empty. Write over them line by line, or paste a translation with the same lines and the same empty lines between verses: the lines keep their times. From then on the list named *Lyrics* at the top chooses which one shows, there and in the lyric row, and *File* renames or removes the one that shows. LRC files hold the one that shows.
 
 **Find the lines in a recording…** (in *File*) places the lines for you when somebody sings them in a recording on a track. It looks for the longest pauses, one between each two lines, and does not listen to the words, so it works best on a voice alone. It says whether the pauses stand out, or that there are too few of them.
 
@@ -717,10 +725,11 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Rename, colour, copy, move or delete a scene | Its **⋯**; drag it to move it; double-click it to rename it | Its **⋯**, or hold a finger on it |
 | Delete a section and its bars | Click it → *Delete the section and its bars* | Tap it, same entry |
 | Move the end of a section | Drag its end in the section row, or press ← and → on it | Drag its end |
-| Set when a line of the lyrics is sung | In *Lyrics*, *Set the times*: Space as it begins, Enter for a rest, Backspace to take the last one back | The buttons there |
+| Set when a line of the lyrics is sung | In *Present*, *Set the times*: Space as it begins, Enter for a rest, Backspace to take the last one back | The buttons there |
+| Move along the song while it is presented | Press or drag the progress bar in the top toolbar | The same |
 | Move a line of the lyrics | Drag it in the lyric row, or press ← and → on it; Del takes its place away | Drag it |
 | Change a line of the lyrics, or put one in | Click it in the lyric row, or an empty place there | Tap |
-| Play from a line of the lyrics | Click it in *Play along* | Tap |
+| Play from a line of the lyrics | Click it in *Present* | Tap |
 | Put a chord, or change one | Click a bar in the chord row, or a chord's name; Del removes the chord with the focus | Tap |
 | Move a chord | Drag its name in the chord row; hold Alt to place it freely | The same |
 | Choose bars or beats in the piano roll | Drag along its bar numbers, or *R* for those of the selected notes; click the numbers for the whole clip | Drag along its bar numbers |

@@ -12,7 +12,7 @@ import { songName } from '../../core/songShare';
 import { prepareDownloads, saveFile } from '../download';
 import { fileName, type Note } from '../fileTab';
 import { GmOptions, gmOf } from '../gmPicker';
-import { LyricChoice } from '../lyrics/lyricChoice';
+import { NamedChoice } from '../namedChoice';
 import { MidiPartList, MidiRemarks } from '../midiParts';
 
 /** What is chosen for a track: whether it goes along, and its program. */
@@ -86,7 +86,7 @@ export function MidiExportDialog({ song, onClose }: { song: Song; onClose(): voi
               locked: t.notes ? undefined : 'This track has no notes in its clips, and a MIDI file holds nothing else.',
               choice: <select value={picks[i].gm} disabled={!picks[i].on} aria-label={`MIDI program for ${t.name}`} onChange={e => set(i, { gm: gmOf(e.target.value) })}><GmOptions /></select>,
             }))} />
-          {names.length > 0 && <LyricChoice label="Lyrics in the file" names={names} at={sing} none="None" onChange={setSing} />}
+          {names.length > 0 && <NamedChoice label="Lyrics in the file" names={names} at={sing} none="None" onChange={setSing} />}
           <MidiRemarks remarks={remarks} />
         </section>
         <footer className="lib-foot">

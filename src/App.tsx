@@ -104,7 +104,7 @@ import { Tooltip } from './ui/tooltip';
 import { rackScale, useRackZoom } from './ui/zoom';
 import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
-import { layoutOf, leaveLyrics, showView, SplitView, ViewSwitch } from './ui/splitView';
+import { layoutOf, leavePresent, showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { LoopButton, PlayButtons, SongTempo, useSpacePlays } from './ui/transportBar';
@@ -138,8 +138,8 @@ import { KnobBar } from './ui/controller/knobBar';
 import { useMidiClock } from './ui/useMidiClock';
 import { chooseKnob } from './core/controllerKnobs';
 import { MixerButton } from './ui/mixerButton';
-import { LyricsButton } from './ui/lyrics/lyricsButton';
-import { LyricsView } from './ui/lyrics/lyricsView';
+import { PresentButton } from './ui/present/presentButton';
+import { PresentView } from './ui/present/presentView';
 import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
 import { useKnobTurns } from './ui/useKnobTurns';
@@ -803,7 +803,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const onAddSub = useCallback((m: ModuleState) => { addModule(m); flash(`Added the sub-patch “${m.sub?.name}”.`); }, [addModule, flash]);
   const openLibraries = useCallback(() => setSubLibsOpen(true), []);
   /** Selects one module and scrolls it into view, as from the load meter's list. */
-  const revealOne = useCallback((id: string) => { leaveLyrics(); if (getSettings().view === 'tracks') showView('split'); view.go(SubPath.ROOT); setSelected([id]); reveal([id]); }, [reveal, view]);
+  const revealOne = useCallback((id: string) => { leavePresent(); if (getSettings().view === 'tracks') showView('split'); view.go(SubPath.ROOT); setSelected([id]); reveal([id]); }, [reveal, view]);
 
   /** Shows the inside of sub-patch id of the shown patch in the rack. */
   const openSub = useCallback((id: string) => {
@@ -839,7 +839,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   const pasting = usePasting({
     ctx: engine.ctx, flash, song, track, pasteAfter, loadInto, pasteMods, openFile,
-    showRack: () => { closeRoll(); leaveLyrics(); if (getSettings().view === 'tracks') showView('split'); },
+    showRack: () => { closeRoll(); leavePresent(); if (getSettings().view === 'tracks') showView('split'); },
     openSong: s => songActions.onLoad(upToDate(s)), opening: () => { if (welcomeOpen) closeWelcome(); },
   });
 
@@ -1239,7 +1239,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu,.pm-over')) return;
       const k = e.key.toLowerCase();
       // With the rack out of sight, or the keys in the track list, nothing in the rack may change
-      const elsewhere = getSettings().view === 'tracks' || getSettings().lyrics || !!(e.target as HTMLElement)?.closest?.('.trk-pane,.roll');
+      const elsewhere = getSettings().view === 'tracks' || getSettings().present || !!(e.target as HTMLElement)?.closest?.('.trk-pane,.roll');
       if (!(e.ctrlKey || e.metaKey)) {
         if (elsewhere) return;
         if (k === 'escape' && learnRef.current) { setLearn(null); flash('MIDI learn cancelled.'); }
@@ -1377,7 +1377,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
         <Toolbar id="main" nodes={{
           undo: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span>,
-          view: <ViewSwitch view={settings.lyrics ? null : settings.view} onView={pickView} />,
+          view: <ViewSwitch view={settings.present ? null : settings.view} onView={pickView} />,
           select: touchThere && <SelectButton />,
           play: <PlayButtons engine={engine} />,
           record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
@@ -1387,14 +1387,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           place: <SongPlace engine={engine} song={song} />,
           tempo: <SongTempo engine={engine} song={song} edits={history} />,
           mixer: <MixerButton engine={engine} />,
-          lyrics: <LyricsButton />,
+          lyrics: <PresentButton />,
           line: <BackToLine engine={engine} />,
           cpu: settings.showCpu && <LoadMeter engine={engine} song={song} resting={frozen.playing} patch={root} onReveal={revealOne} />,
         }} last={<SettingsButton onOpen={openSettings} />} />
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={layoutOf(settings.view, !!roll)} at={settings.splitAt} onView={pickView}
-          cover={settings.lyrics && <LyricsView engine={engine} song={song} edits={history} flash={flash} />}
+          cover={settings.present && <PresentView engine={engine} song={song} edits={history} flash={flash} />}
           tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">

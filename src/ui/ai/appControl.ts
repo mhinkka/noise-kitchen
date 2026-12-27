@@ -17,7 +17,8 @@ import { ToolInputError } from '../../core/ai/toolInput';
 import { playSong } from '../playSong';
 import { CABLE_OPACITY, CABLE_SAGS, getSettings, setSettings, SPLIT, TIP_DELAYS, UI_RATES, type Settings } from '../settings';
 import { soundOn } from '../soundOn';
-import { leaveLyrics, showView } from '../splitView';
+import { leavePresent, showView } from '../splitView';
+import { VISUALIZERS } from '../../core/visualizers';
 import type { Recording } from '../useRecording';
 import type { Deed } from '../useHistory';
 import type { Approve, ToolOutcome } from '../../core/ai/toolOutcome';
@@ -83,6 +84,8 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
   sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },
   lyricRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s lyrics over the tracks (auto: once the song has lyrics)' },
+  presentLyrics: { kind: 'bool', about: 'show the lyrics in the Present view' },
+  visualizer: { kind: 'choice', values: ['off', ...VISUALIZERS.map(v => v.id)], about: 'the picture that moves with the music in the Present view' },
   rollScale: { kind: 'bool', about: 'keep new and moved notes in the song’s key in the piano roll (the Scale button)' },
   controllerBar: { kind: 'bool', about: 'the bar of a connected MIDI controller’s knobs' },
 };
@@ -129,8 +132,8 @@ export class AppControl {
   #step(st: UiStep, act: AppActions) {
     // The rack has to be in sight for what is shown on it
     const rackInSight = () => { if (getSettings().view === 'tracks') showView('split'); };
-    // What lies under the lyrics has to be in sight to be shown
-    if (st.do !== 'settings' && st.do !== 'dialog') leaveLyrics();
+    // What lies under the Present view has to be in sight to be shown
+    if (st.do !== 'settings' && st.do !== 'dialog') leavePresent();
     switch (st.do) {
       case 'view':
         if (st.view === 'tracks') act.openRoll(null);
@@ -144,7 +147,7 @@ export class AppControl {
         setSettings({ launch: st.on, ...(st.on ? { mixer: false } : {}) });
         if (st.on && getSettings().view === 'instrument') showView('split');
         break;
-      case 'lyrics': setSettings({ lyrics: st.on }); break;
+      case 'present': setSettings({ present: st.on }); break;
       case 'track': act.showTrack(st.id); break;
       case 'subPatch': act.goTo(st.path); rackInSight(); break;
       case 'select': act.select(st.ids); break;

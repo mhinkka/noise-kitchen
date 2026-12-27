@@ -1,7 +1,7 @@
 # Plan: lyrics that follow the song
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 17, 23, 34, 58, 63 to 65, 80 and 115.
-Status: **all phases are built** (decisions 175 to 178), and since then several lyrics in one song, of which one shows (decision 179). What is under *Later* is open. The questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **all phases are built** (decisions 175 to 178), and since then several lyrics in one song, of which one shows (decision 179), and the view became *Present*, with a visualizer behind the words (decision 180). What is under *Later* is open. The questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 

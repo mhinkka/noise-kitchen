@@ -6,9 +6,9 @@ import { setSettings, useSettings } from './settings';
 
 /** The button. The tracks are the mixer's place, so where only the instrument is on show, the two then share the screen. */
 export function MixerButton({ engine }: { engine: Engine }) {
-  const { view, mixer, lyrics } = useSettings(), read = useCallback(() => engine.loudness(), [engine]);
-  const hidden = view === 'instrument' || lyrics, shown = mixer && !hidden;
-  const toggle = () => setSettings({ mixer: !shown, lyrics: false, ...(view === 'instrument' ? { view: 'split' } : {}) });
+  const { view, mixer, present } = useSettings(), read = useCallback(() => engine.loudness(), [engine]);
+  const hidden = view === 'instrument' || present, shown = mixer && !hidden;
+  const toggle = () => setSettings({ mixer: !shown, present: false, ...(view === 'instrument' ? { view: 'split' } : {}) });
   return (
     // The second click of a double-click does not close what the first one opened
     <button className={'mvol' + (shown ? ' on' : '')} aria-pressed={shown} onClick={e => { if (e.detail < 2) toggle(); }}
