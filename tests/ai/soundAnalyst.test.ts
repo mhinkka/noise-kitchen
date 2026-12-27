@@ -17,7 +17,7 @@ function analyst(o: Partial<AnalystParts> = {}) {
     sample: vi.fn(async (id: string) => (id === 'b' ? null : { id, name: 'Kick', facts: soundFacts([tone(60, 0.5)], RATE) })),
     // Both play low; the pad is louder. The levels given are of a song turned down
     render: vi.fn(async s => ({ rate: RATE, channels: [tone(100, (s.vol ?? 1) * (s.tracks[0].id === song.tracks[0].id ? 0.2 : 0.4), 8)] })),
-    melody: async () => null, music: async () => null, waves: async () => false,
+    melody: async () => null, music: async () => null, drums: async () => null, waves: async () => false,
     facts: async ({ channels, rate }) => soundFacts(channels, rate),
     sound: async id => (id === 'a' ? { channels: [tone(440, 0.5)], rate: RATE } : null),
     likeness: async (to, of, passage) => likenessFound({ like: { to: to.channels[0], toRate: to.rate, of: of.channels[0], ofRate: of.rate, passage } }).likeness, ...o,

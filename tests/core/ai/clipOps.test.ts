@@ -1,6 +1,6 @@
 // The assistant's operations that split clips and fade recordings, and what it reads of the fades.
 import { describe, expect, it } from 'vitest';
-import { musicFacts } from '../../../src/core/ai/heardOps';
+import { musicFacts, partFacts } from '../../../src/core/ai/heardOps';
 import { editSong, type EditWorld } from '../../../src/core/ai/operations';
 import { describeClip } from '../../../src/core/ai/songReader';
 import { makeClip, putClip, songFromPatch, type Clip, type Song } from '../../../src/core/song';
@@ -179,6 +179,20 @@ describe('the assistant’s clip operations', () => {
     expect(() => fit({}, world as typeof heard)).toThrow(/analyze_sound/);
     expect(() => fit({}, heard, 'clip-notes')).toThrow(/Only a recording/);
     expect(musicFacts(music)).toMatchObject({ tempo: '120.0 bpm (sure); others that fit: none', chordsByBar: 'G | % | % | % | %' });
+  });
+
+  it('write the drums of a recording over it once they are known', () => {
+    const at = Array.from({ length: 21 }, (_, i) => i * 0.5), music = { sure: true, course: { secs: 10, hop: 0.01, starts: new Float32Array(1000), lows: new Float32Array(1000), toneHop: 0.05, tones: new Float32Array(200 * 66) }, ways: [{ beat: { bpm: 120, at, perBar: 4, first: 0, drift: 0, score: 1 }, harmony: { chords: [], keys: [], sure: false } }] };
+    const hits = Array.from({ length: 10 }, (_, i) => ({ at: i, drum: 'kick' as const, vel: 0.8, by: 2 })), heard = { ...world, music: () => music, drums: () => hits };
+    const run = (more: object, w = heard) => editSong(song, [{ op: 'addPart', clip: 'clip-rec', track: song.tracks[0].id, part: 'drums', ...more }], w);
+    const done = run({}), made = done.song.tracks[0].clips.find(c => c.id === Object.values(done.made)[0])!;
+    expect(made.start).toBe(song.tracks[0].clips.find(c => c.id === 'clip-rec')!.start);
+    expect(new Set(made.notes.map(n => n.pitch))).toEqual(new Set([36]));
+    expect(partFacts(music, hits)).toMatchObject({ drums: { kick: expect.stringContaining('X.......X.......') }, bass: 'none that stands out' });
+    expect(() => run({ part: 'bass' })).toThrow(/No bass/);
+    expect(() => run({ part: 'lead' })).toThrow(/“part”/);
+    expect(() => run({}, world as typeof heard)).toThrow(/analyze_sound/);
+    expect(() => run({ clip: 'clip-notes' })).toThrow(/holds notes/);
   });
 
   it('let a recording follow the chords once its melody is known', () => {

@@ -118,6 +118,8 @@ Also a small bench, `tools/heardTrial/`, that renders the example songs and prin
 
 ### Phase 3: drums and bass as notes
 
+**Built** (decision 160). On half a minute of each example song that has the part, on average: kick 86%, snare or clap 79%, hi-hat 82% (short of its goal of 85%), the bass the right note in the right octave 76% of the time. The rules were tuned on these same songs, so others will do worse. What is weakest: whether a bass note is struck again or held (about 60%), whether a hi-hat is open, and orchestras.
+
 `core/analysis/drumsHeard.ts` (kick, snare or clap, closed and open hi-hat, with how hard each is struck) and `bassHeard.ts`. The user gets *Make notes from its drums* and *Make notes from its bass* beside *Make notes from its melody*, which moves from *Pitch* to a sub-menu *Notes* with them, as the menu is long. The assistant gets operations like `addMelody`. The patterns that come back are used: a bar heard eight times is surer than one heard once.
 
 The snare needs what the trial lacked: noise at once in the middle and the highs, which a plucked note does not have, and the pattern of the bars.

@@ -38,11 +38,13 @@ import { Fields, operationsOf } from './opFields';
 import { applyGroupOp, GROUP_OPS, isGroupOp } from './groupOps';
 import { applyLineOp } from './lineOps';
 import type { Melody } from '../analysis/melody';
+import type { DrumHit } from '../analysis/drumsHeard';
 import type { MusicHeard } from '../analysis/musicHeard';
 import type { Wave } from '../wavetable';
 import type { LevelCourse } from '../silence';
 import type { Hit } from '../onsets';
 import { applyMelodyOp } from './melodyOps';
+import { applyPartOp } from './heardOps';
 import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
@@ -78,6 +80,8 @@ export interface EditWorld {
   melody?(id: string): Melody | undefined;
   /** The music analyze_sound heard in a sample, by its id; without this, none is known. */
   music?(id: string): MusicHeard | undefined;
+  /** The drums analyze_sound found struck in a sample, by its id; without this, none are known. */
+  drums?(id: string): readonly DrumHit[] | undefined;
   /** The level of a sample along the way, as analyze_sound found it, by its id; without this, none is known. */
   levels?(id: string): LevelCourse | undefined;
   /** The hits analyze_sound found in a sample, by its id; without this, none are known. */
@@ -359,6 +363,13 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         changes.push({ text: done.text, track: t.id, clip: done.clip });
         break;
       }
+      case 'addPart': {
+        const t = playing(track()), from = clipIn(s, f.str('clip')), done = applyPartOp(s, from.clip, t, f, w);
+        s = done.song;
+        made[`${f.str('part')} on ${trackName(t)}`] = done.clip;
+        changes.push({ text: done.text, track: t.id, clip: done.clip });
+        break;
+      }
       case 'addClip': {
         const t = playing(track()), at = f.num('bar', 1, MAX_BAR), bars = f.optNum('bars', 1 / 16, 1000) ?? 1;
         const notes = f.has('notes') ? notesOf(f.list('notes'), 'addClip') : [];
@@ -475,7 +486,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
 
 /** The names of edit_song's operations. */
 export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 'duplicateTrack', 'colorTrack', 'setInstrument', 'mix', 'send', 'duck', 'tempo', 'barLength',
-  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
+  'masterVolume', 'songInfo', 'addClip', 'addMelody', 'addPart', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...GROUP_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...WAVE_OPS] as const;

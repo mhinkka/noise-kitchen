@@ -5,6 +5,7 @@
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { Likeness } from '../analysis/likeness';
 import type { Melody } from '../analysis/melody';
+import type { DrumHit } from '../analysis/drumsHeard';
 import type { MusicHeard } from '../analysis/musicHeard';
 import type { Pitch } from '../analysis/pitch';
 import { FLOOR_DB, hzText } from '../analysis/scale';
@@ -23,7 +24,7 @@ import type { SongPiece } from '../analysis/songParts';
 import type { Loop } from '../wavFile';
 import { barsText, measurePlan, type Stretch } from './measureTool';
 import { melodyFacts } from './melodyOps';
-import { musicFacts } from './heardOps';
+import { musicFacts, partFacts } from './heardOps';
 import { sampleInSong } from './playedAt';
 import { Fields } from './opFields';
 import { pitchOf as pitchGiven } from './operations';
@@ -39,7 +40,7 @@ const MOST_HOLD = 4, RINGS = 3;
 export const ANALYSIS_TOOL: BetaTool = {
   name: 'analyze_sound', eager_input_streaming: true,
   description: `Analyses sound, as you cannot hear it. Changes nothing. Give either
-- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time; and at which note the song plays it, which makes it faster and shorter or slower and longer than measured. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Of one of 6 seconds or more also its music: tempos that fit with the likeliest first, bars, keys and chords bar by bar, as guesses; then useHeard of edit_song makes the song fit it. Also whether its waves can become a wavetable for WAVE.
+- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time; and at which note the song plays it, which makes it faster and shorter or slower and longer than measured. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Of one of 6 seconds or more also its music: tempos that fit with the likeliest first, bars, keys and chords bar by bar, as guesses; then useHeard of edit_song makes the song fit it. And its drums (kick, snare or clap, hi-hat, each with its pattern in the bar) and its bass line, if it has them; then addPart of edit_song writes them. Also whether its waves can become a wavetable for WAVE.
 - or track, and perhaps against: a track of the song over a few bars: its level, octaves, partials, how wide it is, its first attack, when things start and its course in time, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
 - or track and note: that one note played on the track's instrument alone, apart from the song, without the track's volume, pan, sends and lines. It tells the most of a sound you shape with edit_instrument: how far it is in tune, its attack and what it does when let go, its partials and course, which notes that overlap would blur. Use it before and after a change to see what it did, at a note and length the clips play (read_instrument tells them). With against, another track plays the same note, to compare two instruments; tracks that are off or muted can be tested too.
 With track, like names a sample to come near to, such as one note of a recorded instrument, or some seconds of a recording where a part stands alone: you get how alike the two are, 0 to 100, whatever their levels, and where they differ. Play the note the sample has. Change the knobs that would mend the largest difference, and measure again: the number is there to climb by, each time the same way. Over about 85 is close, under 50 another sound. Sounds with chorus, noise or slow movement never reach 100. against a track with a note tells the same of that track.
@@ -139,7 +140,7 @@ export function loopOf(s: Song, sample: string): Loop | undefined {
 }
 
 /** A sample analysed. rate: the sample rate of its file, if known; jump: how far its wave jumps where its loop goes round; melody: null if none could be followed, undefined where it was not looked for; waves: whether WAVE can play it as a wavetable. */
-export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null; waves?: boolean; /** Its beat and harmony, where it was listened to for them. */ music?: MusicHeard }
+export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null; waves?: boolean; /** Its beat and harmony, where it was listened to for them. */ music?: MusicHeard; /** The drums struck in it, sure or not. */ drums?: readonly DrumHit[] }
 
 const db = (v: number) => (v <= FLOOR_DB + 20 ? '-' : `${Math.round(v)}`);
 const row = (levels: readonly number[]) => levels.map(db).join(' ');
@@ -165,7 +166,7 @@ const startsIn = (f: SoundFacts) => (f.hits.length > 1 ? { startsAt: `${f.hits.s
 const courseOf = (f: SoundFacts) => f.course.filter((_, i) => f.course.slice(i).some(m => m.octaves.some(v => db(v) !== '-'))).map(m => `${m.at.toFixed(2)} s: ${row(m.octaves)}`);
 
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
-function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves, music }: AnalysedSampleFacts) {
+function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves, music, drums }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
   const inSong = sampleInSong(s, id, f.secs);
   const beats = f.hits.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
@@ -177,7 +178,7 @@ function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves, 
     ...(melody ? { melody: melodyFacts(melody) } : {}),
     [melody ? 'oneNote' : 'note']: melody ? 'none: it is a melody' : `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
     ...(melody === null ? { melody: 'none that could be followed: it works for one voice at a time, without much noise' } : {}),
-    ...(music ? { music: musicFacts(music) } : {}),
+    ...(music ? { music: musicFacts(music), ...partFacts(music, drums) } : {}),
     ...(waves ? { wavetable: 'setWavetable of edit_instrument can make one of it' } : {}),
     ...madeOf(f),
     time: `attack ${timeText(f.attack)}, ${f.decay === undefined ? 'never 20 dB quieter than its loudest' : `20 dB quieter ${timeText(f.decay)} after its loudest`}`,

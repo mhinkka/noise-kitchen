@@ -3,10 +3,11 @@
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
 import { likenessFound, type LikenessFound, type LikenessJob } from '../core/analysis/likeness';
 import { courseFound, type CourseFound, type CourseJob } from '../core/analysis/musicHeard';
+import { drumsFound, type DrumsFound, type DrumsJob } from '../core/analysis/partsHeard';
 import { serveJobs } from './workerRunner';
 
-type Job = AnalysisJob | MelodyJob | LikenessJob | CourseJob;
-type Found = Partial<Analysis & MelodyFound & LikenessFound & CourseFound>;
+type Job = AnalysisJob | MelodyJob | LikenessJob | CourseJob | DrumsJob;
+type Found = Partial<Analysis & MelodyFound & LikenessFound & CourseFound & DrumsFound>;
 
-serveJobs((j: Job, progress): Found => ('music' in j ? courseFound(j, progress) : 'melody' in j ? melodyFound(j) : 'like' in j ? likenessFound(j) : analysed(j)),
+serveJobs((j: Job, progress): Found => ('music' in j ? courseFound(j, progress) : 'drums' in j ? drumsFound(j, progress) : 'melody' in j ? melodyFound(j) : 'like' in j ? likenessFound(j) : analysed(j)),
   ({ picture, music }) => [...(picture ? [picture.levels, picture.average] : []), ...(music ? [music.starts, music.lows, music.tones] : [])].map(x => x.buffer as ArrayBuffer));

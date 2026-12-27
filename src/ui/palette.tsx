@@ -1,10 +1,10 @@
 // A palette: a panel at the left of a view holding things to add to it, under a search box. It folds into a
 // narrow strip, and where the view is small it lies over it (paletteRoom.ts). Its contents are menu entries (see menuLists.tsx),
-// with sub-menus as sections that open in place, and headings that fold away what is under them. Used by the Add module and Add track palettes.
+// with sub-menus as categories that open in place, and headings that fold away what is under them. Both look alike, in the colour of what they hold, with a count. Used by the Add module and Add track palettes.
 import { useMemo, useRef, useState } from 'react';
 import { DeleteButton } from './deleteButton';
 import { FoldButton, FoldStrip } from './foldStrip';
-import { focusEntry, tipAttrs, withoutFolded, type MenuEntry, type MenuHeading, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
+import { choosable, countsUnder, focusEntry, tipAttrs, withoutFolded, type MenuEntry, type MenuHeading, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
 import { PaletteOver, useLiesOver, usePaletteOpen } from './paletteRoom';
 import { headingColor, useTheme } from './themes';
 import { keptTexts, useKeptScroll, useLeft } from './viewMemory';
@@ -51,6 +51,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
 
   const searching = !!text.trim();
   const shown = searching ? search.find(text) : entries;
+  const counts = countsUnder(entries);
   const choose = (it: MenuItem) => {
     it.onSelect();
     // Where it covers the view, get out of the way of what was added
@@ -59,14 +60,20 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   /** Lets go of the keyboard after a click with a pointer, so that Space plays the song instead of pressing the entry again. */
   const letGo = (e: React.MouseEvent<HTMLElement>) => { if (e.detail) e.currentTarget.blur(); };
 
+  /** The button of a heading or category, which opens what is under it, with how much that is. */
+  const folding = (label: React.ReactNode, count: number, on: boolean, toggle: () => void, tip: ReturnType<typeof tipAttrs> = {}) => (
+    <button className="pal-headfold" data-entry="" aria-expanded={on} {...tip} onClick={b => { letGo(b); toggle(); }}>
+      <span>{label}</span><i className="pal-arrow" aria-hidden="true">▸</i><span className="pm-n">{count}</span>
+    </button>
+  );
+
   const section = (e: MenuSub) => {
     const on = sections.has(e.key);
     return (
       <li key={e.key}>
-        <button className="pal-entry pal-section" data-entry="" aria-expanded={on} {...tipAttrs({ title: e.title, tipTitle: e.tipTitle }, 'right')}
-          onClick={b => { letGo(b); setSections(s => toggled(s, e.key)); }}>
-          <i className="pal-arrow" aria-hidden="true">▸</i>{e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.show ?? e.label}</span><span className="pm-n">{e.items.filter(x => x.kind !== 'head').length}</span>
-        </button>
+        <div className="pal-head pal-category" style={headingColor(e.color, theme)}>
+          {folding(e.show ?? e.label, choosable(e.items).length, on, () => setSections(s => toggled(s, e.key)), tipAttrs({ title: e.title, tipTitle: e.tipTitle }, 'right'))}
+        </div>
         {on && <ul className="pal-inner" aria-label={e.label}>{e.items.length ? e.items.map(entry) : <li className="pm-empty">{e.empty}</li>}</ul>}
       </li>
     );
@@ -89,9 +96,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   /** A heading of the list itself, which folds what is under it. */
   const heading = (e: MenuHeading) => (
     <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>
-      <button className="pal-headfold" data-entry="" aria-expanded={unfolded.has(e.key)} onClick={b => { letGo(b); setUnfolded(s => toggled(s, e.key)); }}>
-        {e.label}<i className="pal-arrow" aria-hidden="true">▸</i>
-      </button>
+      {folding(e.label, counts.get(e.key) ?? 0, unfolded.has(e.key), () => setUnfolded(s => toggled(s, e.key)))}
     </li>
   );
 

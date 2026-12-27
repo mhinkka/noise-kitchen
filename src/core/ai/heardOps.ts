@@ -1,11 +1,14 @@
-// The music heard in a recording for the assistant: what analyze_sound tells of its tempo, bars, key and chords, and the operation of edit_song that makes
-// the song fit it. The music is heard by core/analysis/musicHeard.ts, and the song made by core/heardSong.ts. See decision 159.
+// The music heard in a recording for the assistant: what analyze_sound tells of its tempo, bars, key and chords, and of its drums and bass, and the operations
+// of edit_song that make the song fit it and write its drums or bass as notes. The music is heard by core/analysis/musicHeard.ts, and the song made by core/heardSong.ts. See decisions 159 and 160.
 import { countedAs, type MusicHeard } from '../analysis/musicHeard';
+import type { DrumHit } from '../analysis/drumsHeard';
+import { bassPart, DRUM_ROWS, drumPart, wayAt } from '../analysis/partsHeard';
 import { isAudioClip } from '../audioClips';
 import { heardChords, whyNotHeard, withHeard } from '../heardSong';
-import { keyName, parseKey } from '../scales';
+import { clipOverRecording } from '../melodyBeats';
+import { keyName, parseKey, pitchName } from '../scales';
 import { movedKey } from '../songKey';
-import { trackName, type Clip, type Song, type Track } from '../song';
+import { putClip, trackName, type Clip, type Song, type Track } from '../song';
 import { barNumberAt } from '../bars';
 import type { Fields } from './opFields';
 import { ToolInputError } from './toolInput';
@@ -23,6 +26,31 @@ export function musicFacts({ ways, sure }: MusicHeard) {
     keys: harmony.keys.slice(0, 3).map(k => `${keyName(k.key)} ${k.score.toFixed(2)}`).join(', '),
     chordsByBar: heardChords(ways[0], { key, most: MOST_BARS }),
   };
+}
+
+/** How many notes of the bass are told, and in what share of the bars a drum must be struck to show in its pattern, always and often. */
+const BASS_TOLD = 64, ALWAYS = 0.75, OFTEN = 0.4;
+
+/** What is told of the drums and the bass. */
+export function partFacts({ course, ways: [way] }: MusicHeard, hits: readonly DrumHit[] | undefined) {
+  if (!way) return {};
+  const { rows } = drumPart(hits ?? [], way.beat), { notes } = bassPart(course, way.beat);
+  return {
+    drums: rows.length ? Object.fromEntries(rows.map(r => [DRUM_ROWS[r.row], r.sure ? `${r.hits.length} times, by sixteenths of the bar (X most bars, x often): ${r.pattern.map(v => (v >= ALWAYS ? 'X' : v >= OFTEN ? 'x' : '.')).join('')}` : `${r.hits.length} times, not sure: left out`])) : 'none found',
+    bass: notes.length ? `${notes.length} notes, a draft; at length note: ${notes.slice(0, BASS_TOLD).map(n => `${n.at.toFixed(2)} ${n.secs.toFixed(2)} ${pitchName(n.pitch)}`).join(', ')}${notes.length > BASS_TOLD ? ' …' : ''}` : 'none that stands out',
+    toWriteThem: 'addPart of edit_song writes the drums or the bass as notes over the recording; do not copy them by hand',
+  };
+}
+
+/** Applies addPart: writes the drums or the bass of a clip's recording over it, on the track t. */
+export function applyPartOp(s: Song, clip: Clip, t: Track, f: Fields, { music, drums }: { music?(sample: string): MusicHeard | undefined; drums?(sample: string): readonly DrumHit[] | undefined }): { song: Song; text: string; clip: string } {
+  if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes, not a recording.`);
+  const part = f.str('part'), { sample, bpm } = clip.audio, heard = music?.(sample), way = heard && wayAt(heard, bpm), hits = drums?.(sample);
+  if (part !== 'drums' && part !== 'bass') throw new ToolInputError('“part” must be "drums" or "bass".');
+  if (!way || (part === 'drums' && !hits)) throw new ToolInputError(heard && !way ? 'No beat was found in it, so its parts cannot be written.' : `Nothing is known of the parts of the sample ${sample}: call analyze_sound with it first. It must be 6 seconds or longer.`);
+  const notes = part === 'drums' ? drumPart(hits!, way.beat).notes : bassPart(heard.course, way.beat).notes, made = notes.length ? clipOverRecording(clip, { notes, drums: part === 'drums' }, s) : undefined;
+  if (!made) throw new ToolInputError(`No ${part} that could be written ${part === 'drums' ? 'were' : 'was'} found in what the clip plays.`);
+  return { song: putClip(s, t.id, made), text: `Wrote the ${part} of a recording to “${trackName(t)}”: ${made.notes.length} notes`, clip: made.id };
 }
 
 /** Applies useHeard to a clip. */

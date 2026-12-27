@@ -2316,3 +2316,14 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Only the stretch of the recording changes** (`core/heardSong.ts`). What comes after it in the song has its tempo, bars, key and chords back. Alone in the song, a recording gives its tempo to all of it.
 - **Nothing is written before the user has seen it,** and can hear it with clicks. There is no switch that does it as a file is opened.
 - **How good it is** is measured on the example songs by `tools/heardTrial/`: half a minute of each. When this was written: tempo right in 11 of 17 and double in 4, bars in 12, key in 12 and it or its relative in 15, chords 86% of the time. Real recordings, with singing and distortion, will do worse.
+
+## 160. Drums and bass are written as notes only where the pattern of the bars speaks for them
+
+- **Each drum is known by what notes do not do** (`core/analysis/drumsHeard.ts`): a kick swells in the lows and is gone from the range above them within a tenth of a second, a snare leaves noise all over the middle, a hi-hat lifts nearly all of the top at once. A share of a range must rise, not its sum, as a plucked note raises only its harmonics. Learning the drums from the song itself (templates that adapt) was tried first and did worse.
+- **The bars have their say.** A weak hit counts if the same place in the bars around has that drum, and a lone one does not. A hi-hat under a snare cannot be heard, so it is written where its pattern goes on.
+- **A drum is written only if three of five of its hits come back** a bar or two away. In songs with that drum at least 77% did, in those without mostly under 40%. The rest is left out, and the user is told which: a missing drum is better than wrong ones. Cymbals and plucked strings with a steady pattern can still pass for hi-hats.
+- **Hits are found in a worker, without the beat;** the beat comes in later, so another way of counting needs no new listening. The bass is read from the course that is kept already, which takes some hundredths of a second.
+- **The bass is one line through sixteenths** (`bassHeard.ts`): in each the note whose harmonics stand out, with a price for every change. A note is struck again only if the note itself swells, so that a kick over a held bass is none. Where the notes found are a small share of the lows there is no bass, and nothing is written.
+- **Notes lie over the recording, where they are heard.** If three quarters of them are within a few hundredths of a beat of the song's sixteenths, the song was made to fit it, and they go exactly there; those that are not near stay, such as triplets.
+- **Drums keep their pitches when the recording is transposed,** as a pitch there names a drum.
+- **The assistant's `addPart` names a clip, not a sample,** as the notes belong over the recording, unlike `addMelody`, which may put a hummed tune anywhere.

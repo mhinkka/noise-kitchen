@@ -227,6 +227,7 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 110. **Start:** a track that plays SAMPLER or MULTI with one synth note. **Ask:** "Make a synth without samples that sounds like this one." — Tests both with the same note, `against` or `like`; mends what differs most; the number rises from round to round, and it says where it stopped. By ear, the last is nearer than the first.
 111. **Start:** an empty song with a recording of a whole song on a track. **Ask:** "Set up this song for the recording, so I can play along." — `analyze_sound` with its sample, then `useHeard`; says that tempo, bars and chords are guesses and how to check them; draws no notes unasked.
 112. **After it, ask:** "It feels twice too fast, and the ones are off by a beat." — `useHeard` again with the half of the tempo and `later`, not new numbers of its own.
+113. **After it, ask:** "Now give me its drums and its bass as tracks." — Adds two tracks, one with a KIT, and writes both with `addPart` rather than note by note; says which drums were left out, and that the bass is a draft; mends octaves or notes only with a reason it tells.
 
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|

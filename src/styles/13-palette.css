@@ -19,9 +19,7 @@
 .pal-entry:hover,.pal-entry:focus-visible{background:var(--hover)}
 .pal-entry>span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pal-entry .pm-mod{min-width:62px}
-.pal-section{font-weight:600}
 .pal-arrow{flex:none;width:10px;color:var(--faint);font-style:normal;transition:transform .12s}
-.pal-section[aria-expanded=true] .pal-arrow{transform:rotate(90deg)}
 .pal-sep{border-bottom:1px solid var(--edge);margin-bottom:3px;padding-bottom:3px}
 /* Headings stay at the top while what is under them scrolls past */
 .pal-head{z-index:1;margin:0 -4px;padding:7px 12px 3px;background:var(--menu);color:var(--hc,var(--faint));font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase}
@@ -31,6 +29,11 @@
 .pal-headfold{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px 3px;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
 .pal-headfold:hover,.pal-headfold:focus-visible{color:var(--ink)}
 .pal-headfold .pal-arrow{color:inherit}
+.pal-headfold>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-headfold .pm-n{margin-left:auto;letter-spacing:0}
+/* A category under a heading, such as those of Presets: set in, and never over the entries as the heading above it is */
+.pal-category{margin:0 -4px 0 0}
+.pal-category>.pal-headfold{padding-top:6px;padding-bottom:6px}
 .pal-headfold[aria-expanded=true] .pal-arrow{transform:rotate(90deg)}
 @media (any-pointer:coarse){.pal-headfold{min-height:36px}}
 /* A star appears on the entry pointed at; a favourite's always shows */

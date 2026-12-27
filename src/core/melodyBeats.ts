@@ -1,6 +1,6 @@
 // Putting a melody heard in a recording (core/analysis/melody.ts) on the beats of a song. Nobody hums like a clock: the notes come early and late, and
 // the tempo drifts. So the beat is followed from note to note, as a listener taps along, rather than counted from the first. Pure rules.
-import type { Melody, MelodyNote } from './analysis/melody';
+import type { MelodyNote } from './analysis/melody';
 import { isAudioClip } from './audioClips';
 import { paceOf, shownOf } from './audioTime';
 import type { Harmony } from './chordFollow';
@@ -88,18 +88,31 @@ export function melodyNotes(heard: readonly MelodyNote[], { bpm, grid, up = 0 }:
   }).filter(n => n.pitch >= 0 && n.pitch <= 127);
 }
 
+/** Notes heard in a recording, to be written over it. drums: their pitches are drums, which stay the same however the recording is transposed. */
+export interface WrittenNotes { notes: readonly Pick<MelodyNote, 'at' | 'secs' | 'pitch' | 'vel'>[]; drums?: boolean }
+
+/** How near the sixteenths of the song most notes, and one of them, must lie to be put exactly there, in beats. */
+const MOSTLY_NEAR = 0.04, NEAR = 0.07;
+/** Notes put on the sixteenths of the song, where nearly all lie so close that it is their grid: a recording that the song was made to fit. from: where in the song they start. */
+function onGrid(notes: Note[], from: number): Note[] {
+  const off = (n: Note) => { const b = (from + n.start) * 4; return Math.abs(Math.round(b) - b) / 4; }, all = notes.map(off).sort((a, b) => a - b);
+  if (all[Math.floor(all.length * 0.75)] > MOSTLY_NEAR) return notes;
+  const put = (b: number) => { const g = Math.round((from + b) * 4) / 4 - from; return g >= 0 && Math.abs(g - b) <= NEAR ? g : b; };
+  return notes.map(n => { const start = tidy(put(n.start)); return { ...n, start, length: tidy(Math.max(0.05, put(n.start + n.length) - start)) }; });
+}
+
 /** A clip of the notes in a recording, over the clip that plays it, each where it is heard, so that both sound together; undefined if none is within what the clip plays. */
-export function clipOverRecording(c: Clip, melody: Melody, t: Tempo & Harmony): Clip | undefined {
+export function clipOverRecording(c: Clip, { notes: heard, drums }: WrittenNotes, t: Tempo & Harmony): Clip | undefined {
   const shown = shownOf(c, t);
   if (!isAudioClip(c) || !shown) return undefined;
   const begins = firstSound(t, c.start, c.audio), pace = paceOf(t, c.audio, begins), end = c.loop ? Math.min(c.loop, c.length) : c.length;
   const { semis = 0, back, bends, secs } = heardTake(c.audio, t, begins, t);
-  const notes = melody.notes.flatMap((n): Note[] => {
-    const at = back ? secs - n.at - n.secs : n.at, pitch = n.pitch + Math.round(semis + (bends ? lineValue(bends, n.at + n.secs / 2) : 0));
+  const notes = heard.flatMap((n): Note[] => {
+    const at = back ? secs - n.at - n.secs : n.at, pitch = drums ? n.pitch : n.pitch + Math.round(semis + (bends ? lineValue(bends, n.at + n.secs / 2) : 0));
     if (at + n.secs <= 0 || pitch < 0 || pitch > 127) return [];
     const start = begins + beatsIn(pace, begins, at) - c.start, stop = begins + beatsIn(pace, begins, at + n.secs) - c.start;
     return start < -1e-6 || start >= end - 1e-6 ? [] : [{ pitch, start: tidy(Math.max(0, start)), length: tidy(Math.min(stop, end) - start), vel: n.vel }];
   });
   if (back) notes.sort((a, b) => a.start - b.start);
-  return notes.length ? { ...makeClip(c.start, c.length, notes), ...(c.loop ? { loop: c.loop } : {}) } : undefined;
+  return notes.length ? { ...makeClip(c.start, c.length, onGrid(notes, c.start)), ...(c.loop ? { loop: c.loop } : {}) } : undefined;
 }

@@ -5,6 +5,7 @@ import { barsText } from '../core/ai/measureTool';
 import { ToolInputError } from '../core/ai/toolInput';
 import type { Likeness } from '../core/analysis/likeness';
 import type { Melody } from '../core/analysis/melody';
+import type { DrumHit } from '../core/analysis/drumsHeard';
 import type { MusicHeard } from '../core/analysis/musicHeard';
 import type { SoundFacts } from '../core/analysis/soundFacts';
 import { noteName } from '../core/params';
@@ -24,6 +25,8 @@ export interface AnalystParts extends Pick<MeasureParts, 'render' | 'now'> {
   melody(id: string): Promise<Melody | null>;
   /** The tempo, the bars, the key and the chords of a sample; null if it cannot be read. */
   music(id: string): Promise<MusicHeard | null>;
+  /** The drums struck in a sample, sure or not; null if it cannot be read. */
+  drums(id: string): Promise<readonly DrumHit[] | null>;
   facts(sound: Sound): Promise<SoundFacts>;
   /** The sound of a sample, or of some seconds of it; null if there is none. */
   sound(id: string, from?: number, to?: number): Promise<Sound | null>;
@@ -72,6 +75,7 @@ export class SoundAnalyst {
       // One clear note is no melody
       if (f && f.facts.secs >= MELODY_SECS && !f.facts.pitch?.sure) f.melody = await this.parts.melody(f.id).catch(() => null);
       if (f?.facts.peak && f.facts.secs >= MUSIC_SECS) f.music = await this.parts.music(f.id).catch(() => null) ?? undefined;
+      if (f?.music?.ways.length) f.drums = await this.parts.drums(f.id).catch(() => null) ?? undefined;
       if (f?.facts.peak) f.waves = await this.parts.waves(f.id).catch(() => false);
       if (signal.aborted) throw new Error('stopped');
       if (f) found.push(f); else missing.push(key);

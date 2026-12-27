@@ -8,6 +8,16 @@ import type { ClipLook } from '../../core/clipLook';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { subMenu, type GroupedItem, type MenuChild, type ModMenuItem } from '../moduleMenu';
 
+/** What notes can be made from. */
+export type NotesOf = 'melody' | 'drums' | 'bass';
+/** The entries of a recording's menu for it. */
+export const NOTES_ITEMS: readonly { act: NotesOf; label: string; tip: string }[] = [
+  { act: 'melody', label: 'Make notes from its melody', tip: 'Writes what one voice or instrument sings or plays, on a new track. For a recording of one voice at a time.' },
+  { act: 'drums', label: 'Make notes from its drums', tip: 'Writes the kick, snare and hi-hat of a piece of music on a new track with a drum kit. A drum that it is not sure of is left out, and it says so.' },
+  { act: 'bass', label: 'Make notes from its bass', tip: 'Writes the bass line of a piece of music on a new track, in sixteenths. A draft: listen to it with the recording.' },
+];
+export const isNotesOf = (act: string): act is NotesOf => NOTES_ITEMS.some(i => i.act === act);
+
 /** What the menu needs to know of the clips it is for. */
 export interface ClipMenuFacts {
   /** Where the menu is, if not on the timeline: in the recording editor, or there for a clip of the grid to launch, which holds one clip in a place. */
@@ -112,7 +122,8 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
         ...(crossfades ? [{ act: 'crossfade', label: 'Crossfade where it overlaps' }] : []),
         ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
       ]),
-      ...subMenu('pitch', 'Pitch', [semisItem(take), TUNE_ITEM, ...clearItems(take, 'bends'), { act: 'melody', label: 'Make notes from its melody' }]),
+      ...subMenu('pitch', 'Pitch', [semisItem(take), TUNE_ITEM, ...clearItems(take, 'bends')]),
+      ...subMenu('notes', 'Notes', NOTES_ITEMS),
       ...subMenu('chords', 'Chords', follow),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [

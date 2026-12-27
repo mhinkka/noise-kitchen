@@ -5,7 +5,7 @@ import { audioClip } from '../../src/core/audioClips';
 import { withBpm } from '../../src/core/audioTime';
 import { editSong, type EditWorld } from '../../src/core/ai/operations';
 import { clipOverRecording, melodyNotes, melodyTempo } from '../../src/core/melodyBeats';
-import { withMelodyTrack } from '../../src/core/melodyTrack';
+import { withHeardTrack } from '../../src/core/heardTrack';
 import { putClip, songFromPatch, type Song } from '../../src/core/song';
 
 /** Pitches with their lengths in beats. */
@@ -61,12 +61,20 @@ describe('notes over their recording', () => {
     expect(at(withBpm(c, 120, s))).toEqual([0.6, 1.6, 2.6, 3.6, 4.6]);
     expect(clipOverRecording({ ...c, length: 0.2 }, melody, s)).toBeUndefined();
   });
+  it('go exactly on the sixteenths of a song made to fit the recording, and drums stay the drums they are', () => {
+    const c = audioClip(s, 8, { sample: 'smp-1', secs: 4 }), note = (at: number) => ({ at, secs: 0.24, pitch: 36, vel: 1 }), low = { ...c, audio: { ...c.audio!, semis: 5 } };
+    const written = (times: number[], drums = true) => clipOverRecording(low, { notes: times.map(note), drums }, s)!.notes;
+    expect(written([0.01, 0.51, 1.24, 2.02]).map(n => n.start)).toEqual([0, 0.5, 1.25, 2]);
+    expect(written([0.01, 0.51, 1.24, 1.66, 2.02]).map(n => n.start)).toEqual([0, 0.5, 1.25, 1.66, 2]);
+    expect(written([0.1, 0.6, 1.1]).map(n => n.start)).toEqual([0.1, 0.6, 1.1]);
+    expect(written([0]).concat(written([0], false)).map(n => n.pitch)).toEqual([36, 41]);
+  });
   it('go on a new track right below it', () => {
     const c = audioClip(s, 0, { sample: 'smp-1', secs: 4 }), two = { ...s, tracks: [...putClip(s, s.tracks[0].id, c).tracks, { ...s.tracks[0], id: 'other' }] };
-    const made = withMelodyTrack(two, c.id, melody, 'Melody of Hum', { modules: [], cables: [] }, ['#111111'])!;
+    const made = withHeardTrack(two, c.id, melody, 'Melody of Hum', { modules: [], cables: [] }, ['#111111'])!;
     expect(made.song.tracks.map(t => t.id)).toEqual([s.tracks[0].id, made.track, 'other']);
     expect(made.song.tracks[1]).toMatchObject({ name: 'Melody of Hum', clips: [{ id: made.clip, start: 0 }] });
-    expect(withMelodyTrack(s, 'gone', melody, '', { modules: [], cables: [] }, [])).toBeUndefined();
+    expect(withHeardTrack(s, 'gone', melody, '', { modules: [], cables: [] }, [])).toBeUndefined();
   });
 });
 

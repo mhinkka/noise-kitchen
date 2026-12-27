@@ -4,6 +4,8 @@ import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFoun
 import { likenessFound, type Likeness, type LikenessFound, type LikenessJob } from '../core/analysis/likeness';
 import type { Melody } from '../core/analysis/melody';
 import { courseFound, heardIn, type CourseFound, type CourseJob, type MusicHeard } from '../core/analysis/musicHeard';
+import type { DrumHit } from '../core/analysis/drumsHeard';
+import { drumsFound, type DrumsFound, type DrumsJob } from '../core/analysis/partsHeard';
 import { oneChannel } from '../core/analysis/spectrogram';
 import type { Hit } from '../core/onsets';
 import type { LevelCourse } from '../core/silence';
@@ -37,6 +39,9 @@ export class SoundAnalysis {
   private readonly singer = new WorkerRunner<MelodyJob, MelodyFound>(() => new AnalysisWorker(), melodyFound);
   private readonly comparer = new WorkerRunner<LikenessJob, LikenessFound>(() => new AnalysisWorker(), likenessFound);
   private readonly listener = new WorkerRunner<CourseJob, CourseFound>(() => new AnalysisWorker(), courseFound);
+  private readonly drummer = new WorkerRunner<DrumsJob, DrumsFound>(() => new AnalysisWorker(), drumsFound);
+  /** The drum hits found, by sample id: some ten kilobytes a minute. */
+  private readonly drumHits = new Map<string, readonly DrumHit[]>();
   /** The music heard, by sample id, the latest used last: a third of a megabyte for each minute. */
   private readonly music = new Map<string, MusicHeard>();
   /** The melodies found, by sample id: a few kilobytes each. */
@@ -106,6 +111,17 @@ export class SoundAnalysis {
   /** The same if it was heard before. */
   musicKnown(id: string): MusicHeard | undefined { return this.music.get(id); }
 
+  /** The drums struck in a sample, sure or not: drumPart (core/analysis/partsHeard.ts) says which count, by the beat. Null if it is not in this browser. */
+  async drums(ctx: BaseAudioContext, id: string, progress?: Progress): Promise<readonly DrumHit[] | null> {
+    const had = this.drumHits.get(id), plain = had ? null : await zoneSounds.sample(ctx, id);
+    if (!plain) return had ?? null;
+    const { hits } = await this.drummer.run({ drums: true, channels: channelsOf(plain.buffer), rate: plain.buffer.sampleRate }, progress);
+    this.drumHits.set(id, hits);
+    return hits;
+  }
+  /** The same if they were found before. */
+  drumsKnown(id: string): readonly DrumHit[] | undefined { return this.drumHits.get(id); }
+
   /** The hits of a sample; null if it is not in this browser. */
   async hits(ctx: BaseAudioContext, id: string): Promise<readonly Hit[] | null> { return (await this.measure(ctx, id))?.hits ?? null; }
   /** The hits of a sample if it was measured before. */
@@ -116,7 +132,7 @@ export class SoundAnalysis {
   levelsKnown(id: string): LevelCourse | undefined { return this.measured.get(id)?.levels; }
 
   /** Forgets what was found of some samples. */
-  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.music.delete(id); this.measured.delete(id); }); }
+  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.music.delete(id); this.drumHits.delete(id); this.measured.delete(id); }); }
 
   private async measure(ctx: BaseAudioContext, id: string) { return this.measured.get(id) ?? (await this.sample(ctx, id))?.facts; }
 

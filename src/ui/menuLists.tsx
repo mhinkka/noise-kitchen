@@ -110,6 +110,18 @@ export function withoutFolded(items: readonly MenuEntry[], open: ReadonlySet<str
   });
 }
 
+/** How many things can be chosen under each heading, by its key; what is in a sub-menu counts one by one. */
+export function countsUnder(items: readonly MenuEntry[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  let key: string | undefined;
+  for (const e of items) {
+    if (e.kind === 'head') counts.set(key = e.key, 0);
+    else if (e.kind !== 'sub' && e.apart) key = undefined;
+    else if (key !== undefined) counts.set(key, counts.get(key)! + (e.kind === 'sub' ? choosable(e.items).length : 1));
+  }
+  return counts;
+}
+
 /** A search box at the top of a menu: while it holds text, the menu shows find()'s results instead. */
 export interface MenuSearch {
   placeholder: string;
