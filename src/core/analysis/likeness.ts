@@ -34,8 +34,8 @@ export interface SoundPrint {
 
 /** Which way one is unlike the other, in a few words, and by how much it tells, in dB. */
 export interface Difference { text: string; by: number }
-/** How alike: 100 for the same. tone, course, attack: the same of these alone; attack and course only of single notes. differs: where they differ most, the strongest first, as the second sound beside the first. */
-export interface Likeness { score: number; tone: number; course?: number; attack?: number; differs: Difference[] }
+/** How alike: 100 for the same. apart: the same unrounded, in dB, 0 for the same: for telling small steps apart. tone, course, attack: the same of these alone; attack and course only of single notes. differs: where they differ most, the strongest first, as the second sound beside the first. */
+export interface Likeness { score: number; apart: number; tone: number; course?: number; attack?: number; differs: Difference[] }
 
 const db = (energy: number) => 10 * Math.log10(energy + 1e-20);
 const edge = (band: number) => LOWEST * 2 ** ((band - 0.5) / PER_OCTAVE);
@@ -126,7 +126,7 @@ export function likeness(to: SoundPrint, of: SoundPrint): Likeness {
   if (Math.abs(noise) > 0.12) differs.push({ text: noise > 0 ? 'noisier' : 'less noisy', by: Math.abs(noise) * 30 });
   tone += Math.abs(noise) * 10;
 
-  if (!to.moments.length || !of.moments.length) return { score: score(tone), tone: score(tone), differs: differs.sort((a, b) => b.by - a.by) };
+  if (!to.moments.length || !of.moments.length) return { score: score(tone), apart: tone, tone: score(tone), differs: differs.sort((a, b) => b.by - a.by) };
 
   // Beyond the end of one that was cut off, nothing is known of it
   const known = MOMENTS.filter(t => (to.ended || t < to.secs) && (of.ended || t < of.secs)).length, silent = new Float32Array(BANDS).fill(-DEEP);
@@ -142,8 +142,14 @@ export function likeness(to: SoundPrint, of: SoundPrint): Likeness {
   const slower = Math.log2((of.attack + 0.005) / (to.attack + 0.005)), attack = Math.min(MOST, Math.abs(slower) * 5);
   if (longest) differs.push({ text: `${Math.abs(Math.round(longest.by))} dB ${longest.by > 0 ? 'louder' : 'quieter'} ${timeText(longest.t)} after its start: it ${longest.by > 0 ? 'holds or rings longer' : 'dies away sooner'}`, by: course });
   if (Math.abs(slower) > 0.6 && Math.abs(of.attack - to.attack) >= 0.008) differs.push({ text: `attack ${timeText(Math.abs(of.attack - to.attack))} ${slower > 0 ? 'slower' : 'faster'}`, by: attack * 0.6 });
-  return { score: score(0.35 * tone + 0.25 * along + 0.25 * course + 0.15 * attack), tone: score(tone), course: score(course), attack: score(attack), differs: differs.sort((a, b) => b.by - a.by) };
+  const all = 0.35 * tone + 0.25 * along + 0.25 * course + 0.15 * attack;
+  return { score: score(all), apart: all, tone: score(tone), course: score(course), attack: score(attack), differs: differs.sort((a, b) => b.by - a.by) };
 }
+
+/** One sound to work out for comparing, in a worker: many may then be compared with it at once. */
+export interface PrintJob { print: Float32Array; rate: number }
+export interface PrintFound { print: SoundPrint | null }
+export const printFound = ({ print, rate }: PrintJob): PrintFound => ({ print: soundPrint(print, rate) });
 
 /** Two sounds to compare, in a worker. */
 export interface LikenessJob { like: { to: Float32Array; toRate: number; of: Float32Array; ofRate: number; passage: boolean } }

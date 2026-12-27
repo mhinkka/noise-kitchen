@@ -44,6 +44,9 @@ function useImproving(loop: AssistantLoop) {
   return { way, running, on: way !== null && !running && improveMidi };
 }
 
+/** Whether only the sounds of such a song may change: a tracker file has samples of its own, and what was heard in a recording is to be compared with it. */
+const onlySounds = (file: ImprovedFile) => file === 'tracker' || file === 'recording';
+
 /** What a dialog needs of the choice: whether the song is to be improved, what ImproveChoice shows, and whether there was no room for the original. */
 export interface ImprovementChoice {
   on: boolean; noRoom: boolean; shown: ImproveChoiceProps;
@@ -62,7 +65,7 @@ export function useImprovement(loop: AssistantLoop, file: ImprovedFile, name: st
       // Saved before anything is opened or asked, so that without room for it nothing is spent
       const savedAs = chosen.original(made);
       if (savedAs === null) return null;
-      return { file, level: file === 'tracker' ? 'sounds' : improveLevel, wish: chosen.fields.wish, tracks, savedAs };
+      return { file, level: onlySounds(file) ? 'sounds' : improveLevel, wish: chosen.fields.wish, tracks, savedAs };
     },
   };
 }
@@ -88,8 +91,8 @@ export function ImproveHow({ file, chosen: { fields, set, originalAs }, keeps = 
         <textarea value={fields.wish} rows={2} maxLength={MAX_WISH} placeholder="For example: Jarre composition, with slow strings and echoes"
           onChange={e => set({ ...fields, wish: e.target.value })} />
       </label>
-      {file === 'tracker'
-        ? <p className="empty">It may add filters, effects and movement, and set the levels. The file’s samples, every note, the tempo and the length stay as they are.</p>
+      {onlySounds(file)
+        ? <p className="empty">{file === 'tracker' ? 'It may add filters, effects and movement, and set the levels. The file’s samples, every note, the tempo and the length stay as they are.' : 'It chooses and shapes the instruments, mixes them, and compares the result with the recording. The notes stay as they were heard.'}</p>
         : <Choice label="What may change" value={improveLevel} help={keeps && improveLevel === 'sounds' ? KEPT_SOUNDS : IMPROVE_LEVELS.find(l => l.id === improveLevel)!.about}
           options={[...IMPROVE_LEVELS]} onChange={level => setSettings({ improveLevel: level })} />}
       {more}
@@ -105,9 +108,9 @@ export function ImproveChoice({ loop, file, chosen }: ImproveChoiceProps) {
   if (!way) return null;
   return (
     <div className="midi-improve">
-      <Toggle label="Modify it with the assistant" value={on} disabled={running} onChange={improveMidi => setSettings({ improveMidi })}
+      <Toggle label={file === 'recording' ? 'Have the assistant choose the instruments' : 'Modify it with the assistant'} value={on} disabled={running} onChange={improveMidi => setSettings({ improveMidi })}
         help={running ? 'The assistant is answering now. Wait for it to end, or stop it, to have it modify this song.'
-          : `For Open as a new song only. ${costText(way)} Undo brings back the plain song.`} />
+          : `${file === 'recording' ? 'It works on them by itself, in three passes that its panel shows.' : 'For Open as a new song only.'} ${costText(way)} Undo brings back the plain ${file === 'recording' ? 'tracks' : 'song'}.`} />
       {on && <ImproveHow file={file} chosen={chosen} />}
     </div>
   );

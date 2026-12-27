@@ -1,7 +1,34 @@
 # Plan: rebuilding a recorded song as tracks
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 69, 71, 78, 91 to 94, 99, 130, 146, 151 and 152.
-Status: **phases 1 to 3 are built** (decisions 158 to 160), with the proposed answers to the questions at the end. They are being tried on real recordings that the user chooses, before phase 4 begins.
+Status: **phases 1 to 5 are built** (decisions 158 to 162), with the proposed answers to the questions at the end; phase 6 is not begun. What is still to be tried, and what is known to be weak, is under [Where it stands](#where-it-stands), which is for whoever goes on with this.
+
+## Where it stands
+
+Written on 2026-12-27, for handing the work over.
+
+**In the code but perhaps not committed:** phases 4 and 5. See `git status`; the user commits themself.
+
+**Phase 5, file by file:**
+
+| File | What it does |
+|---|---|
+| `core/knobSearch.ts` | Two ways to search among numbers from 0 to 1: one knob at a time (`KnobWalk`), and a cloud of tries (`KnobSearch`, CMA-ES) |
+| `core/soundMatch.ts` | Which knobs shape a sound (`shapingKnobs`), and the search itself (`matched`), given a way to play a note |
+| `core/soundParts.ts` | The notes of a recording to choose from, from its hits |
+| `audio/soundMatcher.ts` | Plays the notes (`renderAtOnce`) and compares them in the worker (`soundAnalysis.printOf`) |
+| `presets/playable.ts` | The instruments of a category that play notes |
+| `ui/match/` | The dialog; App opens it (`matching`) from the Instrument menu and a track's dropdown |
+| `core/ai/matchTool.ts`, `ai/instrumentMatcher.ts` | The assistant's `match_sound`, joined in `ui/ai/useAssistant.ts` |
+| `tools/matchTrial/` | The bench: `npx vite build --config tools/matchTrial/vite.config.ts` after the app, then `dist/match-trial.html?part=1/5&seed=3` in five tabs. It has buttons to listen |
+
+**Open, in the order to take it:**
+
+1. **Memory in Firefox while a search runs.** Each note is an offline audio context of its own, and Firefox gives them back late: with about 400 notes the page grew to between 1 and 4 GB, and fell to about 0.4 GB once it could rest. A page that played 2000 notes on end reached 14 GB and crashed. That was before processors closed their ports when destroyed (`DspModule.destroy`) and renders took their engine apart (`Engine.dispose`), and since then nothing is kept for good. But the height during a search is only held down by the number of notes (`TRIES` in `matchDialog.tsx` and `instrumentMatcher.ts`). Pausing 1.5 s after each 50 notes did not help. Not tried: several tries as tracks of one context with more channels, or a search in a frame that is thrown away. Not measured at all on an iPad, where a page gets far less memory.
+2. **By ear.** The user has yet to judge the found sounds, in the bench or the dialog, and whether they beat the assistant's own shaping.
+3. **The assistant's part** was tested only with made-up searches, as it needs the user's key: cases 114 to 116 of [ai-eval.md](ai-eval.md).
+4. **Phase 4's goal:** whether the user recognises three of five songs from the tracks alone.
+5. **Phase 6.**
 
 ## What the user asked for
 
@@ -128,6 +155,8 @@ The snare needs what the trial lacked: noise at once in the middle and the highs
 
 ### Phase 4: *Rebuild as tracks…*
 
+**Built** (decision 161). A lead stands out clearly enough in few songs, so it is mostly left out.
+
 The dialog, the group of tracks, and a lead where one voice stands out clearly. Chords become a track that plays the chord row, in the rhythm in which the pitched part gets louder. Where the assistant is enabled, a box has it choose and shape the instruments, in passes as for a MIDI file: sounds, then mix, then a check against the recording with `like`. Sections, where the music comes back.
 
 **Done when** the user recognises three of five songs from the tracks alone.
@@ -137,6 +166,8 @@ The dialog, the group of tracks, and a lead where one voice stands out clearly. 
 `core/soundMatch.ts`: from a target and an instrument, change the knobs that shape its sound, a few at a time, render the note, keep what is more alike. *Match to a recording…* in the Instrument menu, and a tool for the assistant, which picks the instrument to start from and the knobs. A render of a note takes a small part of a second, so a few hundred tries fit in a minute or two. It runs only while asked, with its progress and *Stop*, and is one undo step.
 
 It starts from several built-in instruments of the right kind, as a search from one gets stuck.
+
+**Built** (decision 162). On the bench, with ten knobs turned at random and all 400 notes played, eight of ten instruments came back to 83 or more of 100 alike, the others to 72 and 77. With the limit of 60 seconds, and five searches and the tests sharing the computer, only 200 to 400 notes were played: seven came to 83 or more, the others to 67, 76 and 79. Whether 83 is “sounding like the original” is for the user’s ears, and it was not compared with the assistant’s own shaping.
 
 **Done when** it brings an instrument with ten knobs turned at random back to sounding like the original in eight of ten tries, and beats the assistant's own shaping by likeness and by ear.
 

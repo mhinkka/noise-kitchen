@@ -226,6 +226,13 @@ export class Engine implements AudioHost {
     this.resume();
   }
 
+  /** Takes everything apart once a render is over, so that the browser can give back its memory. */
+  dispose() {
+    this.sync({ modules: [], cables: [] });
+    this.master.disconnect();
+    this.ctx.removeEventListener('statechange', this.stateChanged);
+  }
+
   /** How often the module clock runs, in seconds: an offline render pauses this often to call tick(). */
   static readonly TICK = TICK_MS / 1000;
 

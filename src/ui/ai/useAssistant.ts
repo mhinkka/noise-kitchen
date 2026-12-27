@@ -11,6 +11,7 @@ import { loadedTables } from '../../audio/loadedTables';
 import { keptTables, waveOfSample } from '../wavetable/waveFile';
 import { channelsOf, hitsOfSamples, soundAnalysis } from '../../audio/soundAnalysis';
 import { ANALYSIS_TOOL, sampleLine } from '../../core/ai/analysisTool';
+import type { ImprovedFile } from '../../core/ai/improve';
 import { loopJump } from '../../core/analysis/soundFacts';
 import { oneChannel } from '../../core/analysis/spectrogram';
 import { soundFileFacts } from '../../core/soundFile';
@@ -36,6 +37,9 @@ import { PlanAsker } from './planAsker';
 import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
 import { BOUNCE_TOOL } from '../../core/ai/bounceTool';
+import { MATCH_TOOL } from '../../core/ai/matchTool';
+import { InstrumentMatcher } from '../../ai/instrumentMatcher';
+import { matchSound } from '../../audio/soundMatcher';
 import { MEASURE_TOOL } from '../../core/ai/measureTool';
 import { suggestionsAfter, suggestionsFor } from '../../core/ai/suggestions';
 import type { Change } from '../../core/ai/operations';
@@ -224,6 +228,13 @@ class AppBridge {
     now: () => performance.now(),
   });
 
+  /** What matches instruments to samples. */
+  readonly matcher = new InstrumentMatcher({
+    list: listSamples, now: () => performance.now(), instrument: name => savedHere.instrument(name),
+    sound: (id, from, to) => soundAnalysis.sound(this.view.engine.ctx, id, from, to),
+    match: (asked, more) => matchSound(asked, this.view.engine.ctx.sampleRate, more),
+  }, this.editor, () => this.view.song);
+
   /** What turns clips and tracks into recordings. */
   readonly bouncer = new SongBouncer(bounceWork(() => this.view.engine), this.editor, () => this.view.song, ids => hitsOfSamples(this.view.engine.ctx, ids));
 
@@ -244,6 +255,7 @@ class AppBridge {
           record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),
         }))
           : name === MEASURE_TOOL.name ? this.measurer.run(this.view.song, input, signal)
+          : name === MATCH_TOOL.name ? this.matcher.run(input, signal)
           : name === BOUNCE_TOOL.name ? this.bouncer.run(input, signal)
           : name === ANALYSIS_TOOL.name ? this.analyst.run(this.view.song, input, signal)
             : runReadTool(this.reader, name, input));
@@ -260,7 +272,7 @@ class AppBridge {
 const MAX_SAMPLES_TOLD = 48;
 
 /** Every tool, in a fixed order so that the start of each request stays cached. */
-const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL, BOUNCE_TOOL];
+const TOOLS = [...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL, BOUNCE_TOOL, MATCH_TOOL];
 
 /** The model chosen in Settings, or the best one offered if the account does not list it. Without a key every model is offered. */
 function modelNow() {
@@ -301,8 +313,9 @@ export function useAssistant(app: AppView, actions: AppActions): Assistant {
   return useMemo(() => {
     const improver = new SongImprover({ loop, editor: bridge.editor, song: () => bridge.view.song, rendered: bridge.rendered, instruments: () => savedHere.instrumentList(),
       samples: async (song, file) => {
+        const ofSong = (f: ImprovedFile) => f === 'song' || f === 'recording';
         // Of the song at hand only what the user recorded or loaded: the app's own samples have names that tell
-        const ids = song.tracks.flatMap(t => [...sampleIds(t.instrument), ...(file === 'song' ? allClips(t).flatMap(clipSamples) : [])]).filter(id => file !== 'song' || isLoadedId(id));
+        const ids = song.tracks.flatMap(t => [...sampleIds(t.instrument), ...(ofSong(file) ? allClips(t).flatMap(clipSamples) : [])]).filter(id => !ofSong(file) || isLoadedId(id));
         return (await bridge.analyst.facts([...new Set(ids)].slice(0, MAX_SAMPLES_TOLD))).map(sampleLine);
       } });
     return {

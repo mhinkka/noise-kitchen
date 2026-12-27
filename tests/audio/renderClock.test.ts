@@ -21,7 +21,7 @@ function pausingContext() {
 /** One that cannot, as in Firefox, with the worklet that asks for the ticks. */
 function runningContext(told: number[]) {
   const port = { onmessage: null as ((e: { data: number }) => void) | null, postMessage: (m: { may: number }) => { told.push(m.may); }, close: () => {} };
-  vi.stubGlobal('AudioWorkletNode', class { port = port; connect() {} });
+  vi.stubGlobal('AudioWorkletNode', class { port = port; connect() {} disconnect() {} });
   return {
     sampleRate: 1000, length: LENGTH * 1000, currentTime: 0, audioWorklet: { addModule: () => Promise.resolve() },
     startRendering: async () => { for (let t = 0; t < LENGTH - 1e-9; t += BLOCK * 10) port.onmessage?.({ data: t }); return 'sound'; },

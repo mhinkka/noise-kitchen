@@ -2,8 +2,9 @@
 // read on that beat. The slow part, boiling the sound down to a course, is a job for a worker; the rest takes a moment. See decision 159.
 import { wrap } from '../params';
 import { beatsOf, halfway, type BeatFound, type Pulse } from './beats';
-import { beatNotes, chordWay, harmonyOf, type Harmony } from './chordsHeard';
+import { beatNotes, chordWay, harmonyOf, type BeatNotes, type Harmony } from './chordsHeard';
 import { musicCourse, type MusicCourse } from './course';
+import { chordsSounding } from './rhythmHeard';
 import { oneChannel } from './spectrogram';
 
 /** One way of counting the music, with the harmony read on it. */
@@ -26,12 +27,18 @@ const THREES = 0.02;
 /** The fewest beats that tell of anything. */
 const FEWEST = 4;
 
+/** The harmony on a beat, by the best way through its chords, without chords where only drums play. */
+function read(course: MusicCourse, beat: BeatFound, notes: BeatNotes, way: readonly number[]): WayHeard {
+  const harmony = harmonyOf(notes, way, beat.at);
+  return { beat, harmony: { ...harmony, chords: chordsSounding(course, beat, harmony.chords) } };
+}
+
 /** The bars that fit a beat best, with the harmony read on them. */
 function barred(course: MusicCourse, { bars, at, ...pulse }: Pulse): WayHeard {
   const places = [at, halfway(at)], notes = places.map(p => beatNotes(course, p));
   const all = bars.map(b => { const w = chordWay(notes[+b.late], b); return { ...b, way: w.way, score: w.fits + RHYTHM * b.by + BACKBEAT * b.back - (b.perBar === 3 ? THREES : 0) }; });
   const best = all.reduce((a, b) => (b.score > a.score ? b : a)), i = +best.late;
-  return { beat: { ...pulse, at: places[i], perBar: best.perBar, first: best.first }, harmony: harmonyOf(notes[i], best.way, places[i]) };
+  return read(course, { ...pulse, at: places[i], perBar: best.perBar, first: best.first }, notes[i], best.way);
 }
 
 /** Reads the music out of its course. */
@@ -44,5 +51,5 @@ export function heardIn(course: MusicCourse): MusicHeard {
 export function countedAs(course: MusicCourse, { beat }: WayHeard, { halves = 0, perBar = beat.perBar }: { halves?: number; perBar?: number }): WayHeard {
   const odd = wrap(halves, 2) === 1, at = odd ? halfway(beat.at) : beat.at, first = wrap(beat.first + Math.floor(halves / 2), perBar);
   const next: BeatFound = { ...beat, at, perBar, first }, notes = beatNotes(course, at);
-  return { beat: next, harmony: harmonyOf(notes, chordWay(notes, next).way, at) };
+  return read(course, next, notes, chordWay(notes, next).way);
 }

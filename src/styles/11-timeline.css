@@ -309,9 +309,24 @@
 .tl-wave{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);fill:color-mix(in srgb,var(--clip-ink) 80%,transparent);pointer-events:none;overflow:hidden}
 .tl-missing{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--clip-ink);opacity:.85;white-space:nowrap;pointer-events:none}
 .trk-micon{width:10px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
-/* Finding the tempo and chords of a recording (ui/tracks/tempoDialog.tsx) */
+/* Finding the tempo and chords of a recording (ui/tracks/tempoDialog.tsx), and rebuilding it as tracks (rebuildDialog.tsx) */
 .heard-form{display:grid;gap:10px;margin:8px 0 12px}
 .heard-form>*{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
 .heard-chords{margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:calc(8px*var(--corner));font-size:14px;line-height:1.7;user-select:text}
 .heard-form select{min-height:36px;padding:4px 8px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well)}
 .heard-form [role=group] button{min-height:36px;padding:4px 10px}
+.lib.ovl.rebuild-dialog{width:min(560px,100%)}
+/* Matching an instrument to a recording (ui/match/) */
+.lib.ovl.match-dialog{width:min(560px,100%)}
+.mt-form{border:0;padding:0;min-width:0}
+.mt-form .smp-pick{width:auto;min-width:180px;max-width:100%;height:36px}
+.mt-form input{width:76px;min-height:36px;padding:4px 8px}
+.mt-form select{max-width:100%}
+.mt-form label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.smw-wave.mt-wave{display:block;width:100%;height:84px;cursor:text;touch-action:none}
+.mt-mark{fill:color-mix(in srgb,var(--info) 30%,transparent)}
+.mt-found{font-size:14px}
+.mt-hear{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.rebuild-parts{display:grid;gap:8px;margin:6px 0 14px;font-size:14px}
+.rebuild-parts label{display:flex;align-items:baseline;gap:8px}
+.rebuild-parts label.none{color:var(--ink-dim)}

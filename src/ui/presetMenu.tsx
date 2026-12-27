@@ -23,7 +23,10 @@ import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries'
 export const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
 
 /** The Instrument menu's quick actions. */
-export type MenuAction = 'manage' | 'copy' | 'new' | 'clear';
+export type MenuAction = 'manage' | 'copy' | 'new' | 'clear' | 'match';
+
+/** The entry that turns an instrument's knobs until it sounds like a recording, in every menu of instruments. */
+export const matchEntry = (onSelect: () => void): MenuItem => ({ key: 'match', label: 'Match to a recording…', title: 'Turns the knobs of this instrument, or of the best of a kind, until a note on it sounds as much like a note of a recording as it can. You compare them by ear before anything changes.', onSelect });
 
 /** Whether a name is a placeholder that should not be saved as is. */
 export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
@@ -114,6 +117,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
       ...instrumentEntries(() => onAction('copy'), onLoad),
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
+      matchEntry(() => onAction('match')),
       { key: 'new', label: 'New instrument', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       saved,

@@ -16,6 +16,7 @@ export interface SampleActions {
   onMove(ids: string[], category?: string): void;
   onSave(id: string): void;
   onAnalyse(id: string): void;
+  onRebuild(id: string): void;
   onDelete(ids: string[]): void;
   onTrack(id: string): void;
   onCopyId(id: string): void;
@@ -47,6 +48,7 @@ export function SampleDetails({ sample, places, ctx, listening, actions }: { sam
     {reading && <p className="empty" role="status">Reading the sample…</p>}
     <div className="smw-acts">
       <button onClick={() => actions.onAnalyse(id)} data-tip="Shows a picture of the sound, its pitches and how loud they are in time, and the note it plays.">Analyse…</button>
+      <button onClick={() => actions.onRebuild(id)} data-tip="Makes a draft of the music in it, with its tempo, chords, drums and bass on tracks of their own, after what the song has. For a recording of a whole song or a part of one.">Rebuild as tracks…</button>
       <button onClick={() => actions.onSave(id)}>Save as WAV file</button>
       {!builtin && <button onClick={() => actions.onDelete([id])}>Delete</button>}
     </div>

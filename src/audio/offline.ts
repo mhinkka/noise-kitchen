@@ -19,6 +19,8 @@ export interface RenderOptions {
   onProgress?(done: number): void;
   /** Checked at every pause: when it returns true, rendering stops and the promise rejects. */
   cancelled?(): boolean;
+  /** How far apart the ticks of the module clock are, in seconds, if not as in the live sound: at most half of what modules schedule ahead. */
+  step?: number;
   /** Told how high the mix peaks before the limiter at the output, 1 being full scale. */
   onMix?(peak: number): void;
 }
@@ -43,12 +45,12 @@ const rack = (patch: Patch) => (e: Engine) => e.sync(enginePatch(patch));
 /**
  * Renders `seconds` of what `load` gives the engine, from the moment it starts. Every few
  * milliseconds of audio, modules schedule their notes, exactly as with the live clock (see renderClock.ts).
- * What comes out has not been through the master limiter yet: that is done with `limited`.
+ * What comes out has not been through the master limiter yet: that is done with `limited`. startsAt: when the transport started, in seconds.
  */
 async function render(load: (e: Engine) => void, seconds: number, o: RenderOptions) {
   const { ctx, engine } = await offlineEngine(e => { e.bypassLimiter(); load(e); }, seconds, o.sampleRate);
   let stop = false;
-  const buf = await renderWithClock(ctx, Engine.TICK, t => {
+  const buf = await renderWithClock(ctx, o.step ?? Engine.TICK, t => {
     if (o.cancelled?.()) stop = true;
     if (!stop) {
       engine.tick();
@@ -56,10 +58,12 @@ async function render(load: (e: Engine) => void, seconds: number, o: RenderOptio
     }
     return !stop;
   });
+  const startsAt = engine.transport.startsAt ?? 0;
+  engine.dispose();
   if (stop) throw new RenderCancelled();
   o.onProgress?.(1);
   o.onMix?.(peakOf(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c))));
-  return { buf, engine };
+  return { buf, startsAt };
 }
 
 /**
@@ -78,13 +82,13 @@ const START = 0.1;
  */
 export async function renderSong(song: Song, { from, to, tail }: { from: number; to: number; tail: number }, o: RenderOptions): Promise<AudioBuffer> {
   const seconds = secondsBetween(song, from, to) + tail;
-  const { buf, engine } = await render(e => {
+  const { buf, startsAt } = await render(e => {
     e.syncSong(cutSong(song, to));
     e.transport.seek(from);
     e.transport.play(0, to);
   }, seconds + START, o);
   // The transport starts a moment after Play, and the limiter holds the sound back: both are left out of the file
-  const skip = Math.round(((engine.transport.startsAt ?? 0) + LIMITER_DELAY) * o.sampleRate), length = Math.max(1, Math.round(seconds * o.sampleRate));
+  const skip = Math.round((startsAt + LIMITER_DELAY) * o.sampleRate), length = Math.max(1, Math.round(seconds * o.sampleRate));
   return limited(buf, skip, length);
 }
 
@@ -95,12 +99,17 @@ export const renderFrozen = ({ song, to }: FrozenPart, o: RenderOptions) => rend
  * Records a song that is one track by itself, for playing it in that track's place: from beat `start` to `to`, with `tail` seconds of what rings
  * on, and without the limiter, which the whole song goes through anyway. In turn with measurements, which would otherwise count its work as the song's.
  */
-export const renderAlone = ({ song, start, to, tail }: { song: Song; start: number; to: number; tail: number }, o: RenderOptions) => inTurn(async () => {
+export const renderAlone = (part: AlonePart, o: RenderOptions) => inTurn(() => renderAtOnce(part, o));
+
+/** What is rendered by itself. */
+interface AlonePart { song: Song; start: number; to: number; tail: number }
+/** The same without waiting for anything, for rendering several at a time. */
+export async function renderAtOnce({ song, start, to, tail }: AlonePart, o: RenderOptions) {
   const seconds = secondsBetween(song, start, to) + tail;
-  const { buf, engine } = await render(e => { e.syncSong(song); e.transport.seek(start); e.transport.play(0, to); }, seconds + START, o);
-  const skip = Math.round((engine.transport.startsAt ?? 0) * o.sampleRate), length = Math.round(seconds * o.sampleRate);
+  const { buf, startsAt } = await render(e => { e.syncSong(song); e.transport.seek(start); e.transport.play(0, to); }, seconds + START, o);
+  const skip = Math.round(startsAt * o.sampleRate), length = Math.round(seconds * o.sampleRate);
   return { rate: o.sampleRate, channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c).subarray(skip, skip + length)) };
-});
+}
 
 /** The end of the measurement under way, if any. */
 let measuring: Promise<unknown> = Promise.resolve();
@@ -126,11 +135,13 @@ const costOf = (patch: Patch, sampleRate: number, resting = false) => inTurn(asy
   const pauses = 'suspend' in OfflineAudioContext.prototype;
   /** Renders some seconds, and returns how many ms went after the warm-up, or in all where the browser cannot pause a render (Firefox). */
   const time = async (seconds: number) => {
-    const { ctx } = await offlineEngine(e => { if (!resting) e.neverRest(); rack(patch)(e); }, seconds, sampleRate);
+    const { ctx, engine } = await offlineEngine(e => { if (!resting) e.neverRest(); rack(patch)(e); }, seconds, sampleRate);
     let from = performance.now();
     if (pauses && seconds > WARM_UP) void ctx.suspend(WARM_UP).then(() => { from = performance.now(); void ctx.resume(); });
     await ctx.startRendering();
-    return performance.now() - from;
+    const took = performance.now() - from;
+    engine.dispose();
+    return took;
   };
   const whole = await time(WARM_UP + PROBE);
   const spent = pauses ? whole : Math.max(0, whole - await time(WARM_UP));

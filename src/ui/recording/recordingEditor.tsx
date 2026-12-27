@@ -66,11 +66,11 @@ const RULER = 20;
 const nothing = () => {};
 
 /** The editor. clipId: the recording to show, whose track is shown; opened: what was asked for, a new object each time, as when the same one is clicked again. picks: the clips selected, here and on the timeline. edits: the song's. */
-export function RecordingEditor({ engine, song, clipId, opened, picks, edits, grid: inGrid, recording, flash, onOpen, onSampleInfo, onAnalyse, onClose }: {
+export function RecordingEditor({ engine, song, clipId, opened, picks, edits, grid: inGrid, recording, flash, onOpen, onSampleInfo, onAnalyse, onRebuild, onClose }: {
   engine: Engine; song: Song; clipId: string; opened: Opened; picks: ClipPicks; edits: SongEdits; recording: Recording; flash(text: string): void;
   /** For a clip of the grid to launch, which `song` holds alone (ui/launch/slotEdits.ts): the song it is really in, and what launches it. */
   grid?: { song: Song; launch(trackId: string, sceneId: string): void };
-  onOpen(clipId: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void; onClose(): void;
+  onOpen(clipId: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void; onRebuild(clipId: string): void; onClose(): void;
 }) {
   const { transport } = engine, { timelineSnap: snap, followPlayhead, recLane } = useSettings();
   const alone = !!inGrid, grid = gridOf(snap, song), draft = useDraft(song, edits), { shown } = draft;
@@ -118,7 +118,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     setWas(opened);
     if (was && near && first.length * near > size.w) setZoom(zoomToFit(first.length, size.w, zooms));
   }
-  const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onJoined: onOpen, onSampleInfo, onAnalyse });
+  const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onJoined: onOpen, onSampleInfo, onAnalyse, onRebuild });
   const does = usePieces({ ctx: engine.ctx, clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: (x, y, id, beat) => setMenu({ x, y, clipId: id, beat }) }), { splitting } = does;
   const hits = useHits(engine.ctx, pieces, shown, !alone, !!menu), marked = [...hits.places].reduce((n, [id, at]) => n + (!selected.length || selected.includes(id) ? at.length : 0), 0);
   const cutHere = useLatest((id: string, beat: number) => clips.split(beat, [id])), [cutHit] = useState(() => (id: string, beat: number) => cutHere.current(id, beat));

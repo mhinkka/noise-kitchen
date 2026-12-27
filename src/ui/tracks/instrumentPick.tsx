@@ -8,7 +8,7 @@ import { noteRoute } from '../../core/songPlayback';
 import { instrumentEntries } from '../copyEntries';
 import { DropMenu } from '../dropMenu';
 import type { MenuContent, MenuEntry, TipSource } from '../menuLists';
-import { instrumentChoices, instrumentTip, instrumentLists, instrumentsToChoose, propertiesEntry, RELOAD_TIP, type LoadInstrument } from '../presetMenu';
+import { instrumentChoices, instrumentTip, instrumentLists, instrumentsToChoose, matchEntry, propertiesEntry, RELOAD_TIP, type LoadInstrument } from '../presetMenu';
 
 /** What the dropdown can do with a track. */
 export interface InstrumentActions {
@@ -17,6 +17,8 @@ export interface InstrumentActions {
   onNew(t: Track): void;
   /** Shows a track's instrument in Instrument properties. */
   onProperties(id: string): void;
+  /** Asks which sound of a recording a track's instrument is to be matched to. */
+  onMatch(id: string): void;
   /** Copies a track's instrument. */
   onCopyInstrument(t: Track): void;
   /** What puts a track's instrument back to its original; undefined if it has none. */
@@ -43,7 +45,7 @@ function listsFor(t: Track, actions: InstrumentActions): MenuContent {
       ...instrumentEntries(() => actions.onCopyInstrument(t), (...given) => actions.onLoad(t, ...given)),
       ...(alike.length ? [{ kind: 'sub' as const, key: 'alike', label: `Same kind: ${category}`, color: instrumentCategories.color(category), title: 'Instruments of the same category as this one.', items: alike }] : []),
       ...subs, propertiesEntry(() => actions.onProperties(t.id)),
-      ...(effect ? [] : [{ key: 'new', label: 'New instrument', title: 'Empties this track’s rack, to build an instrument in. The clips and the mix stay.', onSelect: () => actions.onNew(t) }]),
+      ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id)), { key: 'new', label: 'New instrument', title: 'Empties this track’s rack, to build an instrument in. The clips and the mix stay.', onSelect: () => actions.onNew(t) }]),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
     ],
     search: all.search(),

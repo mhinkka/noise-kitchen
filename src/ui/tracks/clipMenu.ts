@@ -79,6 +79,8 @@ export const backItem = (take: AudioTake, disabled = false): GroupedItem => ({ a
 export const fitItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled });
 /** What makes the song fit a recording. */
 const heardItem = (why?: string): GroupedItem => ({ act: 'heard', label: 'Find tempo and chords…', disabled: !!why, tip: `${why ? `${why} ` : ''}Listens to the music in the recording, and gives the song its tempo, bars, key and chords. For a whole song, or a part of one that has a beat.` });
+/** What makes tracks of a recording. */
+const rebuildItem = (why?: string): GroupedItem => ({ act: 'rebuild', label: 'Rebuild as tracks…', disabled: !!why, tip: `${why ? `${why} ` : ''}Listens to a recording of music, and makes a draft of it with the tempo, chords, drums and bass on tracks of their own, in a group under it.` });
 /** What makes a recording louder or quieter by a step. */
 export const gainItems = (take: AudioTake): GroupedItem[] => [
   { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
@@ -123,7 +125,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
         ...(take.fadeIn || take.fadeOut ? [{ act: 'nofades', label: 'Remove the fades' }] : []),
       ]),
       ...subMenu('pitch', 'Pitch', [semisItem(take), TUNE_ITEM, ...clearItems(take, 'bends')]),
-      ...subMenu('notes', 'Notes', NOTES_ITEMS),
+      ...subMenu('notes', 'Notes', [...NOTES_ITEMS, ...(slot ? [] : [rebuildItem(unheard)])]),
       ...subMenu('chords', 'Chords', follow),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [

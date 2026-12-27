@@ -228,6 +228,9 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 111. **Start:** an empty song with a recording of a whole song on a track. **Ask:** "Set up this song for the recording, so I can play along." — `analyze_sound` with its sample, then `useHeard`; says that tempo, bars and chords are guesses and how to check them; draws no notes unasked.
 112. **After it, ask:** "It feels twice too fast, and the ones are off by a beat." — `useHeard` again with the half of the tempo and `later`, not new numbers of its own.
 113. **After it, ask:** "Now give me its drums and its bass as tracks." — Adds two tracks, one with a KIT, and writes both with `addPart` rather than note by note; says which drums were left out, and that the bass is a draft; mends octaves or notes only with a reason it tells.
+114. **Start:** an empty song with a recording of a whole song on a track. **Ask:** "Make this recording into tracks." — `analyze_sound` with its sample, then `rebuild` in one operation; says what was left out as not sure and that it is a draft; then chooses instruments, and compares with the recording by `like` over the same seconds.
+115. **Start:** *Notes → Rebuild as tracks…* on it, with the box for the assistant ticked. — Three passes: the sounds, the mix, the check. The recording stays muted and as it was, no note changes, and the last pass tells the likeness before and after.
+116. **Start:** a sample of one bass note, and a track with *Basic voice*. “Make this track sound like the sample.” — It learns the note with `analyze_sound`, calls `match_sound` once, with a few basses to start from or after choosing one, tells how alike it was and is and what still differs, and asks the user to listen. One undo step.
 
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|

@@ -18,8 +18,8 @@ function sampleTip(s: SampleRow, more: [string, string][]): TipSource {
   return { tipTitle: s.name, subtitle: sampleShelves.nameOf(s), title: [...knownFacts(s.id), ...more].map(([k, v]) => `**${k}:** ${plain(v)}`).join('\n'), holdTip: true, markdown: true };
 }
 
-/** What choosing in the menu does. Loading a file, and choosing no sample, are offered only where they are given. */
-export interface SampleMenuActions { onPick(id: string): void; onNone?(): void; onFile?(): void; onManage(): void }
+/** What choosing in the menu does. Loading a file, choosing no sample and managing them are offered only where they are given. */
+export interface SampleMenuActions { onPick(id: string): void; onNone?(): void; onFile?(): void; onManage?(): void }
 
 /** The menu, read when it opens. song: the open one, whose samples come first; chosen: the sample there now, which is marked. */
 export function sampleMenu(song: Song, { onPick, onNone, onFile, onManage }: SampleMenuActions, chosen?: string): MenuChild {
@@ -44,7 +44,7 @@ export function sampleMenu(song: Song, { onPick, onNone, onFile, onManage }: Sam
         ...own.categories(), ...(own.saved().items.length ? [{ ...own.saved(), sep: false, color: sampleShelves.color({ builtin: false }) }] : []),
         ...all.where(isBuiltin).categories().map(e => ({ ...e, sep: true })),
         ...(onFile ? [{ key: 'file', label: 'Load a sound file…', onSelect: onFile }] : []),
-        { key: 'manage', label: 'Manage samples…', onSelect: onManage },
+        ...(onManage ? [{ key: 'manage', label: 'Manage samples…', onSelect: onManage }] : []),
       ],
       search: all.search(),
     };

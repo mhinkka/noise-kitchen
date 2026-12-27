@@ -120,8 +120,16 @@ export abstract class DspModule extends AudioModule {
     if (on) this.processor?.disconnect(this.host.silentSink); else this.processor?.connect(this.host.silentSink);
   }
 
-  /** Stops the processor along with every other node. */
-  destroy() { this.gone = true; super.destroy(); }
+  /**
+   * Stops the processor along with every other node. The port to it is closed as well: Firefox keeps a processor, and with it the whole audio context,
+   * for as long as its port is open.
+   */
+  destroy() {
+    this.gone = true;
+    super.destroy();
+    this.closePort();
+  }
+  private closePort: () => void = () => {};
 
   /** Silences the processor's internal state at once. */
   protected clearDsp() { this.send('clear'); }
@@ -146,6 +154,7 @@ export abstract class DspModule extends AudioModule {
       });
       this.send = msg => w.port.postMessage(msg);
       w.port.onmessage = e => { if (!this.gone) this.onDspMessage(e.data); };
+      this.closePort = () => { w.port.onmessage = null; w.port.close(); };
       // A parameter, not a message: it arrives with the next block, so a note played by hand is not late
       const awake = w.parameters.get('awake')!;
       this.setAwake = on => { awake.value = on ? 1 : 0; };

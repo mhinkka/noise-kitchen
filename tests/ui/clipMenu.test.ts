@@ -17,7 +17,7 @@ const take = { sample: 'smp-a', at: 0, secs: 4 };
 describe('the menu of a clip', () => {
   it('has what is about the same thing in a sub-menu', () => {
     expect(groups({ ...facts, take })).toEqual([
-      ['edit'], ['Beat: fit heard', 'Volume: louder quieter level', 'Pitch: semis tune', 'Notes: melody drums bass', 'Playback: back repeat loop', 'Sample: slice sampleinfo analyse save'],
+      ['edit'], ['Beat: fit heard', 'Volume: louder quieter level', 'Pitch: semis tune', 'Notes: melody drums bass rebuild', 'Playback: back repeat loop', 'Sample: slice sampleinfo analyse save'],
       ['split', 'silence', 'whole'], ['copy', 'cut', 'dup'], ['grid'], ['remove', 'all']]);
     expect(groups(facts)).toEqual([['edit', 'humanize', 'bounce'], ['Playback: repeat loop'], ['split'], ['copy', 'cut', 'dup', 'duplinked'], ['grid', 'gridlinked'], ['remove', 'all']]);
     const more = { ...facts, crossfades: true, stacks: true, take: { ...take, levels: [[0, 0.5]] as const, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };

@@ -42,6 +42,17 @@ describe('the passes of an improvement', () => {
     expect(passes('sounds')[0].sent(s)).toContain('said nothing of the style');
   });
 
+  it('end with a check against the recording, where the tracks were made of one', () => {
+    const base = example('Neon harbour'), rec = { ...makeAudioClip(), id: 'rec', length: 64, audio: { sample: 'smp-hum', at: 0, secs: 60 } }, s = { ...base, tracks: base.tracks.map((t, i) => (i ? t : { ...t, clips: [rec] })) };
+    const all = improvePasses({ file: 'recording', level: 'free', wish: '', origins: new Map(), instruments: 'Bass: Fat bass', clip: 'rec' }), sent = all.map(p => p.sent(s));
+    expect(all.map(p => /\((\d of \d)\)/.exec(p.shown)![1])).toEqual(['1 of 3', '2 of 3', '3 of 3']);
+    expect(sent[0]).toContain('Bass: Fat bass');
+    expect(sent[0]).toContain('Do not mend notes');
+    expect(sent[2]).toMatch(/the sample smp-hum.*\n?bar 1 at 0.00 s, bar 9 at/);
+    expect(sent.map(t => t.includes('This is the last pass'))).toEqual([false, false, true]);
+    for (const t of sent) expect(t).toContain('every clip and note');
+  });
+
   it('shape the samples of a tracker file, whatever level is asked for, and replace none', () => {
     const [first, last, ...more] = passes('free', 'Demo scene', 'tracker'), s = example('Neon harbour'), sent = first.sent(s);
     expect(more).toEqual([]);

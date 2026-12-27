@@ -195,6 +195,20 @@ describe('the assistant’s clip operations', () => {
     expect(() => run({ clip: 'clip-notes' })).toThrow(/holds notes/);
   });
 
+  it('rebuild a recording as tracks from what is known of it', () => {
+    const at = Array.from({ length: 21 }, (_, i) => i * 0.5), course = { secs: 10, hop: 0.01, starts: new Float32Array(1000), lows: new Float32Array(1000), toneHop: 0.05, tones: new Float32Array(200 * 66) };
+    const music = { sure: true, course, ways: [{ beat: { bpm: 120, at, perBar: 4, first: 0, drift: 0, score: 1 }, harmony: { chords: [{ root: 7, kind: 'maj' as const, at: 0, beat: 0, sure: 1 }], keys: [], sure: true } }] };
+    const hits = Array.from({ length: 10 }, (_, i) => ({ at: i, drum: 'kick' as const, vel: 0.8, by: 2 })), heard = { ...world, music: () => music, drums: () => hits };
+    const run = (more: object = {}, w = heard) => editSong(song, [{ op: 'rebuild', clip: 'clip-rec', ...more }], w), done = run();
+    expect(Object.keys(done.made)).toEqual(['Drums', 'Chords', 'group']);
+    expect(done.song.tracks.filter(t => t.group === done.made.group)).toHaveLength(2);
+    expect(done.changes[0].text).toMatch(/drums \(\d+ notes\).*Left out: bass/);
+    expect(Object.keys(run({ parts: ['drums'] }).made)).toEqual(['Drums', 'group']);
+    expect(() => run({ parts: ['voice'] })).toThrow(/“parts”/);
+    expect(() => run({ parts: ['lead'] })).toThrow(/no voice stands out/);
+    expect(() => run({}, world as typeof heard)).toThrow(/analyze_sound/);
+  });
+
   it('let a recording follow the chords once its melody is known', () => {
     const note = (at: number, sung: number) => ({ at, secs: 0.9, pitch: sung, sung, vel: 1, sure: true });
     const heard = { ...world, melody: () => ({ notes: [note(0, 60), note(1, 64)], tuning: 0, slides: 0, heard: 10 }) };

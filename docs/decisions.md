@@ -2334,3 +2334,26 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **The bass is measured by the bars around it,** not by the whole recording, so that it is found under a quiet beginning too, and a tone a fifth below a note speaks against it: under a guitar's fifth, the lower note is the bass. That cost about one percentage point on the example songs, which have no such guitars.
 - **Drums keep their pitches when the recording is transposed,** as a pitch there names a drum.
 - **The assistant's `addPart` names a clip, not a sample,** as the notes belong over the recording, unlike `addMelody`, which may put a hummed tune anywhere.
+
+## 161. A recording is rebuilt from what was heard in it, and what was not heard clearly is missing
+
+- **One dialog for all of it** (`ui/tracks/rebuildDialog.tsx`), with the fields of *Find tempo and chords…* (`heardForm.tsx`), as nothing with a pitch can be written before the beat is settled. The rules are in `core/rebuilt.ts`; everything is one undo step.
+- **Chords come from the chord row, not note by note.** Reading all notes at once was right about half of the time. The clip follows the row, so a chord put right there is right in the track too.
+- **Their rhythm is one bar, heard over all bars** (`core/analysis/rhythmHeard.ts`): where the notes of the chord grow louder. A single bar tells too little, and the places are only taken where they differ clearly; else the chords are held.
+- **No chord where only drums play.** The chord finder always finds one, as ringing drums have some pitch. In the drum passages of a real recording the notes of the chord had 8 to 17% of their usual strength, in the softest music at hand 20%: the limit is 18%. This also cleans the chord row of *Find tempo and chords…*.
+- **The lead is mostly left out** (`leadHeard.ts`). Taken as the topmost of what sounds, it was right 10% of the time on the example songs, and 3 to 6 times in ten even where one voice made most of the sound. But there nine of ten notes were at least really played, by some instrument. So it is written only in bars where one voice makes 60% of what sounds over the bass, and only if at least half of all bars are such. One of the seventeen example songs has a lead by that rule, and none of the real recordings.
+- **Parts are found by loudness, not by chords** (`formHeard.ts`): the lows, the middle and how much is struck, four bars before and after each place. Many songs keep the same chords throughout. They are named by letters, as whether something is a verse or a chorus cannot be told.
+- **The recording is muted** when its track holds nothing else: the draft can only be judged alone, and one press brings the recording back.
+- **The assistant changes the sounds only,** at whatever level it is set to: its last pass compares some bars with the same seconds of the recording by `likeness`, which means nothing if the notes were changed as well.
+- **Bars that begin half a beat off stay a known weakness.** In a song whose snare falls between the kicks, the backbeat rule of decision 159 puts the beats on the snare. Other rules for the backbeat were tried on all example songs and real recordings: each that mended it broke others. The buttons in the dialog are for that.
+
+## 162. An instrument is matched to a sound by playing it a few hundred times
+
+- **The knobs are searched in two ways** (`core/knobSearch.ts`): first one at a time, each with steps of its own, which quickly gets rid of what is plainly wrong; then a cloud of tries around the best place (CMA-ES), which learns which knobs go together, as Cutoff and Env do. In the bench the first way alone got stuck, and the second alone came less near with as few notes.
+- **Only knobs that shape the sound** (`shapingKnobs`): no tuning, no switches or models, nothing about how it is played, and no knob for a jack with nothing in it. Those that matter most, at most ten, are found by turning each once.
+- **How long the key is held is searched too,** as a recording does not tell it, and a wrong length would be made up for by the envelope.
+- **Turns that gain nothing are put back** in the end, so that what the dialog tells is what mattered.
+- **Several instruments are each tried with their knobs turned once** before the nearest are searched on from: how one sounds untouched tells little of what it can do. For a plucked sound the best of the basses came to 68 of 100 without that, and to 83 with it.
+- **The clock of the modules ticks half as often** while a note is rendered. In Firefox a render waits for the page at each tick, and a note took up to ten times as long.
+- **A processor closes its port when destroyed, and a render takes its engine apart.** In Firefox an open port keeps the processor and its whole audio context, about 7 MB for each note. The live app lost memory the same way with each instrument replaced.
+- **It needs a note that sounds alone.** With other instruments under it, the search would bend the sound towards those.

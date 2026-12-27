@@ -32,10 +32,10 @@ type Ask = { ids: string[] } | { unused: string[] } | { category: string };
 
 /**
  * The window. at: a sample to begin with. record: puts a step in the undo history, and onUndo takes back the last one. onTrack: closes the window
- * and shows a track of the song; onAnalyse: shows the Analyse window instead, for a sample.
+ * and shows a track of the song; onAnalyse: shows the Analyse window instead, for a sample; onRebuild: makes tracks of one.
  */
-export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalyse, onClose }: {
-  ctx: BaseAudioContext; song: Song; at?: string; record(deed: Deed, label: string): void; onUndo(): void; onTrack(id: string): void; onAnalyse(id: string): void; onClose(): void;
+export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalyse, onRebuild, onClose }: {
+  ctx: BaseAudioContext; song: Song; at?: string; record(deed: Deed, label: string): void; onUndo(): void; onTrack(id: string): void; onAnalyse(id: string): void; onRebuild(id: string): void; onClose(): void;
 }) {
   const rows = useSyncExternalStore(onSamplesChanged, listSamples);
   const [shelf, setShelf] = useState<SampleShelf>('all');
@@ -83,6 +83,7 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalys
     onDelete: ids => { const mine = ids.filter(id => !rows.find(r => r.id === id)?.builtin); if (mine.some(uses)) setAsk({ ids: mine }); else drop(mine); },
     onTrack,
     onAnalyse,
+    onRebuild,
     onCopyId: id => void copyText(id).then(ok => setSaid(ok ? { t: 'Copied the identifier.' } : { t: 'The browser would not copy it.', bad: true })),
   };
   const removeCategory = (samplesToo: boolean) => { tell(edits.deleteCategory(category!, samplesToo)); show('all'); };

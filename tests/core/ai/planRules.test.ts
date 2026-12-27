@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ShownEntry } from '../../../src/core/ai/conversation';
 import { ANALYSIS_TOOL } from '../../../src/core/ai/analysisTool';
+import { BOUNCE_TOOL } from '../../../src/core/ai/bounceTool';
+import { MATCH_TOOL } from '../../../src/core/ai/matchTool';
 import { MEASURE_TOOL } from '../../../src/core/ai/measureTool';
 import { EDIT_TOOLS } from '../../../src/core/ai/editTools';
 import { LIBRARY_TOOL } from '../../../src/core/ai/libraryTools';
@@ -25,7 +27,7 @@ describe('asking on the user’s Claude plan', () => {
   });
 
   // The runtime refuses the whole question for one tool over its limits: 1 KiB of description, 4 KiB of schema
-  it.each([...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL].map(t => [t.name, t] as const))('fits %s, and loses nothing of it', (_, t) => {
+  it.each([...READ_TOOLS, ...UI_TOOLS, ...EDIT_TOOLS, LIBRARY_TOOL, MEASURE_TOOL, ANALYSIS_TOOL, BOUNCE_TOOL, MATCH_TOOL].map(t => [t.name, t] as const))('fits %s, and loses nothing of it', (_, t) => {
     const f = fitTool(t), whole = JSON.stringify([f, planInstructions('', [f])]);
     expect(bytes(f.description)).toBeLessThanOrEqual(1024);
     expect(bytes(JSON.stringify(f.inputSchema))).toBeLessThanOrEqual(4096);

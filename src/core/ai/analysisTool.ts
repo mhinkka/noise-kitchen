@@ -79,7 +79,7 @@ export type AnalysisAsked =
   | { piece: SongPiece; name: string; over?: { piece: SongPiece; name: string }; at: Stretch; like?: LikeAsked };
 
 /** Reads the sample to compare with. */
-function likeAsked(f: Fields): LikeAsked | undefined {
+export function likeAsked(f: Fields): LikeAsked | undefined {
   const sample = f.optStr('like'), from = f.optNum('likeFrom', 0, 36_000), to = f.optNum('likeTo', 0, 36_000);
   if (sample === undefined) { if (from !== undefined || to !== undefined) throw new ToolInputError('“likeFrom” and “likeTo” need “like”.'); return undefined; }
   if (to !== undefined && to <= (from ?? 0)) throw new ToolInputError('“likeTo” must be after “likeFrom”.');

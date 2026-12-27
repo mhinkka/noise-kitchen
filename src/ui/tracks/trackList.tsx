@@ -120,7 +120,7 @@ export type GivenTrackActions = Omit<TrackActions, 'onBounce' | 'onPaste'> & {
 };
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses; picks: the clips selected. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onFile, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
+export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onFile, onAdd, onSamples, onSampleInfo, onAnalyse, onRebuild, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; picks: ClipPicks; edits: SongEdits; actions: GivenTrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   /** Opens a file that is no sound, dropped on the tracks. */
@@ -134,6 +134,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   onSampleInfo(id: string): void;
   /** Opens the Analyse window, for a recording, a track or the whole song. */
   onAnalyse(s: AnalyseSubject): void;
+  /** Asks how to make tracks of the recording of a clip. */
+  onRebuild(clipId: string): void;
   /** The frozen tracks, and which play as recordings now. */
   frozen: FrozenView;
   /** Which tracks show the lines of their knobs. */
@@ -247,7 +249,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     setSettings({ launch: false });
     clips.paste(copied, first.id, snapTo(transport.position(), grid), linked);
   };
-  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse });
+  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse, onRebuild });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
   const lane: LaneHandlers = {
     ...clips, ...fades, onOpen,

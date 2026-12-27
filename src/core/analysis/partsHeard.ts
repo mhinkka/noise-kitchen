@@ -1,6 +1,7 @@
 // The parts of a recording of music that can be written as notes: its drums, each kind only where the pattern of the bars shows that it is one, and its
 // bass line. drumsHeard.ts and bassHeard.ts find them; here is what is made of that, and what is said of what was left out. See decision 160.
-import { bassOf, PARTS } from './bassHeard';
+import { bassOf } from './bassHeard';
+import { PARTS } from './beatSlots';
 import type { BeatFound } from './beats';
 import type { MusicCourse } from './course';
 import { drumsIn, drumsOn, levelOf, type DrumHit, type DrumKind } from './drumsHeard';

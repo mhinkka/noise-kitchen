@@ -56,13 +56,17 @@ import { useMidiImport } from './ui/midiImport/useMidiImport';
 import { TrackerDialog } from './ui/trackerImport/trackerDialog';
 import { soundOn } from './ui/soundOn';
 import type { SongActions } from './ui/songMenu';
-import { isPresetName, type Preset } from './presets';
+import { isPresetName, presetNamed, type Preset } from './presets';
 import { isExampleSong } from './songs';
 import { Logo } from './ui/logo';
 import { APP_NAME, SLOGAN } from './ui/slogan';
 import { ShareDialog, ShareSongDialog } from './ui/share';
 import { AnalyseDialog } from './ui/analysis/analyseDialog';
 import type { AnalyseSubject } from './ui/analysis/subject';
+import { withSampleTrack } from './core/rebuilt';
+import { sampleTake } from './ui/tracks/audioTakes';
+import { MatchDialog } from './ui/match/matchDialog';
+import { RebuildDialog, type RebuildSubject } from './ui/tracks/rebuildDialog';
 import { SampleDialog } from './ui/samples/sampleDialog';
 import { SamplesDialog } from './ui/samples/samplesDialog';
 import { PresetDialog } from './ui/presetDialog';
@@ -198,6 +202,10 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** What the Analyse window shows, or null, and the dialog it was opened from, which comes back when it closes. */
   const [analysis, setAnalysis] = useState<{ subject: AnalyseSubject; back: typeof dialog } | null>(null);
   const analyse = useCallback((subject: AnalyseSubject, back: typeof dialog = null) => { setAnalysis({ subject, back }); setDialog(null); }, []);
+  /** The recording to be made tracks of, in the song that holds it, or null. */
+  const [rebuilding, setRebuilding] = useState<RebuildSubject | null>(null), endRebuilding = useCallback(() => setRebuilding(null), [setRebuilding]);
+  /** The track whose instrument is matched to a recording, or null. */
+  const [matching, setMatching] = useState<string | null>(null), endMatching = useCallback(() => setMatching(null), [setMatching]);
   const closeAnalysis = useCallback(() => { setDialog(analysis?.back ?? null); setAnalysis(null); }, [analysis]);
   /** The module whose Presets dialog is open, by id, or null. */
   const [presetFor, setPresetFor] = useState<string | null>(null);
@@ -520,8 +528,15 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       flash(`Reloaded “${n}”. Undo brings back your changes.`);
     });
   };
+  const matched = matching !== null && song.tracks.find(t => t.id === matching);
+  /** Gives a track the instrument found for a recording: its own with other knobs, or another one. */
+  const takeMatched = (id: string, n: string, p: Patch, own: boolean) => {
+    changeSong(s => (own ? updateInstrument(s, id, () => p) : swapInstrument(s, id, asChosen(freshIds(p), n, presetNamed(n)))), `Matched “${n}” to a recording`);
+    if (!own && id === track.id) view.go(SubPath.ROOT);
+    flash(`“${n}” is set to sound like the recording. The orange marks on its knobs show where they were.`);
+  };
   const trackActions: GivenTrackActions = {
-    reloading,
+    reloading, onMatch: setMatching,
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
@@ -622,6 +637,22 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     else if (x.kind === 'track') { closeDialog(); trackActions.onProperties(x.id); }
     else setStored(s => [...s, x]);
   };
+  /** Asks how to make tracks of a recording of the song, or of a stored sample, which gets a track of its own then. */
+  const rebuildClip = (clipId: string) => setRebuilding({ song, clipId, label: 'Rebuilt a recording as tracks' });
+  const rebuildSample = async (id: string) => {
+    const take = await sampleTake(engine.ctx, id, flash);
+    if (!take) return;
+    closeDialog();
+    setRebuilding({ ...withSampleTrack(song, take, sampleName(id) ?? 'Recording', getSettings().trackPalette), label: 'Rebuilt a sample as tracks' });
+  };
+  /** Shows the tracks made of it, and has the assistant go on with them if asked. */
+  const showRebuilt = (made: Song, group: string, said: string, how?: Improvement) => {
+    changeSong(() => made, rebuilding!.label);
+    if (settings.view === 'instrument') showView('split');
+    showTrack(group);
+    flash(said);
+    if (how) assistant.improve(made, how);
+  };
   const midiImported = () => { if (midi.opened?.toTracks) showView('tracks'); midi.close(); };
   /** Opens a song made of a MIDI or tracker file, and has the assistant modify it if asked. warning: what to tell of its samples. */
   const openImported = (s: Song, warning = '', how?: Improvement) => {
@@ -663,6 +694,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const menuAction = (a: MenuAction) => {
     if (a === 'copy') { flash(copyInstrument(root, name)); return; }
     if (a === 'manage') setLibOpen(true);
+    else if (a === 'match') setMatching(track.id);
     else if (a === 'new') load(NO_MODULES, 'Untitled');
     else change(p => ({ ...p, cables: [] }), 'Removed all cables');
   };
@@ -1346,11 +1378,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={layoutOf(settings.view, !!roll)} at={settings.splitAt} onView={pickView}
-          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
+          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && !notesOpen && <RecordingEditor key={home.slot ? roll : opened!.track} engine={engine} song={home.song} clipId={roll} opened={opened!} picks={picks} edits={home.edits} grid={home.slot ? { song, launch: recording.launch } : undefined} recording={recording}
-            flash={flash} onOpen={editNotes} onSampleInfo={showSample} onAnalyse={analyse} onClose={closeRoll} />}
+            flash={flash} onOpen={editNotes} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} onClose={closeRoll} />}
           {roll && notesOpen && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
@@ -1406,9 +1438,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onChange={changeSub} onCancel={cancelSub} />)(subEdit.at.in(root)?.modules.find(m => m.id === subEdit.id))}
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state), `Loaded the preset “${pr.name}” into ${defOf(m).name}`)} />)(patch.modules.find(m => m.id === presetFor))}
-      {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} onAnalyse={id => { setSampleAt(id); analyse({ sample: id }, 'samples'); }} />}
-      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => { closeProperties(); openSamples(sampleAt); }} onAnalyse={() => { closeProperties(); analyse({ sample: sampleAt }, 'sample'); }} onTrack={id => { closeProperties(); showTrackOf(id); }} onClose={closeDialog} />}
+      {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} onRebuild={id => void rebuildSample(id)} onAnalyse={id => { setSampleAt(id); analyse({ sample: id }, 'samples'); }} />}
+      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => { closeProperties(); openSamples(sampleAt); }} onAnalyse={() => { closeProperties(); analyse({ sample: sampleAt }, 'sample'); }} onRebuild={() => { closeProperties(); void rebuildSample(sampleAt); }} onTrack={id => { closeProperties(); showTrackOf(id); }} onClose={closeDialog} />}
       {analysis && <AnalyseDialog subject={analysis.subject} ctx={engine.ctx} song={song} onClose={closeAnalysis} />}
+      {matched && <MatchDialog ctx={engine.ctx} song={song} track={matched} onUse={(...given) => takeMatched(matched.id, ...given)} onClose={endMatching} />}
+      {rebuilding && <RebuildDialog ctx={engine.ctx} subject={rebuilding} loop={assistant.loop} onRebuilt={showRebuilt} onClose={endRebuilding} />}
       {dialog === 'share' && <ShareDialog name={name} patch={root} onClose={closeDialog} />}
       {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} of={{ song: 'now' }} onInstrument={openTip} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}

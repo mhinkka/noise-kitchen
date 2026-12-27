@@ -1,7 +1,7 @@
 // Analysing sounds, in a worker: of samples, whose results are kept while the page is open and their sound stays the same, and of any other
 // sound given. Nothing of it is stored. The rules are in core/analysis/.
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
-import { likenessFound, type Likeness, type LikenessFound, type LikenessJob } from '../core/analysis/likeness';
+import { likenessFound, printFound, type Likeness, type LikenessFound, type LikenessJob, type PrintFound, type PrintJob, type SoundPrint } from '../core/analysis/likeness';
 import type { Melody } from '../core/analysis/melody';
 import { courseFound, heardIn, type CourseFound, type CourseJob, type MusicHeard } from '../core/analysis/musicHeard';
 import type { DrumHit } from '../core/analysis/drumsHeard';
@@ -38,6 +38,7 @@ export class SoundAnalysis {
   /** A worker of its own, so that nothing waits for a long recording to be followed. */
   private readonly singer = new WorkerRunner<MelodyJob, MelodyFound>(() => new AnalysisWorker(), melodyFound);
   private readonly comparer = new WorkerRunner<LikenessJob, LikenessFound>(() => new AnalysisWorker(), likenessFound);
+  private readonly printer = new WorkerRunner<PrintJob, PrintFound>(() => new AnalysisWorker(), printFound);
   private readonly listener = new WorkerRunner<CourseJob, CourseFound>(() => new AnalysisWorker(), courseFound);
   private readonly drummer = new WorkerRunner<DrumsJob, DrumsFound>(() => new AnalysisWorker(), drumsFound);
   /** The drum hits found, by sample id: some ten kilobytes a minute. */
@@ -60,6 +61,8 @@ export class SoundAnalysis {
   async likeness(to: Heard, of: Heard, passage: boolean): Promise<Likeness | null> {
     return (await this.comparer.run({ like: { to: oneChannel(to.channels), toRate: to.rate, of: oneChannel(of.channels), ofRate: of.rate, passage } })).likeness;
   }
+  /** What is compared of a note, for comparing many with it; null for silence. */
+  async printOf({ channels, rate }: Heard): Promise<SoundPrint | null> { return (await this.printer.run({ print: oneChannel(channels), rate })).print; }
   /** The sound of a sample, or of some seconds of it; null if it is not in this browser, or has nothing there. */
   async sound(ctx: BaseAudioContext, id: string, from = 0, to = Infinity): Promise<Heard | null> {
     const plain = await zoneSounds.sample(ctx, id);

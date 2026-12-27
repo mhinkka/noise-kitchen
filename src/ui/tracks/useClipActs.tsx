@@ -57,10 +57,10 @@ export const TransposeMenu = ({ x, y, now, onSemis, onClose }: { x: number; y: n
   <NumberMenu x={x} y={y} title="Transpose the recording" unit="semitones (0 as it was recorded)" act="Transpose" value={now} min={-MAX_SEMIS} max={MAX_SEMIS} step={1} onNumber={onSemis} onClose={onClose} />
 );
 
-/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onJoined is told of what several clips became, onTrack of a track made, onSampleInfo tells about a sample. */
-export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onJoined, onTrack, onSampleInfo, onAnalyse }: {
+/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onJoined is told of what several clips became, onTrack of a track made, onSampleInfo tells about a sample, onRebuild makes tracks of a recording. */
+export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onJoined, onTrack, onSampleInfo, onAnalyse, onRebuild }: {
   engine: Engine; song: Song; clips: ReturnType<typeof useClips>; edits: SongEdits; takes?: { has(trackId: string): boolean; toggle(trackId: string): void };
-  flash(text: string): void; onOpen(clipId: string): void; onJoined?(clipId: string): void; onTrack?(id: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void;
+  flash(text: string): void; onOpen(clipId: string): void; onJoined?(clipId: string): void; onTrack?(id: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void; onRebuild(clipId: string): void;
 }): ClipActs {
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
@@ -134,6 +134,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'round') setRounds({ x, y, clipId });
     else if (act === 'fit') setFitting({ x, y, clipId });
     else if (act === 'heard') setHearing(clipId);
+    else if (act === 'rebuild') onRebuild(clipId);
     else if (act === 'semis') setSemis({ x, y, now: take.semis ?? 0 });
     else if (act === 'tune') setTuning({ x, y });
     else if (act === 'silence') setSilencing({ x, y });

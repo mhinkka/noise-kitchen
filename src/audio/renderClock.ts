@@ -67,5 +67,6 @@ async function paced(ctx: OfflineAudioContext, step: number, tick: RenderTick) {
   };
   const buf = await ctx.startRendering();
   pacer.port.close();
+  pacer.disconnect();
   return buf;
 }
