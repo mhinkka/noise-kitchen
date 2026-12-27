@@ -1,8 +1,8 @@
-// Copying, pasting and duplicating modules. The clipboard is kept in this browser's storage, so a copy
-// can be pasted into another instrument, in another tab, or after a reload.
+// Copying, pasting and duplicating modules: pure rules. ui/appClipboard.ts keeps what was copied.
 import { isKnownType } from '../modules';
 import { moduleWithoutLines } from './automation';
-import { uid } from './patch';
+import { sanitize, uid } from './patch';
+import { defOf } from './subpatch';
 import { withRenamedScenes } from './sceneData';
 import type { Cable, ModuleState, Patch } from './types';
 
@@ -16,8 +16,6 @@ export interface Clip {
   inputs: Cable[];
 }
 
-const KEY = 'modsynth.clip.v1';
-
 /** The modules with the given ids, in rack order, with their cables. */
 export function makeClip(p: Patch, ids: readonly string[]): Clip {
   const set = new Set(ids);
@@ -28,28 +26,15 @@ export function makeClip(p: Patch, ids: readonly string[]): Clip {
   };
 }
 
-/** Stores a clip as the clipboard. */
-export function writeClip(clip: Clip) {
-  try { localStorage.setItem(KEY, JSON.stringify(clip)); } catch { /* storage unavailable or full */ }
-}
-
-/** The clipboard, or null if it is empty or unreadable. Modules of unknown types are left out. */
-export function readClip(): Clip | null {
-  try {
-    const c = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Clip | null;
-    if (!c || !Array.isArray(c.modules)) return null;
-    const modules = c.modules.filter(m => m && typeof m.id === 'string' && isKnownType(m.type) && m.params && typeof m.params === 'object');
-    if (!modules.length) return null;
-    const ids = new Set(modules.map(m => m.id));
-    const ok = (x: Cable) => x && x.from && x.to && typeof x.from.p === 'string' && typeof x.to.p === 'string';
-    return {
-      modules,
-      cables: (c.cables ?? []).filter(x => ok(x) && ids.has(x.from.m) && ids.has(x.to.m)),
-      inputs: (c.inputs ?? []).filter(x => ok(x) && ids.has(x.to.m)),
-    };
-  } catch {
-    return null;
-  }
+/** A clip read back, checked as an instrument is, or null if it is unusable. Modules of unknown types are left out. */
+export function sanitizeClip(x: unknown): Clip | null {
+  const c = x as Partial<Clip> | null;
+  if (!c || !Array.isArray(c.modules)) return null;
+  const list = (y: unknown): Cable[] => (Array.isArray(y) ? y.filter((z: Cable) => z?.from && z.to && [z.from.m, z.from.p, z.to.m, z.to.p].every(v => typeof v === 'string')) : []);
+  const own = sanitize({ modules: c.modules.filter(m => isKnownType(m?.type)), cables: list(c.cables) });
+  if (!own?.modules.length) return null;
+  const has = new Map(own.modules.map(m => [m.id, m]));
+  return { modules: own.modules, cables: own.cables, inputs: list(c.inputs).filter(z => has.has(z.to.m) && defOf(has.get(z.to.m)!).inputs.some(i => i.id === z.to.p)) };
 }
 
 /**
@@ -61,11 +46,13 @@ export function pasteClip(p: Patch, clip: Clip, after: string | null, withCables
   const map = new Map(clip.modules.map(m => [m.id, uid(m.type)]));
   // Copies are not played by the originals' MIDI controls, nor by their lines along the song; a copied SCENES module plays the copies made with it
   const modules = clip.modules.map(m => withRenamedScenes({ ...moduleWithoutLines(m), id: map.get(m.id)!, params: { ...m.params }, midi: undefined, ctl: undefined }, map));
-  const present = new Set(p.modules.map(m => m.id));
+  const present = new Map(p.modules.map(m => [m.id, m]));
   const cables: Cable[] = clip.cables.map(c => ({ ...c, id: uid('c'), from: { ...c.from, m: map.get(c.from.m)! }, to: { ...c.to, m: map.get(c.to.m)! } }));
   if (withCables) {
     for (const c of clip.inputs) {
-      if (present.has(c.from.m)) cables.push({ ...c, id: uid('c'), from: { ...c.from }, to: { ...c.to, m: map.get(c.to.m)! } });
+      const from = present.get(c.from.m);
+      // In another instrument the same id may be another kind of module
+      if (from && defOf(from).outputs.some(o => o.id === c.from.p)) cables.push({ ...c, id: uid('c'), from: { ...c.from }, to: { ...c.to, m: map.get(c.to.m)! } });
     }
   }
   const i = after === null ? -1 : p.modules.findIndex(m => m.id === after);

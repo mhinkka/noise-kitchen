@@ -78,7 +78,9 @@ import { useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
 import type { FrozenView } from '../useFrozenTracks';
 import { TrackHeader, type TrackActions } from './trackHeader';
-import { trackClipboard } from './trackClipboard';
+import { appClipboard, holdKey } from '../appClipboard';
+import { pasteItems } from '../copyEntries';
+import type { Thing, ThingOf } from '../../core/pasted';
 import { trackKey } from './trackKeys';
 import { GroupClips, joinText, tracksInSight, useGroupFolds } from './groupView';
 import { TrackRow } from './trackRow';
@@ -102,9 +104,6 @@ import { useKeptScroll } from '../viewMemory';
 /** How far the middle of a dragged track is below the last of its group when it leaves it, in its own height: there it rests at a half. */
 const OUT_OF_GROUP = 0.8;
 
-/** What there is to paste, if anything. */
-const copiedKind = () => trackClipboard.read()?.kind;
-
 /** The own value of the knob that a line moves. */
 const ownValue = (s: Song, t: Track, l: TrackLine) => (isMixPlace(l) ? mixValue(s, t.id, l) : flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param]) ?? l.pd.def;
 
@@ -114,12 +113,17 @@ const MASTER_COLOR = 'var(--cream)';
 const noTrack = () => {};
 
 /** What the app does for the heads of the tracks; the rest is done here. */
-export type GivenTrackActions = Omit<TrackActions, 'onBounce'>;
+export type GivenTrackActions = Omit<TrackActions, 'onBounce' | 'onPaste'> & {
+  /** Puts a copied track, or an instrument as a new track, after a track. */
+  onPasted(id: string, copied: ThingOf<'track' | 'instrument'>): void;
+};
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses; picks: the clips selected. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
+export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onFile, onAdd, onSamples, onSampleInfo, onAnalyse, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; picks: ClipPicks; edits: SongEdits; actions: GivenTrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
+  /** Opens a file that is no sound, dropped on the tracks. */
+  onFile(f: File): void;
   /** A press on a place of the grid of clips to launch, and where a clip is being recorded there. */
   onLaunch(trackId: string, sceneId: string): void;
   newSlot: { trackId: string; sceneId: string } | null;
@@ -190,7 +194,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       next?.scrollIntoView({ block: 'nearest' });
     });
   };
-  const actions: TrackActions = { ...given, onRemove: id => thenNext(given.onRemove, id), onCut: id => thenNext(given.onCut, id), onBounce: track => setBouncing({ track }) };
+  const givenNow = useLatest(given);
+  const actions: TrackActions = { ...given, onRemove: id => thenNext(given.onRemove, id), onCut: id => thenNext(given.onCut, id), onBounce: track => setBouncing({ track }), onPaste: id => pasteFrom(id) };
 
   const rows = () => [...body.current!.querySelectorAll<HTMLElement>('[data-track]')];
   /** The rows, from the top: a group folds its tracks away while it is dragged too. */
@@ -308,9 +313,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   useCursorInSight(scrollerRef, zoom, head, timeline && !follow);
   const cursor = useTellCursor((x, free) => ({ beat: Math.max(0, free ? view.beatAt(x) : snapTo(view.beatAt(x), grid)) }));
 
-  // An audio file goes on the track it is dropped on; a MIDI or tracker file opens as a song
+  // An audio file goes on the track it is dropped on; any other opens by itself, as a MIDI or tracker file or a song's
   const drop = useFileDrop((f, at) => {
-    if (!isAudioFile(f)) { songActions.onMidi(f); return; }
+    if (!isAudioFile(f)) { onFile(f); return; }
     const track = inSightNow[view.rowAt(at.y)] ?? song.tracks[0];
     if (launch) {
       const scene = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('.lg-cell')?.dataset.scene;
@@ -327,22 +332,41 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       run: () => { const clip = clipOfChords(song); if (clip) clips.add(track.id, clip, `Wrote the chords on ${quoted(trackName(track))}`); },
     } : undefined;
   };
-  /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead, which then moves past them for the next paste. */
-  const paste = (trackId: string, beat?: number, linked = false) => {
-    const copied = trackClipboard.read();
-    if (!copied) flash('Nothing to paste yet: copy a track or a clip first.');
-    else if (copied.kind === 'track') actions.onPaste(trackId);
+  /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead, which then moves past them for the next paste. Returns whether it can go here. */
+  const paste = (copied: Thing, trackId: string, beat?: number, linked = false): boolean => {
+    if (copied.kind === 'track') given.onPasted(trackId, copied);
+    else if (copied.kind !== 'clips') return false;
     else {
       const end = clips.paste(copied, trackId, beat ?? snapTo(transport.position(), grid), linked);
       if (beat === undefined && end !== undefined && !transport.playing) transport.seek(end);
     }
+    return true;
+  };
+  const pasteNow = useLatest(paste);
+  /** Pastes from the menu of a track or its lane: an instrument becomes a track below it. */
+  const pasteFrom = (trackId: string, beat?: number, linked = false) => {
+    void appClipboard.fetch((x, shift) => { if (x.kind !== 'instrument') return pasteNow.current(x, trackId, beat, shift); givenNow.current.onPasted(trackId, x); return true; }, linked);
   };
   const mouseLane = useMouseLane();
   /** A paste with the keys: copied clips go where the mouse is, if it is over a lane. */
   const pasteByKey = (trackId: string, linked = false) => {
-    const at = copiedKind() === 'clips' ? mouseLane() : undefined;
-    if (at) paste(at.trackId, snapTo(view.beatAt(at.x), grid), linked); else paste(trackId, undefined, linked);
+    const at = mouseLane(), beat = at && snapTo(view.beatAt(at.x), grid);
+    appClipboard.ask(x => (at && x.kind === 'clips' ? paste(x, at.trackId, beat, linked) : paste(x, trackId, undefined, linked)), linked);
   };
+  // Clips pasted where the keyboard is in no view that takes them
+  const takeClips = useLatest((x: ThingOf<'clips'>, shift: boolean) => (launch ? slots.paste(x, undefined, shift) : paste(x, shownId, undefined, shift)));
+  useEffect(() => appClipboard.takes('clips', (x, shift) => takeClips.current(x, shift)), [takeClips]);
+  // A sound copied in the file manager goes where a copied clip would
+  const takeSound = useLatest((f: File) => {
+    if (launch) {
+      const to = slots.placeFor();
+      if (to) void fileInSlot(f, to); else flash('There is no empty place in the grid for the track shown.');
+      return;
+    }
+    const at = mouseLane();
+    void placeAudioFile(engine.ctx, f, { trackId: at?.trackId ?? shownId, beat: snapTo(at ? view.beatAt(at.x) : transport.position(), grid) }, edits, flash);
+  });
+  useEffect(() => appClipboard.takesSound(f => takeSound.current(f)), [takeSound]);
   /** The links of the selected clips, whose others are marked. */
   const links = [...new Set(placedClips(song, clips.selected).flatMap(p => (p.clip.link ? [p.clip.link] : [])))];
   const key = (e: React.KeyboardEvent) => (launch && slots.key(e)) || trackKey(e, { shownId, clipsSelected: !launch && clips.selected.length > 0, actions, copyClips: acts.copy, paste: pasteByKey }) || (!launch && clips.key(e));
@@ -361,7 +385,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     else if (act === 'play') transport.seek(menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid));
     else if (act === 'insertbars') setBars({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
     else if (act === 'deletebars') deleteLoopBars(song, edits);
-    else if (act === 'paste' || act === 'pastelinked') paste(menu!.trackId!, snapTo(menu!.beat!, grid), act === 'pastelinked');
+    else if (act === 'paste' || act === 'pastelinked') pasteFrom(menu!.trackId!, snapTo(menu!.beat!, grid), act === 'pastelinked');
     else if (act === 'humanize') setHuman({ x: menu!.x, y: menu!.y, targets: humanTargets(song, clips.selected) });
     else if (act === 'bounce') setBouncing({ clips: placedClips(song, clips.selected).filter(p => !isAudioClip(p.clip)).map(p => p.clip.id) });
   };
@@ -376,7 +400,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
-    <section className={'trk-pane' + (narrow ? ' narrow' : heads === 'compact' ? ' compact' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) e.preventDefault(); }}>
+    <section className={'trk-pane' + (narrow ? ' narrow' : heads === 'compact' ? ' compact' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) holdKey(e); }}>
       <Toolbar id="tracks" className="viewbar" nodes={{
         menu: <SongMenu song={song} actions={songActions} />,
         launch: <LaunchButton engine={engine} />,
@@ -482,8 +506,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
             { act: 'sample', label: `Add a sample at ${barBeat(snapTo(menu.beat ?? 0, grid), song)}`, child: samplesFor({ trackId: menu.trackId, beat: snapTo(menu.beat ?? 0, grid) }) },
             ...(song.chords ? [{ act: 'chords', label: 'Write the chords as notes', disabled: !chordWriter(menu.trackId) }] : []),
-            { act: 'paste', label: copiedKind() === 'track' ? 'Paste track below' : 'Paste clips here', disabled: !copiedKind(), sep: true },
-            ...(copiedKind() === 'clips' ? [{ act: 'pastelinked', label: 'Paste linked clips here', keys: 'Ctrl+Shift+V', tip: LINKED_TIP }] : [])] : []),
+            ...pasteItems('Paste here', 'Puts copied clips here. A track, or an instrument as a new track, goes below this one.', { act: 'pastelinked', label: 'Paste linked clips here', tip: LINKED_TIP })] : []),
             { act: 'play', label: 'Move the playhead here', sep: !!menu.trackId }, ...subMenu('change', 'Change from here', [{ act: 'tempo', label: 'Change the tempo here…' },
             { act: 'meter', label: `Change the bar length from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a bar of 2/4 in a song of 4/4, or a part in three. The notes stay where they are.' },
             { act: 'key', label: `Change the key from bar ${barNumber(song, barAt(song, menu.beat ?? 0).start)} on…`, tip: 'For a part of the song in another key. The notes stay as they are, unless you transpose them.' }]), ...subMenu('bars', 'Bars', barItems(song, menu.beat ?? 0))]} />)}

@@ -15,6 +15,9 @@ export type TipOpens = SongRef | InstrumentRef | ModuleRef;
 /** The attribute that holds it, beside data-tip. */
 export const TIP_OPENS = 'data-tip-opens';
 
+/** Marks a control that itself opens properties when it is pressed, so that its tooltip says so. */
+export const TIP_PRESS = 'data-tip-press';
+
 /** It as that attribute's value. */
 export const tipOpens = (x: TipOpens) => JSON.stringify(x);
 

@@ -14,8 +14,11 @@ export function AssistantVeil({ on, onStop }: { on: boolean; onStop(): void }) {
     // In the capture phase, before any of the app's own key handlers
     const hold = (e: KeyboardEvent) => { if (!allowed(e)) { e.preventDefault(); e.stopPropagation(); } };
     addEventListener('keydown', hold, true);
+    // A paste may also come from the menu of the browser
+    const holdPaste = (e: ClipboardEvent) => { if (!(e.target as HTMLElement | null)?.closest?.('.ai-panel')) { e.preventDefault(); e.stopImmediatePropagation(); } };
+    addEventListener('paste', holdPaste, true);
     document.body.classList.add('ai-veiled');
-    return () => { removeEventListener('keydown', hold, true); document.body.classList.remove('ai-veiled'); };
+    return () => { removeEventListener('keydown', hold, true); removeEventListener('paste', holdPaste, true); document.body.classList.remove('ai-veiled'); };
   }, [on]);
   if (!on) return null;
   return (

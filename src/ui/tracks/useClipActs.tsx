@@ -87,9 +87,9 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     edits.change(s => placedClips(s, selected).reduce((x, p) => (isAudioClip(p.clip) ? putClip(x, p.trackId, fn(p.clip)) : x), s), label);
   const turn = (back: boolean) => change(c => withBack(c, back, song), `Turned ${one ? 'a recording' : 'recordings'} ${back ? 'round' : 'forwards again'}`);
   const copy = (cut: boolean) => {
-    const n = clips.copy();
+    const { n, more } = clips.copy();
     if (cut) clips.remove();
-    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.`);
+    flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.${more}`);
   };
   /** Selects what recordings were joined into: it goes on under the id of the first of each track. */
   const joined = (ids: readonly string[]) => { clips.select(ids); onJoined?.(ids[0]); };

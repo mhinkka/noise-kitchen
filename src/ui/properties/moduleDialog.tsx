@@ -12,6 +12,7 @@ import { ModuleChips } from '../moduleChips';
 import { Facts } from '../samples/sampleFacts';
 import { UsedSamples } from '../samples/usedSamples';
 import { SmallDialog } from '../smallDialog';
+import { TIP_PRESS } from './tipOpens';
 
 const KIND: Record<JackFact['kind'], string> = { audio: 'audio', cv: 'CV', gate: 'gate' };
 
@@ -25,7 +26,7 @@ const Control = ({ c }: { c: ControlFact }) => (
 
 /** The module at the other end of a cable, in its colour, and its jack. A click opens its properties. */
 const End = ({ e, onOpen }: { e: JackEnd; onOpen(): void }) => (
-  <button type="button" className="modchip" style={{ '--mc': e.color } as React.CSSProperties} data-tip="Opens the properties of this module." data-tip-title={`${e.name} · ${defOf(e.module).full}`} onClick={onOpen}>{e.name}<small>{e.jack}</small></button>
+  <button type="button" className="modchip" style={{ '--mc': e.color } as React.CSSProperties} {...{ [TIP_PRESS]: '' }} data-tip={specOf(e.module).doc.purpose} data-tip-title={`${e.name} · ${defOf(e.module).full}`} onClick={onOpen}>{e.name}<small>{e.jack}</small></button>
 );
 
 /** One jack: what it carries, and where its cables go. */

@@ -2,6 +2,7 @@
 // A chip inside a usable tooltip (an instrument of a song, a module) opens a second, smaller one beside it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModuleChips, readTipModules } from './moduleChips';
+import { OpensHint } from './properties/opensHint';
 import { readTipOpens, TIP_OPENS, type TipOpens } from './properties/tipOpens';
 import { InstrumentChips, readTipInstruments, TIP_INSTRUMENTS } from './instrumentChips';
 import { useRaf } from './hooks';
@@ -236,7 +237,6 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
     if (what) { hideRef.current(); onOpen(what); }
   };
   const opens = !!tip?.el.hasAttribute(TIP_OPENS), of = opens ? readTipOpens(tip!.el) : null, innerOpens = !!inner?.el.hasAttribute(TIP_OPENS);
-  const hint = <span className="tiphint">{tip?.touch ? 'Tap' : 'Click'} for properties</span>;
   return (
     <>
       {tip && (tip.text || tip.sub || mods || insts) && (
@@ -248,7 +248,7 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
           {insts && <div className="tipmods"><b>Instruments</b><InstrumentChips uses={insts} of={of && 'song' in of ? of : undefined} /></div>}
           {mods && <div className="tipmods"><b>Modules</b><ModuleChips uses={mods} /></div>}
           {volts && tip.el.dataset.jack !== undefined && tip.el.dataset.m && <JackSignal el={tip.el} volts={volts} />}
-          {opens && hint}
+          <OpensHint el={tip.el} touch={tip.touch} />
         </div>
       )}
       {inner && (
@@ -257,7 +257,7 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
           {inner.sub && <span className="tipsub">{inner.sub}</span>}
           {inner.text && (inner.el.hasAttribute(TIP_MARKDOWN) ? <div className="tipinner-md"><Markdown text={inner.text} /></div> : <span>{inner.text}</span>)}
           {innerMods && <div className="tipmods"><b>Modules</b><ModuleChips uses={innerMods} /></div>}
-          {innerOpens && hint}
+          <OpensHint el={inner.el} touch={tip?.touch} />
         </div>
       )}
       {reading && <MarkdownDialog {...reading} onClose={closeReading} />}

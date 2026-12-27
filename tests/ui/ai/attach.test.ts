@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_BINARY, MAX_FILES, type Attached } from '../../../src/core/ai/attachments';
+import { textOfCopy } from '../../../src/core/pasted';
 import { makeModule } from '../../../src/core/patch';
 import { songFromPatch } from '../../../src/core/song';
-import { attach, readContent } from '../../../src/ui/ai/attach';
+import { attach, copiedFile, looksCopied, readContent } from '../../../src/ui/ai/attach';
 import { AttachmentStore, type FileKeeper } from '../../../src/ui/ai/attachmentStore';
 import { DraftStore } from '../../../src/ui/ai/draft';
 import { modBytes, WAVE, xmBytes } from '../../trackerBytes';
@@ -25,6 +26,10 @@ describe('attaching files', () => {
     expect(await kind(file('a.json', JSON.stringify({ format: 'noise-kitchen-song', version: 1, song: songFromPatch(patch) })))).toBe('song');
     expect(await kind(file('b.json', JSON.stringify({ format: 'modsynth-instrument', version: 2, name: 'Lead', patch })))).toBe('instrument');
     expect(await kind(file('c.json', '{"other": 1}'))).toBe('text');
+    const copied = textOfCopy({ kind: 'track', track: songFromPatch(patch).tracks[0] }, 'copy-1');
+    expect(await kind(await copiedFile(copied))).toBe('song');
+    expect(await kind(await copiedFile(textOfCopy({ kind: 'modules', clip: { ...patch, inputs: [] } }, 'copy-1')))).toBe('instrument');
+    expect([copied, '{"a": 1}', 'What is a "noise-kitchen-song"?', 'See https://example.org/#top'].map(looksCopied)).toEqual([true, false, false, false]);
     // Windows calls MIDI files audio
     expect(await kind(file('d.mid', midi(track([0, on(0, 60)], [96, off(0, 60)])), 'audio/mid'))).toBe('midi');
     // Tracker files too, by some; and not all are named as such

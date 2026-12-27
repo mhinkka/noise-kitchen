@@ -1,6 +1,6 @@
 // The Song properties dialog, in two tabs. General: the song's name, description and category (applied
-// at once, and undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files, JSON and
-// MIDI, sharing as a link and exporting audio. At the bottom, on both tabs: Save and, for one that is saved, Delete.
+// at once, and undone with Undo), its tracks, and the songs saved in this browser. Export / Import: song files and
+// MIDI, copying, sharing as a link and exporting audio. At the bottom, on both tabs: Save and, for one that is saved, Delete.
 import { useEffect, useRef, useState } from 'react';
 import { importSamples } from '../audio/samples';
 import { songCategories } from '../core/categories';
@@ -17,6 +17,7 @@ import { DeleteSavedButton } from './deleteButton';
 import { deleteSaved } from './deletions';
 import { DescriptionField } from './descriptionField';
 import { ResizeGrip } from './dialogResize';
+import { copySong } from './copyThing';
 import { prepareDownloads } from './download';
 import { tipAttrs } from './menuLists';
 import { FileTab, type Note } from './fileTab';
@@ -119,7 +120,7 @@ export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCate
         empty="Nothing saved yet. Songs you save appear here, in this browser only." />}
     </>
   );
-  const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song, smallFiles)} onImport={onLoad && importText} say={setNote}
+  const files = <FileTab noun="song" name={songName(song)} text={() => songToFile(song, smallFiles)} onImport={onLoad && importText} onCopy={() => copySong(song)} say={setNote}
     options={loadedTakes(song).length > 0 && <Toggle label="Leave out what no clip plays" value={smallFiles} onChange={on => setSettings({ smallFiles: on })}
       help="The file holds only the parts of recordings that the song needs, with a second around each, so it is smaller. The recordings in this browser stay whole. Turn it off to keep everything that was trimmed away." />}
     about="Share a song, or keep it outside this browser, as a .json file. Its instruments go inside the file, with the samples you loaded. A MIDI file is for other music programs: it holds the notes, but not the sounds.">

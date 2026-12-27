@@ -326,7 +326,7 @@ It can also show what happens in the app: switch on *Settings → Devices → Sh
 
 #### Instrument properties
 
-Open *Instrument properties* from the Instrument menu to give the instrument a name, a description, a category and a MIDI program, to see the modules it uses, save it in this browser (or press Ctrl+S), share it as a link, export its audio, and import or export it as JSON. The instruments saved in this browser are listed under *Saved in this browser*, which opens with a click.
+Open *Instrument properties* from the Instrument menu to give the instrument a name, a description, a category and a MIDI program, to see the modules it uses, save it in this browser (or press Ctrl+S), share it as a link, export its audio, and copy it, or import or export it as a file. The instruments saved in this browser are listed under *Saved in this browser*, which opens with a click.
 
 *Reload instrument*, in the Instrument menu and in a track’s ⋯ menu, puts one track’s instrument back to how it was, while its clips, mix, group and lines stay. That is how you last saved it, in the song or by itself, or else how it came with the app. An **orange mark** on a knob shows where it was there, so you can see what has been changed, such as by the knobs of a MIDI controller. Undo brings your changes back.
 
@@ -382,7 +382,7 @@ Edit code… opens a code editor (CodeMirror, with syntax colours, line numbers,
 
 The **Script oscillator** (Leads) and **Script filter** (Bass) presets show SCRIPT as a morphing oscillator and as a multimode filter, each with four outputs and every knob in use; their code is also in the editor's Examples.
 
-The JSON boxes of the Instruments and Libraries dialogs use the same editor, and mark JSON mistakes where they are. The code is saved with the instrument.
+The JSON box of the Libraries dialog uses the same editor, and marks JSON mistakes where they are. The code is saved with the instrument.
 
 A **Name** box in the editor, beside Examples, names the module (on its panel and in its menu), as sub-patches are named. **Make it a module** in the editor turns a script into a module of its own in the Add module panel, or exports it as a module library file. See [Writing modules as code](#writing-modules-as-code).
 
@@ -644,7 +644,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Make linked copies of clips, which change together | Ctrl+Shift+D to place them right after; or Ctrl+C, then Ctrl+Shift+V where they should go | Clip menu, *Duplicate linked*; or Copy, then hold a finger on the lane, *Paste linked clips here* |
 | Make a clip repeat | Right-click it, choose *Playback → Repeat the notes when made longer* (or *the recording*), then drag its right edge out: it plays again to fill the length. Select several clips first to switch them all; *Play … only once* switches it off | Hold the clip, same entry |
 | Copy, cut and paste clips | Ctrl+C, Ctrl+X, Ctrl+V: they go where the mouse is, if it is over a track's lane, or else to the playhead on the track shown; or right-click the lane, *Paste clips here* | Clip menu, Copy or Cut; then hold a finger on the lane, *Paste clips here* |
-| Copy, cut and paste a whole track | Select it, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs | ⋯ on the track |
+| Copy, cut and paste a whole track | Select it, then Ctrl+C, Ctrl+X, Ctrl+V; or ⋯ on the track. It also works between songs and browsers | ⋯ on the track |
 | Delete a track | The bin on the track, or Delete after selecting it. After the last one, an empty track is left | The bin on the track |
 | Repeat a clip's notes, loop the song at it, or remove it | Right-click the clip; Delete removes the selected ones | Hold a finger on the clip |
 | See the place under the mouse | Move it over the tracks, the piano roll or the recording editor: a line shows it in both views, on the grid of *Snap*; Alt goes without the grid. With *Auto-scroll* off, the other view scrolls to it | – |
@@ -698,8 +698,9 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Save as a MIDI file | Song menu → *Song properties…* → Export / Import → *Save as MIDI file…* | The same |
 | Read about a song and its instruments | Hover over a song in the Song menu, or over the Song button; then over an instrument in the tooltip | Hold a finger on the song; then tap an instrument in the tooltip |
 | Read about an instrument in Instruments by Module or by Category | Hover over it: its tooltip shows its description and the modules it uses. Move onto the tooltip to scroll a long description or open it in a separate dialog | Hold a finger on it; lifting the finger does not load it. Tap the tooltip's icon to open the description in a separate dialog |
-| Open the properties of an instrument, a song or a module from its tooltip | Click the tooltip, or an instrument in a song's tooltip | Tap the tooltip |
+| Open the properties of an instrument, a song or a module from its tooltip | Click the tooltip, which says so at its foot, or an instrument in a song's tooltip | Tap the tooltip |
 | See a module's properties: its knob values, what is plugged into it, its samples | Module menu → *Module properties…*, click its name in Instrument properties, or click its tooltip in the Add module panel; the *?* by its name opens its documentation, and a click on a module it is patched to opens the properties of that one | The same |
+| Copy a song or an instrument, also to another browser | Song menu → *Copy song*, Instrument menu → *Copy instrument*, or Ctrl+C in the rack with no module selected; then Ctrl+V where it should go, or *Paste* in the Song menu | Song menu → *Copy song*, Instrument menu → *Copy instrument*; then Song menu → *Paste* |
 | Copy, paste, duplicate modules | Ctrl+C, Ctrl+V, Ctrl+D; add Shift to bring input cables | Hold a module's name for the menu |
 | Module menu | Right-click a module's name | Hold a finger on the name |
 | Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |
@@ -708,8 +709,17 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Go straight to any undo step | Hold *Undo* or *Redo*, or right-click it | Hold *Undo* or *Redo* |
 | Open or fold the assistant (only once it is enabled) | Ctrl+I, or the **Assistant** strip at the right edge | The **Assistant** strip at the right edge |
 | Attach a file for the assistant to read | Drop it on the panel, or click **+** | Tap **+** |
+| Show the assistant a song, instrument, module, track or clip from elsewhere | Copy it there, then Ctrl+V in the assistant's message field | Copy it, then paste into the message field |
 
-Copies keep every setting. Cables between the copied modules always come along. "With cables" also connects the copies to whatever feeds the originals' inputs, so a duplicated voice plays from the same sequencer. The clipboard is kept in the browser, so you can paste into another instrument, after a reload, or in another tab. On a Mac, use ⌘ instead of Ctrl.
+Copies keep every setting. Cables between the copied modules always come along. "With cables" also connects the copies to whatever feeds the originals' inputs, so a duplicated voice plays from the same sequencer. Songs, instruments, modules, tracks and clips are copied as text to the clipboard of your computer, with the samples and recordings they play, so Ctrl+V also pastes them **in another tab or another browser**, wherever you are in the app:
+
+- **Clips** go where the mouse is on a lane, or else to the playhead.
+- **A track** goes below the track shown.
+- **Modules** go into the instrument shown.
+- **An instrument** takes the place of the one in the rack. Among the tracks it makes a new track, or replaces the instrument of a track whose name you clicked.
+- **A song** opens in place of yours. Undo brings yours back.
+
+Copy a song with *Copy song* in the Song menu, and an instrument with *Copy instrument* in the Instrument menu, or with Ctrl+C in the rack while no module is selected. You can send what you copied to someone in a message, and they paste it in the app. Ctrl+V also takes a **share link**, the text of a song or instrument file, and a **file** copied in your file manager: a song, an instrument, a sound, a MIDI or a tracker file. A copy with more than about 20 MB of samples goes without them to another browser. *Paste* in the Song menu takes anything of this, so nothing but menus is needed on a tablet, and the menus of instruments, tracks, modules, lanes and the grid paste what fits there. Your browser may ask first whether the page may see the clipboard, or show a small *Paste* button of its own. If it refuses, a menu pastes what was copied last in the same browser. [Formats of what is copied](#formats-of-what-is-copied) says how the text is made. On a Mac, use ⌘ instead of Ctrl.
 
 ### Polyphonic cables
 
@@ -842,6 +852,35 @@ A **module library** file names the modules' knobs, jacks and help, with the cod
 - Knob `unit` is one of `""`, `"%"`, `"Hz"`, `"s"`, `"V"` or `"st"`; `step` makes a stepped knob and `exp: true` an exponential one. Jack `kind` is `audio`, `cv` or `gate`.
 - `family` is a family id (`source`, `mod`, `filter`, `fx`, `util`…); other modules go under Custom.
 - Each module's type is `lib:<library name>/<id>`, so instruments using it find it again once the library is installed. Export the example library from the Libraries dialog for complete examples.
+
+## Formats of what is copied
+
+What you copy is JSON text, the same as in the app's files, so it can be read, kept or written by a program. Every object says its `format` and `version`. `samples` holds the recordings and loaded samples that are played, by their id: `{ "smp-…": { "name", "data", "category" } }` with the sound file as base64. `copy` is only an id of that copy.
+
+| Copied | `format`, `version` | Where it is in the text |
+|---|---|---|
+| Song | `noise-kitchen-song`, 1 | `song`: a song |
+| Instrument | `noise-kitchen-instrument`, 2 (older files: `modsynth-instrument`) | `name`, and `patch`: a patch |
+| Modules | `noise-kitchen-copied-modules`, 1 | `copied.clip`: `modules`, the `cables` between them, and `inputs`, the cables that came from other modules |
+| Track | `noise-kitchen-track`, 1 | `copied.track`: a track; `copied.members`: the tracks in it, if it is a group |
+| Clips | `noise-kitchen-clips`, 1 | `copied.rows`: for each track, from the topmost, a list of clips; `copied.lines`: the knob lines under them |
+
+- **Patch:** `modules` in the order of the rack, and `cables`. A module has an `id`, its `type`, and `params`: its knobs by their ids, in their own units, buttons 0 or 1. What is not in `params` has its usual value. Some have more: `sample` (SAMPLER), `multi` (MULTI), `wave` (WAVE), `code` (SCRIPT), `scenes` (SCENES), `sub` (what is in a sub-patch), `bypass`, and `auto` (lines that knobs follow along a song). A cable goes `from` an output `to` an input, each `{ "m": module id, "p": jack id }`, and has a `color`.
+- **Song:** `tracks` from the top, `bpm`, `beatsPerBar`, and perhaps `name`, `desc`, `category`, `vol`, `swing`, `key`, `chords`, `sections`, `scenes` (the columns of the grid) and `loop`. `tempos`, `meters` and `keys` are changes along the way, each from its `beat`. Chords and keys have a `root` from 0 (C) to 11.
+- **Track:** `id`, `name`, `color`, its `instrument` (a patch), `clips`, and its mix: `vol` (1 is unchanged), `pan` (−1 to 1), `mute`, `solo`, `off`, `sends` and `duck` (by the ids of other tracks). `slots` has the clips of the grid by the id of their scene. A group has `isGroup`, and the tracks in it name it in `group`.
+- **Clip:** `kind` is `notes` or `audio`. `start` and `length` are in beats (quarter notes) from the start of the song. With `loop` its first so many beats repeat. `lanes` has pitch bend, modulation, volume and pan, and clips with the same `link` are linked.
+- **Note:** `pitch` is the MIDI number (60 is C4), `start` and `length` are beats from the start of its clip, and `vel` is how hard it is played, from 0 to 1.
+- **Recording:** a clip of kind `audio` has an `audio` with the id of its `sample`, `at` (the beat of the clip where the recording starts), `secs` (its length in seconds), and perhaps `gain`, `bpm`, `semis` and more.
+
+This is a clip with one note, middle C for one beat:
+
+```json
+{ "format": "noise-kitchen-clips", "version": 1, "copied": { "kind": "clips", "rows": [[
+  { "id": "a", "kind": "notes", "start": 0, "length": 4, "notes": [{ "pitch": 60, "start": 0, "length": 1, "vel": 0.8 }] }
+]] } }
+```
+
+Paste any of it into the message field of the assistant, and it becomes an attachment that the assistant can read: ask what it is, or have its notes or sounds used in your song. Of copied clips it does not see the instrument, and samples it cannot hear.
 
 ## Built with
 

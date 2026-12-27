@@ -5,12 +5,12 @@ import { madeUpWord } from '../../core/ai/madeUpWord';
 import { bytesToBase64 } from '../../core/base64';
 import { MAX_MIDI_BYTES } from '../../core/midiFile';
 import { midiSongOfBytes, nameOfFile } from '../../core/midiImport';
+import { readable, readPasted, readPastedText, textOfCopy, type Thing } from '../../core/pasted';
 import { isTrackerName, nameOfTracker, readTracker } from '../../core/tracker/readTracker';
 import { trackerSong, USUAL_WIDTH } from '../../core/tracker/trackerSong';
-import { fromFile } from '../library';
 import { isMidiFile } from '../midiImport/midiFiles';
 import { freeName } from '../savedStore';
-import { songFromFile } from '../songLibrary';
+import { upToDate } from '../songLibrary';
 import type { Takes } from './assistantAccess';
 import type { AttachmentStore } from './attachmentStore';
 import type { DraftStore } from './draft';
@@ -48,6 +48,22 @@ function trackerContent(bytes: Uint8Array, name: string): Content | { error: str
   return t && ('error' in t ? t : { kind: 'tracker', song: trackerToRead(t, t.module.title || nameOfTracker(name)) });
 }
 
+/** What something copied holds, for the assistant: the file of a song or an instrument, or modules, a track or clips. */
+function contentOf(thing: Thing): Content {
+  const x = readable(thing);
+  return x.kind === 'song' ? { kind: 'song', song: upToDate(x.song) } : x;
+}
+
+/** The names under which what is pasted into the question is attached. */
+const COPY_NAMES: Record<Thing['kind'], string> = { song: 'Copied song', instrument: 'Copied instrument', modules: 'Copied modules', track: 'Copied track', clips: 'Copied clips' };
+/** Whether a pasted text looks like something copied in the app, which is better attached than put into the question. */
+export const looksCopied = (text: string) => /^\s*\{\s*"format":\s*"(noise-kitchen|modsynth)-/.test(text) || /^\s*https?:\/\/\S+#[ps][zj][\w-]+\s*$/.test(text);
+/** Such a text as a file to attach; one that cannot be read, as it is. */
+export async function copiedFile(text: string): Promise<File> {
+  const got = await readPastedText(text);
+  return 'error' in got ? new File([text], 'Pasted text') : new File([textOfCopy(got.thing, '')], COPY_NAMES[got.thing.kind]);
+}
+
 /** What a file holds, or why it cannot be attached. picture: what makes a picture small enough (Strategy). */
 export async function readContent(f: File, takes: Takes = { pictures: true, pdf: true }, picture: PictureMaker = smallerPicture): Promise<Content | { error: string }> {
   if (isMidiFile(f)) {
@@ -65,12 +81,8 @@ export async function readContent(f: File, takes: Takes = { pictures: true, pdf:
   }
   const bytes = new Uint8Array(await f.arrayBuffer()), text = textOf(bytes);
   if (text === null) return trackerContent(bytes, f.name) ?? { error: 'That is not a kind of file the assistant can read. It takes text, songs, instruments, MIDI and tracker files, pictures and PDF files.' };
-  if (/^\s*\{/.test(text)) {
-    const s = songFromFile(text);
-    if ('song' in s) return { kind: 'song', song: s.song };
-    const inst = fromFile(text);
-    if (inst) return { kind: 'instrument', patch: inst.patch.name ? inst.patch : { ...inst.patch, name: inst.name } };
-  }
+  const copied = readPasted(text);
+  if ('thing' in copied) return contentOf(copied.thing);
   if (!text.trim()) return { error: 'That file is empty.' };
   return text.length > MAX_TEXT ? { error: 'That text is too long. Attach the part it is about.' } : { kind: 'text', text };
 }

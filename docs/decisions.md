@@ -2253,3 +2253,35 @@ The user wanted a click on the tooltip of any instrument or song to open its pro
 - **They lie one over another,** so that a song leads to its instrument, that to a module or a sample, and Esc goes back one step.
 - **Module properties only tell.** Knobs are turned on the panel, where the change is heard. Of several modules of one kind in an instrument, the dialog has a list to choose from, as their chip is one.
 - **On a touch screen** the first tap on an instrument within a song's tooltip shows its own tooltip, as before, and a tap on that opens it.
+
+## 154. What is copied is text on the system's clipboard, and the key says where it is pasted
+
+The user wanted to copy a module, a track or a clip in one browser and paste it in another. The plan is in [universal-paste-plan.md](universal-paste-plan.md).
+
+- **Plain text, in the form of the app's files,** as a type of our own would not get from one browser to another.
+- **Copying is done at once,** in the `copy` event of `execCommand`. That asks for no permission and works in a frame, but only right after a click or a key, so samples are read and cut without waiting. 30 MB takes well under a tenth of a second in Chrome and Firefox.
+- **Pasting waits for the browser's `paste` event,** which needs no permission either. It cannot tell where the user is: tried, Firefox sends it to the page rather than to what has the focus, and sends none for Ctrl+Shift+V unless a field has it. So the view says at the key press what it would do (`ask`), and a field out of sight has the focus until the event comes. If none comes in 0.3 s, what was copied in this browser is pasted.
+- **The copy kept in the browser wins when it is the same one,** known by an id in the text. It has whole recordings, while the text has only the parts that clips play, which would come back as new samples.
+- **What was copied before is not brought back** when the clipboard holds something else: the app says so. Only if the browser refused the clipboard is its own copy used.
+- **Ids need no mark of the song they are from.** Tracks and scenes have random ones. Modules of built-in instruments do not, so a cable pasted *with cables* is made only if the module it comes from has that jack.
+
+## 155. A copied song or instrument is its file, and pasting takes whatever can be opened
+
+- **One text for both.** What *Copy* puts on the clipboard is the text of the file (`core/fileText.ts`), so a copy can be saved as a file and the text of a file can be pasted. The box for pasting JSON in the properties dialogs went, as Ctrl+V does the same everywhere.
+- **Formats are named `noise-kitchen-…`,** as the user asked. Instrument files said `modsynth-instrument` before and are still read, but an older version of the app cannot read new ones. Copied modules are `noise-kitchen-copied-modules`, as `noise-kitchen-modules` is a library of modules.
+- **An instrument goes where one is working:** in place of the one in the rack, as from its menu, and among the tracks as a new track, since replacing the sound of a track by surprise is worse than one track too many. The name of a track, once clicked, is the way to replace it there.
+- **A song replaces the one at hand without asking,** as opening one from the menu does. Undo brings it back.
+- **Welcome does not stop a paste,** unlike other dialogs: it is the first thing seen in the very browser one wants to paste into.
+- **A copy of more than a million characters is kept in memory only,** as `localStorage` has some five million in all and the song at hand needs them.
+- **Links are only read, never opened:** the song is in the part after the "#", whatever site the link names.
+
+## 156. Menus ask the browser for the clipboard, and the assistant can read what was copied
+
+- **`readText` is used only from a menu,** as it may make the browser ask the user. The keys go on using the `paste` event, which never asks.
+- **The answer may come late,** or never. What pastes goes by how the app is when it comes, and if a menu was used twice, only the last one counts.
+- **Refused, the browser's own copy is pasted,** with a message that says so. There is no box to paste into instead: the keys still work, and every tablet has *Paste* in the menu of a text field, such as the assistant's.
+- **An entry is grey only when nothing can come of it,** as a menu cannot know what the clipboard holds.
+- **The Song menu takes any kind,** as it is the one menu that is always there. There an instrument becomes a new track, as among the tracks. The other menus paste what they are about, and hand on the rest.
+- **The assistant gets a copy as an attachment,** read by the app and told in the form it knows from the open song, rather than as thousands of characters of JSON. A track or clips are told as a song of their own. It needs no tool for this, and never reads the clipboard itself.
+- **The format is described in the user guide,** which the assistant has whole, for text that stands within a question or is asked about. A test pastes the example there.
+- **The tooltip that opens properties says so in a line of its own at its foot,** which stays in sight when the rest scrolls. It was there before in small grey print and was not noticed.

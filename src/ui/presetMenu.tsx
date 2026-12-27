@@ -14,6 +14,7 @@ import { DropMenu } from './dropMenu';
 import { type MenuEntry, type MenuItem, type MenuSub, type TipSource } from './menuLists';
 import { instrumentStore, readLibrary } from './library';
 import { moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
+import { instrumentEntries } from './copyEntries';
 import { gmMenu } from './gmMenu';
 import type { InstrumentRef } from './properties/tipOpens';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
@@ -22,7 +23,7 @@ import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries'
 export const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
 
 /** The Instrument menu's quick actions. */
-export type MenuAction = 'manage' | 'new' | 'clear';
+export type MenuAction = 'manage' | 'copy' | 'new' | 'clear';
 
 /** Whether a name is a placeholder that should not be saved as is. */
 export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
@@ -112,6 +113,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
     return [
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
+      ...instrumentEntries(() => onAction('copy'), onLoad),
       { key: 'new', label: 'Empty instrument', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       saved,

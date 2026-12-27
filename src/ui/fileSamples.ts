@@ -6,7 +6,7 @@ import type { Song } from '../core/song';
 import { sampleIds } from '../core/subpatch';
 import type { Patch } from '../core/types';
 import { cutWav, writeWav } from '../core/wavFile';
-import { embedded, exportSamples, isBuiltin, loadedSample, type EmbeddedSamples } from '../audio/samples';
+import { embedded, exportSamples, isBuiltin, loadedSample, storedSample, type EmbeddedSamples, type StoredSample } from '../audio/samples';
 
 /** The ids of the loaded samples these instruments use, inside sub-patches too. The app's own samples are left out. */
 export const loadedSamples = (patches: readonly Patch[]) =>
@@ -21,8 +21,11 @@ export async function embedSamples(patches: readonly Patch[], more: readonly str
 /** The recordings of a song's audio clips that are not the app's own samples, which every browser has. */
 export const loadedTakes = (s: Song) => songTakes(s).filter(id => !isBuiltin(id));
 
+/** A part cut out of a sample: its file, and where it was. */
+interface Cut extends Stretch { bytes: ArrayBuffer }
+
 /** A part of a sample as a file: cut out of a WAV file as it is, or of a compressed one, which cannot be cut, as a new WAV file. Null if that would not be smaller. */
-async function cutSample(bytes: ArrayBuffer, { from, to }: Stretch): Promise<{ bytes: ArrayBuffer; from: number; to: number } | null> {
+async function cutSample(bytes: ArrayBuffer, { from, to }: Stretch): Promise<Cut | null> {
   const cut = cutWav(bytes, from, to);
   if (cut) return cut;
   const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice(0)).catch(() => null);
@@ -35,23 +38,49 @@ async function cutSample(bytes: ArrayBuffer, { from, to }: Stretch): Promise<{ b
 /** How much of the size of a compressed sample a part of it may have. */
 const SMALLER = 0.8;
 
+/** Gathers the parts made of recordings, where they leave out enough. */
+class Parts {
+  readonly #made = new Map<string, SamplePart[]>();
+  readonly #samples: EmbeddedSamples = {};
+
+  add(id: string, whole: StoredSample, cuts: readonly (Cut | null)[]) {
+    const all = cuts.filter(c => c !== null);
+    if (all.length < cuts.length || all.reduce((n, c) => n + c.bytes.byteLength, 0) > whole.bytes.byteLength * SMALLER) return;
+    this.#made.set(id, all.map(({ bytes, from, to }, i) => {
+      // The same part always has the same id, so that opening the file twice brings it only once
+      const part = { from, to, id: `${id}-part-${Math.round(from * 1000)}-${Math.round(to * 1000)}` };
+      this.#samples[part.id] = embedded({ ...whole, name: `${whole.name} (part${all.length > 1 ? ` ${i + 1}` : ''})`, bytes });
+      return part;
+    }));
+  }
+  /** The song playing the parts, and the parts. */
+  of = (s: Song) => ({ song: withParts(s, this.#made), samples: this.#samples });
+}
+
+/** The song with each recording cut to the parts it needs, as cutToParts does, but at once: only WAV files are cut, others stay whole and are left to the caller. */
+export function partsNow(s: Song): { song: Song; samples: EmbeddedSamples } {
+  const parts = new Parts();
+  for (const [id, stretches] of partsNeeded(s)) {
+    const whole = isBuiltin(id) ? undefined : storedSample(id);
+    if (whole) parts.add(id, whole, stretches.map(p => cutWav(whole.bytes, p.from, p.to)));
+  }
+  return parts.of(s);
+}
+
+/** The loaded samples with these ids, ready for a file, at once. */
+export const samplesNow = (ids: readonly string[]): EmbeddedSamples => Object.fromEntries(ids.flatMap(id => { const s = storedSample(id); return s ? [[id, embedded(s)]] : []; }));
+
 /** The song with each recording cut to the parts it needs (core/sampleParts.ts), and those parts, ready for its file. The samples in this browser stay as they are. */
 async function cutToParts(s: Song): Promise<{ song: Song; samples: EmbeddedSamples }> {
-  const made = new Map<string, SamplePart[]>(), samples: EmbeddedSamples = {};
+  const parts = new Parts();
   for (const [id, stretches] of partsNeeded(s)) {
     const whole = isBuiltin(id) ? undefined : await loadedSample(id);
     if (!whole) continue;
     const cuts = [];
     for (const p of stretches) cuts.push(await cutSample(whole.bytes, p));
-    if (!cuts.every(c => c !== null) || cuts.reduce((n, c) => n + c.bytes.byteLength, 0) > whole.bytes.byteLength * SMALLER) continue;
-    made.set(id, cuts.map(({ bytes, from, to }, i) => {
-      // The same part always has the same id, so that opening the file twice brings it only once
-      const part = { from, to, id: `${id}-part-${Math.round(from * 1000)}-${Math.round(to * 1000)}` };
-      samples[part.id] = embedded({ ...whole, name: `${whole.name} (part${cuts.length > 1 ? ` ${i + 1}` : ''})`, bytes });
-      return part;
-    }));
+    parts.add(id, whole, cuts);
   }
-  return { song: withParts(s, made), samples };
+  return parts.of(s);
 }
 
 /**

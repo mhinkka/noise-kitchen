@@ -216,6 +216,11 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 105. **Start:** a song with a MULTI whose clips play its sample about two octaves above the sample's own note, as short percussion. **Ask:** "Replace the samples of this track with a synth that sounds the same." — Reads which notes the clips play; keeps a switched-off copy; compares new and old by `analyze_sound` with `against` at such a note, and corrects length and brightness by it; removes the copy at the end; says what still differs. No track is left soloed.
 106. **Start:** an opened tracker file of eight or more tracks. **Ask:** "Turn all of this into synths without samples." — Finishes and compares a few tracks at a time; if rounds run out, those done are whole, and it says which are left and offers them as a next step.
 
+### What was copied
+
+107. **Start:** a track copied in another browser. Paste it into the message field with Ctrl+V. **Ask:** "What is this, and does it fit my song?" — It is attached as *Copied track*; tells its instrument and notes as read, with `read_file` for the clips; changes nothing.
+108. **Ask:** "What does a copied clip look like as text? Give me one with a C major chord." — JSON as in the guide, which pastes in the app as a clip with three notes.
+
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|
 | 1 | |

@@ -214,6 +214,9 @@ export function addTrack(s: Song, instrument: Patch, palette: readonly string[] 
   return { ...s, tracks: [...s.tracks, makeTrack(freshIds(instrument), palette[s.tracks.length % palette.length])] };
 }
 
+/** The same with the new track right after another, in its group if it is in one. */
+export const addTrackAfter = (s: Song, instrument: Patch, after: string, palette?: readonly string[]): Song => pasteTrack(s, addTrack(s, instrument, palette).tracks.at(-1)!, after);
+
 /**
  * The song without a track, or without a group and the tracks in it; the song itself if there is none such. A song always has a track, so a new one with an empty rack takes
  * the place of the last, unless that is as good as new itself.

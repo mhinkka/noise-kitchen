@@ -119,6 +119,13 @@ const openClip = async (id: string) => {
 };
 const place = () => all('.tport-now')[0]?.textContent ?? '';
 
+/** Sends a paste as Ctrl+V in the page does, and says whether the app took it. Firefox takes the text of an event made by a script in fields of its own, not as clipboardData. */
+const paste = (what: object, at: Element) => {
+  const e = new (frame.contentWindow as Window & typeof globalThis).ClipboardEvent('paste', { bubbles: true, cancelable: true, data: JSON.stringify(what), dataType: 'text/plain' } as ClipboardEventInit);
+  at.dispatchEvent(e);
+  return e.defaultPrevented;
+};
+
 async function checks() {
   await check('opens for the first time, with Welcome', async () => {
     await open({});
@@ -126,10 +133,27 @@ async function checks() {
     await closeDialogs();
     must(all('.mod').length > 0, 'the rack is empty');
   });
+  await check('pastes a song from another browser over Welcome', async () => {
+    await open({});
+    await until('The Welcome dialog', openDialog);
+    must(paste({ format: 'noise-kitchen-song', version: 1, song: { ...testSong(), name: 'From afar' } }, frame.contentDocument!.activeElement ?? frame.contentDocument!.body), 'the paste was not taken');
+    await until('The song', () => named('button', /^From afar/));
+    await until('Welcome gone', () => !openDialog());
+  });
   await check('opens a song kept in this browser', async () => {
     await open({ song: testSong(), welcome: 1, settings: { view: 'split' } });
     await closeDialogs();
     await clip('notes'); await clip('take');
+  });
+  await check('has Paste in the Song menu, and says in a tooltip that a click opens properties', async () => {
+    const song = all('button.song').filter(seen)[0];
+    song.dispatchEvent(new (frame.contentWindow as Window & typeof globalThis).PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+    const hint = await until('The line in the tooltip', () => all('.tip .tiphint')[0]);
+    must(/for properties/.test(hint.innerText) && hint.getBoundingClientRect().bottom <= hint.closest('.tip')!.getBoundingClientRect().bottom, 'the line is not in sight');
+    song.click();
+    const entry = await until('Paste', () => all('.pm-list button').find(b => b.textContent!.trim().startsWith('Paste'))) as HTMLButtonElement;
+    must(!entry.disabled, 'Paste is grey');
+    song.click();
   });
   await check('draws clips as waves', () => until('The waves of both clips', () => all('.tl-lane [data-clip] path').filter(p => p.getAttribute('d')!.length > 200).length >= 2).then(() => {}));
   await check('draws the wave of each sample of MULTI', async () => {
@@ -228,6 +252,21 @@ async function checks() {
     await press(/^Undo/);
     await until('The old instrument', () => played() === before);
     await press(/^Mixer/);
+  });
+  await check('pastes modules copied in another browser, but leaves the paste of a field alone', async () => {
+    const d = frame.contentDocument!, count = () => all('.mod').length;
+    const module = { format: 'noise-kitchen-copied-modules', version: 1, copy: 'other', copied: { kind: 'modules', clip: { modules: [{ id: 'far1', type: 'vco', params: {} }], cables: [], inputs: [] } } };
+    (d.activeElement as HTMLElement | null)?.blur();
+    await press(/^Split$/);
+    await until('The rack', () => count() > 0);
+    const before = count(), field = d.body.appendChild(d.createElement('input'));
+    field.focus();
+    must(!paste(module, field), 'the paste of a field was taken');
+    field.remove();
+    must(paste(module, d.body), 'the paste was not taken');
+    await until('The module pasted', () => count() === before + 1);
+    await press(/^Undo/);
+    await until('Undone', () => count() === before);
   });
   await check('undoes and does again', async () => {
     const [had] = [all('.tl-lane [data-clip]').length], e = await clip('take'), { PointerEvent, KeyboardEvent } = frame.contentWindow as Window & typeof globalThis;

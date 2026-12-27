@@ -16,6 +16,7 @@ import { deleteSaved } from './deletions';
 import { DescriptionField } from './descriptionField';
 import { DeleteSavedButton } from './deleteButton';
 import { prepareDownloads } from './download';
+import { copyInstrument } from './copyThing';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
 import { UsedSamples } from './samples/usedSamples';
@@ -115,7 +116,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, o
         empty="Nothing saved yet. Instruments you save appear here, in this browser only." />}
     </>
   );
-  const files = <FileTab noun="instrument" name={name} text={() => toFile(name, patch)} onImport={onLoad && importText} say={setNote}
+  const files = <FileTab noun="instrument" name={name} text={() => toFile(name, patch)} onImport={onLoad && importText} onCopy={() => copyInstrument(patch, name)} say={setNote}
     about="Share an instrument, or keep it outside this browser, as a .json file. Samples you loaded go inside the file.">
     <button onClick={onShare}
       title="A link that opens this rack, with its cables and settings, for anyone you send it to. Samples you loaded yourself are not included: export a file for those.">Share as a link…</button>

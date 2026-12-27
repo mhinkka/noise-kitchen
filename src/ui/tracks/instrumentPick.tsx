@@ -5,6 +5,7 @@ import { instrumentColor, instrumentName } from '../../core/instrumentInfo';
 import { isEffectTrack, takesSends } from '../../core/sends';
 import { trackName, type Track } from '../../core/song';
 import { noteRoute } from '../../core/songPlayback';
+import { instrumentEntries } from '../copyEntries';
 import { DropMenu } from '../dropMenu';
 import type { MenuContent, MenuEntry, TipSource } from '../menuLists';
 import { instrumentChoices, instrumentTip, instrumentLists, instrumentsToChoose, propertiesEntry, RELOAD_TIP, type LoadInstrument } from '../presetMenu';
@@ -16,6 +17,8 @@ export interface InstrumentActions {
   onNew(t: Track): void;
   /** Shows a track's instrument in Instrument properties. */
   onProperties(id: string): void;
+  /** Copies a track's instrument. */
+  onCopyInstrument(t: Track): void;
   /** What puts a track's instrument back to its original; undefined if it has none. */
   reloading(id: string): (() => void) | undefined;
 }
@@ -38,7 +41,7 @@ function listsFor(t: Track, actions: InstrumentActions): MenuContent {
   return {
     entries: [
       ...(alike.length ? [{ kind: 'sub' as const, key: 'alike', label: `Same kind: ${category}`, color: instrumentCategories.color(category), title: 'Instruments of the same category as this one.', items: alike }] : []),
-      ...subs, propertiesEntry(() => actions.onProperties(t.id)),
+      ...subs, propertiesEntry(() => actions.onProperties(t.id)), ...instrumentEntries(() => actions.onCopyInstrument(t), (...given) => actions.onLoad(t, ...given)),
       ...(effect ? [] : [{ key: 'new', label: 'Empty instrument', title: 'Empties this track’s rack, to build an instrument in. The clips and the mix stay.', onSelect: () => actions.onNew(t) }]),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
     ],

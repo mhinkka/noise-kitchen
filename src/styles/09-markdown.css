@@ -43,7 +43,9 @@
 /* One of an instrument or a song opens its properties when clicked. That of a chip takes a finger only: a mouse is on the chip, and may go to the next */
 .tip[data-opens]{cursor:pointer}
 @media (any-pointer:coarse){.tip.tipinner[data-opens]{pointer-events:auto}}
-.tip .tiphint{margin-top:6px;font-size:12px;color:var(--mute)}
+/* At the foot, in sight also where the rest scrolls or is cut */
+.tip .tiphint{position:sticky;bottom:-8px;display:flex;align-items:center;gap:6px;margin:8px -11px -8px;padding:5px 11px 6px;border-top:1px solid var(--line);background:var(--tip);font:600 13px/1.3 var(--cond);color:var(--accent-ink)}
+.tip[data-opens]:hover .tiphint{text-decoration:underline}
 .tip .tipmd{--md-max:min(220px,40vh)}
 /* The separate dialog: the whole text, scrolling in the dialog */
 .mdd-overlay{z-index:70}

@@ -18,7 +18,7 @@ import { FitMenu } from '../tracks/fitMenu';
 import { NumberMenu } from '../tracks/numberMenu';
 import type { SongEdits } from '../tracks/songEdits';
 import { TransposeMenu } from '../tracks/useClipActs';
-import { trackClipboard } from '../tracks/trackClipboard';
+import { pasteItems } from '../copyEntries';
 import { slotEdits } from './slotEdits';
 import type { SlotAt } from '../../core/launchCopy';
 import type { Slots } from './useSlots';
@@ -60,13 +60,13 @@ export function SlotMenu({ slots, song, state, edits, samples, onTimeline, onOpe
     else if (act === 'sampleinfo') onSampleInfo(take!.sample);
     else if (act === 'copy' || act === 'cut') slots.copy(act === 'cut');
     else if (act === 'dup' || act === 'duplinked') slots.duplicate(act === 'duplinked');
-    else if (act === 'paste' || act === 'pastelinked') slots.paste(at, act === 'pastelinked');
+    else if (act === 'paste' || act === 'pastelinked') slots.pasteFrom(at, act === 'pastelinked');
     else if (act === 'timeline' || act === 'timelinelinked') onTimeline(act === 'timelinelinked');
     else if (act === 'unlink') slots.unlink();
     else if (act === 'remove') slots.remove();
   };
-  const copied = trackClipboard.read()?.kind === 'clips', is = menu ? slotState(state, song, menu.trackId, menu.sceneId) : 'empty';
-  const paste: ModMenuItem[] = [{ act: 'paste', label: 'Paste clips here', keys: 'Ctrl+V', disabled: !copied }, ...(copied ? [{ act: 'pastelinked', label: 'Paste linked clips here', keys: 'Ctrl+Shift+V', tip: LINKED_TIP }] : [])];
+  const is = menu ? slotState(state, song, menu.trackId, menu.sceneId) : 'empty';
+  const paste: ModMenuItem[] = pasteItems('Paste clips here', undefined, { act: 'pastelinked', label: 'Paste linked clips here', tip: LINKED_TIP });
   const items: ModMenuItem[] = !menu ? [] : !clip ? inGroups([
     [{ act: 'new', label: 'New clip here', keys: 'Double-click' }, { act: 'sample', label: 'Add a sample', child: samples(menu) }],
     paste,

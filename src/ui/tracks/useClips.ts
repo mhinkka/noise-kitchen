@@ -18,7 +18,7 @@ import { addsToSelection } from '../selectMore';
 import { useSettings } from '../settings';
 import type { OverlapChoice } from './overlapDialog';
 import { pressDrag } from './pressDrag';
-import { trackClipboard } from './trackClipboard';
+import { appClipboard } from '../appClipboard';
 import type { Draft, SongEdits } from './songEdits';
 import { clipsLabel } from '../../core/undoLabels';
 
@@ -245,11 +245,10 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
     select(after);
     focus(after[0]);
   };
-  /** Copies the selected clips to the clipboard. Returns how many. */
+  /** Copies the selected clips to the clipboard. Returns how many, and what else the user is to know. */
   const copy = () => {
     const copied = copyOfClips(song, selected);
-    if (copied) trackClipboard.write(copied);
-    return selected.length;
+    return { n: selected.length, more: copied ? appClipboard.write(copied, song) : '' };
   };
   /** Pastes copied clips from a beat on, the topmost on a track. linked: they are to stay the same as those copied, where these are still in the song. Returns where they end, if they are in place. */
   const paste = ({ rows, lines }: Extract<Copied, { kind: 'clips' }>, trackId: string, beat: number, linked = false): number | undefined => {

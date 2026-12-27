@@ -44,7 +44,7 @@ import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { SnapChoice } from '../tracks/snapChoice';
 import { takePeaks } from '../tracks/takePeaks';
 import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
-import { trackClipboard } from '../tracks/trackClipboard';
+import { appClipboard, holdKey, only } from '../appClipboard';
 import { SoloToggle } from '../tracks/trackMix';
 import { useClipActs } from '../tracks/useClipActs';
 import { useClips, type ClipPicks, type TimelineView } from '../tracks/useClips';
@@ -172,9 +172,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const moved = (e: React.PointerEvent) => { mouse.current = e.pointerType === 'mouse' ? view.beatAt(e.clientX) : null; };
   const left = () => { mouse.current = null; };
   const paste = (linked: boolean) => {
-    const copied = trackClipboard.read();
-    if (copied?.kind !== 'clips') { flash('Nothing to paste yet: copy a clip first.'); return; }
-    clips.paste(copied, trackId, snapTo(mouse.current ?? transport.position(), grid), linked);
+    const beat = mouse.current;
+    appClipboard.ask(only('clips', x => { clips.paste(x, trackId, snapTo(beat ?? transport.position(), grid), linked); }), linked);
   };
   const onKey = (e: React.KeyboardEvent): boolean => {
     const field = !!(e.target as HTMLElement).closest('input,select,textarea,[role=menu],[role=dialog]'), k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
@@ -201,7 +200,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
 
   return (
     <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (alone ? ' alone' : '') + (lifted.length ? ' lifting' : '')} aria-label="Recording editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
-      onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
+      onKeyDown={e => { if (onKey(e)) { holdKey(e); e.stopPropagation(); } }}>
       <Toolbar id="recording" className="viewbar" nodes={{
         close: <CloseEditor what="the recording editor" onClose={onClose} />,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'}</span>,

@@ -7,12 +7,16 @@ import { asChosen, instrumentName, withInfo, type ExampleInfo, type FoundModules
 import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
-import { trackClipboard } from './ui/tracks/trackClipboard';
+import { appClipboard, only } from './ui/appClipboard';
+import { pasteItems } from './ui/copyEntries';
+import { copyInstrument, copySong } from './ui/copyThing';
+import { usePasting } from './ui/usePasting';
+import type { ThingOf } from './core/pasted';
 import { isAudioClip } from './core/audioClips';
 import { membersOf } from './core/groups';
 import { isEffectTrack } from './core/sends';
 import { makeGroup } from './core/groupTrack';
-import { addedTrack, addTrack, duplicateTrack, engineId, pasteTrack, removeTrack, songFromPatch, swapInstrument, trackName, updateInstrument, updateInstruments, type Song, type Track } from './core/song';
+import { addedTrack, addTrack, addTrackAfter, duplicateTrack, engineId, pasteTrack, removeTrack, songFromPatch, swapInstrument, trackName, updateInstrument, updateInstruments, type Song, type Track } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { addedModules } from './core/undoLabels';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
@@ -35,13 +39,13 @@ import type { Actions } from './ui/context';
 import { Defs } from './ui/controls';
 import { ModuleHelp } from './ui/help';
 import { ModuleMenu, subMenu, type ModMenuItem } from './ui/moduleMenu';
-import { makeClip, pasteClip, readClip, writeClip } from './core/clipboard';
+import { makeClip, pasteClip, type Clip as CopiedModules } from './core/clipboard';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
 import { assignMidi, clearMidiCc, removeMidi, setKnobs as setKnobsIn } from './core/moduleOps';
 import { polyLayout, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
 import { instrumentStore } from './ui/library';
-import { savedSongs } from './ui/songLibrary';
+import { savedSongs, upToDate } from './ui/songLibrary';
 import { backToOriginal, useOriginals } from './ui/originals';
 import { counterpartsAt } from './core/originalInstrument';
 import { SongDialog } from './ui/songDialog';
@@ -440,12 +444,13 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flash(msg);
   }, [setSong, flash]);
 
-  /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. */
-  const newTrack: LoadInstrument = (p, name, info) => {
-    const next = addTrack(song, name ? asChosen(p, name, info) : p, getSettings().trackPalette);
+  /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. after: the track it goes below, if not last. */
+  const newTrack = (p: Patch, name: string, info?: ExampleInfo, after?: string) => {
+    const given = name ? asChosen(p, name, info) : p, palette = getSettings().trackPalette;
+    const next = after ? addTrackAfter(song, given, after, palette) : addTrack(song, given, palette), made = addedTrack(song, next)!;
     changeSong(() => next, name ? `Added a track with “${name}”` : 'Added a track');
-    showTrack(next.tracks[next.tracks.length - 1].id);
-    if (name && isEffectTrack(next.tracks[next.tracks.length - 1])) {
+    showTrack(made.id);
+    if (name && isEffectTrack(made)) {
       flash(`Added the effect track “${name}”. Turn up → ${name} on the tracks that should go through it.`);
       return;
     }
@@ -471,15 +476,14 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     if (settings.view === 'tracks') showView('split');
     flash('Added TRACK IN. Patch its V/Oct and Gate, as from a keyboard, and it plays this track’s notes.');
   };
-  /** Copies a track to the clipboard. */
+  /** Copies a track to the clipboard. Returns what else the user is to know. */
   const trackToClipboard = (id: string) => {
     const copied = copyTrack(song, id);
-    if (copied) trackClipboard.write(copied);
+    return copied ? appClipboard.write(copied, song) : '';
   };
-  /** Adds the copied track after a track, and shows it. */
-  const pasteAfter = (id: string) => {
-    const copied = trackClipboard.read();
-    if (copied?.kind !== 'track') return;
+  /** Adds a copied track, or one with a copied instrument, after a track, and shows it. */
+  const pasteAfter = (id: string, copied: ThingOf<'track' | 'instrument'>) => {
+    if (copied.kind === 'instrument') { newTrack(copied.patch, copied.name, undefined, id); return; }
     const next = pasteTrack(song, copied.track, id, copied.members), what = `${copied.track.isGroup ? 'group' : 'track'} “${trackName(copied.track)}”`;
     changeSong(() => next, `Pasted the ${what}`);
     showTrack(addedTrack(song, next)!.id);
@@ -522,9 +526,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     // The dialog is about the track on show, so another is shown first
     onProperties: id => { if (id !== track.id) trackActions.onShow(id); setLibOpen(true); },
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
-    onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPaste: pasteAfter, onGroup: groupTrack,
-    onCopy: id => { trackToClipboard(id); flash('Copied the track, with its instrument and clips. Paste adds it below the track shown.'); },
-    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); }, onAnalyse: id => analyse({ track: id }), onFreeze: freeze };
+    onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPasted: pasteAfter, onGroup: groupTrack,
+    onCopy: id => { const more = trackToClipboard(id); flash(`Copied the track, with its instrument and clips. Paste adds it below the track shown.${more}`); },
+    onCut: id => { trackToClipboard(id); dropTrack(id, 'Cut'); }, onAnalyse: id => analyse({ track: id }), onFreeze: freeze, onCopyInstrument: t => flash(copyInstrument(t.instrument)) };
 
   /**
    * Replaces the whole rack, with its name and other details, in one undoable step. info: for
@@ -583,7 +587,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       else setDialog(d);
     },
   });
-  const songActions: SongActions = {
+  const songActions: Omit<SongActions, 'onPaste'> = {
     onManage: () => setDialog('song'),
     ...(aiOn ? { onModify: () => setDialog('modifySong') } : {}),
     onNew: () => {
@@ -593,8 +597,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
     onReload: s => { loadSong(s, `Reloaded the song “${songName(s)}”`); flash(`Reloaded “${songName(s)}”. Undo brings back your changes.`); },
+    onCopy: () => flash(copySong(song)),
     onMidi: f => void midi.open(f),
   };
+  /** Opens a file that is no sound: a song, an instrument or something copied by what its text says, or else a MIDI or tracker file. */
+  const openFile = (f: File) => { if (/\.(json|txt)$/i.test(f.name) || f.type === 'application/json') void appClipboard.open(f); else if (/^(image|video|text)\/|pdf$/.test(f.type)) flash(`${f.name}: this kind of file cannot be opened here.`); else void midi.open(f); };
   /** Opens a song from the Welcome dialog and plays it. */
   const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(engine); playWhenReady(); };
   /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
@@ -649,6 +656,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }, [song, flash]);
 
   const menuAction = (a: MenuAction) => {
+    if (a === 'copy') { flash(copyInstrument(root, name)); return; }
     if (a === 'manage') setLibOpen(true);
     else if (a === 'new') load(NO_MODULES, 'Untitled');
     else change(p => ({ ...p, cables: [] }), 'Removed all cables');
@@ -766,20 +774,24 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
 
   const copyMods = useCallback((ids: string[]) => {
     if (!ids.length) return;
-    writeClip(makeClip(patchRef.current, ids));
-    flash(`Copied ${what(ids)}. Paste with Ctrl+V (⌘V), or from the menu on a module name.`);
+    const more = appClipboard.write({ kind: 'modules', clip: makeClip(patchRef.current, ids) });
+    flash(`Copied ${what(ids)}. Paste with Ctrl+V (⌘V), or from the menu on a module name.${more}`);
   }, [patchRef, flash, what]);
 
-  /** Adds the clipboard's modules after module `after` (or at the end), and selects them. */
-  const pasteMods = useCallback((after: string | null, withCables: boolean) => {
-    const clip = readClip();
-    if (!clip) { flash('Nothing to paste yet: copy a module first.'); return; }
+  /** Adds copied modules after module `after` (or at the end), and selects them. */
+  const pasteMods = useCallback((after: string | null, withCables: boolean, clip: CopiedModules) => {
     const r = pasteClip(patchRef.current, clip, after, withCables);
     change(() => r.patch, `Pasted ${what(clip.modules)}`);
     setSelected(r.ids);
     reveal(r.ids);
     flash(`Pasted ${what(clip.modules)}${withCables ? ' with cables' : ''}. Undo removes ${r.ids.length === 1 ? 'it' : 'them'}.`);
   }, [patchRef, change, flash, what, reveal]);
+
+  const pasting = usePasting({
+    ctx: engine.ctx, flash, song, track, pasteAfter, loadInto, pasteMods, openFile,
+    showRack: () => { closeRoll(); if (getSettings().view === 'tracks') showView('split'); },
+    openSong: s => songActions.onLoad(upToDate(s)), opening: () => { if (welcomeOpen) closeWelcome(); },
+  });
 
   /** Copies the modules right after the last of them, with their own settings, and selects the copies. */
   const duplicateMods = useCallback((ids: string[], withCables: boolean) => {
@@ -1194,8 +1206,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       if (elsewhere) return;
       // Leave Ctrl+C alone while text is selected, so text can still be copied
       const textSelected = !!getSelection()?.toString();
-      if (k === 'c' && !textSelected && sel().length) { e.preventDefault(); copyMods(sel()); }
-      else if (k === 'v') { e.preventDefault(); const s = sel(); pasteMods(s.length ? s[s.length - 1] : null, e.shiftKey); }
+      // With no module selected, the whole instrument
+      if (k === 'c' && !textSelected) { e.preventDefault(); if (sel().length) copyMods(sel()); else flash(copyInstrument(rootRef.current)); }
+      else if (k === 'v') { const s = sel(); appClipboard.ask(only('modules', (x, shift) => pasteMods(s.length ? s[s.length - 1] : null, shift, x.clip)), e.shiftKey); }
       else if (k === 'd' && sel().length) { e.preventDefault(); duplicateMods(sel(), e.shiftKey); }
       else if (k === 'e' && sel().length) { e.preventDefault(); toggleBypass(sel()); }
       else if (k === 'g' && sel().length) { e.preventDefault(); if (e.shiftKey) ungroupMods(sel()); else groupMods(sel()); }
@@ -1203,7 +1216,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     };
     addEventListener('keydown', kd);
     return () => removeEventListener('keydown', kd);
-  }, [undo, redo, quickSave, saveSong, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, groupMods, ungroupMods, selectedRef, patchRef, learnRef, flash, hereRef, leaveTo]);
+  }, [undo, redo, quickSave, saveSong, sel, copyMods, pasteMods, duplicateMods, removeMods, toggleBypass, groupMods, ungroupMods, selectedRef, patchRef, learnRef, flash, hereRef, leaveTo, rootRef]);
 
   const rectSel = useRectSelect({ rack, scroller, selected: getSelected, setSelected, touchLock, touchDrag });
 
@@ -1258,7 +1271,6 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** The menu entries for a module, or for the selection it is part of. */
   const modMenuItems = (ids: string[]): ModMenuItem[] => {
     const n = ids.length > 1 ? ` ${ids.length} modules` : '';
-    const hasClip = !!readClip();
     const subs = patch.modules.filter(m => ids.includes(m.id) && m.sub);
     // Presets are for one module at a time
     const presets = ids.length === 1 && patch.modules.some(m => m.id === ids[0] && hasPresets(m));
@@ -1266,8 +1278,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       { act: 'copy', label: `Copy${n}`, keys: 'Ctrl+C' },
       { act: 'dup', label: `Duplicate${n}`, keys: 'Ctrl+D' },
       { act: 'dupc', label: `Duplicate${n} with cables`, keys: 'Ctrl+Shift+D' },
-      { act: 'paste', label: 'Paste after this', keys: 'Ctrl+V', disabled: !hasClip, sep: true },
-      { act: 'pastec', label: 'Paste after this with cables', keys: 'Ctrl+Shift+V', disabled: !hasClip },
+      ...pasteItems('Paste after this', undefined, { act: 'pastec', label: 'Paste after this with cables' }),
       { act: 'bypass', label: ids.every(id => patch.modules.find(m => m.id === id)?.bypass) ? `Stop bypassing${n}` : `Bypass${n}`, keys: 'Ctrl+E', sep: true },
       { act: 'group', label: `Make sub-patch${n ? ' of' + n : ''}`, keys: 'Ctrl+G', sep: true },
       ...subMenu('subpatch', 'Sub-patch', subs.length ? [
@@ -1288,7 +1299,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     const last = ids[ids.length - 1];
     if (act === 'copy') { setSelected(ids); copyMods(ids); }
     else if (act === 'dup' || act === 'dupc') duplicateMods(ids, act === 'dupc');
-    else if (act === 'paste' || act === 'pastec') pasteMods(last, act === 'pastec');
+    else if (act === 'paste' || act === 'pastec') pasting.afterModule(last, act === 'pastec');
     else if (act === 'all') setSelected(patchRef.current.modules.map(m => m.id));
     else if (act === 'init' || act === 'rand') setKnobs(ids, act === 'rand');
     else if (act === 'presets') setPresetFor(ids[0]);
@@ -1305,7 +1316,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       if (act === 'forgetsub') deleteSaved(savedSubs, m.sub.name);
       else flash(saveSub(m) ? `Saved “${m.sub.name}” in My sub-patches: it is now in the Add module panel.` : 'This browser would not let the page store data.');
     }
-  }, [copyMods, duplicateMods, pasteMods, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub, showModules]);
+  }, [copyMods, duplicateMods, pasting, removeMods, patchRef, setKnobs, toggleBypass, groupMods, ungroupMods, flash, hereRef, openSub, showModules]);
 
   return (
     <div className="app">
@@ -1328,7 +1339,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={layoutOf(settings.view, !!roll)} at={settings.splitAt} onView={pickView}
-          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={songActions} onOpen={editNotes} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
+          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && !notesOpen && <RecordingEditor key={home.slot ? roll : opened!.track} engine={engine} song={home.song} clipId={roll} opened={opened!} picks={picks} edits={home.edits} grid={home.slot ? { song, launch: recording.launch } : undefined} recording={recording}

@@ -1,16 +1,7 @@
-// Copy and paste of modules, kept in the browser's storage.
-import { beforeEach, describe, expect, it } from 'vitest';
-import { makeClip, pasteClip, readClip, writeClip } from '../../src/core/clipboard';
+// Copy and paste of modules.
+import { describe, expect, it } from 'vitest';
+import { makeClip, pasteClip, sanitizeClip } from '../../src/core/clipboard';
 import { ids, voicePatch, wires } from '../fixtures';
-
-/** A minimal in-memory localStorage, as Node has none by default. */
-beforeEach(() => {
-  const store = new Map<string, string>();
-  globalThis.localStorage = {
-    getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)), removeItem: k => void store.delete(k),
-    clear: () => store.clear(), key: i => [...store.keys()][i] ?? null, get length() { return store.size; },
-  } as Storage;
-});
 
 describe('makeClip', () => {
   it('copies the modules in rack order with the cables between them and into them', () => {
@@ -41,6 +32,11 @@ describe('pasteClip', () => {
     expect(pasteClip(gone, clip, null, true).patch.cables.length - p.cables.length).toBe(1);
   });
 
+  it('with cables, leaves alone a module of another kind that has the same id in another instrument', () => {
+    const p = voicePatch(), clip = makeClip(p, ['vcf']), other = { modules: [{ ...p.modules.find(m => m.id === 'vcf')!, id: 'vco' }], cables: [] };
+    expect(pasteClip(other, clip, null, true).patch.cables).toEqual([]);
+  });
+
   it('does not copy MIDI mappings, so copies are not played by the originals\' controllers', () => {
     const p = voicePatch();
     p.modules[2] = { ...p.modules[2], midi: { cutoff: { cc: 74, ch: 1 } } };
@@ -55,20 +51,16 @@ describe('pasteClip', () => {
   });
 });
 
-describe('the stored clipboard', () => {
-  it('reads back what was written', () => {
+describe('modules read back', () => {
+  it('are as they were copied', () => {
     const c = makeClip(voicePatch(), ['vcf', 'vca']);
-    writeClip(c);
-    expect(readClip()).toEqual(c);
+    expect(sanitizeClip(JSON.parse(JSON.stringify(c)))).toEqual(c);
   });
 
-  it('is empty when nothing or garbage is stored, and drops unknown modules and dangling cables', () => {
-    expect(readClip()).toBeNull();
-    localStorage.setItem('modsynth.clip.v1', '{not json');
-    expect(readClip()).toBeNull();
+  it('are none in garbage, and unknown modules and dangling cables are dropped', () => {
+    for (const x of [null, 5, {}, { modules: [] }, { modules: [null, 7, { type: 'vco' }] }, { modules: 'x' }]) expect(sanitizeClip(x)).toBeNull();
     const c = makeClip(voicePatch(), ['vcf', 'vca']);
-    writeClip({ ...c, modules: [c.modules[0], { id: 'x', type: 'theremin' as never, params: {} }] });
-    const back = readClip()!;
+    const back = sanitizeClip({ ...c, modules: [c.modules[0], { id: 'x', type: 'theremin' as never, params: {} }] })!;
     expect(back.modules.map(m => m.id)).toEqual(['vcf']);
     expect(back.cables).toEqual([]); // its only cable went to the VCA, which is not in the clip
   });

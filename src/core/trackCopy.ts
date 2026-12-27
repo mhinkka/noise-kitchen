@@ -1,4 +1,4 @@
-// Whole tracks and clips copied from a song, to be pasted into it or another one. Pure rules; ui/tracks/trackClipboard.ts
+// Whole tracks and clips copied from a song, to be pasted into it or another one. Pure rules; ui/appClipboard.ts
 // keeps what was copied.
 import { sanitizeSong, type Clip, type Song, type Track } from './song';
 import { membersOf } from './groups';

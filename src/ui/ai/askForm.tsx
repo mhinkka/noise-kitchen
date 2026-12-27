@@ -7,6 +7,7 @@ import { useDivider } from '../divider';
 import { ASSISTANT_FIELD, setSettings, useSettings } from '../settings';
 import type { AssistantLoop } from './assistantLoop';
 import { takesNow, useAssistantWay } from './assistantAccess';
+import { copiedFile, looksCopied } from './attach';
 import { AttachmentChips } from './attachmentChips';
 import { draft, useDraftFiles, useDraftProblem, useDraftText } from './draft';
 
@@ -62,7 +63,9 @@ export function AskForm({ loop, running, focus, field, onFiles }: {
       <textarea ref={field} value={text} rows={2} style={{ minHeight: `min(${height}px, 50vh)` }} aria-label={running ? 'Add guidance for the assistant' : 'Ask the assistant'}
         placeholder={running ? 'Add guidance… (read at the assistant’s next step)' : 'Ask the assistant… (Enter sends, Shift+Enter starts a new line)'}
         onChange={e => draft.set(e.target.value)}
-        onPaste={e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); onFiles(f); } }}
+        onPaste={e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); onFiles(f); return; }
+          const said = e.clipboardData.getData('text/plain');
+          if (looksCopied(said)) { e.preventDefault(); void copiedFile(said).then(x => onFiles([x])); } }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
       <div className="ai-ask-buttons">
         <button type="button" className="ai-attach" aria-label="Attach files" onClick={() => void choose()} data-tip-title="Attach files"

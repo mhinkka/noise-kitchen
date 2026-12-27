@@ -10,7 +10,8 @@ import { clipsLabel } from '../../core/undoLabels';
 import { useLatest } from '../hooks';
 import { pressDrag } from '../tracks/pressDrag';
 import type { SongEdits } from '../tracks/songEdits';
-import { trackClipboard } from '../tracks/trackClipboard';
+import type { ThingOf } from '../../core/pasted';
+import { appClipboard, only } from '../appClipboard';
 import { addsToSelection } from '../selectMore';
 import type { SlotHandlers } from './slotRow';
 
@@ -43,21 +44,27 @@ export function useSlots({ song, shownId, edits, launch, scroller, inset, flash,
   const copy = (cut = false) => {
     const copied = copyOfSlots(song, selected);
     if (!copied) return;
-    trackClipboard.write(copied);
+    const more = appClipboard.write(copied, song);
     if (cut) remove();
-    flash(`${cut ? 'Cut' : 'Copied'} ${selected.length === 1 ? 'the clip' : `${selected.length} clips`}. Paste puts ${selected.length === 1 ? 'it' : 'them'} where the mouse is, here or on the timeline.`);
+    flash(`${cut ? 'Cut' : 'Copied'} ${selected.length === 1 ? 'the clip' : `${selected.length} clips`}. Paste puts ${selected.length === 1 ? 'it' : 'them'} where the mouse is, here or on the timeline.${more}`);
+  };
+  /** Where something new goes: the place chosen, or the first empty one of the track on show, if there is one. */
+  const placeFor = (): SlotAt | undefined => {
+    const chosen = selected[0] ? slotPlace(song, selected[0]) : undefined, scene = scenesOf(song).find(x => !slotOf(song, shownId, x.id));
+    return chosen ?? (scene && { trackId: shownId, sceneId: scene.id });
   };
   /** Pastes copied clips: at a place, or else the chosen one, or the first empty one of the track on show. */
-  const paste = (at?: SlotAt, linked = false) => {
-    const copied = trackClipboard.read(), chosen = selected[0] ? slotPlace(song, selected[0]) : undefined;
-    if (copied?.kind !== 'clips') { flash('Copy a clip first, here or on the timeline.'); return; }
-    const to = at ?? chosen ?? { trackId: shownId, sceneId: scenesOf(song).find(x => !slotOf(song, shownId, x.id))?.id ?? '' };
+  const paste = (copied: ThingOf<'clips'>, at?: SlotAt, linked = false) => {
+    const to = at ?? placeFor() ?? { trackId: shownId, sceneId: '' };
     const { song: next, ids, lost } = pasteSlots(song, copied.rows, to.trackId, to.sceneId, linked);
     if (!ids.length) { flash('There is no room for the clips here.'); return; }
     edits.change(s => (s === song ? next : pasteSlots(s, copied.rows, to.trackId, to.sceneId, linked).song), `${clipsLabel('Pasted', ids.length)}${linked ? ', linked' : ''}`);
     select(ids);
     if (lost) flash(`${lost === 1 ? 'One clip' : `${lost} clips`} found no place.`);
   };
+  const pasteNow = useLatest(paste);
+  /** Pastes from the menu of a place. */
+  const pasteFrom = (at: SlotAt, linked: boolean) => { void appClipboard.fetch(only('clips', (x, shift) => pasteNow.current(x, at, shift)), linked); };
   /** Copies of the selected clips in the next scenes with room for them. */
   const duplicate = (linked = false) => {
     if (!selected.length) return;
@@ -118,7 +125,7 @@ export function useSlots({ song, shownId, edits, launch, scroller, inset, flash,
     const at = cell ? { trackId: cell.closest<HTMLElement>('[data-track]')!.dataset.track!, sceneId: cell.dataset.scene! } : undefined, clip = at && slotOf(song, at.trackId, at.sceneId);
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && !e.altKey) {
-      if (k === 'v') paste(at, e.shiftKey);
+      if (k === 'v') appClipboard.ask(only('clips', (x, shift) => paste(x, at, shift)), e.shiftKey);
       else if (!selected.length || target.closest('.trk-name,.trk-grip')) return false;
       else if (k === 'd') duplicate(e.shiftKey);
       else if ((k === 'c' || k === 'x') && !e.shiftKey && !getSelection()?.toString()) copy(k === 'x');
@@ -140,7 +147,7 @@ export function useSlots({ song, shownId, edits, launch, scroller, inset, flash,
     return true;
   };
 
-  return { selected, select, over, menu, closeMenu: () => setMenu(null), on, key, add, copy, paste, duplicate, unlink, remove, nameOf: (at: SlotAt) => `${trackName(song.tracks.find(t => t.id === at.trackId)!)}, ${sceneName(song, at.sceneId)}` };
+  return { selected, select, over, menu, closeMenu: () => setMenu(null), on, key, add, copy, paste, pasteFrom, placeFor, duplicate, unlink, remove, nameOf: (at: SlotAt) => `${trackName(song.tracks.find(t => t.id === at.trackId)!)}, ${sceneName(song, at.sceneId)}` };
 }
 
 /** The selection of the grid and what is done with it. */

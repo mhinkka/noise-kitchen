@@ -2,6 +2,7 @@
 // colour and how many there are. Shared by menu tooltips and the Instrument properties dialog.
 import { moduleUseText, type ModuleUse } from '../core/instrumentInfo';
 import { moduleTip } from './moduleTip';
+import { TIP_PRESS } from './properties/tipOpens';
 
 /**
  * The chips for a list of module uses; "None" for an empty list. A sub-patch opens up into a group:
@@ -37,7 +38,7 @@ function tipOf(u: ModuleUse) {
 
 /** One module's chip, or one sub-patch's group, which draws its contents with this same function. */
 function Chip({ u, onPick }: { u: ModuleUse; onPick?: PickModule }) {
-  const pick = onPick && { role: 'button', tabIndex: 0, onClick: () => onPick([u]), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick([u]); } } };
+  const pick = onPick && { role: 'button', tabIndex: 0, [TIP_PRESS]: '', onClick: () => onPick([u]), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick([u]); } } };
   const style = { '--mc': u.color } as React.CSSProperties;
   const label = <>{u.name}{u.count > 1 && <small>×{u.count}</small>}</>;
   if (!u.inner?.length) return <i className={'modchip' + (u.sub === undefined ? '' : ' modsub')} style={style} {...tipOf(u)} {...pick}>{label}</i>;

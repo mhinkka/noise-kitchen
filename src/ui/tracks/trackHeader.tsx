@@ -18,7 +18,7 @@ import { useSettings } from '../settings';
 import { Swatches } from '../swatches';
 import { BinIcon } from '../deleteButton';
 import type { SongEdits } from './songEdits';
-import { trackClipboard } from './trackClipboard';
+import { pasteItems } from '../copyEntries';
 import { GroupButton, type GroupFolds } from './groupView';
 import type { Ducks } from '../../core/ducking';
 import { DuckMenu, duckChoices } from './duckMenu';
@@ -54,7 +54,7 @@ export interface TrackActions extends InstrumentActions {
   /** Copies a track to the clipboard; onCut also deletes it. */
   onCopy(id: string): void;
   onCut(id: string): void;
-  /** Pastes a copied track after this one. */
+  /** Pastes what is on the clipboard: a track or an instrument below this track, and clips on it. */
   onPaste(id: string): void;
   /** Makes a new group with a track in it. */
   onGroup(id: string): void;
@@ -174,7 +174,7 @@ export function TrackHeader({ track: t, number, engine, ducks, lineActions, effe
             ...(actions.reloading(t.id) ? [{ act: 'reload', label: 'Reload instrument' }] : []),
             { act: 'copy', label: `Copy ${what}`, keys: 'Ctrl+C', sep: true },
             { act: 'cut', label: `Cut ${what}`, keys: 'Ctrl+X' },
-            { act: 'paste', label: 'Paste track below', keys: 'Ctrl+V', disabled: trackClipboard.read()?.kind !== 'track' },
+            ...pasteItems('Paste below', 'Puts a copied track, or an instrument as a new track, below this one. Copied clips go on this track.'),
             { act: 'dup', label: `Duplicate ${what}`, keys: 'Ctrl+D' },
             ...subMenu('place', 'Move and group', [
               { act: 'up', label: 'Move up', disabled: !group.step(-1) },

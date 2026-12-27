@@ -3,7 +3,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addZone, EMPTY_MULTI } from '../../src/core/multi';
 import { addSample, exportSamples, getBuffer, importSamples, listSamples, onSampleSounds, setSamples, storedSample } from '../../src/audio/samples';
-import { writeClip } from '../../src/core/clipboard';
 import { emptySub } from '../sampleFixtures';
 import { placeCounts, samplePlaces } from '../../src/core/sampleUse';
 import { songFromPatch, type Song } from '../../src/core/song';
@@ -17,7 +16,7 @@ import { sampleHolders } from '../../src/ui/samples/sampleHolders';
 import { savedSongs } from '../../src/ui/songLibrary';
 import { install } from '../../src/ui/subLibraries';
 import { saveSub } from '../../src/ui/subLibrary';
-import { trackClipboard } from '../../src/ui/tracks/trackClipboard';
+import { appClipboard } from '../../src/ui/appClipboard';
 
 let texts: Map<string, string>, deeds: Deed[], failed: ReturnType<typeof vi.fn>, edits: SampleEdits;
 const ctx = { sampleRate: 48000, decodeAudioData: async (b: ArrayBuffer) => ({ duration: b.byteLength }) } as unknown as BaseAudioContext;
@@ -119,18 +118,18 @@ describe('the places that use a sample', () => {
     ['an installed library', () => install({ name: 'Lib', description: '', subs: [{ name: 'Inner', module: inSub }] }), 'Library “Lib”'],
     ['a module preset', () => savePreset(sampler, 'Hit'), 'Module preset “Hit”'],
     ['a preset of a MULTI', () => savePreset(multi, 'Kit'), 'Module preset “Kit”'],
-    ['copied modules', () => writeClip({ modules: [sampler], cables: [], inputs: [] }), 'Modules copied last'],
-    ['copied clips', () => trackClipboard.write({ kind: 'clips', rows: [withClip.tracks[0].clips] }), 'Track or clips copied last'],
-    ['a copied track', () => trackClipboard.write({ kind: 'track', track: withClip.tracks[0] }), 'Track or clips copied last'],
+    ['copied modules', () => void appClipboard.write({ kind: 'modules', clip: { modules: [sampler], cables: [], inputs: [] } }), 'What was copied last'],
+    ['copied clips', () => void appClipboard.write({ kind: 'clips', rows: [withClip.tracks[0].clips] }), 'What was copied last'],
+    ['a copied track', () => void appClipboard.write({ kind: 'track', track: withClip.tracks[0] }), 'What was copied last'],
   ])('include %s', (_what, make, text) => {
-    trackClipboard.write({ kind: 'clips', rows: [] });
+    appClipboard.write({ kind: 'clips', rows: [] });
     expect(found()).toEqual([]);
     make();
     expect(found()).toEqual([text]);
   });
 
   it('include the open song, with the track to go to, and are counted', () => {
-    trackClipboard.write({ kind: 'clips', rows: [] });
+    appClipboard.write({ kind: 'clips', rows: [] });
     const holders = sampleHolders(withClip);
     expect(samplePlaces(holders, ID)).toEqual([{ text: 'This song: Lead: 1 clip', track: withClip.tracks[0].id }]);
     expect(placeCounts(holders)).toEqual(new Map([[ID, 1]]));
