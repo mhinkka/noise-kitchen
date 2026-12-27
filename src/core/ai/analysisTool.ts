@@ -3,7 +3,10 @@
 // the tool, the check of its input, and the words for what was measured (core/analysis/soundFacts.ts); ai/soundAnalyst.ts does the work.
 // Numbers and words rather than a picture: they are more exact and stay in the conversation. See decisions 92 and 151.
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import type { Likeness } from '../analysis/likeness';
 import type { Melody } from '../analysis/melody';
+import type { MusicHeard } from '../analysis/musicHeard';
+import type { Pitch } from '../analysis/pitch';
 import { FLOOR_DB, hzText } from '../analysis/scale';
 import { OCTAVES, type SoundFacts } from '../analysis/soundFacts';
 import { pitchWords, timeText } from '../analysis/words';
@@ -20,6 +23,7 @@ import type { SongPiece } from '../analysis/songParts';
 import type { Loop } from '../wavFile';
 import { barsText, measurePlan, type Stretch } from './measureTool';
 import { melodyFacts } from './melodyOps';
+import { musicFacts } from './heardOps';
 import { sampleInSong } from './playedAt';
 import { Fields } from './opFields';
 import { pitchOf as pitchGiven } from './operations';
@@ -35,9 +39,10 @@ const MOST_HOLD = 4, RINGS = 3;
 export const ANALYSIS_TOOL: BetaTool = {
   name: 'analyze_sound', eager_input_streaming: true,
   description: `Analyses sound, as you cannot hear it. Changes nothing. Give either
-- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time; and at which note the song plays it, which makes it faster and shorter or slower and longer than measured. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Also whether its waves can become a wavetable for WAVE.
+- samples: up to ${MOST_SAMPLES} samples by id or name (list_saved and read_instrument name them). For each: length, loudness, clipping, silence at its ends, its note and how sure that is, the level in each of ten octaves, the strongest partials, how noisy it is, attack and decay, when things start in it, and its course in time; and at which note the song plays it, which makes it faster and shorter or slower and longer than measured. If one voice hums, sings, whistles or plays a melody in it, also that melody: its notes, a guess at its tempo and its likely keys; then addMelody of edit_song writes it. Of one of 6 seconds or more also its music: tempos that fit with the likeliest first, bars, keys and chords bar by bar, as guesses; then useHeard of edit_song makes the song fit it. Also whether its waves can become a wavetable for WAVE.
 - or track, and perhaps against: a track of the song over a few bars: its level, octaves, partials, how wide it is, its first attack, when things start and its course in time, and where another track or the rest of the mix covers it. For loudness and balance alone use measure_song.
 - or track and note: that one note played on the track's instrument alone, apart from the song, without the track's volume, pan, sends and lines. It tells the most of a sound you shape with edit_instrument: how far it is in tune, its attack and what it does when let go, its partials and course, which notes that overlap would blur. Use it before and after a change to see what it did, at a note and length the clips play (read_instrument tells them). With against, another track plays the same note, to compare two instruments; tracks that are off or muted can be tested too.
+With track, like names a sample to come near to, such as one note of a recorded instrument, or some seconds of a recording where a part stands alone: you get how alike the two are, 0 to 100, whatever their levels, and where they differ. Play the note the sample has. Change the knobs that would mend the largest difference, and measure again: the number is there to climb by, each time the same way. Over about 85 is close, under 50 another sound. Sounds with chorus, noise or slow movement never reach 100. against a track with a note tells the same of that track.
 These are numbers, not hearing: say what they suggest (“probably a snare”) as a guess, and what was measured as measured.`,
   input_schema: {
     type: 'object', additionalProperties: false,
@@ -48,6 +53,9 @@ These are numbers, not hearing: say what they suggest (“probably a snare”) a
       note: { type: 'string', description: 'With a track: a test note, such as “C4”, or the pitch of a drum. No bars then.' },
       hold: { type: 'number', description: `With a note: how many seconds it is held, up to ${MOST_HOLD}; 1 if left out. What rings on after it is heard too.` },
       velocity: { type: 'integer', description: 'With a note: how hard it is struck, 1 to 100; 80 if left out.' },
+      like: { type: 'string', description: 'With a track: a sample (id or name) to compare it with. For bars, of the same music.' },
+      likeFrom: { type: 'number', description: 'With like: from which second of the sample; its start if left out.' },
+      likeTo: { type: 'number', description: 'With like: up to which second.' },
       bar: { type: 'integer', description: 'With a track: the first bar, from 1. Left out: where most happens.' },
       bars: { type: 'integer', description: 'With a track: how many bars, at most 20 seconds of them.' },
     },
@@ -56,23 +64,35 @@ These are numbers, not hearing: say what they suggest (“probably a snare”) a
 
 /** A test note: the song that plays only it, where in that it starts and ends with what rings on, and how long it is held, in seconds. */
 export interface TestNote { song: Song; name: string; pitch: number; at: Stretch; hold: number }
-/** What is compared: the same note on another track. */
-export interface TestAsked { test: TestNote; over?: TestNote }
+/** A sample to compare with, as it was named, and the seconds of it. */
+export interface LikeAsked { sample: string; from?: number; to?: number }
+/** What came of that. */
+export interface LikeTold { name: string; asked: LikeAsked; pitch: Pitch | null; found: Likeness | null }
+/** What is compared: the same note on another track, or a sample. */
+export interface TestAsked { test: TestNote; over?: TestNote; like?: LikeAsked }
 
 /** What is asked: samples as they were named, one note on a track's instrument, or pieces of the song over some bars. */
 export type AnalysisAsked =
   | { samples: string[] }
   | TestAsked
-  | { piece: SongPiece; name: string; over?: { piece: SongPiece; name: string }; at: Stretch };
+  | { piece: SongPiece; name: string; over?: { piece: SongPiece; name: string }; at: Stretch; like?: LikeAsked };
+
+/** Reads the sample to compare with. */
+function likeAsked(f: Fields): LikeAsked | undefined {
+  const sample = f.optStr('like'), from = f.optNum('likeFrom', 0, 36_000), to = f.optNum('likeTo', 0, 36_000);
+  if (sample === undefined) { if (from !== undefined || to !== undefined) throw new ToolInputError('“likeFrom” and “likeTo” need “like”.'); return undefined; }
+  if (to !== undefined && to <= (from ?? 0)) throw new ToolInputError('“likeTo” must be after “likeFrom”.');
+  return { sample, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) };
+}
 
 /** Reads a test note on a track's instrument, and on another to compare it with: each a song of that alone, at the tempo of the song, in whose second bar the note is played. */
 function testNotes(s: Song, f: Fields): TestAsked {
-  const t = trackIn(s, f.str('track')), other = f.optStr('against'), o = other === undefined ? undefined : trackIn(s, other), given = f.raw('note'), pitch = pitchGiven(given), hold = f.optNum('hold', 0.05, MOST_HOLD) ?? 1, vel = (f.optNum('velocity', 1, 100) ?? 80) / 100;
+  const t = trackIn(s, f.str('track')), other = f.optStr('against'), o = other === undefined ? undefined : trackIn(s, other), given = f.raw('note'), pitch = pitchGiven(given), hold = f.optNum('hold', 0.05, MOST_HOLD) ?? 1, vel = (f.optNum('velocity', 1, 100) ?? 80) / 100, like = likeAsked(f);
   f.done();
   if (pitch === undefined) throw new ToolInputError(`“note” must be a pitch such as “C4”, not ${JSON.stringify(given)}.`);
   if (o?.id === t.id) throw new ToolInputError('“against” must be another track.');
   const on = (x: Track) => testNoteOn(s, x, pitch, hold, vel);
-  return { test: on(t), ...(o ? { over: on(o) } : {}) };
+  return { test: on(t), ...(o ? { over: on(o) } : {}), ...(like ? { like } : {}) };
 }
 
 /** That note on one track. */
@@ -96,20 +116,20 @@ export function analysisAsked(s: Song, input: unknown): AnalysisAsked {
   }
   if (!f.has('track')) throw new ToolInputError('analyze_sound needs samples, or a track.');
   if (f.has('note')) return testNotes(s, f);
-  const key = f.str('track'), other = f.optStr('against'), plan = measurePlan(s, { bar: f.raw('bar'), bars: f.raw('bars') });
+  const key = f.str('track'), other = f.optStr('against'), plan = measurePlan(s, { bar: f.raw('bar'), bars: f.raw('bars') }), asked = likeAsked(f), like = asked ? { like: asked } : {};
   f.done();
   const mix = key.trim().toLowerCase() === 'mix' && !s.tracks.some(t => trackName(t).toLowerCase() === 'mix');
   if (mix) {
     if (other !== undefined) throw new ToolInputError('The whole mix cannot be compared with a part of itself: name a track.');
-    return { piece: 'mix', name: 'the whole mix', at: plan.whole };
+    return { piece: 'mix', name: 'the whole mix', at: plan.whole, ...like };
   }
   const t = trackIn(s, key), at = plan.of(t);
   if (other === undefined || other.trim().toLowerCase() === 'rest') {
-    return { piece: { track: t.id }, name: trackName(t), at, ...(s.tracks.length > 1 ? { over: { piece: { without: t.id }, name: 'the rest of the mix' } } : {}) };
+    return { piece: { track: t.id }, name: trackName(t), at, ...like, ...(s.tracks.length > 1 ? { over: { piece: { without: t.id }, name: 'the rest of the mix' } } : {}) };
   }
   const o = trackIn(s, other);
   if (o.id === t.id) throw new ToolInputError('“against” must be another track.');
-  return { piece: { track: t.id }, name: trackName(t), over: { piece: { track: o.id }, name: trackName(o) }, at };
+  return { piece: { track: t.id }, name: trackName(t), over: { piece: { track: o.id }, name: trackName(o) }, at, ...like };
 }
 
 /** The first loop that a MULTI of the song plays a sample with, in samples of its file. */
@@ -119,7 +139,7 @@ export function loopOf(s: Song, sample: string): Loop | undefined {
 }
 
 /** A sample analysed. rate: the sample rate of its file, if known; jump: how far its wave jumps where its loop goes round; melody: null if none could be followed, undefined where it was not looked for; waves: whether WAVE can play it as a wavetable. */
-export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null; waves?: boolean }
+export interface AnalysedSampleFacts { id: string; name: string; rate?: number; facts: SoundFacts; jump?: number; melody?: Melody | null; waves?: boolean; /** Its beat and harmony, where it was listened to for them. */ music?: MusicHeard }
 
 const db = (v: number) => (v <= FLOOR_DB + 20 ? '-' : `${Math.round(v)}`);
 const row = (levels: readonly number[]) => levels.map(db).join(' ');
@@ -145,7 +165,7 @@ const startsIn = (f: SoundFacts) => (f.hits.length > 1 ? { startsAt: `${f.hits.s
 const courseOf = (f: SoundFacts) => f.course.filter((_, i) => f.course.slice(i).some(m => m.octaves.some(v => db(v) !== '-'))).map(m => `${m.at.toFixed(2)} s: ${row(m.octaves)}`);
 
 /** What was measured of one sample, as an object of short texts: about 1,500 characters. */
-function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves }: AnalysedSampleFacts) {
+function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves, music }: AnalysedSampleFacts) {
   if (!f.peak) return { sample: name, id, length: timeText(f.secs), level: 'silent' };
   const inSong = sampleInSong(s, id, f.secs);
   const beats = f.hits.length >= RHYTHM && f.secs > 0.8 ? guessBeats(f.secs, s.bpm, s.beatsPerBar, name) : undefined;
@@ -157,11 +177,12 @@ function sampleObject(s: Song, { id, name, rate, facts: f, jump, melody, waves }
     ...(melody ? { melody: melodyFacts(melody) } : {}),
     [melody ? 'oneNote' : 'note']: melody ? 'none: it is a melody' : `${pitchWords(f.pitch)}${f.pitch ? (f.pitch.sure ? ' (sure)' : ' (not sure)') : ''}`,
     ...(melody === null ? { melody: 'none that could be followed: it works for one voice at a time, without much noise' } : {}),
+    ...(music ? { music: musicFacts(music) } : {}),
     ...(waves ? { wavetable: 'setWavetable of edit_instrument can make one of it' } : {}),
     ...madeOf(f),
     time: `attack ${timeText(f.attack)}, ${f.decay === undefined ? 'never 20 dB quieter than its loudest' : `20 dB quieter ${timeText(f.decay)} after its loudest`}`,
     ...startsIn(f),
-    ...(beats ? { ifItIsALoop: `${+beats.beats.toFixed(2)} beats at ${beats.bpm.toFixed(1)} bpm (a guess)` } : {}),
+    ...(beats && !music?.ways.length ? { ifItIsALoop: `${+beats.beats.toFixed(2)} beats at ${beats.bpm.toFixed(1)} bpm (a guess)` } : {}),
     course: courseOf(f),
     ...(jump === undefined ? {} : { loop: `its wave jumps by ${Math.round(jump * 100)}% of its peak where the loop goes round${jump > 0.1 ? ', which may click' : ''}` }),
   };
@@ -193,9 +214,25 @@ function releaseText(f: SoundFacts, hold: number): string {
   return `${down < 1 ? 'as loud as ever' : `${Math.round(down)} dB below its loudest`} when let go after ${timeText(hold)}, ${fell === undefined ? `and not ${FALLS} dB quieter ${RINGS} s later: it rings on, or never stops` : `then ${FALLS} dB quieter in ${timeText(fell)}`}`;
 }
 
-/** What was measured of a test note. */
-export function testNoteText(note: TestNote, f: SoundFacts, over?: { note: TestNote; facts: SoundFacts }): string {
-  return JSON.stringify({ ...testNoteObject(note, f), ...(over ? { against: testNoteObject(over.note, over.facts) } : {}),
+/** How far apart two notes may be to be compared as the same, in semitones. */
+const SAME_NOTE = 0.6;
+
+/** How alike a sound is to the one it is to come near to. */
+function alikeObject(l: Likeness | null) {
+  if (!l) return { alike: 'not known: one of the two is silent' };
+  const parts = [`tone ${l.tone}`, ...(l.course === undefined ? [] : [`course in time ${l.course}`]), ...(l.attack === undefined ? [] : [`attack ${l.attack}`])];
+  return { alike: `${l.score} of 100 (${parts.join(', ')})`, thisSoundBesideIt: l.differs.length ? l.differs.map(d => d.text) : ['no difference worth telling'] };
+}
+/** The same beside a sample. note: the pitch that was played, to warn where the sample has another. */
+function likeObject({ name, asked, pitch, found }: LikeTold, note?: number) {
+  const at = asked.from === undefined && asked.to === undefined ? '' : `, ${asked.from ?? 0} s to ${asked.to === undefined ? 'its end' : `${asked.to} s`}`;
+  return { like: { sample: `${name}${at}`, ...alikeObject(found),
+    ...(note !== undefined && pitch?.sure && Math.abs(pitch.note - note) > SAME_NOTE ? { note: `the sample sounds at ${pitchWords(pitch)}: play that note for a fair comparison` } : {}) } };
+}
+
+/** What was measured of a test note. over: another track that played it; like: the sample it was compared with. */
+export function testNoteText(note: TestNote, f: SoundFacts, over?: { note: TestNote; facts: SoundFacts; found: Likeness | null }, like?: LikeTold): string {
+  return JSON.stringify({ ...testNoteObject(note, f), ...(like ? likeObject(like, note.pitch) : {}), ...(over ? { against: { ...testNoteObject(over.note, over.facts), ...alikeObject(over.found) } } : {}),
     howToRead: `${HOW_TO_READ} The track's volume, pan, sends and lines are left out, and knobs with a line stand at their own values.` });
 }
 
@@ -211,12 +248,13 @@ function testNoteObject({ song, name, pitch, hold }: TestNote, f: SoundFacts) {
 }
 
 /** What was measured of a piece of the song, and of another over the same bars. */
-export function pieceText(s: Song, asked: Extract<AnalysisAsked, { piece: SongPiece }>, of: SoundFacts, over?: SoundFacts): string {
+export function pieceText(s: Song, asked: Extract<AnalysisAsked, { piece: SongPiece }>, of: SoundFacts, over?: SoundFacts, like?: LikeTold): string {
   const one = (name: string, f: SoundFacts) => ({ sound: name, level: f.peak ? `${f.loudness.toFixed(1)} LUFS, peak ${dbText(f.peak)} dB` : 'silent', octaves: row(f.octaves), ...(f.centre ? { centre: hzText(f.centre) } : {}) });
   const covered = over && of.peak ? coveredIn(of.octaves, over.octaves) : [];
   return JSON.stringify({
     analysed: barsText(s, asked.at), ...one(asked.name, of),
     ...(of.peak ? { sides: sidesText(of), ...madeOf(of, true), firstAttack: timeText(of.attack), ...startsIn(of), course: courseOf(of) } : {}),
+    ...(like ? likeObject(like) : {}),
     ...(over && asked.over ? {
       against: one(asked.over.name, over),
       covered: covered.length ? covered.map(c => `${octaveText(c.octave)}: ${asked.over!.name} is ${Math.abs(c.louder) < 1 ? 'as loud' : `${Math.abs(Math.round(c.louder))} dB ${c.louder > 0 ? 'louder' : 'quieter'}`}`) : `Nowhere: where ${asked.name} is loud, ${asked.over.name} is quieter.`,

@@ -41,7 +41,7 @@ export const InstrumentPalette = memo(function InstrumentPalette({ inSong, onAdd
     const short = (k: ShortlistKey, prefix: string) => { const c = byKey.get(k); return c ? { ...all.entryOf(c), key: prefix + c.key } : null; };
     const own = all.saved().items;
     const entries: MenuEntry[] = [
-      { key: 'new', label: 'Empty instrument', sep: true, title: 'A track with nothing in its rack yet, to build an instrument in.', onSelect: () => onAdd({ modules: [], cables: [] }, '') },
+      { key: 'new', label: 'New instrument', sep: true, title: 'A track with nothing in its rack yet, to build an instrument in.', onSelect: () => onAdd({ modules: [], cables: [] }, '') },
       ...shortlistEntries(favourites, recent, short),
       ...(own.length ? [{ kind: 'head' as const, key: 'mine', label: 'My instruments' }, ...own] : []),
       { kind: 'head', key: 'presets', label: 'Presets' },

@@ -44,6 +44,8 @@ export interface MenuItem {
   on?: boolean;
   /** Draws a separator below the entry. */
   sep?: boolean;
+  /** Belongs to no heading, though one comes before it: it stays when that is folded. */
+  apart?: boolean;
   /** Draws a bar of this colour before the label: a module's family colour. */
   color?: string;
   /** Modules shown in the tooltip under the text, each in its family's colour, such as those an instrument uses. */
@@ -97,6 +99,16 @@ export type MenuEntry = MenuItem | MenuSub | MenuHeading;
 
 /** The entries that can be chosen or opened, without headings. */
 export const choosable = (items: MenuEntry[]) => items.filter((e): e is MenuItem | MenuSub => e.kind !== 'head');
+
+/** The entries without those under a folded heading, which reach up to the next heading. The headings stay. */
+export function withoutFolded(items: readonly MenuEntry[], folded: ReadonlySet<string>): MenuEntry[] {
+  let hidden = false;
+  return items.filter(e => {
+    if (e.kind === 'head') hidden = folded.has(e.key);
+    else if (e.kind !== 'sub' && e.apart) hidden = false;
+    return e.kind === 'head' || !hidden;
+  });
+}
 
 /** A search box at the top of a menu: while it holds text, the menu shows find()'s results instead. */
 export interface MenuSearch {

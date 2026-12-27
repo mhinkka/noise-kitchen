@@ -26,6 +26,8 @@ export interface ClipMenuFacts {
   follow: ModMenuItem[];
   /** In the recording editor, for what is done with the hits of recordings: how many are marked in the selected pieces, if they show, whether there is a grid to put them on, and which of the entries would change nothing. */
   hits?: { marked?: number; grid: boolean; done: readonly string[] };
+  /** Why the song cannot be made to fit the recording, if it cannot. */
+  unheard?: string;
   /** Whether every clip there is is selected. */
   allSelected: boolean;
   /** Whether the clips have notes to humanize. */
@@ -65,6 +67,8 @@ export const semisItem = (take: AudioTake, disabled = false): GroupedItem => ({ 
 export const backItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'back', label: take.back ? 'Play forwards again' : 'Play backwards', disabled });
 /** What fits a recording to the tempo of the song. */
 export const fitItem = (take: AudioTake, disabled = false): GroupedItem => ({ act: 'fit', label: take.bpm ? 'Fitted to the tempo: change…' : 'Fit to the song’s tempo…', disabled });
+/** What makes the song fit a recording. */
+const heardItem = (why?: string): GroupedItem => ({ act: 'heard', label: 'Find tempo and chords…', disabled: !!why, tip: `${why ? `${why} ` : ''}Listens to the music in the recording, and gives the song its tempo, bars, key and chords. For a whole song, or a part of one that has a beat.` });
 /** What makes a recording louder or quieter by a step. */
 export const gainItems = (take: AudioTake): GroupedItem[] => [
   { act: 'louder', label: `Louder (+${GAIN_STEP_DB} dB)`, disabled: (take.gain ?? 1) >= MAX_CLIP_GAIN },
@@ -94,13 +98,13 @@ const hitItems = ({ marked, grid, done }: NonNullable<ClipMenuFacts['hits']>, al
 };
 
 /** The entries for a clip of notes or a recording. What is about the same thing is in a sub-menu, so that the menu itself stays short (decision 137). */
-export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard }: ClipMenuFacts): ModMenuItem[] {
   const slot = where === 'slot', repeat = (what: string): GroupedItem => ({ act: 'repeat', label: repeats ? `Play the ${what} only once` : `Repeat the ${what} when made longer` });
   const loop: GroupedItem[] = slot ? [] : [{ act: 'loop', label: 'Loop the song here' }];
   const own = take ? [
     where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
-      ...subMenu('beat', 'Beat', [...(hits ? hitItems(hits, slot) : []), fitItem(take)]),
+      ...subMenu('beat', 'Beat', [...(hits ? hitItems(hits, slot) : []), fitItem(take), ...(slot ? [] : [heardItem(unheard)])]),
       ...subMenu('volume', 'Volume', [
         ...gainItems(take),
         { act: 'level', label: 'Set the volume…' },

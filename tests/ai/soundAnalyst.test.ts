@@ -1,5 +1,6 @@
 // The assistant's analysis of sounds, with sounds made up in place of audio.
 import { describe, expect, it, vi } from 'vitest';
+import { likenessFound } from '../../src/core/analysis/likeness';
 import { soundFacts } from '../../src/core/analysis/soundFacts';
 import { makeModule } from '../../src/core/patch';
 import { addTrack, songFromPatch } from '../../src/core/song';
@@ -16,8 +17,10 @@ function analyst(o: Partial<AnalystParts> = {}) {
     sample: vi.fn(async (id: string) => (id === 'b' ? null : { id, name: 'Kick', facts: soundFacts([tone(60, 0.5)], RATE) })),
     // Both play low; the pad is louder. The levels given are of a song turned down
     render: vi.fn(async s => ({ rate: RATE, channels: [tone(100, (s.vol ?? 1) * (s.tracks[0].id === song.tracks[0].id ? 0.2 : 0.4), 8)] })),
-    melody: async () => null, waves: async () => false,
-    facts: async ({ channels, rate }) => soundFacts(channels, rate), ...o,
+    melody: async () => null, music: async () => null, waves: async () => false,
+    facts: async ({ channels, rate }) => soundFacts(channels, rate),
+    sound: async id => (id === 'a' ? { channels: [tone(440, 0.5)], rate: RATE } : null),
+    likeness: async (to, of, passage) => likenessFound({ like: { to: to.channels[0], toRate: to.rate, of: of.channels[0], ofRate: of.rate, passage } }).likeness, ...o,
   };
   return { parts, run: (input: unknown, signal = new AbortController().signal) => new SoundAnalyst(parts).run(song, input, signal) };
 }
@@ -61,6 +64,16 @@ describe('analysing for the assistant', () => {
     expect(out.sound).toBe(`A5 on the instrument of New (${two.tracks[0].id}), by itself`); // a copy has the same name
     expect(out.against).toMatchObject({ sound: `A5 on the instrument of Old (${two.tracks[1].id}), by itself`, release: expect.any(String) });
     expect(r.chip).toBe('Analysed A5 on New against Old');
+    expect(out.against.alike).toMatch(/^100 of 100/);
+  });
+
+  it('tells how alike a note is to a sample, and warns of another pitch', async () => {
+    const keyed: Patch = { name: 'New', modules: [makeModule('keys', 'k'), makeModule('audio', 'o')], cables: [] }, one = songFromPatch(keyed), signal = new AbortController().signal;
+    const { parts } = analyst(), a = new SoundAnalyst(parts), r = await a.run(one, { track: 'New', note: 'E5', like: 'Kick', likeTo: 0.5 }, signal), out = JSON.parse(r.text);
+    expect(out.like).toMatchObject({ sample: 'Kick, 0 s to 0.5 s', alike: expect.stringMatching(/^\d+ of 100/), thisSoundBesideIt: expect.any(Array), note: expect.stringContaining('A4') });
+    expect(r.chip).toBe('Analysed E5 on New against “Kick”');
+    expect((await a.run(one, { track: 'New', bars: 1, bar: 1, like: 'Kick' }, signal)).text).toContain('of 100');
+    for (const bad of [{ like: 'Bell' }, { like: 'none' }, { likeTo: 1 }, { like: 'Kick', likeFrom: 2, likeTo: 1 }]) expect((await a.run(one, { track: 'New', note: 'A4', ...bad }, signal)).error, JSON.stringify(bad)).toBe(true);
   });
 
   it('stops with the answer, and does without what cannot be rendered', async () => {

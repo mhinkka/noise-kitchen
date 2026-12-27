@@ -30,11 +30,11 @@ function write(list: InstalledLibrary[]) {
   } catch { return false; }
 }
 
-/** Installs a library, replacing an installed one of the same name. Returns whether it replaced one, or null if it could not be stored. */
+/** Installs the sub-patches of a library, replacing an installed one of the same name. Returns whether it replaced one, or null if it could not be stored. */
 export function install(lib: SubLibrary): { replaced: boolean } | null {
   const rest = readInstalled().filter(l => l.name.toLowerCase() !== lib.name.toLowerCase());
   const replaced = rest.length !== readInstalled().length;
-  return write([...rest, { ...lib, samples: undefined, installed: new Date().toISOString() }]) ? { replaced } : null;
+  return write([...rest, { ...lib, modules: undefined, samples: undefined, installed: new Date().toISOString() }]) ? { replaced } : null;
 }
 
 /** Removes the installed library of that name. */

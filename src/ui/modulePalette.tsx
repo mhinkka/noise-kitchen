@@ -76,7 +76,7 @@ function moduleEntries(counts: ReadonlyMap<ModType, number>, recent: readonly Sh
     return s ? subItem(k, prefix + k, s, fromLib(t.library)) : null;
   };
   const manage: MenuItem = {
-    key: 'libraries', label: 'Libraries…', onSelect: onLibraries, sep: true,
+    key: 'libraries', label: 'Libraries…', onSelect: onLibraries, sep: true, apart: true,
     title: 'Install a library of sub-patches or of modules written as code, or make a file of your sub-patches to share.',
   };
   // Favourites and recent ones first; then family by family under headings; search results keep their headings too, best match first

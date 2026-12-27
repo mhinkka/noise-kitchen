@@ -39,6 +39,8 @@ export class Fields {
     return v;
   }
 
+  optWhole(k: string, min: number, max: number): number | undefined { return this.has(k) ? this.whole(k, min, max) : undefined; }
+
   optBool(k: string): boolean | undefined {
     if (!this.has(k)) return undefined;
     this.#used.add(k);

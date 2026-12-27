@@ -3,8 +3,9 @@
 // own (with SCRIPT's knobs and the jacks it uses) or exports it as a module library file.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LIMITS, writeModuleLibraryFile, type LibraryModule } from '../core/moduleLibraryFile';
+import { LIMITS, writeModuleLibraryFile } from '../core/moduleLibraryFile';
 import { syntaxError } from '../core/scriptCode';
+import { moduleFromScript, type ScriptJacks } from '../core/scriptModules';
 import { MAX_NAME, moduleName } from '../core/subpatch';
 import { SCRIPT_EXAMPLES } from '../scriptExamples';
 import { prepareDownloads, saveFile } from './download';
@@ -12,29 +13,6 @@ import { CodeEditor, inEditor } from './codeEditor';
 import { addModule } from './moduleLibraries';
 
 type Note = { t: string; bad?: boolean } | null;
-
-/** What "Make it a module" needs to know about the SCRIPT module. */
-export interface ScriptJacks {
-  /** How many of In 1–4 and Out 1–4 the module keeps: up to the last one with a cable, so the code's ins[i] and outs[i] still match. */
-  inputs: number;
-  outputs: number;
-  /** SCRIPT's knob values now, to become the new module's defaults. */
-  knobs: Record<string, number>;
-}
-
-/** The module entry made from a script: knobs A–D as 0–1 percentages, and the jacks kept. */
-export function moduleFromScript(code: string, name: string, full: string, jacks: ScriptJacks): LibraryModule {
-  const id = name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 16) || 'script';
-  const ports = (n: number, prefix: 'in' | 'out', label: string) =>
-    Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i + 1}`, label: `${label} ${i + 1}`, kind: 'audio' as const }));
-  return {
-    id, name: name.toUpperCase().slice(0, LIMITS.name), full: full || name,
-    params: ['a', 'b', 'c', 'd'].map(k => ({ id: k, label: k.toUpperCase(), min: 0, max: 1, def: jacks.knobs[k] ?? 0.5, unit: '%' as const })),
-    inputs: ports(jacks.inputs, 'in', 'In'), outputs: ports(Math.max(1, jacks.outputs), 'out', 'Out'),
-    doc: { purpose: full || 'A module made from a SCRIPT.', about: full || 'Made from a SCRIPT module.', params: {}, inputs: {}, outputs: {}, usage: [] },
-    code,
-  };
-}
 
 /**
  * The dialog. onRun gets code to run (it has no syntax error); onMade is told when the code was

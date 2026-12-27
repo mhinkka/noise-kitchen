@@ -38,6 +38,7 @@ import { Fields, operationsOf } from './opFields';
 import { applyGroupOp, GROUP_OPS, isGroupOp } from './groupOps';
 import { applyLineOp } from './lineOps';
 import type { Melody } from '../analysis/melody';
+import type { MusicHeard } from '../analysis/musicHeard';
 import type { Wave } from '../wavetable';
 import type { LevelCourse } from '../silence';
 import type { Hit } from '../onsets';
@@ -75,6 +76,8 @@ export interface EditWorld {
   sample: FindSample;
   /** The melody analyze_sound found in a sample, by its id; without this, none is known. */
   melody?(id: string): Melody | undefined;
+  /** The music analyze_sound heard in a sample, by its id; without this, none is known. */
+  music?(id: string): MusicHeard | undefined;
   /** The level of a sample along the way, as analyze_sound found it, by its id; without this, none is known. */
   levels?(id: string): LevelCourse | undefined;
   /** The hits analyze_sound found in a sample, by its id; without this, none are known. */
@@ -221,7 +224,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       continue;
     }
     if (isClipOp(op)) {
-      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f, { hits: id => w.hits?.(id), melody: id => w.melody?.(id), levels: id => w.levels?.(id) });
+      const at = clipIn(s, f.str('clip')), done = applyClipOp(s, op, at, f, { hits: id => w.hits?.(id), melody: id => w.melody?.(id), levels: id => w.levels?.(id), music: id => w.music?.(id) });
       s = done.song;
       done.made.forEach((id, i) => { made[op === 'copyClip' ? `copy ${i + 1} of ${at.clip.id}` : `part ${i + 2} of ${at.clip.id}`] = id; });
       changes.push({ text: done.text, track: at.track.id, clip: at.clip.id });

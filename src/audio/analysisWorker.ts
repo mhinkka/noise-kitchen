@@ -1,6 +1,12 @@
 // The worker that analyses sound (core/analysis/), so that the page goes on running meanwhile, built in and started as stretchWorker.ts is.
 // audio/soundAnalysis.ts gives it its jobs.
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
+import { likenessFound, type LikenessFound, type LikenessJob } from '../core/analysis/likeness';
+import { courseFound, type CourseFound, type CourseJob } from '../core/analysis/musicHeard';
 import { serveJobs } from './workerRunner';
 
-serveJobs((j: AnalysisJob | MelodyJob): Partial<Analysis & MelodyFound> => ('melody' in j ? melodyFound(j) : analysed(j)), ({ picture }) => (picture ? [picture.levels.buffer as ArrayBuffer, picture.average.buffer as ArrayBuffer] : []));
+type Job = AnalysisJob | MelodyJob | LikenessJob | CourseJob;
+type Found = Partial<Analysis & MelodyFound & LikenessFound & CourseFound>;
+
+serveJobs((j: Job, progress): Found => ('music' in j ? courseFound(j, progress) : 'melody' in j ? melodyFound(j) : 'like' in j ? likenessFound(j) : analysed(j)),
+  ({ picture, music }) => [...(picture ? [picture.levels, picture.average] : []), ...(music ? [music.starts, music.lows, music.tones] : [])].map(x => x.buffer as ArrayBuffer));

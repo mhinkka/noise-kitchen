@@ -28,6 +28,7 @@ import { melodyFromTake } from './melodyFromTake';
 import { NumberMenu } from './numberMenu';
 import { RoundsMenu } from './roundsMenu';
 import { SilenceMenu } from './silenceMenu';
+import { TempoDialog } from './tempoDialog';
 import { TuneMenu } from './tuneMenu';
 import type { SongEdits } from './songEdits';
 import type { useClips } from './useClips';
@@ -71,6 +72,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   const [tuning, setTuning] = useState<{ x: number; y: number } | null>(null);
   /** Where it is asked what silence to take out of them. */
   const [silencing, setSilencing] = useState<{ x: number; y: number } | null>(null), endSilencing = useCallback(() => setSilencing(null), [setSilencing]);
+  /** The recording whose tempo and chords are looked for. */
+  const [hearing, setHearing] = useState<string | null>(null), endHearing = useCallback(() => setHearing(null), [setHearing]);
   const { selected } = clips, one = selected.length === 1, songNow = useLatest(song);
   /** What is being joined or sliced. */
   const [making, setMaking] = useState<BounceWhat | null>(null), endMaking = useCallback(() => setMaking(null), [setMaking]), endTuning = useCallback(() => setTuning(null), [setTuning]);
@@ -130,6 +133,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'slice') void slice();
     else if (act === 'round') setRounds({ x, y, clipId });
     else if (act === 'fit') setFitting({ x, y, clipId });
+    else if (act === 'heard') setHearing(clipId);
     else if (act === 'semis') setSemis({ x, y, now: take.semis ?? 0 });
     else if (act === 'tune') setTuning({ x, y });
     else if (act === 'silence') setSilencing({ x, y });
@@ -154,6 +158,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     boxes: <>
       {making && <BounceDialog engine={engine} song={song} what={making} edits={edits} flash={flash} onDone={made} onClose={endMaking} />}
       {fitting && <FitMenu {...fitting} song={song} selected={selected} edits={edits} onClose={() => setFitting(null)} />}
+      {hearing && <TempoDialog ctx={engine.ctx} song={song} clipId={hearing} edits={edits} flash={flash} onClose={endHearing} />}
       {rounds && <RoundsMenu {...rounds} song={song} selected={selected} edits={edits} rows={takes && { open: takes.has(roundsOn), toggle: () => takes.toggle(roundsOn) }} onClose={() => setRounds(null)} />}
       {level && <NumberMenu x={level.x} y={level.y} title="Volume of the recording" unit="dB (0 as it was recorded)" act="Set it" value={level.db} min={MIN_GAIN_DB} max={MAX_GAIN_DB} step={0.5}
         onNumber={db => change(c => withGainDb(c, db), one ? 'Set the volume of a recording' : 'Set the volume of recordings')} onClose={() => setLevel(null)} />}

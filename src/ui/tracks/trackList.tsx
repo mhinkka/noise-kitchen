@@ -81,6 +81,7 @@ import { TrackHeader, type TrackActions } from './trackHeader';
 import { appClipboard, holdKey } from '../appClipboard';
 import { pasteItems } from '../copyEntries';
 import type { Thing, ThingOf } from '../../core/pasted';
+import { whyNotHeard } from '../../core/heardSong';
 import { trackKey } from './trackKeys';
 import { GroupClips, joinText, tracksInSight, useGroupFolds } from './groupView';
 import { TrackRow } from './trackRow';
@@ -500,7 +501,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={clipItems({ allSelected: clips.allSelected, take: menuTake, joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ allSelected: clips.allSelected, take: menuTake, unheard: menuClip && whyNotHeard(menuClip), joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, look: lookOf(song, clips.selected, menu.clipId), linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },

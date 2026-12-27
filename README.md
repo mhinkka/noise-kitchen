@@ -80,7 +80,9 @@ Switch on **Mic** on a track, arm it with *R* and press record: what the microph
 
 **Turn notes into a recording** (other programs call it bouncing) to do with them what only a recording can do: chop up a pad, fade it, stretch it. Right-click a clip and choose *Turn into a recording*, and its sound takes the place of its notes, with what rings on after them. It sounds the same as before, since the volume, pan and effects of the track still work on it, and it follows the song’s tempo. In the grid of clips to launch, the end of a round rings over the start of the next. For a whole track choose *Sound → Turn into recordings on a new track* in its ⋯ menu: the recordings go on a track below, a clip for each part that sounds, and the track itself stays with its notes, switched off. The recordings are among your samples, so SAMPLER and MULTI can play them too.
 
-**Fit a loop to the song’s tempo:** right-click a recording and choose *Fit to the song’s tempo…*. The app guesses how many beats it holds, from its length or from a tempo in its name such as *98 bpm*; correct the number if it is wrong. From then on the recording follows the tempo, also where it changes, and keeps its pitch. It can go from half to eight times its speed. Drums, bass and single voices take it best; whole mixes get rougher the further they are stretched, and anything does past double. For what you recorded along with the song, choose *It is in time now* instead: it stays as it is, and follows the tempo from then on. After a change of tempo the clip says *Working…* and is silent for a moment, until its new sound is ready.
+**Fit a loop to the song’s tempo:** right-click a recording and choose *Beat → Fit to the song’s tempo…*. The app guesses how many beats it holds, from its length or from a tempo in its name such as *98 bpm*; correct the number if it is wrong. From then on the recording follows the tempo, also where it changes, and keeps its pitch. It can go from half to eight times its speed. Drums, bass and single voices take it best; whole mixes get rougher the further they are stretched, and anything does past double. For what you recorded along with the song, choose *It is in time now* instead: it stays as it is, and follows the tempo from then on. After a change of tempo the clip says *Working…* and is silent for a moment, until its new sound is ready.
+
+**Build a song along with a recording of music:** right-click it and choose *Beat → Find tempo and chords…*. The app listens to it and shows its tempo, how its bars go, its key and its chords. *Listen with clicks* plays it with a click on each beat, the high one on the first of a bar; choose another of the tempos, or move the bars by half beats, until they fit. *Use* then puts the recording on the bars and gives the song its tempo, key and chords, as one undo step. If it was played freely, the tempo of the song follows it bar by bar. All of it is a guess: the tempo is mostly right, or half or double of what you would count; where bars begin, and the chords, need checking more often. It takes a beat that stays much the same: a strong slowing down or speeding up is not followed. It works in the browser, without the assistant.
 
 **Play a recording higher, lower or backwards:** *Pitch → Transpose…* and *Playback → Play backwards* are in its right-click menu, and in the bar when it is open large. Transposing goes up to an octave either way and keeps the length; type 0.1 or so to tune. A few semitones sound best, as voices seem smaller or larger beyond that. Backwards, a piece plays the same sound in the same place, from its end to its start: try it on the last hit before a chorus. The clip shows both, such as *◀ · +3 st*, and its wave turns round.
 
@@ -260,7 +262,7 @@ It also **works without a network**: after your first visit to the GitHub Pages 
 
 #### Panels for adding things
 
-At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category. Both put your favourites (☆) and what you added last first, have a search box, and show with a number such as ×2 what is in use already. Click one to add it.
+At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category. Both put your favourites (☆) and what you added last first, have a search box, headings that fold away what is under them, and show with a number such as ×2 what is in use already. Click one to add it.
 
 The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. Where there is little room, as on a phone or beside the open assistant, the panels start folded; a panel then opens over the view and closes when you have chosen.
 
@@ -390,13 +392,15 @@ A **Name** box in the editor, beside Examples, names the module (on its panel an
 
 #### Libraries
 
-*Libraries…*, last in the Add module panel, holds two kinds of library file.
+*Libraries…*, last in the Add module panel, makes and installs library files, of two kinds.
 
 A **module library** (`.nk-modules.json`) adds modules written as code; install the **example modules** (CRUSH, PLUCK, DRIFT and SINE) with one click.
 
-A **sub-patch library** (`.nk-lib.json`) holds sub-patches: pick sub-patches from My sub-patches and export them as one library file (`.nk-lib.json`), with any samples they use inside, to share or to move to another browser.
+A **sub-patch library** (`.nk-lib.json`) holds sub-patches, with any samples they use inside, and can bring modules written as code along.
 
-Install a library file someone gave you (from a file or pasted JSON) and its sub-patches appear in the Add module panel under the library's name; search finds them by their name or the library's.
+**Make a library** of your own to share, or to move to another browser: tick what goes in it among your sub-patches, the SCRIPT modules you have saved (right-click one, *Presets…*), and the modules written as code that are installed here. A saved SCRIPT becomes a module of its own in the library, with its knobs as saved and only the jacks its code uses.
+
+Install a library file someone gave you (from a file or pasted JSON) and what is in it appears in the Add module panel under the library's name; search finds them by their name or the library's.
 
 Installed libraries can be exported again or removed. Sub-patches already in the rack stay; modules from a removed module library become placeholders until it is installed again.
 
@@ -600,9 +604,10 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Choose which take of a recording plays | Click the number on the clip, such as *3/5*, or right-click it → *Choose the take…* (under *Takes* where there is more to do with them); with several parts selected, for all of them | Tap the number |
 | Pick parts of several takes | Click the number → *Pick parts*, then drag along a take (Alt: without the grid), or click a piece; Tab and Enter on the keyboard | Tap the number → *Pick parts*, then drag along a take or tap a piece |
 | Turn a hummed melody into notes | Right-click the recording → *Pitch → Make notes from its melody* | Hold a finger on the recording, same entry |
-| Fit a loop to the song’s tempo, or give it its own speed back | Right-click the recording → *Fit to the song’s tempo…* | Hold the recording, same entry |
+| Fit a loop to the song’s tempo, or give it its own speed back | Right-click the recording → *Beat → Fit to the song’s tempo…* | Hold the recording, same entry |
+| Find the tempo, bars, key and chords of a recording | Right-click it → *Beat → Find tempo and chords…* | Hold a finger on it, same entry |
 | Fade a recording in or out | Drag the round handle at its top corner; with the handle in focus, arrow keys, with Shift for more | Tap the recording, then drag the handle |
-| Make a recording last longer or shorter at the same pitch | Drag the grip with slanted lines at its bottom corner, or its edge with Shift held (Alt: without the grid), from an eighth to twice as long | Tap the recording, then drag the grip with slanted lines at its bottom corner; zoom in if a short one shows none. Or hold it → *Fit to the song’s tempo…*, and type how many beats it is to last |
+| Make a recording last longer or shorter at the same pitch | Drag the grip with slanted lines at its bottom corner, or its edge with Shift held (Alt: without the grid), from an eighth to twice as long | Tap the recording, then drag the grip with slanted lines at its bottom corner; zoom in if a short one shows none. Or hold it → *Beat → Fit to the song’s tempo…*, and type how many beats it is to last |
 | Take the silence out of a recording | Right-click it → *Remove silence…*, for all recordings selected | Hold it, and choose the same |
 | Close the gaps between clips, or between pieces of a recording | Select them (Shift- or Ctrl-click), then right-click one → *Close the gaps between them* | Hold a finger on one of those selected, same entry |
 | Swap clips that follow each other without gaps | Drag one over another → *Change their order* | Tap the clip, drag it over another → *Change their order* |

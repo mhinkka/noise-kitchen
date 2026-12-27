@@ -128,16 +128,22 @@ export function readModuleLibraryFile(textIn: string): ReadModuleLibrary | null 
   try { x = JSON.parse(textIn); } catch { return null; }
   if (!x || typeof x !== 'object' || x.format !== MODULE_LIBRARY_FORMAT || !Array.isArray(x.modules)) return null;
   if (num(x.version) && x.version > MODULE_LIBRARY_VERSION) return null;
+  const { modules, skipped } = readModules(x.modules);
+  return { library: { name: text(x.name, 40, 'Imported modules') || 'Imported modules', description: text(x.description, 400), modules }, skipped };
+}
+
+/** The modules of a list read from a file, each checked. Bad ones are skipped and listed. */
+export function readModules(list: readonly unknown[]): { modules: LibraryModule[]; skipped: string[] } {
   const skipped: string[] = [];
   const ids = new Set<string>();
-  const modules = (x.modules as Record<string, unknown>[]).slice(0, LIMITS.modules).flatMap(m => {
+  const modules = (list as Record<string, unknown>[]).slice(0, LIMITS.modules).flatMap(m => {
     const r = readModule(m, skipped);
     if (typeof r === 'string') { skipped.push(r); return []; }
     if (ids.has(r.id)) { skipped.push(`${r.name}: the id "${r.id}" is used twice`); return []; }
     ids.add(r.id);
     return [r];
   });
-  return { library: { name: text(x.name, 40, 'Imported modules') || 'Imported modules', description: text(x.description, 400), modules }, skipped };
+  return { modules, skipped };
 }
 
 /** The text of a module library file. */

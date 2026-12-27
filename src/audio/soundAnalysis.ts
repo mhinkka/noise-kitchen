@@ -1,23 +1,31 @@
 // Analysing sounds, in a worker: of samples, whose results are kept while the page is open and their sound stays the same, and of any other
 // sound given. Nothing of it is stored. The rules are in core/analysis/.
 import { analysed, melodyFound, type Analysis, type AnalysisJob, type MelodyFound, type MelodyJob } from '../core/analysis/analysed';
+import { likenessFound, type Likeness, type LikenessFound, type LikenessJob } from '../core/analysis/likeness';
 import type { Melody } from '../core/analysis/melody';
+import { courseFound, heardIn, type CourseFound, type CourseJob, type MusicHeard } from '../core/analysis/musicHeard';
+import { oneChannel } from '../core/analysis/spectrogram';
 import type { Hit } from '../core/onsets';
 import type { LevelCourse } from '../core/silence';
 import type { SoundFacts } from '../core/analysis/soundFacts';
 import type { Spectrogram } from '../core/analysis/spectrogram';
 import AnalysisWorker from './analysisWorker?worker&inline';
 import { onSampleSounds } from './samples';
-import { WorkerRunner } from './workerRunner';
+import { WorkerRunner, type Progress } from './workerRunner';
 import { zoneSounds } from './zoneSounds';
 
 /** How many samples' results are kept. With its picture one takes about half a megabyte. */
 const KEEP = 40;
+/** The same for the music heard in them. */
+const KEEP_MUSIC = 6;
 
 /** A sample with what was found. scale: how many samples of the buffer make one of its file. */
 export interface AnalysedSample extends Analysis { buffer: AudioBuffer; scale: number }
 /** One with its picture. */
 export type Pictured<A extends Analysis = Analysis> = A & { picture: Spectrogram };
+
+/** A sound at hand: its channels, and how many samples a second. */
+export interface Heard { channels: readonly Float32Array[]; rate: number }
 
 /** The channels of a buffer. */
 export const channelsOf = (b: AudioBuffer) => Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
@@ -27,6 +35,10 @@ export class SoundAnalysis {
   private readonly runner = new WorkerRunner<AnalysisJob, Analysis>(() => new AnalysisWorker(), analysed);
   /** A worker of its own, so that nothing waits for a long recording to be followed. */
   private readonly singer = new WorkerRunner<MelodyJob, MelodyFound>(() => new AnalysisWorker(), melodyFound);
+  private readonly comparer = new WorkerRunner<LikenessJob, LikenessFound>(() => new AnalysisWorker(), likenessFound);
+  private readonly listener = new WorkerRunner<CourseJob, CourseFound>(() => new AnalysisWorker(), courseFound);
+  /** The music heard, by sample id, the latest used last: a third of a megabyte for each minute. */
+  private readonly music = new Map<string, MusicHeard>();
   /** The melodies found, by sample id: a few kilobytes each. */
   private readonly melodies = new Map<string, Melody | null>();
   /** What is kept of all samples measured, by sample id: their hits, less than a kilobyte each, and their level along the way, 12 kilobytes a minute. */
@@ -38,6 +50,18 @@ export class SoundAnalysis {
   async pictureOf(b: AudioBuffer): Promise<Pictured> { return await this.runner.run({ channels: channelsOf(b), rate: b.sampleRate, picture: true }) as Pictured; }
   /** Measures a sound, without a picture. */
   async factsOf(channels: Float32Array[], rate: number) { return (await this.runner.run({ channels, rate, picture: false })).facts; }
+
+  /** How alike two sounds are, the first being the one to come near to; null if one is silent. passage: for bars of music rather than one note. */
+  async likeness(to: Heard, of: Heard, passage: boolean): Promise<Likeness | null> {
+    return (await this.comparer.run({ like: { to: oneChannel(to.channels), toRate: to.rate, of: oneChannel(of.channels), ofRate: of.rate, passage } })).likeness;
+  }
+  /** The sound of a sample, or of some seconds of it; null if it is not in this browser, or has nothing there. */
+  async sound(ctx: BaseAudioContext, id: string, from = 0, to = Infinity): Promise<Heard | null> {
+    const plain = await zoneSounds.sample(ctx, id);
+    if (!plain) return null;
+    const { buffer: b } = plain, at = (secs: number) => Math.min(b.length, Math.round(secs * b.sampleRate));
+    return at(to) > at(from) ? { channels: channelsOf(b).map(x => x.slice(at(from), at(to))), rate: b.sampleRate } : null;
+  }
 
   /** Analyses a sample at the rate of its own file where it can be read; null if it is not in this browser. picture: whether its picture is wanted. */
   sample(ctx: BaseAudioContext, id: string, picture: true): Promise<Pictured<AnalysedSample> | null>;
@@ -66,6 +90,22 @@ export class SoundAnalysis {
   /** The melody of a sample if it was found before. */
   melodyKnown(id: string): Melody | undefined { return this.melodies.get(id) ?? undefined; }
 
+  /** The tempo, the bars, the key and the chords of a sample; null if it is not in this browser. It takes about a second for two minutes of music. */
+  async musicOf(ctx: BaseAudioContext, id: string, progress?: Progress): Promise<MusicHeard | null> {
+    let heard = this.music.get(id);
+    if (!heard) {
+      const plain = await zoneSounds.sample(ctx, id);
+      if (!plain) return null;
+      heard = heardIn((await this.listener.run({ music: true, channels: channelsOf(plain.buffer), rate: plain.buffer.sampleRate }, progress)).music);
+    }
+    this.music.delete(id);
+    this.music.set(id, heard);
+    if (this.music.size > KEEP_MUSIC) this.music.delete(this.music.keys().next().value!);
+    return heard;
+  }
+  /** The same if it was heard before. */
+  musicKnown(id: string): MusicHeard | undefined { return this.music.get(id); }
+
   /** The hits of a sample; null if it is not in this browser. */
   async hits(ctx: BaseAudioContext, id: string): Promise<readonly Hit[] | null> { return (await this.measure(ctx, id))?.hits ?? null; }
   /** The hits of a sample if it was measured before. */
@@ -76,7 +116,7 @@ export class SoundAnalysis {
   levelsKnown(id: string): LevelCourse | undefined { return this.measured.get(id)?.levels; }
 
   /** Forgets what was found of some samples. */
-  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.measured.delete(id); }); }
+  forget(ids: ReadonlySet<string>) { ids.forEach(id => { this.kept.delete(id); this.melodies.delete(id); this.music.delete(id); this.measured.delete(id); }); }
 
   private async measure(ctx: BaseAudioContext, id: string) { return this.measured.get(id) ?? (await this.sample(ctx, id))?.facts; }
 

@@ -186,7 +186,7 @@ class AppBridge {
   readonly editor = new SongEditor({
     song: () => this.view.song,
     shownTrack: () => this.view.trackId,
-    world: () => ({ instrument: name => savedHere.instrument(name), moduleType: moduleTypeOf, sample: key => savedHere.sample(key), melody: id => soundAnalysis.melodyKnown(id), hits: id => soundAnalysis.hitsKnown(id), levels: id => soundAnalysis.levelsKnown(id), waves: waveOfSample, trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
+    world: () => ({ instrument: name => savedHere.instrument(name), moduleType: moduleTypeOf, sample: key => savedHere.sample(key), melody: id => soundAnalysis.melodyKnown(id), music: id => soundAnalysis.musicKnown(id), hits: id => soundAnalysis.hitsKnown(id), levels: id => soundAnalysis.levelsKnown(id), waves: waveOfSample, trackPalette: getSettings().trackPalette, cablePalette: getSettings().cablePalette }),
     setSong: (s, label) => this.actions.changeSong(() => s, label),
     openTransaction: () => this.actions.openTransaction(),
     commit: label => this.actions.commit(label),
@@ -203,8 +203,11 @@ class AppBridge {
   readonly analyst = new SoundAnalyst({
     render: this.#render, now: () => performance.now(), list: listSamples,
     melody: id => soundAnalysis.melody(this.view.engine.ctx, id),
+    music: id => soundAnalysis.musicOf(this.view.engine.ctx, id),
     waves: async id => !!keptTables().some(s => s.id === id) || loadedTables.find(this.view.engine.ctx, id),
     facts: ({ channels, rate }) => soundAnalysis.factsOf([...channels], rate),
+    sound: (id, from, to) => soundAnalysis.sound(this.view.engine.ctx, id, from, to),
+    likeness: (to, of, passage) => soundAnalysis.likeness(to, of, passage),
     sample: async (id, loop) => {
       const found = await soundAnalysis.sample(this.view.engine.ctx, id), bytes = storedSample(id)?.bytes;
       if (!found) return null;

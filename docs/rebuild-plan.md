@@ -1,7 +1,7 @@
 # Plan: rebuilding a recorded song as tracks
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 69, 71, 78, 91 to 94, 99, 130, 146, 151 and 152.
-Status: **nothing is built.** The questions at the end wait for the user.
+Status: **phases 1 and 2 are built** (decisions 158 and 159), with the proposed answers to the questions at the end. What is left of phase 2 is to try it on about five real recordings that the user chooses, before phase 3 begins.
 
 ## What the user asked for
 

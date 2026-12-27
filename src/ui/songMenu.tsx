@@ -9,7 +9,7 @@ import { EXAMPLE_SONGS } from '../songs';
 import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
 import { DropMenu } from './dropMenu';
-import { type MenuEntry, type TipSource } from './menuLists';
+import { type MenuEntry, type MenuItem, type TipSource } from './menuLists';
 import type { SongRef } from './properties/tipOpens';
 import { songEntries } from './copyEntries';
 import { songSummary } from './songDialog';
@@ -65,12 +65,16 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
   const ownTip = useMemo(() => songTip(name, song, { song: 'now' }), [name, song]);
   const entries = (): MenuEntry[] => {
     const all = songsToChoose(actions.onLoad, name), unchanged = unchangedSong(song);
-    return [
+    // What is about this song. A line stands under an entry with `sep`
+    const own: MenuItem[] = [
       { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: actions.onManage },
       ...(unchanged ? [{ key: 'reload', label: 'Reload song', title: 'Opens the song again as you last saved it, or an example song as it came, without the changes made since. Undo brings them back.', onSelect: () => actions.onReload(unchanged) }] : []),
       ...(actions.onModify ? [{ key: 'modify', label: 'Modify with the assistant…', disabled: !song.tracks.some(t => t.clips.length),
         title: 'Has the assistant work on the whole song by itself: its sounds, effects and mix and, if you allow it, new parts and the order of the song. You choose how far it may go. Undo brings back the song as it was.', onSelect: actions.onModify }] : []),
+    ];
+    return [
       ...songEntries(actions.onCopy, actions.onPaste),
+      ...own.map((e, i) => (i === own.length - 1 ? { ...e, sep: true } : e)),
       { key: 'new', label: 'New song', title: 'Starts over with one track, which has no instrument yet. Undo brings back the song you had.', onSelect: actions.onNew },
       { key: 'midi', label: 'Import MIDI or tracker file…', title: 'Makes a song of a .mid file, with an instrument for each of its parts, or of a tracker’s .mod, .xm or .s3m file, with its own samples. You can also drop the file on the tracks.', sep: true, onSelect: () => actions.onMidi() },
       all.saved(),

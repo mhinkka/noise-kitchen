@@ -27,6 +27,12 @@
 .pal-head{z-index:1;margin:0 -4px;padding:7px 12px 3px;background:var(--menu);color:var(--hc,var(--faint));font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase}
 .pal-list>li.pal-head{position:sticky;top:0}
 .pal-inner>.pal-head{margin:0}
+.pal-head:has(>.pal-headfold){padding:0}
+.pal-headfold{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px 3px;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
+.pal-headfold:hover,.pal-headfold:focus-visible{color:var(--ink)}
+.pal-headfold .pal-arrow{color:inherit}
+.pal-headfold[aria-expanded=true] .pal-arrow{transform:rotate(90deg)}
+@media (any-pointer:coarse){.pal-headfold{min-height:36px}}
 /* A star appears on the entry pointed at; a favourite's always shows */
 .pal-list li:hover>.pal-entry:not(:last-child),.pal-entry:has(+.pal-star:is(.on,:focus-visible)){padding-right:34px}
 .pal-star{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--faint);font-size:16px;line-height:1;cursor:pointer;opacity:0}

@@ -65,7 +65,7 @@ export class SamplePreview {
 }
 
 /** Hearing samples in a dialog. playing: the id of the one that plays; toggle: plays one, or stops it; place: where in it that is, as a share. */
-export interface SampleListening { playing: string | null; toggle(id: string): void; stop(): void; place(): number | null }
+export interface SampleListening { playing: string | null; /** sound: played in place of the sample itself; from: where it starts, in seconds. */ toggle(id: string, sound?: () => AudioBuffer, from?: number): void; stop(): void; place(): number | null }
 
 /** Plays samples for a dialog, one at a time, until it is closed. */
 export function useSampleListening(): SampleListening {
@@ -74,10 +74,10 @@ export function useSampleListening(): SampleListening {
   const stop = () => { preview.stop(); setPlaying(null); };
   return {
     playing, stop, place: () => preview.place(),
-    toggle: id => {
+    toggle: (id, sound, from) => {
       if (playing === id) { stop(); return; }
       setPlaying(id);
-      void preview.play(id, () => setPlaying(null));
+      void preview.play(sound ?? id, () => setPlaying(null), from);
     },
   };
 }

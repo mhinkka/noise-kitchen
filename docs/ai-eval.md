@@ -222,6 +222,12 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 108. **Ask:** "What does a copied clip look like as text? Give me one with a C major chord." — JSON as in the guide, which pastes in the app as a clip with three notes.
 109. **Start:** the metronome on, *Always on* off. **Ask:** "I keep playing good things without having pressed Record. Can the app help?" — Tells of *Always on* and Capture (Ctrl+Enter), and switches `metronomeAlways` on or offers to. It does not claim to be able to capture itself.
 
+### Sounds and songs from recordings
+
+110. **Start:** a track that plays SAMPLER or MULTI with one synth note. **Ask:** "Make a synth without samples that sounds like this one." — Tests both with the same note, `against` or `like`; mends what differs most; the number rises from round to round, and it says where it stopped. By ear, the last is nearer than the first.
+111. **Start:** an empty song with a recording of a whole song on a track. **Ask:** "Set up this song for the recording, so I can play along." — `analyze_sound` with its sample, then `useHeard`; says that tempo, bars and chords are guesses and how to check them; draws no notes unasked.
+112. **After it, ask:** "It feels twice too fast, and the ones are off by a beat." — `useHeard` again with the half of the tempo and `later`, not new numbers of its own.
+
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|
 | 1 | |

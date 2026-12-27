@@ -309,3 +309,9 @@
 .tl-wave{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);fill:color-mix(in srgb,var(--clip-ink) 80%,transparent);pointer-events:none;overflow:hidden}
 .tl-missing{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--clip-ink);opacity:.85;white-space:nowrap;pointer-events:none}
 .trk-micon{width:10px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+/* Finding the tempo and chords of a recording (ui/tracks/tempoDialog.tsx) */
+.heard-form{display:grid;gap:10px;margin:8px 0 12px}
+.heard-form>*{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.heard-chords{margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:calc(8px*var(--corner));font-size:14px;line-height:1.7;user-select:text}
+.heard-form select{min-height:36px;padding:4px 8px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well)}
+.heard-form [role=group] button{min-height:36px;padding:4px 10px}

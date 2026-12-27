@@ -2296,3 +2296,21 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Nothing is kept during a recording,** which writes it already. What is kept is forgotten once it is captured, and when another song is opened.
 - **The page flashes once as a recording begins,** if there was a wait: a count-in, or the way to a marked part. A recording that starts at once, or a loop that comes round to the part again, does not flash (`core/recordingStart.ts`).
 - **The metronome has its own button,** as it is now more than a part of recording. The count-in is in its menu, as the two belong together, but it is a switch of its own and counts also with the metronome off: some want only the start, others only the click. Who had the metronome off before that has the count-in off too. Capture stands in the toolbar only while it can be of use.
+
+## 158. How alike two sounds are is one number, with its reasons
+
+- **`likeness` (`core/analysis/likeness.ts`) brings both sounds to one loudness first,** then compares their spectrum in bands as wide as the ear's, its course in time, the attack, and how even (noisy) it is. Loudness is told apart, as it is a matter of the mix.
+- **It says where they differ most,** as a number alone tells nobody which knob to turn.
+- **One note and a passage are compared differently.** A passage of music is compared by its average only, as two recordings of the same music never lie exactly over each other.
+- **The assistant uses it through `analyze_sound`** (`like`, and `against` with a test note), and climbs by it. The search planned in phase 5 of [rebuild-plan.md](rebuild-plan.md) is to use the same number.
+
+## 159. A recording gives the song its tempo, bars, key and chords, as a guess to be checked
+
+- **Our own rules, no models and no libraries.** The user wants the app small. `core/analysis/course.ts` boils the sound down once, in a worker, to a few numbers for each moment; all the rest reads those in some hundredths of a second, so the dialog can count the music another way at once.
+- **The tempo is what comes back after one beat, two, four and eight** (`beats.ts`), with a leaning to usual tempos. Others that fit are offered, and always half and double: which of them is right is often a matter of taste, and the example songs show it, as four of seventeen are found at double what is written.
+- **Bars and chords are found together** (`musicHeard.ts`). For every way of making bars, the best way through the chords is worked out, where a change costs least on the first beat; the bars whose chords read cleanest win. The bass and the drums have a small say. By rhythm alone fewer bars were right.
+- **The harmony is what holds on, the bass its average.** Notes are taken by the middle of their strengths over a beat, which leaves drums out. Basses are often short, so there it is the average, and the lower the more it counts.
+- **Even music gets one tempo, and its recording a tempo of its own,** so that it follows if the song's tempo is changed later. Music that drifts gets tempo changes at bar lines, as few as keep every bar within 20 ms, and the recording is left as it was played.
+- **Only the stretch of the recording changes** (`core/heardSong.ts`). What comes after it in the song has its tempo, bars, key and chords back. Alone in the song, a recording gives its tempo to all of it.
+- **Nothing is written before the user has seen it,** and can hear it with clicks. There is no switch that does it as a file is opened.
+- **How good it is** is measured on the example songs by `tools/heardTrial/`: half a minute of each. When this was written: tempo right in 11 of 17 and double in 4, bars in 12, key in 12 and it or its relative in 15, chords 86% of the time. Real recordings, with singing and distortion, will do worse.

@@ -1,7 +1,8 @@
 // Sub-patch library files: a named set of sub-patches in one .json file, to share sub-patches with
 // other people or move them to another browser. Installing one adds its sub-patches to the Add module
-// menu under the library's name. Samples loaded into SAMPLERs inside are embedded, as in instrument files.
+// menu under the library's name. A file can bring modules written as code too, as those of module library files. Samples loaded into SAMPLERs inside are embedded, as in instrument files.
 import { moduleWithoutLines } from './automation';
+import { readModules, type LibraryModule } from './moduleLibraryFile';
 import { sanitize } from './patch';
 import { sampleIds } from './subpatch';
 import type { ModuleState, Patch } from './types';
@@ -26,6 +27,9 @@ export interface SubLibrary {
   name: string;
   description: string;
   subs: LibrarySub[];
+  /** Modules written as code that come with them, and a line for each that was left out as the file was read. */
+  modules?: LibraryModule[];
+  skipped?: string[];
   samples?: unknown;
 }
 
@@ -41,6 +45,7 @@ export function writeLibraryFile(lib: SubLibrary): string {
     format: LIBRARY_FORMAT, version: LIBRARY_VERSION,
     name: lib.name, description: lib.description,
     subs: lib.subs.map(s => ({ name: s.name, module: { ...moduleWithoutLines(s.module), bypass: undefined, midi: undefined, ctl: undefined } })),
+    ...(lib.modules?.length ? { modules: lib.modules } : {}),
     ...(lib.samples ? { samples: lib.samples } : {}),
   }, null, 1);
 }
@@ -66,5 +71,6 @@ export function readLibraryFile(text: string): SubLibrary | null {
     seen.add(n);
     return [{ name: n, module: m }];
   });
-  return { name, description, subs, ...(x.samples ? { samples: x.samples } : {}) };
+  const code = Array.isArray(x.modules) ? readModules(x.modules) : undefined;
+  return { name, description, subs, ...(code?.modules.length ? { modules: code.modules } : {}), ...(code?.skipped.length ? { skipped: code.skipped } : {}), ...(x.samples ? { samples: x.samples } : {}) };
 }

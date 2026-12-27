@@ -4,7 +4,8 @@ import type { ScriptedAudio } from '../../audio/ScriptedAudio';
 import { STARTER_SCRIPT } from '../../core/scriptCode';
 import { useAudio, usePanel } from '../context';
 import { Grow, Ins, J, K, Knobs, Outs } from '../controls';
-import { ScriptEditor, type ScriptJacks } from '../scriptEditor';
+import type { ScriptJacks } from '../../core/scriptModules';
+import { ScriptEditor } from '../scriptEditor';
 import { ScriptStatus } from './scripted';
 import { IN_IDS, OUT_IDS, JACKS } from '../../modules/script';
 

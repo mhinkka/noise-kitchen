@@ -9,7 +9,8 @@ import type { CustomType } from '../../src/core/types';
 import { isKnownType, registerModule, unregisterModule } from '../../src/modules';
 import { scriptedSpec } from '../../src/modules/scripted';
 import { EXAMPLE_LIBRARY } from '../../src/scriptExamples';
-import { moduleFromScript } from '../../src/ui/scriptEditor';
+import { jacksUsed, moduleFromScript, moduleOfPreset, withOwnIds } from '../../src/core/scriptModules';
+import { readLibraryFile, writeLibraryFile } from '../../src/core/subLibraryFile';
 
 const file = (modules: unknown[], extra: object = {}) => JSON.stringify({ format: MODULE_LIBRARY_FORMAT, version: 1, name: 'Test', modules, ...extra });
 const good = { id: 'gain', name: 'gain', full: 'Gain', params: [{ id: 'g', label: 'Gain', min: 0, max: 2, def: 1 }], inputs: [{ id: 'in', label: 'In' }], outputs: [{ id: 'out', label: 'Out' }], code: 'class { process(i, o, k) {} }' };
@@ -112,5 +113,25 @@ describe('making a module from a SCRIPT', () => {
 
   it('gives the example library code that compiles', () => {
     for (const m of EXAMPLE_LIBRARY.modules) expect(syntaxError(m.code)).toBeNull();
+  });
+});
+
+describe('saved scripts in a library', () => {
+  it('get the jacks their code uses, or all where that cannot be told', () => {
+    const code = (body: string) => `class { process(ins, outs, knobs) { ${body} } }`;
+    expect(jacksUsed(code('outs[0][0] = ins[2][0]; // ins[3]'))).toEqual({ inputs: 3, outputs: 1 });
+    expect(jacksUsed(code('outs[1].fill(1);'))).toEqual({ inputs: 0, outputs: 2 });
+    expect(jacksUsed(code('for (const o of outs) o.fill(ins[0][0]);'))).toEqual({ inputs: 1, outputs: 4 });
+    expect(jacksUsed('class { process(a, b) { b[0].set(a[0]); } }')).toEqual({ inputs: 4, outputs: 4 });
+  });
+  it('go into a file beside sub-patches or alone, and come back whole', () => {
+    const saved = (name: string) => moduleOfPreset({ name, type: 'script', saved: '', state: { params: { a: 0.2 }, code: 'class { process(ins, outs) { outs[0].set(ins[0]); } }' } });
+    const modules = withOwnIds([saved('Fuzz'), saved('fuzz!')]);
+    expect(modules.map(m => m.id)).toEqual(['fuzz', 'fuzz2']);
+    expect(modules[0]).toMatchObject({ name: 'FUZZ', params: expect.arrayContaining([expect.objectContaining({ id: 'a', def: 0.2 })]) });
+    expect(readModuleLibraryFile(writeModuleLibraryFile({ name: 'L', description: '', modules }))).toEqual({ library: { name: 'L', description: '', modules }, skipped: [] });
+    const both = readLibraryFile(writeLibraryFile({ name: 'L', description: '', subs: [], modules: [...modules, { ...modules[0], id: 'bad id' }] }))!;
+    expect(both.modules).toEqual(modules);
+    expect(both.skipped).toHaveLength(1);
   });
 });

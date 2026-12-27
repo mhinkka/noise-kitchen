@@ -17,6 +17,8 @@ import { dbOf, MAX_CLIP_GAIN } from '../levels';
 import { bpmOf, guessBeats } from '../loopTempo';
 import { tempoAt } from '../songTime';
 import type { Melody } from '../analysis/melody';
+import type { MusicHeard } from '../analysis/musicHeard';
+import { heardMusic } from './heardOps';
 import { tuneChoices, tuned, TUNE_TO, type TuneTo } from '../takeTuning';
 import { guessUnder, MAX_QUIET, MAX_UNDER, MIN_QUIET, MIN_UNDER, USUAL_QUIET, withoutSilence, type LevelCourse } from '../silence';
 import { LINES, MAX_BEND_ST, type LineKind } from '../takeLines';
@@ -26,17 +28,17 @@ import { Fields } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
 /** The names of these operations. */
-export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'transposeRecording', 'tuneRecording', 'reverseRecording', 'splitAtHits', 'removeSilence', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
+export const CLIP_OPS = ['copyClip', 'unlinkClip', 'splitClip', 'movePiece', 'closeGaps', 'setFades', 'clipVolume', 'setClipVolumeLine', 'setClipPitchLine', 'fitTempo', 'useHeard', 'transposeRecording', 'tuneRecording', 'reverseRecording', 'splitAtHits', 'removeSilence', 'putOnBeat', 'stretchToBeat', 'showClip'] as const;
 /** One of them. */
 export type ClipOp = typeof CLIP_OPS[number];
 /** Whether an operation is one of them. */
 export const isClipOp = (op: string): op is ClipOp => (CLIP_OPS as readonly string[]).includes(op);
 
 /** What analyze_sound found in samples, by their ids; undefined for one it was not called with. */
-export interface HeardSamples { hits?(sample: string): readonly Hit[] | undefined; melody?(sample: string): Melody | undefined; levels?(sample: string): LevelCourse | undefined }
+export interface HeardSamples { hits?(sample: string): readonly Hit[] | undefined; melody?(sample: string): Melody | undefined; levels?(sample: string): LevelCourse | undefined; music?(sample: string): MusicHeard | undefined }
 
 /** Applies one of these to a clip: the song after it, what it did in the user's words, and the ids of the clips it made. heard: what is known of a sample by its sound. */
-export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, { hits, melody, levels }: HeardSamples = {}): { song: Song; text: string; made: string[] } {
+export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track; clip: Clip }, f: Fields, { hits, melody, levels, music }: HeardSamples = {}): { song: Song; text: string; made: string[] } {
   const where = `on “${trackName(track)}”`, along = (next: Song) => withLinesAlong(s, next, f);
   if (op === 'copyClip') return copyClip(s, track, clip, f);
   if (op === 'showClip') {
@@ -71,6 +73,7 @@ export function applyClipOp(s: Song, op: ClipOp, { track, clip }: { track: Track
     return { song: along(gapsClosedIn(s, [clip.id, to]).reduce((x, p) => putClip(x, p.trackId, p.clip), s)), text: `Closed the gaps between clips ${where}`, made: [] };
   }
   if (op === 'fitTempo') return fitTempo(s, track, clip, f);
+  if (op === 'useHeard') return heardMusic(s, track, clip, f, music);
   if (op === 'tuneRecording') return tuneRecording(s, track, clip, f, melody);
   if (op === 'transposeRecording' || op === 'reverseRecording') {
     if (!isAudioClip(clip)) throw new ToolInputError(`The clip ${clip.id} holds notes. ${op === 'reverseRecording' ? 'Turn it into a recording with record_sound first.' : 'Move them with changeNotes and “transpose”.'}`);

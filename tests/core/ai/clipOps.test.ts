@@ -1,5 +1,6 @@
 // The assistant's operations that split clips and fade recordings, and what it reads of the fades.
 import { describe, expect, it } from 'vitest';
+import { musicFacts } from '../../../src/core/ai/heardOps';
 import { editSong, type EditWorld } from '../../../src/core/ai/operations';
 import { describeClip } from '../../../src/core/ai/songReader';
 import { makeClip, putClip, songFromPatch, type Clip, type Song } from '../../../src/core/song';
@@ -165,6 +166,19 @@ describe('the assistant’s clip operations', () => {
     expect(() => tune({}, song, world as typeof heard)).toThrow(/analyze_sound/);
     expect(() => tune({}, tune({}))).toThrow(/in tune already/);
     expect(() => tune({}, song, heard, 'clip-notes')).toThrow(/holds notes/);
+  });
+
+  it('make the song fit a recording once its music is known', () => {
+    const at = Array.from({ length: 20 }, (_, i) => 0.1 + i * 0.5), harmony = { chords: [{ root: 7, kind: 'maj' as const, at: 0.1, beat: 0, sure: 1 }], keys: [{ key: { root: 7, scale: 'major' as const }, score: 1 }], sure: true };
+    const music = { sure: true, course: null!, ways: [{ beat: { bpm: 120, at, perBar: 4, first: 0, drift: 0, score: 1 }, harmony }] }, heard = { ...world, music: () => music };
+    const fit = (more: object, w = heard, clip = 'clip-rec') => editSong(song, [{ op: 'useHeard', clip, ...more }], w).song, done = fit({});
+    expect(done.tracks[0].clips.find(c => c.id === 'clip-rec')!.audio!.bpm).toBe(120);
+    expect(done.chords!.some(c => c.root === 7)).toBe(true);
+    expect(fit({ chords: false, key: 'none' })).not.toHaveProperty('chords');
+    expect(() => fit({ bpm: 90 })).toThrow(/120.0/);
+    expect(() => fit({}, world as typeof heard)).toThrow(/analyze_sound/);
+    expect(() => fit({}, heard, 'clip-notes')).toThrow(/Only a recording/);
+    expect(musicFacts(music)).toMatchObject({ tempo: '120.0 bpm (sure); others that fit: none', chordsByBar: 'G | % | % | % | %' });
   });
 
   it('let a recording follow the chords once its melody is known', () => {

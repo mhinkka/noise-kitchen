@@ -18,6 +18,7 @@ import { barBeat } from '../../core/songTime';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { canStack } from '../../core/takePicking';
 import { barStep, gridOf, placedClips, snapTo, spanOf, timelineBeats } from '../../core/timeline';
+import { whyNotHeard } from '../../core/heardSong';
 import type { AnalyseSubject } from '../analysis/subject';
 import { useLatest, useRaf } from '../hooks';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
@@ -265,7 +266,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       {menu && menuClip && (
         <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
           onPick={act => does.pick(act, hits) || acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat })}
-          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, allSelected: clips.allSelected, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, unheard: whyNotHeard(menuClip), allSelected: clips.allSelected, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: alone ? [] : followItems(song, selected), notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
       )}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}

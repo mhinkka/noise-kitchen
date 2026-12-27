@@ -111,10 +111,10 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
       };
     };
     return [
+      ...instrumentEntries(() => onAction('copy'), onLoad),
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
-      ...instrumentEntries(() => onAction('copy'), onLoad),
-      { key: 'new', label: 'Empty instrument', onSelect: () => onAction('new') },
+      { key: 'new', label: 'New instrument', onSelect: () => onAction('new') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       saved,
       {
