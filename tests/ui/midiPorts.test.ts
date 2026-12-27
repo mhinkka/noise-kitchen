@@ -48,6 +48,31 @@ describe('midi inputs', () => {
     key.send(0xf8); key.send(0x90, 60, 9);
     expect(s.heard).toEqual([[0x90, 60, 9], [0x90, 60, 9]]); // two listeners
   });
+  it('gives a message first to who asked to be first, and to no other if it is taken', async () => {
+    const s = await setup(), key = new FakeInput('a', 'Pads'), got: string[] = [];
+    await s.listen();
+    s.access.plug(key);
+    s.midi.claim(() => { got.push('usual'); return true; });
+    const stop = s.midi.claim(() => { got.push('first'); return true; }, true);
+    key.send(0x99, 36, 9); stop(); key.send(0x99, 36, 9);
+    expect([got, s.heard]).toEqual([['first', 'usual'], []]);
+  });
+  it('makes a device anew when its pads are taught, after letting go of what is held on it', async () => {
+    const access = new FakeAccess(), key = new FakeInput('a', 'Grid'), heard: number[][] = [];
+    let taught: { ch: number; note: number }[] | undefined;
+    const midi = new MidiPorts({ request: () => Promise.resolve(access as unknown as MIDIAccess), allowed: () => Promise.resolve(false), wantsFull: () => false, choices: () => ({ ins: {}, outs: {} }), taught: () => taught, onChoices() { /* refreshed by hand */ } });
+    midi.listen(d => heard.push([...d]));
+    await new Promise(r => setTimeout(r));
+    access.plug(key);
+    const { device } = midi.status().ports[0];
+    key.send(0x90, 60, 9);
+    taught = [{ ch: 1, note: 60 }]; midi.refresh();
+    expect(heard).toEqual([[0x90, 60, 9], [0x80, 60, 0]]);
+    const now = midi.status().ports[0].device;
+    expect([device.isPad([0x90, 60, 9]), now.isPad([0x90, 60, 9])]).toEqual([false, true]);
+    midi.refresh();
+    expect(midi.status().ports[0].device).toBe(now);
+  });
   it('leaves out the ports of a known device that are not for playing, unless the user wants them', async () => {
     const s = await setup(), mcu = new FakeInput('b', 'Minilab3 MCU/HUI');
     await s.listen();
@@ -107,8 +132,8 @@ describe('midi inputs', () => {
     s.midi.send([0xf8], 2);
     expect(sent).toEqual(['Minilab3 MIDI 1', 'Minilab3 MIDI 1', 'Synth 2']); // a start, and then the tick
   });
-  it('shows things on a known device only with full access, which it asks for only when told to', async () => {
-    const s = await setup({ wantsFull: true }), sent: string[] = [], key = new FakeInput('a', 'Keys');
+  it('shows things on a known device only with full access, which it asks for only when it is wanted', async () => {
+    const s = await setup(), sent: string[] = [], key = new FakeInput('a', 'Keys');
     for (const name of ['Minilab3', 'MIDIOUT2 (Minilab3)', 'Synth']) s.access.outputs.set(name, { id: name, name, state: 'connected', send: m => sent.push(`${name} ${m}`) });
     s.access.inputs.set('a', key);
     await s.listen();
@@ -124,6 +149,25 @@ describe('midi inputs', () => {
     await again.listen();
     await new Promise(r => setTimeout(r));
     expect([again.kinds, again.midi.status().full]).toEqual([[true], true]);
+  });
+  it('asks for full access at once where it is wanted and a question comes anyway, as in Firefox, which calls nothing allowed', async () => {
+    const s = await setup({ wantsFull: true });
+    await s.listen();
+    await new Promise(r => setTimeout(r));
+    expect([s.kinds, s.midi.status().full]).toEqual([[true], true]);
+  });
+  it('shows no question for full access when only what is allowed was to be used', async () => {
+    const s = await setup({ wantsFull: true, allowed: true });
+    s.midi.claim(() => false);
+    await new Promise(r => setTimeout(r));
+    expect([s.kinds, s.midi.status().full]).toEqual([[false], false]);
+  });
+  it('takes the usual access if the full one is refused', async () => {
+    const access = new FakeAccess(), kinds: boolean[] = [];
+    const midi = new MidiPorts({ request: full => { kinds.push(full); return full ? Promise.reject(new Error('no')) : Promise.resolve(access as unknown as MIDIAccess); },
+      allowed: () => Promise.resolve(false), wantsFull: () => true, choices: () => ({ ins: {}, outs: {} }), onChoices() { /* never */ } });
+    await midi.open();
+    expect([kinds, midi.status().state, midi.status().full]).toEqual([[true, false], 'open', false]);
   });
   it('tells an arpeggiator that waits for it to run on while the song is stopped, and no other device', async () => {
     const s = await setup(), sent: Record<string, string[]> = { 'Minilab3 MIDI': [], Synth: [] };

@@ -1760,6 +1760,8 @@ network, and from the copy only if the network fails, takes over 4 seconds to be
 - **Each message is sent for both modes of the MiniLab.** It takes only those of the mode it is in, and does not say which that is.
 - **Only what is temporary is sent**: nothing that writes a preset. The lamps used keep their colour when the bank changes, until the device is unplugged, so switching the option off leaves them lit.
 - **The MiniLab gives a pad its own colour back when it is struck** (seen on the user's unit), so all are sent again shortly after (`MidiDevice.relights`). The same when Shift is let go, as the mode may have changed.
+- **A pad struck is named by its drum** on the display (by its note, where it plays no drum kit), and once more shortly after, with the lights, in case the device writes its own *Pad 1* later than that. Pads that launch are told of by what starts.
+- **What was moved or struck shows for two seconds**, and then the track again (`ControllerScreen.rest`), so that the display always tells where you are.
 - **Pads flash by when a note starts** (`PlayedNotes.struck`), not by how long it is: drum notes are often too short to see, or run into each other.
 
 ## 113. The original of an instrument is found by names and dates, not remembered
@@ -2417,3 +2419,26 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Once drums are chosen, one that is played gets no row by itself.** The choice would mean little otherwise. A line under the rows tells of it (`ui/roll/hiddenDrums.tsx`), as it does of drums with hits in the clip.
 - **"All" means all that is seen.** Selecting all, quantizing, humanizing, stepping through hits and the velocity strip work on `useNotes().seen`, so that nobody deletes or moves what they cannot see. `RollRows.rowOf` gives a pitch without a row that of another, so whatever draws notes must ask `has` first.
 - **Another drum kit on the track takes the choice over** unless it has its own (`withLayoutOf`, in `swapInstrument`), and other instruments do not. The kits of the app have none.
+
+## 170. A pad is known by its place, and what it plays is written as the drum
+
+- **`Patch.drums.pads` gives a drum, or `null` for silence, by the pad's place from 0** (`core/padMap.ts`), not by the note it sends, so a layout works with another controller. The device says which note is which place: `MidiDevice.padNotes`, taken as 36 to 51 for one the app does not know. A pad without an entry plays what it sends.
+- **`PadInput` changes the note before anything hears it,** so recordings hold ordinary General MIDI drums. `PadPlayer` remembers what each pad started, as the layout may change while it is down, and lets a drum go on while another pad holds it.
+- **Moving a drum to a pad swaps the two,** so that no drum loses its pad by a move. A drum on two pads has to be asked for (*Also on*).
+- **A pad is chosen by striking it** while its field has the focus: `MidiPorts.claim` with `first` takes the message before the pads play. The field gives up the focus once chosen, or the next pad struck to hear it would be chosen too.
+- **The caps and the marks in KIT show only where pads are known to be there:** on a controller the app knows, or once pads are chosen. Any keyboard on channel 10 would otherwise put numbers on all rows. They go while the pads launch clips.
+- **KIT gets the layout through `DrumLayoutContext`,** as a panel knows its module and not the instrument.
+
+## 171. Pads are lit by their drum, and those of an unknown controller are taught by striking them
+
+- **`padLights` gets what each pad plays beside the note it sends:** the note says which lamp, the drum its colour and when it flashes. A pad that plays nothing is dark, so that the lights show the layout.
+- **What was taught is about the hardware,** so it is kept in this browser by the name of the port (`modsynth.padPlaces.v1`, so in backups), and is no undo step. *Forget* takes it back.
+- **A pad is taught with its channel.** Many pads do not send on channel 10, and then were keys to the app. Those taught are pads on any channel, which a keyboard on the same channel cannot be told from: the panel says so.
+- **A device never changes.** When its pads are taught, `MidiPorts.refresh` lets go of what is held and makes the device anew, so that whoever shows devices sees a new one and draws again.
+- **A device the app knows is not taught:** its class has its pads.
+
+## 172. Full MIDI access is asked for wherever a question comes anyway
+
+- **Firefox answers `prompt` to `permissions.query` for MIDI, also for an access it then gives without a question** (seen in Firefox with an empty profile and MIDI allowed for all sites). `MidiPorts.open` used to ask for full access (SysEx) only if that was `granted`, so in Firefox the display and the pads of a controller stayed off after each reload, though the user had switched them on.
+- **So where the user wants it, `open` asks for full access at once,** and takes the usual one if that is refused. Only `openIfAllowed`, which promises no question, still goes by what the browser says.
+- **Settings say so** when the switch is on and the access is not there.

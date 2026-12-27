@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { countHits, tidyDrumLayout, withDrumShown, withLayoutOf, withShownDrums } from '../../src/core/drumLayout';
 import { frozenNeed, frozenPart } from '../../src/core/freeze';
 import { makeModule, sanitize } from '../../src/core/patch';
+import { withPads } from '../../src/core/padMap';
 import { RollRows } from '../../src/core/rollRows';
 import { readShareHash, readSongHash, shareUrl, songUrl } from '../../src/core/shareLink';
 import { makeClip, putClip, songFromPatch, swapInstrument, updateInstrument } from '../../src/core/song';
@@ -36,8 +37,16 @@ describe('the drums shown', () => {
     for (const bad of [undefined, null, 3, {}, { shown: 'all' }, { shown: [] }, { shown: ['x'] }]) expect(tidyDrumLayout(bad)).toBeUndefined();
     expect('drums' in sanitize({ ...kit(), drums: { shown: [] } })!).toBe(false);
   });
+  it('keep the pads beside them, each part apart from the other', () => {
+    expect(tidyDrumLayout({ pads: { 0: 36, 1: null, 2: 'x', '-1': 36, 1.5: 36, 999: 36, 3: 400 } })).toEqual({ pads: { 0: 36, 1: null } });
+    expect(tidyDrumLayout({ pads: [36, 38] })).toBeUndefined();
+    const p = withPads(chosen(KICK), { 0: BELL });
+    expect(withShownDrums(p).drums).toEqual({ pads: { 0: BELL } });
+    expect(withPads(p).drums).toEqual({ shown: [KICK] });
+    expect(sanitize(JSON.parse(JSON.stringify(p)))!.drums).toEqual({ shown: [KICK], pads: { 0: BELL } });
+  });
   it('go along in storage and in links, of an instrument and of a song', async () => {
-    const p = chosen(KICK, HAT), hash = (url: string) => url.slice(url.indexOf('#'));
+    const p = withPads(chosen(KICK, HAT), { 3: BELL, 4: null }), hash = (url: string) => url.slice(url.indexOf('#'));
     expect(sanitize(JSON.parse(JSON.stringify(p)))!.drums).toEqual(p.drums);
     expect((await readShareHash(hash(await shareUrl(p, 'Kit', 'http://x/'))))!.patch.drums).toEqual(p.drums);
     expect((await readSongHash(hash(await songUrl(songFromPatch(p), 'http://x/'))))!.tracks[0].instrument.drums).toEqual(p.drums);

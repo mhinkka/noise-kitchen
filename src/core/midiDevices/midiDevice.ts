@@ -3,9 +3,13 @@
 import { CC, midiChannel, midiKind, MIDI, type MidiData } from '../midiMessage';
 import type { Light } from '../padLights';
 import type { ControlAction } from './controlAction';
+import type { TaughtPad } from './taughtPads';
 
 /** A group of controls on a device, and what the app does with them, for showing to the user. */
 export interface DevicePart { name: string; does: string; has(d: MidiData): boolean }
+
+/** The notes of 16 pads, from C2 up, as most controllers send them. */
+const USUAL_PADS: readonly number[] = Array.from({ length: 16 }, (_, i) => 36 + i);
 
 /** Whether a message is of a certain controller. */
 export const isControl = (d: MidiData, ...ccs: number[]) => midiKind(d) === MIDI.control && ccs.includes(d[1]);
@@ -23,7 +27,7 @@ export class MidiDevice {
   /** Its controls, in the order to try them. */
   readonly parts: readonly DevicePart[] = [
     { name: 'Keys', does: 'Play the instrument you see.', has: d => !this.isPad(d) && (midiKind(d) === MIDI.noteOn || midiKind(d) === MIDI.noteOff) },
-    { name: 'Pads', does: 'If it has pads that send on channel 10, they play the drum kit in the song, whatever the keys play.', has: d => this.isPad(d) },
+    { name: 'Pads', does: 'If it has pads that send on channel 10, they play the drum kit in the song, whatever the keys play. Others can be taught: in the drum view, choose Drums… and then Teach the pads.', has: d => this.isPad(d) },
     { name: 'Pitch and modulation wheels', does: 'Bend the notes, and add vibrato or what else the instrument does with it.', has: d => midiKind(d) === MIDI.bend || isControl(d, CC.modulation) },
     { name: 'Sustain pedal', does: 'Holds the notes after you let go of the keys.', has: d => isControl(d, CC.sustain) },
     { name: 'Knobs and sliders', does: 'Move what you teach them: right-click a knob on screen, choose MIDI learn, then turn one here.', has: d => midiKind(d) === MIDI.control && !isControl(d, CC.modulation, CC.sustain) && d[1] < CC.mode },
@@ -31,8 +35,8 @@ export class MidiDevice {
   /** What else is good to know about using it with the app. */
   readonly tips: readonly string[] = [];
 
-  /** port: the name of the port, as the browser gives it. */
-  constructor(readonly port: string) {}
+  /** port: the name of the port, as the browser gives it; taught: its pads in order, if the user has taught them. */
+  constructor(readonly port: string, readonly taught?: readonly TaughtPad[]) {}
 
   /** What the device is called in the app. */
   get name(): string { return this.port; }
@@ -51,8 +55,9 @@ export class MidiDevice {
 
   /** Whether a message is a pad being struck, pressed or let go, rather than a key. */
   isPad(d: MidiData): boolean {
-    const kind = midiKind(d);
-    return midiChannel(d) === this.padChannel && (kind === MIDI.noteOn || kind === MIDI.noteOff || kind === MIDI.keyPressure || kind === MIDI.pressure);
+    const kind = midiKind(d), ch = midiChannel(d), aboutNote = kind === MIDI.noteOn || kind === MIDI.noteOff || kind === MIDI.keyPressure;
+    if (ch === this.padChannel) return aboutNote || kind === MIDI.pressure;
+    return aboutNote && !!this.taught?.some(p => p.ch === ch && p.note === d[1]);
   }
 
   /** The control on the device that sends a message, as printed on it, such as "Knob 1", if known. */
@@ -65,6 +70,15 @@ export class MidiDevice {
   get shows(): boolean { return false; }
   /** The notes of the pads that can be lit. */
   readonly pads: readonly number[] = [];
+  /** The notes its pads send, from the first pad on. For a device that does not say, those that most pads send. */
+  get padNotes(): readonly number[] { return this.taughtNotes ?? (this.pads.length ? this.pads : USUAL_PADS); }
+  /** Whether it is known to have pads, as the app knows it or was taught them. */
+  get hasPads(): boolean { return this.pads.length > 0 || !!this.taught; }
+  private readonly taughtNotes = this.taught?.map(p => p.note);
+  /** The place of the pad that sends a note, counted from 0, or −1. */
+  readonly padPlace = (note: number): number => this.padNotes.indexOf(note);
+  /** What the pad at a place is called, short enough for a cap. */
+  readonly padName = (place: number): string => String(place + 1);
   /** The messages that show two lines of text on its display. */
   display(_title: string, _text: string): number[][] { return []; }
   /** Whether a message tells that the device has just lit its pads in its own way, so that they have to be lit again. */

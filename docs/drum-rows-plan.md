@@ -1,7 +1,7 @@
 # Plan: choosing the drums of the drum view, and the pads that play them
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md), above all records 24, 29, 98, 100 and 112.
-Status: **phase 1 is built** (decision 169); phases 2 to 4 are not begun. The five questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **phases 1 to 3 are built** (decisions 169 to 171); phase 4 is not begun. The user has seen the lights right on a real MiniLab 3. Built beyond the plan, as the user asked: *On pads*, which shows only the drums that pads play, and marks on those drums in KIT. The five questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 
@@ -100,7 +100,7 @@ Each can be used by itself, and ends with the checks, the README and a record in
 - **Tests:** the field survives storage, a link and a file, and bad values do not; select all, quantize, the frame and moving never touch a hidden hit; a hidden hit has no row; the key of a frozen track stays the same.
 - **Done when** a clip with six drums can show three, says that the others are there, and *Select all* then *Delete* leaves those alone.
 
-### Phase 2: pads that play the chosen drums
+### Phase 2: pads that play the chosen drums (built)
 
 - `core/padMap.ts`: `padPlaceOf(device, note)`, `drumOfPad(layout, place, note)`, `layOnPads(drums, count)`, `padsOf(layout, drum)`.
 - `PadInput` changes the note, remembering what each pad started. `padTrack` also takes tracks for which `playsDrums` is true, so that sounds cut from a recording can be played too.
@@ -109,7 +109,7 @@ Each can be used by itself, and ends with the checks, the README and a record in
 - **Tests:** a remapped pad plays and records its drum; letting go after a change of layout leaves no note hanging; an unmapped pad plays as before; `null` is silent; launching goes first.
 - **Done when** four chosen drums are on pads 1 to 4 after one press, and a beat struck there is recorded on the right rows.
 
-### Phase 3: lights and other controllers
+### Phase 3: lights and other controllers (built)
 
 - `padLights` is given the drum of each pad: its colour, flashing as that drum is struck, and dark where it plays nothing.
 - *Teach the pads*, with the places kept per device. Its key starts with `modsynth.`, so backups have it.

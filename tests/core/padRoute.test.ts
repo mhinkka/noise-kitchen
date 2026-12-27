@@ -15,6 +15,10 @@ describe('the track the pads play', () => {
     const s = song(['keys'], ['kit'], ['kit']);
     expect([padTrack(s, 't0'), padTrack(s, 't2')]).toEqual(['t1', 't2']);
   });
+  it('may be drums without a KIT, as the sounds cut out of a recording are', () => {
+    const s = song(['keys'], ['keys']), tracks = s.tracks.map((t, i) => (i ? { ...t, instrument: { ...t.instrument, gm: 'drums' as const } } : t));
+    expect(padTrack({ ...s, tracks }, 't0')).toBe('t1');
+  });
   it('is none without a drum kit, or when its track is off', () => {
     expect(padTrack(song(['keys'], ['keys']), 't0')).toBeUndefined();
     const s = song(['keys'], ['kit']);

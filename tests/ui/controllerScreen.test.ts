@@ -34,6 +34,35 @@ it('lights the pads again after the device has lit them itself', () => {
   expect(sent).toHaveLength(6);
 });
 
+it('goes back to its usual words a while after the last thing told', () => {
+  const { sent, screen } = setup();
+  screen.rest('Drums', '1');
+  screen.say('Pad A1', '2', true);
+  vi.advanceTimersByTime(1500);
+  screen.say('Pad A2', '3', true);
+  vi.advanceTimersByTime(1500);
+  expect(sent).toEqual([[1], [2], [3]]);
+  vi.advanceTimersByTime(1000);
+  expect(sent.slice(3)).toEqual([[1]]);
+  // A pad let go only now: the device may write its own again
+  screen.relight();
+  vi.runAllTimers();
+  expect(sent.slice(4)).toEqual([[1], [1]]);
+});
+
+it('writes the words about a pad again after the device has written its own, but no other words', () => {
+  const { sent, screen } = setup();
+  screen.say('Pad A1', '1', true);
+  screen.relight();
+  vi.runAllTimers();
+  expect(sent).toEqual([[1], [1], [1]]);
+  screen.say('Pad A1', '2', true);
+  screen.relight();
+  screen.say('Cutoff', '3');
+  vi.runAllTimers();
+  expect(sent.slice(3)).toEqual([[2], [3]]);
+});
+
 it('sends only the lights that changed, and all again to a new device', () => {
   const { sent, screen } = setup(), red: Light = [1, 0, 0], blue: Light = [0, 0, 1];
   screen.light(new Map([[36, red], [37, red]]));

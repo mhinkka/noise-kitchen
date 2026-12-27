@@ -122,6 +122,7 @@ import { ArmedInput } from './ui/armedInput';
 import { MidiKeysInput } from './ui/midiKeysInput';
 import { useMidiSound } from './ui/midiSound';
 import { PadInput } from './ui/padInput';
+import { DrumLayoutContext } from './ui/usePads';
 import { LaunchPads } from './ui/launch/launchPads';
 import { useClipHome } from './ui/launch/slotEdits';
 import { slotPlace } from './core/launchGrid';
@@ -1406,9 +1407,11 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
             <div className={'rack' + (moving ? ' reorder' : '') + (zoom !== 1 ? ' zoomed' : '')} ref={rack}
               style={zoom !== 1 ? { '--z': zoom } as React.CSSProperties : undefined}>
               {rectSel.box && <div className="selbox" style={{ left: rectSel.box.x, top: rectSel.box.y, width: rectSel.box.w, height: rectSel.box.h }} />}
+              <DrumLayoutContext.Provider value={root.drums}>
               {shownModules.map(m => <Panel key={`${track.id}:${m.id}`} mod={m} a={actions} dragDir={drag ? (drag.fixedOut ? 'o' : 'i') : null}
                 selected={selected.includes(m.id)} lift={modDrag?.lifts[m.id] ?? null} learn={learn?.m === m.id && learn.at.equals(here) ? learn.p : null}
                 ports={view.boundary.get(m.id)} was={wasModules?.get(m.id)} feeds={feeds.get(m.id)} wide={wide.get(m.id)} />)}
+              </DrumLayoutContext.Provider>
               <Cables rack={rack} jacks={jacks} cables={patch.cables} poly={polyCables} drag={drag}
                 onCableMenu={(x, y, id) => setCableMenu({ x, y, id })}
                 onCableCycle={id => change(p => recolorCable(p, id, nextCableColor(p.cables.find(c => c.id === id)?.color ?? '', getSettings().cablePalette)), 'Changed a cable’s colour')}

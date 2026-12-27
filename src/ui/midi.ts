@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { MidiDevice } from '../core/midiDevices';
 import { useLatest } from './hooks';
 import { MidiPorts, type MidiListener, type MidiStatus } from './midiPorts';
+import { padPlaces } from './padPlaces';
 import { getSettings, subscribeSettings } from './settings';
 
 const nav = globalThis.navigator as Navigator & { requestMIDIAccess?: (options: MIDIOptions) => Promise<MIDIAccess> };
@@ -14,7 +15,8 @@ export const midiPorts = new MidiPorts({
   allowed: async full => { try { return (await nav.permissions.query({ name: 'midi', sysex: full } as unknown as PermissionDescriptor)).state === 'granted'; } catch { return false; } },
   wantsFull: () => getSettings().midiShow,
   choices: () => ({ ins: getSettings().midiIn, outs: getSettings().midiOut }),
-  onChoices: cb => { subscribeSettings(cb); },
+  taught: port => padPlaces.of(port),
+  onChoices: cb => { subscribeSettings(cb); padPlaces.subscribe(cb); },
 });
 
 /** Whether this browser offers Web MIDI at all. */

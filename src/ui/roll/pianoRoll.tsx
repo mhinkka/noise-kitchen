@@ -18,6 +18,7 @@ import { barBeat } from '../../core/songTime';
 import { barStep, beatInClip, beatLine, gridOf, gridStep, placedClips, snapDown, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
+import { usePadNames, usePads } from '../usePads';
 import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { humanTargets } from '../../core/humanize';
 import { FollowNote } from './followNote';
@@ -89,7 +90,8 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const drumRows = useDrumRows(engine, track, clip, drumView), { rows } = drumRows;
   /** The notes drawn: those of a drum without a row are not. */
   const seen = useMemo(() => shown.notes.filter(n => rows.has(n.pitch)), [shown, rows]);
-  const [drumsAt, setDrumsAt] = useState<{ x: number; y: number } | null>(null);
+  const [drumsAt, setDrumsAt] = useState<{ x: number; y: number; padOf?: number } | null>(null);
+  const layout = track.instrument.drums, padsNow = usePads(layout), padNames = usePadNames(padsNow, layout, rows.pitches);
   const [drumMenu, setDrumMenu] = useState<{ x: number; y: number; drum: number } | null>(null);
   const size = drumView ? DRUMS : PIANO, KEYS = size.keys;
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
@@ -297,7 +299,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
             range={chosen} onChoose={inGrid ? undefined : passage.choose}
             corner={drumView && <DrumsButton track={track} open={!!drumsAt} onOpen={(x, y) => setDrumsAt({ x, y })} />} />
           <div className="roll-main">
-            <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} onMenu={openDrumMenu} />
+            <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} pads={padNames} onMenu={openDrumMenu} />
             <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
               style={{
                 height: rows.pitches.length * row,
@@ -333,10 +335,10 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         </div>
       </div>
       {drumView && <HiddenDrumsLine hidden={drumRows.hidden} held={drumRows.held} onShow={drumEdits.show} />}
-      {drumsAt && <DrumPicker {...drumsAt} track={(inGrid?.song ?? song).tracks.find(t => t.id === trackId) ?? track} rows={rows.pitches} edits={inGrid?.edits ?? edits} hear={hear} onClose={() => { hear([]); setDrumsAt(null); }} />}
+      {drumsAt && <DrumPicker {...drumsAt} track={(inGrid?.song ?? song).tracks.find(t => t.id === trackId) ?? track} rows={rows.pitches} now={padsNow} edits={inGrid?.edits ?? edits} hear={hear} onClose={() => { hear([]); setDrumsAt(null); }} />}
       {drumMenu && <ModuleMenu {...drumMenu} title={drumName(drumMenu.drum)} onClose={() => setDrumMenu(null)}
-        items={[{ act: 'hide', label: 'Hide this drum', disabled: rows.pitches.length < 2, tip: 'Takes its row away. Its hits stay, and a line under the rows tells of them.' }, { act: 'choose', label: 'Choose drums…' }]}
-        onPick={act => { if (act === 'hide') drumEdits.toggle(drumMenu.drum, false); else setDrumsAt(drumMenu); }} />}
+        items={[{ act: 'hide', label: 'Hide this drum', disabled: rows.pitches.length < 2, tip: 'Takes its row away. Its hits stay, and a line under the rows tells of them.' }, ...(padsNow.shown ? [{ act: 'pad', label: 'Pad…', tip: 'Choose the pad of your controller that plays it: strike it, or take it from a list.' }] : []), { act: 'choose', label: 'Choose drums…' }]}
+        onPick={act => { if (act === 'hide') drumEdits.toggle(drumMenu.drum, false); else setDrumsAt({ x: drumMenu.x, y: drumMenu.y, padOf: act === 'pad' ? drumMenu.drum : undefined }); }} />}
       {menu && (
         <ModuleMenu x={menu.x} y={menu.y} title={says || 'Notes'} onClose={() => setMenu(null)} onPick={pick}
           items={[

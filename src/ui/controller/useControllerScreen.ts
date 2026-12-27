@@ -1,8 +1,10 @@
 // Joins the display and the pads of a known MIDI controller to the app, once the user has switched that on in Settings: it names the track on
-// show, and lights the pads by what they play. ControllerInput tells the display what its knobs do.
+// show and what a struck pad plays, and lights the pads by what they play. ControllerInput tells the display what its knobs do.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { padLights } from '../../core/padLights';
+import { isNoteOn } from '../../core/midiMessage';
+import { drumOfPad, padPlays } from '../../core/padMap';
 import { padTrack } from '../../core/padRoute';
 import { trackName, type Song, type Track } from '../../core/song';
 import { useLatest } from '../hooks';
@@ -27,9 +29,14 @@ export function useControllerScreen(engine: Engine, song: Song, track: Track, in
   const latest = useLatest({ song, drums, id: track.id, color: track.color });
 
   useEffect(() => { if (device) screen.renew(); }, [device, screen]);
-  useEffect(() => { if (device) screen.say(title, text); }, [device, screen, track.id, title, text]);
+  useEffect(() => { if (device) screen.rest(title, text); }, [device, screen, track.id, title, text]);
   useEffect(() => {
     if (!device) return;
+    /** What a pad plays now, known by the note it sends. */
+    const playedBy = (note: number) => {
+      const { song: s, drums: kit } = latest.current;
+      return drumOfPad(kit ? s.tracks.find(t => t.id === kit)?.instrument.drums?.pads : undefined, device.padPlace(note), note);
+    };
     const timer = setInterval(() => {
       const { song: s, drums: kit, id, color } = latest.current, played = kit ?? id, now = getSettings();
       if (padsLaunchNow(now)) {
@@ -38,9 +45,16 @@ export function useControllerScreen(engine: Engine, song: Song, track: Track, in
       }
       // By the song, or by hand for as long as the pad is down
       const struck = [...engine.transport.strikesNow(played), ...engine.held.of(played)];
-      screen.light(padLights(device.pads, struck, kit ? undefined : color));
+      screen.light(padLights(device.pads, device.pads.map(playedBy), struck, kit ? undefined : color));
     }, LOOK);
-    const stop = midiPorts.monitor((d, port) => { if (port.on && port.device.relights(d)) screen.relight(); });
+    const stop = midiPorts.monitor((d, { on, device: from }) => {
+      if (!on) return;
+      const place = from.padPlace(d[1]);
+      // Pads that launch are told of by what they start, below
+      if (from.shows && from.isPad(d) && isNoteOn(d) && place >= 0 && !padsLaunchNow(getSettings()))
+        screen.say(`Pad ${from.padName(place)}`, padPlays(playedBy(d[1]), !!latest.current.drums), true);
+      if (from.relights(d)) screen.relight();
+    });
     return () => { stop(); clearInterval(timer); screen.end(); };
   }, [device, screen, engine, latest]);
   // What is launched shows for a moment, as a knob that moves does

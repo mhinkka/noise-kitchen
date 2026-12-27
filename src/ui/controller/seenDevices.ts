@@ -11,6 +11,9 @@ export class SeenDevices {
 
   constructor(private readonly storage: () => SeenStorage = () => localStorage) { this.names = new Set(this.read()); }
 
+  /** Whether any was. */
+  get any() { return this.names.size > 0; }
+
   has(name: string) { return this.names.has(name); }
 
   add(name: string) {

@@ -86,7 +86,8 @@ function ShowRow() {
   };
   return <>
     <Toggle label="Show what happens on the controller" value={midiShow && full} onChange={on => void change(on)}
-      help="Its display names the track, and the knob or fader you move with its value. Its pads take the colours of the drums they play, and flash as the song plays them. The browser asks for permission to control the device. The pads keep their colours when you switch this off, until you unplug the device." />
+      help="Its display names the track, the knob or fader you move with its value, and the drum of a pad you strike. Its pads take the colours of the drums they play, and flash as the song plays them. The browser asks for permission to control the device. The pads keep their colours when you switch this off, until you unplug the device." />
+    {midiShow && !full && !refused && <p className="empty">You have switched this on, but the browser has yet to allow it on this visit. Switch it on again, and answer its question.</p>}
     {refused && <p className="empty">The browser did not allow it. Allow control of MIDI devices in its settings for this site, then try again.</p>}
   </>;
 }
@@ -133,7 +134,7 @@ export function MidiSettings() {
     )}
     {outs.some(p => p.device.shows) && <ShowRow />}
     <Toggle label="Pads play the drums" value={padDrums} onChange={v => setSettings({ padDrums: v })}
-      help="The pads of a MIDI controller (channel 10) play the track that has a KIT module, whichever track is shown. The keys play the track shown. Without a drum kit in the song, the pads play the track shown too." />
+      help="The pads of a MIDI controller (channel 10) play the track that has a drum kit, whichever track is shown. Which drum each plays is chosen in the drum view, under Drums… The keys play the track shown. Without a drum kit in the song, the pads play the track shown too." />
     <Toggle label="MIDI controls wait for the knob" value={midiPickup} onChange={v => setSettings({ midiPickup: v })}
       help="A knob or fader on a controller takes over only once it has reached the position of the knob on screen, so the sound does not jump. Off, it moves the knob at once." />
   </>;

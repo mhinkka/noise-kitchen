@@ -13,16 +13,22 @@ const KINDS: readonly { notes: readonly number[]; light: Light }[] = [
   { notes: [49, 51, 52, 53, 55, 57, 59], light: [0.8, 0, 1] }, // cymbals
 ];
 const OTHER: Light = [0, 0.8, 0.8];
+const DARK: Light = [0, 0, 0];
 /** How bright a pad is while its drum is still. */
 const RESTING = 0.2;
 
 /** The light of a colour written as #rrggbb. */
 export const lightOf = (color: string): Light => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255 || 0) as unknown as Light;
 
-/** The light of each pad. pads: their notes; struck: the drums struck this moment; color: that of the track they play, if it is no drum kit. */
-export function padLights(pads: readonly number[], struck: readonly number[], color?: string): Map<number, Light> {
-  return new Map(pads.map(n => {
+/**
+ * The light of each pad, by the note it sends. pads: those notes; plays: what each of them plays, in the same order, or null for nothing, which is dark;
+ * struck: the notes struck this moment; color: that of the track they play, if it is no drum kit.
+ */
+export function padLights(pads: readonly number[], plays: readonly (number | null)[], struck: readonly number[], color?: string): Map<number, Light> {
+  return new Map(pads.map((pad, i) => {
+    const n = plays[i];
+    if (n === null) return [pad, DARK];
     const full = color ? lightOf(color) : KINDS.find(k => k.notes.includes(n))?.light ?? OTHER, k = struck.includes(n) ? 1 : RESTING;
-    return [n, full.map(x => x * k) as unknown as Light];
+    return [pad, full.map(x => x * k) as unknown as Light];
   }));
 }
