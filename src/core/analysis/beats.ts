@@ -17,8 +17,8 @@ const BARS = [4, 3];
 export interface BeatFound { bpm: number; at: number[]; perBar: number; first: number; drift: number; score: number }
 /** The beats without their bars, and the bars they could have (see barsOf). */
 export interface Pulse extends Omit<BeatFound, 'perBar' | 'first'> { bars: BarsLike[] }
-/** Bars that beats could have. late: whether the beats are really halfway between those followed, as where a cymbal or a chord comes after each kick; by: how much the bass and what starts speak for them. */
-export interface BarsLike { perBar: number; first: number; late: boolean; by: number }
+/** Bars that beats could have. late: whether the beats are really halfway between those followed, as where a cymbal or a chord comes after each kick; by: how much the bass and what starts speak for them; back: how much louder the second and the fourth beat are struck than all else, as by a snare, in bars of four. */
+export interface BarsLike { perBar: number; first: number; late: boolean; by: number; back: number }
 /** What was found: the likeliest first; none where nothing repeats. sure: whether the first stands well before the others. */
 export interface BeatsHeard { found: Pulse[]; sure: boolean }
 
@@ -166,10 +166,13 @@ function barsOf(at: readonly number[], hop: number, all: Float32Array, low: Floa
   const bass = spread(halves.map(t => near(low, t))), loud = spread(halves.map(t => near(all, t))), out: BarsLike[] = [];
   // What stands at the very start has nothing before it to be compared with
   const weight = halves.map((t, i) => (t < 0.15 ? 0 : bass[i] * BASS + loud[i] * ALL));
+  const usual = loud.reduce((a, b) => a + b, 0) / loud.length;
+  /** How loud every second beat is, from one on, beside all half beats. */
+  const backbeat = (from: number) => { let v = 0, n = 0; for (let i = from + 2; i < halves.length; i += 4) { v += loud[i]; n++; } return n ? v / n - usual : 0; };
   for (const perBar of BARS) for (const late of [false, true]) for (let first = 0; first < perBar; first++) {
     let v = 0, n = 0;
     for (let i = first * 2 + +late; i < halves.length; i += perBar * 2) { v += weight[i]; n++; }
-    if (n) out.push({ perBar, first, late, by: v / n });
+    if (n) out.push({ perBar, first, late, by: v / n, back: perBar === 4 ? backbeat(first * 2 + +late) : 0 });
   }
   return out;
 }

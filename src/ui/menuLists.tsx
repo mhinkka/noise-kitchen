@@ -93,6 +93,8 @@ export interface MenuHeading {
   label: string;
   /** Tints the heading, such as with a module family's colour. */
   color?: string;
+  /** In a palette, where headings fold: it is open until folded, while others are folded until opened. */
+  startsOpen?: boolean;
 }
 
 export type MenuEntry = MenuItem | MenuSub | MenuHeading;
@@ -100,11 +102,14 @@ export type MenuEntry = MenuItem | MenuSub | MenuHeading;
 /** The entries that can be chosen or opened, without headings. */
 export const choosable = (items: MenuEntry[]) => items.filter((e): e is MenuItem | MenuSub => e.kind !== 'head');
 
-/** The entries without those under a folded heading, which reach up to the next heading. The headings stay. open: the keys of the headings that are not folded. */
-export function withoutFolded(items: readonly MenuEntry[], open: ReadonlySet<string>): MenuEntry[] {
+/** Whether a heading is open. turned: the keys of the headings that are not as they started. */
+export const isUnfolded = (e: MenuHeading, turned: ReadonlySet<string>) => turned.has(e.key) !== !!e.startsOpen;
+
+/** The entries without those under a folded heading, which reach up to the next heading. The headings stay. turned: the keys of the headings that are not as they started. */
+export function withoutFolded(items: readonly MenuEntry[], turned: ReadonlySet<string>): MenuEntry[] {
   let hidden = false;
   return items.filter(e => {
-    if (e.kind === 'head') hidden = !open.has(e.key);
+    if (e.kind === 'head') hidden = !isUnfolded(e, turned);
     else if (e.kind !== 'sub' && e.apart) hidden = false;
     return e.kind === 'head' || !hidden;
   });

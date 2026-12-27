@@ -50,6 +50,45 @@ describe('the parts of music', () => {
     const once = drumPart([{ at: 1, drum: 'snare', vel: 1, by: 3 }, { at: 5.2, drum: 'snare', vel: 1, by: 3 }], all.beat);
     expect(once).toMatchObject({ rows: [{ row: 'snare', sure: false }], notes: [] });
   });
+  it('hears no drums in a quiet voice before they begin, but the quiet bass under it', () => {
+    const from = 12, later = (part: Sound): Sound => add => part((at, secs, f) => { if (at >= from * BEAT) add(at, secs, f); });
+    const voice: Sound = add => { for (const b of beats.filter(b => b < from)) add(b * BEAT, 0.16, t => 0.06 * noise() * Math.exp(-t * 14)); };
+    const swells: Sound = add => bass((at, secs, f) => add(at, secs, t => (at < from * BEAT ? 0.15 : 1) * f(t)));
+    const song = listen(made(later(drums), voice, swells)), start = from * BEAT - 0.05;
+    expect(song.drums.notes.filter(n => n.at < start - BEAT)).toEqual([]);
+    expect(song.drums.notes.filter(n => n.pitch === 38 && n.at > start).length).toBeGreaterThan(6);
+    expect(beats.slice(1, from).filter(b => song.bass.some(n => n.at <= (b + 0.5) * BEAT && n.at + n.secs > (b + 0.5) * BEAT && n.pitch === LINE[b % 8])).length).toBeGreaterThanOrEqual(8);
+  });
+  it('hears the kick in a quiet break of drums alone', () => {
+    const from = 16, to = 28, loud = (at: number) => at < from * BEAT || at >= to * BEAT;
+    const under: Sound = add => bass((at, secs, f) => { if (loud(at)) add(at, secs, t => 1.6 * f(t)); });
+    const softer: Sound = add => drums((at, secs, f) => add(at, secs, t => (loud(at) ? 1 : 0.2) * f(t)));
+    const kicks = listen(made(softer, under)).drums.notes.filter(n => n.pitch === 36 && n.at > (from - 0.5) * BEAT && n.at < (to - 0.5) * BEAT);
+    expect(kicks.map(n => Math.round(n.at / BEAT))).toEqual([16, 18, 20, 22, 24, 26]);
+  });
+  it('keeps a kick whose figure takes two bars, with one left out now and then', () => {
+    const beat = { ...all.beat, at: Array.from({ length: 129 }, (_, i) => i / 2), perBar: 4, first: 0 };
+    const hits = Array.from({ length: 16 }, (_, i) => i).filter(i => i % 4 !== 3).map(i => ({ at: i * 4 + 0.25, drum: 'kick' as const, vel: 0.8, by: 3 }));
+    expect(drumPart(hits, beat)).toMatchObject({ rows: [{ row: 'kick', sure: true, hits }] });
+  });
+  it('takes no ringing of drums for a bass before it begins', () => {
+    const from = 12, later: Sound = add => bass((at, secs, f) => { if (at >= from * BEAT) add(at, secs, f); });
+    const ringing: Sound = add => { for (const b of beats.filter(b => b < from)) { const hz = 440 * 2 ** (([42, 49, 41, 44, 53, 38][b % 6] - 69) / 12); add(b * BEAT, 0.45, t => [0.012, 0.006, 0.006].reduce((v, by, h) => v + by * sine(hz * (h + 1), t), 0) * Math.min(1, t * 150) * Math.exp(-t * 2)); } };
+    const { bass: line } = listen(made(later, ringing));
+    // Not the very first sound, before which there is nothing to compare it with
+    expect(line.filter(n => n.at > 0.5 * BEAT && n.at < (from - 1) * BEAT)).toEqual([]);
+    expect(line.length).toBeGreaterThan(12);
+  });
+  it('writes soft taps of the snare softer than its strokes', () => {
+    const taps: Sound = add => { for (const b of beats) if (b % 2 === 0) add((b + 0.5) * BEAT, 0.12, t => 0.13 * noise() * Math.exp(-t * 18)); };
+    const snares = listen(made(drums, bass, taps)).drums.notes.filter(n => n.pitch === 38), mean = (soft: boolean) => { const v = snares.filter(n => ((n.at / BEAT) % 1 > 0.3 && (n.at / BEAT) % 1 < 0.7) === soft).map(n => n.vel); expect(v.length).toBeGreaterThan(6); return v.reduce((a, x) => a + x, 0) / v.length; };
+    expect(mean(true)).toBeLessThan(0.65 * mean(false));
+  });
+  it('takes the lower note of a guitar’s fifth for the bass', () => {
+    const fifths: Sound = add => { for (const b of beats) for (const [up, by] of [[0, 0.2], [7, 0.24]]) { const hz = 440 * 2 ** ((38 + up - 69) / 12); add(b * BEAT, 0.45, t => by * (sine(hz, t) + 0.4 * sine(2 * hz, t) + 0.2 * sine(3 * hz, t)) * Math.min(1, t * 150)); } };
+    const { bass: line } = listen(made(fifths, drums)), of = (pitch: number) => line.filter(n => n.pitch === pitch).reduce((v, n) => v + n.secs, 0);
+    expect(of(38)).toBeGreaterThan(4 * of(45));
+  });
   it('counts as the clip does', () => {
     const [first] = all.heard.ways, other = { ...first, beat: { ...first.beat, bpm: 60 } }, two = { ...all.heard, ways: [first, other] };
     expect(wayAt(two, 60.5)).toBe(other);

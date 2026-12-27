@@ -9,6 +9,8 @@ it('leaves out what is under a folded heading, up to the next one', () => {
   expect(left('a', 'b')).toBe('first a a1 a2 b b1 last');
   expect(left('b')).toBe('first a b b1 last');
   expect(left('gone')).toBe('first a b last');
+  const open = [{ ...head('c'), startsOpen: true } as MenuEntry, item('c1')];
+  expect([withoutFolded(open, new Set()).length, withoutFolded(open, new Set(['c'])).length]).toEqual([2, 1]);
 });
 
 it('counts what can be chosen under each heading, also within its categories', () => {

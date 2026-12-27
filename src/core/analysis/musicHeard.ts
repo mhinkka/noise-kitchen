@@ -19,6 +19,8 @@ export const courseFound = ({ channels, rate }: CourseJob, progress?: (done: num
 
 /** How much the bass and the rhythm count for where bars begin, beside how cleanly the chords change there. */
 const RHYTHM = 0.05;
+/** How much a backbeat counts for it: where a band plays, the snare tells the beats two and four, also where the chords change before the bar. */
+const BACKBEAT = 0.05;
 /** How much better bars of three beats must fit, as they are far less usual. */
 const THREES = 0.02;
 /** The fewest beats that tell of anything. */
@@ -27,7 +29,7 @@ const FEWEST = 4;
 /** The bars that fit a beat best, with the harmony read on them. */
 function barred(course: MusicCourse, { bars, at, ...pulse }: Pulse): WayHeard {
   const places = [at, halfway(at)], notes = places.map(p => beatNotes(course, p));
-  const all = bars.map(b => { const w = chordWay(notes[+b.late], b); return { ...b, way: w.way, score: w.fits + RHYTHM * b.by - (b.perBar === 3 ? THREES : 0) }; });
+  const all = bars.map(b => { const w = chordWay(notes[+b.late], b); return { ...b, way: w.way, score: w.fits + RHYTHM * b.by + BACKBEAT * b.back - (b.perBar === 3 ? THREES : 0) }; });
   const best = all.reduce((a, b) => (b.score > a.score ? b : a)), i = +best.late;
   return { beat: { ...pulse, at: places[i], perBar: best.perBar, first: best.first }, harmony: harmonyOf(notes[i], best.way, places[i]) };
 }

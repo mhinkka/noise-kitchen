@@ -32,8 +32,8 @@ export class Choices<T> {
   /** Their entries: the examples and the user's own, each under a heading where there are both, but for the examples where they come first. key keeps the keys of the headings apart. */
   entries(key: string): MenuEntry[] {
     const mine = this.items(true), examples = this.items(false), { examples: over } = this.words;
-    if (over && mine.length) return [{ kind: 'head', key: key + ':mine', label: this.words.saved }, ...mine, ...(examples.length ? [{ kind: 'head' as const, key: key + ':examples', label: over }, ...examples] : [])];
-    return [...examples, ...(mine.length ? [{ kind: 'head' as const, key: key + ':mine', label: this.words.saved }, ...mine] : [])];
+    if (over && mine.length) return [{ kind: 'head', key: key + ':mine', label: this.words.saved, startsOpen: true }, ...mine, ...(examples.length ? [{ kind: 'head' as const, key: key + ':examples', label: over, startsOpen: true }, ...examples] : [])];
+    return [...examples, ...(mine.length ? [{ kind: 'head' as const, key: key + ':mine', label: this.words.saved, startsOpen: true }, ...mine] : [])];
   }
 
   /** The sub-menu of the user's own. */

@@ -26,6 +26,8 @@ const LOWS = [40, 110], DEEP = [40, 75], ABOVE = [90, 260], MIDDLE = [1000, 6000
 
 /** What a drum must do to count as one, in dB: how much a kick rises and drops together, at most so much of each, how far below the strongest kicks it may be, how much deeper than the range above, and how far over the middle the lows of the strongest are at least; how much of the middle a snare lifts on its stroke and leaves lifted, and how even (0 to 1) that is; how much of the top a hi-hat lifts, how even that is, and how far below the middle it may lie. */
 const KICK = 14, MOST_RISE = 25, MOST_DROP = 20, KICK_BELOW = 5.5, DEEPEST = -2, OVER_MIDDLE = 6;
+/** A kick with nothing else in the lows, which is one also where the music is much quieter than elsewhere: how much it rises and drops at least, how much less deep than the range above it may be, and how far below the strongest of such, in dB. */
+const ALONE = { rise: 20, drop: 15, deep: -8, below: 8 };
 const STROKE = 3, LEFT = 4.5, EVEN = 0.16, TOP_LEFT = 1.5, TILT = 17;
 const LIFTED = 5, NOISY = 0.3, DULL = -26;
 /** What share of what the clearest snares and hi-hats of the recording do the others must do. */
@@ -102,8 +104,10 @@ class Drums {
   }
 }
 
+/** Over how many dB a stroke is a tenth as hard: 20 as it is, more where what else sounds hides how soft it is. */
+const AS_HEARD = 20, HIDDEN_BY = 26;
 /** How hard strokes are, from how loud each is, in dB: the loud ones near the top of what a drum plays. */
-const strength = (level: number, loud: number) => Math.round(100 * Math.min(1, Math.max(0.15, 0.85 * 10 ** ((level - loud) / 26)))) / 100;
+const strength = (level: number, loud: number, over: number) => Math.round(100 * Math.min(1, Math.max(0.15, 0.85 * 10 ** ((level - loud) / over)))) / 100;
 
 /** Every moment at which something starts, with what happens there. */
 export function strokesOf(sound: Float32Array, soundRate: number, progress?: (done: number) => void): Stroke[] {
@@ -118,14 +122,19 @@ const WEAK = 0.4;
 /** Finds the drums, also those that are not sure to be any (`by` under 1). x: one channel; rate: samples a second. progress: told how much is done, from 0 to 1. */
 export function drumsIn(sound: Float32Array, soundRate: number, progress?: (done: number) => void): DrumHit[] {
   const all = strokesOf(sound, soundRate, progress), out: DrumHit[] = [];
-  const add = (drum: (s: Stroke) => DrumKind, clear: (s: Stroke) => number, level: (s: Stroke) => number) => {
+  const add = (drum: (s: Stroke) => DrumKind, clear: (s: Stroke) => number, level: (s: Stroke) => number, over = HIDDEN_BY) => {
     const some = all.map(s => ({ s, by: clear(s) })).filter(o => o.by >= WEAK), loud = levelOf(some.filter(o => o.by >= 1).map(o => level(o.s)), 0.8);
-    for (const { s, by: b } of some) out.push({ at: s.at, drum: drum(s), vel: strength(level(s), loud), by: b });
+    for (const { s, by: b } of some) out.push({ at: s.at, drum: drum(s), vel: strength(level(s), loud, over), by: b });
   };
   const kick = (s: Stroke) => (Math.min(MOST_RISE, Math.max(0, s.rise)) + Math.min(MOST_DROP, Math.max(0, s.drop))) / KICK, loudest = levelOf(all.filter(s => kick(s) >= 1).map(s => s.low), 0.8), middle = levelOf(all.map(s => s.midLevel), 0.5);
-  add(() => 'kick', s => (loudest >= middle + OVER_MIDDLE && s.low >= loudest - KICK_BELOW && s.deep >= DEEPEST ? kick(s) : 0), s => s.low);
+  // Where a bass plays, it is what is loud in the lows, so a kick without one is measured by others like it: a break of drums alone is quieter
+  const alone = (s: Stroke) => s.rise >= ALONE.rise && s.drop >= ALONE.drop && s.deep >= ALONE.deep && s.low >= middle, usual = levelOf(all.filter(alone).map(s => s.low), 0.8);
+  const quiet = (s: Stroke) => s.low < loudest - KICK_BELOW && alone(s) && s.low >= usual - ALONE.below;
+  for (const s of all) if (quiet(s)) out.push({ at: s.at, drum: 'kick', vel: strength(s.low, usual, HIDDEN_BY), by: kick(s) });
+  add(() => 'kick', s => (!quiet(s) && loudest >= middle + OVER_MIDDLE && s.low >= loudest - KICK_BELOW && s.deep >= DEEPEST ? kick(s) : 0), s => s.low);
+  // How hard a snare is struck is told by the stroke itself: the noise it leaves is much the same for a soft tap
   const maybe = all.filter(s => s.stroke >= STROKE && s.left >= LEFT && s.even >= EVEN && s.topLeft >= TOP_LEFT && s.noiseTilt <= TILT), snare = Math.max(LEFT, SHARE_SNARE * levelOf(maybe.map(s => s.left), 0.8));
-  add(() => 'snare', s => (s.topLeft < TOP_LEFT || s.noiseTilt > TILT ? 0 : Math.min(s.left / snare, s.even / EVEN, s.stroke / STROKE)), s => s.noise);
+  add(() => 'snare', s => (s.topLeft < TOP_LEFT || s.noiseTilt > TILT ? 0 : Math.min(s.left / snare, s.even / EVEN, s.stroke / STROKE)), s => s.midLevel, AS_HEARD);
   const top = (s: Stroke) => (s.topLevel - s.midLevel < DULL ? 0 : Math.min(s.top, (s.topEven / NOISY) * LIFTED)), hat = Math.max(LIFTED, SHARE_HAT * levelOf(all.map(top).filter(v => v >= LIFTED), 0.8));
   add(s => (s.topFall < RINGS ? 'open' : 'closed'), s => top(s) / hat, s => s.topLevel);
   return out.sort((a, b) => a.at - b.at);

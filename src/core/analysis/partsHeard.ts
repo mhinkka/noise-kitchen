@@ -3,7 +3,7 @@
 import { bassOf, PARTS } from './bassHeard';
 import type { BeatFound } from './beats';
 import type { MusicCourse } from './course';
-import { drumsIn, drumsOn, type DrumHit, type DrumKind } from './drumsHeard';
+import { drumsIn, drumsOn, levelOf, type DrumHit, type DrumKind } from './drumsHeard';
 import type { MusicHeard, WayHeard } from './musicHeard';
 import { oneChannel } from './spectrogram';
 
@@ -26,8 +26,10 @@ export interface DrumPart { rows: DrumRowHeard[]; notes: HeardNote[] }
 /** The bass line heard; no notes where nothing in the lows is clear enough. */
 export interface BassPart { notes: HeardNote[] }
 
-/** The fewest hits of a drum, or notes of a bass, that count as a part, and what share of the hits must come back in the bars around. */
-const FEWEST = 8, COMES_BACK = 0.6, FEWEST_BASS = 4;
+/** The fewest hits of a drum, or notes of a bass, that count as a part, what share of the hits must come back in the bars around, and from what share on those that do are a part without the others. */
+const FEWEST = 8, COMES_BACK = 0.6, WITHOUT_STRAYS = 0.5, FEWEST_BASS = 4;
+/** In a passage where the kicks or snares are no louder than so much of the usual, something else is taken for them, such as a voice before the drums begin. Hi-hats there count only if so many of them come back. How long such a passage is at least, in bars before or after a hit, and in hits. */
+const FAINT = 0.45, STEADY = 0.85, AROUND = 1.5, FEW = 3;
 /** How far a hit that comes back may be off, in beats. */
 const OFF = 0.12;
 /** How long a drum is written, in seconds: the drum itself says how long it rings. */
@@ -42,19 +44,52 @@ export const drumsFound = ({ channels, rate }: DrumsJob, progress?: (done: numbe
 /** The way of counting that a clip plays a recording by: the one of its tempo, else the likeliest. */
 export const wayAt = ({ ways }: MusicHeard, bpm?: number): WayHeard | undefined => ways.find(w => bpm !== undefined && Math.abs(w.beat.bpm / bpm - 1) < 0.02) ?? ways[0];
 
+/** The bars around a hit in which it is looked for again; and those for a drum whose figure takes two bars, as where a song is counted twice as fast, with what share of its hits must come back so. */
+const AROUND_IT = [-2, -1, 1, 2], EVERY_OTHER = [-4, -2, 2, 4], IN_PAIRS = 0.7;
+
+/** A hit with its place, in beats. */
+interface Placed { hit: DrumHit; at: number }
+
+/** The hits without those of passages in which no drums play, but only something that is taken for them. near: how far a passage reaches around a hit, in beats. */
+function drumsPlayed(all: readonly Placed[], near: number, comesBack: (at: number, places: readonly number[]) => boolean): DrumHit[] {
+  const row = (r: DrumRow) => all.filter(p => rowOf(p.hit.drum) === r), loud = (some: readonly Placed[]) => levelOf(some.map(p => p.hit.vel), 0.8);
+  const around = (some: readonly Placed[], at: number) => some.filter(p => Math.abs(p.at - at) <= near);
+  const faint: Placed[] = [], full: Placed[] = [], hats = row('hat'), places = hats.map(p => p.at);
+  for (const r of ['kick', 'snare'] as const) {
+    const own = row(r), usual = loud(own) * FAINT;
+    // Either side of it: the last ones before the drums begin have loud ones after them
+    const weakAt = (at: number) => [-1, 1].some(side => { const some = around(own, at).filter(q => (q.at - at) * side >= 0); return some.length >= FEW && loud(some) <= usual; });
+    for (const p of own) (p.hit.vel <= usual && weakAt(p.at) ? faint : full).push(p);
+  }
+  const kept = hats.filter(p => {
+    const off = (some: readonly Placed[]) => Math.min(near, ...some.map(q => Math.abs(q.at - p.at)));
+    if (off(faint) >= off(full)) return true;
+    // What is heard together with a faint one is that itself
+    if (off(faint) < OFF) return false;
+    const by = around(hats, p.at);
+    return by.filter(q => comesBack(q.at, places)).length >= by.length * STEADY;
+  });
+  return [...full, ...kept].sort((a, b) => a.at - b.at).map(p => p.hit);
+}
+
 /** The drums, from the hits found and the beat. */
 export function drumPart(hits: readonly DrumHit[], { at, perBar, first }: BeatFound): DrumPart {
   if (at.length < 2) return { rows: [], notes: [] };
   const kept = drumsOn(hits, at, perBar), last = at.length - 2, slots = perBar * PARTS, bars = Math.max(1, (at.length - first) / perBar);
   /** Where a time is, in beats from the first found. */
   const beatAt = (t: number) => { let i = 0; while (i < last && at[i + 1] <= t) i++; return i + (t - at[i]) / (at[i + 1] - at[i]); };
+  /** Whether a hit at a place comes back in the bars around, among those at places. */
+  const comesBack = (p: number, places: readonly number[], bars = AROUND_IT) => bars.filter(b => places.some(q => Math.abs(q - p - b * perBar) < OFF)).length >= 2;
+  const played = drumsPlayed(kept.map(hit => ({ hit, at: beatAt(hit.at) })), perBar * AROUND, comesBack);
   const rows = (Object.keys(DRUM_ROWS) as DrumRow[]).flatMap((row): DrumRowHeard[] => {
-    const own = kept.filter(h => rowOf(h.drum) === row);
+    let own = played.filter(h => rowOf(h.drum) === row), places = own.map(h => beatAt(h.at));
     if (!own.length) return [];
-    const places = own.map(h => beatAt(h.at)), pattern = Array<number>(slots).fill(0);
-    const back = places.filter(p => [-2, -1, 1, 2].filter(b => places.some(q => Math.abs(q - p - b * perBar) < OFF)).length >= 2).length;
+    const shareOf = (some: readonly boolean[]) => some.filter(Boolean).length / some.length, next = places.map(p => comesBack(p, places)), pairs = places.map(p => comesBack(p, places, EVERY_OTHER));
+    const back = shareOf(pairs) >= Math.max(IN_PAIRS, shareOf(next)) ? pairs : next, share = shareOf(back), strays = share >= WITHOUT_STRAYS && share < COMES_BACK;
+    if (strays) { own = own.filter((_, i) => back[i]); places = places.filter((_, i) => back[i]); }
+    const pattern = Array<number>(slots).fill(0);
     for (const p of places) pattern[(((Math.round((p - first) * PARTS)) % slots) + slots) % slots] += 1 / bars;
-    return [{ row, hits: own, sure: own.length >= FEWEST && back >= own.length * COMES_BACK, pattern: pattern.map(v => Math.min(1, v)) }];
+    return [{ row, hits: own, sure: own.length >= FEWEST && share >= WITHOUT_STRAYS, pattern: pattern.map(v => Math.min(1, v)) }];
   });
   const notes = rows.flatMap(r => (r.sure ? r.hits : [])).map(h => ({ at: h.at, secs: TAP, pitch: DRUM_NOTES[h.drum], vel: h.vel })).sort((a, b) => a.at - b.at);
   return { rows, notes };

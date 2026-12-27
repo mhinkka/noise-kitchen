@@ -50,6 +50,18 @@ describe('hearing music', () => {
     expect(heardChords(even.ways[0], { key: harmony.keys[0].key })).toBe('G | Em | C | D | G | Em | C | D');
     expect(even.ways.map(w => Math.round(w.beat.bpm))).toEqual(expect.arrayContaining([60, 240]));
   });
+  it('goes by the backbeat where the chords change half a beat before the bar', () => {
+    const BEAT = 0.6, x = new Float32Array(32 * BEAT * RATE);
+    const add = (at: number, secs: number, f: (t: number) => number) => { const a = Math.round(at * RATE); for (let i = 0; i < secs * RATE && a + i < x.length; i++) x[a + i] += f(i / RATE); };
+    for (let bar = 0; bar < 8; bar++) {
+      const c = four[bar], from = Math.max(0, (bar * 4 - 0.5) * BEAT);
+      for (const n of CHORDS[c.kind].notes) add(from, 4 * BEAT, t => 0.08 * Math.sin(2 * Math.PI * hz(60 + c.root + n) * t) * Math.min(1, t * 20));
+      for (const b of [0, 2]) add((bar * 4 + b) * BEAT, 0.2, t => 0.6 * Math.sin(2 * Math.PI * (55 * t + 2 * (1 - Math.exp(-t * 45)))) * Math.exp(-t * 16));
+      for (const b of [1, 3]) add((bar * 4 + b) * BEAT, 0.15, t => 0.4 * Math.sin(i7(t)) * Math.exp(-t * 25));
+    }
+    const [{ beat }] = hear(x).ways, off = (beat.at[beat.first] / BEAT) % 2;
+    expect(Math.min(off, 2 - off)).toBeLessThan(0.1);
+  });
   it('counts it another way when asked', () => {
     const [w] = even.ways, half = countedAs(even.course, w, { halves: 1 }), three = countedAs(even.course, w, { perBar: 3 });
     expect(half.beat.at[half.beat.first] - w.beat.at[w.beat.first]).toBeCloseTo(0.25, 1);

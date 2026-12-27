@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { DeleteButton } from './deleteButton';
 import { FoldButton, FoldStrip } from './foldStrip';
-import { choosable, countsUnder, focusEntry, tipAttrs, withoutFolded, type MenuEntry, type MenuHeading, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
+import { choosable, countsUnder, focusEntry, isUnfolded, tipAttrs, withoutFolded, type MenuEntry, type MenuHeading, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
 import { PaletteOver, useLiesOver, usePaletteOpen } from './paletteRoom';
 import { headingColor, useTheme } from './themes';
 import { keptTexts, useKeptScroll, useLeft } from './viewMemory';
@@ -35,9 +35,9 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   /** The sections that are open, by key. */
   const [sections, setSections] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`open:${label}`)));
   useLeft(`open:${label}`, useMemo(() => [...sections], [sections]));
-  /** The headings that are open, by key: as the page opens for the first time, none are. */
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`unfolded:${label}`)));
-  useLeft(`unfolded:${label}`, useMemo(() => [...unfolded], [unfolded]));
+  /** The headings that are not as they started, by key: open, or folded where they start open. */
+  const [turned, setTurned] = useState<ReadonlySet<string>>(() => new Set(keptTexts(`unfolded:${label}`)));
+  useLeft(`unfolded:${label}`, useMemo(() => [...turned], [turned]));
   /** Whether it was opened by hand, rather than with the page: then typing goes to the search box. */
   const [byHand, setByHand] = useState(false);
   const list = useRef<HTMLUListElement>(null);
@@ -51,7 +51,6 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
 
   const searching = !!text.trim();
   const shown = searching ? search.find(text) : entries;
-  const counts = countsUnder(entries);
   const choose = (it: MenuItem) => {
     it.onSelect();
     // Where it covers the view, get out of the way of what was added
@@ -74,7 +73,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
         <div className="pal-head pal-category" style={headingColor(e.color, theme)}>
           {folding(e.show ?? e.label, choosable(e.items).length, on, () => setSections(s => toggled(s, e.key)), tipAttrs({ title: e.title, tipTitle: e.tipTitle }, 'right'))}
         </div>
-        {on && <ul className="pal-inner" aria-label={e.label}>{e.items.length ? e.items.map(entry) : <li className="pm-empty">{e.empty}</li>}</ul>}
+        {on && <ul className="pal-inner" aria-label={e.label}>{e.items.length ? listed(e.items) : <li className="pm-empty">{e.empty}</li>}</ul>}
       </li>
     );
   };
@@ -93,12 +92,18 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
     </li>
   );
 
-  /** A heading of the list itself, which folds what is under it. */
-  const heading = (e: MenuHeading) => (
+  /** A heading of the list or of a category in it, which folds what is under it. */
+  const heading = (e: MenuHeading, count: number) => (
     <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>
-      {folding(e.label, counts.get(e.key) ?? 0, unfolded.has(e.key), () => setUnfolded(s => toggled(s, e.key)))}
+      {folding(e.label, count, isUnfolded(e, turned), () => setTurned(s => toggled(s, e.key)))}
     </li>
   );
+
+  /** The entries of the list, or of a category in it, without what is folded away. */
+  const listed = (items: readonly MenuEntry[]) => {
+    const counts = countsUnder(items);
+    return withoutFolded(items, turned).map(e => (e.kind === 'head' ? heading(e, counts.get(e.key) ?? 0) : entry(e)));
+  };
 
   /** The arrow keys move between the entries; Enter in the search box picks the first one, and Esc empties it. */
   const key = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -124,7 +129,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
         onChange={e => { setText(e.target.value); list.current?.scrollTo({ top: 0 }); }} />
       <ul className="pal-list" ref={list}>
         {searching && !shown.length && <li className="pm-empty">{search.empty}</li>}
-        {searching ? shown.map(entry) : withoutFolded(shown, unfolded).map(e => (e.kind === 'head' ? heading(e) : entry(e)))}
+        {searching ? shown.map(entry) : listed(shown)}
       </ul>
     </section>
     </>
