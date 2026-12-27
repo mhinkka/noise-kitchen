@@ -97,6 +97,7 @@ export class Transport implements SongClock {
   private counting = 0;
   private due: readonly Span[] = [];
   private count = 0;
+  private started = 0;
   /** The latest stretches scheduled, for finding the playhead. */
   private recent: Span[] = [];
   /** The tracks as they play now, and as their timelines have them. */
@@ -151,6 +152,8 @@ export class Transport implements SongClock {
   get passage() { return this.part; }
   /** When the song last started, on the audio clock; undefined until that is known. */
   get startsAt() { return this.begins; }
+  /** Counts how often it was started or moved to another place: what is played while it stays the same is played in one go. */
+  get runs() { return this.started; }
   /** How many beats were counted in before that. */
   get countIn() { return this.counting; }
   /** The beat up to which notes have been handed out, a little ahead of the playhead. */
@@ -221,6 +224,7 @@ export class Transport implements SongClock {
   play(countIn = 0, until?: number) {
     if (this.on) return;
     this.on = true;
+    this.started++;
     this.until = until;
     this.begins = undefined;
     this.counting = countIn;
@@ -272,6 +276,7 @@ export class Transport implements SongClock {
   /** Moves the playhead to a beat, playing on from there if the song plays. A passage ends, as it has its own place. */
   seek(beat: number) {
     if (this.part) this.stop();
+    this.started++;
     this.releaseAll();
     this.endLaunch(this.position());
     // What is already scheduled still plays, so the new place follows it

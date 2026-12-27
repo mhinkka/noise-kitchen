@@ -252,6 +252,9 @@ that renders (`renderAlone`) and keeps the samples; `ui/tracks/bounceDialog.tsx`
 **Original instruments:** `core/originalInstrument.ts` pairs the modules of a track's instrument with those of what it was made from, and `Originals` (`ui/originals.ts`) finds that: the copy in the saved or example song, the instrument saved in this browser, or the built-in one.
 *Reload instrument* goes back to it, and `PanelCtx.was` has the module as it was there, for the orange marks on knobs. See decision 113.
 
+**Metronome and capture:** `audio/metronome.ts` clicks with the song, and with `settings.metronomeAlways` also alone while it stands still, in bars of its own (`placeAt`). `engine.played` (`audio/playedBuffer.ts`) then keeps what is played live, and `core/capture.ts` says which of it
+is the take and writes it in; `ui/useCapture.ts` carries that out. How many beats are counted in is `countIn` in `ui/useRecording.ts`, for every kind of recording. See decision 157.
+
 **Resting voices:** voices of polyphonic modules that nobody can hear are not computed (`core/voiceRest.ts`,
 `audio/voiceRest.ts`). See decision 22 before marking a module `rests`.
 

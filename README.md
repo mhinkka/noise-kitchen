@@ -50,7 +50,9 @@ It has its own play and record buttons, apart from the song's: drag along the ba
 
 #### Recording
 
-Press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The metronome counts in one bar and clicks along, in every kind of recording (the arrow beside Record switches it off; a small metronome shows in the button while it is on), *Record snap* lines the notes up as you play, and with the loop on you can add more in each round.
+Press the record button and play on the computer keyboard, the on-screen keys or MIDI. What you play becomes notes on the track shown, in the clip that is there or in a new one. The **metronome** clicks along in every kind of recording, and **Count-in** clicks one bar or two before it starts; the metronome's button is beside Record, and *Count-in* and its length are in the menu of its arrow. Each is on or off by itself. The edges of the page flash red at the moment the recording begins, after the count-in or as a part to *Punch in* is reached. *Record snap* lines the notes up as you play, and with the loop on you can add more in each round.
+
+**Capture a take you did not record:** choose *Always on* from the arrow beside the metronome. It then clicks all the time, also while the song stands still, and the app keeps what you play on the keys for ten minutes. When something went well, press **Capture**, the button with the four corners beside Record, or Ctrl+Enter: it is written as notes, with the wheels, as if you had recorded it. The take goes back to the last silence of two bars, or to where you started or stopped the song. What you played along with the song goes where you heard it, and in a loop only your last round counts. What you played with the song stopped goes into whole bars, as the metronome counted them, in the first empty place of the track from the playhead on. Playing by itself writes nothing, *Clear what is kept* in the same menu forgets what you played until then, so that a new take starts clean, Undo takes a capture back, and while you record as usual there is nothing to capture.
 
 The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, into the *Pitch bend* and *Modulation* lanes of the clip, where the piano roll shows them and they can be painted over; a second take writes over only where the wheel moved.
 
@@ -559,6 +561,10 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Type a knob value | Right-click the knob, or Enter when it has focus | Hold a finger on the knob |
 | Make a knob follow a line along the song | Right-click the knob or switch, Automate | Hold it, Automate |
 | Make a track's volume or pan, or the master volume, follow a line | Right-click the slider, Automate | Hold the slider, Automate |
+| Count in before a recording, or not | *Count-in* in the menu of the arrow beside the metronome; its length, one bar or two, is under it | The same |
+| Have the metronome always on | The arrow beside the metronome in the toolbar | The same |
+| Forget what is kept for Capture | *Clear what is kept* in the metronome's menu | The same |
+| Capture what you just played | With *Always on*: Ctrl+Enter, or the button with four corners beside Record | The button |
 | Record only a part of the song anew | Mark it on the strip above the bar numbers, click the arrow beside Record and choose **Punch in**, then record | The same |
 | Record knobs into their lines | Click the arrow beside Record and choose **Knobs**, record, and turn knobs or sliders | The same |
 | Leave the lines of knobs in place when clips move | Click **Lines follow** over the tracks to switch it off | Tap it |

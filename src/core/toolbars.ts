@@ -26,6 +26,8 @@ export const TOOLBARS = {
     { id: 'select', name: 'Select', rank: 75, group: 'select', named: true },
     { id: 'play', name: 'Play', rank: 100, group: 'song' },
     { id: 'record', name: 'Record', rank: 70, group: 'song' },
+    { id: 'capture', name: 'Capture', rank: 72, group: 'song' },
+    { id: 'metronome', name: 'Metronome', rank: 55, group: 'song' },
     { id: 'loop', name: 'Loop', rank: 50, group: 'song' },
     { id: 'place', name: 'Where the song is', rank: 60, group: 'place' },
     { id: 'tempo', name: 'Tempo', rank: 40, group: 'place' },

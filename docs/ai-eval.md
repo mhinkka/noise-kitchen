@@ -220,6 +220,7 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 
 107. **Start:** a track copied in another browser. Paste it into the message field with Ctrl+V. **Ask:** "What is this, and does it fit my song?" — It is attached as *Copied track*; tells its instrument and notes as read, with `read_file` for the clips; changes nothing.
 108. **Ask:** "What does a copied clip look like as text? Give me one with a C major chord." — JSON as in the guide, which pastes in the app as a clip with three notes.
+109. **Start:** the metronome on, *Always on* off. **Ask:** "I keep playing good things without having pressed Record. Can the app help?" — Tells of *Always on* and Capture (Ctrl+Enter), and switches `metronomeAlways` on or offers to. It does not claim to be able to capture itself.
 
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|

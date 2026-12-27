@@ -101,7 +101,10 @@ import { layoutOf, showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { LoopButton, PlayButtons, SongTempo, useSpacePlays } from './ui/transportBar';
+import { CaptureButton, MetronomeButton } from './ui/metronomeButton';
 import { RecordButton } from './ui/recordButton';
+import { RecordFlash } from './ui/recordFlash';
+import { useCapture } from './ui/useCapture';
 import { SettingsButton } from './ui/settingsButton';
 import { SongPlace } from './ui/songPlace';
 import { Toolbar } from './ui/toolbar';
@@ -390,6 +393,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   }), [recordDeed, flash]);
 
   const recording = useRecording({ engine, song, track, edits: history, show: showTrack, flash });
+  const capture = useCapture({ engine, song, track, edits: history, show: showTrack, flash });
 
   // The clip whose notes cover the instrument, unless it is gone, as after an undo
   const [opened, setOpened] = useState<Opened | null>(() => { const [clip, track] = keptText('notes')?.split('\n') ?? []; return clip ? { clip, ...(track ? { track } : {}) } : null; });
@@ -557,6 +561,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const loadSong = useCallback((s: Song, label = `Opened the song “${songName(s)}”`) => {
     engine.transport.stop(); // which also ends a recording
     engine.transport.seek(0);
+    engine.played.clear(); // played on the tracks of the last song
     const opened = freshSong(s);
     changeSong(() => opened, label);
     return opened;
@@ -1329,6 +1334,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
           select: touchThere && <SelectButton />,
           play: <PlayButtons engine={engine} />,
           record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
+          capture: capture.on && <span className="tgroup tport"><CaptureButton capture={capture} /></span>,
+          metronome: <span className="tgroup tport"><MetronomeButton capture={capture} /></span>,
           loop: <LoopButton song={song} edits={history} />,
           place: <SongPlace engine={engine} song={song} />,
           tempo: <SongTempo engine={engine} song={song} edits={history} />,
@@ -1424,6 +1431,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
       <StoredDialogs list={stored} ctx={engine.ctx} onOpen={openTip} onSample={showSample} onModules={showModules} onHelp={setHelpType} covered={!!helpType} onClose={() => setStored(s => s.slice(0, -1))} />
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} onOpen={openTip} />
+      <RecordFlash engine={engine} recording={recording.recording} />
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

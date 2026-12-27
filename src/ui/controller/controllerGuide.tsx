@@ -10,7 +10,7 @@ const LIT = 400;
 
 /** The panel for a device. To be given the device as its key, as another one starts without ticks. onHide: the close button was pressed. */
 export function ControllerGuide({ device, onHide }: { device: MidiDevice; onHide(): void }) {
-  const { metronome } = useSettings();
+  const { countIn, countInBars } = useSettings();
   const [heard, setHeard] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState<string | null>(null);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ControllerGuide({ device, onHide }: { device: MidiDevice; onHide
       </ol>
       <h3>Record yourself</h3>
       <ul className="tips">
-        <li>Press the red button in the toolbar and play.{metronome && ' One bar is counted in first.'} The notes appear in the track you see. Press it again to stop.</li>
+        <li>Press the red button in the toolbar and play.{countIn && ` ${countInBars === 2 ? 'Two bars are' : 'One bar is'} counted in first.`} The notes appear in the track you see. Press it again to stop.</li>
         <li>For drums, choose the track with the drum kit first, then record in the same way.</li>
         <li>Undo takes back a whole recording.</li>
       </ul>

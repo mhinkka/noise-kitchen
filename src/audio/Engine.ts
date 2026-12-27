@@ -20,6 +20,7 @@ import { glide } from './glide';
 import { LevelTap } from './levelTap';
 import { masterLimiter } from './limiter';
 import { Metronome } from './metronome';
+import { PlayedBuffer } from './playedBuffer';
 import { MidiClock } from './midiClock';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
@@ -117,7 +118,9 @@ export class Engine implements AudioHost {
   setTakeShift(seconds: number) { this.takeShift = seconds; }
   /** The notes held by hand on each track now. */
   readonly held = new HeldNotes();
-  readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => (this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0) }, this.transport);
+  readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => this.speakerDelay }, this.transport);
+  /** How late the speakers are, in seconds. */
+  private get speakerDelay() { return this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0; }
   private readonly metronome = new Metronome(this, this.transport);
   /** Moves knobs along the lines of the song last synced. */
   readonly automation: Automation = new Automation(this.transport, id => this.drivable(id), Engine.TICK);
@@ -125,9 +128,14 @@ export class Engine implements AudioHost {
   readonly knobs: KnobRecorder = new KnobRecorder(() => this.ctx.currentTime, this.recorder, this.transport, this.automation);
   /** Tells MIDI devices the song's tempo, once it is given somewhere to send it. */
   readonly midiClock = new MidiClock(this.transport, () => performance.now());
-  /** Whether the metronome clicks while recording. */
-  setMetronome(on: boolean) { this.clicking = on; }
-  private clicking = true;
+  /** What was played live lately, to be captured. It is kept while the metronome runs all the time. */
+  readonly played: PlayedBuffer = new PlayedBuffer({ now: () => this.ctx.currentTime, delay: () => this.speakerDelay }, this.transport, this.metronome);
+  /** When the metronome clicks: while recording, always, or never. */
+  setMetronome(when: 'recording' | 'always' | 'off') {
+    this.clicking = when;
+    this.played.keep(when === 'always');
+  }
+  private clicking: 'recording' | 'always' | 'off' = 'recording';
   /** Watches how late the speakers are behind the computed sound, and restarts the output when it lags (live only). */
   readonly outputDelay: OutputDelay | null = null;
 
@@ -191,6 +199,8 @@ export class Engine implements AudioHost {
     this.frozen.reset();
     this.automation.contextLost();
     this.recorder.contextLost();
+    this.metronome.contextLost();
+    this.played.clear();
     this.held.contextLost();
     this.sync({ modules: [], cables: [] });
     this.masterTap?.destroy();
@@ -225,7 +235,9 @@ export class Engine implements AudioHost {
     this.transport.advance(now);
     this.automation.advance(now);
     this.midiClock.advance(now);
-    this.metronome.advance(now, this.clicking && this.recorder.state().recording);
+    const { recording } = this.recorder.state(), always = this.clicking === 'always';
+    this.metronome.advance(now, always || (this.clicking === 'recording' && recording), always);
+    this.played.recording(recording);
     this.recorder.advance();
     this.knobs.advance();
     for (const m of this.mods.values()) { m.scanGates(now); m.tick(now); }
@@ -435,10 +447,14 @@ export class Engine implements AudioHost {
   /** A note played live on a module, for the recorder and for the keys that show it (see AudioHost.notePlayed). */
   notePlayed(moduleId: string, pitch: number, vel: number, t: number) {
     this.recorder.played(moduleId, pitch, vel, t);
+    this.played.note(moduleId, pitch, vel, t);
     this.held.played(moduleId, pitch, vel);
   }
   /** A wheel moved live on a module, for the recorder (see AudioHost.wheelMoved). */
-  wheelMoved(moduleId: string, kind: 'bend' | 'mod', value: number, t: number) { this.recorder.wheel(moduleId, kind, value, t); }
+  wheelMoved(moduleId: string, kind: 'bend' | 'mod', value: number, t: number) {
+    this.recorder.wheel(moduleId, kind, value, t);
+    this.played.wheel(moduleId, kind, value, t);
+  }
 
   /** An envelope has been given a note (see AudioHost.stirred). */
   stirred(moduleId: string) { this.voiceRest.stirred(moduleId); }

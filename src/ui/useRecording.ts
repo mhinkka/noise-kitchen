@@ -20,6 +20,7 @@ import { noteRoute } from '../core/songPlayback';
 import { barAt } from '../core/bars';
 import { gridOf, type Snap } from '../core/timeline';
 import { useLatest } from './hooks';
+import { metronomeWhen } from './metronomeWhen';
 import { getSettings, useSettings } from './settings';
 import { soundOn } from './soundOn';
 import type { SongEdits } from './tracks/songEdits';
@@ -57,12 +58,12 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 }): Recording {
   const { recorder, transport } = engine;
   const { armed, recording } = useSyncExternalStore(recorder.subscribe, recorder.state);
-  const { recordSnap, metronome, recordKnobs, takeShift } = useSettings();
+  const { recordSnap, recordKnobs, takeShift } = useSettings(), when = metronomeWhen(useSettings());
   useEffect(() => engine.setTakeShift(takeShift / 1000), [engine, takeShift]);
   const { beatsPerBar, meters } = song;
   const [cells, snapToCells] = useState<Snap>(), snap = recordedSnap(recordSnap, cells);
   useEffect(() => recorder.setGrid(gridOf(snap, { beatsPerBar, meters })), [recorder, snap, beatsPerBar, meters]);
-  useEffect(() => engine.setMetronome(metronome), [engine, metronome]);
+  useEffect(() => engine.setMetronome(when), [engine, when]);
 
   useEffect(() => engine.knobs.setOn(recordKnobs), [engine, recordKnobs]);
 
@@ -184,8 +185,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       soundOn(engine);
       return true;
     },
-    /** How many beats are counted in: a bar as long as the one where the recording starts. */
-    countIn: () => (getSettings().metronome ? barAt(latest.current.song, engine.transport.position()).length : 0),
+    /** How many beats are counted in: a bar or two, as long as the one where the recording starts. */
+    countIn: () => { const { countIn: on, countInBars } = getSettings(); return on ? countInBars * barAt(latest.current.song, engine.transport.position()).length : 0; },
   }), [engine, recorder, latest]);
 
   const heard = useMemo(() => {

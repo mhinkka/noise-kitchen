@@ -26,6 +26,11 @@ describe('app settings', () => {
     expect((await reload()).getSettings()).toMatchObject({ trackPalette: ['#404040', '#505050'], cablePalette: ['#101010', '#202020', '#303030'] });
   });
 
+  it('leave the count-in off for who had the metronome off, before it had a switch of its own', async () => {
+    store.set('modsynth.settings.v1', JSON.stringify({ metronome: false }));
+    expect((await reload()).getSettings()).toMatchObject({ metronome: false, countIn: false, countInBars: 1 });
+  });
+
   it('are put right when what was saved is out of range or damaged', async () => {
     const { CABLE_COLORS } = await import('../../src/core/cableColors');
     store.set('modsynth.settings.v1', JSON.stringify({ cableOpacity: 7, cablePalette: ['#101010'] }));

@@ -24,7 +24,7 @@
 .tools .tport{align-items:center;flex-wrap:wrap}
 .tport>*{flex:none}
 .tools .tport button{display:flex;align-items:center;justify-content:center;min-width:34px;padding:4px 6px}
-.tools .tport button.on{background:var(--on-fill-bg);border-color:var(--on-edge);color:var(--on-text)}
+.tools .tport button.on:where(:not(.tl-metro)){background:var(--on-fill-bg);border-color:var(--on-edge);color:var(--on-text)}
 .tport-at{position:relative;margin-left:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;padding:0 7px;box-sizing:border-box;border:1px solid transparent;border-radius:calc(6px*var(--corner));font-variant-numeric:tabular-nums}
 /* The place in the song and the tempo stand side by side, so they share their height and lettering */
 :is(.tport-at,.tport-bpm input){height:31px;font:400 15px/1.5 Barlow,system-ui,sans-serif}

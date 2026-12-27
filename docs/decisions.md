@@ -2285,3 +2285,14 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **The assistant gets a copy as an attachment,** read by the app and told in the form it knows from the open song, rather than as thousands of characters of JSON. A track or clips are told as a song of their own. It needs no tool for this, and never reads the clipboard itself.
 - **The format is described in the user guide,** which the assistant has whole, for text that stands within a question or is asked about. A test pastes the example there.
 - **The tooltip that opens properties says so in a line of its own at its foot,** which stays in sight when the rest scrolls. It was there before in small grey print and was not noticed.
+
+## 157. Capture writes what was played to a metronome that always runs
+
+- **What is played is kept only while the metronome is always on,** as notes need a beat to be written by. Without a click there would be a tempo to guess, and a guess that is wrong spoils the take.
+- **While the song stands still the metronome counts bars of its own,** at the tempo and bar length where the playhead is. It does not move the playhead, and another tempo starts it anew, with a new take.
+- **The take goes back to a silence of two bars,** or to the last start, stop or jump. What was played before is most often another try. All tracks played in it are captured together, such as keys and pads.
+- **In a loop only the last round counts,** measured back from the last note. A recording adds up its rounds as they are heard; here none of them was, so together they would be several tries on top of each other.
+- **Played along with the song, notes go where they were heard; played alone, into the first empty bars** from the playhead on. There they belong to no place, so they must not mix with notes that do.
+- **Nothing is kept during a recording,** which writes it already. What is kept is forgotten once it is captured, and when another song is opened.
+- **The page flashes once as a recording begins,** if there was a wait: a count-in, or the way to a marked part. A recording that starts at once, or a loop that comes round to the part again, does not flash (`core/recordingStart.ts`).
+- **The metronome has its own button,** as it is now more than a part of recording. The count-in is in its menu, as the two belong together, but it is a switch of its own and counts also with the metronome off: some want only the start, others only the click. Who had the metronome off before that has the count-in off too. Capture stands in the toolbar only while it can be of use.

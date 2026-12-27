@@ -31,7 +31,7 @@ interface Waiting { note: Note; played: number; next: boolean }
 /** The shortest note recorded, in beats: a tap shorter than this is easily lost sight of. */
 const SHORTEST = 1 / 16;
 /** How long before the first beat a note still counts as played on it, in beats. */
-const EARLY = 0.5;
+export const EARLY = 0.5;
 /** The least that a note may come too early for the first beat of a stretch recorded within the song, in beats: hands are not exact. */
 const HASTE = 0.1;
 /** The most the speakers' delay is made up for, in seconds. Longer readings are not to be trusted. */
@@ -40,7 +40,7 @@ const MAX_DELAY = 0.4;
 const WHEEL_STEP = 1 / 48;
 
 /** The same pitch twice within this time is one key heard by two modules, such as KEYS and MIDI-CV, in seconds. */
-const SAME_KEY = 0.005;
+export const SAME_KEY = 0.005;
 
 /** What the recorder needs from the engine. */
 export interface RecorderHost {
@@ -49,6 +49,9 @@ export interface RecorderHost {
   /** How late the speakers are behind that, in seconds: people play along to what they hear. */
   delay(): number;
 }
+
+/** When what is played at audio time t was heard: people play along to the speakers, which are late. */
+export const heardAt = (host: RecorderHost, t: number) => t - Math.min(MAX_DELAY, Math.max(0, host.delay()));
 
 /** Records the armed track. The engine tells it every note played live, and runs it on the module clock. */
 export class NoteRecorder {
@@ -202,7 +205,7 @@ export class NoteRecorder {
   /** The swing to take out of what is played, so that it is written straight and swings when it plays. Triplets are played as they are written. */
   private get swing() { return isTripletGrid(stepAt(0, this.grid)) ? undefined : this.transport.tempo.swing; }
 
-  private heardAt(t: number) { return t - Math.min(MAX_DELAY, Math.max(0, this.host.delay())); }
+  private heardAt(t: number) { return heardAt(this.host, t); }
 
   /** Completes a held note that ended at `time`. */
   private end(pitch: number, time: number) {
