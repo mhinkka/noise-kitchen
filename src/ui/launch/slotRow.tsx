@@ -16,6 +16,8 @@ import { usePressNow } from './useLaunch';
 
 /** The width of a place in the grid, and of what stands before the places, in pixels. */
 export const CELL = 132, BACKS = 34;
+/** The width of the clip drawn in a place, from its left edge to its right: its notes and the line that shows how far it is both go across all of it. */
+const CLIP = CELL - 6;
 
 /** What is done with the places of the grid. */
 export interface SlotHandlers {
@@ -65,7 +67,7 @@ const SlotCell = memo(function SlotCell({ track, sceneId, scene, clip, is, long,
     <div className={`lg-cell is-${is}` + (clip ? ' has' : '') + (selected ? ' sel' : '') + (mate && !selected ? ' mate' : '') + (records ? ' records' : '') + (recording ? ' is-recording' : '') + (over ? ' over' : '') + (open ? ' open' : '')} data-scene={sceneId} data-slot={clip?.id}
       tabIndex={0} role="button" aria-pressed={selected} aria-label={recording ? `Recording into ${scene}` : clip ? `${audio ? 'Recording' : 'Clip'} in ${scene}, ${long}${is === 'plays' ? ', playing' : ''}` : `Empty place in ${scene}`}
       onPointerDown={e => on.down(e, track.id, sceneId, clip)} onDoubleClick={() => on.open(track.id, sceneId, clip)} onContextMenu={e => { e.preventDefault(); on.menu(e.clientX, e.clientY, track.id, sceneId, clip); }}>
-      {clip && (audio ? <ClipWave clip={clip} take={clip.audio} zoom={CELL / clip.length} tempo={tempo} /> : <ClipNotes clip={clip} sound={sound} zoom={CELL / clip.length} tempo={tempo} />)}
+      {clip && (audio ? <ClipWave clip={clip} take={clip.audio} zoom={CLIP / clip.length} tempo={tempo} /> : <ClipNotes clip={clip} sound={sound} zoom={CLIP / clip.length} tempo={tempo} />)}
       <button className="lg-go" tabIndex={-1} {...press} aria-label={recording ? 'End the recording' : records ? `Record into ${scene}` : clip ? (is === 'plays' ? 'Stop' : 'Launch') : 'Stop the track'}
         title={recording ? 'Ends the recording at the next bar: it then plays, over and over' : records ? 'Records what you play here, from the next bar on. Press again to end it.' : PRESS[is]}><LaunchSign is={records ? 'records' : clip ? is : 'plays'} /></button>
       {clip && !recording && <span className="lg-long">{clip.link && <i title="Linked: it stays the same as the clips linked to it">⧉ </i>}{long}</span>}
@@ -80,7 +82,7 @@ function SlotProgress({ engine, trackId, length }: { engine: Engine; trackId: st
   const el = useRef<HTMLElement>(null);
   useRaf(() => {
     const at = engine.transport.launcher.phase(trackId);
-    if (el.current) el.current.style.transform = `translateX(${((at ?? 0) / length * CELL).toFixed(1)}px)`;
+    if (el.current) el.current.style.transform = `translateX(${((at ?? 0) / length * CLIP).toFixed(1)}px)`;
   }, true);
   return <i className="lg-at" ref={el} aria-hidden="true" />;
 }
