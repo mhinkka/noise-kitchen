@@ -20,6 +20,7 @@ import { makeGroup } from './core/groupTrack';
 import { addedTrack, addTrack, addTrackAfter, duplicateTrack, engineId, pasteTrack, removeTrack, songFromPatch, swapInstrument, trackName, updateInstrument, updateInstruments, type Song, type Track } from './core/song';
 import { defOf, editSub, flatJack, flatten, hasSubs, makeSub, moduleName, specOf, ungroup } from './core/subpatch';
 import { addedModules } from './core/undoLabels';
+import type { UndoStack } from './core/undoStack';
 import { UndoButtons, useToldUndo } from './ui/undoButtons';
 import { useAssistantWay } from './ui/ai/assistantAccess';
 import { AssistantDock } from './ui/ai/assistantDock';
@@ -161,9 +162,9 @@ const FIRST_COLOR = Math.floor(Math.random() * 1000);
 const NO_MODULES: Patch = { modules: [], cables: [] };
 
 /** The whole app: toolbar, tracks, rack with cables, and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
-export default function App({ engine, initial, onChange, greet, onGreeted }: { engine: Engine; initial: Song; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
+export default function App({ engine, initial, undoSteps, onChange, greet, onGreeted }: { engine: Engine; initial: Song; undoSteps: UndoStack<Song>; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
   // The rack shows one track's instrument, the root; edits to it go into the song (see useSong)
-  const { song, history, track, trackRef, show: showTrack, root, setRoot, changeRoot } = useSong(initial);
+  const { song, history, track, trackRef, show: showTrack, root, setRoot, changeRoot } = useSong(initial, undoSteps);
   const { set: setSong, begin, change: changeSong, record: recordDeed, discard } = history;
   // The rack shows the rack itself or the inside of a sub-patch; edits go through the view (see useSubView)
   const view = useSubView({ root, setRoot, changeRoot });

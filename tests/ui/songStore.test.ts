@@ -86,4 +86,21 @@ describe('SongStore', () => {
     a.bypassScripts();
     expect(new SongStore().load()!.tracks.map(t => t.instrument.modules[0].bypass)).toEqual([true, true]);
   });
+
+  it('gives a tab its own song back after a reload, and a new tab the one saved last by any', () => {
+    const tab = new Map<string, string>(), session = { getItem: (k: string) => tab.get(k) ?? null, setItem: (k: string, v: string) => void tab.set(k, v), removeItem: (k: string) => void tab.delete(k) };
+    vi.stubGlobal('sessionStorage', session);
+    try {
+      const s = song(), mine = new SongStore(), other = songFromPatch(voicePatch());
+      mine.changed(s); mine.flush();
+      store.set(SONG, JSON.stringify(other)); // as another tab does
+      const again = new SongStore();
+      expect([again.load(), again.own]).toEqual([s, true]);
+      // A backup put in place of everything, and scripts bypassed, are for whichever page comes next
+      again.hold(true);
+      expect([again.load(), again.own]).toEqual([JSON.parse(JSON.stringify(other)), false]);
+      mine.bypassScripts();
+      expect(tab.size).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
 });

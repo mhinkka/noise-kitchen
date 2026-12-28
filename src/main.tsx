@@ -22,6 +22,7 @@ import { backups } from './ui/backup';
 import { savedLists } from './ui/savedLists';
 import { keepPlace } from './ui/keptPlace';
 import { viewMemory } from './ui/viewMemory';
+import { undoLog } from './ui/undoLog';
 import { offlineApp } from './ui/offlineApp';
 import { HAS_WORKER } from './buildInfo';
 import './styles/index.css';
@@ -50,13 +51,13 @@ const store = new SongStore(kept => {
     run: () => { const s = store.current; if (s) void songToFile(s).then(text => saveFile(fileName(songName(s), 'song'), text, 'application/json')).catch(() => {}); },
   });
 });
-const onChange = (s: Song) => store.changed(s);
+const onChange = (s: Song) => { store.changed(s); undoLog.changed(s); };
 /** Set once a script stalled the audio. */
 let stalled = false;
 // A change still waiting to be saved is saved as the page goes away (closed, reloaded, or swapped out on a tablet)
-addEventListener('pagehide', () => { store.flush(); savedLists.leave(); viewMemory.leave(); });
+addEventListener('pagehide', () => { store.flush(); void undoLog.flush(); savedLists.leave(); viewMemory.leave(); });
 // Another tab may have saved something while this one was asleep
-addEventListener('visibilitychange', () => { if (!document.hidden) void savedLists.refresh(); });
+addEventListener('visibilitychange', () => { if (document.hidden) void undoLog.flush(); else void savedLists.refresh(); }); // hidden, a tablet may close it with no further word
 /** Takes away the notice that saved things are not kept, while there is one. */
 let listsAgain: (() => void) | undefined;
 savedLists.onLost = lost => {
@@ -82,7 +83,7 @@ async function start(data: HotData = {}) {
   if (savedLists.unread) showNotice('This browser could not open your saved songs and instruments just now. They are not deleted: reload the page to try again.');
   registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
   const kept = restoreSong(data?.song, data?.patch) ?? store.load();
-  const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette);
+  const { song: initial, undo } = await undoLog.open(kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette), store.own);
   const welcome = new WelcomeState();
   const greet = welcome.due(!kept, addressAsks());
   hot?.snapshot?.(() => ({ song: store.current }));
@@ -97,7 +98,7 @@ async function start(data: HotData = {}) {
   new StallWatch(() => engine.ctx, onStall);
   // On claude.ai, the assistant may use the user's Claude plan: found out after the app is shown, never in its way (decision 55)
   void claudePlan.start();
-  createRoot(document.getElementById('root')!).render(<LiveOutputContext.Provider value={engine.liveOutput}><App engine={engine} initial={initial} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} /></LiveOutputContext.Provider>);
+  createRoot(document.getElementById('root')!).render(<LiveOutputContext.Provider value={engine.liveOutput}><App engine={engine} initial={initial} undoSteps={undo} onChange={onChange} greet={greet} onGreeted={() => welcome.seen()} /></LiveOutputContext.Provider>);
 }
 
 if (hot?.ready) hot.ready(d => void start(d)); else void start(hot?.data ?? {});

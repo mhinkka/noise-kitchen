@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { keepLinks } from '../core/clipLinks';
 import { trackToShow, updateInstrument, type Song, type Track } from '../core/song';
 import type { Patch } from '../core/types';
+import type { UndoStack } from '../core/undoStack';
 import { useLatest } from './hooks';
 import { useHistory, type History } from './useHistory';
 import { keptText, useLeft } from './viewMemory';
@@ -28,9 +29,9 @@ export interface SongView {
   changeRoot(fn: (p: Patch) => Patch, label: string): void;
 }
 
-/** Keeps a song with undo, and which of its tracks is on show. */
-export function useSong(initial: Song): SongView {
-  const inner = useHistory(initial);
+/** Keeps a song with undo, and which of its tracks is on show. undo: the steps to go on with. */
+export function useSong(initial: Song, undo?: UndoStack<Song>): SongView {
+  const inner = useHistory(initial, undo);
   const { value: song, set: innerSet, change: innerChange, undo: innerUndo, redo: innerRedo } = inner;
   const [shown, show] = useState(() => keptText('track') ?? initial.tracks[0].id);
   const track = song.tracks.find(t => t.id === shown) ?? song.tracks[0];
@@ -55,8 +56,8 @@ export function useSong(initial: Song): SongView {
     if (after) show(trackToShow(songRef.current, after, trackRef.current.id));
     return after;
   }, [songRef, trackRef]);
-  const undo = useCallback(() => follow(innerUndo()), [follow, innerUndo]);
+  const goBack = useCallback(() => follow(innerUndo()), [follow, innerUndo]);
   const redo = useCallback(() => follow(innerRedo()), [follow, innerRedo]);
 
-  return { song, history: { ...inner, set, change, undo, redo }, track, trackRef, show, root: track.instrument, setRoot, changeRoot };
+  return { song, history: { ...inner, set, change, undo: goBack, redo }, track, trackRef, show, root: track.instrument, setRoot, changeRoot };
 }

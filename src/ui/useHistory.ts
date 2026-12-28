@@ -49,14 +49,14 @@ export interface History<T> {
 
 /**
  * Keeps a value with undo and redo stacks. Steps are snapshots, so many changes inside one
- * gesture (a knob drag, a cable move) undo together. Steps that changed nothing are skipped.
+ * gesture (a knob drag, a cable move) undo together. Steps that changed nothing are skipped. given: a stack to go on with.
  */
-export function useHistory<T>(initial: T): History<T> {
+export function useHistory<T>(initial: T, given?: UndoStack<T>): History<T> {
   const [value, setValue] = useState(initial);
   const valueRef = useLatest(value);
   // One stack for the hook's life; its steps change, the object never does
-  const [stack] = useState(() => new UndoStack<T>());
-  const [counts, setCounts] = useState({ past: 0, future: 0 });
+  const [stack] = useState(() => given ?? new UndoStack<T>());
+  const [counts, setCounts] = useState(stack.counts);
   const [transacting, setTransacting] = useState(false);
   const recount = useCallback(() => setCounts(stack.counts), [stack]);
 

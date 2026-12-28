@@ -10,6 +10,11 @@ export interface Deed { undo(): boolean; redo(): boolean }
  */
 export type UndoStep<T> = { label: string } & ({ value: T; deeds?: Deed[] } | { deed: Deed });
 
+/** A step that is only the value from before its change, which can be stored; a deed cannot. */
+export interface Snapshot<T> { label: string; value: T }
+/** Steps to keep, or kept: those to undo and to redo, each with the next one last. */
+export interface KeptSteps<T> { past: Snapshot<T>[]; future: Snapshot<T>[] }
+
 /** A transaction open: the value when it began and the deeds done since. */
 interface Open<T> { value: T; deeds: Deed[] }
 
@@ -41,28 +46,52 @@ export class UndoStack<T> {
   /** The transaction open, if any: while it is, every change and deed joins it. */
   private open: Open<T> | null = null;
 
-  constructor(private readonly max = MAX_UNDO_STEPS) {}
+  /** Told after every change of the steps. */
+  onChange?: () => void;
+
+  /** kept: steps to go on with, as kept() gave them. */
+  constructor(private readonly max = MAX_UNDO_STEPS, kept?: KeptSteps<T>) {
+    if (kept) { this.past = [...kept.past]; this.future = [...kept.future]; }
+  }
+
+  /**
+   * The nearest steps, at most so many each way, that can be stored: up to the first with a deed, as those beyond it cannot be reached without it. A transaction
+   * still open counts as a step, so that one cut short can be undone.
+   */
+  kept(most: number): KeptSteps<T> {
+    const near = (steps: readonly UndoStep<T>[], room: number) => {
+      const out: Snapshot<T>[] = [];
+      for (let i = steps.length - 1; i >= 0 && out.length < room; i--) {
+        const s = steps[i];
+        if ('deed' in s || s.deeds?.length) break;
+        out.unshift({ label: s.label, value: s.value });
+      }
+      return out;
+    };
+    if (!this.open) return { past: near(this.past, most), future: near(this.future, most) };
+    return { past: this.open.deeds.length ? [] : [...near(this.past, most - 1), { label: 'Changes cut short', value: this.open.value }], future: [] };
+  }
 
   /** Records the value as it is before the changes that follow, with what they will do. Clears redo. In a transaction, the changes join it. */
   begin(current: T, label: string): void { if (!this.open) this.push({ value: current, label }); }
 
   /** Records a deed that was just done. Clears redo. In a transaction, the deed joins it. */
   record(deed: Deed, label: string): void {
-    if (this.open) this.open.deeds.push(deed);
-    else this.push({ deed, label });
+    if (this.open) { this.open.deeds.push(deed); this.onChange?.(); } else this.push({ deed, label });
   }
 
   /** Whether a transaction is open. */
   get transacting() { return this.open !== null; }
 
   /** Opens a transaction: what changes from now until commit() is one step. Does nothing if one is open. */
-  openTransaction(current: T): void { this.open ??= { value: current, deeds: [] }; }
+  openTransaction(current: T): void { this.open ??= { value: current, deeds: [] }; this.onChange?.(); }
 
   /** Ends the transaction as one step with this label, unless it changed nothing. Clears redo if it did. */
   commit(current: T, label: string): void {
     const t = this.open;
     this.open = null;
     if (t && (t.deeds.length || t.value !== current)) this.push({ value: t.value, deeds: t.deeds, label });
+    else this.onChange?.();
   }
 
   /** Ends the transaction by taking back its deeds, the last first, and returns the value to go back to; undefined if none was open. */
@@ -83,6 +112,7 @@ export class UndoStack<T> {
     if (i >= 0) this.past.splice(i, 1);
     if (last) this.future = this.clearedFuture;
     this.clearedFuture = [];
+    this.onChange?.();
   }
 
   /** Takes back the last step that changed something. Nothing while a transaction is open. */
@@ -125,6 +155,7 @@ export class UndoStack<T> {
     if (this.past.length > this.max) this.past.shift();
     this.clearedFuture = this.future;
     this.future = [];
+    this.onChange?.();
   }
 
   /** The labels of a stack's steps from its top, without those that would change nothing once the ones above them are gone. */
@@ -152,7 +183,13 @@ export class UndoStack<T> {
   private static idle<T>(s: UndoStep<T>, current: T) { return 'value' in s && s.value === current && !s.deeds?.length; }
 
   /** Moves one real step from one stack to the other, dropping snapshots identical to the current value. */
-  private move(from: UndoStep<T>[], to: UndoStep<T>[], way: keyof Deed, current: T): UndoMove<T> | undefined {
+  private move(...of: Parameters<UndoStack<T>['moved']>): UndoMove<T> | undefined {
+    const m = this.moved(...of);
+    this.onChange?.();
+    return m;
+  }
+
+  private moved(from: UndoStep<T>[], to: UndoStep<T>[], way: keyof Deed, current: T): UndoMove<T> | undefined {
     let next = from.pop();
     while (next && UndoStack.idle(next, current)) next = from.pop();
     if (!next) return undefined;

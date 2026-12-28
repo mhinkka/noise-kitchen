@@ -6,11 +6,16 @@ export class KeptValues {
   constructor(private readonly database: string, private readonly store: string) {}
 
   /** Everything kept, by name. */
-  async all(): Promise<Map<string, unknown>> {
+  all(): Promise<Map<string, unknown>> { return this.#every(); }
+
+  /** What is kept under names from one up to, but not with, another. */
+  within(from: string, to: string): Promise<Map<string, unknown>> { return this.#every(() => IDBKeyRange.bound(from, to, false, true)); }
+
+  async #every(range?: () => IDBKeyRange): Promise<Map<string, unknown>> {
     const db = await this.#open(), out = new Map<string, unknown>();
     try {
       await new Promise<void>((res, rej) => {
-        const cur = db.transaction(this.store, 'readonly').objectStore(this.store).openCursor();
+        const cur = db.transaction(this.store, 'readonly').objectStore(this.store).openCursor(range?.());
         cur.onsuccess = () => {
           const c = cur.result;
           if (!c) return res();
@@ -42,6 +47,11 @@ export class KeptValues {
 
   /** Forgets some values. */
   forget(names: readonly string[]) { return this.#write(s => names.forEach(n => s.delete(n))); }
+
+  /** Keeps some values and forgets others, all of it or nothing. */
+  change(keep: ReadonlyMap<string, unknown>, forget: readonly string[]) {
+    return this.#write(s => { forget.forEach(n => s.delete(n)); keep.forEach((v, n) => s.put(v, n)); });
+  }
 
   /** Forgets everything. */
   clear() { return this.#write(s => s.clear()); }

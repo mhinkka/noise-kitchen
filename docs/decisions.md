@@ -2554,3 +2554,12 @@ Safari on an iPad closed the page now and then, mostly while the assistant worke
 - **`shared` never makes one object of two equal parts of a list.** Notes have no ids and are known by being the same object. So a list without ids is shared whole or not at all.
 - **The load was timed over and over.** Each change of an instrument rendered the song in four audio contexts, also between the edits of one answer. It is now two, and not before the answer ends.
 - **The code of processors was kept once more for each context,** as the blob addresses were never revoked.
+
+## 185. Undo survives a reload, and each tab has its own song and steps
+
+- **One log for each tab, in IndexedDB.** Two tabs writing one log would mix the steps of two songs. The tab's name is in `sessionStorage`, which lasts over a reload. Duplicating a tab copies it, so a name counts only while a Web Lock is held on it, which one tab can do and which the browser lets go of when a page ends, even by a crash. A duplicate takes a name of its own and starts with a copy of the log.
+- **A tab gets its own song back,** from `sessionStorage`. Before, all tabs saved to one place, and a reload could bring back the song of another tab. A new tab still opens the one saved last by any.
+- **A log goes only with its song.** If the two differ and both are this tab's, the page closed before the last changes were written, and these become a step, *Latest changes*. Else the log is let go of. A new tab goes on with the log of a closed one only if the song is exactly the same.
+- **A song is stored in parts,** tracks, instruments and clips, each once: a fader writes about 5 KB. One value with all steps would keep the sharing too, but would have to be written whole at every change.
+- **Only the nearest 50 steps, and none beyond a deed.** What is read back is in memory again, which a tablet has little of. A deed, such as deleting a saved instrument, is code and not data, and the library may have been changed by another tab since.
+- **Not in backups,** as frozen tracks are not: it is a convenience, not the user's work. Without room, locks or storage the app works as before, with undo until the page closes.

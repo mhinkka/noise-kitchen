@@ -219,6 +219,8 @@ step of the song's undo history, whose steps are snapshots of the song or a `Dee
 **Welcome:** `ui/welcomeDialog.tsx` shows at the first visit, which `WelcomeState` (`ui/welcomeState.ts`) decides in `main.tsx`: when nothing is
 saved yet, and not where the address asks for something. To play a song just opened, use `usePlayWhenReady`: the engine has it only after the next render.
 
+**Undo over a reload:** `undoLog` (`ui/undoLog.ts`) keeps the nearest steps of `UndoStack` in IndexedDB, a log for each tab, which `ui/tabClaim.ts` holds with a lock of the browser so that no other tab writes to it. Songs are stored in parts, each once (`core/undoParts.ts`): what is large and often unchanged within a song belongs in `PLACES` there. A step with a `Deed` cannot be stored, nor any before it. `SongStore` keeps each tab's own song in `sessionStorage` too. See decision 185.
+
 **Memory:** iPads close a page that takes too much. A processor ends only when told so (`processorCode` in `audio/DspModule.ts`): any new AudioWorklet processor must return false from `process` once its module is gone, and code loaded by a blob address has the address revoked. What makes a song anew goes through `shared(before, after)` (`core/shared.ts`), so that the undo steps share what did not change. Rendering offline costs a context with a thread of its own: time the load only after `loadTiming.ready()` (`ui/loadTiming.ts`). See decision 184.
 
 **CPU meter:** its Sound figure is worked out, as browsers do not tell it: `ui/useSoundLoad.ts` times the song with all voices sounding and with all resting (`measureLoadRange`), and the voices awake

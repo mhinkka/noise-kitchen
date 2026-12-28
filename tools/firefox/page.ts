@@ -306,6 +306,20 @@ async function checks() {
     await clip('notes'); await clip('take');
     await until('The playhead where it was', () => place() === '2.1');
   });
+  await check('undoes after a reload what was done before it', async () => {
+    await open({ song: { ...testSong(), name: `Undone ${Date.now()}` }, welcome: 1, settings: { view: 'split' } });
+    await closeDialogs();
+    const mute = () => until('A mute button', () => all('.trackhead button, .tl-head button, button').filter(seen).find(b => /^Mute/.test(b.getAttribute('aria-label') ?? b.dataset.tip ?? '')));
+    (await mute()).click();
+    const label = () => named('button', /^Undo: /)?.getAttribute('aria-label');
+    const before = await until('A step to undo', label);
+    await wait(900);
+    await load(() => frame.contentWindow!.location.reload());
+    must(label() === before, `Undo says ${label()} and not ${before}`);
+    await press(/^Undo: /);
+    await until('The step to redo', () => named('button', /^Redo: /));
+    must(!label(), 'there is still something to undo');
+  });
   await check('moves songs saved by an older version to IndexedDB, saves another, and has both after a reload', async () => {
     const menu = () => until('The Song menu', () => all('button.inst').filter(seen)[0]).then(async b => { b.click(); await wait(150); });
     const mine = async (name: RegExp) => { await menu(); await press(/^My songs/, '.pm-list button'); await until(`The saved song ${name}`, () => named('.pm-list button, .pm-sub button', name)); await menu(); };
