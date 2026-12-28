@@ -43,7 +43,7 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 | `src/presets/` | The example instruments, written with `presetKit.ts`: one file per category, `gm/` for the General MIDI programs, plus `subPresets.ts`, `scenePresets.ts` and `scriptPresets.ts`. `index.ts` lists them all. | |
 | `src/worker/` | The service worker, which keeps a copy of the app for opening it without a network: its rules (`offlineCopy.ts`) and the file that joins them to the browser. `tools/offline.ts` builds it into `sw.js`. | itself only |
 | `src/songs/` | The example songs, one file each, written with `songKit.ts`. `index.ts` lists them. | |
-| `tools/` | Development only: `gmLevels.ts` measures the loudness and tuning of the General MIDI instruments in the browser, `midiToScore.ts` turns a MIDI file into the note text of an example song. `thirdPartyLicenses.ts` gives the build the licenses of its libraries, shown from About (decision 33). | everything |
+| `tools/` | Development only: `gmLevels.ts` measures the loudness and tuning of the General MIDI instruments in the browser, `midiToScore.ts` turns a MIDI file into the note text of an example song. `thirdPartyLicenses.ts` gives the build the licenses of its libraries, shown from About (decision 33); the app itself is under the AGPL, with an exception for what users make (`NOTICE`, decision 181). | everything |
 | `tests/` | Mirrors `src/`: `tests/core`, `tests/audio`, `tests/ui`, plus `tests/presets.test.ts`. | |
 
 **The engine never imports the UI:** nothing outside `ui/`, `App.tsx` and `main.tsx` may import React or anything of `ui/`, not even a type, so that songs can be read, changed and played by a program without a page. `tests/layers.test.ts` fails if something does. See decision 96.

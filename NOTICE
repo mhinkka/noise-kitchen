@@ -1,4 +1,37 @@
 Noise Kitchen
-Copyright 2026 Markku Hinkka
+Copyright (C) 2026 Markku Hinkka
 
-Licensed under the Apache License, Version 2.0 (see LICENSE).
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program (see LICENSE). If not, see <https://www.gnu.org/licenses/>.
+
+
+Additional permission under section 7 of the GNU Affero General Public License,
+version 3: what you make with Noise Kitchen is yours
+
+Songs, instruments, modules, presets, samples, audio files, MIDI files, links
+and other files that you make, save, export or copy with Noise Kitchen may
+contain copies, changed or not, of the material that comes with it for making
+music: its instruments, sub-patches, module presets, scripts, wavetables and
+samples. As a special exception, the copyright holder gives you permission to
+use, change, share and sell what you make under terms of your own choice, even
+where it contains such material. The License does not cover it for that reason.
+
+This permission does not cover the program itself, nor the example songs that
+come with it: their notes and words stay under the License, or under the terms
+named with them.
+
+If you change Noise Kitchen, you may extend this permission to your version, but
+you do not have to. If you do not wish to, delete it from your version.
+
+
+Copies of Noise Kitchen that were released under the Apache License, Version
+2.0, until December 2026, may still be used under that license.

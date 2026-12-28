@@ -40,7 +40,7 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
       ? <OutLink href={`${REPO_URL}/commit/${BUILD.commit}`}><code>{shortRevision()}</code></OutLink>
       : 'unknown'],
     ['Inside', `${builtin} modules, ${PRESETS.length} presets`],
-    ['License', <OutLink key="l" href={`${REPO_URL}/blob/main/LICENSE`}>Apache 2.0</OutLink>],
+    ['License', <OutLink key="l" href={`${REPO_URL}/blob/main/LICENSE`}>GNU AGPL 3.0 or later</OutLink>],
   ];
 
   return (
@@ -64,6 +64,7 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
           <dl className="about-facts">
             {browserSupport(mic, sampleRate).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
+          <p className="empty">Noise Kitchen is free software, without any warranty: you may share and change it under its license. What you make with it is yours.</p>
           <p className="empty">Built with React, TypeScript and Vite, the Web Audio API, Web MIDI, CodeMirror and other libraries. MP3 files are made by lamejs, a version of LAME used under the GNU LGPL 3.</p>
           <p className="empty">Noise Kitchen has no server of its own. If you do not use the Assistant, everything stays in this browser: songs, instruments, samples and settings. If you do, your questions, the files you attach, and what it reads of your songs and instruments to answer are sent to Anthropic.</p>
           <div className="about-bar"><button onClick={() => setLicenses(true)}>Licenses…</button><button className="primary" onClick={onClose}>Close</button></div>

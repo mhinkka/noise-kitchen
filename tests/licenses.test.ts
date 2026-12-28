@@ -25,7 +25,12 @@ describe('the licences of the libraries', () => {
     expect(text).toContain('How to Apply These Terms to Your New Programs');
   });
 
+  it('has the licence of the app itself, and what it says of the works made with it', () => {
+    expect(text).toContain('GNU AFFERO GENERAL PUBLIC LICENSE');
+    expect(text).toContain('what you make with Noise Kitchen is yours');
+  });
+
   it('keeps every text apart from the Markdown around it', () => {
-    expect(text.match(/^~~~~~~$/gm)!.length).toBe(2 * (libraries.length + 2));
+    expect(text.match(/^~~~~~~$/gm)!.length).toBe(2 * (libraries.length + 4));
   });
 });

@@ -1,4 +1,4 @@
-// The licenses of the libraries that are built into the app, as one Markdown text. vite.config.ts puts it into the page
+// The license of the app and those of the libraries built into it, as one Markdown text. vite.config.ts puts it into the page
 // itself, since most of them ask that their notice goes with every copy, and the page is one file that may be copied alone.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,7 +48,9 @@ const CANON = 'The notes of the example song *Canon in D* are from [Canon per 3 
 export function licenseText(root: string, repo: string) {
   const all = librariesOf(root), lame = all.find(l => l.name === LAMEJS), others = all.filter(l => l !== lame);
   return [
-    `Noise Kitchen itself is licensed under the [Apache License 2.0](${repo}/blob/main/LICENSE). It is built with the libraries below, which belong to their authors and keep their own licenses.`,
+    `Noise Kitchen itself is licensed under the [GNU Affero General Public License](${repo}/blob/main/LICENSE), version 3 or later, with an exception: what you make with it is yours. Its [source code](${repo}) is public. The exact words are here, and the license itself is at the end.`,
+    verbatim(read(root, 'NOTICE')),
+    `It is built with the libraries below, which belong to their authors and keep their own licenses.`,
     CANON,
     ...(lame ? [
       `## ${lame.name} ${lame.version} (${lame.license})`,
@@ -60,5 +62,6 @@ export function licenseText(root: string, repo: string) {
     ] : []),
     ...others.flatMap(l => [`## ${l.name} ${l.version} (${l.license})`, verbatim(l.text)]),
     ...(lame ? ['LGPL-3.0', 'GPL-3.0'].flatMap(id => [`## ${id === 'GPL-3.0' ? 'GNU General Public License' : 'GNU Lesser General Public License'}, version 3`, verbatim(read(root, 'tools', 'licenses', id + '.txt'))]) : []),
+    '## GNU Affero General Public License, version 3', verbatim(read(root, 'LICENSE')),
   ].join('\n\n');
 }

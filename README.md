@@ -954,8 +954,16 @@ The classical example songs and the ragtime take their notes from the [Mutopia P
 
 *Greensleeves*, a traditional tune from the 1500s, and the *Largo* from the *New World Symphony* (A. Dvořák, 1841–1904) were arranged for Noise Kitchen without using an edition. The other example songs were written for it.
 
+## Contributing
+
+Problems, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Contributors keep their copyright and agree to a short [Contributor License Agreement](CLA.md).
+
 ## License
 
-Copyright 2026 Markku Hinkka. Noise Kitchen is licensed under the [Apache License 2.0](LICENSE); see also [NOTICE](NOTICE).
+Copyright 2026 Markku Hinkka. Noise Kitchen is free software under the [GNU Affero General Public License](LICENSE), version 3 or later (AGPL-3.0-or-later). You may use, change, share and sell it. If you share a changed version, or let others use one over a network, you must offer them its source code under the same license: point `REPO_URL` in `src/buildInfo.ts`, which the About dialog links to, at yours.
 
-The libraries built into it keep their own licenses: MIT or ISC, except lamejs, the MP3 encoder, which is used unchanged under the [GNU LGPL 3.0](tools/licenses/LGPL-3.0.txt). All their texts are in the app: *Settings → General → About Noise Kitchen… → Licenses…*. To use a version of lamejs of your own, replace the package and run `npm run build`.
+**What you make with it is yours.** Songs, instruments, samples and audio you make may be used and sold under any terms, even though they can contain copies of the built-in instruments. [NOTICE](NOTICE) has the exact words of this exception. It does not cover the example songs themselves.
+
+Versions released until December 2026 were under the Apache License 2.0, and those copies still are.
+
+The libraries built into it keep their own licenses: MIT, ISC, Apache 2.0 or the Unlicense, except lamejs, the MP3 encoder, which is used unchanged under the [GNU LGPL 3.0](tools/licenses/LGPL-3.0.txt). All their texts are in the app: *Settings → General → About Noise Kitchen… → Licenses…*. To use a version of lamejs of your own, replace the package and run `npm run build`.

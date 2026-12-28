@@ -139,7 +139,7 @@ category (one of `SONG_CATEGORIES` in `core/categories.ts`) and a Markdown descr
 - **Balance it by measuring.** Render it with `renderSong`, the mix and each track alone, and keep peaks below the limiter. Then set the
   song's master volume (`vol` of `makeSong`) so that the whole is about as loud as the other example songs: between −14 and −16 LUFS where its peaks
   allow, and no peak over full scale in the file. *Check the loudness* in the export dialog tells both.
-- **The music itself must be free**, not only the edition: this repository is public under the Apache License 2.0, which lets everybody use and change what is in it. A
+- **The music itself must be free**, not only the edition: this repository is public under the GNU AGPL 3, which lets everybody use and change what is in it. A
   tune is free when its composer died more than 70 years ago (Sibelius: from 2028) or it is traditional. A song still under copyright cannot be added, not even as an arrangement of our own.
 - **Notes taken from a published edition** need a licence that allows it, and the credit it asks for: in the file, in
   the song's description and instruments, and in the README.

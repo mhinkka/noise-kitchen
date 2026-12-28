@@ -2518,3 +2518,21 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **A rest is counted down where it stands in the text,** and not in a corner as at first, where nobody saw it; and from one second on, as a bar is no trouble when it is short.
 - **The progress bar in the toolbar moves the song where no timeline shows,** as there is no view for it to move then.
 - **The toolbar's tool keeps the id `lyrics`,** as pins are kept under it.
+
+## 181. The app is under the AGPL, and what is made with it is not
+
+- **AGPL 3 or later, in place of Apache 2.0,** so that changed versions stay open, also those that only run as a website, which the GPL alone would not ask for. Copies released before keep the Apache License.
+- **An exception for what users make** (`NOTICE`, as an additional permission under section 7). A song file or a link carries copies of the built-in instruments, and without it one could ask whether the license reaches the song. The example songs themselves are not in the exception.
+- **`LICENSE` is the FSF's text, unchanged,** so that GitHub and other tools know it. What is our own is in `NOTICE`.
+- **Both texts are inside the page** (decision 33), as the license must go with every copy, and the build is one file.
+- **About links to the source code,** as section 13 asks of a changed version. Whoever publishes one changes `REPO_URL`.
+- **New libraries must go with the AGPL 3:** MIT, ISC, BSD, Apache 2.0, LGPL 3 and GPL 3 do; GPL 2 only does not.
+- **Others' code belongs to them.** What they allow is in decision 182.
+
+## 182. Contributors agree to a license agreement, and keep their copyright
+
+- **A license agreement (`CLA.md`), not an assignment of copyright.** It leaves the maintainer as free to change the license or to sell another one, asks less of people, and also works where copyright cannot be transferred, as in Germany.
+- **It promises something back:** what is in the public source code stays available under an open source license.
+- **Agreeing is a box in the pull request** (`.github/pull_request_template.md`). Merge nothing from others without it. A bot that keeps a list of who agreed can come when there are contributors.
+- **It follows Finnish law.** The app's own license names no law: the AGPL does not, and allows no further restrictions to be added.
+- **A changed agreement gets a new version number,** as each contributor is bound by the text they agreed to.

@@ -64,7 +64,7 @@ From outside:
   [OpenMPT's wiki](https://wiki.openmpt.org/Development:_Formats/XM). MOD is on [MultimediaWiki](https://wiki.multimedia.cx/index.php/Protracker_Module).
 - OpenMPT's wiki has test modules for the oddities of [XM](https://wiki.openmpt.org/Development:_Test_Cases/XM) and
   [MOD](https://wiki.openmpt.org/Development:_Test_Cases/MOD). No licence was found for them: they may be used to test by hand, but not put in the repository.
-- [libopenmpt](https://github.com/OpenMPT/openmpt/blob/master/LICENSE) plays these files very faithfully, is BSD-3-Clause, which goes with our Apache 2.0, and can be
+- [libopenmpt](https://github.com/OpenMPT/openmpt/blob/master/LICENSE) plays these files very faithfully, is BSD-3-Clause, which goes with our AGPL 3, and can be
   built for the browser. Its size was not found.
 - Most tracker modules on the web belong to their authors, and may not be passed on without permission. Some are
   [marked as public domain or Creative Commons](https://en.wikipedia.org/wiki/Mod_Archive) by whoever uploaded them.
