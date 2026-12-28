@@ -2536,3 +2536,11 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **Agreeing is a box in the pull request** (`.github/pull_request_template.md`). Merge nothing from others without it. A bot that keeps a list of who agreed can come when there are contributors.
 - **It follows Finnish law.** The app's own license names no law: the AGPL does not, and allows no further restrictions to be added.
 - **A changed agreement gets a new version number,** as each contributor is bound by the text they agreed to.
+
+## 183. The address can open a song by name, present it and play it
+
+- **Three parameters that work alone or together:** `song`, `present` and `play`, as in `?song=Eisenherz&present&play`. The last two also go with a share link, or with the song that is open.
+- **One press is asked for.** No browser lets a page fill the screen without one, and most do not let it play. A dialog says so in plain words, rather than a full screen that silently fails. Only sound that the browser allows starts by itself.
+- **A name means the example song first,** then one saved in this browser, so that a link opens the same song for everybody.
+- **Only names, no addresses of song files.** Loading files from anywhere would have to be let through the page's security policy (decision 46), and a share link already carries a song.
+- **The parameters are taken out of the address once read,** as share links are, or a reload would open the song again over the user's changes.

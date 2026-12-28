@@ -36,3 +36,9 @@ export function songFromFile(text: string): { song: Song; samples?: unknown } | 
   const song = songIn(x);
   return song ? { song: upToDate(song), samples: x.samples } : bad;
 }
+
+/** The song that a name in an address means: the example song, so that a link opens the same song for everybody, or one saved in this browser. */
+export function songNamed(name: string): Song | undefined {
+  const saved = savedSongs.find(name);
+  return EXAMPLE_SONGS.find(x => sameName(x.name, name))?.make() ?? (saved && { ...saved.value, name: saved.name });
+}

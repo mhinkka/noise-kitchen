@@ -15,7 +15,7 @@ import { saveFile } from './ui/download';
 import { fileName } from './ui/fileTab';
 import { songToFile } from './ui/songLibrary';
 import { songName } from './core/songShare';
-import { isShareHash, isSongHash } from './core/shareLink';
+import { addressAsks } from './ui/openedAddress';
 import { WelcomeState } from './ui/welcomeState';
 import { SongStore, withOldName } from './ui/songStore';
 import { backups } from './ui/backup';
@@ -83,8 +83,8 @@ async function start(data: HotData = {}) {
   registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
   const kept = restoreSong(data?.song, data?.patch) ?? store.load();
   const initial = kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette);
-  const welcome = new WelcomeState(), { hash } = location;
-  const greet = welcome.due(!kept, isShareHash(hash) || isSongHash(hash));
+  const welcome = new WelcomeState();
+  const greet = welcome.due(!kept, addressAsks());
   hot?.snapshot?.(() => ({ song: store.current }));
   const engine = new Engine(); // created once, outside React rendering
   keepPlace(engine.transport, viewMemory, initial, () => store.current ?? initial);

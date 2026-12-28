@@ -11,7 +11,7 @@ export const MANIFEST_FILE = 'manifest.webmanifest';
 /** The manifest. Addresses are relative to it, so the app can be put in any folder of any site. */
 export const MANIFEST = {
   name: APP_NAME, short_name: APP_NAME,
-  description: `${APP_NAME}: ${SLOGAN}. A modular synthesizer and small music studio.`,
+  description: `${APP_NAME}: ${SLOGAN}. A modular synthesizer and a music studio in one.`,
   start_url: './', scope: './', display: 'standalone', background_color: '#121214', theme_color: '#1b1c1f',
   categories: ['music'],
   icons: [192, 512].flatMap(size => ['any', 'maskable'].map(purpose => ({ src: `icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose }))),

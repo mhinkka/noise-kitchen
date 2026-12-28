@@ -2,9 +2,27 @@
 
 **Music from scratch**
 
-A modular synthesizer and small music studio in your browser. Patch oscillators, filters, sequencers and effects into your own instruments, then make songs with tracks, a timeline, a piano roll, recording and a mixer. Play by keyboard, MIDI or microphone, and start from over 200 presets. Optional AI assistant. Nothing to install.
+A modular synthesizer and a music studio in one. Every track of a song plays an instrument that you can open, down to its oscillators and cables, and patch anew while the song runs.
+
+**[Open it in your browser](https://mhinkka.github.io/noise-kitchen/)**: free, with nothing to install and no account. It is under constant development, and the page is always the newest version: see [how to keep your work and a version you like](#updates-backups-and-a-copy-of-your-own).
 
 > Plug things in. Listen. Change something. Repeat.
+
+## Why Noise Kitchen?
+
+A modular synthesizer usually leaves the song to another program, and a music studio usually comes with instruments you cannot take apart. Here they are one thing, and that makes a few things possible that are hard to find together elsewhere:
+
+- **Nothing is a closed box.** The more than 200 instruments are all built of the same 59 modules that you patch with. Open any of them to see how it works, change it, or build your own; a module that is missing you can [write yourself](#code-your-own-modules), right in the app.
+- **Recordings become music you can edit.** Hum a melody and get its notes. Give it a recorded song, and it finds the tempo, the key and the chords, writes out the drums and the bass, and can [rebuild it as tracks](#instrument-properties). It can also turn the knobs of an instrument until it sounds like a recorded note. These are drafts to work on, and they are made on your own computer: nothing is uploaded.
+- **The harmony belongs to the song.** Write its chords in a row over the tracks, and clips, sung recordings and the modules inside instruments can [follow them](#clips-that-follow-the-chords). Change a chord, and all of them change along.
+- **Made for the stage too.** [Launch clips](#launch-clips-live) from a grid or the pads of a controller, morph a whole instrument from one sound to another, and [present the song](#present-the-song-with-its-lyrics) with its lyrics over a picture that moves with the music.
+- **Old songs open as songs.** [MIDI files](#import-midi-files) get an instrument for each part, and [tracker modules](#import-tracker-files) (MOD, XM and S3M) their own samples, all as tracks and clips to go on with.
+- **Copy anything, paste it anywhere.** Songs, instruments, modules, tracks and clips are copied as plain text, with the samples they play (up to about 20 MB of them). Paste them in another tab or another browser, or into a chat, an e-mail or a text editor, and whoever copies that text can [paste it into their own song](#copy-and-paste).
+- **A place to learn.** Every module, knob and jack explains itself, jacks tell the voltage in them now, every instrument says how it works and what to try, and Undo goes back 200 steps, each by name.
+- **An assistant that works in the song, only if you want one.** [It](#assistant) reads and changes the song itself, measures how it sounds, and each answer is one step to undo. It needs a Claude API key or plan of yours; until then nothing of it shows.
+- **Yours, and private.** The whole app is one file without a server. It works without a network, and your songs, samples and recordings stay in your browser unless you share them or show them to the assistant. It is open source, and [what you make with it is yours](#license).
+
+**Another program may suit you better** if you depend on plugins (VST or Audio Units), which a browser cannot load, if several people should work on one song at the same time, or if your songs are so large that they need all the power of a computer.
 
 ## Features
 
@@ -26,7 +44,7 @@ Beside each track's head is its lane, where clips say when it plays. Draw, move,
 
 A clip put on top of others can change places with them (if they follow each other without gaps), be merged with them, or push them later.
 
-**Linked clips** stay the same: change the notes of one, and all of them change, on whatever track they are. Make them with *Duplicate linked* or *Paste linked clips here* in the menu, for a beat or a riff that comes back through the song. Each has a ⧉ and its own place and length, and selecting one outlines the others. *Linked clips → Unlink* lets a clip go its own way; so does trimming its start, or splitting it, for the part after the split. Plain copies are linked to each other as the clips were, but not to those. Recordings cannot be linked.
+**Linked clips** stay the same: change the notes of one, and all of them change, on whatever track they are. Make them with *Duplicate linked* or *Paste linked clips here* in the menu, for a beat or a riff that comes back through the song. Each has a ⧉ and its own place and length, and selecting one outlines the others. *Linked clips → Select all linked to it* finds them all, and *Unlink* there lets a clip go its own way; so does trimming its start, or splitting it, for the part after the split. Plain copies are linked to each other as the clips were, but not to those. Recordings cannot be linked.
 
 Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, changes of tempo, bar length and key, and lines after them move along.
 
@@ -123,7 +141,7 @@ Sections are saved with the song, in files and links too, and go into MIDI files
 
 Press or drag the song's progress bar in the top toolbar to move along the song. The same bar moves the tracks view while that shows.
 
- The words are saved with the song, in files and links too, and sections take theirs along when you move or copy them.
+**The words** are made here too, and saved with the song, in files and links as well. Sections take theirs along when you move or copy them.
 
 - **Write lyrics:** write or paste the words, a line to a line, with an empty line between verses. You can correct them at any time: lines you leave as they are, and one you reword, keep their times.
 - **Set the times:** press Play, and then the large button or Space as each line begins. *Rest* (Enter) marks where nobody sings, and *Take back* (Backspace) takes the last time away and goes back a little. Click a line to go on from there. *Earlier* and *Later* move all lines a tenth of a second.
@@ -145,7 +163,7 @@ A line belongs to a beat, so the words follow when you change the tempo. They fo
 
 - **▶ on a scene** starts all its clips together at the next bar, and they go round until you start another. Tracks without a clip there fall silent. ▶ on one clip starts only that, and the other tracks play on.
 - **What waits blinks.** Press it again to take it back. ■ stops a clip, and **↩** gives a track back to its timeline. *Start* sets when things start: at the next bar, 2 or 4 bars, the next beat, or at once.
-- **Make scenes from the sections** fills the grid from a song that has sections. Or double-click an empty place for a new clip, drop an audio file or paste clips there, or use *Put into the grid, to launch* in the menu of a clip on the timeline.
+- **Make scenes from the sections** fills the grid from a song that has sections. Or double-click an empty place for a new clip, drop an audio file or paste clips there, or use *Put into the grid, to launch* in the menu of a clip on the timeline (*Put into the grid, linked* keeps the two the same).
 - **Clips** move by dragging, also to other tracks, and open with a double-click, notes in the piano roll and recordings in their editor. Their menu sets their length, humanizes them, or puts them on the timeline.
 - **A scene can go on by itself:** *Go on to the next by itself…* in its menu sets after how many rounds. Its head then shows, for example, *×2 →*.
 - **Record into the grid:** arm a track with **R** and press **●** in an empty place. Recording begins at the next bar, or after a count-in if nothing plays. Press ● again, and what you played goes round. **Record** adds to a clip while it plays.
@@ -188,7 +206,7 @@ The example instruments that make up their own notes, such as *Wandering melody*
 
 #### Songs
 
-The Song menu, first in the tracks' toolbar, starts a new song (one track, with no instrument until you choose one), opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside eighteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, the industrial metal march *Eisenherz*, with words that light up as it plays, *Waltz in the middle*, which shows linked clips, a key change and bars that change their length, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and an ambient piece whose bells choose their own notes.
+The Song menu, first in the tracks' toolbar, starts a new song (one track, with no instrument until you choose one), opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside eighteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, the industrial metal march *Eisenherz*, with words that light up as it plays, *Stage lights*, made for launching its clips, *Bending light*, whose sounds are all wavetables, *Waltz in the middle*, which shows linked clips, a key change and bars that change their length, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, *House arrangement*, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and *Slow bells*, an ambient piece whose bells choose their own notes.
 
 In *Song properties…* you name and describe the song, give it a category (a built-in one, or one of your own; each has a colour, and its songs have the same one in the menu and on the Song button), save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside.
 
@@ -199,8 +217,6 @@ In *Song properties…* you name and describe the song, give it a category (a bu
 Opening or reloading a song can be undone. Point at a song in the menu, or at the Song button, to see its description and its instruments; point at an instrument there, or at a track in Song properties, to read about that instrument.
 
 #### Import MIDI files
-
-Once the assistant is enabled, the Song menu also has **Modify with the assistant…**, which works on the whole song at hand, one of yours or an example. Say if you like how it should sound, and choose what may change, as for a [MIDI file](#import-midi-files): the sounds and the mix, new parts too, or anything. *Keep the instruments*, on at first, lets it turn their knobs and add effects, but not swap them. Samples and recordings of yours always stay. One Undo brings back the song as it was.
 
 *Import MIDI or tracker file…* in the Song menu, or a `.mid` file dropped on the tracks, makes a song of it: a track for each part, with the built-in instrument that stands for its MIDI program, its volume, its pan and its notes, lengthened where the pedal holds them. Tempo changes, pitch bends, vibrato, fades and moving pans come along, and bars may be of any length, such as 7/8.
 
@@ -225,6 +241,10 @@ The instruments of an XM file keep the samples of their keys, their volume and p
 A dialog first shows the instruments; hear them, leave some out, and for a MOD file choose *Original stereo* for channels wholly left and right. The samples go into a category of the song's name, and opening the same file again adds none. What a song cannot hold, such as the Amiga's filter, is named in the dialog. Some S3M files also play the AdLib sound chip of old sound cards, which has no samples: those parts are left out, and the dialog says how many notes that is. A song that goes round has its loop marked: switch *Loop* on. IT files do not open.
 
 Once the assistant is enabled, this dialog too offers **Modify it with the assistant**, for a file opened as a new song. It may add filters, effects and movement and set the levels; the file's samples, every note, the tempo and the length stay.
+
+#### Modify a song with the assistant
+
+Once the assistant is enabled, the Song menu also has **Modify with the assistant…**, which works on the whole song at hand, one of yours or an example. Say if you like how it should sound, and choose what may change, as for a [MIDI file](#import-midi-files): the sounds and the mix, new parts too, or anything. *Keep the instruments*, on at first, lets it turn their knobs and add effects, but not swap them. Samples and recordings of yours always stay. One Undo brings back the song as it was.
 
 #### Keep a song file small
 
@@ -259,11 +279,11 @@ The highest peaks are held back smoothly at −1 dB, so nothing is cut off, in M
 
 Noise Kitchen has **59 modules** in the spirit of Eurorack and VCV Rack: sound sources, filters, envelopes, modulation, sequencers, utilities, effects, and audio in and out. There are also **more than 200 preset instruments** in 11 categories, from *Getting started* to generative patches and live loopers, with one for every General MIDI program: pianos, guitars, strings, saxophones, bells, and even a telephone. Each one explains how it works and what to try next.
 
-**Patch cables** droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar. A **polyphonic cable** is one thick cable that carries up to eight voices. It has jacks and plugs of its own: round, with a ring of pins. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
+**Patch cables** droop and glow with the signal they carry. Any output can feed several inputs, and an input adds up everything plugged into it. Click a cable to give it the next colour, or pick one from its menu (right-click it), or hide all cables but their plugs with *Cables* in the toolbar; the slider beside it makes them fainter. A **polyphonic cable** is one thick cable that carries up to eight voices. It has jacks and plugs of its own: round, with a ring of pins. Patch KEYS or MIDI-CV P V/O into a single VCO, and the oscillators, filters, envelopes and amplifiers along the cable each play every voice. KEYS and MIDI-CV also have one jack per voice for patching voices separately.
 
 A **small dark badge** beside a module's name says that something comes to it from the track or the song without a cable: a note for the notes of the track, a metronome for the song's tempo, bars of text for its chords or key, and a wave for the sound of other tracks (in RETURN). On a narrow module it is under the name. Inputs that this concerns, such as *Clk* of a sequencer that keeps to the song, have a small arrow at their left. Rest the pointer on the badge or the input to read what it is. Patch a cable into *Clk* and its mark goes, as the cable then has the say. While the song plays, these inputs are lit by what a cable would have to carry for the same result, and their tooltips tell it in volts. KEYS, MIDI-CV and SEQ-8 have no such inputs, so they show **track inputs**: jacks with a dashed edge: Gate, V/Oct and Vel (KEYS also Bend and Mod), or Clk, lit in the same way, with the voltages of all notes now in their tooltips. After a note its pitch and velocity voltages stay, but the lights go dark. Track inputs only show what comes: no cable goes there.
 
-There is **built-in help** for every module, knob and jack. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for. At your first visit the **Welcome** dialog says what the app is and how to begin. From there you can open an example song and hear it at once, or open any built-in instrument alone in a new song, or a MIDI file of your own with *Import MIDI file…*. The song and the instrument are chosen from menus like those of the main view, by category or by searching, with the same colours and tooltips. **Welcome…** in Settings opens it again.
+There is **built-in help** for every module, knob and jack. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for. At your first visit the **Welcome** dialog says what the app is and how to begin. From there you can open an example song and hear it at once, [presented](#present-the-song-with-its-lyrics) with its words and a picture that moves with it (press *Present* to see its tracks), or open any built-in instrument alone in a new song, or a MIDI or tracker file of your own. The song and the instrument are chosen from menus like those of the main view, by category or by searching, with the same colours and tooltips. **Welcome…** in Settings opens it again.
 
 Modules that do similar jobs **share a colour** (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family. Instruments have the colour of their category, in the menus, in *Add track* and as a bar before their names on the tracks; a track keeps a colour of its own. **Each view has a toolbar:** the tracks have their own (Song menu, bar length, swing, quantize, snap, zoom), and so does the instrument (Instrument menu, zoom, cables). The one at the top holds what serves both.
 
@@ -289,6 +309,15 @@ It works on **desktop and tablet**, with mouse, touch and pen. This includes lon
 
 It also **works without a network**: after your first visit to the GitHub Pages version the browser keeps a copy of the app, fonts included, and opens that when there is no network or it is very slow. With a network you always get the newest version. If you like, **install it** as an app of its own, with an icon and a window without the browser's bars: *Settings → General → Install* in Chrome and Edge, *Share → Add to Home Screen* on an iPhone or iPad, or your browser's own menu. The installed app has the songs you made in that browser, except on an iPhone or iPad, where it starts empty: take them along with a backup. Browsers can delete what a page keeps, so make a backup now and then anyway. Only the assistant needs a network.
 
+#### Updates, backups and a copy of your own
+
+Noise Kitchen changes often, and the page updates itself: the next time you open it with a network, you have the newest version. Your songs stay, and new versions are made to open what older ones saved. Still, something may sound or work differently, or go wrong. So if a song matters to you:
+
+1. **Make a backup now and then**, with *Settings → General → Backup*, and keep the file outside the browser. This is what saves your work: songs, instruments and recordings are kept by the browser, not in the page. For a single song, use *Export file* in *Song properties → Export / Import*, and export it as audio too, which no update can change.
+2. **Keep a copy of the app**, if you want to go on with the version you have. Choose *Save page as* in the browser's own menu (Ctrl+S saves the song in the app instead). As the type, take *HTML only*, not the complete page. The file is the whole app and never updates itself; open it by double-clicking it.
+
+A copy starts empty, as the browser keeps its songs apart from those of the web page: restore your backup in it. It has been tried in Chrome; other browsers may hold back some of what a page opened from a file can do. A backup or file from a newer version may not open in an older copy, so make a backup with the same version you keep.
+
 #### Panels for adding things
 
 At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category, your own first in each. Both put your favourites (☆) and what you added last first, have a search box, headings and categories that open and fold away what is under them (all are folded at first) and tell how many things that is, and show with a number such as ×2 what is in use already. Click one to add it.
@@ -308,6 +337,20 @@ Click the pin beside a tool in the menu to keep it in the toolbar at every width
 Under each fader is its volume in percent and dB, and over the meter the loudest peak so far, in dB: it turns red over full scale, and a click starts it again.
 
 Everything there is the same as in the heads of the rows, lines along the song included: right-click a fader to make it follow one. It works in the split view too, with the instrument below. Click *Mixer* again for the timeline.
+
+#### Open a song from the address
+
+The address of the app can say what to open, for a bookmark, a link on a web page or a show:
+
+| After the address | What it does |
+|---|---|
+| `?song=Eisenherz` | Opens the song of that name: an example song, or else one saved in this browser. Write a space as `+` or `%20` (`?song=Canon+in+D`). |
+| `&present` | Presents it in full screen |
+| `&play` | Plays it |
+
+All three together: `https://mhinkka.github.io/noise-kitchen/?song=Eisenherz&present&play`. Without `song`, *present* and *play* go for the song that is open already. In a share link, they stand before its `#`.
+
+A browser lets a page play and fill the screen only after a click or a key, so the app asks you to press **Start** first (Enter does it too). It is left out where only `play` is asked for and your browser allows it by itself. The song takes the place of the one that was open, which Undo brings back, and the address is then cleared, so that a reload does not take back your changes. If it is your first visit, the Welcome dialog waits until you open the app without any of these.
 
 #### Shared effects
 
@@ -483,6 +526,8 @@ The cog at the right end of the toolbar opens the settings, in five tabs. *Gener
 
 Among them: how often scopes, meters and lights redraw, from every frame down to off, to leave more of a tablet for the sound; the **theme** (*Dark*, *Mixed*, which is dark with pale module panels, *Light*, *High contrast* for weak eyes and bright light, *Synthwave*, *Summer afternoon*, *Misty Autumn*, *Winter day*, *Christmas*, *Halloween*, *Seventies* or *Phosphor*; songs stay the same, and displays are dark in all of them) and, for those that have them, whether their **decorations** are shown: pictures behind the rack and in the empty space of the tracks, which stand still; **Colours of the theme** beside the cable, track and section colours takes those that suit such a theme, and **Theme colours for everything** gives them to all modules, cables, tracks and sections at once, now and whenever you choose another theme; show or hide the CPU meter; tooltip speed; how far cables droop; the colours new cables, and new tracks, take in turn, and those of a song's sections (add, remove or change them with a colour picker; leave only one to have it for all). *Apply to all cables*, *tracks* or *sections* gives the chosen colours at once to all that the song already has, as one undo step; press it again to deal the colours out to them in turn. The **colours of modules** are there too: one for each category, of which every module has its own slightly different shade, or *One colour for all*.
 
+In *Devices*, for **MIDI controllers**: which devices to play from, with a light when something arrives and a *MIDI monitor* of what they send; **Send the tempo to**, which keeps the arpeggiator or sequencer of a device in time with the song (MIDI clock); **Faders move** the volumes of four tracks, or those of the track on show and the master; **Pads play the drums**, whichever track is on show; and **MIDI controls wait for the knob**, which you can switch off if a knob on screen should jump to where yours is.
+
 In *Assistant* you can give a Claude API key of your own (made in the Claude Console; its use is billed to your Claude account), kept only until the tab is closed or reloaded and never saved by the app; the field is one that a password manager can fill in and offer to save (the tab says so in full: you give a key at your own risk, and the page may send it to Anthropic's API alone), and then choose the model from all that your key can use, the newest first, each with an estimate of what a typical answer costs, how hard it thinks, whether it suggests **what to do next** after an answer, and whether it may **search the web** (off at first; each search costs about $0.01 on top of the tokens, and your organization's admin must allow web search in the Claude Console: if it does not, the assistant answers without it and the switch is greyed out, with a tooltip saying why), or clear the conversation (without a key nothing of the assistant shows and nothing is sent).
 
 **Size of controls** (in *General*) makes everything you press outside the music smaller or larger, from 60 to 130%: toolbars, menus, dialogs, palettes, the heads of the tracks, the grid of clips to launch and the mixer. Small ones leave more room on a tablet used with a pen, whose tip is more exact than a finger. The timeline, the piano roll, the drum view, the recording editor and the rack keep their own zoom. It needs a browser from 2024 or later; in an older one the setting says so.
@@ -495,7 +540,7 @@ On an iPad or iPhone the audio also restarts on a fresh sample rate at the first
 
 **Audio details** under the buttons shows what the watch measures (the delay by each method, how fast the audio clock runs, the latest restarts and why), with a button that copies it as text.
 
-**About Noise Kitchen…** shows when the app was built and from which git revision, links to the app on GitHub Pages and its source code, and what the browser supports (microphone permission, sample rate, audio worklets, Web MIDI).
+**About Noise Kitchen…** shows when the app was built and from which git revision, links to the app on GitHub Pages and its source code, and what is inside, its license and those of its libraries, and what the browser supports (microphone permission, sample rate, audio worklets, Web MIDI).
 
 ## Getting started
 
@@ -538,6 +583,10 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 - **Module presets:** what a preset keeps, checking it when read back, and loading it within each knob's range.
 - **Clock division:** DIV's divisions, multiplications, tempo changes, resets and gate lengths.
 - **Output delay watch:** when a growing delay to the speakers counts as lag, and that steady or briefly spiking delays do not.
+- **Recordings:** splitting, fades, takes, silence, hits, stretching and pitch, and the tempo, chords, drums, bass and melody heard in test sounds.
+- **Lyrics:** lines and their times, LRC files, lyrics in MIDI files, and several lyrics in one song.
+- **The assistant:** its tools and operations, what it may change, and its loop, answering from a script.
+- **Layers:** that nothing outside the UI needs a page.
 - **Knob values:** conversion to and from knob travel, display formats, and reading typed values.
 - **MIDI input:** ports coming, going and switched off, known devices and their controls, which track the pads play, controls that wait for their knob, what a controller's knobs and faders move, MIDI clock, and the pedal and wheels.
 - **Module catalogue:** every module's ports and knob ranges, families, colours and search.
@@ -766,6 +815,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Attach a file for the assistant to read | Drop it on the panel, or click **+** | Tap **+** |
 | Show the assistant a song, instrument, module, track or clip from elsewhere | Copy it there, then Ctrl+V in the assistant's message field | Copy it, then paste into the message field |
 
+### Copy and paste
+
 Copies keep every setting. Cables between the copied modules always come along. "With cables" also connects the copies to whatever feeds the originals' inputs, so a duplicated voice plays from the same sequencer. Songs, instruments, modules, tracks and clips are copied as text to the clipboard of your computer, with the samples and recordings they play, so Ctrl+V also pastes them **in another tab or another browser**, wherever you are in the app:
 
 - **Clips** go where the mouse is on a lane, or else to the playhead.
@@ -774,7 +825,7 @@ Copies keep every setting. Cables between the copied modules always come along. 
 - **An instrument** takes the place of the one in the rack. Among the tracks it makes a new track, or replaces the instrument of a track whose name you clicked.
 - **A song** opens in place of yours. Undo brings yours back.
 
-Copy a song with *Copy song* in the Song menu, and an instrument with *Copy instrument* in the Instrument menu, or with Ctrl+C in the rack while no module is selected. You can send what you copied to someone in a message, and they paste it in the app. Ctrl+V also takes a **share link**, the text of a song or instrument file, and a **file** copied in your file manager: a song, an instrument, a sound, a MIDI or a tracker file. A copy with more than about 20 MB of samples goes without them to another browser. *Paste* in the Song menu takes anything of this, so nothing but menus is needed on a tablet, and the menus of instruments, tracks, modules, lanes and the grid paste what fits there. Your browser may ask first whether the page may see the clipboard, or show a small *Paste* button of its own. If it refuses, a menu pastes what was copied last in the same browser. [Formats of what is copied](#formats-of-what-is-copied) says how the text is made. On a Mac, use ⌘ instead of Ctrl.
+Copy a song with *Copy song* in the Song menu, and an instrument with *Copy instrument* in the Instrument menu, or with Ctrl+C in the rack while no module is selected. As it is text, you can also paste it into a chat, an e-mail or a text editor, to keep it or send it to someone, who copies it from there and pastes it in the app. Ctrl+V also takes a **share link**, the text of a song or instrument file, and a **file** copied in your file manager: a song, an instrument, a sound, a MIDI or a tracker file. A copy with more than about 20 MB of samples goes without them to another browser. *Paste* in the Song menu takes anything of this, so nothing but menus is needed on a tablet, and the menus of instruments, tracks, modules, lanes and the grid paste what fits there. Your browser may ask first whether the page may see the clipboard, or show a small *Paste* button of its own. If it refuses, a menu pastes what was copied last in the same browser. [Formats of what is copied](#formats-of-what-is-copied) says how the text is made. On a Mac, use ⌘ instead of Ctrl.
 
 ### Polyphonic cables
 
@@ -820,18 +871,11 @@ Noise Kitchen runs in current versions of Chrome, Edge, Firefox and Safari, on d
 
 ```
 src/
-  App.tsx           The rack, toolbar, cables, patching and zoom
-  presets/          Preset instruments and their descriptions, one file per category
-  presetKit.ts      Building blocks for writing presets: wiring notation, voices, scales, wrapping sub-patches
-  scriptExamples.ts Example scripts for SCRIPT, and the same code as the example module library
-  subPresets.ts     Presets built from sub-patches
-  scenePresets.ts   Presets that show off SCENES
+  App.tsx           Joins the views, the toolbar, the dialogs and the undo history
   buildInfo.ts      This build's time and git revision (stamped in by vite.config.ts), for About
-  scriptPresets.ts  Presets built around SCRIPT: a scripted oscillator and a scripted filter
-  styles.css        All styles
-  core/             Types, parameter helpers, the patch format, clipboard, module operations, polyphony layout,
-                    bypass, sub-patches, scenes, module families, module search, placeholders for modules
-                    that are not installed, sub-patch and module library files, scripted DSP code and share links
+  core/             The rules, without a page or sound: patches, cables, sub-patches, songs, clips, chords, lyrics,
+                    recordings, file formats, share links and search. core/ai/ has those of the assistant,
+                    core/analysis/ hears tempo, chords, drums and notes in sound, core/tracker/ reads tracker files
   audio/            The audio engine, module base classes and DSP code
     Engine.ts         Creates modules and connects cables (Web Audio)
     AudioModule.ts    Base class: jacks, gates, parameters and scheduling
@@ -845,10 +889,20 @@ src/
     *Dsp.ts           DSP for individual modules
   modules/          One file per module: definition, help text and audio class; index.ts is the module
                     registry, which also takes modules added while the app runs (registerModule)
+  presets/          The built-in instruments and their descriptions, one file per category; gm/ has those for
+                    the General MIDI programs
+  presetKit.ts      Building blocks for writing instruments: wiring notation, voices, scales, wrapping sub-patches
+  scriptExamples.ts Example scripts for SCRIPT, and the same code as the example module library
+  songs/            The example songs, one file each, written with songKit.ts
   ai/               The assistant's tools that need no page
-  ui/               The modules' panels (ui/panels/), controls, menus, dialogs, help, MIDI input, undo history and zoom; the split view and the
-                    tracks (ui/tracks/)
-tests/              Unit tests (Vitest) for core/, the presets and the output delay watch; fixtures.ts holds shared test patches
+  ui/               Everything on screen: the modules' panels (panels/), the tracks (tracks/), the piano roll (roll/),
+                    the recording editor (recording/), the grid of clips (launch/), Present (present/, lyrics/),
+                    the assistant (ai/), controls, menus, dialogs, MIDI input and what is kept in the browser
+  styles/           All styles, one file per area
+  worker/           The service worker, for opening the app without a network
+tests/              Unit tests (Vitest), in the same folders as src/; fixtures.ts holds shared test patches
+tools/              For development: the page's security policy, licenses, the Firefox checks, and pages to hear changes with
+docs/               Why things are as they are (decisions.md), how to make common changes (recipes.md), and plans
 ```
 
 ### Adding a module

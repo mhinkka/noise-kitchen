@@ -31,7 +31,6 @@ import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
-import { isShareHash, isSongHash, readShareHash, readSongHash } from './core/shareLink';
 import { categorizeSong, describeSong, freshSong, renameSong, songName } from './core/songShare';
 import type { End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
@@ -106,6 +105,9 @@ import { RackBar } from './ui/rackBar';
 import { useRectSelect } from './ui/rectSelect';
 import { layoutOf, leavePresent, showView, SplitView, ViewSwitch } from './ui/splitView';
 import { usePlayWhenReady } from './ui/usePlayWhenReady';
+import { useStartOfSong } from './ui/otherSong';
+import { useOpenedAddress } from './ui/openedAddress';
+import { StartDialog } from './ui/startDialog';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { LoopButton, PlayButtons, SongTempo, useSpacePlays } from './ui/transportBar';
 import { CaptureButton, MetronomeButton } from './ui/metronomeButton';
@@ -250,7 +252,9 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(greet);
   const onGreetedRef = useLatest(onGreeted);
-  const closeWelcome = useCallback(() => { setWelcomeOpen(false); onGreetedRef.current(); }, [onGreetedRef]);
+  const welcomeOpenRef = useLatest(welcomeOpen);
+  /** Closes the Welcome dialog for good. Where it was not open, as after a song given in the address, it is still to come. */
+  const closeWelcome = useCallback(() => { if (!welcomeOpenRef.current) return; setWelcomeOpen(false); onGreetedRef.current(); }, [welcomeOpenRef, onGreetedRef]);
   const [subLibsOpen, setSubLibsOpen] = useState(false);
   const closeSubLibs = useCallback(() => setSubLibsOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
@@ -585,15 +589,15 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flash(instrumentStore.save(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
   }, [name, root, flash]);
 
+  const startOf = useStartOfSong(engine.transport, song);
   /** Opens a song in place of the one worked on, from its start, as one undoable step. Returns it as it was opened, with ids of its own. */
   const loadSong = useCallback((s: Song, label = `Opened the song “${songName(s)}”`) => {
-    engine.transport.stop(); // which also ends a recording
-    engine.transport.seek(0);
-    engine.played.clear(); // played on the tracks of the last song
     const opened = freshSong(s);
+    startOf(opened);
+    engine.played.clear(); // played on the tracks of the last song
     changeSong(() => opened, label);
     return opened;
-  }, [engine, changeSong]);
+  }, [engine, changeSong, startOf]);
   const midi = useMidiImport(flash, useCallback(() => { closeDialog(); closeWelcome(); }, [closeDialog, closeWelcome]));
   // The assistant reads the app as it is at each question; it shows, and asks Claude, only while there is a key
   const aiOn = useAssistantWay() !== null;
@@ -636,7 +640,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
   /** Opens a file that is no sound: a song, an instrument or something copied by what its text says, or else a MIDI or tracker file. */
   const openFile = (f: File) => { if (/\.(json|txt)$/i.test(f.name) || f.type === 'application/json') void appClipboard.open(f); else if (/^(image|video|text)\/|pdf$/.test(f.type)) flash(`${f.name}: this kind of file cannot be opened here.`); else void midi.open(f); };
   /** Opens a song from the Welcome dialog and plays it. */
-  const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); soundOn(engine); playWhenReady(); };
+  // Presented, as a first song is to be heard and seen; its tracks are what closing that shows
+  const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); setSettings({ present: true }); soundOn(engine); playWhenReady(); };
   /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
   /** Shows a track in place of the dialog that named it. */
   const showTrackOf = (id: string) => { closeDialog(); if (settings.view === 'instrument') showView('split'); showTrack(id); };
@@ -712,27 +717,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     else change(p => ({ ...p, cables: [] }), 'Removed all cables');
   };
 
-  // Opening a share link loads its rack or song (as an undoable step, so what was there is one Undo away),
-  // then clears the address so a reload does not load it again over later changes
-  useEffect(() => {
-    const open = async () => {
-      const { hash } = location;
-      if (!isShareHash(hash) && !isSongHash(hash)) return;
-      const sharedSong = await readSongHash(hash), shared = await readShareHash(hash);
-      window.history.replaceState(null, '', location.pathname + location.search);
-      if (sharedSong) {
-        loadSong(sharedSong);
-        flash(`Opened the shared song “${songName(sharedSong)}”. Undo brings back the song you had.`);
-        return;
-      }
-      if (!shared) { flash('That share link is damaged: it may have been cut short when it was copied.'); return; }
-      load(shared.patch, shared.name);
-      flash(`Opened the shared instrument “${shared.name}”. Undo brings back the rack you had.`);
-    };
-    void open();
-    addEventListener('hashchange', open);
-    return () => removeEventListener('hashchange', open);
-  }, [load, loadSong, flash]);
+  const [beginning, begun] = useOpenedAddress({ loadSong, load, flash });
 
   /** Whether this touch on key (a jack or cable) follows a touch on the same one closely enough to be a double tap. */
   const isDoubleTap = useCallback((key: string, e: { clientX: number; clientY: number }) => {
@@ -1480,7 +1465,8 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <AssistantVeil on={history.transacting} onStop={() => assistant.loop.stop()} />
       {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => void midi.open(undefined, true)} onClose={closeWelcome} />}
-      <DeviceOffer covered={welcomeOpen} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
+      {beginning && <StartDialog engine={engine} name={songName(song)} beginning={beginning} onDone={begun} />}
+      <DeviceOffer covered={welcomeOpen || !!beginning} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
       <StoredDialogs list={stored} ctx={engine.ctx} onOpen={openTip} onSample={showSample} onModules={showModules} onHelp={setHelpType} covered={!!helpType} onClose={() => setStored(s => s.slice(0, -1))} />
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} onOpen={openTip} />

@@ -16,6 +16,7 @@ import type { SongEdits } from '../tracks/songEdits';
 import { LineFinder, hasRecordings } from '../lyrics/lineFinder';
 import { LYRIC_ACCEPT, useLyricFiles } from '../lyrics/lyricFiles';
 import { LyricNameBox } from '../lyrics/lyricNameBox';
+import { useSongCount } from '../otherSong';
 import { LyricsShown } from '../lyrics/lyricsShown';
 import { LyricsText } from '../lyrics/lyricsText';
 import { LyricsTimes } from '../lyrics/lyricsTimes';
@@ -36,6 +37,7 @@ const NONE: readonly LyricLine[] = [];
 export function PresentView({ engine, song, edits, flash }: { engine: Engine; song: Song; edits: SongEdits; flash(msg: string): void }) {
   const lines = song.lyrics ?? NONE, { lyricSize, presentLyrics, visualizer } = useSettings();
   const [chosen, setChosen] = useState<Mode>('show'), mode = lines.length || chosen === 'write' ? chosen : 'show', words = presentLyrics && !!lines.length;
+  const songCount = useSongCount(song); // so that lyrics scrolled by hand follow again in another song
   const [full, setFull] = useFullScreen(), stage = useRef<HTMLDivElement>(null);
   // Off the button that opened it, which would take Space for itself: now it plays the song
   useEffect(() => { if (full) stage.current?.focus({ preventScroll: true }); }, [full]);
@@ -101,7 +103,7 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
       {mode === 'show' ? (
         <div ref={stage} tabIndex={-1} className={'ly-stage' + (words ? '' : ' wordless')}>
           {visualizer !== 'off' && <Backdrop key={visualizer} id={visualizer} engine={engine} song={song} />}
-          {words ? <LyricsShown key={shown} engine={engine} song={song} lines={lines} onTimes={() => edit('times')} />
+          {words ? <LyricsShown key={`${shown}/${songCount}`} engine={engine} song={song} lines={lines} onTimes={() => edit('times')} />
             : !lines.length ? !full && <p className="ly-note">This song has no lyrics yet. <button onClick={() => setChosen('write')}>Write or paste them</button></p>
               : visualizer === 'off' && <p className="ly-note">Nothing shows now: switch on the lyrics or a visualizer.</p>}
         </div>

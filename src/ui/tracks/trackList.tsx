@@ -103,6 +103,7 @@ import { controlSize } from '../controlSize';
 import { useMouseLane } from './useMouseLane';
 import { useTrackLoads } from './useTrackLoads';
 import { useKeptScroll } from '../viewMemory';
+import { useScrolledToStart, useSongCount } from '../otherSong';
 
 /** How far the middle of a dragged track is below the last of its group when it leaves it, in its own height: there it rests at a half. */
 const OUT_OF_GROUP = 0.8;
@@ -306,6 +307,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
 
   const zoomBy = useZoomSteps(scrollerRef, zoom, head, z => setSettings({ timelineZoom: z }));
   useKeptScroll(scrollerRef, launch ? 'launch' : 'tracks');
+  const songCount = useSongCount(song);
+  useScrolledToStart(scrollerRef, songCount);
   // The grid and the timeline are scrolled sideways each by itself
   const sideways = useRef({ launch, left: 0, other: 0 });
   useLayoutEffect(() => {
@@ -315,6 +318,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     s.addEventListener('scroll', keep, { passive: true });
     return () => s.removeEventListener('scroll', keep);
   }, [launch]);
+  useLayoutEffect(() => { sideways.current.other = 0; }, [songCount]);
   useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow && !launch);
   useTellWindow(scrollerRef, zoom, width - head, timeline && shownView !== 'instrument');
   useCursorInSight(scrollerRef, zoom, head, timeline && !follow);

@@ -102,6 +102,7 @@
 /* About dialog (ui/aboutDialog.tsx), over the Settings dialog */
 .about-overlay{background:#0006}
 .about-head{display:flex;gap:18px;align-items:center;margin:6px 0 14px}
+.about-head .empty+.empty{margin-top:8px}
 .about-head svg{flex:none}
 .about-head h3{margin:0 0 6px;font:700 30px/1 var(--cond);color:var(--accent)}
 .about-head .empty{margin:0}

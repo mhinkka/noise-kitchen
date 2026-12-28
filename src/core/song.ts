@@ -685,3 +685,6 @@ export function sanitizeSong(x: unknown): Song | null {
   if (desc?.trim()) out.desc = desc;
   return tidyLinks(out);
 }
+
+/** Whether b is another song than a, rather than a after an edit: an edit keeps some of the tracks, and a song opened has new ones. */
+export const isOtherSong = (a: Song, b: Song) => a !== b && !b.tracks.some(t => a.tracks.some(u => u.id === t.id));

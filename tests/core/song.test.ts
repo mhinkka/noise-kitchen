@@ -6,8 +6,9 @@ import { freshIds } from '../../src/core/patch';
 import {
   activeLoop, addTrack, barCount, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
   removeClips, removeLoop, removeTrack, renameTrack, swapInstrument, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
-  updateInstrument, updateInstruments, type Song,
+  updateInstrument, updateInstruments, type Song, isOtherSong,
 } from '../../src/core/song';
+import { freshSong } from '../../src/core/songShare';
 import { makeSub } from '../../src/core/subpatch';
 import type { Patch } from '../../src/core/types';
 import { PRESETS } from '../../src/presets';
@@ -347,4 +348,14 @@ it('gives a track another instrument, and keeps a name of its own unless it was 
   const swapped = (name: string) => swapInstrument(mixTrack(renameTrack(s, id, name), id, { vol: 0.4 }), id, next).tracks[0];
   expect([swapped('Bass line').name, swapped('Old').name, swapped('').name, swapped('Old').vol]).toEqual(['Bass line', undefined, undefined, 0.4]);
   expect(swapped('Old').instrument).toBe(next);
+});
+
+describe('isOtherSong', () => {
+  const song = songFromPatch(voicePatch());
+  it('tells a song opened from one edited', () => {
+    expect(isOtherSong(song, song)).toBe(false);
+    expect(isOtherSong(song, { ...song, bpm: 90 })).toBe(false);
+    expect(isOtherSong(song, { ...song, tracks: [...freshSong(song).tracks, ...song.tracks] })).toBe(false);
+    expect(isOtherSong(song, freshSong(song))).toBe(true); // also the same song opened again
+  });
 });

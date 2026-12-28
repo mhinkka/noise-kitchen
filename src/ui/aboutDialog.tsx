@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BUILD, LICENSES, REPO_URL, shortRevision, SITE_URL } from '../buildInfo';
 import { isBuiltinType, moduleOrder } from '../modules';
 import { PRESETS } from '../presets';
+import { EXAMPLE_SONGS } from '../songs';
 import { AppIntro } from './appIntro';
 import { MarkdownDialog } from './markdownDialog';
 import { MIC_TEXT, useMicPermission, type MicPermission } from './micPermission';
@@ -39,7 +40,7 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
     ['Revision', BUILD.commit
       ? <OutLink href={`${REPO_URL}/commit/${BUILD.commit}`}><code>{shortRevision()}</code></OutLink>
       : 'unknown'],
-    ['Inside', `${builtin} modules, ${PRESETS.length} presets`],
+    ['Inside', `${builtin} modules, ${PRESETS.length} instruments, ${EXAMPLE_SONGS.length} example songs`],
     ['License', <OutLink key="l" href={`${REPO_URL}/blob/main/LICENSE`}>GNU AGPL 3.0 or later</OutLink>],
   ];
 
