@@ -2544,3 +2544,13 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 - **A name means the example song first,** then one saved in this browser, so that a link opens the same song for everybody.
 - **Only names, no addresses of song files.** Loading files from anywhere would have to be let through the page's security policy (decision 46), and a share link already carries a song.
 - **The parameters are taken out of the address once read,** as share links are, or a reload would open the song again over the user's changes.
+
+## 184. Sound that is over ends, and undo shares what did not change
+
+Safari on an iPad closed the page now and then, mostly while the assistant worked on Eisenherz. Measured in Chrome with that song, as there is no Safari to try here:
+
+- **Processors never ended.** An AudioWorklet processor lives for as long as its `process` returns true, connected or not, and ours always did. Each time the song was opened anew, 55 more stayed, with their delay lines, and went on computing until the page was closed: after five times 255 ran instead of 35. A module that goes now tells its processor to end, which lets go of its sound at once.
+- **An undo step after an assistant's edit was a whole copy of the song.** Steps are snapshots that share what did not change, but the assistant's edits pass the song's gate (`sanitizeSong`), which makes all of it anew: 0.6 MB each, 114 MB for 200 steps, even for one fader. `shared` (`core/shared.ts`) puts back the parts that are alike: less than 1 MB for 200 such steps. Changing every note of the song still costs what the notes take.
+- **`shared` never makes one object of two equal parts of a list.** Notes have no ids and are known by being the same object. So a list without ids is shared whole or not at all.
+- **The load was timed over and over.** Each change of an instrument rendered the song in four audio contexts, also between the edits of one answer. It is now two, and not before the answer ends.
+- **The code of processors was kept once more for each context,** as the blob addresses were never revoked.

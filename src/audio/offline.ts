@@ -135,27 +135,36 @@ const PROBE = 0.5, WARM_UP = 1;
 
 /**
  * How long a patch takes to compute once it is under way, as a share of real time, without the module clock: with every voice sounding, or,
- * as no note is played, with all that can rest resting.
+ * as no note is played, with all that can rest resting. times: how often it is timed. The lowest counts, as whatever else the computer does can
+ * only make one longer.
  */
-const costOf = (patch: Patch, sampleRate: number, resting = false) => inTurn(async () => {
+const costOf = (patch: Patch, sampleRate: number, times = 1, resting = false) => inTurn(async () => {
   const pauses = 'suspend' in OfflineAudioContext.prototype;
-  /** Renders some seconds, and returns how many ms went after the warm-up, or in all where the browser cannot pause a render (Firefox). */
-  const time = async (seconds: number) => {
+  /** Renders some seconds, pausing at some moments of it, and returns when it began, came to each, and ended, in ms. */
+  const time = async (seconds: number, at: readonly number[] = []) => {
     const { ctx, engine } = await offlineEngine(e => { if (!resting) e.neverRest(); rack(patch)(e); }, seconds, sampleRate);
-    let from = performance.now();
-    if (pauses && seconds > WARM_UP) void ctx.suspend(WARM_UP).then(() => { from = performance.now(); void ctx.resume(); });
+    const marks = [performance.now()];
+    for (const t of at) void ctx.suspend(t).then(() => { marks.push(performance.now()); void ctx.resume(); });
     await ctx.startRendering();
-    const took = performance.now() - from;
+    marks.push(performance.now());
     engine.dispose();
-    return took;
+    return marks;
   };
-  const whole = await time(WARM_UP + PROBE);
-  const spent = pauses ? whole : Math.max(0, whole - await time(WARM_UP));
-  return spent / 1000 / PROBE;
+  const probes: number[] = [];
+  if (pauses) {
+    // All in one render: each takes an audio context, with a thread and memory of its own, of which a tablet has little
+    const [, ...marks] = await time(WARM_UP + times * PROBE, Array.from({ length: times }, (_, i) => WARM_UP + i * PROBE));
+    for (let i = 0; i < times; i++) probes.push(marks[i + 1] - marks[i]);
+  } else {
+    // Firefox cannot pause a render: the warm-up is timed by itself, and taken away
+    const took = async (seconds: number) => { const [from, to] = await time(seconds); return to - from; };
+    for (let i = 0; i < times; i++) probes.push(Math.max(0, await took(WARM_UP + PROBE) - await took(WARM_UP)));
+  }
+  return Math.min(...probes) / 1000 / PROBE;
 });
 
-/** The lower of two timings. Whatever else the computer does can only make one longer, so that one is nearer the truth. */
-const steadyCost = async (...of: Parameters<typeof costOf>) => Math.min(await costOf(...of), await costOf(...of));
+/** How often a sure figure is timed. */
+const STEADY = 2;
 
 /**
  * Roughly how much of the computer's real-time audio budget the patch uses: 0.25 means a quarter. It
@@ -163,12 +172,12 @@ const steadyCost = async (...of: Parameters<typeof costOf>) => Math.min(await co
  * steady: times it twice, for a surer figure.
  */
 export async function measureLoad(patch: Patch, sampleRate: number, steady = false) {
-  return (steady ? steadyCost : costOf)(patch, sampleRate);
+  return costOf(patch, sampleRate, steady ? STEADY : 1);
 }
 
 /** The same with every voice sounding, and with all that can rest resting, as while no note plays. */
 export async function measureLoadRange(patch: Patch, sampleRate: number): Promise<LoadRange> {
-  return { most: await steadyCost(patch, sampleRate), least: await steadyCost(patch, sampleRate, true) };
+  return { most: await costOf(patch, sampleRate, STEADY), least: await costOf(patch, sampleRate, STEADY, true) };
 }
 
 /**

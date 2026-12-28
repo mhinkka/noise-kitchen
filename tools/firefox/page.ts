@@ -323,6 +323,26 @@ async function checks() {
     await mine(/^Saved now/);
     must(localStorage.getItem('modsynth.songs.v1') === null, 'the list went back to localStorage');
   });
+  await check('ends a processor told so right before its port is closed', async () => {
+    // As DspModule ends the processor of a module that goes, which else would go on for as long as the page is open
+    const ctx = new AudioContext(), code = `let runs = 0;
+      registerProcessor('ending', class extends AudioWorkletProcessor { constructor() { super(); this.on = true; this.port.onmessage = () => { this.on = false; }; } process() { runs++; return this.on; } });
+      registerProcessor('telling', class extends AudioWorkletProcessor { process() { this.port.postMessage(runs); return true; } });`;
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    try {
+      await ctx.audioWorklet.addModule(url);
+      const ending = new AudioWorkletNode(ctx, 'ending'), telling = new AudioWorkletNode(ctx, 'telling');
+      let runs = 0;
+      telling.port.onmessage = e => { runs = e.data; };
+      ending.connect(ctx.destination); telling.connect(ctx.destination);
+      await until('a processor that runs', () => runs > 0);
+      ending.disconnect(); ending.port.postMessage('end'); ending.port.close();
+      await wait(300);
+      const after = runs;
+      await wait(300);
+      if (runs !== after) throw new Error(`it ran ${runs - after} times more`);
+    } finally { URL.revokeObjectURL(url); await ctx.close(); }
+  });
   await check('plays a wavetable with all voices, and goes over to others', async () => {
     await open({ song: waveSong(), welcome: 1, settings: { view: 'rack' } });
     await closeDialogs();

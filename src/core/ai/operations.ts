@@ -52,6 +52,7 @@ import { knobIn, knobValue, moduleIn } from './patchParts';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
 import { ALSO_IN_GRID, applySceneOp, isSceneOp, SCENE_OPS } from './sceneOps';
 import { applyLyricOp, isLyricOp, LYRIC_OPS } from './lyricOps';
+import { shared } from '../shared';
 import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { applyTakeOp, isTakeOp, TAKE_OPS } from './takeOps';
 import { applyWaveOp, isWaveOp, WAVE_OPS } from './waveOps';
@@ -508,7 +509,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
     f.done();
   }
   linksKept();
-  return { song: gate(s), changes, made };
+  return { song: gate(song, s), changes, made };
 }
 
 /** The names of edit_song's operations. */
@@ -518,11 +519,11 @@ export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 
 /** The names of edit_instrument's operations. */
 export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...WAVE_OPS] as const;
 
-/** The song through its gate; a song the gate refuses is an error, never used. */
-function gate(s: Song): Song {
+/** The song through its gate, which makes all of it anew: what the operations left alone stays that of the song before. A song the gate refuses is an error, never used. */
+function gate(before: Song, s: Song): Song {
   const out = sanitizeSong(s);
   if (!out) throw new ToolInputError('The song would not be valid after these operations; nothing was changed.');
-  return out;
+  return shared(before, out);
 }
 
 /** A jack as "module.port", the port by id or label (case ignored), among the module's outputs or inputs. */
@@ -640,7 +641,7 @@ export function editInstrument(song: Song, trackKey: string, pathIds: readonly s
     }
     f.done();
   }
-  return { song: gate(updateInstrument(song, t0.id, () => root)), changes, made };
+  return { song: gate(song, updateInstrument(song, t0.id, () => root)), changes, made };
 
   /** Sets a knob by id or label to a value in its own range; returns its label. */
   function setKnob(moduleId: string, knob: string, v: unknown): string {

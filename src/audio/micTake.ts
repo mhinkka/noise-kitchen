@@ -32,6 +32,7 @@ export function registerTakes(ctx: AudioContext): Promise<void> {
   if (!p) {
     const url = URL.createObjectURL(new Blob([SOURCE], { type: 'text/javascript' }));
     p = ctx.audioWorklet ? ctx.audioWorklet.addModule(url) : Promise.reject(new Error('no AudioWorklet'));
+    void p.catch(() => {}).then(() => URL.revokeObjectURL(url));
     registered.set(ctx, p);
   }
   return p;

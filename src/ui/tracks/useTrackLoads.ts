@@ -5,7 +5,7 @@ import { enginePatch } from '../../core/bypass';
 import type { Song } from '../../core/song';
 import { useLatest } from '../hooks';
 import { patchShape } from '../loadMeter';
-import { whenVisible } from '../whenVisible';
+import { loadTiming } from '../loadTiming';
 
 /** How long the song must stay unchanged before its tracks are measured, in ms: after the toolbar's meter. */
 const SETTLE_MS = 2500;
@@ -25,7 +25,7 @@ export function useTrackLoads(song: Song, sampleRate: number, on: boolean): Read
       for (const t of songRef.current.tracks) {
         const now = patchShape(t.instrument);
         if (t.off || loadsRef.current.get(t.id)?.shape === now) continue;
-        await whenVisible();
+        await loadTiming.ready();
         if (!live) return;
         try {
           const load = await measureLoad(enginePatch(t.instrument), sampleRate);

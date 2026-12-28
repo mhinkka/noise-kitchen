@@ -93,6 +93,7 @@ import { FrozenNote } from './ui/frozen';
 import { useFrozenTracks } from './ui/useFrozenTracks';
 import { freezeTrack, whyNotFreeze } from './core/freeze';
 import { LoadMeter } from './ui/loadMeter';
+import { loadTiming } from './ui/loadTiming';
 import { ExportDialog } from './ui/exportAudio';
 import { InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
 import { ModulePalette } from './ui/modulePalette';
@@ -398,6 +399,7 @@ export default function App({ engine, initial, onChange, greet, onGreeted }: { e
     flashTimer.current = window.setTimeout(() => setMsg(''), 4000);
   }, []);
   const { undo, redo, jump } = useToldUndo(history, flash);
+  useEffect(() => { loadTiming.hold(history.transacting); return () => loadTiming.hold(false); }, [history.transacting]);
   useMidiSound(engine, flash);
   useSilentWarning(engine, song, flash);
 

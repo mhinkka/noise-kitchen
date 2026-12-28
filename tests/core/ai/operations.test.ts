@@ -264,10 +264,10 @@ describe('edit_instrument', () => {
     expect(r.song.tracks[0].instrument).toMatchObject({ name: 'Acid', desc: 'A *squelchy* bass' });
   });
 
-  it('passes every result through the song’s gate', () => {
-    const r = editSong(song, [{ op: 'tempo', bpm: 120 }], world);
-    expect(r.song).not.toBe(song);
-    expect(r.song.tracks[0].instrument.modules).toHaveLength(3);
+  it('passes every result through the song’s gate, which leaves what did not change the same object', () => {
+    const broken = { ...song, tracks: [{ ...song.tracks[0], pan: 5 }, ...song.tracks.slice(1)] }, r = editSong(broken, [{ op: 'tempo', bpm: 97 }], world).song;
+    expect([r.bpm, r.tracks[0].pan]).toEqual([97, 1]);
+    expect(r.tracks[0].instrument).toBe(song.tracks[0].instrument);
   });
 });
 

@@ -33,12 +33,11 @@ const ctxHasWorklet = (ctx: BaseAudioContext) => !!ctx.audioWorklet;
 /** One AudioWorklet registration per audio context and processor; resolves false where the page may not load one. */
 const registrations = new WeakMap<BaseAudioContext, Map<string, Promise<boolean>>>();
 
-function register(ctx: BaseAudioContext, name: string, dsp: DspClass | DspSource): Promise<boolean> {
-  let forCtx = registrations.get(ctx);
-  if (!forCtx) registrations.set(ctx, (forCtx = new Map()));
-  let p = forCtx.get(name);
-  if (!p) {
-    const src = `const Dsp = (${'source' in dsp ? dsp.source : dsp.toString()});
+/**
+ * The code that runs a Dsp in an AudioWorklet. A processor goes on, and is kept in memory, for as long as its process() returns true, even with
+ * nothing connected to it: so it is told 'end' when its module is gone, lets go of the Dsp with all its sound, and returns false. See decision 184.
+ */
+export const processorCode = (dsp: DspClass | DspSource, name: string) => `const Dsp = (${'source' in dsp ? dsp.source : dsp.toString()});
 registerProcessor(${JSON.stringify(name)}, class extends AudioWorkletProcessor {
   static get parameterDescriptors() { return [{ name: 'awake', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }]; }
   constructor(options) {
@@ -47,9 +46,10 @@ registerProcessor(${JSON.stringify(name)}, class extends AudioWorkletProcessor {
     Object.assign(this.dsp.p, options.processorOptions);
     this.dsp.post = m => this.port.postMessage(m);
     this.quiet = 0;
-    this.port.onmessage = e => { if (e.data === 'clear') this.dsp.clear(); else Object.assign(this.dsp.p, e.data); };
+    this.port.onmessage = e => { if (!this.dsp) return; if (e.data === 'end') this.dsp = null; else if (e.data === 'clear') this.dsp.clear(); else Object.assign(this.dsp.p, e.data); };
   }
   process(inputs, outputs, params) {
+    if (!this.dsp) return false;
     if (params.awake[0] < 0.5) return true; // resting: the outputs are silent as they come
     const out = outputs[0];
     const ins = inputs[0] || [], limit = (this.dsp.ringsOut || Infinity) * sampleRate;
@@ -62,8 +62,17 @@ registerProcessor(${JSON.stringify(name)}, class extends AudioWorkletProcessor {
     return true;
   }
 });`;
+
+function register(ctx: BaseAudioContext, name: string, dsp: DspClass | DspSource): Promise<boolean> {
+  let forCtx = registrations.get(ctx);
+  if (!forCtx) registrations.set(ctx, (forCtx = new Map()));
+  let p = forCtx.get(name);
+  if (!p) {
+    const src = processorCode(dsp, name);
     const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     p = (ctx.audioWorklet ? ctx.audioWorklet.addModule(url) : Promise.reject(new Error('no AudioWorklet'))).then(() => true, () => false);
+    // Kept, the code would stay in memory for as long as the page is open, once more for every context
+    void p.then(() => URL.revokeObjectURL(url));
     forCtx.set(name, p);
   }
   return p;
@@ -121,7 +130,7 @@ export abstract class DspModule extends AudioModule {
   }
 
   /**
-   * Stops the processor along with every other node. The port to it is closed as well: Firefox keeps a processor, and with it the whole audio context,
+   * Stops the processor along with every other node, for good. The port to it is closed as well: Firefox keeps a processor, and with it the whole audio context,
    * for as long as its port is open.
    */
   destroy() {
@@ -154,7 +163,7 @@ export abstract class DspModule extends AudioModule {
       });
       this.send = msg => w.port.postMessage(msg);
       w.port.onmessage = e => { if (!this.gone) this.onDspMessage(e.data); };
-      this.closePort = () => { w.port.onmessage = null; w.port.close(); };
+      this.closePort = () => { w.port.onmessage = null; w.port.postMessage('end'); w.port.close(); };
       // A parameter, not a message: it arrives with the next block, so a note played by hand is not late
       const awake = w.parameters.get('awake')!;
       this.setAwake = on => { awake.value = on ? 1 : 0; };
@@ -176,6 +185,7 @@ export abstract class DspModule extends AudioModule {
         if (this.resting) for (const o of out) o.fill(0);
         else dsp.process(ins, out[0], out[1], out.slice(2));
       };
+      this.closePort = () => { sp.onaudioprocess = null; };
       node = sp;
     }
     this.own(node);

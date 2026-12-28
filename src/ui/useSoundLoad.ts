@@ -5,7 +5,7 @@ import { measureLoadRange } from '../audio/offline';
 import { songEnginePatch, type Song } from '../core/song';
 import { loadNow, type LoadRange } from '../core/soundLoad';
 import { useLatest } from './hooks';
-import { whenVisible } from './whenVisible';
+import { loadTiming } from './loadTiming';
 
 /** How long the song must keep its shape before it is timed again, in ms. */
 const SETTLE_MS = 1500;
@@ -23,7 +23,7 @@ export function useSoundLoad(engine: Engine, song: Song, resting: Resting, shape
   useEffect(() => {
     let live = true;
     const t = window.setTimeout(async () => {
-      await whenVisible();
+      await loadTiming.ready();
       if (!live) return;
       try { const r = await measureLoadRange(songEnginePatch(songRef.current, restingRef.current), sampleRate); if (live) setRange(r); } catch { /* the browser cannot render offline */ }
     }, SETTLE_MS);
