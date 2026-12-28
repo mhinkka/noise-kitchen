@@ -1,4 +1,5 @@
 // Records a stereo signal to MP3 or WAV, encoding as it plays so only the finished file's bytes are kept.
+import type { Sound } from '../core/sound';
 import { wavHeader } from '../core/wavFile';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { RecSettings } from './recordSettings';
@@ -21,7 +22,7 @@ interface Encoder {
   /** The bytes still held back, at the end of the recording. */
   flush(): Uint8Array | null;
   /** The finished file from all the encoded parts. */
-  finish(parts: Uint8Array[], frames: number): Blob;
+  finish(parts: readonly BlobPart[], frames: number): Blob;
 }
 
 /**
@@ -61,7 +62,7 @@ function lameEncoder(channels: number, rate: number, kbps: number): Encoder {
       return out.length ? out : null;
     },
     flush() { const t = enc.flush(); return t.length ? t : null; },
-    finish: parts => new Blob(parts as BlobPart[], { type: 'audio/mpeg' }),
+    finish: parts => new Blob([...parts], { type: 'audio/mpeg' }),
   };
 }
 
@@ -94,12 +95,24 @@ function wavEncoder(channels: number, rate: number, kind: 'wav16' | 'wav24' | 'w
   };
 }
 
-/** Encodes a finished stereo buffer, such as an offline render, as a file with the given settings. */
-export function encodeBuffer(buf: AudioBuffer, s: RecSettings): Blob {
+/** Bytes made of a sound are handed to the browser as a Blob, which it need not keep in the page's memory, each time there are so many. */
+const PIECE = 4 << 20;
+
+/** Encodes a buffer as a file with the given settings. */
+export const encodeBuffer = (buf: AudioBuffer, s: RecSettings): Blob =>
+  encodeSound({ rate: buf.sampleRate, channels: Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)) }, s);
+
+/** Encodes a finished sound, such as an offline render, as a file with the given settings. */
+export function encodeSound({ channels: given, rate }: Sound, s: RecSettings): Blob {
   const channels = s.mono ? 1 : 2;
-  const enc = s.format === 'mp3' ? mp3Encoder(channels, buf.sampleRate, s.kbps) : wavEncoder(channels, buf.sampleRate, s.format);
-  const l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
-  const parts: Uint8Array[] = [], mix = new Float32Array(BLOCK);
+  const enc = s.format === 'mp3' ? mp3Encoder(channels, rate, s.kbps) : wavEncoder(channels, rate, s.format);
+  const [l, r = l] = given, pieces: Blob[] = [];
+  let parts: Uint8Array[] = [], held = 0;
+  const add = (out: Uint8Array) => {
+    parts.push(out);
+    if ((held += out.length) >= PIECE) { pieces.push(new Blob(parts as BlobPart[])); parts = []; held = 0; }
+  };
+  const mix = new Float32Array(BLOCK);
   for (let i = 0; i < l.length; i += BLOCK) {
     const a = l.subarray(i, i + BLOCK), b = r.subarray(i, i + BLOCK);
     let ch = [a, b];
@@ -109,11 +122,11 @@ export function encodeBuffer(buf: AudioBuffer, s: RecSettings): Blob {
       ch = [m];
     }
     const out = enc.write(ch);
-    if (out) parts.push(out.slice()); // the encoder may reuse its output buffer
+    if (out) add(out.slice()); // the encoder may reuse its output buffer
   }
   const tail = enc.flush();
-  if (tail) parts.push(tail);
-  return enc.finish(parts, l.length);
+  if (tail) add(tail);
+  return enc.finish([...pieces, ...parts as BlobPart[]], l.length);
 }
 
 /** One recording: started on construction, finished by stop(). */
@@ -169,6 +182,6 @@ export class Recorder {
     this.node.disconnect();
     const tail = this.enc.flush();
     if (tail) this.parts.push(tail);
-    return this.frames ? this.enc.finish(this.parts, this.frames) : null;
+    return this.frames ? this.enc.finish(this.parts as BlobPart[], this.frames) : null;
   }
 }

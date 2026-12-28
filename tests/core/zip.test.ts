@@ -10,6 +10,11 @@ describe('ZipWriter', () => {
     expect(crc32(new Uint8Array())).toBe(0);
   });
 
+  it('writes a large file, read in pieces, as one read at once', async () => {
+    const data = Uint8Array.from({ length: (4 << 20) + 1000 }, (_, i) => i * 7 & 255), at = new Date(2026, 11, 28);
+    expect(await new ZipWriter(at).addBlob('a.wav', new Blob([data]))).toEqual(new ZipWriter(at).add('a.wav', data));
+  });
+
   it('writes files that are found again through the list at the end', () => {
     const files = [['01-bass.wav', 'boom'], ['02-jäätelö.wav', 'tinkle tinkle']], zip = new ZipWriter(new Date(2026, 11, 21, 15, 30, 10));
     const all = Uint8Array.from(files.flatMap(([name, data]) => [...zip.add(name, text(data)), ...text(data)]).concat([...zip.finish()]));

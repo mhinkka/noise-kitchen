@@ -439,6 +439,20 @@ async function checks() {
     await until('The levelled file', () => /The file\s+−1[34]\.\d LUFS/.test(all('.loudrep')[0]?.innerText ?? ''), 8000);
     await closeDialogs();
   });
+  await check('exports a track as a file of its own, in a ZIP file', async () => {
+    const song = waveSong(), clip = { id: 'n1', start: 0, length: 4, notes: [{ start: 0, length: 3, pitch: 60, vel: 1 }] };
+    await open({ song: { ...song, tracks: song.tracks.map(t => ({ ...t, clips: [clip] })) }, welcome: 1, songExport: { part: 'bars', bars: 1, tail: 0, stems: true } });
+    await closeDialogs();
+    // Nothing is to be downloaded
+    (frame.contentWindow as Window & typeof globalThis).HTMLAnchorElement.prototype.click = () => {};
+    (await until('The Song menu', () => all('button.song').filter(seen)[0])).click();
+    await press(/^Song properties/, '.pm-list button');
+    await press(/^Export/, '[role=tab]');
+    await press(/^Export audio/);
+    await press(/^Render and save$/);
+    const says = await until('The file', () => all('.note[role=status]').find(seen)?.innerText, 15_000);
+    must(/^Saved .*\.zip: 1 file of 2 s/.test(says), says);
+  });
 }
 
 void checks().catch(e => report({ name: 'the checks themselves', problem: String(e) })).finally(() => report({ done: true }));

@@ -27,7 +27,7 @@ const all: { drum: boolean; clear: boolean; alike: number }[] = [];
 for (const { name, make } of EXAMPLE_SONGS.filter((_, i) => i % parts === part - 1)) {
   const song = make(), { from, to: end, drums: hasDrums, bass: hasBass } = truthOf(name, song);
   if (!Object.keys(hasDrums).length && !hasBass.length) continue;
-  const to = Math.min(end, from + BEATS), render = async (s: Song) => { const b = await renderSong(s, { from, to, tail: 0 }, { sampleRate: RATE }); return Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)); };
+  const to = Math.min(end, from + BEATS), render = async (s: Song) => [...(await renderSong(s, { from, to, tail: 0 }, { sampleRate: RATE })).channels];
   const only = (f: (t: Song['tracks'][number]) => boolean) => ({ ...song, tracks: song.tracks.map(t => (f(t) || t.isGroup ? t : { ...t, mute: true, solo: false })) });
   const mix = await render(song), x = oneChannel(mix), heard = heardIn(musicCourse(x, RATE)), beat = heard.ways[0]?.beat;
   if (!beat) continue;

@@ -2,10 +2,11 @@
 // bar and a Cancel button, checking how loud it is and bringing it to a usual loudness, and saving the file.
 import { useEffect, useRef, useState } from 'react';
 import { RenderCancelled, type RenderOptions } from '../audio/offline';
-import { encodeBuffer } from '../audio/Recorder';
+import { encodeSound } from '../audio/Recorder';
 import { finished, master } from '../audio/masteringDesk';
 import { LEVELS, targetOf, type LevelId, type Mastered } from '../core/mastering';
 import { exportName } from '../core/fileName';
+import { secondsOf, type Sound } from '../core/sound';
 import { ZipWriter } from '../core/zip';
 import { extension, FORMATS, loadRecSettings, saveRecSettings, type RecFormat } from '../audio/recordSettings';
 import { prepareDownloads, saveFile } from './download';
@@ -13,12 +14,12 @@ import { loadLevel, saveLevel } from './exportSettings';
 import { LoudnessReport } from './loudnessReport';
 
 /** What was rendered last, and how high its mix peaked before the limiter: kept while the dialog is open, so that a file checked is saved without rendering it again. */
-interface Rendered { part: string; sound: AudioBuffer; mixPeak: number }
+interface Rendered { part: string; sound: Sound; mixPeak: number }
 /** What the check found, of what part and for which loudness. */
 interface Checked { part: string; level: LevelId; mono: boolean; mixPeak: number; result: Mastered }
 
 /** One of several sounds to be saved together, with the name of its file. */
-export interface Take { name: string; render(o: RenderOptions): Promise<AudioBuffer> }
+export interface Take { name: string; render(o: RenderOptions): Promise<Sound> }
 
 /**
  * An Export audio dialog. noun: what is rendered, "song" or "instrument"; name: its name, for the file's. about: what it does, at the top; length: the controls for what to render;
@@ -27,7 +28,7 @@ export interface Take { name: string; render(o: RenderOptions): Promise<AudioBuf
  */
 export function RenderDialog({ title, noun, name: what, about, length, children, seconds, part, sampleRate, render, takes, onClose }: {
   title: string; noun: string; name: string; about: string; length(busy: boolean): React.ReactNode; children(busy: boolean): React.ReactNode;
-  seconds: number; part: string; sampleRate: number; render(o: RenderOptions): Promise<AudioBuffer>; takes?: Take[]; onClose(): void;
+  seconds: number; part: string; sampleRate: number; render(o: RenderOptions): Promise<Sound>; takes?: Take[]; onClose(): void;
 }) {
   const [format, setFormatNow] = useState<RecFormat>(() => loadRecSettings().format);
   const setFormat = (f: RecFormat) => { setFormatNow(f); saveRecSettings({ ...loadRecSettings(), format: f }); };
@@ -56,7 +57,7 @@ export function RenderDialog({ title, noun, name: what, about, length, children,
     return rendered.current = { part, sound, mixPeak };
   };
   /** That sound at a loudness, with what the check says of it. */
-  const masteredAt = async (to: LevelId): Promise<Checked & { sound: AudioBuffer }> => {
+  const masteredAt = async (to: LevelId): Promise<Checked & { sound: Sound }> => {
     const { sound, mixPeak } = await soundOf(), { mono } = loadRecSettings();
     if (shown && shown.level === to && shown.mono === mono) return { ...shown, sound };
     setProgress('levels');
@@ -97,10 +98,10 @@ export function RenderDialog({ title, noun, name: what, about, length, children,
       const all: Take[] = takes ?? [{ name: '', render: async () => { const m = await masteredAt(level); return finished(m.sound, m.result); } }], date = new Date(), zip = new ZipWriter(date), files: BlobPart[] = [];
       let duration = 0;
       for (const [i, take] of all.entries()) {
-        const buf = await take.render({ sampleRate, onProgress: p => setProgress((i + p) / all.length), cancelled: () => cancel.current });
-        const file = encodeBuffer(buf, settings);
-        duration += buf.duration;
-        if (takes) files.push(zip.add(`${take.name}.${extension(format)}`, new Uint8Array(await file.arrayBuffer())));
+        const sound = await take.render({ sampleRate, onProgress: p => setProgress((i + p) / all.length), cancelled: () => cancel.current });
+        const file = encodeSound(sound, settings);
+        duration += secondsOf(sound);
+        if (takes) files.push(await zip.addBlob(`${take.name}.${extension(format)}`, file) as BlobPart);
         files.push(file);
       }
       if (takes) files.push(zip.finish());

@@ -26,7 +26,7 @@ async function render(s: Song, piece: SongPiece, { from, to }: BeatStretch, rate
   if (!song) return null;
   const early = barEarlier(s, from), all = await renderSong(song, { from: early, to, tail: 0 }, { sampleRate: rate, cancelled, onProgress });
   const skip = Math.round(secondsBetween(s, early, from) * rate);
-  const sound = bufferOf(Array.from({ length: all.numberOfChannels }, (_, c) => all.getChannelData(c).slice(Math.min(skip, all.length - 1))), rate);
+  const sound = bufferOf(all.channels.map(c => c.slice(Math.min(skip, c.length - 1))), rate);
   return { sound, found: await soundAnalysis.pictureOf(sound) };
 }
 

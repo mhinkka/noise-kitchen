@@ -1,6 +1,7 @@
 // A page to judge the stretcher by ear (docs/audio-editing-plan.md, phase 3): some bars of an example song and the user's own files, at
 // several speeds, beside the same bars played anew at those tempos. See vite.config.ts here for how to build it.
 import { renderSong } from '../../src/audio/offline';
+import { bufferOf } from '../../src/audio/zoneSounds';
 import type { Song } from '../../src/core/song';
 import { evenMap, stretch } from '../../src/core/stretch';
 import { neonHarbour } from '../../src/songs/neonHarbour';
@@ -18,7 +19,8 @@ function bars(name: string, about: string, from: number, track?: string): Sound 
   const song = neonHarbour('Trial');
   const at = async (speed: number) => {
     const s: Song = { ...song, bpm: song.bpm * speed, tracks: song.tracks.filter(t => !track || t.name === track) };
-    return level(await renderSong(s, { from: from * 4, to: from * 4 + 16, tail: 0 }, { sampleRate: RATE }));
+    const { channels, rate } = await renderSong(s, { from: from * 4, to: from * 4 + 16, tail: 0 }, { sampleRate: RATE });
+    return level(bufferOf(channels, rate));
   };
   let made: Promise<AudioBuffer> | undefined;
   const source = () => made ??= at(1);

@@ -1,6 +1,7 @@
 // A page to judge by ear how recordings sound whose pitch is painted (docs/clip-envelopes-plan.md, phase 2): four bars of an example song and the
 // user's own files, bent in several ways, beside the same bars played anew with the pitch bend of the piano roll. See vite.config.ts here for how to build it.
 import { renderSong } from '../../src/audio/offline';
+import { bufferOf } from '../../src/audio/zoneSounds';
 import { pitchOf } from '../../src/core/analysis/pitch';
 import type { LanePoint } from '../../src/core/lanes';
 import { makeTake } from '../../src/core/madeTake';
@@ -37,7 +38,7 @@ function bars(name: string, about: string, from: number, track: string, wrong: r
   const played = (line: readonly TakePoint[]) => {
     const key = JSON.stringify(line), bend = Array.from({ length: BEATS / FINE }, (_, i): LanePoint => [i * FINE, line.length ? lineValue(line, i * FINE) : 0]);
     const tracks = song.tracks.filter(t => t.name === track).map(t => ({ ...t, clips: t.clips.map(c => ({ ...c, lanes: { bend } })) }));
-    if (!kept.has(key)) kept.set(key, renderSong({ ...song, tracks }, { from: from * 4, to: from * 4 + BEATS, tail: 0 }, { sampleRate: RATE }).then(level));
+    if (!kept.has(key)) kept.set(key, renderSong({ ...song, tracks }, { from: from * 4, to: from * 4 + BEATS, tail: 0 }, { sampleRate: RATE }).then(s => level(bufferOf(s.channels, s.rate))));
     return kept.get(key)!;
   };
   const n = WAYS.length, right = flat.map(([beat, v]): TakePoint => [beat, -v]);

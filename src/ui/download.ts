@@ -17,9 +17,9 @@ export function prepareDownloads() { void downloads(); }
 
 /** A file inside a ZIP file. One that is a ZIP file under another ending, as a backup is, stays as it is. */
 async function zipped(name: string, data: string | Blob): Promise<Blob> {
-  const file = new Blob([data]), bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return file;
-  const zip = new ZipWriter(new Date()), head = zip.add(name, bytes);
+  const file = new Blob([data]), start = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  if (start[0] === 0x50 && start[1] === 0x4b) return file;
+  const zip = new ZipWriter(new Date()), head = await zip.addBlob(name, file);
   return new Blob([head as BlobPart, file, zip.finish() as BlobPart]);
 }
 

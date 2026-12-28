@@ -81,7 +81,7 @@ const START = 0.1;
  * rings on. The file begins exactly on the first beat and the notes end at the last, so a loop rendered
  * without a tail can be repeated.
  */
-export async function renderSong(song: Song, { from, to, tail }: { from: number; to: number; tail: number }, o: RenderOptions): Promise<AudioBuffer> {
+export async function renderSong(song: Song, { from, to, tail }: { from: number; to: number; tail: number }, o: RenderOptions): Promise<Sound> {
   const seconds = secondsBetween(song, from, to) + tail;
   const { buf, startsAt } = await render(e => {
     e.syncSong(cutSong(song, to));

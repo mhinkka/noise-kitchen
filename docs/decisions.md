@@ -1366,7 +1366,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Why not start later.* CLOCK and sequencers with their own tempo start with the context, so a lead-in there would move them against the song. The second pass has no modules, no pauses and no worklets, so it also works in Firefox, which cannot pause a render. Offline sound is not clipped between the two.
 
 *Consequences.*
-- An export holds the mix and the limited sound in memory at once.
+- An export holds the mix and the limited sound in memory at once, unless the mix is quiet (decision 188).
 - Change the limiter only in `masterLimiter`, so that exports sound as the app does. The mix must start at a whole block of 128 frames, and `LIMITER_DELAY` is still cut off songs.
 - Use `glide` for a new parameter that follows a control, and never `setTargetAtTime` by itself.
 
@@ -2587,3 +2587,13 @@ After decision 184 Safari on an iPad still closed the page while the assistant b
 - **A track is read before the shared effects and its group,** as these are mixed for all. They have lines of their own instead, which also tells when the hall itself is too loud. `againstWhole` differs by 0.2 LU at most in *Eisenherz*.
 - **Levels include the limiter's lift** (`LIMITER_LIFT`): browsers' compressors make all sound 1.9 dB louder, and so are what is heard and exported. Whether the limiter is pressed goes by the level before it. That was judged with the lift before, and so too strictly.
 - **The conversation is written as a question is asked,** not only as its answer ends. One found without an answer gets a note that the page closed, for the user and for Claude, whose changes may be there.
+
+## 188. A quiet export needs no second audio context, and files are packed in pieces
+
+Exporting stems rendered each track in two audio contexts, one of them only for the limiter (decision 86), and held the whole sound three times over: 80 MB each for the three and a half minutes of *Eisenherz*, which has nine stems. That could close the page on an iPad as measuring did (decision 187). Nobody has seen it do so: this comes from reading the code.
+
+- **The limiter is worked out where it does nothing but its fixed lift.** Below its threshold the browser's compressor only makes the sound louder by one gain and later by some frames. `limited` does the same to the mix in its place when the mix never peaks over 0.6. Most stems are that quiet; a louder mix goes through the limiter as before.
+- **The gain and the delay are measured, not written down,** once for each sample rate, with a click and some noise. A browser whose limiter does more than that to quiet sound is noticed by it, and always gets the second context. Firefox is one: its limiter changes the shape of quiet sound too. What Safari does is not known. In Chrome the two ways differ by less than 0.0000001 in all stems of *Eisenherz*.
+- **What is rendered is given as a `Sound`,** the channels as they lie in the buffer, not copied into a new one. `limited` uses up the mix it is given.
+- **Files are made and packed in pieces of 4 MB.** The bytes go to a `Blob` as they come, and `ZipWriter.addBlob` reads them back a piece at a time for the checksum.
+- **Stems are not rendered together,** as the tracks are for measuring: each has its own share of the hall, and nine whole tracks in memory at once would take more than is saved.

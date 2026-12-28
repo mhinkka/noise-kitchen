@@ -13,7 +13,7 @@ const count = (f: (r: Row) => boolean) => rows.filter(f).length;
 const [part, parts] = (new URLSearchParams(location.search).get('part') ?? '1/1').split('/').map(Number);
 for (const { name, make } of EXAMPLE_SONGS.filter((_, i) => i % parts === part - 1)) {
   const song = make(), truth = truthOf(name, song), sound = await renderSong(song, { from: truth.from, to: truth.to, tail: 0 }, { sampleRate: 44100 });
-  const r = rowOf(truth, Array.from({ length: sound.numberOfChannels }, (_, c) => sound.getChannelData(c)), sound.sampleRate), tr = table.insertRow();
+  const r = rowOf(truth, [...sound.channels], sound.rate), tr = table.insertRow();
   rows.push(r);
   cell(tr, name);
   cell(tr, String(Math.round(truth.bpm)));

@@ -5,14 +5,17 @@ const MOST = 0xffffffff;
 /** Names in UTF-8, and the version of the format a reader has to know. */
 const UTF8 = 0x0800, VERSION = 20;
 
+/** How much of a large file is read at a time, in bytes. */
+const PIECE = 4 << 20;
+
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n;
 });
 
-/** The checksum ZIP files keep of each file. */
-export function crc32(data: Uint8Array): number {
-  let c = 0xffffffff;
+/** The checksum ZIP files keep of each file. before: that of the bytes that came before these, for a file read in pieces. */
+export function crc32(data: Uint8Array, before = 0): number {
+  let c = before ^ 0xffffffff;
   for (let i = 0; i < data.length; i++) c = CRC[(c ^ data[i]) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
@@ -52,11 +55,20 @@ export class ZipWriter {
   }
 
   /** What comes before a file's bytes. */
-  add(name: string, data: Uint8Array): Uint8Array {
-    const title = new TextEncoder().encode(name), crc = crc32(data), at = this.size;
-    const about = bytes([VERSION, 2], [UTF8, 2], [0, 2], [this.time, 2], [this.date, 2], [crc, 4], [data.length, 4], [data.length, 4], [title.length, 2], [0, 2]);
+  add(name: string, data: Uint8Array): Uint8Array { return this.entry(name, data.length, crc32(data)); }
+
+  /** The same for a large file, which is read a piece at a time. */
+  async addBlob(name: string, file: Blob): Promise<Uint8Array> {
+    let crc = 0;
+    for (let at = 0; at < file.size; at += PIECE) crc = crc32(new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer()), crc);
+    return this.entry(name, file.size, crc);
+  }
+
+  private entry(name: string, length: number, crc: number): Uint8Array {
+    const title = new TextEncoder().encode(name), at = this.size;
+    const about = bytes([VERSION, 2], [UTF8, 2], [0, 2], [this.time, 2], [this.date, 2], [crc, 4], [length, 4], [length, 4], [title.length, 2], [0, 2]);
     const head = joined([bytes([0x04034b50, 4]), about, title]);
-    this.size += head.length + data.length;
+    this.size += head.length + length;
     if (this.size > MOST) throw new Error('The files are too large for one ZIP file.');
     this.directory.push(joined([bytes([0x02014b50, 4], [VERSION, 2]), about, bytes([0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), title]));
     return head;

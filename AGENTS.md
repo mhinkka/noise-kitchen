@@ -201,7 +201,7 @@ from the network whenever there is one. Plain `localhost` keeps no copy: try it 
 
 **Over a reload:** `ui/viewMemory.ts` keeps where views are scrolled (`useKeptScroll`) and what they show (`useLeft`, `keptText`) in `sessionStorage`, for that tab. A new view that scrolls should use it. The playhead's place is kept the same way (`ui/keptPlace.ts`), for the same song only. Where another song takes the place of the one open (`isOtherSong`), also by Undo, the playhead and the views go to the start: `ui/otherSong.ts`; a new view along the song uses `useScrolledToStart`.
 
-**Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`).
+**Stems:** `stemsOf` in `core/songShare.ts` makes a song of each track heard; `ui/renderDialog.tsx` renders its `takes` one by one into a ZIP file (`core/zip.ts`). A render gives a `Sound` (`core/sound.ts`), encoded by `encodeSound`; `limited` changes a quiet mix in its place, without a context of its own, so never use a mix after giving it there. See decision 188.
 
 **Opening MIDI files:** `core/midiFile.ts` reads the bytes, `core/midiAbout.ts` makes the song's description of its texts, `core/midiImport.ts` makes parts and then tracks of them, and
 `ui/midiImport/` holds the dialog, the choice of instruments (`MidiInstruments`) and dropping a file. Tests write their own files

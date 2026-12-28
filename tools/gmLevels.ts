@@ -35,8 +35,7 @@ export interface Reading {
 async function play(p: Preset, notes: [pitch: number, vel: number][], seconds: number, length = 1): Promise<Float32Array> {
   const part: MidiPart = { name: p.name, gm: p.gm!, vol: 1, pan: 0, notes: notes.map(([pitch, vel]) => ({ pitch, vel, start: 0, length })) };
   const song = songOfParts({ bpm: 60, beatsPerBar: 4 }, 'x', [{ part, instrument: asChosen(p.patch, p.name, p) }]);
-  const b = await renderSong({ ...song, vol: QUIET, tracks: song.tracks.map(t => ({ ...t, vol: 1 })) }, { from: 0, to: length, tail: seconds - length }, { sampleRate: SR });
-  const l = b.getChannelData(0), r = b.getChannelData(1);
+  const { channels: [l, r] } = await renderSong({ ...song, vol: QUIET, tracks: song.tracks.map(t => ({ ...t, vol: 1 })) }, { from: 0, to: length, tail: seconds - length }, { sampleRate: SR });
   return l.map((v, i) => (v + r[i]) / 2 / QUIET);
 }
 
