@@ -45,6 +45,7 @@
 .ly-restbar i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
 .ly-intro{position:absolute;left:0;right:0;top:calc(45cqh - 2.4em);font-size:1.35em}
 
+.ly-stage:focus{outline:none}
 /* The visualizer. Behind words it is faint, more so in the middle where they are, and the letters have a halo of the ground's colour */
 .ly-stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
 .ly-backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55;mask-image:linear-gradient(90deg,#000,#0008 28%,#0008 72%,#000)}

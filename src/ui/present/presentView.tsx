@@ -1,6 +1,6 @@
 // The Present view, in place of the tracks and the instrument: the lyrics following the song over a visualizer, each of which can be left out, and where the lyrics are made,
 // as text to write and with the time of each line to set. The rules are in core/lyrics.ts. See decisions 175 and 180.
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { isSung, type LyricLine } from '../../core/lyrics';
 import { lyricNames, MAX_LYRIC_SETS, removeLyrics, showLyrics, shownLyrics } from '../../core/lyricSets';
@@ -22,13 +22,13 @@ import { LyricsTimes } from '../lyrics/lyricsTimes';
 import { Backdrop } from './backdrop';
 import { useFullScreen } from './useFullScreen';
 
-type Mode = 'show' | 'write' | 'times';
-/** The three ways, and what each button says. */
-const MODES: readonly { id: Mode; label: string; tip: string }[] = [
+/** What the view does: shows the song, or one of the two ways to make its lyrics; and what each button says. */
+const MODES = [
   { id: 'show', label: 'Show', tip: 'The words follow the song as it plays, over a picture that moves with it. Click a line to play from there.' },
   { id: 'write', label: 'Write lyrics', tip: 'Write, paste or correct the words' },
   { id: 'times', label: 'Set the times', tip: 'Say when each line is sung, by tapping along with the song' },
-];
+] as const;
+type Mode = (typeof MODES)[number]['id'];
 /** No lyrics: the same list each time, so that nothing is drawn again for it. */
 const NONE: readonly LyricLine[] = [];
 
@@ -36,12 +36,17 @@ const NONE: readonly LyricLine[] = [];
 export function PresentView({ engine, song, edits, flash }: { engine: Engine; song: Song; edits: SongEdits; flash(msg: string): void }) {
   const lines = song.lyrics ?? NONE, { lyricSize, presentLyrics, visualizer } = useSettings();
   const [chosen, setChosen] = useState<Mode>('show'), mode = lines.length || chosen === 'write' ? chosen : 'show', words = presentLyrics && !!lines.length;
+  const [full, setFull] = useFullScreen(), stage = useRef<HTMLDivElement>(null);
+  // Off the button that opened it, which would take Space for itself: now it plays the song
+  useEffect(() => { if (full) stage.current?.focus({ preventScroll: true }); }, [full]);
+  /** Goes to where the lyrics are made, which is not for an audience: so not in full screen. */
+  const edit = (m: Mode) => { setFull(false); setChosen(m); };
   /** Shows the words following the song. */
   const follow = () => { setChosen('show'); setSettings({ presentLyrics: true }); };
-  const files = useLyricFiles(song, edits, flash, timed => { if (timed) follow(); else setChosen('write'); }), picker = useRef<HTMLInputElement>(null);
+  const files = useLyricFiles(song, edits, flash, timed => { if (timed) follow(); else edit('write'); }), picker = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null), [finder, setFinder] = useState<{ x: number; y: number } | null>(null);
   const names = lyricNames(song), shown = shownLyrics(song), [naming, setNaming] = useState<{ x: number; y: number; adding: boolean } | null>(null);
-  const [full, setFull] = useFullScreen(), { transport } = engine, playing = useSyncExternalStore(transport.subscribe, () => transport.playing);
+  const { transport } = engine, playing = useSyncExternalStore(transport.subscribe, () => transport.playing);
   const pick = (act: string) => {
     if (act === 'open') picker.current?.click();
     else if (act === 'save') void files.save();
@@ -53,11 +58,13 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
   return (
     <section className={'ly' + (full ? ' ly-full' : '')} aria-label="Present" {...files.drop}>
       <div className="ly-bar">
-        <span className="ly-modes" role="group" aria-label="Show the song, or make its lyrics">
-          {MODES.map(m => (
-            <button key={m.id} className={m.id === mode ? 'on' : ''} aria-pressed={m.id === mode} disabled={!lines.length && m.id === 'times'} title={lines.length || m.id !== 'times' ? m.tip : 'Write or paste the words first'} onClick={() => setChosen(m.id)}>{m.label}</button>
-          ))}
-        </span>
+        {!full && (
+          <span className="ly-modes" role="group" aria-label="Show the song, or make its lyrics">
+            {MODES.map(m => (
+              <button key={m.id} className={m.id === mode ? 'on' : ''} aria-pressed={m.id === mode} disabled={!lines.length && m.id === 'times'} title={lines.length || m.id !== 'times' ? m.tip : 'Write or paste the words first'} onClick={() => setChosen(m.id)}>{m.label}</button>
+            ))}
+          </span>
+        )}
         {names.length > 0 ? (
           <NamedChoice label="Lyrics" names={names} at={mode === 'show' && !presentLyrics ? -1 : shown} none={mode === 'show' ? 'None' : undefined} onChange={i => {
             if (mode === 'show') setSettings({ presentLyrics: i >= 0 });
@@ -74,9 +81,9 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
         )}
         <span className="ly-right">
         {full && <><button onClick={() => playOrStop(engine)}>{playing ? 'Stop' : 'Play'}</button><SongPlace engine={engine} song={song} /></>}
-        <button aria-haspopup="menu" aria-expanded={!!menu} title="Open and save lyrics as files, and more" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); setMenu({ x: b.left, y: b.bottom + 4 }); }}>File ▾</button>
-        <button aria-pressed={full} className={full ? 'on' : ''} onClick={() => setFull(!full)} title={full ? 'Back to the app (Esc)' : 'Fills the whole screen, to be seen from afar'}>{full ? 'Leave full screen' : 'Full screen'}</button>
-        <button className="ly-close" onClick={() => { setFull(false); leavePresent(); }} aria-label="Close Present" title="Back to the tracks and the instrument">×</button>
+        {!full && <button aria-haspopup="menu" aria-expanded={!!menu} title="Open and save lyrics as files, and more" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); setMenu({ x: b.left, y: b.bottom + 4 }); }}>File ▾</button>}
+        <button aria-pressed={full} className={full ? 'on' : ''} onClick={() => { setChosen('show'); setFull(!full); }} title={full ? 'Back to the app (Esc)' : 'Fills the whole screen, to be seen from afar'}>{full ? 'Leave full screen' : 'Full screen'}</button>
+        {!full && <button className="ly-close" onClick={leavePresent} aria-label="Close Present" title="Back to the tracks and the instrument">×</button>}
         </span>
       </div>
       <input ref={picker} type="file" hidden accept={LYRIC_ACCEPT} aria-label="Open lyrics" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void files.open(f); }} />
@@ -89,12 +96,12 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
         ...(names.length ? [{ act: 'rename', label: `Rename “${names[shown]}”…` }] : []),
         { act: 'clear', label: names.length ? `Remove “${names[shown]}”` : 'Remove the lyrics', disabled: !lines.length && !names.length, tip: 'Takes all words and their times away. Undo brings them back.', sep: true },
       ]} />}
-      {naming && <LyricNameBox {...naming} song={song} edits={edits} onAdded={() => setChosen('write')} onClose={() => setNaming(null)} />}
+      {naming && <LyricNameBox {...naming} song={song} edits={edits} onAdded={() => edit('write')} onClose={() => setNaming(null)} />}
       {finder && <LineFinder {...finder} engine={engine} song={song} edits={edits} onDone={said => { follow(); flash(said); }} onClose={() => setFinder(null)} />}
       {mode === 'show' ? (
-        <div className={'ly-stage' + (words ? '' : ' wordless')}>
+        <div ref={stage} tabIndex={-1} className={'ly-stage' + (words ? '' : ' wordless')}>
           {visualizer !== 'off' && <Backdrop key={visualizer} id={visualizer} engine={engine} song={song} />}
-          {words ? <LyricsShown key={shown} engine={engine} song={song} lines={lines} onTimes={() => setChosen('times')} />
+          {words ? <LyricsShown key={shown} engine={engine} song={song} lines={lines} onTimes={() => edit('times')} />
             : !lines.length ? !full && <p className="ly-note">This song has no lyrics yet. <button onClick={() => setChosen('write')}>Write or paste them</button></p>
               : visualizer === 'off' && <p className="ly-note">Nothing shows now: switch on the lyrics or a visualizer.</p>}
         </div>
