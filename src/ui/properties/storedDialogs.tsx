@@ -1,9 +1,9 @@
 // Instrument and Song properties of something that is not in the song worked on, such as a built-in instrument or a saved song, opened from its
 // tooltip, and Module properties. The dialogs are the usual ones, over a copy: what is changed in it is kept by Save. They lie over whatever is open, one over another.
 import { useEffect, useState } from 'react';
-import { instrumentName, withInfo, type FoundModules } from '../../core/instrumentInfo';
+import { instrumentName, ownInstrument, withInfo, type FoundModules } from '../../core/instrumentInfo';
 import type { Song } from '../../core/song';
-import { categorizeSong, describeSong, renameSong } from '../../core/songShare';
+import { categorizeSong, describeSong, ownSong, renameSong } from '../../core/songShare';
 import type { ModType, Patch } from '../../core/types';
 import { inEditor } from '../codeEditor';
 import { ExportDialog } from '../exportAudio';
@@ -39,7 +39,7 @@ function StoredInstrument({ ctx, patch: given, top, onSample, onModules, onClose
   useEscOnTop(top, view === 'properties' ? onClose : back);
   if (view === 'share') return <ShareDialog name={name} patch={patch} onClose={back} />;
   if (view === 'export') return <ExportDialog name={name} patch={patch} sampleRate={ctx.sampleRate} onClose={back} />;
-  return <InstrumentDialog ctx={ctx} name={name} patch={patch} onInfo={info => setPatch(p => withInfo(p, info))} onSample={onSample} onModules={onModules} onShare={() => setView('share')} onExportAudio={() => setView('export')} onClose={onClose} />;
+  return <InstrumentDialog ctx={ctx} name={name} patch={patch} onInfo={info => setPatch(p => withInfo(p, info))} onOwn={() => setPatch(ownInstrument)} onSample={onSample} onModules={onModules} onShare={() => setView('share')} onExportAudio={() => setView('export')} onClose={onClose} />;
 }
 
 function StoredSong({ ctx, song: given, of, top, onOpen, onClose }: { ctx: BaseAudioContext; song: Song; of: SongRef; onOpen(what: TipOpens): void; top: boolean; onClose(): void }) {
@@ -49,7 +49,7 @@ function StoredSong({ ctx, song: given, of, top, onOpen, onClose }: { ctx: BaseA
   if (view === 'share') return <ShareSongDialog song={song} onClose={back} />;
   if (view === 'export') return <SongExportDialog song={song} sampleRate={ctx.sampleRate} onClose={back} />;
   if (view === 'midi') return <MidiExportDialog song={song} onClose={back} />;
-  return <SongDialog ctx={ctx} song={song} of={of} onInstrument={onOpen} onName={n => setSong(s => renameSong(s, n))} onDesc={d => setSong(s => describeSong(s, d))} onCategory={c => setSong(s => categorizeSong(s, c))}
+  return <SongDialog ctx={ctx} song={song} of={of} onInstrument={onOpen} onName={n => setSong(s => renameSong(s, n))} onOwn={() => setSong(ownSong)} onDesc={d => setSong(s => describeSong(s, d))} onCategory={c => setSong(s => categorizeSong(s, c))}
     onSaveMidi={() => setView('midi')} onShare={() => setView('share')} onExportAudio={() => setView('export')} onClose={onClose} />;
 }
 

@@ -214,6 +214,8 @@ In *Song properties…* you name and describe the song, give it a category (a bu
 
 *Reload song*, below it in the menu, puts a song you have saved back to how you last saved it, without the changes made since, and an example song back to how it came. It shows only for those: a song saved in this browser under its name, or an example.
 
+A song or instrument of your own may have **the same name as one that comes with the app**. The two stay apart: the menus write *yours*, *example* or *built-in* after them, and each reloads to its own. An example is yours once you rename it. To save one over your own of the same name, press **Replace yours** in its properties.
+
 Opening or reloading a song can be undone. Point at a song in the menu, or at the Song button, to see its description and its instruments; point at an instrument there, or at a track in Song properties, to read about that instrument.
 
 #### Import MIDI files
@@ -345,10 +347,11 @@ The address of the app can say what to open, for a bookmark, a link on a web pag
 | After the address | What it does |
 |---|---|
 | `?song=Eisenherz` | Opens the song of that name: an example song, or else one saved in this browser. Write a space as `+` or `%20` (`?song=Canon+in+D`). |
+| `?song=Eisenherz&mine` | Opens your own song of that name, saved in this browser, where an example has the name too. |
 | `&present` | Presents it in full screen |
 | `&play` | Plays it |
 
-All three together: `https://mhinkka.github.io/noise-kitchen/?song=Eisenherz&present&play`. Without `song`, *present* and *play* go for the song that is open already. In a share link, they stand before its `#`.
+Together: `https://mhinkka.github.io/noise-kitchen/?song=Eisenherz&present&play`. Without `song`, *present* and *play* go for the song that is open already. In a share link, they stand before its `#`.
 
 A browser lets a page play and fill the screen only after a click or a key, so the app asks you to press **Start** first (Enter does it too). It is left out where only `play` is asked for and your browser allows it by itself. The song takes the place of the one that was open, which Undo brings back, and the address is then cleared, so that a reload does not take back your changes. If it is your first visit, the Welcome dialog waits until you open the app without any of these.
 
@@ -418,7 +421,7 @@ Your saved instruments are also listed in Instruments by Module and, once they h
 
 **MIDI program** says which of the 128 General MIDI instruments this one stands for, the list MIDI files choose from by number; it shows in the instrument's tooltip, and *Instruments by General MIDI* lists the instruments that have one, by family. The search boxes find instruments by name, or by the program's name or number, such as *violin* or *41*. The built-in instruments with a program follow how hard each note is played, and most of them play chords.
 
-The built-in instruments cannot be changed for good: to save one, or change its description, category or MIDI program, give it a name of your own first.
+The built-in instruments cannot be changed for good: to save one, or change its description, category or MIDI program, give it another name first.
 
 **Manage your samples** in the *Samples* window: *Settings → General → Samples…*, or *Manage samples…* in the sample menus of SAMPLER, MULTI and the lanes, and in *Sample properties*. It shows every sample and recording in this browser, to hear, rename, sort into categories of your own, save as WAV files and delete, one or several at a time, and tells where each is used: in the open song, saved songs and instruments, sub-patches, libraries and module presets. *Select unused* finds those nothing uses, and *Delete unused…* deletes all of them in the category shown, after asking. Deleting one that is used asks first, and Undo brings it back until the page is closed.
 

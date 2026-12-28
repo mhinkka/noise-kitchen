@@ -2,6 +2,7 @@
 // play at one press, first steps, and where the project lives.
 import { useEffect, useRef, useState } from 'react';
 import { REPO_URL, SITE_URL } from '../buildInfo';
+import { asChosen } from '../core/instrumentInfo';
 import { instrumentCategories, songCategories } from '../core/categories';
 import type { Song } from '../core/song';
 import { songName } from '../core/songShare';
@@ -80,10 +81,10 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClos
           <MidiStart onStart={() => { onMidi(); onClose(); }} />
           <div className="welcome-starts">
             <Start title="Hear a song" name={tune} color={songCategories.color(song.category)} desc={song.desc} tip={songTip(tune, song, { song: 'example', name: tune })}
-              choices={songsToChoose(setSong, tune)}
+              choices={songsToChoose(setSong, song)}
               button="Open and play" onStart={() => { onSong(song); onClose(); }} />
             <Start title="Play an instrument" name={inst.name} color={instrumentCategories.color(inst.category)} desc={inst.desc} tip={instrumentTip(inst.name, inst.patch, { instrument: 'preset', name: inst.name }, inst)}
-              choices={instrumentsToChoose(instrumentChoices((_, name) => setInst(PRESETS.find(p => p.name === name)!), inst.name))}
+              choices={instrumentsToChoose(instrumentChoices((_, name) => setInst(PRESETS.find(p => p.name === name)!), asChosen(inst.patch, inst.name, inst)))}
               button="Open instrument" onStart={() => { onInstrument(inst); onClose(); }} />
           </div>
           <section className="welcome-start welcome-midi welcome-file">

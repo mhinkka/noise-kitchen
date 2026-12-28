@@ -70,12 +70,12 @@ function heardAs(clip: Clip, f: Fields, music?: (sample: string) => MusicHeard |
 }
 
 /** Applies rebuild: makes tracks of what was heard in a clip's recording, in a group under it. instrument: finds one by name. */
-export function applyRebuildOp(s: Song, clip: Clip, f: Fields, { music, drums, instrument, trackPalette }: { music?(sample: string): MusicHeard | undefined; drums?(sample: string): readonly DrumHit[] | undefined; instrument(name: string): Patch | undefined; trackPalette: readonly string[] }): { song: Song; text: string; group: string; tracks: { name: string; id: string }[] } {
+export function applyRebuildOp(s: Song, clip: Clip, f: Fields, { music, drums, instrument, trackPalette }: { music?(sample: string): MusicHeard | undefined; drums?(sample: string): readonly DrumHit[] | undefined; instrument(name: string, example?: boolean): Patch | undefined; trackPalette: readonly string[] }): { song: Song; text: string; group: string; tracks: { name: string; id: string }[] } {
   const { heard, way, key } = heardAs(clip, f, music), sections = f.optBool('sections') ?? true, asked = f.has('parts') ? f.strings('parts') : undefined, wrong = asked?.find(p => !(REBUILT as readonly string[]).includes(p));
   if (wrong !== undefined) throw new ToolInputError(`“parts” can be ${REBUILT.join(', ')}, not “${wrong}”.`);
   const parts = rebuildHeard(heard, way, drums?.(clip.audio!.sample) ?? []), wanted = REBUILT.filter(p => parts.found[p].there && (asked ? asked.includes(p) : parts.found[p].sure));
   const left = REBUILT.filter(p => !wanted.includes(p) && (!asked || asked.includes(p))).map(p => `${p}: ${parts.found[p].about}`).join('; ');
-  const instruments = Object.fromEntries(REBUILT.map(p => [p, instrument(REBUILT_WITH[p]) ?? { modules: [], cables: [] }])) as unknown as Record<RebuiltPart, Patch>;
+  const instruments = Object.fromEntries(REBUILT.map(p => [p, instrument(REBUILT_WITH[p], true) ?? { modules: [], cables: [] }])) as unknown as Record<RebuiltPart, Patch>;
   const done = rebuilt(s, clip.id, parts, { key, parts: wanted, sections, instruments, palette: trackPalette });
   if (!done?.group) throw new ToolInputError(`No part of it could be written. ${left}`);
   return { song: done.song, group: done.group, tracks: done.made.map(m => ({ name: REBUILT_NAMES[m.part], id: m.track })), text: `Rebuilt a recording as tracks: ${done.made.map(m => `${m.part} (${m.notes} notes)`).join(', ')}${left ? `. Left out: ${left}` : ''}` };

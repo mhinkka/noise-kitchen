@@ -50,6 +50,8 @@ describe('what is kept somewhere other than a browser', () => {
   it('is read the same way', () => {
     expect(reader.all()).toMatchObject({ myInstruments: [{ name: 'Mine' }], samplesByCategory: { 'No category': ['Bell [x1]'] } });
     expect(reader.instrument('mine')?.modules).toHaveLength(1);
+    expect(reader.instrument('mine', true)).toBeUndefined();
+    expect(reader.instrument('basic voice', true)?.builtin).toBe('Basic voice');
     expect(reader.sample('bell')).toEqual({ id: 'x1', name: 'Bell', root: 60, loop: undefined });
     expect(reader.instrumentList()).toMatch(/^mine: Mine\n/);
   });

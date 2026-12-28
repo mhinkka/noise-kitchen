@@ -5,7 +5,7 @@ import { songCategories } from '../core/categories';
 import type { Song } from '../core/song';
 import { songInstruments } from '../core/songInstruments';
 import { songName } from '../core/songShare';
-import { EXAMPLE_SONGS } from '../songs';
+import { EXAMPLE_SONGS, isExample } from '../songs';
 import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
 import { DropMenu } from './dropMenu';
@@ -42,18 +42,19 @@ export function songTip(name: string, song: Song, opens: SongRef): TipSource {
   return { title: song.desc ?? songSummary(song), tipTitle: name, instruments: songInstruments(song), holdTip: true, markdown: true, opens };
 }
 
-/** Every song to choose, the examples and those saved in this browser. onLoad gets the one chosen; current: the name of the one to mark. */
-export function songsToChoose(onLoad: (s: Song) => void, current: string) {
+/** Every song to choose, the examples and those saved in this browser. onLoad gets the one chosen; current: the one to mark. */
+export function songsToChoose(onLoad: (s: Song) => void, current?: Song) {
+  const isCurrent = (name: string, mine: boolean) => !!current && name === songName(current) && mine !== isExample(current);
   const choice = (key: string, name: string, value: Song, mine: boolean): Choice<Song> => ({
     name, value, mine, category: value.category,
-    entry: () => ({ key, label: name, ...songTip(name, value, { song: mine ? 'saved' : 'example', name }), cur: name === current, onSelect: () => onLoad(value),
+    entry: () => ({ key, label: name, ...songTip(name, value, { song: mine ? 'saved' : 'example', name }), cur: isCurrent(name, mine), onSelect: () => onLoad(value),
       remove: mine ? { name, run: () => deleteSaved(savedSongs, name) } : undefined }),
   });
   return new Choices([
     ...EXAMPLE_SONGS.map(s => choice(s.name, s.name, s.make(), false)),
     ...savedSongs.read().map(s => choice('my:' + s.name, s.name, { ...s.value, name: s.name }, true)),
   ], songCategories, {
-    saved: 'My songs', none: 'No saved songs yet. Save one from Song properties, or press Ctrl+S.',
+    example: 'example', saved: 'My songs', none: 'No saved songs yet. Save one from Song properties, or press Ctrl+S.',
     placeholder: 'Search songs by name', noMatch: 'No song has that in its name.', emptyCategory: 'No song in this category yet.',
   });
 }
@@ -64,7 +65,7 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
   // Worked out again only when the song changes
   const ownTip = useMemo(() => songTip(name, song, { song: 'now' }), [name, song]);
   const entries = (): MenuEntry[] => {
-    const all = songsToChoose(actions.onLoad, name), unchanged = unchangedSong(song);
+    const all = songsToChoose(actions.onLoad, song), unchanged = unchangedSong(song);
     // What is about this song. A line stands under an entry with `sep`
     const own: MenuItem[] = [
       { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: actions.onManage },

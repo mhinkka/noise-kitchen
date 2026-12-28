@@ -1,22 +1,45 @@
 // Songs saved in this browser, and song files: reading, writing, export and import. The Song properties
 // dialog and the Song menu use these. (The song being worked on is kept by songStore.ts.)
 import { isInstrumentFile, isNewer, SONG_FILE, songFields, songIn } from '../core/fileText';
+import { sameNotes } from '../core/origin';
 import { sanitizeSong, updateInstruments, type Song } from '../core/song';
-import { withBuiltinGm } from '../presets';
-import { EXAMPLE_SONGS } from '../songs';
+import { ownSong } from '../core/songShare';
+import { exampleNamed, exampleOf } from '../songs';
 import { songWithSamples } from './fileSamples';
-import { sameName, SavedStore } from './savedStore';
+import { toldInstrument } from './library';
+import { SavedStore } from './savedStore';
 
-/** A song read back, whose built-in instruments get their General MIDI programs if it is from before those. */
-export const upToDate = (s: Song) => updateInstruments(s, withBuiltinGm);
+/** The songs saved in this browser. All are the user's own. */
+export const savedSongs = new SavedStore<Song>('modsynth.songs.v1', 'song', x => { const s = sanitizeSong(x); return s && updateInstruments(s.example ? ownSong(s) : s, toldInstrument); });
 
-/** The songs saved in this browser. */
-export const savedSongs = new SavedStore<Song>('modsynth.songs.v1', 'song', x => { const s = sanitizeSong(x); return s && upToDate(s); });
+/** A song under a name saved in this browser. */
+export function savedSong(name: string): Song | undefined {
+  const saved = savedSongs.find(name);
+  return saved && { ...saved.value, name: saved.name };
+}
 
-/** The song without the changes made to it: as last saved in this browser, or as the example song it is. Undefined if it is neither; songs are known by their names. */
+/** A song that older versions did not mark as an example or as the user's own, marked. isExample: whether it is the example of its name. */
+function told(s: Song, isExample: (example: Song) => boolean): Song {
+  const song = updateInstruments(s, toldInstrument), example = song.example === undefined && exampleNamed(song.name);
+  return example ? { ...song, example: isExample(example.make()) && example.name } : song;
+}
+
+/** A song from a file, a link or a copy. One from before that has the name of an example is that example if it has the same notes, and else the user's own. */
+export const upToDate = (s: Song) => told(s, example => sameNotes(s, example));
+
+/**
+ * The song that was open. One from before that has the name of an example is taken for the example, unless its notes are those of the user's
+ * own that is saved under the name. If that is wrong nothing is lost, as saving it over theirs has to be asked for (songDialog.tsx).
+ */
+export const reopened = (s: Song) => told(s, example => {
+  const mine = savedSong(example.name!);
+  return !mine || !sameNotes(s, mine) || sameNotes(s, example);
+});
+
+/** The song without the changes made to it: an example as it came, and any other as last saved in this browser. Undefined if it is neither. */
 export function unchangedSong(song: Song): Song | undefined {
-  const name = song.name?.trim() ?? '', saved = savedSongs.find(name);
-  return saved ? { ...saved.value, name: saved.name } : EXAMPLE_SONGS.find(x => sameName(x.name, name))?.make();
+  const example = exampleOf(song);
+  return example ? example.make() : savedSong(song.name ?? '');
 }
 
 /** Song file text. Uploaded samples its instruments use, and its recordings, are embedded, so the file is self-contained. parts: only what its clips play of the recordings. */
@@ -37,8 +60,5 @@ export function songFromFile(text: string): { song: Song; samples?: unknown } | 
   return song ? { song: upToDate(song), samples: x.samples } : bad;
 }
 
-/** The song that a name in an address means: the example song, so that a link opens the same song for everybody, or one saved in this browser. */
-export function songNamed(name: string): Song | undefined {
-  const saved = savedSongs.find(name);
-  return EXAMPLE_SONGS.find(x => sameName(x.name, name))?.make() ?? (saved && { ...saved.value, name: saved.name });
-}
+/** The song that a name in an address means: the example song, so that a link opens the same song for everybody, or one saved in this browser. mine: only one saved here. */
+export const songNamed = (name: string, mine = false): Song | undefined => (mine ? undefined : exampleNamed(name)?.make()) ?? savedSong(name);

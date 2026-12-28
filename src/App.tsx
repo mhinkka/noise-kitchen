@@ -3,7 +3,7 @@ import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
 import { hasLines } from './core/automation';
 import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
-import { asChosen, instrumentName, withInfo, type ExampleInfo, type FoundModules, type InstrumentInfo } from './core/instrumentInfo';
+import { asChosen, instrumentName, ownInstrument, withInfo, type ExampleInfo, type FoundModules, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
@@ -32,7 +32,7 @@ import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
-import { categorizeSong, describeSong, freshSong, renameSong, songName } from './core/songShare';
+import { categorizeSong, describeSong, freshSong, ownSong, renameSong, songName } from './core/songShare';
 import type { End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, onSampleSounds, sampleName } from './audio/samples';
@@ -48,6 +48,7 @@ import { useThemeEverywhere } from './ui/themeEverywhere';
 import { polyLayout, wideJacks, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
 import { instrumentStore } from './ui/library';
+import { orReplace } from './ui/replaceMine';
 import { savedSongs, upToDate } from './ui/songLibrary';
 import { backToOriginal, useOriginals } from './ui/originals';
 import { counterpartsAt } from './core/originalInstrument';
@@ -59,8 +60,8 @@ import { useMidiImport } from './ui/midiImport/useMidiImport';
 import { TrackerDialog } from './ui/trackerImport/trackerDialog';
 import { soundOn } from './ui/soundOn';
 import type { SongActions } from './ui/songMenu';
-import { isPresetName, presetNamed, type Preset } from './presets';
-import { isExampleSong } from './songs';
+import { isBuiltin, presetNamed, type Preset } from './presets';
+import { isExample } from './songs';
 import { Logo } from './ui/logo';
 import { APP_NAME, SLOGAN } from './ui/slogan';
 import { ShareDialog, ShareSongDialog } from './ui/share';
@@ -588,14 +589,14 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
    */
   const quickSave = useCallback(() => {
     if (isUntitled(name)) { setLibOpen(true); return; }
-    if (isPresetName(name)) { setLibOpen(true); flash(`“${name}” is a built-in instrument. Give it a name of your own to save it.`); return; }
+    if (isBuiltin(root)) { setLibOpen(true); flash(`“${name}” is a built-in instrument. Give it a name of your own to save it${orReplace(instrumentStore, name)}.`); return; }
     flash(instrumentStore.save(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
   }, [name, root, flash]);
 
   const startOf = useStartOfSong(engine.transport, song);
   /** Opens a song in place of the one worked on, from its start, as one undoable step. Returns it as it was opened, with ids of its own. */
   const loadSong = useCallback((s: Song, label = `Opened the song “${songName(s)}”`) => {
-    const opened = freshSong(s);
+    const opened = { ...freshSong(s), example: s.example ?? false };
     startOf(opened);
     engine.played.clear(); // played on the tracks of the last song
     changeSong(() => opened, label);
@@ -708,7 +709,11 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   /** Saves the song under its name, or opens Song properties to name it. */
   const saveSong = useCallback(() => {
     if (!song.name?.trim()) { setDialog('song'); return; }
-    if (isExampleSong(song.name)) { setDialog('song'); flash(`“${songName(song)}” is an example song. Give it a name of your own to save it.`); return; }
+    if (isExample(song)) {
+      setDialog('song');
+      flash(`“${songName(song)}” is an example song. Give it a name of your own to save it${orReplace(savedSongs, songName(song))}.`);
+      return;
+    }
     flash(savedSongs.save(song.name, song) ? `Saved the song “${songName(song)}” in this browser.` : 'This browser would not store the song: its space may be full. Use Export file in Song properties instead.');
   }, [song, flash]);
 
@@ -1454,6 +1459,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       {dialog === 'export' && <ExportDialog name={name} patch={root} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'song' && <SongDialog ctx={engine.ctx} song={song} of={{ song: 'now' }} onInstrument={openTip} onLoad={songActions.onLoad} onMidi={songActions.onMidi} onSaveMidi={() => setDialog('saveMidi')} onClose={closeDialog}
         onName={(n, fresh) => { if (fresh) begin('Renamed the song'); setSong(s => renameSong(s, n)); }}
+        onOwn={() => changeSong(ownSong, `Made “${songName(song)}” your own song`)}
         onDesc={(d, fresh) => { if (fresh) begin('Changed the song’s description'); setSong(s => describeSong(s, d)); }}
         onCategory={c => changeSong(s => categorizeSong(s, c), 'Changed the song’s category')}
         onShare={() => setDialog('shareSong')} onExportAudio={() => setDialog('exportSong')} />}
@@ -1464,7 +1470,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       {midi.opened?.kind === 'midi' && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
         onOpen={(s, how) => openImported(s, '', how)} onAdd={addImported} />}
       {midi.opened?.kind === 'tracker' && <TrackerDialog ctx={engine.ctx} file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close} onOpen={openImported} onAdd={addImported} />}
-      {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onLoad={load} onSample={showSample} onModules={showModules} onClose={closeLib}
+      {libOpen && <InstrumentDialog ctx={engine.ctx} name={name} patch={root} onInfo={editInfo} onOwn={() => changeRoot(ownInstrument, `Made “${name}” your own instrument`)} onLoad={load} onSample={showSample} onModules={showModules} onClose={closeLib}
         onShare={() => { closeLib(); setDialog('share'); }} onExportAudio={() => { closeLib(); setDialog('export'); }} />}
       <AssistantVeil on={history.transacting} onStop={() => assistant.loop.stop()} />
       {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => void midi.open(undefined, true)} onClose={closeWelcome} />}

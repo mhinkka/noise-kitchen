@@ -15,6 +15,7 @@ import { mapClips } from './slots';
 import { isEffectTrack, sendsOf, withRenamedTracks } from './sends';
 import { flatten } from './subpatch';
 import { MAX_DESC } from './instrumentInfo';
+import { isSameName } from './origin';
 import type { LyricLine } from './lyrics';
 import { otherLyrics } from './lyricSets';
 import { uid } from './patch';
@@ -27,10 +28,14 @@ export const MAX_SONG_NAME = 60;
 /** The song's name, for showing. */
 export const songName = (s: Song) => s.name?.trim() || UNTITLED_SONG;
 
-/** The song under another name. A blank one leaves it without. */
+/** The song as the user's own, whatever it was opened from. */
+export const ownSong = (s: Song): Song => (s.example === false ? s : { ...s, example: false });
+
+/** The song under another name. A blank one leaves it without. An example is the user's own from then on. */
 export const renameSong = (s: Song, name: string): Song => {
-  const { name: _old, ...rest } = s;
-  return name ? { ...rest, name: name.slice(0, MAX_SONG_NAME) } : rest;
+  const { name: old, ...rest } = s;
+  const out: Song = name ? { ...rest, name: name.slice(0, MAX_SONG_NAME) } : rest;
+  return isSameName(out.name, old) ? out : ownSong(out);
 };
 
 /** The song with another description, in Markdown. A blank one leaves it without. */

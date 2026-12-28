@@ -9,7 +9,7 @@ import { trackName, type Song, type Track } from '../core/song';
 import { MAX_SONG_NAME, partOf, songName } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
 import { tempoText } from '../core/tempo';
-import { isExampleSong } from '../songs';
+import { isExample } from '../songs';
 import { CategoryPicker } from './categoryPicker';
 import { songCategoryStore } from './categoryStore';
 import { inEditor } from './codeEditor';
@@ -24,6 +24,7 @@ import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
 import { instrumentTip } from './presetMenu';
 import type { InstrumentRef, SongRef } from './properties/tipOpens';
+import { namesakeText, ReplaceMine } from './replaceMine';
 import { SavedItems } from './savedItems';
 import { sameName } from './savedStore';
 import { savedSongs, songFromFile, songToFile } from './songLibrary';
@@ -48,11 +49,11 @@ export function songSummary(s: Song) {
 }
 
 /**
- * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step), and onCategory the category; onLoad replaces the
+ * The Song properties dialog. onName and onDesc change the name and description (fresh: start a new undo step), and onCategory the category; onOwn makes an example the user's own song under its name; onLoad replaces the
  * song: without it, this is not the song worked on but a copy of another (properties/storedDialogs.tsx), whose changes only Save keeps. of: where the song is found; onInstrument opens the properties of the instrument of one of its tracks. onMidi asks for a MIDI file and opens it. onSaveMidi, onShare and onExportAudio close this dialog and open their own.
  */
-export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCategory, onLoad, onMidi, onSaveMidi, onShare, onExportAudio, onClose }: {
-  ctx: BaseAudioContext; song: Song; of: SongRef; onInstrument(which: InstrumentRef): void; onName(name: string, fresh: boolean): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
+export function SongDialog({ ctx, song, of, onInstrument, onName, onOwn, onDesc, onCategory, onLoad, onMidi, onSaveMidi, onShare, onExportAudio, onClose }: {
+  ctx: BaseAudioContext; song: Song; of: SongRef; onInstrument(which: InstrumentRef): void; onName(name: string, fresh: boolean): void; onOwn(): void; onDesc(desc: string, fresh: boolean): void; onCategory(category: string): void;
   onLoad?(s: Song): void; onMidi?(): void; onSaveMidi(): void; onShare(): void; onExportAudio(): void; onClose(): void;
 }) {
   const [note, setNote] = useState<Note | null>(null), { smallFiles } = useSettings();
@@ -60,9 +61,9 @@ export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCate
   const nameInput = useRef<HTMLInputElement>(null);
   const nameField = useLiveField(onName);
   const [saved, setSaved] = useState(() => savedSongs.read());
-  const typed = song.name ?? '', name = typed.trim(), example = isExampleSong(name);
-  /** The copy saved under this name, if any. */
-  const mine = example ? undefined : saved.find(x => sameName(x.name, name)), exists = !!mine;
+  const typed = song.name ?? '', name = typed.trim(), example = isExample(song);
+  /** The user's own saved under this name, if any. An example is not that one, though it may replace it. */
+  const namesake = saved.find(x => sameName(x.name, name)), mine = example ? undefined : namesake, exists = !!mine;
 
   useEffect(() => {
     nameInput.current?.focus();
@@ -73,12 +74,15 @@ export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCate
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  const save = () => {
-    if (!name || example) return;
-    setNote(savedSongs.save(name, song) ? { t: `Saved “${name}” in this browser.` }
-      : { t: 'This browser would not store the song: its space may be full. Use Export file instead.', bad: true });
+  const keep = () => {
+    const kept = savedSongs.save(name, song);
+    setNote(kept ? { t: `Saved “${name}” in this browser.` } : { t: 'This browser would not store the song: its space may be full. Use Export file instead.', bad: true });
     setSaved(savedSongs.read());
+    return kept;
   };
+  const save = () => { if (name && !example) keep(); };
+  /** Saves an example over the user's own song of the same name, which it is from then on. */
+  const replaceMine = () => { if (keep()) onOwn(); };
   const forget = (n: string) => {
     const gone = deleteSaved(savedSongs, n);
     setSaved(savedSongs.read());
@@ -103,7 +107,8 @@ export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCate
           placeholder="What it is, how it is made, what to try" onChange={onDesc} />
         <label htmlFor="song-cat">Category</label>
         <CategoryPicker store={songCategoryStore} id="song-cat" value={song.category ?? ''} disabled={example} onChange={onCategory} />
-        <p className="empty">{example ? 'This is an example song. You can change its tracks freely; give it a name of your own to change its description and category, and to save it.'
+        <p className="empty">{example && namesake ? namesakeText('an example song', 'song')
+          : example ? 'This is an example song. You can change its tracks freely; give it a name of your own to change its description and category, and to save it.'
           : !onLoad ? 'This is not the song you are working on, which stays as it is. What you change here is kept when you press Save.'
           : 'The song is kept in this browser as you work. Save it under a name to come back to it after starting another.'}</p>
         <span className="instlabel">{songSummary(song)}</span>
@@ -145,6 +150,7 @@ export function SongDialog({ ctx, song, of, onInstrument, onName, onDesc, onCate
             <button className="primary" disabled={!name || example} onClick={save}
               title={!name ? 'Give the song a name first' : example ? 'Example songs keep their names. Give it one of your own to save it.' : exists ? `Replaces the copy of “${name}” saved in this browser` : 'Keeps this song in this browser, under its name'}>
               Save</button>
+            {example && namesake && <ReplaceMine noun="song" name={namesake.name} onReplace={replaceMine} />}
             {mine && <DeleteSavedButton key={mine.name} remove={{ name: mine.name, run: () => forget(mine.name) }} />}
           </div>
         </footer>

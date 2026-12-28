@@ -29,6 +29,7 @@ import {
   addedTrack, addTrack, colorTrack, duplicateTrack, makeClip, MAX_BPM, BAR_PARTS, MAX_BEATS_PER_BAR, MAX_MASTER_VOL, MAX_METERS, MAX_TRACK_VOL, MIN_BPM, mixTrack, moveTrack, putClip, removeClips, removeTrack,
   renameTrack, sanitizeSong, setMasterVol, setTempo, trackName, updateInstrument, swapInstrument, type Clip, type Note, type Song, type Track,
 } from '../song';
+import { renameSong } from '../songShare';
 import { defOf, makeSub } from '../subpatch';
 import { SubPath } from '../subPath';
 import type { DrumLayout, ModType, ModuleState, Patch, PortDef } from '../types';
@@ -74,8 +75,8 @@ export interface Change {
 
 /** What the operations need from outside the song: the instruments to add by name, and module types by name. */
 export interface EditWorld {
-  /** A saved or example instrument by name (case ignored), without lines, or undefined. */
-  instrument(name: string): Patch | undefined;
+  /** A saved or example instrument by name (case ignored), the user's own first unless example is true, without lines, or undefined. */
+  instrument(name: string, example?: boolean): Patch | undefined;
   /** A module type by its type or name, or undefined. */
   moduleType(key: string): ModType | undefined;
   /** A sample of this browser by its id or name. */
@@ -258,7 +259,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
     switch (op) {
       case 'addTrack': {
         const name = f.optStr('instrument'), own = f.optStr('name');
-        const p = name === undefined || name.trim().toLowerCase() === 'empty' ? { modules: [], cables: [] } : w.instrument(name);
+        const p = name === undefined || name.trim().toLowerCase() === 'empty' ? { modules: [], cables: [] } : w.instrument(name, f.optBool('example'));
         if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
         s = addTrack(s, withStartLayout(p, w.newDrums), w.trackPalette);
         let t = s.tracks[s.tracks.length - 1];
@@ -304,7 +305,7 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
         break;
       }
       case 'setInstrument': {
-        const t = track(), name = f.str('instrument'), p = w.instrument(name);
+        const t = track(), name = f.str('instrument'), p = w.instrument(name, f.optBool('example'));
         if (!p) throw new ToolInputError(`There is no instrument “${name}”. list_saved gives the examples and the instruments saved.`);
         s = swapInstrument(s, t.id, freshIds(p), w.newDrums);
         changes.push({ text: `Gave ${quote(t)} the instrument “${name}”`, track: t.id });
@@ -371,7 +372,8 @@ export function editSong(song: Song, ops: unknown, w: EditWorld): EditResult {
       case 'songInfo': {
         const name = f.optStr('name'), desc = f.optStr('description'), category = f.optStr('category');
         if (name === undefined && desc === undefined && category === undefined) throw new ToolInputError('songInfo needs a name, description or category.');
-        s = { ...s, ...(name !== undefined ? { name: name.slice(0, MAX_INSTRUMENT_NAME) } : {}), ...(desc !== undefined ? { desc: desc.slice(0, MAX_DESC) } : {}),
+        if (name !== undefined) s = renameSong(s, name);
+        s = { ...s, ...(desc !== undefined ? { desc: desc.slice(0, MAX_DESC) } : {}),
           ...(category !== undefined ? { category: category.slice(0, MAX_INSTRUMENT_NAME) } : {}) };
         changes.push({ text: name !== undefined ? `Named the song “${name}”` : 'Changed the song’s description' });
         break;

@@ -35,7 +35,7 @@ export function playedTip(t: Track): TipSource {
 /** What it lists: those of the same category first. An effect track is offered only instruments that take what others send to it. */
 function listsFor(t: Track, actions: InstrumentActions): MenuContent {
   const { category } = t.instrument, effect = isEffectTrack(t), onReload = actions.reloading(t.id);
-  const list = instrumentChoices((...given) => actions.onLoad(t, ...given), instrumentName(t.instrument)).filter(c => !effect || takesSends(c.value));
+  const list = instrumentChoices((...given) => actions.onLoad(t, ...given), t.instrument).filter(c => !effect || takesSends(c.value));
   const all = instrumentsToChoose(list), { saved, byCategory, byGm } = instrumentLists(list, effect ? [] : undefined);
   const alike: MenuEntry[] = category ? all.where(c => !!c.category && sameCategory(c.category, category)).entries('alike') : [];
   // A line stands under an entry with `sep`

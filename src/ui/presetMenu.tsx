@@ -5,7 +5,7 @@ import type { ModType, Patch } from '../core/types';
 import { getDef } from '../modules';
 import { instrumentCategories } from '../core/categories';
 import { gmLabel, gmMatches, type GmProgram } from '../core/generalMidi';
-import { PRESETS } from '../presets';
+import { isBuiltin, PRESETS } from '../presets';
 import { instrumentCategoryStore } from './categoryStore';
 import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
@@ -13,7 +13,7 @@ import { moduleTip } from './moduleTip';
 import { DropMenu } from './dropMenu';
 import { type MenuEntry, type MenuItem, type MenuSub, type TipSource } from './menuLists';
 import { instrumentStore, readLibrary } from './library';
-import { moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
+import { instrumentName, moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
 import { instrumentEntries } from './copyEntries';
 import { gmMenu } from './gmMenu';
 import type { InstrumentRef } from './properties/tipOpens';
@@ -47,14 +47,15 @@ export type LoadInstrument = (p: Patch, name: string, info?: ExampleInfo) => voi
 /** An instrument to choose. key: what its menu entry and its star are known by. gm: the General MIDI program it stands for. info: an example instrument's details. */
 export interface InstrumentChoice extends Choice<Patch> { key: string; gm?: GmProgram; info?: ExampleInfo }
 
-/** Every instrument, built-in and saved in this browser. onLoad gets the one chosen; current: the name of the one to mark. */
-export function instrumentChoices(onLoad: LoadInstrument, current?: string): InstrumentChoice[] {
+/** Every instrument, built-in and saved in this browser. onLoad gets the one chosen; current: the one to mark. */
+export function instrumentChoices(onLoad: LoadInstrument, current?: Patch): InstrumentChoice[] {
+  const isCurrent = (name: string, mine: boolean) => !!current && name === instrumentName(current) && mine !== isBuiltin(current);
   /** info: an example instrument's details, kept beside it; your own carry theirs in the rack. */
   const choice = (key: string, name: string, value: Patch, mine: boolean, info?: ExampleInfo): InstrumentChoice => {
     const gm = info?.gm ?? value.gm;
     return {
       key, name, value, mine, gm, info, category: info?.category ?? value.category, matches: text => gmMatches(gm, text),
-      entry: () => ({ key, label: name, ...instrumentTip(name, value, { instrument: mine ? 'saved' : 'preset', name }, info), cur: name === current, onSelect: () => onLoad(value, name, info),
+      entry: () => ({ key, label: name, ...instrumentTip(name, value, { instrument: mine ? 'saved' : 'preset', name }, info), cur: isCurrent(name, mine), onSelect: () => onLoad(value, name, info),
         remove: mine ? { name, run: () => deleteSaved(instrumentStore, name) } : undefined }),
     };
   };
@@ -66,7 +67,7 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: string): Ins
 
 /** The lists made of them, in the words for instruments. */
 export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Choices(list, instrumentCategories, {
-  saved: 'My instruments', examples: 'Presets', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
+  example: 'built-in', saved: 'My instruments', examples: 'Presets', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
   placeholder: 'Name or MIDI program', noMatch: 'No instrument has that in its name or MIDI program.',
   emptyCategory: 'No instrument in this category yet. Choose it in Instrument properties.',
 });
@@ -102,7 +103,7 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
   // The rack's own instrument, as the button's tooltip; worked out again only when the rack changes
   const ownTip = useMemo(() => instrumentTip(name, patch, { instrument: 'track' }), [name, patch]);
   const entries = (): MenuEntry[] => {
-    const counts = inRack(), list = instrumentChoices(onLoad, name), all = instrumentsToChoose(list), { saved, byCategory, byGm } = instrumentLists(list);
+    const counts = inRack(), list = instrumentChoices(onLoad, patch), all = instrumentsToChoose(list), { saved, byCategory, byGm } = instrumentLists(list);
     /** A module's entry in Instruments by Module: a sub-menu of the instruments, example and yours, that use it. */
     const byModule = (t: ModType): MenuEntry => {
       const d = getDef(t), n = counts.get(t) ?? 0, uses = (p: Patch) => p.modules.some(m => m.type === t);

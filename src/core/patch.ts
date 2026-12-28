@@ -12,6 +12,7 @@ import { CABLE_COLORS } from './cableColors';
 import { tidyDrumLayout } from './drumLayout';
 import { tidyGm } from './generalMidi';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, tidyCategory, tidyText } from './instrumentInfo';
+import { tidyOrigin } from './origin';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
 /** The default cable colours, kept in cableColors.ts; re-exported for the code that has always found them here. */
@@ -143,6 +144,8 @@ export function sanitize(x: unknown, keepLines = false): Patch | null {
   if (gm) out.gm = gm;
   const drums = tidyDrumLayout(p.drums);
   if (drums) out.drums = drums;
+  const builtin = tidyOrigin(p.builtin);
+  if (builtin !== undefined) out.builtin = builtin;
   return out;
 }
 

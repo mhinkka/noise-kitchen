@@ -6,6 +6,7 @@ import { soundAnalysis } from '../../audio/soundAnalysis';
 import type { Progress } from '../../audio/workerRunner';
 import { REBUILT, REBUILT_NAMES, REBUILT_WITH, rebuildHeard, rebuilt, type RebuiltPart } from '../../core/rebuilt';
 import { canBeSampled } from '../../core/recordedSounds';
+import { asChosen } from '../../core/instrumentInfo';
 import type { Song } from '../../core/song';
 import { placedClips } from '../../core/timeline';
 import { sampleName } from '../../audio/samples';
@@ -23,7 +24,7 @@ import { HeardState, ListenButton, useHeardMusic } from './heardForm';
 export interface RebuildSubject { song: Song; clipId: string; label: string }
 
 /** A built-in instrument, under its own name. */
-const playing = (name: string): Patch => ({ ...presetNamed(name)!.patch, name });
+const playing = (name: string): Patch => { const p = presetNamed(name)!; return asChosen(p.patch, name, p); };
 const instruments = () => Object.fromEntries(REBUILT.map(p => [p, playing(REBUILT_WITH[p])])) as Record<RebuiltPart, Patch>;
 
 /** The dialog. onRebuilt: gets the song made, the group in it, what to tell, and how the assistant is to go on, if it is. It and onClose must stay the same while it is open. */

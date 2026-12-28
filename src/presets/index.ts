@@ -2,6 +2,7 @@
 // Each category has its own file here; instruments built from sub-patches, scenes or scripts have theirs.
 import { CATEGORIES, type Category } from '../core/instrumentInfo';
 import type { GmProgram } from '../core/generalMidi';
+import { isSameName } from '../core/origin';
 import type { Patch } from '../core/types';
 import { GETTING_STARTED } from './gettingStarted';
 import { BANDS } from './bands';
@@ -62,16 +63,19 @@ const presetsByName = new Map(PRESETS.map(p => [p.name.trim().toLowerCase(), p])
 export const presetNamed = (name: string): Preset | undefined => presetsByName.get(name.trim().toLowerCase());
 
 /**
- * Whether a name is a built-in instrument's. A rack under such a name is that instrument, which
- * cannot be changed for good: it can be saved, or its description edited, only once it is renamed.
+ * The built-in instrument that a rack is, with any changes, until it is renamed. It cannot be changed for good: it can be saved, or its
+ * description edited, only once it is renamed. Undefined for the user's own, also one with the name of a built-in one. See decision 186.
  */
-export const isPresetName = (name: string) => presetsByName.has(name.trim().toLowerCase());
+export const builtinOf = (p: Patch): Preset | undefined => (p.builtin && isSameName(p.name, p.builtin) ? presetNamed(p.builtin) : undefined);
+
+/** Whether a rack is a built-in instrument. */
+export const isBuiltin = (p: Patch) => !!builtinOf(p);
 
 /**
- * A rack under a built-in instrument's name, with that instrument's General MIDI program if it has none: songs saved
+ * A rack that is a built-in instrument, or may be by its name, with that instrument's General MIDI program if it has none: songs saved
  * before programs were kept get them this way. Any other rack comes back as it is.
  */
 export function withBuiltinGm(p: Patch): Patch {
-  const gm = p.gm ? undefined : presetsByName.get((p.name ?? '').trim().toLowerCase())?.gm;
+  const gm = p.gm || p.builtin === false ? undefined : presetNamed(p.name ?? '')?.gm;
   return gm ? { ...p, gm } : p;
 }

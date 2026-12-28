@@ -23,6 +23,7 @@ import { sanitizeChords, type ChordChange } from './chords';
 import type { LyricLine } from './lyrics';
 import { sanitizeLyricSets, type LyricSet } from './lyricSets';
 import { sanitizeKey, sanitizeKeys, type KeyChange, type SongKey } from './scales';
+import { tidyOrigin, type Origin } from './origin';
 import { sanitizeSwing, type Swing } from './swing';
 import { withLayoutOf } from './drumLayout';
 import type { DrumLayout, Patch } from './types';
@@ -146,6 +147,8 @@ export interface Song {
   /** A line that the master volume follows while the song plays (see core/mixLines.ts). */
   auto?: { vol?: Line };
   name?: string;
+  /** The example song it is, or false for the user's own (see core/origin.ts). Ask isExample in songs/index.ts, never by the name. */
+  example?: Origin;
   /** What it is and what to try, as Markdown. */
   desc?: string;
   /** What kind of music it is: one of SONG_CATEGORIES, or one of your own. */
@@ -683,6 +686,8 @@ export function sanitizeSong(x: unknown): Song | null {
   if (name !== undefined) out.name = name;
   const desc = tidyText(x.desc, MAX_DESC);
   if (desc?.trim()) out.desc = desc;
+  const example = tidyOrigin(x.example);
+  if (example !== undefined) out.example = example;
   return tidyLinks(out);
 }
 

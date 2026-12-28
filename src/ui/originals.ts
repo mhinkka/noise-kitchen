@@ -6,7 +6,8 @@ import { originalInSong, reloaded } from '../core/originalInstrument';
 import { freshIds } from '../core/patch';
 import type { Song, Track } from '../core/song';
 import type { Patch } from '../core/types';
-import { presetNamed } from '../presets';
+import { builtinOf } from '../presets';
+import { isExample } from '../songs';
 import { instrumentStore } from './library';
 import { useSavedVersion } from './savedChanges';
 import { savedSongs, unchangedSong } from './songLibrary';
@@ -16,31 +17,31 @@ export interface Original { patch: Patch; ofSong: boolean }
 
 /** Finds originals, reading what is saved once. Make a new one after something was saved. */
 export class Originals {
-  private song?: { name: string; value?: Song; saved: string };
+  private song?: { name: string; example: boolean; value?: Song; saved: string };
   private readonly stored = new Map<string, { patch: Patch; saved: string } | undefined>();
 
   /** The original of a track's instrument, or undefined if it has none. Of a song's copy and a saved instrument, the one saved last. */
   of(song: Song, track: Track): Original | undefined {
     const from = this.savedSong(song), copy = from.value && originalInSong(track, from.value);
-    const mine = this.instrument(instrumentName(track.instrument));
+    const mine = this.instrument(track.instrument);
     if (copy && (!mine || from.saved >= mine.saved)) return { patch: copy, ofSong: true };
     return mine && { patch: mine.patch, ofSong: false };
   }
 
   private savedSong(song: Song) {
-    const name = song.name?.trim() ?? '';
-    if (this.song?.name !== name) this.song = { name, value: unchangedSong(song), saved: savedSongs.find(name)?.saved ?? '' };
+    const name = song.name?.trim() ?? '', example = isExample(song);
+    if (this.song?.name !== name || this.song.example !== example) this.song = { name, example, value: unchangedSong(song), saved: (!example && savedSongs.find(name)?.saved) || '' };
     return this.song;
   }
 
-  /** One saved in this browser, or built in, which counts as saved before all others. */
-  private instrument(name: string) {
-    if (!this.stored.has(name)) {
-      const mine = instrumentStore.find(name), built = presetNamed(name);
-      this.stored.set(name, mine ? { patch: asChosen(mine.value, mine.name), saved: mine.saved }
-        : built && { patch: asChosen(built.patch, built.name, built), saved: '' });
+  /** The built-in one it is, which counts as saved before all others, or the one saved in this browser under its name. */
+  private instrument(p: Patch) {
+    const name = instrumentName(p), built = builtinOf(p), key = `${built ? 'builtin' : 'saved'}:${name}`;
+    if (!this.stored.has(key)) {
+      const mine = built ? undefined : instrumentStore.find(name);
+      this.stored.set(key, built ? { patch: asChosen(built.patch, built.name, built), saved: '' } : mine && { patch: asChosen(mine.value, mine.name), saved: mine.saved });
     }
-    return this.stored.get(name);
+    return this.stored.get(key);
   }
 }
 

@@ -17,6 +17,7 @@ import { songToFile } from './ui/songLibrary';
 import { songName } from './core/songShare';
 import { addressAsks } from './ui/openedAddress';
 import { WelcomeState } from './ui/welcomeState';
+import { reopened } from './ui/songLibrary';
 import { SongStore, withOldName } from './ui/songStore';
 import { backups } from './ui/backup';
 import { savedLists } from './ui/savedLists';
@@ -83,7 +84,7 @@ async function start(data: HotData = {}) {
   if (savedLists.unread) showNotice('This browser could not open your saved songs and instruments just now. They are not deleted: reload the page to try again.');
   registerInstalledModules(); // before the saved song is read, so its modules from libraries are known
   const kept = restoreSong(data?.song, data?.patch) ?? store.load();
-  const { song: initial, undo } = await undoLog.open(kept ?? songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette), store.own);
+  const { song: initial, undo } = await undoLog.open(kept ?? reopened(songFromPatch(withOldName(tutorialPatch(true)), getSettings().trackPalette)), store.own);
   const welcome = new WelcomeState();
   const greet = welcome.due(!kept, addressAsks());
   hot?.snapshot?.(() => ({ song: store.current }));

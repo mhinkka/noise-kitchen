@@ -126,14 +126,16 @@ a sequencer's position.
 
 ## 11. Example instruments are locked until renamed
 
-**Decision.** While the rack carries the name of a built-in instrument (`isPresetName`), *Save*
+*Decision 186 changed how one is known, and allows the user's own under such a name.*
+
+**Decision.** While the rack is a built-in instrument (`isBuiltin`), *Save*
 is disabled, and its description and category cannot be edited. Ctrl+S opens Instrument properties to
 rename it.
 
 **Why.** It stops a user's changes from being saved under a built-in name, where they would hide or be
 confused with the example. The rack itself can still be played and changed freely.
 
-**Don't.** Allow saving under a built-in name, even if the user asks for a "quick save".
+**Don't.** Save a built-in instrument under its own name without asking, even if the user asks for a "quick save".
 
 ## 12. A stalled script is bypassed before reload
 
@@ -2541,7 +2543,7 @@ The user wanted to copy a module, a track or a clip in one browser and paste it 
 
 - **Three parameters that work alone or together:** `song`, `present` and `play`, as in `?song=Eisenherz&present&play`. The last two also go with a share link, or with the song that is open.
 - **One press is asked for.** No browser lets a page fill the screen without one, and most do not let it play. A dialog says so in plain words, rather than a full screen that silently fails. Only sound that the browser allows starts by itself.
-- **A name means the example song first,** then one saved in this browser, so that a link opens the same song for everybody.
+- **A name means the example song first,** then one saved in this browser, so that a link opens the same song for everybody. Since decision 186 `mine` beside it asks for the user's own.
 - **Only names, no addresses of song files.** Loading files from anywhere would have to be let through the page's security policy (decision 46), and a share link already carries a song.
 - **The parameters are taken out of the address once read,** as share links are, or a reload would open the song again over the user's changes.
 
@@ -2563,3 +2565,15 @@ Safari on an iPad closed the page now and then, mostly while the assistant worke
 - **A song is stored in parts,** tracks, instruments and clips, each once: a fader writes about 5 KB. One value with all steps would keep the sharing too, but would have to be written whole at every change.
 - **Only the nearest 50 steps, and none beyond a deed.** What is read back is in memory again, which a tablet has little of. A deed, such as deleting a saved instrument, is code and not data, and the library may have been changed by another tab since.
 - **Not in backups,** as frozen tracks are not: it is a convenience, not the user's work. Without room, locks or storage the app works as before, with undo until the page closes.
+
+## 186. An example is known by a mark, not by its name
+
+A new example, as *Eisenherz* was, can get a name that a user has already used. Their own song could then not be saved, and was mixed up with the example in the menus, in *Reload* and by the assistant.
+
+- **`Song.example` and `Patch.builtin`** hold the name of the example it was opened from, or `false` for the user's own (`core/origin.ts`). They go wherever the song or instrument goes. Renaming makes it the user's own for good, also if the old name is typed back. A mark that names no example of today, after one was renamed or removed, counts as the user's own.
+- **`false` is kept too, and not only the mark left out.** Without either, something is from an older version and has to be guessed about; with `false` nobody guesses again at each reload.
+- **What is saved in the browser is always the user's,** whatever mark it was saved with.
+- **Older songs are told apart as they are read.** From a file or link, the example is the one with the same notes. The song that was open is taken for the example, unless its notes are those of the one saved under the name. An instrument is the built-in one, unless it is more like the one saved: first by its modules, then by its knobs. A user's own song that was wrongly taken for the example is mended with *Replace yours*.
+- **Saving an example over the user's own is a button of its own, *Replace yours*,** in Song and in Instrument properties. *Save* and Ctrl+S never do it, as it may be a mistake.
+- **Names for new examples were not reserved,** and nobody's song is renamed: we cannot know what users have saved, and they look for their song by its name.
+- **The address opens the user's own only with `mine`,** so that a link still means the same song for everybody. The assistant takes the user's own first, as before, and the example with `example: true`. *Rebuild as tracks* always takes the built-in instruments.

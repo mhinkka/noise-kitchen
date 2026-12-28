@@ -6,7 +6,7 @@ import { addTrack, songFromPatch } from '../../../src/core/song';
 
 const world: LibraryWorld = {
   savedSongs: ['Night drive'], savedInstruments: ['Warm pad'], exampleSongs: ['Demo'],
-  isExampleSong: n => n.toLowerCase() === 'demo', isExampleInstrument: n => n.toLowerCase() === 'basic voice',
+  isExample: s => s.example === 'Demo', isBuiltin: p => p.builtin === 'Basic voice', isExampleInstrument: n => n.toLowerCase() === 'basic voice',
 };
 const song = addTrack({ ...songFromPatch({ name: 'Lead', modules: [makeModule('vco', 'vco1')], cables: [] }), name: 'Night drive' }, { name: 'Empty', modules: [], cables: [] });
 const shown = song.tracks[0].id;
@@ -35,9 +35,22 @@ describe('the assistant’s library', () => {
     ]);
   });
 
+  it('tells the user’s own from an example of the same name', () => {
+    const both = { ...world, savedSongs: ['Demo'] }, on = (s: typeof song, ...operations: object[]) => planLibrary({ operations }, s, shown, both);
+    expect(on(song, { op: 'openSong', name: 'Demo' }, { op: 'openSong', name: 'demo', example: true })).toEqual([
+      { do: 'openSong', name: 'Demo', example: false }, { do: 'openSong', name: 'Demo', example: true },
+    ]);
+    expect(on({ ...song, name: 'Demo', example: false }, { op: 'saveSong' })).toEqual([{ do: 'saveSong', name: 'Demo', over: true }]);
+    fails(() => on(song, { op: 'openSong', name: 'Night drive', example: true }), /no example song/);
+  });
+
   it('keeps the examples as they are, and refuses what is not there', () => {
-    fails(() => plan({ op: 'saveSong', name: 'Demo' }), /example song.*another name/);
-    fails(() => plan({ op: 'saveInstrument', name: 'Basic voice' }), /example instrument/);
+    const demo = { ...song, name: 'Demo', example: 'Demo', tracks: song.tracks.map(t => ({ ...t, instrument: { ...t.instrument, name: 'Basic voice', builtin: 'Basic voice' } })) };
+    const onDemo = (...operations: object[]) => planLibrary({ operations }, demo, shown, world);
+    fails(() => onDemo({ op: 'saveSong' }), /example song.*another name/);
+    fails(() => onDemo({ op: 'saveInstrument' }), /example instrument/);
+    fails(() => plan({ op: 'openSong', name: 'demo' }, { op: 'saveSong' }), /“Demo” is an example song/);
+    expect(onDemo({ op: 'saveSong', name: 'Demo 2' })).toEqual([{ do: 'saveSong', name: 'Demo 2', over: false }]);
     fails(() => plan({ op: 'deleteSong', name: 'Demo' }), /examples cannot be deleted/);
     fails(() => plan({ op: 'openSong', name: 'Tune' }), /no saved or example song “Tune”/);
     fails(() => plan({ op: 'saveInstrument', track: song.tracks[1].id, name: 'X' }), /no modules/);

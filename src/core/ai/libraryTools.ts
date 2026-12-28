@@ -4,18 +4,23 @@
 // saving over something is made one (core/savings.ts), so none of it waits for the user's yes (decision 4 of docs/ai-plan.md, decision 52).
 import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { MAX_INSTRUMENT_NAME } from '../instrumentInfo';
+import { isSameName } from '../origin';
 import { trackName, type Song } from '../song';
 import { songName } from '../songShare';
+import type { Patch } from '../types';
 import { operationsOf } from './opFields';
 import { ToolInputError, trackIn } from './toolInput';
 
-/** What the library holds and which names are the examples', which cannot be saved over. */
+/** What the library holds, and which songs and instruments are examples, which are not saved under their own names. */
 export interface LibraryWorld {
   savedSongs: readonly string[];
   savedInstruments: readonly string[];
   /** The example songs, which can be opened. */
   exampleSongs: readonly string[];
-  isExampleSong(name: string): boolean;
+  /** Whether the song open is one, rather than the user's own of the same name. */
+  isExample(song: Song): boolean;
+  isBuiltin(instrument: Patch): boolean;
+  /** Whether an example instrument has a name. */
   isExampleInstrument(name: string): boolean;
 }
 
@@ -37,9 +42,9 @@ export const LIBRARY_TOOL: BetaTool = {
 Operations, each an object with "op":
 - saveSong {name?}: saves the song as it is now, under its own name if none is given; one saved under that name is replaced
 - saveInstrument {track?, name?}: saves a track's instrument (the one on the rack if none), under its own name if none is given
-- openSong {name}: opens a saved or example song in place of the one open (Undo brings that back)
+- openSong {name, example?}: opens a saved or example song in place of the one open (Undo brings that back). Where the user has saved a song under the name of an example, theirs is opened, unless example is true
 - deleteSong {name}, deleteInstrument {name}: deletes a saved one
-The examples cannot be saved over or deleted: save under another name. Save only when the user asks to.`,
+An example that is open cannot be saved under its own name, nor deleted: save it under another. Save only when the user asks to.`,
   input_schema: {
     type: 'object', additionalProperties: false, required: ['operations'],
     properties: { operations: { type: 'array', items: { type: 'object' }, description: 'The operations, in order.' } },
@@ -56,6 +61,7 @@ export function planLibrary(input: unknown, song: Song, shownTrack: string, w: L
   if (extra.length) throw new ToolInputError(`library takes no ${extra.map(k => `“${k}”`).join(', ')}.`);
   // The names as each operation finds them, after those before it
   const songs = [...w.savedSongs], insts = [...w.savedInstruments], steps: LibraryStep[] = [];
+  let open = { name: song.name ?? '', example: w.isExample(song) };
   const nameOf = (given: string | undefined, own: string, what: string) => {
     const n = (given ?? own).trim().slice(0, MAX_INSTRUMENT_NAME);
     if (!n) throw new ToolInputError(`Give the ${what} a name to be saved under.`);
@@ -64,8 +70,8 @@ export function planLibrary(input: unknown, song: Song, shownTrack: string, w: L
   for (const { op, f } of operationsOf((input as { operations?: unknown }).operations)) {
     switch (op) {
       case 'saveSong': {
-        const name = nameOf(f.optStr('name'), song.name ?? '', 'song');
-        if (w.isExampleSong(name)) throw new ToolInputError(`“${name}” is an example song, which cannot be saved over: save it under another name.`);
+        const name = nameOf(f.optStr('name'), open.name, 'song');
+        if (open.example && isSameName(name, open.name)) throw new ToolInputError(`“${name}” is an example song, which cannot be saved over: save it under another name.`);
         const old = named(songs, name);
         steps.push({ do: 'saveSong', name: old ?? name, over: !!old });
         if (!old) songs.push(name);
@@ -74,7 +80,7 @@ export function planLibrary(input: unknown, song: Song, shownTrack: string, w: L
       case 'saveInstrument': {
         const t = f.has('track') ? trackIn(song, f.str('track')) : song.tracks.find(x => x.id === shownTrack) ?? song.tracks[0];
         const name = nameOf(f.optStr('name'), t.instrument.name ?? '', 'instrument');
-        if (w.isExampleInstrument(name)) throw new ToolInputError(`“${name}” is an example instrument, which cannot be saved over: save it under another name.`);
+        if (w.isBuiltin(t.instrument) && isSameName(name, t.instrument.name)) throw new ToolInputError(`“${name}” is an example instrument, which cannot be saved over: save it under another name.`);
         if (!t.instrument.modules.length) throw new ToolInputError(`The instrument of “${trackName(t)}” has no modules to save.`);
         const old = named(insts, name);
         steps.push({ do: 'saveInstrument', track: t.id, name: old ?? name, over: !!old });
@@ -82,15 +88,16 @@ export function planLibrary(input: unknown, song: Song, shownTrack: string, w: L
         break;
       }
       case 'openSong': {
-        const want = f.str('name'), mine = named(songs, want), ex = mine ? undefined : named(w.exampleSongs, want);
-        if (!mine && !ex) throw new ToolInputError(`There is no saved or example song “${want}”. list_saved lists them.`);
-        steps.push({ do: 'openSong', name: (mine ?? ex)!, example: !mine });
+        const want = f.str('name'), mine = f.optBool('example') ? undefined : named(songs, want), ex = mine ? undefined : named(w.exampleSongs, want);
+        if (!mine && !ex) throw new ToolInputError(`There is no ${f.optBool('example') ? '' : 'saved or '}example song “${want}”. list_saved lists them.`);
+        open = { name: (mine ?? ex)!, example: !mine };
+        steps.push({ do: 'openSong', ...open });
         break;
       }
       case 'deleteSong':
       case 'deleteInstrument': {
         const list = op === 'deleteSong' ? songs : insts, want = f.str('name'), have = named(list, want);
-        if (!have) throw new ToolInputError(`No ${op === 'deleteSong' ? 'song' : 'instrument'} “${want}” is saved in this browser${(op === 'deleteSong' ? w.isExampleSong(want) : w.isExampleInstrument(want)) ? ': the examples cannot be deleted' : ''}.`);
+        if (!have) throw new ToolInputError(`No ${op === 'deleteSong' ? 'song' : 'instrument'} “${want}” is saved in this browser${(op === 'deleteSong' ? named(w.exampleSongs, want) : w.isExampleInstrument(want)) ? ': the examples cannot be deleted' : ''}.`);
         list.splice(list.indexOf(have), 1);
         steps.push({ do: op, name: have });
         break;
@@ -107,7 +114,7 @@ export function libraryText(st: LibraryStep, song: Song): string {
   switch (st.do) {
     case 'saveSong': return `${st.over ? 'Saved over' : 'Saved'} the song “${st.name}” in this browser`;
     case 'saveInstrument': return `${st.over ? 'Saved over' : 'Saved'} the instrument “${st.name}” in this browser`;
-    case 'openSong': return `Opened the ${st.example ? 'example ' : ''}song “${st.name}” in place of “${songName(song)}”`;
+    case 'openSong': return `Opened the ${st.example ? 'example' : 'saved'} song “${st.name}” in place of “${songName(song)}”`;
     case 'deleteSong': return `Deleted the song “${st.name}” from this browser`;
     case 'deleteInstrument': return `Deleted the instrument “${st.name}” from this browser`;
   }

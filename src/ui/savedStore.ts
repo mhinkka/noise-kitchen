@@ -1,5 +1,6 @@
 // A list of named things kept in this browser, such as the saved instruments and the saved songs.
 
+import { isSameName as sameName } from '../core/origin';
 import type { PutBack, SavedItem, Shelf } from '../core/savings';
 import { savedChanged } from './savedChanges';
 import { savedLists } from './savedLists';
@@ -26,6 +27,9 @@ export class SavedStore<T> implements Shelf<T> {
       });
     } catch { return []; }
   }
+
+  /** What is stored, as text: the same for as long as nothing changes, for keeping what was worked out from it. */
+  get text(): string { return savedLists.getItem(this.key) || ''; }
 
   /** What is saved under this name, if anything. */
   find(name: string): SavedItem<T> | undefined {
@@ -74,7 +78,7 @@ export class SavedStore<T> implements Shelf<T> {
 }
 
 /** Whether two names count as the same. */
-export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export { isSameName as sameName } from '../core/origin';
 
 /** The name, or if one of those taken is the same, the name with the first free number after it: "Pad (2)". max: the most characters; ending: what always stands after the name. */
 export function freeName(name: string, taken: readonly string[], max: number, ending = ''): string {

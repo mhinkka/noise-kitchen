@@ -25,7 +25,7 @@ describe('what a tooltip opens', () => {
   });
 
   it('is found for every example song, and for the instruments in it', () => {
-    const named = songsToChoose(() => {}, '').categories().flatMap(c => c.items).flatMap(e => ('opens' in e && e.opens ? [e.opens] : []));
+    const named = songsToChoose(() => {}).categories().flatMap(c => c.items).flatMap(e => ('opens' in e && e.opens ? [e.opens] : []));
     expect(named).toHaveLength(EXAMPLE_SONGS.length);
     for (const r of named) expect(openedBy(r, now, shown)?.kind).toBe('song');
     const of = { song: 'example' as const, name: EXAMPLE_SONGS[0].name }, x = openedBy({ instrument: 'in', of, at: 0 }, now, shown);

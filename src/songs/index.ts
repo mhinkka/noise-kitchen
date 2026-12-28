@@ -1,6 +1,7 @@
 // The example songs in the Song menu: the list of them all, and which names are theirs. Each has its own file here.
 import type { SongCategory } from '../core/categories';
 import type { Song } from '../core/song';
+import { isSameName } from '../core/origin';
 import { categorizeSong, describeSong } from '../core/songShare';
 import { allegretto } from './allegretto';
 import { ambient } from './ambient';
@@ -26,7 +27,7 @@ export interface ExampleSong { name: string; make(): Song }
 
 /** desc: what the song is, how it is made and what to try, as Markdown in the style of the instruments' (see docs/recipes.md). */
 const exampleSong = (name: string, category: SongCategory, make: (name: string) => Song, desc: string): ExampleSong =>
-  ({ name, make: () => categorizeSong(describeSong(make(name), desc), category) });
+  ({ name, make: () => ({ ...categorizeSong(describeSong(make(name), desc), category), example: name }) });
 
 /** The credit of the songs written for the app, whose notes are from no score or MIDI file. */
 const OURS = '\n\nWritten by Noise Kitchen.';
@@ -127,7 +128,14 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     '**Try:**\n- turn **Prob 1** on COIN in Bells for more or fewer bells\n- change the tempo in the toolbar: the bells follow\n- click a chord in the row and choose another: the bells change with it\n- press **S** on Bells to hear them alone' + OURS),
 ];
 
-const names = new Set(EXAMPLE_SONGS.map(s => s.name.toLowerCase()));
+/** The example song of a name, ignoring case. */
+export const exampleNamed = (name: string | undefined): ExampleSong | undefined => EXAMPLE_SONGS.find(s => isSameName(s.name, name));
 
-/** Whether a name is an example song's. A song under such a name can be changed, but saved only once it is renamed. */
-export const isExampleSong = (name: string) => names.has(name.trim().toLowerCase());
+/**
+ * The example that a song is: one opened from the menu, with any changes, until it is renamed. It can be changed, but saved only once it is
+ * renamed. Undefined for the user's own, also one with the name of an example. See decision 186.
+ */
+export const exampleOf = (s: Song): ExampleSong | undefined => (s.example && isSameName(s.name, s.example) ? exampleNamed(s.example) : undefined);
+
+/** Whether a song is an example. */
+export const isExample = (s: Song) => !!exampleOf(s);

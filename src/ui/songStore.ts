@@ -1,10 +1,10 @@
 // Keeps the song in this browser: saved a moment after each change, and read back at start-up, by each tab its own. A rack
 // saved before there were songs becomes the first track of a new one, and its old copy is left alone.
-import { withInfo } from '../core/instrumentInfo';
+import { MAX_INSTRUMENT_NAME, tidyText } from '../core/instrumentInfo';
 import { bypassScripts } from '../core/scriptCode';
 import { restoreSong, updateInstruments, type Song } from '../core/song';
 import type { Patch } from '../core/types';
-import { withBuiltinGm } from '../presets';
+import { reopened } from './songLibrary';
 
 const KEY = 'modsynth.song.v1';
 /** The single rack saved before there were songs. Only read, so an older version of the app still finds it. */
@@ -30,7 +30,7 @@ export function withOldName(p: Patch): Patch {
   if (p.name !== undefined) return p;
   let name: string | null = null;
   try { name = localStorage.getItem(OLD_NAME_KEY); } catch { /* storage unavailable */ }
-  return withInfo(p, { name: name || 'Basic voice' });
+  return { ...p, name: tidyText(name || 'Basic voice', MAX_INSTRUMENT_NAME) };
 }
 
 /** Saves and loads the song. */
@@ -55,9 +55,9 @@ export class SongStore {
   load(): Song | null {
     const here = restoreSong(read(KEY, () => sessionStorage), null), song = here ?? restoreSong(read(KEY), null);
     this.mine = !!here;
-    if (song) return updateInstruments(song, withBuiltinGm);
+    if (song) return reopened(song);
     const old = restoreSong(null, read(OLD_RACK_KEY));
-    return old && updateInstruments(old, withOldName);
+    return old && reopened(updateInstruments(old, withOldName));
   }
 
   /** Notes a change, and saves it a moment later. */

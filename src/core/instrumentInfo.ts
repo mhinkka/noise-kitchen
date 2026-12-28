@@ -3,6 +3,7 @@
 import { defOf, isSub } from './subpatch';
 import { instrumentCategories, tidyCategory } from './categories';
 import { tidyGm, type GmProgram } from './generalMidi';
+import { isSameName } from './origin';
 import type { ModType, ModuleState, Patch } from './types';
 
 /** Instrument categories live in core/categories.ts; re-exported here for the code that uses both. */
@@ -31,16 +32,22 @@ export type ExampleInfo = Pick<InstrumentInfo, 'desc' | 'category' | 'gm'>;
 
 /**
  * Patch p with a new name, description, category or MIDI program. An empty description, no category and no program are left
- * out, so instruments without them look the same as before they existed.
+ * out, so instruments without them look the same as before they existed. With another name it is no built-in instrument any more.
  */
 export function withInfo(p: Patch, info: InstrumentInfo): Patch {
   const out: Patch = { ...p };
-  if (info.name !== undefined) out.name = info.name.slice(0, MAX_INSTRUMENT_NAME);
+  if (info.name !== undefined) {
+    out.name = info.name.slice(0, MAX_INSTRUMENT_NAME);
+    if (!isSameName(out.name, p.name)) out.builtin = false; // under another name it is the user's own
+  }
   if (info.desc !== undefined) { if (info.desc.trim()) out.desc = info.desc.slice(0, MAX_DESC); else delete out.desc; }
   if (info.category !== undefined) { const c = tidyCategory(info.category); if (c) out.category = c; else delete out.category; }
   if (info.gm !== undefined) { const g = tidyGm(info.gm); if (g) out.gm = g; else delete out.gm; }
   return out;
 }
+
+/** The instrument as the user's own, whatever it was made from. */
+export const ownInstrument = (p: Patch): Patch => (p.builtin === false ? p : { ...p, builtin: false });
 
 /**
  * One kind of module a rack uses: its name, its colour, and how many there are. For a sub-patch, sub
@@ -85,6 +92,8 @@ export function moduleUseText(u: ModuleUse) {
   return u.name + sub + (u.count > 1 ? ` ×${u.count}` : '');
 }
 
-/** An instrument under the name it was chosen by. info: an example instrument's details; others carry their own. */
-export const asChosen = (p: Patch, name: string, info?: ExampleInfo) =>
-  withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '', gm: info?.gm ?? p.gm ?? null });
+/** An instrument under the name it was chosen by. info: an example instrument's details, which make it that built-in instrument; others carry their own. */
+export const asChosen = (p: Patch, name: string, info?: ExampleInfo): Patch => {
+  const out = withInfo(p, { name, desc: info?.desc ?? p.desc ?? '', category: info?.category ?? tidyCategory(p.category) ?? '', gm: info?.gm ?? p.gm ?? null });
+  return { ...out, builtin: info ? name : out.builtin ?? false };
+};

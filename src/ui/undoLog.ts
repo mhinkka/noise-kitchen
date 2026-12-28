@@ -7,6 +7,7 @@ import { isOtherSong, sanitizeSong, updateInstruments, type Song } from '../core
 import { UndoParts } from '../core/undoParts';
 import { UndoStack, type Snapshot, type StepName } from '../core/undoStack';
 import { BUILD } from '../buildInfo';
+import { reopened } from './songLibrary';
 import { thisTab, type TabClaim } from './tabClaim';
 
 /** How many steps are kept, each way. */
@@ -131,8 +132,9 @@ export class UndoLog {
     const check = (s: Song): Song => {
       const known = checked.get(s);
       if (known) return known;
-      const good = same ? updateInstruments(s, recheckTypes) : sanitizeSong(s);
-      if (!good) throw new Error('A step of the undo history is damaged.');
+      const read = same ? updateInstruments(s, recheckTypes) : sanitizeSong(s);
+      if (!read) throw new Error('A step of the undo history is damaged.');
+      const good = same ? read : reopened(read); // as the song open is read back, which must be alike
       // One that is as it was stays the very same object, which is known to be stored; one that is not still shares what it can with the others
       const as = shared(s, good), out = as === s ? s : shared(before, as);
       checked.set(s, out);

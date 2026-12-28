@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { freshIds } from '../../src/core/patch';
 import { songFromPatch } from '../../src/core/song';
 import { renameSong } from '../../src/core/songShare';
-import { withInfo } from '../../src/core/instrumentInfo';
+import { asChosen, withInfo } from '../../src/core/instrumentInfo';
 import { PRESETS } from '../../src/presets';
 import { instrumentStore } from '../../src/ui/library';
 import { backToOriginal, Originals } from '../../src/ui/originals';
@@ -43,10 +43,19 @@ describe('the original of an instrument', () => {
   });
 
   it('is a built-in one of its name, put back under its name with new ids', () => {
-    const p = PRESETS.find(x => x.name === 'Synth violin')!, now = freshIds(withInfo(p.patch, { name: p.name }));
+    const p = PRESETS.find(x => x.name === 'Synth violin')!, now = freshIds(asChosen(p.patch, p.name, p));
     const s = songFromPatch(now), o = new Originals().of(s, s.tracks[0])!, back = backToOriginal(now, o);
     expect([back.name, back.category, back.gm]).toEqual([p.name, p.category, p.gm]);
     expect(back.modules.map(m => m.params)).toEqual(p.patch.modules.map(m => m.params));
     expect(back.modules.some(m => p.patch.modules.some(x => x.id === m.id))).toBe(false);
+  });
+
+  it('is never a built-in one for the user’s own of its name, nor the other way round', () => {
+    const p = PRESETS.find(x => x.name === 'Basic voice')!, mine = asChosen(song(p.name, 95).tracks[0].instrument, p.name);
+    const own = songFromPatch(mine), builtin = songFromPatch(asChosen(p.patch, p.name, p));
+    expect(find(own)).toBeUndefined();
+    instrumentStore.save(p.name, song(p.name, 300).tracks[0].instrument);
+    expect(cutoff(find(own))).toBe(300);
+    expect(cutoff(find(builtin))).toBe(p.patch.modules.find(m => m.type === 'vcf')!.params.cutoff);
   });
 });

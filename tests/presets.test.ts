@@ -5,7 +5,7 @@ import { defOf, flatten } from '../src/core/subpatch';
 import { levels } from '../src/core/subPath';
 import type { Patch } from '../src/core/types';
 import { tidyGm } from '../src/core/generalMidi';
-import { CATEGORIES, isPresetName, PRESETS, withBuiltinGm } from '../src/presets';
+import { CATEGORIES, presetNamed, PRESETS, withBuiltinGm } from '../src/presets';
 
 /** The modules from which a chain of cables leads into one of the given modules. */
 function feeding(p: Patch, into: Set<string>): Set<string> {
@@ -91,9 +91,8 @@ describe('presets', () => {
 
 describe('built-in instrument names', () => {
   it('are recognised whatever their case or spacing, and others are not', () => {
-    expect(isPresetName('Basic voice')).toBe(true);
-    expect(isPresetName('  basic VOICE ')).toBe(true);
-    expect(isPresetName('Basic voice 2')).toBe(false);
-    expect(PRESETS.every(p => isPresetName(p.name))).toBe(true);
+    expect(presetNamed('  basic VOICE ')?.name).toBe('Basic voice');
+    expect(presetNamed('Basic voice 2')).toBeUndefined();
+    expect(PRESETS.every(p => presetNamed(p.name) === p)).toBe(true);
   });
 });

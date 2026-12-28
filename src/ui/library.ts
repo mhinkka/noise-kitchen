@@ -2,8 +2,11 @@
 // Instrument properties dialog (instrumentDialog.tsx) uses these.
 import { withoutLines } from '../core/automation';
 import { instrumentFields, instrumentIn, isInstrumentFile } from '../core/fileText';
+import { ownInstrument } from '../core/instrumentInfo';
+import { distance } from '../core/originalInstrument';
 import { sanitize } from '../core/patch';
 import type { Patch } from '../core/types';
+import { presetNamed, withBuiltinGm } from '../presets';
 import { embedSamples } from './fileSamples';
 import { SavedStore } from './savedStore';
 
@@ -15,8 +18,27 @@ class InstrumentStore extends SavedStore<Patch> {
   save(name: string, p: Patch) { return super.save(name, withoutLines(p)); }
 }
 
-/** The instruments saved in this browser. */
-export const instrumentStore = new InstrumentStore('modsynth.library.v1', 'patch', x => sanitize(x));
+/** The instruments saved in this browser. All are the user's own. */
+export const instrumentStore = new InstrumentStore('modsynth.library.v1', 'patch', x => { const p = sanitize(x); return p?.builtin ? ownInstrument(p) : p; });
+
+/** The instruments saved, by name, as they were when last asked for: songs from before ask for one after another. */
+let namesakes = { text: '', of: new Map<string, Patch>() };
+function namesake(name: string): Patch | undefined {
+  const { text } = instrumentStore, key = name.toLowerCase();
+  if (text !== namesakes.text) namesakes = { text, of: new Map(instrumentStore.read().map(x => [x.name.trim().toLowerCase(), x.value])) };
+  return namesakes.of.get(key);
+}
+
+/**
+ * An instrument read back, which older versions did not mark as built in or as the user's own: under the name of a built-in one it is that
+ * one, unless it is more like one saved under that name. One that is built in gets its General MIDI program if it has none.
+ */
+export function toldInstrument(p: Patch): Patch {
+  const built = p.builtin === undefined && presetNamed(p.name ?? '');
+  if (!built) return withBuiltinGm(p);
+  const mine = namesake(built.name);
+  return withBuiltinGm({ ...p, builtin: mine && distance(p, mine) < distance(p, built.patch) ? false : built.name });
+}
 
 /** The instruments saved in this browser, skipping any that are damaged. */
 export const readLibrary = (): Saved[] => instrumentStore.read().map(({ value, ...x }) => ({ ...x, patch: value }));
@@ -31,6 +53,6 @@ export function fromFile(text: string): { name: string; patch: Patch; samples?: 
   try {
     const x = JSON.parse(text);
     const found = x && isInstrumentFile(x) ? instrumentIn(x) : null;
-    return found && { ...found, samples: x.samples };
+    return found && { ...found, patch: toldInstrument({ ...found.patch, name: found.name }), samples: x.samples };
   } catch { return null; }
 }

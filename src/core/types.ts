@@ -1,5 +1,6 @@
 // Shared data types for modules, patches and module documentation.
 // Voltages follow VCV Rack conventions: audio ±5 V, envelopes 0–10 V, gates 0/10 V, pitch 1 V/oct (0 V = C4).
+import type { Origin } from './origin';
 import type { AudioModule, AudioHost } from '../audio/AudioModule';
 import type { GmProgram } from './generalMidi';
 import type { LanePoint } from './lanes';
@@ -121,6 +122,6 @@ export interface DrumLayout { shown?: number[]; pads?: Record<number, number | n
 /**
  * A complete rack: modules in panel order, and the cables between them. The whole rack also carries
  * the instrument's name, description, category and General MIDI program (see core/instrumentInfo.ts), so Undo covers them; inside a
- * sub-patch they are unused.
+ * sub-patch they are unused. builtin: the built-in instrument it is, or false for the user's own (see core/origin.ts).
  */
-export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string; gm?: GmProgram; drums?: DrumLayout }
+export interface Patch { modules: ModuleState[]; cables: Cable[]; name?: string; desc?: string; category?: string; gm?: GmProgram; drums?: DrumLayout; builtin?: Origin }

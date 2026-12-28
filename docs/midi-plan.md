@@ -405,6 +405,6 @@ Recording the wheels into the lanes; loading a SoundFont; BLOW and NOTE MAP; dru
 - `noteTargets` sends notes to **every** KEYS and MIDI-CV. KIT in a rack with KEYS gets them too, so a kit layered with a synth
   plays both. Say so in KIT's help.
 - A note held by the sustain pedal takes a voice. Long pedals with 4 voices will cut notes, so prefer 8 for pianos and harps.
-- Built-in names are reserved (`isPresetName`). About 106 new ones may clash with instruments that users have saved: keep
+- Built-in names are reserved (`isPresetName`, until decision 186). About 106 new ones may clash with instruments that users have saved: keep
   those working, and let the saved one be loaded and renamed as any other.
 - Do not put song files found on the web into the repository without checking their licence; the tests build their own.

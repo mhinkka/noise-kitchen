@@ -22,6 +22,19 @@ export function counterparts(now: Patch, was: Patch): Map<string, ModuleState> {
   return out;
 }
 
+/** How far an instrument is from another, for telling which of two it was made from: above all by the modules only one of them has, and then by the knobs that differ. */
+export function distance(now: Patch, was: Patch): number {
+  const pairs = counterparts(now, was);
+  let far = 1000 * (now.modules.length + was.modules.length - 2 * pairs.size);
+  for (const m of now.modules) {
+    const w = pairs.get(m.id);
+    if (!w) continue;
+    far += Object.keys({ ...m.params, ...w.params }).filter(k => m.params[k] !== w.params[k]).length;
+    if (isSub(m) && isSub(w)) far += distance(m.sub.patch, w.sub.patch);
+  }
+  return far;
+}
+
 /** The same for the modules inside the sub-patch that a path leads to; none if the original has no such sub-patch. */
 export function counterpartsAt(now: Patch, was: Patch, path: SubPath): Map<string, ModuleState> {
   let a = now, b = was;

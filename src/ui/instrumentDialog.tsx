@@ -20,9 +20,10 @@ import { copyInstrument } from './copyThing';
 import { FileTab, type Note } from './fileTab';
 import { useLiveField } from './liveField';
 import { UsedSamples } from './samples/usedSamples';
+import { namesakeText, ReplaceMine } from './replaceMine';
 import { SavedItems } from './savedItems';
 import { sameName } from './savedStore';
-import { isPresetName } from '../presets';
+import { isBuiltin } from '../presets';
 import { ModuleChips } from './moduleChips';
 import { ResizeGrip } from './dialogResize';
 import { tabPanelProps, Tabs, type TabDef } from './tabs';
@@ -39,9 +40,11 @@ const TABS: readonly TabDef<Tab>[] = [{ id: 'general', label: 'General' }, { id:
  * instrument is not on a track but a copy from elsewhere (properties/storedDialogs.tsx), whose changes only Save keeps. onShare and onExportAudio close this dialog and open the
  * Share or Export audio dialog.
  */
-export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, onModules, onShare, onExportAudio, onClose }: {
+export function InstrumentDialog({ ctx, name, patch, onInfo, onOwn, onLoad, onSample, onModules, onShare, onExportAudio, onClose }: {
   ctx: BaseAudioContext; name: string; patch: Patch;
   onInfo(info: InstrumentInfo, fresh: boolean): void;
+  /** Makes a built-in instrument the user's own under its name. */
+  onOwn(): void;
   /** Opens the properties of a sample that the instrument plays. */
   onSample(id: string): void;
   /** Opens the properties of modules in it. */
@@ -55,7 +58,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, o
   const nameField = useLiveField((v, fresh) => onInfo({ name: v }, fresh));
   const typedName = patch.name ?? '', saveName = typedName.trim();
   /** A built-in instrument is locked: saving it and editing its description wait until it is renamed. */
-  const builtin = isPresetName(saveName);
+  const builtin = isBuiltin(patch);
   const modules = moduleSummary(patch), samples = sampleIds(patch);
 
   useEffect(() => {
@@ -67,20 +70,22 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, o
     return () => removeEventListener('keydown', esc);
   }, [onClose]);
 
-  /** The copy saved under this name, if any. */
-  const mine = builtin ? undefined : lib.find(x => sameName(x.name, saveName)), exists = !!mine;
+  /** The user's own saved under this name, if any. A built-in one is not that one, though it may replace it. */
+  const namesake = lib.find(x => sameName(x.name, saveName)), mine = builtin ? undefined : namesake, exists = !!mine;
   const forget = (n: string) => {
     const gone = deleteSaved(instrumentStore, n);
     setLib(instrumentStore.read());
     setNote(gone ? { t: !onLoad ? `Deleted “${n}” from this browser. Undo brings it back.` : `Deleted “${n}” from this browser. Undo brings it back. The rack keeps the instrument until you open another.` } : { t: 'This browser would not let the page change its stored data.', bad: true });
   };
-  const save = () => {
-    if (!saveName || builtin) return;
-    if (instrumentStore.save(saveName, patch)) {
-      setLib(instrumentStore.read());
-      setNote({ t: `Saved “${saveName}” in this browser.` });
-    } else setNote({ t: 'This browser would not let the page store data. Use Export file instead.', bad: true });
+  const keep = () => {
+    const kept = instrumentStore.save(saveName, patch);
+    setNote(kept ? { t: `Saved “${saveName}” in this browser.` } : { t: 'This browser would not let the page store data. Use Export file instead.', bad: true });
+    setLib(instrumentStore.read());
+    return kept;
   };
+  const save = () => { if (saveName && !builtin) keep(); };
+  /** Saves a built-in one over the user's own of the same name, which it is from then on. */
+  const replaceMine = () => { if (keep()) onOwn(); };
   const importText = async (text: string) => {
     const r = fromFile(text);
     if (!r) { setNote({ t: 'That is not an instrument file this rack understands.', bad: true }); return; }
@@ -101,7 +106,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, o
         <label htmlFor="inst-gm" data-tip-title="MIDI program" data-tip="Which instrument of General MIDI this one stands for. General MIDI is the standard list of 128 instruments that MIDI files choose from by number. It does not change the sound; search finds the instrument by the number and the name.">MIDI program</label>
         <GmPicker id="inst-gm" value={patch.gm} disabled={builtin} onChange={gm => onInfo({ gm }, true)} />
         {builtin
-          ? <p className="note lock" role="status">This is a built-in instrument. Give it a name of your own to change its description, category and MIDI program, and to save it.</p>
+          ? <p className="note lock" role="status">{namesake ? namesakeText('a built-in instrument', 'instrument') : 'This is a built-in instrument. Give it a name of your own to change its description, category and MIDI program, and to save it.'}</p>
           : !onLoad ? <p className="empty">This is not the instrument of a track: your tracks stay as they are. What you change here is kept when you press Save.</p>
           : <p className="empty">Changes apply at once; Undo takes them back. Saving under a new name keeps the old copy under its old name.</p>}
         <span className="instlabel">Used modules</span>
@@ -138,6 +143,7 @@ export function InstrumentDialog({ ctx, name, patch, onInfo, onLoad, onSample, o
             <button className="primary" disabled={!saveName || builtin} onClick={save}
               title={!saveName ? 'Give the instrument a name first' : builtin ? 'A built-in instrument: rename it to save your own version' : exists ? `Replaces the copy of “${saveName}” saved in this browser` : 'Keeps this instrument in this browser, under its name'}>
               Save</button>
+            {builtin && namesake && <ReplaceMine noun="instrument" name={namesake.name} onReplace={replaceMine} />}
             {mine && <DeleteSavedButton key={mine.name} remove={{ name: mine.name, run: () => forget(mine.name) }} />}
           </div>
         </footer>

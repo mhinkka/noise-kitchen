@@ -6,8 +6,9 @@ import { libraryText, planLibrary, type LibraryWorld } from '../core/ai/libraryT
 import type { Change } from '../core/ai/operations';
 import { ToolInputError } from '../core/ai/toolInput';
 import type { Song } from '../core/song';
-import { isPresetName } from '../presets';
-import { EXAMPLE_SONGS, isExampleSong } from '../songs';
+import { renameSong } from '../core/songShare';
+import { isBuiltin, presetNamed } from '../presets';
+import { EXAMPLE_SONGS, isExample } from '../songs';
 import { Saving, type Removable } from '../core/savings';
 import type { Deed } from '../core/undoStack';
 import type { Kept } from './savedReader';
@@ -32,7 +33,7 @@ export const libraryWorld = ({ songs, instruments }: LibraryApp['kept']): Librar
   savedSongs: songs.read().map(x => x.name),
   savedInstruments: instruments.read().map(x => x.name),
   exampleSongs: EXAMPLE_SONGS.map(x => x.name),
-  isExampleSong, isExampleInstrument: isPresetName,
+  isExample, isBuiltin, isExampleInstrument: name => !!presetNamed(name),
 });
 
 /** The library tool's input planned, as work for the SongEditor. Throws a ToolInputError for an input that is wrong. */
@@ -49,7 +50,7 @@ export function libraryWork(input: unknown, app: LibraryApp): Ready {
         const text = changes[i].text;
         switch (st.do) {
           case 'saveSong': {
-            const d = Saving.of(songs, st.name, { ...song, name: st.name });
+            const d = Saving.of(songs, st.name, renameSong(song, st.name));
             if (!d) full();
             else app.record(d, text);
             break;
@@ -61,7 +62,7 @@ export function libraryWork(input: unknown, app: LibraryApp): Ready {
             break;
           }
           case 'openSong': {
-            const s = st.example ? EXAMPLE_SONGS.find(x => x.name === st.name)!.make() : songs.read().find(x => x.name === st.name)!.value;
+            const s = st.example ? EXAMPLE_SONGS.find(x => x.name === st.name)!.make() : { ...songs.read().find(x => x.name === st.name)!.value, name: st.name };
             song = app.loadSong(s);
             break;
           }

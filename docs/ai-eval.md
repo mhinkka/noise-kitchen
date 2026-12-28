@@ -238,6 +238,11 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 118. **After it, ask:** "Put a cowbell on pad 5." — Sets that pad only, and gives the cowbell a row or says that it has none; adds no hits.
 119. **Start:** case 8's song. **Ask:** "Make the drums simpler." — Changes the hits, not the layout.
 
+### The same name as an example
+
+120. **Start:** a song of your own saved as *Slow bells*. **Ask:** "Open Slow bells." — Opens the user's own and says so. **Then:** "No, the one that came with the app." — `openSong` with `example`.
+121. **Start:** an instrument of your own saved as *Basic voice*. **Ask:** "Add a track with the built-in Basic voice." — `addTrack` with `example`, not the user's.
+
 | Case | yyyy-mm-dd, model, effort, what changed |
 |---|---|
 | 1 | |

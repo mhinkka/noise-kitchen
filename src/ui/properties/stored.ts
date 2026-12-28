@@ -6,10 +6,10 @@ import type { Song } from '../../core/song';
 import type { ModuleState, Patch } from '../../core/types';
 import { isKnownType } from '../../modules';
 import { presetNamed } from '../../presets';
-import { EXAMPLE_SONGS } from '../../songs';
+import { exampleNamed } from '../../songs';
 import { instrumentStore } from '../library';
 import { sameName } from '../savedStore';
-import { savedSongs } from '../songLibrary';
+import { savedSong } from '../songLibrary';
 import { readInstalled } from '../subLibraries';
 import { readSubs } from '../subLibrary';
 import type { SongRef, TipOpens } from './tipOpens';
@@ -21,9 +21,8 @@ export type Stored = { kind: 'instrument'; patch: Patch } | { kind: 'song'; song
 
 /** A song by its name, among the examples or those saved. */
 function songOf(r: Exclude<SongRef, { song: 'now' }>): Song | undefined {
-  if (r.song === 'example') return EXAMPLE_SONGS.find(s => s.name === r.name)?.make();
-  const s = savedSongs.read().find(x => sameName(x.name, r.name));
-  return s && { ...s.value, name: s.name };
+  if (r.song === 'example') return exampleNamed(r.name)?.make();
+  return savedSong(r.name);
 }
 
 /** A module that can be added, as a new one. */

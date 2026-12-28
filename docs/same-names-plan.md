@@ -1,6 +1,6 @@
 # Plan: two songs with the same name
 
-Nothing of this is built yet.
+All phases are built. What was decided on the way is in decision 186 of [decisions.md](decisions.md); the eval of phase 3 is still to be run by hand.
 
 ## The trouble
 

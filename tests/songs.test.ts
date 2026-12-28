@@ -11,7 +11,8 @@ import { placedSections } from '../src/core/sections';
 import { lastBarEnd, sanitizeSong, songEnd, type Song } from '../src/core/song';
 import { isEffectTrack } from '../src/core/sends';
 import { noteRoute, noteTargets, playsDrums, trackNotes } from '../src/core/songPlayback';
-import { EXAMPLE_SONGS, isExampleSong } from '../src/songs';
+import { presetNamed } from '../src/presets';
+import { EXAMPLE_SONGS, exampleNamed, exampleOf } from '../src/songs';
 import { melody, scoreClips, topLine } from '../src/songs/songKit';
 
 const SONGS = EXAMPLE_SONGS.map(s => [s.name, s] as const);
@@ -22,11 +23,14 @@ const played = (s: Song, track: number) => trackNotes(s, s.tracks[track], 0, son
 describe('example songs', () => {
   it('have names of their own, which are recognised', () => {
     expect(new Set(EXAMPLE_SONGS.map(s => s.name)).size).toBe(EXAMPLE_SONGS.length);
-    expect(isExampleSong(' canon IN d ')).toBe(true);
-    expect(isExampleSong('Canon in D 2')).toBe(false);
+    expect(exampleNamed(' canon IN d ')?.name).toBe('Canon in D');
+    expect(exampleNamed('Canon in D 2')).toBeUndefined();
+    expect(EXAMPLE_SONGS.every(s => exampleOf(s.make()) === s)).toBe(true);
   });
 
   it.each(SONGS)('%s loads unchanged, with valid cables', (name, s) => {
+    // Its instruments say which built-in ones they are, and need no guess when it is read back
+    expect(s.make().tracks.filter(t => t.instrument.builtin === undefined && presetNamed(t.instrument.name ?? '')).map(t => t.instrument.name)).toEqual([]);
     const warn = vi.spyOn(console, 'warn');
     const made = s.make();
     expect(warn).not.toHaveBeenCalled();

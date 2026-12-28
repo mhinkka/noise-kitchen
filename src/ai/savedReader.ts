@@ -50,10 +50,10 @@ export class SavedReader {
 
   /**
    * An instrument by name (case ignored), as the menus give it: a saved one first, as its name may be an example's renamed copy, then an
-   * example. Without lines, which belong to the song they were drawn in.
+   * example; only an example if that is asked for. Without lines, which belong to the song they were drawn in.
    */
-  instrument(name: string): Patch | undefined {
-    const mine = this.kept.instruments.read().find(isNamed(name));
+  instrument(name: string, example = false): Patch | undefined {
+    const mine = example ? undefined : this.kept.instruments.read().find(isNamed(name));
     if (mine) return withoutLines(mine.value);
     const ex = PRESETS.find(isNamed(name));
     if (!ex) return undefined;

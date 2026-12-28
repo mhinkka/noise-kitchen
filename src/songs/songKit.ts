@@ -6,7 +6,7 @@ import { parseChord, transposeChord, type Chord } from '../core/chords';
 import { putTimedChords, type TimedChord } from '../core/chordTrack';
 import { CABLE_COLORS } from '../core/cableColors';
 import { usualDuck } from '../core/ducking';
-import { withInfo } from '../core/instrumentInfo';
+import { asChosen } from '../core/instrumentInfo';
 import type { LyricLine } from '../core/lyrics';
 import { addLyrics, renameLyrics, showLyrics } from '../core/lyricSets';
 import { addScene, changeScene, putSlot } from '../core/launchGrid';
@@ -138,7 +138,7 @@ export const hold = (from: number, to: number): Clip => bars(from, to, melody('4
 export function example(name: string, credit?: string): Patch {
   const p = PRESETS.find(x => x.name === name);
   if (!p) throw new Error(`No example instrument called ${name}`);
-  return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category, gm: p.gm });
+  return asChosen(p.patch, p.name, { ...p, desc: credit ? `${p.desc}\n\n${credit}` : p.desc });
 }
 
 /** The longest a player's notes ring after they end, as the R knob of ADSR in seconds. */
