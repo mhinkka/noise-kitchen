@@ -37,7 +37,7 @@ class Page {
     this.log = new UndoLog(browser.db, tab, version, () => now);
   }
   /** Opens a song, as read from text, and makes some changes, each a step. */
-  async start(song: Song, own = false) { const s = await this.log.open(JSON.parse(JSON.stringify(song)), own); return { ...s, labels: s.undo.steps(s.song) }; }
+  async start(song: Song, own = false) { const s = await this.log.open(JSON.parse(JSON.stringify(song)), own); const { past, future } = s.undo.steps(s.song); return { ...s, labels: { past: past.map(x => x.label), future: future.map(x => x.label) } }; }
   close() { for (const [name, page] of this.browser.held) if (page === this) this.browser.held.delete(name); }
 }
 const song = songFromPatch({ ...voicePatch(), name: 'A' }), at = (vol: number) => mixTrack(song, song.tracks[0].id, { vol });
@@ -58,6 +58,9 @@ describe('UndoLog', () => {
     p.close();
     const again = await new Page(b, p.session).start(at(0.1), true);
     expect(again.labels).toEqual({ past: ['First'], future: ['Second'] });
+    const times = (u: typeof undo) => { const { past, future } = u.kept(9); return [...past, ...future].map(x => x.at); };
+    expect(times(again.undo)).toEqual(times(undo));
+    expect(times(undo).every(Number.isFinite)).toBe(true);
     expect(again.undo.undo(again.song)!.value).toEqual(song);
   });
 

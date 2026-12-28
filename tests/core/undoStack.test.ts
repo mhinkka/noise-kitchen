@@ -1,6 +1,6 @@
 // The undo stack: snapshots and deeds, each with a label that moves with it between Undo and Redo.
 import { describe, expect, it } from 'vitest';
-import { UndoStack, type Deed } from '../../src/core/undoStack';
+import { UndoStack, type Deed, type UndoSteps } from '../../src/core/undoStack';
 
 /** A deed that counts its undos and redos, and can refuse them. */
 function deed(ok = true): Deed & { log: string[] } {
@@ -8,7 +8,22 @@ function deed(ok = true): Deed & { log: string[] } {
   return { log, undo: () => { log.push('undo'); return ok; }, redo: () => { log.push('redo'); return ok; } };
 }
 
+/** The labels of steps alone. */
+const labels = ({ past, future }: UndoSteps) => ({ past: past.map(x => x.label), future: future.map(x => x.label) });
+
 describe('UndoStack', () => {
+  it('knows when each step was made, also once it is undone, and a transaction by its end', () => {
+    let now = 1000;
+    const u = new UndoStack<string>(undefined, undefined, () => now);
+    u.begin('a', 'One');
+    now = 2000; u.openTransaction('b');
+    expect(u.kept(9).past.map(x => x.at)).toEqual([1000, 2000]);
+    now = 3000; u.commit('c', 'Two');
+    now = 9000; u.undo('c');
+    expect(u.steps('b')).toEqual({ past: [{ label: 'One', at: 1000 }], future: [{ label: 'Two', at: 3000 }] });
+    expect(u.kept(9)).toEqual({ past: [{ label: 'One', at: 1000, value: 'a' }], future: [{ label: 'Two', at: 3000, value: 'c' }] });
+  });
+
   it('undoes and redoes a change, with its label both ways', () => {
     const u = new UndoStack<string>();
     u.begin('a', 'Renamed the song');
@@ -64,12 +79,12 @@ describe('UndoStack', () => {
     u.begin('c', 'Nothing'); // it ended where it began, so it is neither listed nor counted
     u.record(d, 'Deleted “Bass”');
     u.begin('c', 'Three');
-    expect(u.steps('d')).toEqual({ past: ['Three', 'Deleted “Bass”', 'Two', 'One'], future: [] });
+    expect(labels(u.steps('d'))).toEqual({ past: ['Three', 'Deleted “Bass”', 'Two', 'One'], future: [] });
     expect(u.jump('d', -3)).toBe('b');
-    expect(u.steps('b')).toEqual({ past: ['One'], future: ['Two', 'Deleted “Bass”', 'Three'] });
+    expect(labels(u.steps('b'))).toEqual({ past: ['One'], future: ['Two', 'Deleted “Bass”', 'Three'] });
     expect(d.log).toEqual(['undo']);
     expect(u.jump('b', 2)).toBe('c');
-    expect(u.steps('c')).toEqual({ past: ['Deleted “Bass”', 'Two', 'One'], future: ['Three'] });
+    expect(labels(u.steps('c'))).toEqual({ past: ['Deleted “Bass”', 'Two', 'One'], future: ['Three'] });
     expect(u.jump('c', 99)).toBe('d');
     expect(u.jump('d', 1)).toBeUndefined();
   });
@@ -80,7 +95,7 @@ describe('UndoStack', () => {
     u.record(deed(false), 'Deleted “Bass”');
     u.begin('b', 'Two');
     expect(u.jump('c', -3)).toBe('b');
-    expect(u.steps('b')).toEqual({ past: ['Deleted “Bass”', 'One'], future: ['Two'] });
+    expect(labels(u.steps('b'))).toEqual({ past: ['Deleted “Bass”', 'One'], future: ['Two'] });
   });
 
   it('keeps only the newest steps', () => {
@@ -158,22 +173,22 @@ describe('a transaction', () => {
   });
 
   it('gives the steps that can be stored, up to the first with a deed, and goes on from them', () => {
-    const u = new UndoStack<string>();
+    const u = new UndoStack<string>(undefined, undefined, () => 5);
     u.begin('a', 'A'); u.record(deed(), 'Deleted a sample'); u.begin('b', 'B'); u.begin('c', 'C');
     u.undo('d');
     const kept = u.kept(10);
-    expect(kept).toEqual({ past: [{ label: 'B', value: 'b' }], future: [{ label: 'C', value: 'd' }] });
+    expect(kept).toEqual({ past: [{ label: 'B', at: 5, value: 'b' }], future: [{ label: 'C', at: 5, value: 'd' }] });
     const v = new UndoStack<string>(undefined, kept);
-    expect(v.steps('c')).toEqual({ past: ['B'], future: ['C'] });
+    expect(labels(v.steps('c'))).toEqual({ past: ['B'], future: ['C'] });
     expect(new UndoStack(undefined, { past: ['x', 'y', 'z'].map(value => ({ label: value, value })), future: [] }).kept(2).past.map(s => s.value)).toEqual(['y', 'z']);
   });
 
   it('gives a transaction still open as a step, unless a deed is in it, and tells of every change', () => {
-    const u = new UndoStack<string>();
+    const u = new UndoStack<string>(undefined, undefined, () => 5);
     let told = 0;
     u.onChange = () => { told++; };
     u.begin('a', 'A'); u.openTransaction('b');
-    expect(u.kept(10).past).toEqual([{ label: 'A', value: 'a' }, { label: 'Changes cut short', value: 'b' }]);
+    expect(u.kept(10).past).toEqual([{ label: 'A', at: 5, value: 'a' }, { label: 'Changes cut short', at: 5, value: 'b' }]);
     u.record(deed(), 'Deleted a sample');
     expect([u.kept(10), told]).toEqual([{ past: [], future: [] }, 3]);
     u.commit('c', 'All'); u.undo('c');

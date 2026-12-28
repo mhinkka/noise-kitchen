@@ -5,7 +5,7 @@ import { recheckTypes } from '../core/patch';
 import { shared } from '../core/shared';
 import { isOtherSong, sanitizeSong, updateInstruments, type Song } from '../core/song';
 import { UndoParts } from '../core/undoParts';
-import { UndoStack, type Snapshot } from '../core/undoStack';
+import { UndoStack, type Snapshot, type StepName } from '../core/undoStack';
 import { BUILD } from '../buildInfo';
 import { thisTab, type TabClaim } from './tabClaim';
 
@@ -16,15 +16,17 @@ const SETTLE_MS = 400;
 /** Logs of closed tabs: how many are kept, for how long in ms, and how long after the start the others are deleted. */
 const MOST_LOGS = 5, KEEP_MS = 7 * 24 * 3600_000, TIDY_AFTER_MS = 10_000;
 
+/** A step as it is stored: its name and time, and the id of its song. */
+interface StoredStep extends StepName { song: string }
 /** What says which parts are in a log: the ids of its songs. It lies under the tab's name, and each part under that, "/" and its id. */
-interface Index { version: string; saved: number; song: string; past: { label: string; song: string }[]; future: { label: string; song: string }[] }
+interface Index { version: string; saved: number; song: string; past: StoredStep[]; future: StoredStep[] }
 /** A log read back. */
-interface Log { song: Song; past: Snapshot<Song>[]; future: Snapshot<Song>[] }
+interface Log { saved: number; song: Song; past: Snapshot<Song>[]; future: Snapshot<Song>[] }
 /** What a page starts with. */
 export interface UndoStart { song: Song; undo: UndoStack<Song> }
 
 const isIndex = (x: unknown): x is Index => !!x && typeof x === 'object' && typeof (x as Index).song === 'string' && [(x as Index).past, (x as Index).future]
-  .every(l => Array.isArray(l) && l.every(s => typeof s?.label === 'string' && typeof s.song === 'string'));
+  .every(l => Array.isArray(l) && l.every(s => typeof s?.label === 'string' && typeof s.song === 'string' && (s.at === undefined || Number.isFinite(s.at))));
 
 /** Whether two songs say the same. a may hold fields that are undefined, which a song read from text has not. */
 const alike = (a: Song, b: Song) => { const text = sanitizeSong(JSON.parse(JSON.stringify(a))); return !!text && shared(text, b) === text; };
@@ -115,7 +117,7 @@ export class UndoLog {
     if (!log) return null;
     if (alike(log.song, song)) return log;
     if (!own || isOtherSong(log.song, song)) return null;
-    return { song: shared(log.song, song), past: [...log.past, { value: log.song, label: 'Latest changes' }], future: [] };
+    return { ...log, song: shared(log.song, song), past: [...log.past, { value: log.song, label: 'Latest changes', at: log.saved }], future: [] };
   }
 
   async #read(name: string): Promise<Log | null> {
@@ -136,8 +138,8 @@ export class UndoLog {
       checked.set(s, out);
       return before = out;
     };
-    const [song, ...values] = songs.map(check), steps = [...index.past, ...index.future].map(({ label }, i) => ({ label, value: values[i] }));
-    return { song, past: steps.slice(0, index.past.length), future: steps.slice(index.past.length) };
+    const [song, ...values] = songs.map(check), steps = [...index.past, ...index.future].map(({ song: _, ...name }, i) => ({ ...name, value: values[i] }));
+    return { saved: Number(index.saved) || 0, song, past: steps.slice(0, index.past.length), future: steps.slice(index.past.length) };
   }
 
   /** What logs there are, the newest first. */
@@ -155,7 +157,7 @@ export class UndoLog {
       this.#waiting = false;
       const song = this.#song!, { past, future } = this.#undo.kept(MOST_STEPS);
       const { songs, fresh, gone } = this.#parts.store([song, ...past.map(s => s.value), ...future.map(s => s.value)]);
-      const steps = [...past, ...future].map(({ label }, i) => ({ label, song: songs[i + 1] }));
+      const steps = [...past, ...future].map(({ value: _, ...name }, i) => ({ ...name, song: songs[i + 1] }));
       const index: Index = { version: this.version, saved: this.now(), song: songs[0], past: steps.slice(0, past.length), future: steps.slice(past.length) };
       try {
         await this.db.change(new Map([[name, index], ...[...fresh].map(([id, x]) => [`${name}/${id}`, x] as const)]), gone.map(id => `${name}/${id}`));

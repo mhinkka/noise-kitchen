@@ -4,19 +4,22 @@
 /** Something done outside the value that Undo takes back. undo and redo say whether they could; if not, the step stays to be tried again. */
 export interface Deed { undo(): boolean; redo(): boolean }
 
+/** What a step is called, and when it was made, in ms as Date.now() gives it: missing for one stored before steps had a time. */
+export interface StepName { label: string; at?: number }
+
 /**
  * One step: the value as it was before the change, or a deed; and what the change did, in the user's words. A transaction's step
  * (Composite) holds both the value from before and the deeds done meanwhile, in the order they were done.
  */
-export type UndoStep<T> = { label: string } & ({ value: T; deeds?: Deed[] } | { deed: Deed });
+export type UndoStep<T> = StepName & ({ value: T; deeds?: Deed[] } | { deed: Deed });
 
 /** A step that is only the value from before its change, which can be stored; a deed cannot. */
-export interface Snapshot<T> { label: string; value: T }
+export interface Snapshot<T> extends StepName { value: T }
 /** Steps to keep, or kept: those to undo and to redo, each with the next one last. */
 export interface KeptSteps<T> { past: Snapshot<T>[]; future: Snapshot<T>[] }
 
 /** A transaction open: the value when it began and the deeds done since. */
-interface Open<T> { value: T; deeds: Deed[] }
+interface Open<T> { value: T; deeds: Deed[]; at: number }
 
 /** What undo or redo did: the step's label, and the value to show, or none when the step was a deed. */
 export interface UndoMove<T> {
@@ -27,8 +30,8 @@ export interface UndoMove<T> {
   done: boolean;
 }
 
-/** The labels of all steps: those that can be undone, the last done first, and those that can be redone, the next first. */
-export interface UndoSteps { past: string[]; future: string[] }
+/** All steps by name: those that can be undone, the last done first, and those that can be redone, the next first. */
+export interface UndoSteps { past: StepName[]; future: StepName[] }
 
 /** Most undo steps kept; the oldest are dropped beyond this. */
 export const MAX_UNDO_STEPS = 200;
@@ -49,8 +52,8 @@ export class UndoStack<T> {
   /** Told after every change of the steps. */
   onChange?: () => void;
 
-  /** kept: steps to go on with, as kept() gave them. */
-  constructor(private readonly max = MAX_UNDO_STEPS, kept?: KeptSteps<T>) {
+  /** kept: steps to go on with, as kept() gave them; now: the clock that says when a step is made. */
+  constructor(private readonly max = MAX_UNDO_STEPS, kept?: KeptSteps<T>, private readonly now = () => Date.now()) {
     if (kept) { this.past = [...kept.past]; this.future = [...kept.future]; }
   }
 
@@ -64,33 +67,33 @@ export class UndoStack<T> {
       for (let i = steps.length - 1; i >= 0 && out.length < room; i--) {
         const s = steps[i];
         if ('deed' in s || s.deeds?.length) break;
-        out.unshift({ label: s.label, value: s.value });
+        out.unshift({ ...UndoStack.nameOf(s), value: s.value });
       }
       return out;
     };
     if (!this.open) return { past: near(this.past, most), future: near(this.future, most) };
-    return { past: this.open.deeds.length ? [] : [...near(this.past, most - 1), { label: 'Changes cut short', value: this.open.value }], future: [] };
+    return { past: this.open.deeds.length ? [] : [...near(this.past, most - 1), { label: 'Changes cut short', at: this.open.at, value: this.open.value }], future: [] };
   }
 
   /** Records the value as it is before the changes that follow, with what they will do. Clears redo. In a transaction, the changes join it. */
-  begin(current: T, label: string): void { if (!this.open) this.push({ value: current, label }); }
+  begin(current: T, label: string): void { if (!this.open) this.push({ value: current, label, at: this.now() }); }
 
   /** Records a deed that was just done. Clears redo. In a transaction, the deed joins it. */
   record(deed: Deed, label: string): void {
-    if (this.open) { this.open.deeds.push(deed); this.onChange?.(); } else this.push({ deed, label });
+    if (this.open) { this.open.deeds.push(deed); this.onChange?.(); } else this.push({ deed, label, at: this.now() });
   }
 
   /** Whether a transaction is open. */
   get transacting() { return this.open !== null; }
 
   /** Opens a transaction: what changes from now until commit() is one step. Does nothing if one is open. */
-  openTransaction(current: T): void { this.open ??= { value: current, deeds: [] }; this.onChange?.(); }
+  openTransaction(current: T): void { this.open ??= { value: current, deeds: [], at: this.now() }; this.onChange?.(); }
 
   /** Ends the transaction as one step with this label, unless it changed nothing. Clears redo if it did. */
   commit(current: T, label: string): void {
     const t = this.open;
     this.open = null;
-    if (t && (t.deeds.length || t.value !== current)) this.push({ value: t.value, deeds: t.deeds, label });
+    if (t && (t.deeds.length || t.value !== current)) this.push({ value: t.value, deeds: t.deeds, label, at: this.now() });
     else this.onChange?.();
   }
 
@@ -135,8 +138,8 @@ export class UndoStack<T> {
     return value;
   }
 
-  /** The labels of every step that would change something, as jump() counts them. */
-  steps(current: T): UndoSteps { return { past: UndoStack.labels(this.past, current), future: UndoStack.labels(this.future, current) }; }
+  /** Every step that would change something, by name, as jump() counts them. */
+  steps(current: T): UndoSteps { return { past: UndoStack.names(this.past, current), future: UndoStack.names(this.future, current) }; }
 
   /** The label of the step Undo would take back, or undefined if there is none. */
   undoLabel(current: T): string | undefined { return UndoStack.next(this.past, current)?.label; }
@@ -158,13 +161,16 @@ export class UndoStack<T> {
     this.onChange?.();
   }
 
-  /** The labels of a stack's steps from its top, without those that would change nothing once the ones above them are gone. */
-  private static labels<T>(steps: readonly UndoStep<T>[], current: T): string[] {
-    const out: string[] = [];
+  /** A step's name and time alone. */
+  private static nameOf({ label, at }: StepName): StepName { return at === undefined ? { label } : { label, at }; }
+
+  /** The names of a stack's steps from its top, without those that would change nothing once the ones above them are gone. */
+  private static names<T>(steps: readonly UndoStep<T>[], current: T): StepName[] {
+    const out: StepName[] = [];
     let value = current;
     for (const s of [...steps].reverse()) {
       if (UndoStack.idle(s, value)) continue;
-      out.push(s.label);
+      out.push(UndoStack.nameOf(s));
       if ('value' in s) value = s.value;
     }
     return out;
@@ -202,7 +208,7 @@ export class UndoStack<T> {
       from.push(next);
       return { label: next.label, done: false };
     }
-    to.push({ value: current, label: next.label, ...(next.deeds?.length ? { deeds: next.deeds } : {}) });
+    to.push({ value: current, ...UndoStack.nameOf(next), ...(next.deeds?.length ? { deeds: next.deeds } : {}) });
     return { label: next.label, value: next.value, done: true };
   }
 

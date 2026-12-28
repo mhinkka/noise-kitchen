@@ -39,5 +39,6 @@
 .undo-list{max-width:min(420px,calc(100vw - 32px));max-height:min(60vh,480px);overflow-y:auto}
 .modmenu .undo-list button{width:100%;white-space:normal}
 .modmenu .undo-list button.undone{color:var(--faint)}
+.modmenu .undo-ago{margin-left:auto;padding-left:14px;flex:none;color:var(--faint);font-size:.85em;white-space:nowrap}
 .modmenu .undo-list button[aria-checked=true]{background:var(--accent-bg)}
 .modmenu .undo-list button[aria-checked=true]:is(:hover,:focus-visible){background:var(--accent-bg)}
