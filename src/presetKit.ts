@@ -1,12 +1,12 @@
 // Building blocks for writing presets: a compact wiring notation, a mono synth voice, scales for
 // QUANT, and wrapping modules into sub-patches as Ctrl+G does.
-import { buildPatch, makeModule, sanitize } from './core/patch';
+import { buildPatch, makeModule, sanitize, uid } from './core/patch';
 import { editSub, makeSub, type SubPort } from './core/subpatch';
 import { captureScene, morphScenes } from './core/scenes';
 import type { Scene } from './core/sceneData';
 import type { Multi } from './core/multi';
 import type { Wave } from './core/wavetable';
-import type { ModType, Patch } from './core/types';
+import type { Cable, ModType, Patch } from './core/types';
 
 /** A module in a preset: id, type, knob settings, and for a SAMPLER its sample, for a MULTI what it plays, or for a WAVE its wavetable. */
 export type M = [id: string, type: ModType, params?: Record<string, number>, sample?: string | Multi | Wave];
@@ -69,6 +69,20 @@ export const semi = (n: number) => n / 24;
 /** A patch with some knobs changed: changes holds new values by module id, then knob id. */
 export function withChanges(p: Patch, changes: Scene): Patch {
   return { ...p, modules: p.modules.map(m => (changes[m.id] ? { ...m, params: { ...m.params, ...changes[m.id] } } : m)) };
+}
+
+/**
+ * An instrument with more modules, and with cables written as in build. A new cable takes the place of one that went into the same jack.
+ * before: the module they stand in front of in the rack; at the end unless given.
+ */
+export function extended(p: Patch, mods: readonly M[], wires: string, before?: string): Patch {
+  const { modules, cables } = buildPatch(mods.map(([id, type, params]) => makeModule(type, id, params)), readWires(wires));
+  const taken = (c: Cable) => cables.some(x => x.to.m === c.to.m && x.to.p === c.to.p), at = p.modules.findIndex(m => m.id === before);
+  const place = at < 0 ? p.modules.length : at;
+  return {
+    ...p, modules: [...p.modules.slice(0, place), ...modules, ...p.modules.slice(place)],
+    cables: [...p.cables.filter(c => !taken(c)), ...cables.map(c => ({ ...c, id: uid('c') }))],
+  };
 }
 
 /**

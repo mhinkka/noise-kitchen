@@ -34,8 +34,8 @@ export const largo = (name: string): Song => makeSong(name, 84, [
   { name: 'English horn', instrument: player('English horn'), clips: [bars(4, 12, swell(TUNE, 0.75)), bars(20, 28, swell(TUNE, 0.8, 0.65))], vol: 0.85, pan: 0.1 },
   { name: 'Clarinet', instrument: player('Clarinet'), clips: [bars(12, 20, swell(MIDDLE, 0.65)), bars(40, 48, swell(TUNE, 0.6))], vol: 0.68, pan: -0.15 },
   { name: 'Flute', instrument: player('Flute'), clips: [bars(20, 28, swell(OVER, 0.5)), bars(32, 40, swell(moved(MIDDLE, 12), 0.6))], vol: 0.68, pan: 0.25 },
-  { name: 'Violins', instrument: player('Chorus strings'), hall: 0.5, clips: [bars(32, 40, swell(MIDDLE, 0.6, 0.85)), bars(40, 48, swell(CLIMB, 0.8, 1))], vol: 0.87, pan: -0.3 },
-  { name: 'Strings', instrument: player('Poly PWM strings'), hall: 0.5, clips: [
+  { name: 'Violins', instrument: player('Chorus strings'), hall: 0.2, clips: [bars(32, 40, swell(MIDDLE, 0.6, 0.85)), bars(40, 48, swell(CLIMB, 0.8, 1))], vol: 0.87, pan: -0.3 },
+  { name: 'Strings', instrument: player('Poly PWM strings'), hall: 0.2, clips: [
     bars(4, 12, swell(TUNE_CHORDS, 0.5)), bars(12, 20, swell(MIDDLE_CHORDS, 0.5)), bars(20, 28, swell(TUNE_CHORDS, 0.5)),
     bars(32, 40, swell(MIDDLE_CHORDS, 0.55, 0.75)), bars(40, 48, swell(CLIMB_CHORDS, 0.75))], vol: 0.42, pan: 0.2 },
   { name: 'Horns and trombones', instrument: player('French horn'), clips: [
@@ -44,4 +44,4 @@ export const largo = (name: string): Song => makeSong(name, 84, [
   { name: 'Contrabass', instrument: player('Contrabass'), clips: [
     bars(4, 12, swell(TUNE_LOW, 0.6)), bars(12, 20, swell(MIDDLE_LOW, 0.6)), bars(20, 28, swell(TUNE_LOW, 0.6)), bars(32, 40, swell(MIDDLE_LOW, 0.7)), bars(40, 48, swell(CLIMB_LOW, 0.85))], vol: 0.59 },
   { name: 'Timpani', instrument: player('Timpani'), clips: [bars(31, 32, ROLL), bars(39, 40, ROLL), bars(40, 48, swell(STROKES, 0.6), 2)], vol: 0.81 },
-], { vol: 0.81, hall: 0.3, sections: [['Chorale', 0], ['Theme', 4], ['Second theme', 12], ['Theme', 20], ['Chorale', 28], ['Second theme', 32], ['Theme', 40], ['Chorale', 48]], key: { root: 1, scale: 'major' }, chords: progression([NAMES.chorale, NAMES.tune, NAMES.middle, NAMES.tune, NAMES.chorale, NAMES.middle, NAMES.climb, NAMES.chorale].join(' '), 1), tempos: [{ beat: 46 * 4, bpm: 74 }, { beat: 48 * 4, bpm: 66 }] });
+], { vol: 0.98, hall: 0.12, sections: [['Chorale', 0], ['Theme', 4], ['Second theme', 12], ['Theme', 20], ['Chorale', 28], ['Second theme', 32], ['Theme', 40], ['Chorale', 48]], key: { root: 1, scale: 'major' }, chords: progression([NAMES.chorale, NAMES.tune, NAMES.middle, NAMES.tune, NAMES.chorale, NAMES.middle, NAMES.climb, NAMES.chorale].join(' '), 1), tempos: [{ beat: 46 * 4, bpm: 74 }, { beat: 48 * 4, bpm: 66 }] });

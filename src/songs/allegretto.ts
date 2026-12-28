@@ -19,9 +19,9 @@ export const allegretto = (name: string): Song => makeSong(name, 72, [
   { name: 'Horns', instrument: player('French horn', { solo: true }), clips: line(S.HORNS), vol: 0.3, pan: -0.35 },
   { name: 'Trumpets', instrument: player('Trumpet', { solo: true }), clips: line(S.TRUMPETS), vol: 0.26, pan: 0.3 },
   { name: 'Timpani', instrument: player('Timpani', { solo: true }), clips: clips(S.TIMPANI), vol: 0.34, pan: 0.2 },
-  { name: 'Violins 1', instrument: player('Chorus strings'), hall: 0.5, clips: clips(S.VIOLIN_1), vol: 0.52, pan: -0.5 },
+  { name: 'Violins 1', instrument: player('Chorus strings'), hall: 0.2, clips: clips(S.VIOLIN_1), vol: 0.52, pan: -0.5 },
   { name: 'Violins 2', instrument: player('Chorus strings'), clips: clips(S.VIOLIN_2), vol: 0.44, pan: -0.2 },
   { name: 'Violas', instrument: player('Viola'), clips: clips(S.VIOLA), vol: 0.38, pan: 0.2 },
   { name: 'Cellos', instrument: player('Synth cello'), clips: line(S.CELLO), vol: 0.36, pan: 0.4 },
   { name: 'Double basses', instrument: player('Contrabass', { solo: true }), clips: clips(S.BASS), vol: 0.36, pan: 0.5 },
-], { beatsPerBar: BAR, hall: 0.3, sections: [['Theme', 0], ['Middle', 101], ['Theme', 149], ['Fugue', 183], ['Theme', 213], ['Middle', 224], ['Ending', 246]], key: { root: 9, scale: 'minor' } });
+], { beatsPerBar: BAR, vol: 1.1, hall: 0.12, sections: [['Theme', 0], ['Middle', 101], ['Theme', 149], ['Fugue', 183], ['Theme', 213], ['Middle', 224], ['Ending', 246]], key: { root: 9, scale: 'minor' } });

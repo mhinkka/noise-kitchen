@@ -53,7 +53,7 @@ complete. A module is two files, `src/modules/<type>.ts` and its panel, `src/ui/
 
 ## Add an example instrument (preset)
 
-Presets are in `src/presets/`, one file per category (`bass.ts`, `pads.ts`, …), plus `subPresets.ts`
+Presets are in `src/presets/`, one file per category (`bass.ts`, `pads.ts`, …), plus `metal.ts` (made of others with `extended`), `subPresets.ts`
 (built from sub-patches), `scenePresets.ts` and `scriptPresets.ts`; those made for General MIDI are in `gm/`. Each is `{ name, category, desc, patch }`, with `gm`
 when it stands for a General MIDI program (1–128, as in GM's own list; one built-in instrument for each number).
 Such an instrument ends in `touch()` from `presets/parts.ts`, a VCA that follows the velocity. It must sound at the pitch written: to have it an octave down on the computer keyboard, use
@@ -101,6 +101,7 @@ Helpers in `src/presetKit.ts`:
 - `voice(prefix, wave, vco, vcf, env, level)` gives a VCO, VCF, ADSR and VCA voice.
 - `semi(n)` turns semitones into a SEQ-3x8 knob value.
 - `C_MINOR_PENTA` and `A_MINOR` are QUANT scales.
+- `extended(patch, mods, wires, before)` makes an instrument of another with more modules, and `withChanges(patch, changes)` with other knob settings.
 
 ### Built from sub-patches
 
@@ -132,6 +133,7 @@ category (one of `SONG_CATEGORIES` in `core/categories.ts`) and a Markdown descr
   used in other songs too.
 - **Give it its harmony:** `makeSong` takes the `key`, and the `chords` as text (`'Am F 2/ G E7'`, one to a bar unless a length says otherwise) or from
   `progression`. Add it to the test that compares the chords with the notes that play. `hall` gives all tracks one shared reverb, best with `player`.
+  Keep it low, about 0.1 to 0.2: every track adds to the same hall, so with many of them it covers the quiet ones. Rendered apart (`renderTracksApart`), it should be about 12 dB below the tracks together.
 - **Bars and keys that change:** `makeSong` takes `meters` and `keys`, each with the bar it starts at; `barStarts(meters)` gives the beat of a bar for the clips. `linked(clip, beats)`
   puts linked clips at several places, and one that also follows the chords (`following`, with its key) plays in every key. See `waltz.ts`.
 - **A sequencer needs a gate.** With its Run on it also plays while the song is stopped, so let the track's note open

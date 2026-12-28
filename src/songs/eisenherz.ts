@@ -4,8 +4,8 @@ import { humanizeNotes, type Humanizing } from '../core/humanize';
 import type { LyricLine } from '../core/lyrics';
 import type { Clip, Note, Song } from '../core/song';
 import type { Patch } from '../core/types';
-import { withChanges, type M } from '../presetKit';
-import { bars, example, extended, following, makeSong, melody, player, progression, sungLine } from './songKit';
+import { withChanges } from '../presetKit';
+import { bars, example, following, makeSong, melody, player, progression, sungLine } from './songKit';
 
 const BPM = 124, BAR = 4;
 /** Where the parts start, in bars, and what they are called. */
@@ -83,15 +83,6 @@ const guitarClips = (how: Humanizing, player: number): Clip[] => [
   byHand(END, OVER, melody('95% 6/ D2+A2+D3'), how, player),
 ];
 
-/** What makes the guitars rough: noise in the drive and under the string, and a tone that is a little different at every stroke. */
-const GRIT: M[] = [['gritnoise', 'noise', { level: 0.8 }], ['gritrandom', 'sh'], ['gritvca', 'vca', { level: 0.14 }]];
-const GRIT_WIRES = 'keys.gate>gritrandom.trig1 gritnoise.white>gritrandom.in2 gritrandom.out1>string.timbre gritrandom.out2>cab.cutoff gritnoise.pink>gritvca.in env.env>gritvca.cv gritvca.out>sum.i2 gritnoise.pink>fold.cv';
-/** The distortion guitar, harder and brighter. Each of the two has a sound of its own. */
-const guitar = (own: { timbre: number; fold: number; bias: number; drive: number; cutoff: number; cabDrive: number; release: number }): Patch => extended(withChanges(light('Distortion guitar'), {
-  keys: { v8: 1 }, string: { timbre: own.timbre, tcv: 0.3 }, fold: { fold: own.fold, bias: own.bias, drive: own.drive, cvamt: 0.15 }, cab: { cutoff: own.cutoff, drive: own.cabDrive, cv: 0.07 },
-  volume: { level: 0.42 }, env: { r: own.release }, plate: { wet: 0.07 },
-}), GRIT, GRIT_WIRES);
-
 // The drums, on the keys of the GM kit: C2 the bass drum, D2 the snare, F#2 the hi-hat, A#2 the open one, C#3 a crash, A3 another, and toms
 const PULSE = melody('0.5/ 90% C2 60% F#2 90% C2 60% F#2 90% C2 60% F#2 90% C2 60% F#2').map(n => ({ ...n, length: 0.2 }));
 const FILL = melody('0.2/ 95% C2 0.8/ - 0.2/ 95% C2 1.8/ - 0.2/ 95% C2 | 2/ - 0.25/ 80% D2 70% D2 85% D2 88% D3 92% B2 86% B2 96% G2 92% G2').map(n => ({ ...n, length: 0.2 }));
@@ -162,30 +153,30 @@ const CHOIR = melody('3.8/ 80% D4+F4+A4 0.2/ - 3.8/ D4+F4+A#4 0.2/ - 3.8/ C4+F4+
 
 /** The song, in bars: see PARTS. */
 export const eisenherz = (name: string): Song => makeSong(name, BPM, [
-  { name: 'Drums', hall: 0.06, instrument: extended(light('GM drum kit'), [['punch', 'comp', { thresh: -14, ratio: 3, att: 0.012, rel: 0.12, makeup: 4 }]], 'kit.l>punch.l kit.r>punch.r punch.outl>out.l punch.outr>out.r'),
+  { name: 'Drums', hall: 0.06, instrument: light('Punchy drum kit'),
     clips: [
       bars(4, 7, PULSE, 1), bars(7, 8, FILL), ...RIFFS.flatMap(([from, to]) => beat(from, to, RIFF_BEAT, 4)), ...VERSES.flatMap(from => beat(from, from + 16, VERSE_BEAT, 1)),
       ...CHORUSES.flatMap(from => beat(from, from + 8, CHORUS_BEAT, 2)), bars(75, 76, ROLL), bars(END, OVER, melody('0.2/ 100% C2 | 0.2/ 95% D2 | 2/ 100% C#3 | 2/ 95% A3')),
     ] },
-  { name: 'Bass', vol: 0.36, duck: { under: 'Drums', depth: 4, release: 0.12 },
-    instrument: extended(light('Picked bass', true), [['grit', 'fold', { fold: 0.4, bias: 0.15, drive: 0.65 }], ['cab', 'vcf', { cutoff: 3000, res: 0.05 }]], 'vel.out>grit.in grit.out>cab.in cab.lpf>out.l'),
+  { name: 'Bass', vol: 0.9, duck: { under: 'Drums', depth: 4, release: 0.12 },
+    instrument: light('Gritty bass', true),
     clips: [
       ...RIFFS.map(([from, to]) => byHand(from, to, again(BASS_RIFF, 4, 2), BASSIST, 3)),
       ...VERSES.map(from => following(byHand(from, from + 24, BASS_SONG, BASSIST, 3), 'shape', `${VERSE_CHORDS} ${VERSE_CHORDS} ${CHORUS_CHORDS}`, KEY)),
       following(byHand(84, 100, again(BASS_SONG.filter(n => n.start >= 64).map(n => ({ ...n, start: n.start - 64 })), 8, 2), BASSIST, 3), 'shape', `${CHORUS_CHORDS} ${CHORUS_CHORDS}`, KEY),
       byHand(END, OVER, melody('100% 6/ D1'), BASSIST, 3),
     ] },
-  { name: 'Guitar left', vol: 0.27, pan: -0.75, instrument: guitar({ timbre: 0.6, fold: 0.15, bias: 0.12, drive: 0.9, cutoff: 5000, cabDrive: 0.2, release: 0.8 }), clips: guitarClips(LEFT, 1) },
-  { name: 'Guitar right', vol: 0.29, pan: 0.75, instrument: guitar({ timbre: 0.7, fold: 0.2, bias: 0.08, drive: 0.86, cutoff: 4400, cabDrive: 0.25, release: 0.6 }), clips: guitarClips(RIGHT, 2) },
+  { name: 'Guitar left', vol: 0.71, pan: -0.75, instrument: light('Industrial guitar'), clips: guitarClips(LEFT, 1) },
+  { name: 'Guitar right', vol: 0.76, pan: 0.75, instrument: light('Dark industrial guitar'), clips: guitarClips(RIGHT, 2) },
   { name: 'Synth sequence', vol: 0.42, instrument: light('Bright plucks'), lines: { 'wave.pos': [[0, 0.02], [8, 0.35], [16, 0.2], [76, 0.1], [84, 0.4]] },
     clips: [...[[0, 16], [40, 60], [76, 84], [100, 104]].map(([from, to]) => bars(from, to, SEQUENCE, 1)), ...CHORUSES.map(from => following(bars(from, from + 8, SEQUENCE_CHORUS, 1), 'near', 'Dm', KEY))] },
-  { name: 'Deep voice line', vol: 1.05, hall: 0.15, instrument: withChanges(light('Charang lead', true), { env: { a: 0.02, s: 0.8 }, dly: { mix: 0.1 } }),
+  { name: 'Deep voice line', vol: 1.05, hall: 0.1, instrument: withChanges(light('Charang lead', true), { env: { a: 0.02, s: 0.8 }, dly: { mix: 0.1 } }),
     clips: [...VERSES.map(from => bars(from, from + 16, VOICE_VERSE, 8)), ...CHORUSES.map(from => bars(from, from + 8, chorusTune(0))), bars(BRIDGE, 76, VOICE_BRIDGE)] },
-  { name: 'Choir', vol: 0.4, hall: 0.35, instrument: withChanges(light('Choir pad'), { env: { a: 0.12, r: 0.6 }, dly: { mix: 0.12 } }),
+  { name: 'Choir', vol: 0.4, hall: 0.2, instrument: withChanges(light('Choir pad'), { env: { a: 0.12, r: 0.6 }, dly: { mix: 0.12 } }),
     clips: [...CHORUSES.map(from => bars(from, from + 8, CHOIR)), bars(72, 76, melody('3.8/ 60% D4+G4+A#4 0.2/ - 3.8/ 68% D4+F4+A#4 0.2/ - 7/ 80% C#4+E4+A4')), bars(END, OVER, melody('6/ 90% D3+A3+D4'))] },
   { name: 'Strings', vol: 0.85, instrument: withChanges(light('Chorus strings'), { env: { a: 0.08, r: 0.5 } }),
     clips: [bars(0, 8, melody('16/ 55% D3 65% D3 | 16/ - 8/ 60% A3 4/ 70% A#3 3.8/ 80% C#4')), ...CHORUSES.map(from => bars(from, from + 8, chorusTune(12)))] },
-  { name: 'Piano', vol: 0.75, hall: 0.35, instrument: light('Bright acoustic piano'), clips: [following(byHand(BRIDGE, 76, PIANO, PIANIST, 4), 'shape', BRIDGE_CHORDS, KEY)] },
+  { name: 'Piano', vol: 0.75, hall: 0.22, instrument: light('Bright acoustic piano'), clips: [following(byHand(BRIDGE, 76, PIANO, PIANIST, 4), 'shape', BRIDGE_CHORDS, KEY)] },
 ], {
   hall: 0, vol: 0.46, lyrics: { English: onTheTune(ENGLISH), German: onTheTune(GERMAN) }, sections: PARTS, key: KEY,
   chords: progression(['32/ Dm', RIFF_CHORDS, RIFF_CHORDS, VERSE_CHORDS, VERSE_CHORDS, CHORUS_CHORDS, RIFF_CHORDS, VERSE_CHORDS, VERSE_CHORDS, CHORUS_CHORDS, BRIDGE_CHORDS, RIFF_CHORDS, RIFF_CHORDS, CHORUS_CHORDS, CHORUS_CHORDS, RIFF_CHORDS, '8/ Dm'].join(' ')),

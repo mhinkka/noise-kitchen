@@ -10,14 +10,13 @@ import { withInfo } from '../core/instrumentInfo';
 import type { LyricLine } from '../core/lyrics';
 import { addLyrics, renameLyrics, showLyrics } from '../core/lyricSets';
 import { addScene, changeScene, putSlot } from '../core/launchGrid';
-import { buildPatch, makeModule, uid } from '../core/patch';
+import { uid } from '../core/patch';
 import { lastBarEnd, makeClip, type Clip, type Note, type Song, type TempoChange, type Track } from '../core/song';
 import type { Swing } from '../core/swing';
-import type { Cable, ModType, Patch } from '../core/types';
+import type { ModType, Patch } from '../core/types';
 import type { SongKey } from '../core/scales';
 import { sectionsFrom } from '../core/sections';
 import { PRESETS } from '../presets';
-import { readWires, type M } from '../presetKit';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const VEL = 0.8;
@@ -140,13 +139,6 @@ export function example(name: string, credit?: string): Patch {
   const p = PRESETS.find(x => x.name === name);
   if (!p) throw new Error(`No example instrument called ${name}`);
   return withInfo(p.patch, { name: p.name, desc: credit ? `${p.desc}\n\n${credit}` : p.desc, category: p.category, gm: p.gm });
-}
-
-/** An instrument with more modules, and with cables written as for a preset. A new cable takes the place of one that went into the same jack. */
-export function extended(p: Patch, mods: readonly M[], wires: string): Patch {
-  const { modules, cables } = buildPatch(mods.map(([id, type, params]) => makeModule(type, id, params)), readWires(wires));
-  const taken = (c: Cable) => cables.some(x => x.to.m === c.to.m && x.to.p === c.to.p);
-  return { ...p, modules: [...p.modules, ...modules], cables: [...p.cables.filter(c => !taken(c)), ...cables.map(c => ({ ...c, id: uid('c') }))] };
 }
 
 /** The longest a player's notes ring after they end, as the R knob of ADSR in seconds. */

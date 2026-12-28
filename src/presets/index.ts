@@ -16,6 +16,7 @@ import { GM_WINDS } from './gm/winds';
 import { GENERATIVE } from './generative';
 import { KEYS_PLUCKS } from './keys';
 import { LEADS } from './leads';
+import { METAL } from './metal';
 import { PADS } from './pads';
 import { SEQUENCES } from './sequences';
 import { SCENE_PRESETS } from './scenePresets';
@@ -42,6 +43,7 @@ export const PRESETS: Preset[] = [
   ...GENERATIVE,
   ...KEYS_PLUCKS,
   ...LEADS,
+  ...METAL,
   ...PADS,
   ...SEQUENCES,
   ...SUB_PRESETS,
