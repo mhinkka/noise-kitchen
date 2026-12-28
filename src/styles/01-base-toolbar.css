@@ -9,6 +9,8 @@ html{overflow:auto hidden}
 body{min-width:320px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
+/* The text cursor in the accent of the theme: left to the browser, it was black on dark fields on an iPad, within claude.ai. Set on the fields themselves, so that nothing it would inherit counts */
+:root :is(input,textarea){caret-color:var(--accent)}
 :focus-visible{outline:2px solid var(--solo);outline-offset:2px}
 
 .app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}

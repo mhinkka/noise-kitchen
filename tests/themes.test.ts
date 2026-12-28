@@ -70,7 +70,9 @@ const TEXT: [text: ColorName[], on: ColorName[]][] = [
 ];
 /** Lights, marks and thin lines that say something. Borders that only frame a button are left out: its text shows where it is. */
 const MARKS: [mark: ColorName[], on: ColorName[]][] = [
-  [list('solo focus select accent bad warn badEdge info meter key'), list('bg bar lane')], [list('strong'), list('lane clipBase')], [list('select solo was knobTick'), list('panelTop')], [list('select'), list('rack')],
+  [list('solo focus select accent bad warn badEdge info meter key'), list('bg bar lane')],
+  // The text cursor, on what fields are on
+  [list('accent'), list('well raised lifted soft')], [list('strong'), list('lane clipBase')], [list('select solo was knobTick'), list('panelTop')], [list('select'), list('rack')],
 ];
 /** Pairs of Mixed that were so before there were themes, and are kept. Christmas has the same pale panels. */
 const KNOWN = ['mixed onFill danger', 'dark onFill danger', 'mixed solo panelTop', 'mixed was panelTop', 'mixed select panelTop', 'mixed panelSel panelBottom', 'christmas solo panelTop', 'christmas was panelTop', 'christmas select panelTop'];

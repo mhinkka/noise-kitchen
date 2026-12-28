@@ -2580,7 +2580,7 @@ A new example, as *Eisenherz* was, can get a name that a user has already used. 
 
 ## 187. One measurement is one render, and a question is kept as it is asked
 
-After decision 184 Safari on an iPad still closed the page while the assistant balanced the mix of *Eisenherz*. That there is too little memory is a guess, as Safari tells nothing and cannot be tried here; what could be counted was that `measure_song` made 31 audio contexts for that song, and the assistant measures again after a change.
+After decision 184 Safari on an iPad still closed the page while the assistant balanced the mix of *Eisenherz*. That there is too little memory is a guess, as Safari tells nothing and cannot be tried here; what could be counted was that `measure_song` made 31 audio contexts for that song, and the assistant measures again after a change. With what follows, the same requests went through on the iPad without a crash (2026-12-28).
 
 - **All tracks are read from one render of the whole mix.** Each strip also plays into two channels of its own (`Engine.copyTracks`, `renderToRead`), up to 15 tracks as browsers take 32 channels. Tracks that rest in those bars share further renders of where they play. The mix is rendered without the limiter, which cost a second context each time. *Eisenherz* takes 3 contexts now, and 11 seconds instead of 17 in Chrome.
 - **The heaviest tracks are timed one after another in one context** (`measureParts`), which changes its rack while the render is paused. Firefox cannot pause a render, and still takes one for each.
