@@ -2590,7 +2590,7 @@ After decision 184 Safari on an iPad still closed the page while the assistant b
 
 ## 188. A quiet export needs no second audio context, and files are packed in pieces
 
-Exporting stems rendered each track in two audio contexts, one of them only for the limiter (decision 86), and held the whole sound three times over: 80 MB each for the three and a half minutes of *Eisenherz*, which has nine stems. That could close the page on an iPad as measuring did (decision 187). Nobody has seen it do so: this comes from reading the code.
+Exporting stems rendered each track in two audio contexts, one of them only for the limiter (decision 86), and held the whole sound three times over: 80 MB each for the three and a half minutes of *Eisenherz*, which has nine stems. That could close the page on an iPad as measuring did (decision 187). Nobody has seen it do so: this comes from reading the code. With what follows, exporting *Eisenherz* on an iPad went through without trouble (2026-12-28).
 
 - **The limiter is worked out where it does nothing but its fixed lift.** Below its threshold the browser's compressor only makes the sound louder by one gain and later by some frames. `limited` does the same to the mix in its place when the mix never peaks over 0.6. Most stems are that quiet; a louder mix goes through the limiter as before.
 - **The gain and the delay are measured, not written down,** once for each sample rate, with a click and some noise. A browser whose limiter does more than that to quiet sound is noticed by it, and always gets the second context. Firefox is one: its limiter changes the shape of quiet sound too. What Safari does is not known. In Chrome the two ways differ by less than 0.0000001 in all stems of *Eisenherz*.
