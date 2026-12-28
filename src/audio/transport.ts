@@ -241,9 +241,24 @@ export class Transport implements SongClock {
   playPassage(p: Passage, countIn = 0) {
     this.stop();
     this.home = this.cursor.beat;
-    this.cursor = { beat: p.from, time: -1, jump: true };
+    this.cursor = { beat: p.at ?? p.from, time: -1, jump: true };
     this.part = p;
     this.play(countIn, p.to);
+  }
+
+  /** Gives the passage that plays over and over other ends. Past the new end it goes on from the new start; before that start it plays on into it. */
+  movePassage({ from, to }: Passage) {
+    const { part, cursor } = this;
+    if (!part?.loop || (part.from === from && part.to === to)) return;
+    this.part = { ...part, from, to };
+    this.until = to;
+    if (cursor.beat >= to) {
+      this.started++;
+      this.releaseAll();
+      this.cursor = { beat: from, time: cursor.time, jump: true };
+      this.recent = [];
+    }
+    this.tell();
   }
 
   /** Changes whether the passage playing plays over and over. */

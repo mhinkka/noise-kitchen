@@ -27,8 +27,10 @@ const biggestStep = (x: Float32Array) => { let most = 0; for (let i = 1; i < x.l
 
 describe('WaveDsp', () => {
   it('plays a saw from C1 to C8 with nothing audible that is not one of its overtones, at the right pitch', () => {
-    const size = 131072, spectrum = new Spectrum(size), amps = new Float32Array(spectrum.bins), hzPer = SR / size;
+    // Low notes take a long look, as their overtones lie close together
+    const [long, short] = [131072, 32768].map(size => ({ size, spectrum: new Spectrum(size), hzPer: SR / size }));
     for (let octave = -3; octave <= 4; octave++) {
+      const { size, spectrum, hzPer } = octave < 0 ? long : short, amps = new Float32Array(spectrum.bins);
       for (const semi of [0, 5, 11]) {
         const hz = 261.6256 * 2 ** (octave + semi / 12), d = make({ hz: 261.6256, key: SAW.key, table: SAW });
         spectrum.amplitudes(play(d, size + 4800, () => octave + semi / 12), 4800, amps);

@@ -91,6 +91,36 @@ describe('Transport', () => {
     expect(heard).toEqual([[60], [], [60], []]);
   });
 
+  it('begins a passage further on or before it, and goes round in it from then on', () => {
+    load(song([note(60, 2, 1)]));
+    const places = (at: number) => { transport.seek(at); transport.playPassage({ from: 2, to: 4, loop: true, at }); const t0 = now, x = [0.5, 1.5, 2.5, 3.5].map(t => { run(t0 + t); return transport.position(); }); transport.stop(); return [...x, transport.position()]; };
+    const [inside, before] = [places(3), places(1)];
+    expect(inside[0]).toBeCloseTo(3.45, 1);
+    expect(inside.slice(1, 4).every(p => p >= 2 && p < 4)).toBe(true);
+    expect(before[0]).toBeCloseTo(1.45, 1);
+    expect(before[3]).toBeCloseTo(2.45, 1);
+    expect([inside[4], before[4]]).toEqual([3, 1]);
+  });
+
+  it('follows other ends given to a looping passage: past them from their start, before them on into them', () => {
+    load(song([note(60, 2, 1)]));
+    const t0 = now, at = (t: number) => { run(t0 + t); return transport.position(); };
+    transport.playPassage({ from: 0, to: 8, loop: true });
+    expect(at(5.05)).toBeCloseTo(5, 1);
+    transport.movePassage({ from: 1, to: 3 });
+    const after = [0.6, 1.6, 2.6, 3.6].map(t => at(5.05 + t));
+    expect(after.every(p => p >= 1 && p < 3)).toBe(true);
+    transport.movePassage({ from: 5, to: 6 });
+    expect(at(9.2)).toBeLessThan(5);
+    expect([14, 14.5, 15].map(at).every(p => p >= 5 && p < 6)).toBe(true);
+    expect(transport.playing).toBe(true);
+    // Played once, it keeps the end it has
+    transport.playPassage({ from: 0, to: 2 });
+    transport.movePassage({ from: 4, to: 6 });
+    expect(transport.passage).toMatchObject({ from: 0, to: 2 });
+    transport.stop();
+  });
+
   it('leaves no note sounding when bars are put in or taken out under it', () => {
     const s = song([note(60, 0, 6)]);
     for (const change of [(x: Song) => insertBeats(x, 4, 4), (x: Song) => deleteBeats(x, 0, 4)]) {

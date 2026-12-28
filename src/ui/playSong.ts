@@ -2,10 +2,10 @@
 import type { Engine } from '../audio/Engine';
 import { soundOn } from './soundOn';
 
-/** Plays the song from the playhead, or from its start when it is at the end; stops it if it plays. */
-export function playOrStop(engine: Engine) {
+/** Stops the song if it plays; otherwise plays it as playSong does, or in the way given. */
+export function playOrStop(engine: Engine, play = () => playSong(engine)) {
   if (engine.transport.playing) engine.transport.stop();
-  else playSong(engine);
+  else play();
 }
 
 /** Plays the song from beat `from`, or from the playhead (its start when it is at the end). Playing already, it moves there. */

@@ -30,7 +30,7 @@ export function LoopStrip({ song, zoom, grid, view, draft, edits }: StripView & 
     if (e.button !== 0 || !e.isPrimary) return;
     const part = (e.target as HTMLElement).dataset.part, beat0 = beatAt(e.clientX);
     pressDrag(e, {
-      scroller, inset,
+      scroller, inset, sideways: true,
       click: () => { if (part) { edits.change(toggleLoop, loopToggled(song)); select(); } },
       ...(part ? { hold: (x: number, y: number) => setMenu({ x, y }) } : {}),
       move: p => {

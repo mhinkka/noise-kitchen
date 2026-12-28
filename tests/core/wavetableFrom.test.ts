@@ -27,7 +27,7 @@ const all = (x: Float32Array, count = 8) => framesFromSound({ x, rate: RATE, fro
 describe('a wavetable from a recording', () => {
   it('takes the overtones of each place, low or high, all beginning together', () => {
     for (const hz of [90, 220, 660]) {
-      const found = all(voice(1, hz))!, first = asTones(found.frames[0]).tones, last = asTones(found.frames[7]).tones;
+      const found = all(voice(0.6, hz))!, first = asTones(found.frames[0]).tones, last = asTones(found.frames[7]).tones;
       expect(found.frames).toHaveLength(8);
       expect(Math.abs(found.notes[0] - (69 + 12 * Math.log2(hz / 440)))).toBeLessThan(0.3);
       expect([first[1], first[2], last[1], last[2]].map(v => Math.round(v * 5) / 5)).toEqual([1, 0, 0, 1]);

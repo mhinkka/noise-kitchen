@@ -47,7 +47,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
       if (beat !== last) transport.seek(last = beat);
     };
     go(e.clientX, e.altKey);
-    pressDrag(e, { scroller, inset, move: p => go(p.clientX, p.altKey) });
+    pressDrag(e, { scroller, inset, sideways: true, move: p => go(p.clientX, p.altKey) });
   };
   const keys = (e: React.KeyboardEvent) => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], at = transport.position();

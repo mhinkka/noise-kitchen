@@ -73,7 +73,7 @@ import { sampleMenu } from '../samples/sampleMenu';
 import { SectionRow } from './sectionRow';
 import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { SnapChoice } from './snapChoice';
-import { CursorLine, useCursorInSight, useTellCursor } from './timelineCursor';
+import { beatOfLine, CursorLine, placeOfPlayhead, timelineCursor, type CursorAt, useCursorInSight, useTellCursor } from './timelineCursor';
 import { useTellWindow } from './timelineWindow';
 import { useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
@@ -252,7 +252,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     const copied = copyOfSlots(song, slots.selected), first = song.tracks.find(t => Object.values(t.slots ?? {}).some(c => slots.selected.includes(c.id)));
     if (copied?.kind !== 'clips' || !first) return;
     setSettings({ launch: false });
-    clips.paste(copied, first.id, snapTo(transport.position(), grid), linked);
+    clips.paste(copied, first.id, placeOfPlayhead(transport, grid), linked);
   };
   const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse, onRebuild });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
@@ -343,13 +343,13 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       run: () => { const clip = clipOfChords(song); if (clip) clips.add(track.id, clip, `Wrote the chords on ${quoted(trackName(track))}`); },
     } : undefined;
   };
-  /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead, which then moves past them for the next paste. Returns whether it can go here. */
-  const paste = (copied: Thing, trackId: string, beat?: number, linked = false): boolean => {
+  /** Pastes a copied track after a track, or copied clips on it: at a beat, or at the playhead. moves: the playhead then goes to their end, for the next paste. Returns whether it can go here. */
+  const paste = (copied: Thing, trackId: string, beat?: number, linked = false, moves = beat === undefined): boolean => {
     if (copied.kind === 'track') given.onPasted(trackId, copied);
     else if (copied.kind !== 'clips') return false;
     else {
-      const end = clips.paste(copied, trackId, beat ?? snapTo(transport.position(), grid), linked);
-      if (beat === undefined && end !== undefined && !transport.playing) transport.seek(end);
+      const end = clips.paste(copied, trackId, beat ?? placeOfPlayhead(transport, grid), linked);
+      if (moves && end !== undefined && !transport.playing) transport.seek(end);
     }
     return true;
   };
@@ -359,13 +359,27 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     void appClipboard.fetch((x, shift) => { if (x.kind !== 'instrument') return pasteNow.current(x, trackId, beat, shift); givenNow.current.onPasted(trackId, x); return true; }, linked);
   };
   const mouseLane = useMouseLane();
-  /** A paste with the keys: copied clips go where the mouse is, if it is over a lane. */
+  /** The line that clips were pasted at last beside the lanes: until the mouse moves on, the next go after them, where the playhead is then. */
+  const spent = useRef<CursorAt | null>(null);
+  /** Where a paste goes while the line shows: exactly there, on the track whose lane the mouse is over, or else on the one given. Undefined for the playhead. */
+  const pointed = (trackId: string) => {
+    const at = mouseLane(), beat = beatOfLine(), line = timelineCursor.now;
+    if (at) return { trackId: at.trackId, beat: beat ?? snapTo(view.beatAt(at.x), grid), beside: null };
+    return beat === undefined || (line === spent.current && !transport.playing) ? undefined : { trackId, beat, beside: line };
+  };
+  /** Pastes at the line if it shows, and else at the playhead. */
+  const pasteAt = (x: Thing, at: ReturnType<typeof pointed>, trackId: string, linked: boolean) => {
+    if (!at || x.kind !== 'clips') return paste(x, trackId, undefined, linked);
+    spent.current = at.beside;
+    return paste(x, at.trackId, at.beat, linked, !!at.beside);
+  };
+  /** A paste with the keys. */
   const pasteByKey = (trackId: string, linked = false) => {
-    const at = mouseLane(), beat = at && snapTo(view.beatAt(at.x), grid);
-    appClipboard.ask(x => (at && x.kind === 'clips' ? paste(x, at.trackId, beat, linked) : paste(x, trackId, undefined, linked)), linked);
+    const at = pointed(trackId);
+    appClipboard.ask(x => pasteAt(x, at, trackId, linked), linked);
   };
   // Clips pasted where the keyboard is in no view that takes them
-  const takeClips = useLatest((x: ThingOf<'clips'>, shift: boolean) => (launch ? slots.paste(x, undefined, shift) : paste(x, shownId, undefined, shift)));
+  const takeClips = useLatest((x: ThingOf<'clips'>, shift: boolean) => (launch ? slots.paste(x, undefined, shift) : pasteAt(x, pointed(shownId), shownId, shift)));
   useEffect(() => appClipboard.takes('clips', (x, shift) => takeClips.current(x, shift)), [takeClips]);
   // A sound copied in the file manager goes where a copied clip would
   const takeSound = useLatest((f: File) => {
@@ -374,8 +388,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       if (to) void fileInSlot(f, to); else flash('There is no empty place in the grid for the track shown.');
       return;
     }
-    const at = mouseLane();
-    void placeAudioFile(engine.ctx, f, { trackId: at?.trackId ?? shownId, beat: snapTo(at ? view.beatAt(at.x) : transport.position(), grid) }, edits, flash);
+    void placeAudioFile(engine.ctx, f, pointed(shownId) ?? { trackId: shownId, beat: placeOfPlayhead(transport, grid) }, edits, flash);
   });
   useEffect(() => appClipboard.takesSound(f => takeSound.current(f)), [takeSound]);
   /** The links of the selected clips, whose others are marked. */

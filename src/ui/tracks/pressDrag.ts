@@ -21,6 +21,8 @@ export interface PressHandlers {
   scroller?: HTMLElement | null;
   /** What is dragged only goes up and down, so the view does not scroll sideways. */
   upDown?: boolean;
+  /** What is dragged only goes sideways, as on a ruler at the top, so the view does not scroll up or down. */
+  sideways?: boolean;
   /** How much of the scroller's left side is covered by the track headers, in pixels. */
   inset?: number;
   /** Moving scrolls the view instead of dragging, as for a finger on empty space. Clicks and holds still count. */
@@ -51,7 +53,7 @@ export function pressDrag(down: React.PointerEvent, h: PressHandlers) {
     if (!s) return;
     const r = s.getBoundingClientRect(), { scrollLeft, scrollTop } = s;
     if (!h.upDown) s.scrollLeft += edgeScroll(last.clientX, r.left + (h.inset ?? 0), r.right);
-    s.scrollTop += edgeScroll(last.clientY, r.top, r.bottom);
+    if (!h.sideways) s.scrollTop += edgeScroll(last.clientY, r.top, r.bottom);
     if (s.scrollLeft !== scrollLeft || s.scrollTop !== scrollTop) h.move(last);
     frame = requestAnimationFrame(scroll);
   };

@@ -11,6 +11,7 @@ import { drumTip } from '../drumTip';
 import { useKeyLabels } from '../computerKeys';
 import { useKeyboardThere } from '../keyboardThere';
 import { KeyCap } from '../keyCap';
+import { padLine } from '../padLine';
 import { usePointerKeys } from '../pointerKeys';
 import { soundOn } from '../soundOn';
 import { usePressedKeys } from './pressedKeys';
@@ -41,6 +42,7 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
   return (
     <div className="roll-keys" aria-hidden="true">
       {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined, pads?.get(p)) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}
+        style={drums ? padLine(p) : undefined}
         onContextMenu={drums && onMenu ? e => { e.preventDefault(); onMenu(p, e.clientX, e.clientY); } : undefined}>
         {drums ? <span>{drumName(p)}</span> : named(p, song) && pitchName(p, song)}{drums && pads?.has(p) && <kbd className="keycap padcap">{pads.get(p)}</kbd>}<KeyCap letter={letters.get(p)} />
       </div>)}

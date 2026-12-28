@@ -42,6 +42,11 @@ The timeline tells which beats it shows in `timelineWindow` (`ui/tracks/timeline
 - Step input is `useStepInput.ts` over `core/stepInput.ts`, the velocity strip `velocityStrip.tsx` over `core/velocityLane.ts` (it and `laneStrip.tsx` share `laneFrame.tsx`), hits are in `core/drumHits.ts` and what a click writes in `core/chordStamp.ts`.
 - All change the notes of the clip through `useNotes`. See decision 98.
 - Its own play and record buttons (`passageBar.tsx`, `usePassage.ts` in `ui/passage/`, shared with the recording editor) run a passage of the song on the same transport: see decision 19.
+- `resizeClip` keeps the notes a clip no longer covers, which splitting needs. Where the user moves the end, `withoutNotesPast` (`core/clipShorten.ts`, decision 190) then takes them out.
+- A paste starts exactly where the line of the mouse or the playhead shows: ask `beatOfLine`, wherever the mouse is while the line shows, and `placeOfPlayhead` (`ui/tracks/timelineCursor.tsx`), and do not snap it again, or clips pasted one after another overlap.
+- The beats chosen on the ruler are `Song.chosen` (`rangeIn` and `withRange` in `core/passage.ts`), shown as a preview while they are dragged.
+- The chosen beats have a menu for their notes (`ui/roll/useRangeMenu.tsx`). It and the keys go through `useNoteClipboard`, which copies them as a clip (`core/noteCopy.ts`, decision 189).
+- Space plays the song from the playhead, but over the notes of the piano roll or drum view from the line at the mouse (`playsFromLine` in `ui/tracks/timelineCursor.tsx`, asked by `useSpacePlays`), as a looping passage if the roll's Loop is on (`playFrom` in `usePassage.ts`). There it also takes Space from a control of the roll that was only clicked, not reached by keyboard.
 
 ## Linked clips
 

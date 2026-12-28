@@ -37,7 +37,9 @@ The plans the features were built from are `docs/*-plan.md`, each linked from th
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type check, then build `dist/index.html` (the whole app in one file) |
 | `npm run build:artifact` | The same into `dist-artifact/index.html` for the claude.ai artifact, without the page's own security policy (decision 55): update the artifact from this file |
-| `npm test` | Vitest, about 2400 tests, under twenty seconds |
+| `npm test` | Vitest, all of about 2500 tests, in some twelve seconds |
+| `npm run test:changed` | Only the tests that what is not committed can break (`tools/tests/`), often in a few seconds: use it while working. `-- main~3` also counts what was committed since then |
+| `npm run check:changed` | Type check, and those tests |
 | `npm run check:firefox` | Builds, then tries the app in the Firefox of this computer (`tools/firefox/`, decision 133): run it after changes to drawing, sound or storage, and add a check to `page.ts` for a fault that only a browser shows |
 | `npm run lint` | ESLint: React's rules of hooks |
 | `npm run check` | Type check, lint and tests: run this before calling a change done |
@@ -65,7 +67,7 @@ fails to parse makes Vitest report the whole file as failed; read the first erro
 
 **The engine never imports the UI:** nothing outside `ui/`, `App.tsx` and `main.tsx` may import React or anything of `ui/`, not even a type, so that songs can be read, changed and played by a program without a page. `tests/layers.test.ts` fails if something does. See decision 96.
 
-**Tests:** they run in two groups (`vitest.workspace.ts`, decision 97). Files that only call pure functions share the code each worker has loaded, so they must leave nothing behind in it;
+**Tests:** they run in two groups (`vitest.config.ts`, decision 97). Files that only call pure functions share the code each worker has loaded, so they must leave nothing behind in it;
 files that touch globals, storage, settings or the registry are found by their words and run alone. A rule that every preset, song or module must keep is one test that goes over them all and
 names the one at fault, not a test for each. Sounds are only as long as the check needs, and restarting the audio in a test is `renewed(engine)` (`tests/audio/fakeAudio.ts`), which does not wait for real.
 

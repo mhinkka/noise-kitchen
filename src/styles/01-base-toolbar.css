@@ -9,6 +9,9 @@ html{overflow:auto hidden}
 body{min-width:320px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
+/* What is on a control is no text to select, so that a drag or a double-click over the toolbars marks nothing. Fields among them still are, which Safari has to be told */
+button,select,summary,label,[role=button],[role=tab]{user-select:none;-webkit-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text}
 /* The text cursor in the accent of the theme: left to the browser, it was black on dark fields on an iPad, within claude.ai. Set on the fields themselves, so that nothing it would inherit counts */
 :root :is(input,textarea){caret-color:var(--accent)}
 :focus-visible{outline:2px solid var(--solo);outline-offset:2px}

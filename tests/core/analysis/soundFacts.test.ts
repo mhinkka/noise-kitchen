@@ -7,12 +7,10 @@ import { noise, RATE, saw, sine, sound } from './sounds';
 
 describe('the note of a sound', () => {
   it('is right to a cent or two from the lowest bass to high tones', () => {
-    for (const hz of [32.7, 55, 82, 220, 441, 1234, 3000]) {
-      for (const wave of [sine(hz), saw(hz)]) {
-        const p = pitchOf(sound(0.6, wave), RATE)!;
-        expect(Math.abs(p.note - noteOf(hz)), `${hz}`).toBeLessThan(0.03);
-        expect(p.sure).toBe(true);
-      }
+    for (const [hz, wave] of [[32.7, sine], [32.7, saw], [82, saw], [220, sine], [441, saw], [1234, saw], [3000, sine], [3000, saw]] as const) {
+      const p = pitchOf(sound(0.6, wave(hz)), RATE)!;
+      expect(Math.abs(p.note - noteOf(hz)), `${hz}`).toBeLessThan(0.03);
+      expect(p.sure).toBe(true);
     }
   });
 

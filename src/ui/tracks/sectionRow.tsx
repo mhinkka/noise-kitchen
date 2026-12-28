@@ -72,7 +72,7 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
     let now: Rearranging | undefined, place = '';
     const end = () => { setLifted(null); draft.preview(null); };
     pressDrag(e, {
-      scroller: view.scroller, inset: view.inset,
+      scroller: view.scroller, inset: view.inset, sideways: true,
       start: () => setLifted(x.index),
       move: p => {
         // The pointer is over the song as it was, so that what moves aside does not change where it lands
@@ -94,7 +94,7 @@ export function SectionRow({ song, engine, edits, view, draft, zoom, flash }: Om
     e.stopPropagation();
     const from = view.beatAt(e.clientX);
     pressDrag(e, {
-      scroller: view.scroller, inset: view.inset,
+      scroller: view.scroller, inset: view.inset, sideways: true,
       move: p => { const to = x.end + view.beatAt(p.clientX) - from; draft.preview(s => moveSectionEnd(s, x.index, to)); },
       drop: () => draft.commit(resized(x)),
       cancel: () => draft.preview(null),

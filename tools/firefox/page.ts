@@ -251,6 +251,17 @@ async function checks() {
     await press(/^Undo/);
     await until('The whole clip', () => Math.abs(all('.tl-lane [data-clip="late"]')[0].getBoundingClientRect().width - width) < 1);
   });
+  await check('lets no text on buttons be selected, but that in fields', async () => {
+    const styles = (e: Element) => frame.contentWindow!.getComputedStyle(e).userSelect, wrong = all('button,label,select').filter(e => styles(e) !== 'none');
+    must(!wrong.length, `these can be selected: ${wrong.slice(0, 5).map(e => e.textContent).join(', ')}`);
+    const fields = all('input:not([type=range],[type=checkbox],[type=radio],[type=color],[type=file]),textarea').filter(e => styles(e) !== 'text');
+    must(!fields.length, `the text of these fields cannot be selected: ${fields.map(e => e.outerHTML.slice(0, 120)).join(' ')}`);
+    const doc = frame.contentDocument!, range = doc.getSelection()!;
+    range.selectAllChildren(all('.bar, .tools, header')[0] ?? doc.body);
+    const marked = range.toString(), word = all('button').filter(seen).map(b => b.textContent!.trim()).find(t => t.length > 3 && marked.includes(t));
+    range.removeAllRanges();
+    must(!word, `“${word}” of a button is in the selection`);
+  });
   await check('selects a track by the background of its head', async () => {
     const names = () => all('.trk-name'), now = () => names().findIndex(n => n.getAttribute('aria-current') === 'true'), other = now() ? 0 : 1;
     const head = names()[other].closest('.trk-head')!, { PointerEvent, MouseEvent } = frame.contentWindow as Window & typeof globalThis;
@@ -305,6 +316,191 @@ async function checks() {
     await load(() => frame.contentWindow!.location.reload());
     await clip('notes'); await clip('take');
     await until('The playhead where it was', () => place() === '2.1');
+  });
+  await check('selects notes with a rectangle, plays from the mouse with Space, also in a loop, has a menu for the chosen beats, and keeps the selection over a reload', async () => {
+    await open({ song: testSong(), welcome: 1, settings: { view: 'split' } });
+    await closeDialogs();
+    await openClip('notes');
+    const notes = () => all('.roll .rn'), picked = () => all('.roll .rn.sel').length, app = () => frame.contentWindow as Window & typeof globalThis;
+    await until('The notes', () => notes().length > 8);
+    await wait(300);
+    const point = (type: string, on: Element, x: number, y: number) => on.dispatchEvent(new (app().PointerEvent)(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y }));
+    const drag = async (on: Element, a: [number, number], b: [number, number]) => { point('pointerdown', on, ...a); for (const k of [0.5, 1]) point('pointermove', on, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k); await wait(50); point('pointerup', on, ...b); await wait(150); };
+    // From the second note, which is not selected, to the fourth: none is moved, and all three rows are taken in
+    await press(/^Select$/, '.roll button');
+    const had = notes().map(n => n.style.left + n.style.top).join(), box = (i: number) => notes()[i].getBoundingClientRect(), [first, last] = [box(1), box(3)];
+    await drag(notes()[1], [first.left + 4, Math.max(...[1, 2, 3].map(i => box(i).bottom)) - 3], [last.left + 4, Math.min(...[1, 2, 3].map(i => box(i).top)) + 3]);
+    must(notes().map(n => n.style.left + n.style.top).join() === had, 'the rectangle moved or wrote notes');
+    must(picked() === 3, `${picked()} notes are selected and not 3`);
+    // The bar numbers choose what the roll plays
+    const ruler = all('.roll-bars')[0], r = ruler.getBoundingClientRect(), { scrollTop } = all('.roll-scroll')[0];
+    await drag(ruler, [first.left + 2, r.top + r.height / 2], [last.left + 2, r.top + r.height / 2]);
+    must(all('.roll-scroll')[0].scrollTop === scrollTop, 'choosing beats scrolled the notes up or down');
+    const part = () => all('.roll-part')[0]?.getBoundingClientRect(), chose = await until('The chosen beats', part), y = r.top + r.height / 2;
+    await press(/^Undo: Chose /);
+    must(!part(), 'Undo left the beats chosen');
+    await press(/^Redo: Chose /);
+    must(part()?.width === chose.width, 'Redo did not choose them again');
+    // Its ends, taken a little outside them: the other one stays
+    await drag(ruler, [chose.right + 6, y], [chose.right + 60, y]);
+    const wider = part();
+    must(wider.left === chose.left && wider.right > chose.right, 'dragging the right end moved the left one');
+    await drag(ruler, [chose.left - 6, y], [chose.left - 45, y]);
+    must(part().right === wider.right && part().left < chose.left, 'dragging the left end moved the right one');
+    for (let i = 0; i < 2; i++) await press(/^Undo: Chose /);
+    const range = all('.roll-part')[0].style.width;
+    // Space, with the button still in focus as after a click
+    const x = box(6).left + 3, grid = all('.roll-grid')[0];
+    all('.roll button').find(b => b.textContent === 'Select')!.focus({ focusVisible: false } as FocusOptions);
+    point('pointermove', grid, x, box(6).top + 3);
+    const space = () => { const e = new (app().KeyboardEvent)('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }); frame.contentDocument!.activeElement!.dispatchEvent(e); };
+    space();
+    await until('The seventh note', () => /^2\.[34]/.test(place()));
+    space();
+    await until('The song to stop', () => named('button', /^Play the song$/));
+    // With the loop of the roll on, from inside the chosen beats: it goes on past their end only by going round
+    await press(/^Loop the notes$/);
+    point('pointermove', grid, box(2).left + 3, box(2).top + 3);
+    space();
+    const heard = new Set<string>();
+    for (let i = 0; i < 50; i++) { await wait(50); heard.add(place()); }
+    must(heard.has('1.2') && heard.has('1.3') && !heard.has('2.1'), `the loop played ${[...heard].join(', ')}`);
+    // Other beats, chosen while it goes round: it goes on in those
+    await drag(ruler, [box(0).left + 2, y], [box(0).left + 12, y]);
+    await wait(300);
+    const then = new Set<string>();
+    for (let i = 0; i < 20; i++) { await wait(50); then.add(place()); }
+    must([...then].join() === '1.1', `after choosing the first beat the loop played ${[...then].join(', ')}`);
+    await press(/^Undo: Chose /);
+    space();
+    await until('The song to stop again', () => named('button', /^Play the song$/));
+    // The menu of the chosen beats
+    const inMenu = async (name: RegExp) => { ruler.dispatchEvent(new (app().MouseEvent)('contextmenu', { bubbles: true, cancelable: true, clientX: first.left + 6, clientY: r.top + r.height / 2 })); await press(name, '.modmenu button'); };
+    const count = notes().length;
+    await inMenu(/^Cut/);
+    must(notes().length < count, 'Cut left the notes');
+    await inMenu(/^Paste here/);
+    await until('The pasted notes', () => notes().length === count);
+    // The keys do the same: with no notes selected, for those in the chosen beats
+    const key = async (k: string, ctrlKey = false) => { all('.roll')[0].querySelector<HTMLElement>('.roll-scroll')!.dispatchEvent(new (app().KeyboardEvent)('keydown', { key: k, ctrlKey, bubbles: true, cancelable: true })); await wait(100); };
+    await drag(ruler, [chose.right - 2, y], [chose.right - 40, y]);
+    await press(/^Undo: Chose /);
+    must(!picked(), 'choosing beats left notes selected');
+    // A click on the chosen beats leaves all as it is, and a double-click selects their notes
+    const middle: [number, number] = [part().left + part().width / 2, y];
+    const twice = async () => { ruler.dispatchEvent(new (app().MouseEvent)('dblclick', { bubbles: true, cancelable: true, clientX: middle[0], clientY: y })); await wait(100); };
+    await drag(ruler, middle, middle);
+    must(!picked() && part()?.width === chose.width, 'a click on the chosen beats selected notes or let go of the beats');
+    await twice();
+    must(picked() > 0 && part()?.width === chose.width, 'a double-click on the chosen beats did not select their notes');
+    await twice();
+    must(!picked() && part()?.width === chose.width, 'a second double-click did not let go of the notes');
+    await twice();
+    // A drag of them moves both, as one step
+    const lefts = () => all('.roll .rn.sel').map(n => n.getBoundingClientRect().left).sort((a, b) => a - b), at0 = part().left, from0 = lefts(), all0 = notes().length;
+    await drag(ruler, middle, [middle[0] + (box(1).left - box(0).left), y]);
+    const by = part().left - at0;
+    must(by > 5 && Math.abs(part().width - chose.width) < 0.5, `the chosen beats moved by ${by} pixels`);
+    must(lefts().length === from0.length && lefts().every((x, i) => Math.abs(x - from0[i] - by) < 1) && notes().length === all0, 'their notes did not move along');
+    await press(/^Undo: Moved/);
+    must(Math.abs(part().left - at0) < 0.5, 'Undo did not bring the chosen beats back');
+    if (picked() !== from0.length) await twice();
+    must(lefts().join() === from0.join(), 'Undo did not bring their notes back');
+    await key('Escape');
+    must(!picked() && all('.roll').length > 0, 'Esc did not let go of the notes');
+    await key('c', true);
+    await key('Delete');
+    must(notes().length < count, 'Delete left the notes in the chosen beats');
+    await key('v', true);
+    await until('The notes pasted by the key', () => notes().length === count);
+    await key('x', true);
+    must(notes().length < count, 'Ctrl+X left the pasted notes');
+    await key('v', true);
+    await until('The cut notes, pasted by the key', () => notes().length === count);
+    // The menu of the notes pastes where it was opened, outside the chosen beats
+    await wait(100);
+    const free = box(count - 1), at = { bubbles: true, cancelable: true, clientX: free.right - 3, clientY: box(0).top - 60 };
+    all('.roll-grid')[0].dispatchEvent(new (app().MouseEvent)('contextmenu', at));
+    await press(/^Paste here/, '.modmenu button');
+    await until('Notes pasted at the mouse', () => notes().length > count);
+    await press(/^Undo: Pasted/);
+    await until('Them gone again', () => notes().length === count);
+    // So does the menu of the bar numbers, beside the chosen beats
+    ruler.dispatchEvent(new (app().MouseEvent)('contextmenu', { ...at, clientY: y }));
+    await press(/^Paste here/, '.modmenu button');
+    await until('Notes pasted from the bar numbers', () => notes().length > count);
+    await press(/^Undo: Pasted/);
+    await until('Those gone again', () => notes().length === count);
+    await inMenu(/^Select the notes/);
+    const chosen = picked();
+    await until('The song to stop', () => named('button', /^Play the song$/));
+    await load(() => frame.contentWindow!.location.reload());
+    await until('The notes again', () => notes().length > 8);
+    must(chosen > 0, 'Select in the menu selected nothing');
+    await until('The selected notes', () => picked() === chosen);
+    must(all('.roll-part')[0]?.style.width === range, 'the chosen beats are gone');
+  });
+  await check('pastes clips one after another without a gap or overlap, and exactly at the line of the mouse', async () => {
+    const song = testSong();
+    const [take] = song.tracks[1].clips, tracks = [song.tracks[0], { ...song.tracks[1], clips: [{ ...take, start: 24, length: 4.1 }] }];
+    await open({ song: { ...song, tracks }, welcome: 1, settings: { view: 'tracks' } });
+    await closeDialogs();
+    const clip = await until('The recording', () => all('.tl-clip.tl-audio')[0]), app = frame.contentWindow as Window & typeof globalThis;
+    const point = (type: string, on: Element, x: number, y: number) => on.dispatchEvent(new app.PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y }));
+    const ctrl = (k: string) => frame.contentDocument!.activeElement!.dispatchEvent(new app.KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
+    const placed = () => all('.tl-clip.tl-audio').map(c => c.getBoundingClientRect()).sort((a, b) => a.left - b.left), at = clip.getBoundingClientRect(), y = at.top + at.height / 2;
+    for (const type of ['pointerdown', 'pointerup']) point(type, clip, at.left + 9, y);
+    clip.focus();
+    await wait(100);
+    ctrl('c');
+    // Away from the lanes: at the playhead, which moves on to the end of what was pasted
+    point('pointermove', frame.contentDocument!.body, 1, 1);
+    for (const n of [2, 3]) { ctrl('v'); await until('A pasted clip', () => placed().length === n); await wait(100); }
+    const [a, b] = placed();
+    must(Math.abs(b.left - a.right) < 0.5, `the second clip starts ${(b.left - a.right).toFixed(2)} pixels from the end of the first`);
+    // Below the last track, where the line shows too: at the line, and the next one right after it
+    const scroll = all('.tl-scroll')[0].getBoundingClientRect(), body = all('.tl-body')[0];
+    point('pointermove', body, b.right + 33, scroll.bottom - 24);
+    must(!frame.contentDocument!.elementFromPoint(b.right + 33, scroll.bottom - 24)?.closest('.tl-lane'), 'there is no place below the tracks to try');
+    const below = (await until('The line below the tracks', () => all('.tl-cursor')[0])).getBoundingClientRect().left;
+    for (const n of [4, 5]) { clip.focus(); ctrl('v'); await until('A clip pasted from below the tracks', () => placed().length === n); await wait(100); }
+    const [, , c, d] = placed();
+    must(Math.abs(c.left - below) < 1.5, `from below the tracks the clip starts ${(c.left - below).toFixed(2)} pixels from the line`);
+    must(Math.abs(d.left - c.right) < 0.5, `from below the tracks the next clip starts ${(d.left - c.right).toFixed(2)} pixels from the end of the one before`);
+    for (let i = 0; i < 2; i++) await press(/^Undo: Pasted/);
+    // The mouse at both sides of the line, as that is at the nearest step of the grid
+    const lane = clip.closest('.tl-lane')!, wrong: string[] = [], sides = new Set<number>();
+    for (let i = 0; i < 14; i++) {
+      const x = b.right + 20 + i * 3;
+      clip.focus(); // Undo took the clip away that had the keyboard
+      point('pointermove', lane, x, y);
+      await wait(30);
+      const line = all('.tl-cursor')[0].getBoundingClientRect().left, menu = i % 2 > 0;
+      sides.add(Math.sign(Math.round(x - line)));
+      if (menu) {
+        lane.dispatchEvent(new app.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+        await press(/^Paste here/, '.modmenu button');
+      } else ctrl('v');
+      await until(`The clip pasted with the ${menu ? 'menu' : 'key'}, the mouse ${(x - line).toFixed(1)} from the line,`, () => placed().length === 4);
+      const off = placed()[2].left - line;
+      if (Math.abs(off) > 1.5) wrong.push(`${menu ? 'menu' : 'key'}, mouse at ${(x - line).toFixed(1)}: ${off.toFixed(1)}`);
+      await press(/^Undo: Pasted/);
+      await until('It gone again', () => placed().length === 3);
+    }
+    must(sides.has(-1) && sides.has(1), 'the mouse was not at both sides of the line');
+    must(!wrong.length, `clips do not start at the line: ${wrong.join('; ')}`);
+  });
+  await check('takes the notes past its end out of a clip made shorter, and brings them back with Undo', async () => {
+    await open({ song: testSong(), welcome: 1, settings: { view: 'split' } });
+    await closeDialogs();
+    await openClip('notes');
+    const notes = () => all('.roll .rn').length, had = await until('The notes', () => notes());
+    const clip = all('[data-clip=notes]')[0], app = frame.contentWindow as Window & typeof globalThis;
+    clip.focus();
+    clip.dispatchEvent(new app.KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true, cancelable: true }));
+    await until('The last notes to go', () => notes() < had);
+    await press(/^Undo: Resized/);
+    await until('The notes again', () => notes() === had);
   });
   await check('undoes after a reload what was done before it', async () => {
     await open({ song: { ...testSong(), name: `Undone ${Date.now()}` }, welcome: 1, settings: { view: 'split' } });

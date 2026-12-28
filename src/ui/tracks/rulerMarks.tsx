@@ -50,7 +50,7 @@ export function RulerMarks({ marks, className, zoom, grid, view, draft, move, mo
     e.stopPropagation();
     const { left, bottom } = e.currentTarget.getBoundingClientRect(), from = view.beatAt(e.clientX);
     pressDrag(e, {
-      scroller: view.scroller, inset: view.inset,
+      scroller: view.scroller, inset: view.inset, sideways: true,
       click: () => onOpen(left, bottom, beat),
       hold: (x, y) => onOpen(x, y, beat),
       move: p => {

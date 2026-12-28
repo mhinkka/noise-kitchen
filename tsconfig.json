@@ -9,7 +9,8 @@
     "noUnusedLocals": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "tests", "tools/firefox", "vite.config.ts", "vitest.config.ts", "vitest.workspace.ts"]
+  "include": ["src", "tests", "tools/firefox", "tools/tests", "vite.config.ts", "vitest.config.ts"]
 }

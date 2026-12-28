@@ -102,6 +102,9 @@ class AppClipboard {
     return !sent ? ' It can be pasted in this browser only, as the browser gave no access to the clipboard.' : !whole ? ' Its samples are too large for the clipboard, so another browser gets it without them: use a file there.' : '';
   }
 
+  /** Tells the user something about what is copied or pasted. */
+  say(text: string) { this.#app?.say(text); }
+
   /** What was copied last in this browser, or null. */
   read(): Thing | null { return this.#kept()?.thing ?? null; }
 

@@ -6,6 +6,7 @@ import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
 import { setTempoAt } from '../core/tempo';
 import { LoopIcon } from './loopIcon';
 import { playOrStop } from './playSong';
+import { playsFromLine } from './tracks/timelineCursor';
 import { loopToggled } from '../core/undoLabels';
 
 /** What the controls need to change the song (see History). */
@@ -20,13 +21,24 @@ const SPACE_TAKEN = 'input,textarea,select,button,a,[contenteditable=true],[role
 /** Whether the song is playing, as a hook. */
 const usePlaying = (engine: Engine) => useSyncExternalStore(engine.transport.subscribe, () => engine.transport.playing);
 
-/** Makes Space play and stop the song, wherever the buttons are. */
+/** The control Space belongs to, if any. overNotes: whether the mouse is over the notes of the piano roll, where a control of it that was only clicked, as Snap or Drum view, does not keep Space. */
+function takesSpace(target: EventTarget | null, overNotes: boolean): boolean {
+  const control = target instanceof Element ? target.closest(SPACE_TAKEN) : null;
+  if (!control) return false;
+  return !(overNotes && control.closest('.roll') && !control.closest('[role=dialog],.modmenu') && !control.matches(':focus-visible'));
+}
+
+/** Makes Space play and stop the song, wherever the buttons are. Over the notes of the piano roll it plays from the line at the mouse. */
 export function useSpacePlays(engine: Engine) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.(SPACE_TAKEN)) return;
+      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const play = playsFromLine();
+      if (takesSpace(e.target, !!play)) return;
       e.preventDefault();
-      playOrStop(engine);
+      // A button still in focus would be pressed as the key comes up
+      if (play) document.querySelector<HTMLElement>('.roll-scroll')?.focus({ preventScroll: true });
+      playOrStop(engine, play);
     };
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);

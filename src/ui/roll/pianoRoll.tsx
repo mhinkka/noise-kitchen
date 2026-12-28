@@ -8,7 +8,7 @@ import { STAMPS, type Stamp } from '../../core/chordStamp';
 import { hitLength } from '../../core/drumHits';
 import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
 import { LANE_KINDS, LANES } from '../../core/lanes';
-import { rangeOfNotes } from '../../core/passage';
+import { beatsAt, rangeOfNotes, type BeatRange } from '../../core/passage';
 import { drumName, RollRows } from '../../core/rollRows';
 import { inKey, keyAt, keyName, keysWithin, pitchName, type SongKey } from '../../core/scales';
 import { settled } from '../../core/chordFollow';
@@ -16,6 +16,7 @@ import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { trackName, type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { barStep, beatInClip, beatLine, gridOf, gridStep, placedClips, snapDown, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
+import { holdKey } from '../appClipboard';
 import { useRaf } from '../hooks';
 import { ModuleMenu } from '../moduleMenu';
 import { usePadNames, usePads } from '../usePads';
@@ -23,6 +24,7 @@ import { HumanizeMenu, type HumanizeAt } from '../humanizeMenu';
 import { humanTargets } from '../../core/humanize';
 import { FollowNote } from './followNote';
 import { LinkNote } from './linkNote';
+import { SelectNotesButton, useTouchThere } from '../selectMore';
 import { setSettings, useSettings } from '../settings';
 import { useKeptScroll } from '../viewMemory';
 import { barLines } from '../tracks/barLines';
@@ -45,6 +47,9 @@ import { HiddenDrumsLine } from './hiddenDrums';
 import { useDrumRows } from './useDrumRows';
 import { usePassage } from '../passage/usePassage';
 import { useNotes, type RollView } from './useNotes';
+import { notesCopied, useNoteClipboard } from './useNoteClipboard';
+import { rangeDrag } from './rangeDrag';
+import { useRangeMenu } from './useRangeMenu';
 import { useStepInput, useStepPlace } from './useStepInput';
 import { VelocityStrip } from './velocityStrip';
 import { notesLabel } from '../../core/undoLabels';
@@ -96,7 +101,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const [drumMenu, setDrumMenu] = useState<{ x: number; y: number; drum: number } | null>(null);
   const size = drumView ? DRUMS : PIANO, KEYS = size.keys;
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; /** The beat of the clip it was opened at. */ beat: number } | null>(null);
   const [human, setHuman] = useState<HumanizeAt | null>(null);
   const [coarse] = useState(() => matchMedia('(pointer:coarse)').matches), row = coarse ? size.touchRow : size.row;
 
@@ -120,21 +125,35 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     get scroller() { return scroller.current; },
     inset: KEYS,
   };
-  const steps = useStepPlace(clip, grid);
+  const steps = useStepPlace(clip, grid), touchThere = useTouchThere();
   const notes = useNotes({ clip, shown, edits, draft, view, grid, scale: rollScale && key ? keyOver : undefined, drums: drumView ? rows : undefined, stamp, songKey: keyOver, hear,
-    onPlace: steps.on ? steps.place : undefined, onMenu: (x, y) => setMenu({ x, y }), onClose });
+    onPlace: steps.on ? steps.place : undefined, onMenu: (x, y, onNote) => openMenu(x, y, onNote), onClose });
   const { selected } = notes;
   const stepping = useStepInput(engine, trackId, clip, steps, notes);
-  const passage = usePassage(engine, clip, recording), { range: chosen } = passage;
+  const passage = usePassage(engine, song, edits, clip, recording), { range: chosen } = passage;
   const launched = useLaunchedClip(engine, inGrid?.song ?? song, clipId, inGrid?.launch);
-  const length = chosen ? +(chosen.to - chosen.from).toFixed(2) : 0;
+  const place = chosen && beatsAt(song, clip, chosen);
+  const clipboard = useNoteClipboard({ engine, song, clip, range: chosen, notes, grid });
+  const rangeMenu = useRangeMenu({ range: chosen, clipboard, select: notes.select, title: place ?? '' });
+  /** Opens the menu of the chosen beats on them, on the bar numbers or an empty place among the notes, and that of the notes elsewhere. */
+  const openMenu = (x: number, y: number, onNote: boolean) => {
+    const beat = view.beatAt(x);
+    if (!onNote && chosen && beat >= chosen.from && beat < chosen.to) rangeMenu.open({ x, y }); else setMenu({ x, y, beat });
+  };
   /** Chooses the beats of the selected notes to play and record, or the whole clip without any. */
   const chooseNotes = () => passage.choose(rangeOfNotes(clip, selected, grid));
+  /** Chooses beats on the bar numbers. Notes selected before are let go, so that the keys mean those in the beats. */
+  const chooseBeats = (to?: BeatRange) => { passage.choose(to); if (to) notes.select([]); };
+  /** Selects the notes in the chosen beats, or lets go of them if all are selected. Those selected elsewhere stay so. */
+  const toggleRange = () => {
+    const own = clipboard.inRange, others = selected.filter(n => !own.includes(n));
+    notes.select(own.every(n => selected.includes(n)) ? others : [...others, ...own]);
+  };
   const onKey = (e: React.KeyboardEvent) => {
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest('input,select,textarea,button,[role=menu]');
     if (plain && e.shiftKey && e.code === 'Space') { if (!e.repeat) (inGrid ? launched.toggle : passage.play)(); return true; }
     if (plain && !inGrid && !e.shiftKey && e.key.toLowerCase() === 'r') { chooseNotes(); return true; }
-    return stepping.key(e) || notes.key(e);
+    return stepping.key(e) || clipboard.key(e) || notes.key(e);
   };
 
   // Opens around its notes, or around middle C, at the start of the clip
@@ -178,7 +197,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   // The line where the mouse is, at the start of the step a note put there would take. The timeline shows it too, and the other way round
   const cursor = useTellCursor((x, free) => {
     const at = clip.start + view.beatAt(x);
-    return { trackId, beat: Math.max(0, free ? at : snapDown(Math.max(0, at), grid)), apart: !!inGrid };
+    return { trackId, beat: Math.max(0, free ? at : snapDown(Math.max(0, at), grid)), apart: !!inGrid, play: passage.playFrom };
   });
   /** Where a place in the song is among the clip's notes, in pixels, or null if it is not on show here. */
   const cursorX = (at: CursorAt) => {
@@ -190,6 +209,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
 
   // The lines and numbers are those of the song, which the clip may start between
   const inSong = Math.max(0, clip.start + from), lines = { until: clip.start + from + beats, zoom, left: -(clip.start + from) * zoom };
+  const linesOfBars = barLines(song, lines, 'var(--ghost)', bar => bar);
   const barsShown = barsBetween(song, inSong, lines.until), every = barStep(Math.min(...barsShown.map(b => b.length)) * zoom);
   const numbers = barsShown.filter(b => b.index % every === 0 && b.start >= inSong - 1e-6).map(b => ({ bar: b.index + 1, beat: b.start - clip.start }));
 
@@ -217,7 +237,10 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   /** Opens Humanize at a place, for the selected notes or all. */
   const humanize = (x: number, y: number) => setHuman({ x, y, targets: humanTargets(song, [clipId], selected.length ? selected : notes.seen) });
   const pick = (act: string) => {
-    if (act === 'dup') notes.duplicate();
+    if (act === 'copy') clipboard.copy(selected);
+    else if (act === 'cut') clipboard.cut(selected);
+    else if (act === 'paste') clipboard.paste(Math.max(0, snapDown(clip.start + menu!.beat, grid) - clip.start));
+    else if (act === 'dup') notes.duplicate();
     else if (act === 'quantize') notes.quantize();
     else if (act === 'humanize') humanize(menu!.x, menu!.y);
     else if (act === 'key') notes.toKey(keyOver);
@@ -228,12 +251,13 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
 
   return (
     <section className="roll" aria-label="Piano roll" style={{ '--trk': track.color, '--row': `${row}px`, '--keys': `${KEYS}px` } as React.CSSProperties}
-      onKeyDown={e => { if (onKey(e)) { e.preventDefault(); e.stopPropagation(); } }}>
+      onKeyDown={e => { if (onKey(e)) { holdKey(e); e.stopPropagation(); } }}>
       <Toolbar id="roll" className="viewbar" nodes={{
         close: <CloseEditor what="the piano roll" onClose={onClose} />,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : barBeat(clip.start, song)}</span>,
-        play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={chosen && `${length} ${length === 1 ? 'beat' : 'beats'} from ${barBeat(clip.start + chosen.from, song)}`} />,
+        play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} />,
         others: !inGrid && <SoloToggle track={track} edits={edits} />,
+        select: !touchThere && <SelectNotesButton />,
         step: (<span className="tgroup">
           <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen?.from ?? 0)}
             title={steps.on ? 'Step: play a note or a chord, and it is written at the bright column, which then moves on. → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it. Steps are as long as Snap says.'
@@ -297,14 +321,14 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
         <div className="roll-body" {...cursor.body} style={{ width: KEYS + beats * zoom }}>
           <PassageRuler clip={clip} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => (beat - from) * zoom}
-            range={chosen} onChoose={inGrid ? undefined : passage.choose}
+            range={chosen} onChoose={inGrid ? undefined : chooseBeats} onPreview={passage.preview} onPick={toggleRange} mover={chosen && !inGrid ? rangeDrag({ clip, range: chosen, inRange: clipboard.inRange, notes, passage, draft, edits }) : undefined} lines={linesOfBars} onMenu={(x, y) => openMenu(x, y, false)}
             corner={drumView && <DrumsButton track={track} open={!!drumsAt} onOpen={(x, y) => setDrumsAt({ x, y })} />} />
           <div className="roll-main">
             <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} pads={padNames} onMenu={openDrumMenu} />
-            <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
+            <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); openMenu(e.clientX, e.clientY, !!(e.target as HTMLElement).closest('.rn')); }}
               style={{
                 height: rows.pitches.length * row,
-                background: `${barLines(song, lines, 'var(--ghost)', bar => bar)},${barLines(song, lines, 'var(--grid-line)', bar => gridStep(snap, bar) || beatLine(bar))},${painted}`,
+                background: `${linesOfBars},${barLines(song, lines, 'var(--grid-line)', bar => gridStep(snap, bar) || beatLine(bar))},${painted}`,
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
@@ -315,7 +339,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
                   style={{ left: (n.start - from) * zoom, width: (drumView ? hitLength(stepAt(clip.start + n.start, grid)) : n.length) * zoom, top: rows.rowOf(n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties}
                   title={`${nameOf(n)}, velocity ${Math.round(n.vel * 100)}%`}
                   onPointerDown={e => notes.noteDown(e, n, (e.target as HTMLElement).dataset.edge as 'start' | 'end' | undefined)}
-                  onDoubleClick={() => notes.noteDouble(n)}
+                  onDoubleClick={e => notes.noteDouble(e, n)}
                   onContextMenu={() => { if (!selected.includes(n)) notes.select([n]); }}>
                   {!drumView && <><i data-edge="start" /><i data-edge="end" /></>}
                 </div>
@@ -340,9 +364,13 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
       {drumMenu && <ModuleMenu {...drumMenu} title={drumName(drumMenu.drum)} onClose={() => setDrumMenu(null)}
         items={[{ act: 'hide', label: 'Hide this drum', disabled: rows.pitches.length < 2, tip: 'Takes its row away. Its hits stay, and a line under the rows tells of them.' }, ...(padsNow.shown ? [{ act: 'pad', label: 'Pad…', tip: 'Choose the pad of your controller that plays it: strike it, or take it from a list.' }] : []), { act: 'choose', label: 'Choose drums…' }]}
         onPick={act => { if (act === 'hide') drumEdits.toggle(drumMenu.drum, false); else setDrumsAt({ x: drumMenu.x, y: drumMenu.y, padOf: act === 'pad' ? drumMenu.drum : undefined }); }} />}
+      {rangeMenu.node}
       {menu && (
         <ModuleMenu x={menu.x} y={menu.y} title={says || 'Notes'} onClose={() => setMenu(null)} onPick={pick}
           items={[
+            { act: 'copy', label: 'Copy', keys: 'Ctrl+C', disabled: !selected.length },
+            { act: 'cut', label: 'Cut', keys: 'Ctrl+X', disabled: !selected.length },
+            { act: 'paste', label: 'Paste here', keys: 'Ctrl+V', disabled: menu.beat < 0 || menu.beat >= end || !notesCopied(), tip: 'Adds the copied notes from this place on. The key pastes at the start of the beats chosen on the bar numbers, or else where the mouse is.', sep: true },
             { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', disabled: !selected.length },
             { act: 'quantize', label: selected.length ? 'Quantize' : 'Quantize all', keys: 'Q', disabled: !grid || !notes.seen.length },
             { act: 'humanize', label: selected.length ? 'Humanize…' : 'Humanize all…', disabled: !notes.seen.length },

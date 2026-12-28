@@ -144,7 +144,9 @@
 /* KIT: a pad for every drum */
 .kitpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin:4px 2px}
 .kitpads button{position:relative;overflow:hidden;height:23px;min-width:0;padding:0 1px;border:1px solid var(--frame);border-radius:calc(4px*var(--corner));background:linear-gradient(180deg,var(--pad),var(--pad-low));color:var(--control-ink);font:600 11px/1 var(--cond);white-space:nowrap;cursor:pointer;touch-action:manipulation}
-/* Played by a pad of the MIDI controller */
+/* In the colour of its pad on a MIDI controller */
+.kitpads button{border-left-width:3px}
+/* Played by such a pad */
 .kitpads button.on-pad{border-color:var(--accent-ink);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
 .kitpads button:active{background:var(--pad-low)}
 .kitpads i{position:absolute;inset:0;background:color-mix(in srgb,var(--warn) 80%,transparent);opacity:0;pointer-events:none}

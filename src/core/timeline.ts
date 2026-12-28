@@ -182,7 +182,7 @@ const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 
 /**
  * A clip with its start or end moved to a beat, at least `min` beats from its other end. Its notes and lanes stay where they are in
- * the song, and those it no longer covers are kept for when it is made longer again. In a repeating clip, the
+ * the song, and those it no longer covers are kept: withoutNotesPast (core/clipShorten.ts) takes them out where the user moves the end. In a repeating clip, the
  * repeats stay where they are too. A linked clip whose start moves is linked no more, as its notes now start elsewhere in it.
  */
 export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = MIN_LENGTH): Clip {

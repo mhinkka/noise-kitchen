@@ -9,6 +9,7 @@ import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
 import { useLatest, useRaf } from '../hooks';
 import { useLiveNotes } from '../liveNotes';
 import { useMidiInput } from '../midi';
+import { padLine } from '../padLine';
 import { usePanelPads } from '../usePads';
 import { changedKnob } from '../../core/undoLabels';
 import { type KitAudio, PAD_VEL, JACKS, OUTS } from '../../modules/kit';
@@ -30,7 +31,7 @@ const PADS: readonly (readonly [note: number, label: string])[] = [
 /** The notes of the pads. */
 const DRUMS = PADS.map(([n]) => n);
 
-/** The pads of every drum: a press plays one, and each lights up when it is struck, from wherever. Those that a pad of the MIDI controller plays are marked. */
+/** The pads of every drum: a press plays one, and each lights up when it is struck, from wherever. Those that a pad of the MIDI controller plays are marked, and each has a line in the colour of such a pad. */
 function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: number): void }) {
   const audio = useAudio<KitAudio>(), pads = usePanelPads(DRUMS);
   const lights = useRef(new Map<number, HTMLElement>());
@@ -54,7 +55,7 @@ function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: num
       {PADS.map(([n, label]) => {
         const key = keyLabel(n - base);
         return (
-          <button key={n} aria-label={gmDrumName(n)} className={pads.has(n) ? 'on-pad' : undefined} {...drumTip(n, key, pads.get(n))}
+          <button key={n} aria-label={gmDrumName(n)} className={pads.has(n) ? 'on-pad' : undefined} style={padLine(n)} {...drumTip(n, key, pads.get(n))}
             onPointerDown={e => { if (e.button) return; held.current.set(e.pointerId, n); on(n); }}
             onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); on(n); off(n); } }}>
             <i ref={el => { if (el) lights.current.set(n, el); else lights.current.delete(n); }} />{label}

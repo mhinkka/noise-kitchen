@@ -114,6 +114,9 @@ export interface Scene {
   rounds?: number;
 }
 
+/** The beats chosen in a clip, counted from its start. */
+export interface ChosenBeats { clip: string; from: number; to: number }
+
 /** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
   tracks: Track[];
@@ -142,6 +145,8 @@ export interface Song {
   /** The scenes of its grid of clips to launch, in order; missing means it has none. */
   scenes?: Scene[];
   loop?: SongLoop;
+  /** The beats chosen in a clip, to play, record or edit: a part of the song so that Undo and a reload keep them. Ask rangeIn (core/passage.ts). */
+  chosen?: ChosenBeats;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
   /** A line that the master volume follows while the song plays (see core/mixLines.ts). */
@@ -673,6 +678,8 @@ export function sanitizeSong(x: unknown): Song | null {
   if (sections.length) out.sections = sections;
   Object.assign(out, sanitizeLyricSets(x.lyrics, x.lyricSets));
   if (scenes.length) out.scenes = scenes;
+  const { chosen } = x;
+  if (isRaw(chosen) && typeof chosen.clip === 'string' && isNumber(chosen.from) && isNumber(chosen.to) && chosen.from < chosen.to) out.chosen = { clip: chosen.clip, from: chosen.from, to: chosen.to };
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

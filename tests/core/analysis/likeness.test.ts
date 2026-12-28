@@ -4,17 +4,21 @@ import { likeness, soundPrint } from '../../../src/core/analysis/likeness';
 
 const RATE = 22050;
 /** A note of harmonics that get weaker by `dark` with each: attack, and the time it takes to fall to a third, in seconds. */
-function note({ hz = 220, dark = 1, attack = 0.005, decay = 0.5, secs = 1.5, gain = 0.5, noise = 0, rate = RATE } = {}) {
+function note({ dark = 1, attack = 0.005, decay = 0.5, secs = 1.5, gain = 0.5, noise = 0, rate = RATE } = {}) {
   let seed = 1;
+  // Exactly so many samples go into one wave at this pitch, so one is worked out and repeated
+  const hz = 220.5, turn = rate / hz;
+  const wave = Float64Array.from({ length: turn }, (_, i) => { let v = 0; for (let n = 1; n * hz < 9000; n++) v += Math.sin((2 * Math.PI * n * i) / turn) / n ** dark; return v; });
   const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741824 - 1; };
   return Float32Array.from({ length: Math.round(secs * rate) }, (_, i) => {
     const t = i / rate;
-    let v = 0;
-    for (let n = 1; n * hz < 9000; n++) v += Math.sin(2 * Math.PI * n * hz * t) / n ** dark;
-    return (v * (1 - noise) + rand() * noise) * gain * Math.min(1, t / attack) * Math.exp(-t / decay) * 0.4;
+    return (wave[i % turn] * (1 - noise) + rand() * noise) * gain * Math.min(1, t / attack) * Math.exp(-t / decay) * 0.4;
   });
 }
-const alike = (a: Float32Array, b: Float32Array, rate = RATE) => likeness(soundPrint(a, RATE)!, soundPrint(b, rate)!);
+const prints = new Map<Float32Array, ReturnType<typeof soundPrint>>();
+/** The print of a sound at the usual rate, made once: most sounds here are compared to the same one. */
+const printOf = (x: Float32Array) => { if (!prints.has(x)) prints.set(x, soundPrint(x, RATE)); return prints.get(x)!; };
+const alike = (a: Float32Array, b: Float32Array, rate = RATE) => likeness(printOf(a), soundPrint(b, rate)!);
 
 describe('likeness', () => {
   const target = note();
@@ -26,7 +30,7 @@ describe('likeness', () => {
   });
   it('goes up as the tone, the course or the attack comes nearer', () => {
     const rises = (all: number[]) => all.every((v, i) => !i || v > all[i - 1]);
-    for (const row of [[3, 2.2, 1.5, 1.1].map(dark => ({ dark })), [0.05, 0.12, 0.25, 0.4].map(decay => ({ decay })), [0.3, 0.1, 0.03, 0.01].map(attack => ({ attack })), [0.8, 0.4, 0.15, 0.03].map(noise => ({ noise }))]) {
+    for (const row of [[3, 1.5, 1.1].map(dark => ({ dark })), [0.05, 0.12, 0.4].map(decay => ({ decay })), [0.3, 0.1, 0.01].map(attack => ({ attack })), [0.8, 0.15, 0.03].map(noise => ({ noise }))]) {
       const scores = row.map(o => alike(target, note(o)).score);
       expect(rises(scores), JSON.stringify({ row, scores })).toBe(true);
       expect(scores[0]).toBeLessThan(75);

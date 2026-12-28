@@ -8,10 +8,19 @@ import type { RollRows } from '../../core/rollRows';
 import { nearestInKey, stepsBetween } from '../../core/scales';
 import { MIN_LENGTH, type Clip, type Note } from '../../core/song';
 import { snapDown, snapTo, stepAt, stepEnd, type Grid } from '../../core/timeline';
-import { pressDrag } from '../tracks/pressDrag';
+import { pressDrag, type PressHandlers } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
-import { addsToSelection } from '../selectMore';
+import { addsToSelection, selectsByButton } from '../selectMore';
 import { notesLabel } from '../../core/undoLabels';
+import { keptOf, useLeft } from '../viewMemory';
+
+/** What tells a note from the others of its clip over a reload of the page. */
+const markOf = (n: Note) => `${n.pitch}@${n.start}`;
+/** The notes that were selected before a reload. */
+function keptNotes(clip: Clip): readonly Note[] {
+  const marks = keptOf('selected-notes', clip.id);
+  return Array.isArray(marks) ? clip.notes.filter(n => marks.includes(markOf(n))) : [];
+}
 
 /** The piano roll as a drag sees it. */
 export interface RollView {
@@ -38,16 +47,17 @@ const JUST_ADDED = 500;
  * The notes' state and handlers. clip: the clip as it is in the song; shown: with a drag's change. hear plays a note
  * for as long as the press lasts, and null ends it. scale: the key at each beat of the clip that new and moved notes are kept in, if any; Alt goes past it. drums: the rows of the
  * drum view while it shows, where a click switches a hit on or off. stamp: what a click writes elsewhere, with the song's key at each beat for its chords. onPlace:
- * takes the clicks on empty places instead, as step input does. onMenu opens the menu of the selected notes.
+ * takes the clicks on empty places instead, as step input does. onMenu opens the menu at a point: of the selected notes, or for an empty place.
  */
 export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, stamp, songKey, hear, onPlace, onMenu, onClose }: {
   clip: Clip; shown: Clip; edits: SongEdits; draft: Draft; view: RollView; grid: Grid; scale?: KeyOver; drums?: RollRows; stamp: Stamp; songKey?: KeyOver;
-  hear(notes: readonly Pick<Note, 'pitch' | 'vel'>[]): void; onPlace?(beat: number): void; onMenu(x: number, y: number): void; onClose(): void;
+  hear(notes: readonly Pick<Note, 'pitch' | 'vel'>[]): void; onPlace?(beat: number): void; onMenu(x: number, y: number, onNote: boolean): void; onClose(): void;
 }) {
-  const [picked, select] = useState<readonly Note[]>([]);
+  const [picked, select] = useState(() => keptNotes(clip));
   const [box, setBox] = useState<Box | null>(null);
   // Notes that are gone, as after an undo, are no longer selected, nor are the hits of a drum that has lost its row
   const selected = picked.filter(n => shown.notes.includes(n) && (!drums || drums.has(n.pitch)));
+  useLeft('selected-notes', selected.length ? { of: clip.id, value: selected.map(markOf) } : null);
   /** The notes that are seen, which is what "all" means here: a drum without a row keeps its hits. */
   const seen = drums ? clip.notes.filter(n => drums.has(n.pitch)) : clip.notes;
   /** What the next note drawn is like: as the last one worked on. */
@@ -84,7 +94,23 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     select(pick);
   };
 
-  /** A press on a note: selects it, or drags the selection; with Ctrl or ⌘ it drags copies. edge: the end that is dragged instead. */
+  /** What a drag from a press does that selects the notes in a box, besides those selected before. */
+  const boxDrag = (e: React.PointerEvent): Pick<PressHandlers, 'move' | 'drop' | 'cancel'> => {
+    const beat0 = beatAt(e.clientX), at = pitchAt(e.clientY), prev = selected;
+    return {
+      move: p => {
+        const b = beatAt(p.clientX), to = pitchAt(p.clientY);
+        const area = { a: Math.min(beat0, b), b: Math.max(beat0, b), low: Math.min(at, to), high: Math.max(at, to) };
+        setBox(area);
+        const inside = notesIn(seen, area.a, area.b, area.low, area.high);
+        select([...prev, ...inside.filter(n => !prev.includes(n))]);
+      },
+      drop: () => setBox(null),
+      cancel: () => { setBox(null); select(prev); },
+    };
+  };
+
+  /** A press on a note: selects it, or drags the selection; with Ctrl or ⌘ it drags copies. While Select is on, a drag from a note not selected draws a box. edge: the end that is dragged instead. */
   const noteDown = (e: React.PointerEvent, note: Note, edge?: 'start' | 'end') => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.stopPropagation();
@@ -92,13 +118,14 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     if (mouse && !was && !add) select([note]);
     if (mouse) hear([note]);
     const beat0 = beatAt(e.clientX), pitch0 = pitchAt(e.clientY), prev = selected;
+    const boxes = selectsByButton(e) && !was;
     const side = !drums && (mouse || was) ? edge : undefined; // a hit has no length to change
     let moving: readonly Note[] = [], copying = false, sounding = note.pitch;
     pressDrag(e, {
       scroller, inset,
       // A finger moves only a selected note, so that the roll can be scrolled from anywhere else
-      pan: !mouse && !was,
-      hold: (x, y) => { if (!was) select([note]); onMenu(x, y); },
+      pan: !mouse && !was && !boxes,
+      hold: (x, y) => { if (!was) select([note]); onMenu(x, y, true); },
       click: () => {
         hear([]);
         if (drums && !add) { put([note], [], notesLabel('Removed', 1)); return; }
@@ -122,26 +149,16 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
       },
       drop: () => { hear([]); draft.commit(notesLabel(copying ? 'Copied' : side ? 'Resized' : 'Moved', moving.length)); },
       cancel: () => { hear([]); draft.preview(null); select(prev); },
+      ...(boxes && { start: () => hear([]), ...boxDrag(e) }),
     });
   };
 
-  /** A press on an empty place: a click adds a note, and a drag draws one, or with Shift or Ctrl selects the notes in a box. */
+  /** A press on an empty place: a click adds a note, and a drag draws one, or with Shift, Ctrl or Select selects the notes in a box. */
   const gridDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     const mouse = e.pointerType === 'mouse', beat0 = beatAt(e.clientX), at = pitchAt(e.clientY), pitch = fit(at, beat0, e.altKey), prev = selected;
     if (addsToSelection(e)) {
-      pressDrag(e, {
-        scroller, inset,
-        move: p => {
-          const b = beatAt(p.clientX), to = pitchAt(p.clientY);
-          const area = { a: Math.min(beat0, b), b: Math.max(beat0, b), low: Math.min(at, to), high: Math.max(at, to) };
-          setBox(area);
-          const inside = notesIn(seen, area.a, area.b, area.low, area.high);
-          select([...prev, ...inside.filter(n => !prev.includes(n))]);
-        },
-        drop: () => setBox(null),
-        cancel: () => { setBox(null); select(prev); },
-      });
+      pressDrag(e, { scroller, inset, hold: (x, y) => onMenu(x, y, false), click: () => { if (selectsByButton(e)) select([]); }, ...boxDrag(e) });
       return;
     }
     const start = Math.max(0, below(beat0, e.altKey ? 0 : grid));
@@ -152,7 +169,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     if (mouse && inside && !onPlace) hear(written(0));
     pressDrag(e, {
       scroller, inset, pan: !mouse,
-      hold: (x, y) => onMenu(x, y),
+      hold: (x, y) => onMenu(x, y, false),
       click: () => {
         hear([]);
         if (onPlace) { select([]); onPlace(beat0); return; }
@@ -182,7 +199,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     if (mouse && inside && !there.length) hear([{ pitch, vel }]);
     pressDrag(e, {
       scroller, inset, pan: !mouse,
-      hold: (x, y) => onMenu(x, y),
+      hold: (x, y) => onMenu(x, y, false),
       click: () => {
         hear([]);
         if (!inside) select([]);
@@ -204,8 +221,8 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     });
   };
 
-  /** A double click on a note removes it. In the drum view one click does. */
-  const noteDouble = (note: Note) => { if (!drums && performance.now() - added.current > JUST_ADDED) put([note], [], notesLabel('Removed', 1)); };
+  /** A double click on a note removes it, unless its clicks select. In the drum view one click does. */
+  const noteDouble = (e: React.MouseEvent, note: Note) => { if (!drums && !addsToSelection(e) && performance.now() - added.current > JUST_ADDED) put([note], [], notesLabel('Removed', 1)); };
 
   const remove = () => put(selected, [], notesLabel('Removed', selected.length));
   const duplicate = () => put([], duplicateNotes(selected, stepOf(Math.min(...selected.map(n => n.start)), grid)), notesLabel('Duplicated', selected.length));
@@ -255,9 +272,11 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     return true;
   };
 
+  /** Puts notes in place of others, as one undo step; those put in are then selected. */
+  const replace = (out: readonly Note[], into: readonly Note[], label: string) => put(out, into, label);
   /** Keeps a velocity for the next note drawn. */
   const rememberVel = (vel: number) => { next.current.vel = vel; };
-  return { seen, selected, select, box, noteDown, gridDown, noteDouble, remove, duplicate, quantize, toKey, selectAll, key, put, preview, rememberVel };
+  return { seen, selected, select, box, noteDown, gridDown, noteDouble, remove, duplicate, quantize, toKey, selectAll, key, put, preview, rememberVel, replace };
 }
 
 /** What useNotes gives. */

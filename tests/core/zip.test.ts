@@ -11,7 +11,7 @@ describe('ZipWriter', () => {
   });
 
   it('writes a large file, read in pieces, as one read at once', async () => {
-    const data = Uint8Array.from({ length: (4 << 20) + 1000 }, (_, i) => i * 7 & 255), at = new Date(2026, 11, 28);
+    const data = new Uint8Array((4 << 20) + 1000).map((_, i) => i * 7 & 255), at = new Date(2026, 11, 28);
     expect(await new ZipWriter(at).addBlob('a.wav', new Blob([data]))).toEqual(new ZipWriter(at).add('a.wav', data));
   });
 

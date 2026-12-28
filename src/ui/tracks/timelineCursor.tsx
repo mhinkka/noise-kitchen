@@ -2,7 +2,8 @@
 // all show it, whichever of them the mouse is over, and scroll to it unless Auto-scroll has them follow the playhead. Only the line is drawn again as the
 // mouse moves.
 import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
-import { intoSight } from '../../core/timeline';
+import type { Transport } from '../../audio/transport';
+import { intoSight, snapTo, type Grid } from '../../core/timeline';
 
 /** A place in the song the mouse is over. */
 export interface CursorAt {
@@ -11,6 +12,8 @@ export interface CursorAt {
   trackId?: string;
   /** Set in the editor of a clip of the grid to launch, which is at no place of the timeline. */
   apart?: boolean;
+  /** Plays from a beat, set over the notes of the piano roll, where Space does that. It must stay the same function while the view is open. */
+  play?(beat: number): void;
 }
 
 /** The place now, or null while the mouse is elsewhere. */
@@ -26,14 +29,25 @@ class TimelineCursor {
 
   /** Tells the place; the same one again tells nobody. */
   set(at: CursorAt | null) {
-    if (at?.beat === this.#now?.beat && at?.trackId === this.#now?.trackId && at?.apart === this.#now?.apart) return;
+    if (at?.beat === this.#now?.beat && at?.trackId === this.#now?.trackId && at?.apart === this.#now?.apart && at?.play === this.#now?.play) return;
     this.#now = at;
     this.#listeners.forEach(fn => fn());
   }
 }
 
 /** The one place, as there is one mouse. */
-const timelineCursor = new TimelineCursor();
+export const timelineCursor = new TimelineCursor();
+
+/** What Space plays while the mouse is over the notes of a clip in the song: from the line on. Undefined elsewhere, where it plays from the playhead. */
+export function playsFromLine(at: CursorAt | null = timelineCursor.now): (() => void) | undefined {
+  return at?.play && !at.apart ? () => at.play!(at.beat) : undefined;
+}
+
+/** The beat of the song where the line shows on the timeline, for what goes there, such as a paste. Undefined without a line. */
+export const beatOfLine = (at: CursorAt | null = timelineCursor.now) => (at && !at.apart ? at.beat : undefined);
+
+/** Where something goes that is put at the playhead: exactly there while it stands still, as after a paste it is at the end of a clip that may be off the grid; on the grid while it moves. */
+export const placeOfPlayhead = (transport: Pick<Transport, 'playing' | 'position'>, grid: Grid) => (transport.playing ? snapTo(transport.position(), grid) : transport.position());
 
 /** The line. xOf: where a place is in the view, in pixels, or null if it does not show there. */
 export function CursorLine({ xOf, className }: { xOf(at: CursorAt): number | null; className: string }) {

@@ -42,7 +42,8 @@ describe('the scale', () => {
 
 describe('the picture of a sound', () => {
   it('shows a tone at its pitch and level, whichever look it is seen with', () => {
-    for (const hz of [55, 180, 250, 400, 1000, 2000, 3000, 9000]) {
+    // In the middle of each look, and where one goes over into the next, at 250 and 2000 Hz
+    for (const hz of [55, 250, 700, 2000, 9000]) {
       const p = spectrogram(sound(0.4, sine(hz)), RATE), at = dbOfByte(levelAt(p, 0.5, noteOf(hz)));
       expect(at).toBeGreaterThan(-8.5);
       expect(at).toBeLessThan(-5.5);

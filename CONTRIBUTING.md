@@ -6,7 +6,7 @@ Problems and ideas are welcome as [issues](https://github.com/mhinkka/noise-kitc
 
 1. Read [AGENTS.md](AGENTS.md). It is written for coding agents, but it is also the guide to the code for people: how it is laid out, its conventions and its known traps. It says which file of [docs/code](docs/code/) tells how each part works. [docs/recipes.md](docs/recipes.md) has step-by-step instructions for common changes, and [docs/decisions.md](docs/decisions.md) says why things are as they are.
 2. Run `npm install`, and `npm run dev` to try the app as you change it.
-3. Run `npm run check` (types, lint and tests). It must pass. Add tests for new rules.
+3. Run `npm run check` (types, lint and tests). It must pass. While you work, `npm run check:changed` is quicker: types, and only the tests your changes can break. Add tests for new rules.
 4. Update the [README](README.md) for anything a user would notice.
 
 You may use coding agents, but you answer for what you send: read it and try it first.

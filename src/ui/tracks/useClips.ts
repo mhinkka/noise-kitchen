@@ -12,6 +12,7 @@ import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type C
 import { stackTakes } from '../../core/takePicking';
 import { bringing, broughtBy, linesCarried } from '../../core/lineMoves';
 import { copyOfClips, placeCopies, type Copied } from '../../core/trackCopy';
+import { withoutNotesPast } from '../../core/clipShorten';
 import { clipsBetween, copyClips, duplicateClips, placedClips, resizeClip, shiftClips, drawnSpan, snapTo, spanOf, stepAt, type Grid, type PlacedClip } from '../../core/timeline';
 import { useLatest } from '../hooks';
 import { addsToSelection } from '../selectMore';
@@ -186,7 +187,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
         const free = from + beatAt(p.clientX) - beat0, to = p.altKey ? free : snapTo(free, grid), least = p.altKey ? MIN_LENGTH : min;
         stretching = (stretch || p.shiftKey) && !!clip.audio;
         const next = stretching ? stretchedTo(clip, edge, to, song, least) : resizeClip(clip, edge, to, least);
-        draft.preview(next.length !== clip.length ? s => putClip(s, trackId, next) : null);
+        draft.preview(next.length === clip.length ? null : s => { const put = putClip(s, trackId, next); return edge === 'end' ? withoutNotesPast(s, put, [clip.id]) : put; });
       },
       drop: () => { draft.commit(stretching ? 'Stretched a recording' : edge === 'start' ? 'Trimmed the start of a clip' : 'Changed the length of a clip'); focus(clip.id); },
       cancel: () => draft.preview(null),
@@ -295,7 +296,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
       : beats ? placed.map(p => ({ ...p, clip: resizeClip(p.clip, 'end', p.clip.start + p.clip.length + by, Math.min(Math.abs(by), p.clip.length)) })) : [];
     // Holding the key down is one undo step
     const step: SongEdits['change'] = e.repeat ? fn => edits.set(fn) : edits.change;
-    if (e.shiftKey) { put(next, clipsLabel('Resized', next.length), step); return true; }
+    if (e.shiftKey) { put(next, clipsLabel('Resized', next.length), (fn, label) => step(s => withoutNotesPast(s, fn(s), next.map(p => p.clip.id)), label)); return true; }
     if (asks(next, clipsLabel('Moved', next.length), true)) return true;
     const from = walk.current && walk.current.to.tracks.every((t, i) => t === song.tracks[i]) ? walk.current.from : song, there = putAll(from, next);
     const to = { ...song, tracks: (linesFollow ? linesCarried(from, there) : there).tracks };

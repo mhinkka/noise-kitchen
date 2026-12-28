@@ -44,7 +44,7 @@ import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { SnapChoice } from '../tracks/snapChoice';
 import { takePeaks } from '../tracks/takePeaks';
-import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
+import { CursorLine, placeOfPlayhead, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
 import { appClipboard, holdKey, only } from '../appClipboard';
 import { SoloToggle } from '../tracks/trackMix';
 import { useClipActs } from '../tracks/useClipActs';
@@ -127,7 +127,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   // The passage is a part of the song: the beats chosen on the ruler, or else the pieces selected, or all
   const all = useMemo((): Clip => ({ id: clipId, kind: 'notes', start: 0, length: beats, notes: [] }), [clipId, beats]);
   const span = spanOf((chosen.length ? chosen : pieces).map(clip => ({ trackId, clip })));
-  const passage = usePassage(engine, all, recording, span && { from: span.start, to: span.end }), { range } = passage;
+  const passage = usePassage(engine, song, edits, all, recording, span && { from: span.start, to: span.end }), { range } = passage;
 
   // In sight as it opens, in the middle; and when it is asked for again, if it is not
   const target = useLatest({ first, zoom, pieces });
@@ -173,8 +173,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const moved = (e: React.PointerEvent) => { mouse.current = e.pointerType === 'mouse' ? view.beatAt(e.clientX) : null; };
   const left = () => { mouse.current = null; };
   const paste = (linked: boolean) => {
-    const beat = mouse.current;
-    appClipboard.ask(only('clips', x => { clips.paste(x, trackId, snapTo(beat ?? transport.position(), grid), linked); }), linked);
+    const at = mouse.current, beat = at === null ? placeOfPlayhead(transport, grid) : snapTo(at, grid);
+    appClipboard.ask(only('clips', x => { clips.paste(x, trackId, beat, linked); }), linked);
   };
   const onKey = (e: React.KeyboardEvent): boolean => {
     const field = !!(e.target as HTMLElement).closest('input,select,textarea,[role=menu],[role=dialog]'), k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
@@ -229,7 +229,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       }} />
       <div className="roll-scroll" ref={scroller} onScroll={cursor.scrolled} tabIndex={0} role="group" aria-label="Recordings of the track. Tab goes to a piece. Then the left and right arrows move it, Shift with them changes its length, and Delete removes it.">
         <div className="roll-body" {...cursor.body} style={{ width: Math.max(size.w, beats * zoom) }}>
-          <PassageRuler clip={all} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => beat * zoom} range={range} onChoose={inGrid ? undefined : passage.choose} />
+          <PassageRuler clip={all} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => beat * zoom} range={range} onChoose={inGrid ? undefined : passage.choose} onPreview={passage.preview} />
           <div className="rec-area" ref={area} style={{ height }} onPointerDown={does.emptyDown} onPointerMove={moved} onPointerLeave={left} onContextMenu={e => e.preventDefault()}>
             {others.map(c => <div key={c.id} className="rec-notes" title="A clip of notes on the same track" style={{ left: c.start * zoom, width: c.length * zoom }}><ClipNotes clip={c} zoom={zoom} tempo={song} /></div>)}
             {/* Those being dragged lie over the others */}

@@ -44,8 +44,13 @@ export const keptText = (name: string) => { const v = viewMemory.take(name); ret
 /** A list of texts the last page left. */
 export const keptTexts = (name: string) => { const v = viewMemory.take(name); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
 
-/** Leaves a value for the next page, as it is when this one goes away. Read it back with keptText or keptTexts. */
-export function useLeft(name: string, value: string | readonly string[] | null) {
+/** What belongs to one thing shown, such as a clip, as it means nothing for another. */
+export interface LeftOf { of: string; value: unknown }
+/** What the last page left with useLeft for this very thing, to be checked by who reads it, or undefined. */
+export const keptOf = (name: string, of: string): unknown => { const v = viewMemory.take(name) as Partial<LeftOf> | null | undefined; return v?.of === of ? v.value : undefined; };
+
+/** Leaves a value for the next page, as it is when this one goes away. Read it back with keptText, keptTexts or keptOf. */
+export function useLeft(name: string, value: string | readonly string[] | LeftOf | null) {
   const latest = useLatest(value);
   useEffect(() => viewMemory.watch(name, () => latest.current), [name, latest]);
 }

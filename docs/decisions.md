@@ -1508,7 +1508,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 *Context.* The tests took 20 s. Most of that was not testing: each of the 199 files loaded the app's code for itself. One file, on analysing sound, ran on long after the others. Every preset had four tests of its own, and every song and module several.
 
 *Decision.*
-- **Two groups** (`vitest.workspace.ts`). Files that only call pure functions run in threads that keep what they loaded; files that touch globals, storage, settings or the module registry run in processes of their own. A file's words decide, so nobody has to list it.
+- **Two groups** (`vitest.config.ts`). Files that only call pure functions run in threads that keep what they loaded; files that touch globals, storage, settings or the module registry run in processes of their own. A file's words decide, so nobody has to list it.
 - **One test for a rule over all presets or modules**, with the name of the one at fault in the message.
 - **Sounds no longer than the check needs**, and no real waiting.
 
@@ -1516,6 +1516,13 @@ Samples are added first, which is what may fail for want of room; none is delete
 - The tests take half as long, and nothing they ran before is left out: the code covered is the same.
 - A test in the shared group that leaves something behind could disturb another. If one fails only among others, look there first: `npx vitest run --sequence.shuffle.files` mixes the order. Add a word to `ALONE` if a new kind of shared thing appears.
 - Vitest sets isolation for a kind of worker, not for a group, which is why the groups use different kinds.
+
+*Later (2026-12-28).* With 306 files the tests took 17 s again, and now take about 12.
+- **One configuration instead of a workspace of two,** as each project of a workspace read and translated all the code for itself.
+- **Files that only stub globals share code too.** `tests/tidyUp.ts` puts the global object back and stops intervals after each file, so only files that change what the app's code itself remembers run alone: 23 instead of 52.
+- **The slowest tests try fewer cases of the same kind,** as five tones instead of eight for the picture of a sound, and shorter sounds. Each still has a case for every branch it was there for.
+- **`npm run test:changed` runs what a change can break,** found by following imports from the changed files to the tests (`tools/tests/affected.ts`). This was chosen over groups by subject, which somebody has to keep up and which miss what a change breaks elsewhere. Vitest's own `--changed` stops at our imports of Markdown files. Half of the files of `src/` reach four tests or fewer, but `core/song.ts` or `core/patch.ts` reach some 200, as nearly everything uses them.
+- **Tests that read files instead of importing them are listed in `READS`** there: add a new one. All tests still run in `npm run check` and before the page is published.
 
 ## 98. More ways to write notes are views of the same notes
 
@@ -2015,7 +2022,8 @@ Going through the app as a tablet user showed that all worked with a finger but 
 - **It stands once, in the main toolbar.** At first each view had one in its own, but they were the same switch, two or three of them in sight at a time.
 - **While it is on, a press anywhere on a clip is a press on the clip**, also on its edges, fades and volume line, which a finger can hardly avoid. In the recording editor *Select* and *Split* switch each other off, as a tap can do only one of them.
 - **It shows only where a screen can be touched**, also on a laptop with one. With a mouse and keyboard it would only take room.
-- **In the piano roll a drag then draws a box**, as with Ctrl, so one finger does not scroll there meanwhile; two do.
+- **In the piano roll a drag then draws a box**, as with Ctrl, so one finger does not scroll there meanwhile; two do. *Later:* it starts on a note too, unless that is selected, as a full drum pattern has no empty places.
+- *Later:* **with a mouse only, the piano roll has the button** (`SelectNotesButton`), as nobody finds a box behind Shift. It is the same switch, in one place at a time, and goes off as the roll closes, since there is then no button to do it.
 - **A pinch zooms the tracks and the editors in the steps their buttons have**, as grids and names of bars are drawn for those. The beat first between the fingers stays between them. A second finger ends a press that is not yet a drag, so that a pinch never opens a menu; a drag goes on.
 - **In the recording editor one finger moves any piece, and two scroll.** On the timeline a finger moves only a selected clip and scrolls from anywhere else, but pieces fill the whole height of the editor, so there it seemed that they could not be dragged (`fingerDrags` in `useClips`).
 - **A context menu longer than the screen scrolls.** That of a recording is about 900 px high with the rows a finger needs, more than a tablet on its side has. Scrolling it closes an open sub-menu, which would stay behind its entry.
@@ -2597,3 +2605,28 @@ Exporting stems rendered each track in two audio contexts, one of them only for 
 - **What is rendered is given as a `Sound`,** the channels as they lie in the buffer, not copied into a new one. `limited` uses up the mix it is given.
 - **Files are made and packed in pieces of 4 MB.** The bytes go to a `Blob` as they come, and `ZipWriter.addBlob` reads them back a piece at a time for the checksum.
 - **Stems are not rendered together,** as the tracks are for measuring: each has its own share of the hall, and nine whole tracks in memory at once would take more than is saved.
+
+## 189. Notes are copied as a clip
+
+The chosen beats of the piano roll got a menu that selects, copies, cuts, pastes and deletes their notes (`core/noteCopy.ts`, `ui/roll/useRangeMenu.tsx`).
+
+- **There is no new kind of copy.** A copy is a clip as long as the chosen beats, with only their notes. So it can be pasted on a track, in another browser or for the assistant too, and a clip copied on the timeline can be pasted into the piano roll.
+- **A note belongs to the beats it starts in,** so cutting two stretches side by side never takes a note twice.
+- **Pasting adds,** from the start of the chosen beats on. Only a note on the very same pitch and beat is replaced, as two would sound as one that is too loud. What would come after the end of the clip is left out.
+- **A right-click on a note still opens the menu of the selected notes.** In the chosen beats, an empty place and the bar numbers open the new one; beside them, both open that of the notes. Both can paste: at the place clicked, on the grid, or at the start of the chosen beats.
+- **The chosen beats are part of the song** (`Song.chosen`), as its loop is. So choosing them is an undo step of its own, which a `Deed` outside the song could not be without cutting off what Undo keeps over a reload, and they are there after a reload. The song holds one choice at a time. **Selected notes** are no part of it: they are kept for the tab only, like where a view is scrolled to.
+- **The keys mean the selected notes, and without any those in the chosen beats.** Choosing beats on the bar numbers lets go of the selection, so that Ctrl+C after it copies what was just chosen.
+- **A drag of the chosen beats moves them with their notes** (`ui/roll/rangeDrag.ts`), as one undo step: with those of them that are selected, or all if none is. Notes already where they land stay. To choose others, drag from beside them.
+- **A double-click on the chosen beats selects their notes,** or lets go of them if all are selected; a click does nothing, as it did select them at first and that was in the way. A click beside them chooses the whole clip again. It used to do that everywhere on the bar numbers.
+- **A loop that plays follows the beats chosen meanwhile** (`Transport.movePassage`), once the drag ends. A recording keeps the beats it began with.
+- **An end of the chosen beats can be taken from a little outside it too.** A press right beside it began a new choice from there, which looked as if the other end had jumped.
+
+## 190. A clip made shorter loses the notes past its end
+
+They used to stay in the clip, unheard, for when it was made longer again. The user asked for them to go: they came back unasked for, and lay in the way in the piano roll.
+
+- **A note that only reaches over the end is cut there,** which sounds as it did before. One that starts at the end or later is removed.
+- **Linked clips share their notes but not their length,** so notes that another of them still plays stay.
+- **A repeating clip loses nothing** until it is shorter than one round.
+- **Only the user's hand does this,** at the end of a clip or with Shift and an arrow key. Splitting, trimming the start and the assistant still keep what is out of sight.
+- **During a drag nothing is lost:** each move starts from the clip as it was, and the drop is one undo step.
