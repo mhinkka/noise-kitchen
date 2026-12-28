@@ -36,10 +36,10 @@ export const BASS: Preset[] = [
     name: 'Fat bass', category: 'Bass', gm: 39,
     desc: 'Saw and square two octaves down, slightly detuned, through a resonant filter with a snappy envelope.',
     patch: build(
-      [KEYS_AT(-2), ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.1 }], ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.55 }],
+      [KEYS_AT(-2), ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.1 }], ['mix', 'mix', { ...MIX0, l1: 0.7, l2: 0.55, poly: 1 }],
         ['vcf', 'vcf', { cutoff: 160, res: 0.45, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.25, s: 0.35, r: 0.12 }], ['vca', 'vca'], touch(1.8), OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.sqr>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>vel.in keys.vel>vel.cv vel.out>out.l
-       keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>mix.i1 vco2.sqr>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>vel.in keys.pvel>vel.cv vel.out>out.l
+       keys.pg>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
   },
   {
     name: 'Acid sequence', category: 'Bass',
@@ -87,8 +87,8 @@ export const BASS: Preset[] = [
     patch: build(
       [KEYS_AT(-2), ['vco', 'vco'], ['fold', 'fold', { fold: 0.05, drive: 0.7 }], ['vcf', 'vcf', { cutoff: 250, res: 0.3, cv: 0.45 }],
         ['env', 'adsr', { a: 0.003, d: 0.3, s: 0.5, r: 0.15 }], ['vca', 'vca', { level: 0.6 }], touch(0.65), OUT, SCOPE],
-      `keys.voct>vco.voct vco.saw>fold.in fold.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff
-       vca.out>vel.in keys.vel>vel.cv vel.out>out.l vel.out>scope.ch1 fold.out>scope.ch2`),
+      `keys.pv>vco.voct vco.saw>fold.in fold.out>vcf.in vcf.lpf>vca.in keys.pg>env.gate env.env>vca.cv env.env>vcf.cutoff
+       vca.out>vel.in keys.pvel>vel.cv vel.out>out.l vel.out>scope.ch1 env.env>scope.ch2`),
   },
   {
     name: 'Note-synced wobble', category: 'Bass',

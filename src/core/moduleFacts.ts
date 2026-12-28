@@ -50,7 +50,7 @@ export function jacksOf(m: ModuleState, out: boolean, p?: Patch): JackFact[] {
 /** What else there is to tell of it, as rows of a name and a value. nameOf: the name of a sample. */
 export function moduleFacts(m: ModuleState, nameOf: (id: string) => string | undefined): [string, string][] {
   const d = defOf(m), out: [string, string][] = [['Width', `${d.hp} HP`]];
-  if (d.poly) out.push(['Voices', `Up to ${MAX_VOICES}, as many as the cable into it carries`]);
+  if (d.poly) out.push(['Voices', `Up to ${MAX_VOICES}, as many as the cable into it carries${d.polyWhen ? `, while ${d.params.find(p => p.id === d.polyWhen)?.label} is on` : ''}`]);
   if (m.bypass) out.push(['Bypassed', 'Yes: it is taken out of the sound']);
   if (isSub(m)) out.push(['Inside', `${m.sub.patch.modules.length} module${m.sub.patch.modules.length === 1 ? '' : 's'}`]);
   if (m.type === 'wave') out.push(['Wavetable', waveName(m.wave, nameOf)]);

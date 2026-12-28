@@ -101,7 +101,7 @@ Velocity itself needs no new module: a second poly VCA with P Vel into its CV sc
 a little too. The VCA is `touch(level)` in
 `presets/parts.ts`. Phase 5 can add a helper for the rest of a voice, once the new instruments show what they share.
 
-**MIX, ATTEN, LFO and NOISE stay mono on purpose.** Making MIX poly would change how existing racks sound. A poly VCA with
+**MIX, ATTEN, LFO and NOISE stay mono on purpose** (MIX has since been given a Poly button, off by default: decision 192). Making MIX poly would change how existing racks sound. A poly VCA with
 nothing in its CV does the job of a level knob for each voice, and several cables into one input add up.
 
 ### KIT, the missing module

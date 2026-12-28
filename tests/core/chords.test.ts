@@ -101,8 +101,8 @@ describe('the chords of a song', () => {
     expect(clipOfChords(putChord(song(), 0, none))).toBeUndefined();
   });
   it('prefer a track that sounds several notes at once', () => {
-    const poly = PRESETS.find(p => p.name === 'Poly PWM strings')!.patch, bass = PRESETS.find(p => p.name === 'Fat bass')!.patch;
-    const s = addTrack(addTrack(songFromPatch(kit()), bass), poly);
+    const poly = PRESETS.find(p => p.name === 'Poly PWM strings')!.patch, mono = voicePatch();
+    const s = addTrack(addTrack(songFromPatch(kit()), mono), poly);
     expect(s.tracks.map(t => playsSeveral(t.instrument))).toEqual([false, false, true]);
     expect(chordTrackOf(s, s.tracks[1].id)?.id).toBe(s.tracks[2].id);
   });

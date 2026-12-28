@@ -1,6 +1,6 @@
 // Polyphonic cables: how many channels (voices) each cable carries. A cable is polyphonic when it comes
 // from a poly output, such as KEYS P.V/Oct, or from a module running several voices. Modules marked
-// poly run one voice per channel of their widest input; every other module receives the sum of the voices.
+// poly run one voice per channel of their widest input, some only while a button of theirs is on (polyWhen); every other module receives the sum of the voices.
 import { getDef } from '../modules';
 import { defOf } from './subpatch';
 import type { Patch } from './types';
@@ -37,7 +37,10 @@ export function wideJacks(p: Patch, { outChannels }: Pick<PolyLayout, 'outChanne
 export function polyLayout(p: Patch): PolyLayout {
   const types = new Map(p.modules.map(m => [m.id, m.type])), params = new Map(p.modules.map(m => [m.id, m.params]));
   const voices = new Map<string, number>();
-  const isPoly = (id: string) => { const t = types.get(id); return !!t && !!getDef(t).poly; };
+  const isPoly = (id: string) => {
+    const t = types.get(id), def = t && getDef(t);
+    return !!def?.poly && (!def.polyWhen || (params.get(id)?.[def.polyWhen] ?? 0) >= 0.5);
+  };
   const outChannels = (id: string, port: string) => {
     const t = types.get(id);
     if (!t) return 1;

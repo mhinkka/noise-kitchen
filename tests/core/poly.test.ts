@@ -47,6 +47,16 @@ describe('polyLayout', () => {
     }
   });
 
+  it('lets MIX add the voices up, or keep them apart in Poly', () => {
+    const at = (poly?: number) => polyLayout(build([['k', 'keys'], ['vco', 'vco'], ['noise', 'noise'], ['mix', 'mix', poly === undefined ? {} : { poly }], ['vcf', 'vcf'], ['out', 'audio']],
+      'k.pv>vco.voct vco.saw>mix.i1 noise.pink>mix.i2 mix.out>vcf.in vcf.lpf>out.l'));
+    for (const l of [at(), at(0)]) expect([l.inChannels('mix', 'i1'), l.outChannels('mix', 'out'), l.voices('vcf')]).toEqual([1, 1, 1]);
+    const l = at(1);
+    expect([l.inChannels('mix', 'i1'), l.inChannels('mix', 'i2'), l.outChannels('mix', 'out'), l.voices('vcf')]).toEqual(Array(4).fill(POLY_VOICES));
+    // With thin cables only, Poly changes nothing
+    expect(polyLayout(build([['vco', 'vco'], ['mix', 'mix', { poly: 1 }]], 'vco.saw>mix.i1')).voices('mix')).toBe(1);
+  });
+
   it('settles on feedback loops without exceeding the voice limit', () => {
     const p = build([['keys', 'keys'], ['a', 'vcf'], ['b', 'vcf']], 'keys.pv>a.cutoff a.lpf>b.in b.lpf>a.in');
     const l = polyLayout(p);

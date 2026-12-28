@@ -36,12 +36,13 @@ export interface ParamDef {
 
 /**
  * Static description of a module: its look, controls and jacks. poly: the module can run several voices,
- * one per channel of a polyphonic cable patched into it (see core/poly.ts). polyWidth: how many channels its
+ * one per channel of a polyphonic cable patched into it (see core/poly.ts). polyWhen: the button that must be on for
+ * that, for a module that otherwise adds the voices up. polyWidth: how many channels its
  * polyphonic outputs carry at the given settings, for a module where that can be changed; otherwise the port says.
  */
 export interface ModuleDef {
   type: ModType; name: string; full: string; hp: number; color: string;
-  params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[]; poly?: boolean;
+  params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[]; poly?: boolean; polyWhen?: string;
   /** May stop computing while nobody hears it, and go on from there: nothing it does in the meantime matters later. */
   rests?: boolean;
   /** The input whose voltage lets the others through: while that is patched and at 0 V, nothing comes out. */

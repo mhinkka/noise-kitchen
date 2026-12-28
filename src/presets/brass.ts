@@ -20,9 +20,9 @@ export const BRASS: Preset[] = [
     desc: 'A soft triangle an octave up with a little breath noise, a gentle attack and delayed vibrato feel.',
     patch: build(
       [KEYS_AT(1), ['vco', 'vco', { fm: 0.06 }], ['lfo', 'lfo', { rate: 5.2, amp: 0.08 }], ['noise', 'noise', { level: 0.5 }],
-        ['mix', 'mix', { ...MIX0, l1: 0.8, l2: 0.06 }], ['vcf', 'vcf', { cutoff: 2600, res: 0.05, cv: 0.15 }],
+        ['mix', 'mix', { ...MIX0, l1: 0.8, l2: 0.06, poly: 1 }], ['vcf', 'vcf', { cutoff: 2600, res: 0.05, cv: 0.15 }],
         ['env', 'adsr', { a: 0.09, d: 0.2, s: 0.8, r: 0.18 }], ['vca', 'vca'], touch(0.75), ['dly', 'delay', { time: 0.32, fb: 0.25, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>vco.voct lfo.sin>vco.fm vco.tri>mix.i1 noise.pink>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>vel.in keys.vel>vel.cv vel.out>dly.in dly.out>out.l
-       keys.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
+      `keys.pv>vco.voct lfo.sin>vco.fm vco.tri>mix.i1 noise.pink>mix.i2 mix.out>vcf.in vcf.lpf>vca.in vca.out>vel.in keys.pvel>vel.cv vel.out>dly.in dly.out>out.l
+       keys.pg>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
   },
 ];

@@ -5,8 +5,8 @@ import { KEYS, KEYS_AT, OUT, SCOPE, MIX0, touch } from './parts';
 import type { Preset } from './index';
 
 /** The cables of the solo strings: two saws, filtered and shaped by an envelope and the velocity, through CHORUS and PLATE. */
-const BOWED = `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.gate>env.gate env.env>vca.cv
-  vca.out>vel.in keys.vel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`;
+const BOWED = `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in keys.pg>env.gate env.env>vca.cv
+  vca.out>vel.in keys.pvel>vel.cv vel.out>chorus.l chorus.outl>plate.l chorus.outr>plate.r plate.l>out.l plate.r>out.r chorus.outl>scope.ch1 chorus.outr>scope.ch2`;
 
 /** The waves of Rising tide: the even overtones come in, and the higher ones grow. */
 const TIDE = [0, 0.25, 0.5, 0.75, 1].map(t => toneFrame(Array.from({ length: 6 + 42 * t }, (_, i) => (i % 2 ? t : 1) * (i + 1) ** (1.2 * t - 2.2))));
@@ -163,7 +163,7 @@ export const PADS: Preset[] = [
     desc: 'Chorus strings with a quick attack, for melodies: it keeps up with fast notes.\n\n' +
       '**Try:** turn **A** on ADSR up for slower, softer bowing.',
     patch: build(
-      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 2100, res: 0.1 }],
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6, poly: 1 }], ['vcf', 'vcf', { cutoff: 2100, res: 0.1 }],
         ['env', 'adsr', { a: 0.05, d: 0.4, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }], touch(), ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
         ['plate', 'plate', { dry: 1, wet: 0.3, size: 0.7, decay: 0.6 }], OUT, SCOPE],
       BOWED),
@@ -174,7 +174,7 @@ export const PADS: Preset[] = [
       '**Play:** use the lower octaves.\n\n' +
       '**Try:** turn **Cutoff** up to bring it forward.',
     patch: build(
-      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }], ['vcf', 'vcf', { cutoff: 750, res: 0.1 }],
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6, poly: 1 }], ['vcf', 'vcf', { cutoff: 750, res: 0.1 }],
         ['env', 'adsr', { a: 0.06, d: 0.6, s: 0.7, r: 0.4 }], ['vca', 'vca', { level: 1 }], touch(), ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],
         ['plate', 'plate', { dry: 1, wet: 0.2, size: 0.7, decay: 0.6 }], OUT, SCOPE],
       BOWED),

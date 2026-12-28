@@ -2645,3 +2645,11 @@ The piano roll and the recording editor had chosen beats of their own (`Song.cho
 - **A click on the bar numbers does nothing.** It chose the whole clip, which would now take the loop from the whole song. The menu has *Remove the loop*.
 - **A drag in the roll takes the selected notes of the open clip along;** on the strip it moves only the mark.
 - **A clip of the grid to launch shows none,** as it is at no place of the song.
+
+## 192. MIX adds the voices up unless told to keep them apart
+
+MIX was the one module between oscillators and a filter that made one signal of a polyphonic cable, so an instrument that mixed two oscillators could play one note at a time only: *Fat bass*, *Synth violin*, *Synth cello*, *Flute* and *Unison trio*.
+
+- **A button, Mono as it starts.** Rock organ and the distorted guitars feed several notes into MIX and distort the sum, which is what makes their chords growl, and the user's own racks may do the same. A MIX without the button's value stays as it was.
+- **`polyWhen` in the definition** names the button, and `polyLayout` asks it. The engine then rebuilds the module when the button is turned, as for any change in the number of voices. So the button cannot follow a line.
+- **All the General MIDI instruments play chords now.** *Fuzz bass* and *Vowel lead* only needed the P jacks of KEYS. One note measures the same as before. Tracks made earlier keep the copy they have.
