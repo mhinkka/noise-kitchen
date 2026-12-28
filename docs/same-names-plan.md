@@ -1,6 +1,6 @@
 # Plan: two songs with the same name
 
-All phases are built. What was decided on the way is in decision 186 of [decisions.md](decisions.md); the eval of phase 3 is still to be run by hand.
+All phases are built. What was decided on the way is in decision 186 of [decisions.md](decisions.md). The eval's cases for it, 120 and 121, passed on 2026-12-28.
 
 ## The trouble
 

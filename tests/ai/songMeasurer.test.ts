@@ -14,15 +14,16 @@ const part = (name: string, n: Note[]) => ({ part: { name, gm: 49, notes: n, vol
 const song = (): Song => songOfParts({ bpm: 120, beatsPerBar: 4, parts: [], remarks: [] }, 'Tune', [
   part('Melody', notes(...Array.from({ length: 16 }, (_, i) => i + 1))), part('Chords', notes(9, 10, 11, 12)), part('Bells', notes(1))]);
 
-/** Renders a tone as loud as the song's output and its first track; the clock moves on by `each` ms with every render. */
+/** Renders a tone for the whole and each track, as loud as the song's output and that track; the clock moves on by `each` ms with every render. */
 function measurer(o: Partial<MeasureParts> = {}, each = 0) {
   let now = 0;
-  const render = vi.fn(async (s: Song, { from, to }: { from: number; to: number }) => {
+  const render = vi.fn(async (s: Song, { from, to }: { from: number; to: number }, ids: readonly string[]) => {
     now += each;
-    const gain = (s.vol ?? 1) * s.tracks[0].vol;
-    return { rate: RATE, channels: [Float32Array.from({ length: (to - from) / 2 * RATE }, (_, i) => gain * Math.sin(2 * Math.PI * 1000 * i / RATE))] };
+    return [s.tracks[0], ...ids.map(id => s.tracks.find(t => t.id === id)!)].map(t => ({
+      rate: RATE, channels: [Float32Array.from({ length: (to - from) / 2 * RATE }, (_, i) => (s.vol ?? 1) * t.vol * Math.sin(2 * Math.PI * 1000 * i / RATE))],
+    }));
   });
-  return { render, run: (s: Song, input: unknown = {}, signal = new AbortController().signal) => new SongMeasurer({ render, load: async () => 0.2, now: () => now, ...o }).run(s, input, signal) };
+  return { render, run: (s: Song, input: unknown = {}, signal = new AbortController().signal) => new SongMeasurer({ render, most: 15, load: async () => 0.2, loads: async (_whole, parts) => parts.map(p => p.modules.length / 20), now: () => now, ...o }).run(s, input, signal) };
 }
 
 describe('measuring a song', () => {
@@ -33,18 +34,25 @@ describe('measuring a song', () => {
     expect(r.chip).toBe('Measured how loud bars 9 to 12 are');
     expect(render.mock.calls[0][1]).toEqual({ from: 28, to: 48 }); // from a bar before
     expect(out.tracks.map((t: { track: string; measuredAt?: string }) => [t.track, t.measuredAt])).toEqual([['Melody', undefined], ['Chords', undefined], ['Bells', 'bars 1 to 4']]);
+    // Two renders: the whole with the two tracks that play there, and the bells by themselves
+    expect(render.mock.calls.map(c => [c[0].tracks.length, c[2].length])).toEqual([[3, 2], [1, 1]]);
     expect(out.computer).toContain('20%');
     expect(out).not.toHaveProperty('heaviestTracks');
   });
 
-  it('renders quietly, below the limiter, and works the levels back', async () => {
-    const s = { ...song(), auto: { vol: [[0, 1], [8, 0.5]] as const } }, { render, run } = measurer(), out = JSON.parse((await run(s)).text);
-    expect(render.mock.calls[0][0].vol).toBeCloseTo(0.1);
-    expect(render.mock.calls[0][0].auto!.vol![1][1]).toBeCloseTo(0.05);
-    expect(out.whole.peak).toBe('0.0 dB');
-    expect(parseFloat(out.whole.loudness)).toBeCloseTo(-3, 0);
+  it('tells levels as they are heard after the limiter’s lift, and what the limiter does by what comes to it', async () => {
+    const out = JSON.parse((await measurer().run(song())).text);
+    expect(out.whole.peak).toBe('+1.9 dB');
+    expect(parseFloat(out.whole.loudness)).toBeCloseTo(-1.1, 0);
     expect(out.whole.limiter).toContain('highest peaks');
     expect(out.tracks[0].againstWhole).toBe('0.0 LU');
+    expect(JSON.parse((await measurer().run({ ...song(), vol: 0.75 })).text).whole.limiter).toContain('nothing to do');
+  });
+
+  it('takes no more tracks at once than can be rendered, and the rest after them', async () => {
+    const { render, run } = measurer({ most: 1 }), out = JSON.parse((await run(song())).text);
+    expect(render.mock.calls.map(c => c[2].length)).toEqual([1, 1, 1]);
+    expect(out.tracks.map((t: { track: string }) => t.track)).toEqual(['Melody', 'Chords', 'Bells']);
   });
 
   it('measures the bars named, and refuses what is not there or too long', async () => {
@@ -61,9 +69,9 @@ describe('measuring a song', () => {
   });
 
   it('leaves tracks out when it has taken long, and says which', async () => {
-    const out = JSON.parse((await measurer({}, 40_000).run(song())).text);
-    expect(out.tracks).toHaveLength(1);
-    expect(out.notMeasured).toContain('Chords, Bells');
+    const out = JSON.parse((await measurer({}, 70_000).run(song())).text);
+    expect(out.tracks).toHaveLength(2);
+    expect(out.notMeasured).toContain('Bells');
   });
 
   it('names the heaviest tracks of a heavy song, and goes on where nothing can be timed', async () => {
@@ -80,7 +88,7 @@ describe('measuring a song', () => {
 
   it('ends when the user stops it, and says when it could not be done', async () => {
     const stop = new AbortController();
-    const render: MeasureParts['render'] = async (_s, _at, cancelled) => { stop.abort(); expect(cancelled()).toBe(true); throw new Error('cancelled'); };
+    const render: MeasureParts['render'] = async (_s, _at, _ids, cancelled) => { stop.abort(); expect(cancelled()).toBe(true); throw new Error('cancelled'); };
     expect((await measurer({ render }).run(song(), {}, stop.signal)).text).toMatch(/stopped/);
     expect(await measurer({ render: async () => { throw new Error('no audio'); } }).run(song())).toMatchObject({ error: true, text: expect.stringMatching(/Go on without/) });
   });

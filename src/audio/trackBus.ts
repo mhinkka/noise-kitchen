@@ -137,6 +137,9 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
     this.out = to;
   }
 
+  /** Plays into another place too, for reading the track by itself while the song is mixed as ever. */
+  copyInto(to: AudioNode) { this.panner.connect(to); }
+
   /** What other tracks send to this one, or all that those in it play if it is a group: two channels, for RETURN. */
   sendReturn(): AudioNode {
     return (this.gathered ??= new GainNode(this.ctx, { gain: 1, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' }));

@@ -1107,7 +1107,7 @@ The colour is worked out from the name without its number, so there is nothing t
 *Decision.*
 - **A tool of its own, `measure_song`,** which changes nothing. It renders a few bars, the whole and each track as its stem, and gives numbers: loudness in LUFS (`core/loudness.ts`, ITU-R BS.1770, as those are figures the model knows how to judge), peak, and the shares of lows, middle and highs. Audio itself cannot be sent.
 - **A few bars, not the song:** about eight seconds where most tracks play. A track that rests there is measured where it plays, and the answer says so. The render starts a bar earlier, so that what rings on counts.
-- **Below the limiter:** songs are rendered at a tenth of their volume and the levels worked back. Otherwise a mix far too loud would look like one at full scale.
+- **Before the limiter,** or a mix far too loud would look like one at full scale. (Since decision 187 rendered without it; before, at a tenth of the volume.)
 - **Limits of time:** claude.ai ends a tool after 150 seconds. After one minute no further track is begun, and a render is given up after 110 seconds. What was left out is named. *Stop* ends it too, by the `signal` that every tool is now given.
 - **Load:** the figure of the CPU meter with every voice sounding (decision 66). Only when that is high are the tracks timed one by one.
 - **In an improvement** only the last pass measures, once after its changes, and then corrects.
@@ -1455,7 +1455,7 @@ Samples are added first, which is what may fail for want of room; none is delete
 - **One tool, `analyze_sound`**, for up to eight samples, or for a track against another or the rest of the mix. It gives numbers and short words, about 1,500 characters a sample, and says that they are not hearing.
 - **No picture.** Numbers are more exact, work with a key and on the plan alike, and stay in the conversation. Phase 6 of the plan is there if the eval shows a need.
 - **A track covers another in an octave** when that octave matters to it (within 12 dB of its loudest) and the other is at least about as loud there. These are averages over the bars, and the answer says so: sounds that take turns cover nothing.
-- **Tracks are rendered quietly and worked back** (`trueSound` in `ai/songMeasurer.ts`), as for `measure_song`, so that the limiter does not hide what is too loud.
+- **Tracks are rendered without the limiter** (`trueSound` in `ai/songMeasurer.ts`), as for `measure_song`, so that the limiter does not hide what is too loud.
 - **The pass on a tracker file's sounds is told a line about each sample** (`sampleLine`), up to 48. If they cannot be read, the pass goes on without.
 
 *Consequences.*
@@ -2577,3 +2577,13 @@ A new example, as *Eisenherz* was, can get a name that a user has already used. 
 - **Saving an example over the user's own is a button of its own, *Replace yours*,** in Song and in Instrument properties. *Save* and Ctrl+S never do it, as it may be a mistake.
 - **Names for new examples were not reserved,** and nobody's song is renamed: we cannot know what users have saved, and they look for their song by its name.
 - **The address opens the user's own only with `mine`,** so that a link still means the same song for everybody. The assistant takes the user's own first, as before, and the example with `example: true`. *Rebuild as tracks* always takes the built-in instruments.
+
+## 187. One measurement is one render, and a question is kept as it is asked
+
+After decision 184 Safari on an iPad still closed the page while the assistant balanced the mix of *Eisenherz*. That there is too little memory is a guess, as Safari tells nothing and cannot be tried here; what could be counted was that `measure_song` made 31 audio contexts for that song, and the assistant measures again after a change.
+
+- **All tracks are read from one render of the whole mix.** Each strip also plays into two channels of its own (`Engine.copyTracks`, `renderToRead`), up to 15 tracks as browsers take 32 channels. Tracks that rest in those bars share further renders of where they play. The mix is rendered without the limiter, which cost a second context each time. *Eisenherz* takes 3 contexts now, and 11 seconds instead of 17 in Chrome.
+- **The heaviest tracks are timed one after another in one context** (`measureParts`), which changes its rack while the render is paused. Firefox cannot pause a render, and still takes one for each.
+- **A track is read before the shared effects and its group,** as these are mixed for all. They have lines of their own instead, which also tells when the hall itself is too loud. `againstWhole` differs by 0.2 LU at most in *Eisenherz*.
+- **Levels include the limiter's lift** (`LIMITER_LIFT`): browsers' compressors make all sound 1.9 dB louder, and so are what is heard and exported. Whether the limiter is pressed goes by the level before it. That was judged with the lift before, and so too strictly.
+- **The conversation is written as a question is asked,** not only as its answer ends. One found without an answer gets a note that the page closed, for the user and for Claude, whose changes may be there.

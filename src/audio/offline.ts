@@ -2,6 +2,7 @@
 // computer can instead of in real time. Used to export audio files and to measure how heavy a patch is.
 import { enginePatch } from '../core/bypass';
 import { FROZEN_TAIL, type FrozenPart } from '../core/freeze';
+import type { Sound } from '../core/sound';
 import type { Song } from '../core/song';
 import { cutSong } from '../core/songShare';
 import { secondsBetween } from '../core/songTime';
@@ -114,7 +115,29 @@ async function renderParts({ song, start, to, tail }: AlonePart, o: RenderOption
   const seconds = secondsBetween(song, start, to) + tail, count = apart ? song.tracks.length : 1;
   const { buf, startsAt } = await render(e => { e.syncSong(song); if (apart) e.separateTracks(); e.transport.seek(start); e.transport.play(0, to); }, seconds + START, o, 2 * count);
   const skip = Math.round(startsAt * o.sampleRate), length = Math.round(seconds * o.sampleRate);
-  return Array.from({ length: count }, (_, i) => ({ rate: o.sampleRate, channels: [2 * i, 2 * i + 1].map(c => buf.getChannelData(c).subarray(skip, skip + length)) }));
+  return pairsOf(buf, count, skip, length);
+}
+
+/** The sounds that lie side by side in a render, two channels each, without copying them. */
+const pairsOf = (buf: AudioBuffer, count: number, skip: number, length: number): Sound[] =>
+  Array.from({ length: count }, (_, i) => ({ rate: buf.sampleRate, channels: [2 * i, 2 * i + 1].map(c => buf.getChannelData(c).subarray(skip, skip + length)) }));
+
+/** The most tracks that renderToRead takes at once: browsers take 32 channels. */
+export const MOST_READ = 15;
+
+/**
+ * Plays a song between two beats for measuring it, before the limiter: the whole mix, and then these tracks, each as it goes into it. All in one
+ * audio context, as a tablet has no memory for one for each track (decision 187).
+ */
+export async function renderToRead(song: Song, { from, to }: { from: number; to: number }, tracks: readonly string[], o: RenderOptions): Promise<Sound[]> {
+  const seconds = secondsBetween(song, from, to), count = 1 + tracks.length;
+  const { buf, startsAt } = await render(e => {
+    e.syncSong(cutSong(song, to));
+    if (tracks.length) e.copyTracks(tracks);
+    e.transport.seek(from);
+    e.transport.play(0, to);
+  }, seconds + START, o, 2 * count);
+  return pairsOf(buf, count, Math.round(startsAt * o.sampleRate), Math.max(1, Math.round(seconds * o.sampleRate)));
 }
 
 /** The end of the measurement under way, if any. */
@@ -175,7 +198,41 @@ export async function measureLoad(patch: Patch, sampleRate: number, steady = fal
   return costOf(patch, sampleRate, steady ? STEADY : 1);
 }
 
-/** The same with every voice sounding, and with all that can rest resting, as while no note plays. */
+/** How long each part of a rack is computed before it is timed, in seconds: its code is fast by then. */
+const PART_WARM_UP = 0.25;
+
+/**
+ * The load of parts of a rack, such as the tracks of a song, each by itself with every voice sounding. One audio context plays the whole rack, which loads and warms up all code, and
+ * then one part after another.
+ */
+export function measureParts(whole: Patch, parts: readonly Patch[], sampleRate: number): Promise<number[]> {
+  // Firefox cannot pause a render to change what plays
+  if (!('suspend' in OfflineAudioContext.prototype)) return parts.reduce<Promise<number[]>>(async (done, p) => [...await done, await measureLoad(p, sampleRate)], Promise.resolve([]));
+  return inTurn(async () => {
+    const { ctx, engine } = await offlineEngine(e => { e.neverRest(); rack(whole)(e); }, WARM_UP + parts.length * (PART_WARM_UP + PROBE), sampleRate);
+    const out: number[] = [];
+    let began = 0, failed: { error: unknown } | undefined;
+    const at = (t: number, does: () => void | Promise<void>) => void ctx.suspend(t).then(does).catch(error => { failed ??= { error }; }).finally(() => ctx.resume());
+    parts.forEach((p, i) => {
+      const from = WARM_UP + i * (PART_WARM_UP + PROBE);
+      at(from, async () => {
+        if (i) out.push(performance.now() - began);
+        // Emptied first, as modules of two parts may have the same id
+        engine.sync({ modules: [], cables: [] });
+        rack(p)(engine);
+        await engine.settled();
+      });
+      at(from + PART_WARM_UP, () => { began = performance.now(); });
+    });
+    await ctx.startRendering();
+    out.push(performance.now() - began);
+    engine.dispose();
+    if (failed) throw failed.error;
+    return out.map(ms => ms / 1000 / PROBE);
+  });
+}
+
+/** The load of a patch with every voice sounding, and with all that can rest resting, as while no note plays. */
 export async function measureLoadRange(patch: Patch, sampleRate: number): Promise<LoadRange> {
   return { most: await costOf(patch, sampleRate, STEADY), least: await costOf(patch, sampleRate, STEADY, true) };
 }

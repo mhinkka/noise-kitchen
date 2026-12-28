@@ -308,7 +308,7 @@ export class Engine implements AudioHost {
   private setMaster(vol: number) {
     if (vol === this.masterVol) return;
     this.masterVol = vol;
-    if (this.masterDriven === undefined) glide(this.master.gain, vol, this.ctx.currentTime);
+    if (this.masterDriven === undefined) this.glideMaster(vol);
   }
 
   /** Where a line holds the master volume while the song plays, over its own value; undefined while none does. */
@@ -318,7 +318,7 @@ export class Engine implements AudioHost {
     drive: (param, v) => {
       if (param !== 'vol' || v === this.masterDriven) return;
       this.masterDriven = v;
-      glide(this.master.gain, v ?? this.masterVol, this.ctx.currentTime);
+      this.glideMaster(v ?? this.masterVol);
     },
   };
 
@@ -490,16 +490,33 @@ export class Engine implements AudioHost {
   }
 
   /** For rendering the tracks of the song last synced apart from each other: each plays into two channels of the output of its own, in their order, and past the master volume. */
-  separateTracks() {
-    const apart = new ChannelMergerNode(this.ctx, { numberOfInputs: 2 * this.levels.length });
-    apart.connect(this.ctx.destination);
-    this.levels.forEach(({ id }, i) => {
-      const sides = new ChannelSplitterNode(this.ctx, { numberOfOutputs: 2 });
-      sides.connect(apart, 0, 2 * i);
-      sides.connect(apart, 1, 2 * i + 1);
-      this.buses.get(id)!.playInto(sides);
-    });
+  separateTracks() { this.sideBySide(this.levels.map(l => l.id), 0, (bus, to) => bus.playInto(to)).connect(this.ctx.destination); }
+
+  /**
+   * For reading tracks of the song last synced while it is mixed as ever: each also plays into two channels of the output after those of the
+   * mix, in the order given. Each is as loud as in the mix, before the shared effects and the group that it goes through.
+   */
+  copyTracks(ids: readonly string[]) {
+    this.copies = new GainNode(this.ctx, { gain: this.masterDriven ?? this.masterVol });
+    this.sideBySide(ids, 2, (bus, to) => bus.copyInto(to)).connect(this.copies).connect(this.ctx.destination);
   }
+  /** The copies of the tracks, which follow the master volume. */
+  private copies?: GainNode;
+
+  /** One wire of many channels, on which each of these tracks has two, from channel `first` on. wire: how a strip is led there. */
+  private sideBySide(ids: readonly string[], first: number, wire: (bus: TrackBus, to: AudioNode) => void): AudioNode {
+    const all = new ChannelMergerNode(this.ctx, { numberOfInputs: first + 2 * ids.length });
+    ids.forEach((id, i) => {
+      const sides = new ChannelSplitterNode(this.ctx, { numberOfOutputs: 2 });
+      sides.connect(all, 0, first + 2 * i);
+      sides.connect(all, 1, first + 2 * i + 1);
+      wire(this.buses.get(id)!, sides);
+    });
+    return all;
+  }
+
+  /** Moves the master volume to a gain. */
+  private glideMaster(gain: number) { for (const n of [this.master, this.copies]) if (n) glide(n.gain, gain, this.ctx.currentTime); }
 
   /** The modules that play a track's notes, for playing it by hand (see TrackPlayer). */
   receivers(trackId: string) { return this.transport.receivers(trackId); }

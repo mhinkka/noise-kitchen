@@ -65,6 +65,13 @@ describe('the assistant’s loop', () => {
     expect(loop.live).toBeNull();
   });
 
+  it('keeps the question as it is asked, before any answer', async () => {
+    let then = '';
+    const { stream } = scripted([() => { then = kept.get(CHAT_KEY)!; return message([text('Done')]); }]);
+    await loopWith(stream).loop.ask('Balance the mix');
+    expect(JSON.parse(then).shown.at(-1).parts[0].text).toBe('Balance the mix');
+  });
+
   it('answers a call whose tool failed unforeseen, so that the conversation goes on', async () => {
     const { stream, asked } = scripted([
       () => message([use('t1', 'edit_song', {}), use('t2', 'read_song', {})], 'tool_use'),

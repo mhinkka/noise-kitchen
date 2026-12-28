@@ -27,10 +27,15 @@ export class ConversationStore {
   save(): boolean {
     const { kept, restarted } = forKeeping(this.get());
     this.#now = kept;
-    try { localStorage.setItem(this.key, JSON.stringify(kept)); } catch { /* a full storage keeps it in memory only */ }
+    this.#write(kept);
     this.#tell();
     return restarted;
   }
+
+  /** Writes it to storage as an answer begins, leaving it as it is in memory: the question is then not lost if the browser closes the page. */
+  keepQuestion() { this.#write(forKeeping(this.get()).kept); }
+
+  #write(c: Conversation) { try { localStorage.setItem(this.key, JSON.stringify(c)); } catch { /* a full storage keeps it in memory only */ } }
 
   /** Deletes it, in memory and in storage. */
   clear() {

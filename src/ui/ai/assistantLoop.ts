@@ -254,6 +254,7 @@ export class AssistantLoop {
     }];
     const asked: ShownEntry = { role: 'user', parts: [{ kind: 'text', text: step.shown }, ...fileParts(own), ...(said ? [{ kind: 'guidance' as const, text: said.text }, ...fileParts(said.files)] : [])] };
     store.set({ ...before, api, shown: [...before.shown, asked] });
+    store.keepQuestion();
     const answer: ShownPart[] = [];
     const began = Date.now();
     let cost = 0, streamed = '', failed = false, next: string[] = [], doing: string | undefined;

@@ -1,7 +1,7 @@
 # Plan: managing samples, and opening tracker modules (MOD, XM and S3M)
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, and [decisions.md](decisions.md) for what must not be "simplified".
-Status: **all phases are built** (decisions 82 to 84 and 87 to 89 in decisions.md): samples can be managed, MULTI plays them, MOD, XM and S3M files open as songs, and the assistant can read and modify them. Not done: the user has yet to listen to files they know, OpenMPT's test modules have not been tried, and the assistant's part has not been tried with the real model (docs/ai-eval.md).
+Status: **all phases are built** (decisions 82 to 84 and 87 to 89 in decisions.md): samples can be managed, MULTI plays them, MOD, XM and S3M files open as songs, and the assistant can read and modify them. The user has listened to tracker files, and they sound good (2026-12-28). Not done: OpenMPT's test modules have not been tried, and the assistant's part has not been tried with the real model (docs/ai-eval.md).
 
 ## What the user asked for
 
@@ -303,11 +303,11 @@ Zones, envelopes, the volume column, both ways of counting pitch, up to 32 chann
 
 Tests: both pitch tables; packed patterns; envelopes with a hold and a loop; key off with and without an envelope; several samples in one instrument.
 
-### Phase 4: finish (built, but for listening)
+### Phase 4: finish (built)
 
 What listening showed; the assistant reading attached tracker files, and *Modify it with the assistant* if it proves useful for them.
 
-### Phase 5: S3M files (built, but for listening)
+### Phase 5: S3M files (built)
 
 Asked by the user after phase 3: "Could s3m format be made supported too?" Up to 32 channels, instruments of one sample in 8 or 16 bits, Scream Tracker 3's lettered effects
 with the memory most of them share, and its global volume and panning. Instruments for the AdLib chip have no sample: they are left out, and the dialog says so.
@@ -319,7 +319,7 @@ Tests: packed patterns; signed and unsigned samples; every way of sliding the vo
 - **Deleting for good:** a use that the search misses would lead to a sample deleted that a saved song needs. So there is one function that lists all places, with a test for each,
   and a new place that can hold a sample must be added to it.
 - **Two tabs:** one deletes a sample while the other plays it. The other keeps it in memory until it is closed, and must not write it back.
-- **Sameness by ear** cannot be judged by the agent. The tests cover pitch, time and loudness; the user must listen after phases 2 and 3.
+- **Sameness by ear** cannot be judged by the agent. The tests cover pitch, time and loudness; the user has listened, and they sound good.
 - **Bends at the start of a note** jump rather than follow since phase 2 (decision 84), so that no chirp is heard.
 - **Many tracks:** an XM file with 30 instruments is 30 tracks. Resting voices cost little, but the page has more to draw.
 - **MOD files have no version in them**, and trackers disagree on details: ProTracker's 9xx is one. We follow the common behaviour and do not guess.

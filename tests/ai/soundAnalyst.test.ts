@@ -6,6 +6,8 @@ import { makeModule } from '../../src/core/patch';
 import { addTrack, songFromPatch } from '../../src/core/song';
 import type { Patch } from '../../src/core/types';
 import { SoundAnalyst, type AnalystParts } from '../../src/ai/soundAnalyst';
+import { LIMITER_LIFT } from '../../src/core/mastering';
+import type { Song } from '../../src/core/song';
 
 const RATE = 8000, tone = (hz: number, amp: number, secs = 1) => Float32Array.from({ length: secs * RATE }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / RATE));
 const inst = (name: string): Patch => ({ name, modules: [makeModule('audio', 'o')], cables: [] });
@@ -15,8 +17,8 @@ function analyst(o: Partial<AnalystParts> = {}) {
   const parts: AnalystParts = {
     list: () => [{ id: 'a', name: 'Kick' }, { id: 'b', name: 'Bell' }], now: () => 0,
     sample: vi.fn(async (id: string) => (id === 'b' ? null : { id, name: 'Kick', facts: soundFacts([tone(60, 0.5)], RATE) })),
-    // Both play low; the pad is louder. The levels given are of a song turned down
-    render: vi.fn(async s => ({ rate: RATE, channels: [tone(100, (s.vol ?? 1) * (s.tracks[0].id === song.tracks[0].id ? 0.2 : 0.4), 8)] })),
+    // Both play low; the pad is louder. The levels are those before the limiter's lift
+    render: vi.fn(async (s: Song) => [{ rate: RATE, channels: [tone(100, (s.vol ?? 1) * (s.tracks[0].id === song.tracks[0].id ? 0.2 : 0.4) / LIMITER_LIFT, 8)] }]),
     melody: async () => null, music: async () => null, drums: async () => null, waves: async () => false,
     facts: async ({ channels, rate }) => soundFacts(channels, rate),
     sound: async id => (id === 'a' ? { channels: [tone(440, 0.5)], rate: RATE } : null),

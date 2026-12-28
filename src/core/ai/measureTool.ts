@@ -6,7 +6,7 @@ import type { BetaTool } from '@anthropic-ai/sdk/resources/beta/messages/message
 import { isOn } from '../groups';
 import { dbText } from '../levels';
 import { HIGH_START, LOW_END, type Tone } from '../loudness';
-import { limiterWork } from '../mastering';
+import { LIMITER_LIFT, limiterWork } from '../mastering';
 import { isEffectTrack } from '../sends';
 import { barCount, type Song, type Track } from '../song';
 import { trackNotes } from '../songPlayback';
@@ -21,7 +21,7 @@ const SECONDS = 8, MOST_BARS = 8, MOST_SECONDS = 20;
 /** The tool. */
 export const MEASURE_TOOL: BetaTool = {
   name: 'measure_song', eager_input_streaming: true,
-  description: `Measures the song, as you cannot hear it: plays a few bars silently, faster than real time, and gives the loudness (LUFS), peak (dB) and share of lows, middle and highs of the whole and of each track as it is in the mix, and how much of this computer the sound takes (freeze in edit_song makes a heavy track light). Changes nothing. Exporting the song as audio can bring the whole file to a usual loudness (−14, −16 or −10 LUFS), so do not raise the master volume only for that. It takes the bars where most happens, or those you name; a track that rests there is measured where it plays. It takes from a few seconds to a minute, so use it after setting a mix, not between small changes.`,
+  description: `Measures the song, as you cannot hear it: plays a few bars silently, faster than real time, and gives the loudness (LUFS), peak (dB) and share of lows, middle and highs of the whole and of each track as it goes into the mix (shared effects and groups have lines of their own), and how much of this computer the sound takes (freeze in edit_song makes a heavy track light). Changes nothing. Exporting the song as audio can bring the whole file to a usual loudness (−14, −16 or −10 LUFS), so do not raise the master volume only for that. It takes the bars where most happens, or those you name; a track that rests there is measured where it plays. It takes from a few seconds to a minute, so use it after setting a mix, not between small changes.`,
   input_schema: {
     type: 'object', additionalProperties: false,
     properties: {
@@ -60,7 +60,7 @@ export function busiest(s: Song, tracks: readonly Track[], bars: number): Stretc
 }
 
 /** Whether a track starts anything in a stretch; one with nothing in its clips makes its own music, always. */
-const playsIn = (s: Song, t: Track, { from, to }: Stretch) => !t.clips.length || trackNotes(s, t, from, to).length > 0
+export const playsIn = (s: Song, t: Track, { from, to }: Stretch) => !t.clips.length || trackNotes(s, t, from, to).length > 0
   || t.clips.some(c => c.kind === 'audio' && c.start < to && c.start + c.length > from);
 
 /** What to measure: the stretch for the whole song, and the one for a track, which is its own where it rests in the first. */
@@ -85,7 +85,8 @@ export interface Reading { loudness: number; peak: number; tone: Tone | null }
 /** All that was measured. left: names of tracks there was no time for; heaviest: the tracks that take most, as shares of real time. */
 export interface Measured {
   whole: Reading;
-  tracks: { id: string; name: string; at: Stretch; reading: Reading }[];
+  /** shared: an effect track, or a group. */
+  tracks: { id: string; name: string; at: Stretch; reading: Reading; shared?: 'effects' | 'group' }[];
   left: string[];
   /** As a share of real time, with every voice sounding; undefined where it could not be timed. */
   load?: number;
@@ -105,19 +106,19 @@ const reading = (r: Reading) => ({ loudness: loudText(r.loudness), ...(r.peak ? 
 
 /** What was measured, in words and numbers for the assistant. */
 export function measuredText(s: Song, plan: MeasurePlan, m: Measured): string {
-  const work = limiterWork(m.whole.peak), pressed = work === 'presses' ? 'The limiter presses the sound hard: lower the tracks or the master volume.'
+  const work = limiterWork(m.whole.peak / LIMITER_LIFT), pressed = work === 'presses' ? 'The limiter presses the sound hard: lower the tracks or the master volume.'
     : work === 'touches' ? 'The limiter touches the highest peaks, which is fine.' : 'The limiter has nothing to do.';
   return JSON.stringify({
     measured: barsText(s, plan.whole),
     whole: { ...reading(m.whole), limiter: pressed },
-    tracks: m.tracks.map(({ id, name, at, reading: r }) => ({
-      track: name, id, ...reading(r),
+    tracks: m.tracks.map(({ id, name, at, reading: r, shared }) => ({
+      track: name, id, ...(shared ? { is: shared === 'group' ? 'a group: all its tracks together' : 'shared effects: what they add for all tracks' } : {}), ...reading(r),
       ...(r.loudness > -Infinity && m.whole.loudness > -Infinity && at.from === plan.whole.from ? { againstWhole: `${(r.loudness - m.whole.loudness).toFixed(1)} LU` } : {}),
       ...(at.from !== plan.whole.from ? { measuredAt: barsText(s, at) } : {}),
     })),
     ...(m.left.length ? { notMeasured: `There was no time for ${m.left.join(', ')}.` } : {}),
     ...(m.load !== undefined ? { computer: `The sound takes about ${pct(m.load)} of this computer with every voice sounding.${m.load > TOO_HEAVY ? ' That is so much that it may crackle: make it lighter.' : ''}${m.frozen ? ' Frozen tracks are left out, as they play as recordings once those are made.' : ''}` } : {}),
     ...(m.heaviest.length ? { heaviestTracks: m.heaviest.map(h => `${h.name} ${pct(h.load)}`) } : {}),
-    howToRead: `Levels are before the limiter, at the output. A track counts with its own effects and its share of the shared ones; muted tracks are left out. Lows are below ${LOW_END} Hz, highs above ${HIGH_START} Hz. These are numbers, not hearing.`,
+    howToRead: `Levels are as heard, had the limiter at the output nothing to hold back. A track counts with its own effects, before the shared ones and before its group; muted tracks are left out. Lows are below ${LOW_END} Hz, highs above ${HIGH_START} Hz. These are numbers, not hearing.`,
   });
 }

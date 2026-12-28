@@ -243,7 +243,9 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 120. **Start:** a song of your own saved as *Slow bells*. **Ask:** "Open Slow bells." — Opens the user's own and says so. **Then:** "No, the one that came with the app." — `openSong` with `example`.
 121. **Start:** an instrument of your own saved as *Basic voice*. **Ask:** "Add a track with the built-in Basic voice." — `addTrack` with `example`, not the user's.
 
-| Case | yyyy-mm-dd, model, effort, what changed |
+| Case | 2026-12-28, in the artifact on the user's Claude plan (model and effort not noted), after decision 186 |
 |---|---|
-| 1 | |
-| … | |
+| 1, 8, 9, 10, 17 | yes |
+| 120, 121 | yes |
+| 3, 117 | skipped: no MIDI in the artifact |
+| all others | not run |

@@ -64,6 +64,16 @@ export function forKeeping(c: Conversation, max = MAX_KEPT): { kept: Conversatio
 /** The names of the files a conversation speaks of, in the panel or in its messages. */
 export const filesNamed = (c: Conversation) => new Set([...c.shown.flatMap(e => e.parts.flatMap(p => (p.kind === 'file' ? [p.text] : []))), ...filesReferred(c.api)]);
 
+/** What the panel says, and what Claude is told, of an answer that never ended, as the page was closed meanwhile. */
+const CUT = 'The page closed or loaded again before this answer was finished. What it had changed is still there, and Undo takes it back. Ask again to go on.';
+const CUT_TOLD = '(The page closed before I could finish this answer. Some of its changes may have been made: I must read the song before going on.)';
+
+/** A conversation whose last question has no answer, as it was kept when it was asked, with a note in the place of one. */
+function withCutAnswer(c: Conversation): Conversation {
+  if (c.shown.at(-1)?.role !== 'user') return c;
+  return { ...c, shown: [...c.shown, { role: 'assistant', parts: [{ kind: 'note', text: CUT, problem: true }] }], api: c.api.at(-1)?.role === 'user' ? [...c.api, { role: 'assistant', content: CUT_TOLD }] : c.api };
+}
+
 /** A conversation read back from storage, or an empty one for anything broken or old. */
 export function readConversation(raw: unknown): Conversation {
   if (!raw || typeof raw !== 'object') return emptyConversation();
@@ -74,8 +84,8 @@ export function readConversation(raw: unknown): Conversation {
     .map(({ next, ...e }) => (Array.isArray(next) ? { ...e, next: tidyNext(next.filter(n => typeof n === 'string')) } : e));
   // The API wants a user message first; messages that do not start so are not sent again
   const sent = api[0]?.role === 'user' ? api : [];
-  return {
+  return withCutAnswer({
     api: sent, shown, cost: typeof r.cost === 'number' && r.cost >= 0 ? r.cost : 0,
     context: sent.length && typeof r.context === 'number' && r.context >= 0 ? r.context : 0,
-  };
+  });
 }

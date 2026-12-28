@@ -13,7 +13,8 @@ import { pieceOf, type SongPiece } from '../core/analysis/songParts';
 import type { Song } from '../core/song';
 import type { Loop } from '../core/wavFile';
 import type { ToolOutcome } from '../core/ai/toolOutcome';
-import { trueSound, type MeasureParts, type Sound } from './songMeasurer';
+import type { Sound } from '../core/sound';
+import { trueSound, type MeasureParts } from './songMeasurer';
 
 /** What does the work (Strategy), so that tests need no audio. */
 export interface AnalystParts extends Pick<MeasureParts, 'render' | 'now'> {

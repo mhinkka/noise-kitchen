@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { launchedText } from '../../core/launch';
 import { allClips } from '../../core/slots';
-import { measureLoad, renderSong } from '../../audio/offline';
+import { measureLoad, measureParts, MOST_READ, renderToRead } from '../../audio/offline';
 import { filesNamed } from '../../core/ai/conversation';
 import { sampleName, storedSample, listSamples } from '../../audio/samples';
 import { loadedTables } from '../../audio/loadedTables';
@@ -198,10 +198,7 @@ class AppBridge {
   });
 
   /** Plays bars silently, at the sample rate the song plays with. */
-  readonly #render: MeasureParts['render'] = async (s, { from, to }, cancelled) => {
-    const sampleRate = this.view.engine.ctx.sampleRate, buf = await renderSong(s, { from, to, tail: 0 }, { sampleRate, cancelled });
-    return { channels: channelsOf(buf), rate: sampleRate };
-  };
+  readonly #render: MeasureParts['render'] = (s, at, tracks, cancelled) => renderToRead(s, at, tracks, { sampleRate: this.view.engine.ctx.sampleRate, cancelled });
 
   /** What analyses samples and tracks. */
   readonly analyst = new SoundAnalyst({
@@ -223,8 +220,9 @@ class AppBridge {
 
   /** What measures the song. */
   readonly measurer = new SongMeasurer({
-    render: this.#render,
+    render: this.#render, most: MOST_READ,
     load: (p, steady) => measureLoad(p, this.view.engine.ctx.sampleRate, steady),
+    loads: (whole, parts) => measureParts(whole, parts, this.view.engine.ctx.sampleRate),
     now: () => performance.now(),
   });
 

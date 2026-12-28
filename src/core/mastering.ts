@@ -126,6 +126,9 @@ export function mastered({ channels: given, rate, mono, target }: MasterJob): Ma
   return { before, after: { loudness, peak }, held: made.held, channels: made.channels };
 }
 
+/** How much louder the limiter at the app's output makes all that goes through it, also what it does not hold back: browsers' compressors do that by themselves. */
+export const LIMITER_LIFT = 1.2509;
+
 /** What the limiter at the app's output does with a mix that peaks at this before it: nothing, touches its highest peaks, or presses it so that it can be heard. */
 export function limiterWork(peak: number): 'idle' | 'touches' | 'presses' {
   const db = dbOf(peak);

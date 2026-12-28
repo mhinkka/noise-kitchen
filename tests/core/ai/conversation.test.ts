@@ -31,6 +31,14 @@ describe('a kept conversation', () => {
     expect(restarted).toBe(false);
     expect(forKeeping({ ...c, api: [{ role: 'user', content: 'y'.repeat(9000) }] }, 5000)).toMatchObject({ restarted: true, kept: { api: [] } });
   });
+  it('notes an answer that never ended, as the page closed, once', () => {
+    const asked: Conversation = { api: [{ role: 'user', content: 'Balance the mix' }], shown: [{ role: 'user', parts: [{ kind: 'text', text: 'Balance the mix' }] }], cost: 0, context: 0 };
+    const back = readConversation(JSON.parse(JSON.stringify(asked)));
+    expect(back.shown.map(e => e.role)).toEqual(['user', 'assistant']);
+    expect(back.shown[1].parts[0]).toMatchObject({ kind: 'note', problem: true });
+    expect(back.api.map(m => m.role)).toEqual(['user', 'assistant']);
+    expect(readConversation(back)).toEqual(back);
+  });
   it('is read back defensively', () => {
     expect(readConversation(null)).toEqual({ api: [], shown: [], cost: 0, context: 0 });
     expect(readConversation({ api: 'x', shown: [] })).toEqual({ api: [], shown: [], cost: 0, context: 0 });
