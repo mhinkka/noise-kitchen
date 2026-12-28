@@ -1,7 +1,7 @@
 // The part of a clip that the piano roll plays and records.
 import { describe, expect, it } from 'vitest';
-import { endNear, fitRange, passageOf, rangeBetween, rangeDragged, rangeIn, rangeMoved, rangeOfNotes, withRange } from '../../src/core/passage';
-import { makeClip, sanitizeSong, songFromPatch } from '../../src/core/song';
+import { endNear, passageOf, rangeBetween, rangeDragged, rangeIn, rangeMoved, rangeOfNotes, withRange } from '../../src/core/passage';
+import { makeClip, songFromPatch, toggleLoop } from '../../src/core/song';
 
 const clip = makeClip(4, 8);
 
@@ -18,12 +18,11 @@ describe('the range chosen in a clip', () => {
     expect(rangeBetween(makeClip(4.5, 8), 1, 1.1, 1)).toEqual({ from: 0.5, to: 1.5 });
   });
 
-  it('stays inside the part of the clip that plays', () => {
-    expect(rangeBetween(clip, -3, 30, 1)).toEqual({ from: 0, to: 8 });
-    expect(rangeBetween({ ...clip, loop: 2 }, 1, 7, 1)).toEqual({ from: 1, to: 2 });
+  it('may reach past the clip, but not before the song, and has something of what the clip plays', () => {
+    expect(rangeBetween(clip, -3, 30, 1)).toEqual({ from: -3, to: 30 });
+    expect(rangeBetween(clip, -9, 1, 1)).toEqual({ from: -4, to: 1 });
     expect(rangeBetween(clip, 9, 12, 1)).toBeUndefined();
-    expect(fitRange({ from: 2, to: 6 }, makeClip(0, 4))).toEqual({ from: 2, to: 4 });
-    expect(fitRange(undefined, clip)).toBeUndefined();
+    expect(rangeBetween({ ...clip, loop: 2 }, 3, 7, 1)).toBeUndefined();
   });
 
   it('can be that of some notes', () => {
@@ -38,15 +37,12 @@ describe('the range chosen in a clip', () => {
   });
 });
 
-it('is chosen in one clip of the song at a time, and comes back from storage only if it is a range', () => {
-  const clip = makeClip(4, 8), other = makeClip(0, 8), s = songFromPatch({ modules: [], cables: [] }), a = withRange(s, clip, { from: 1, to: 3 });
-  expect([rangeIn(s, clip), rangeIn(a, clip), rangeIn(a, other), rangeIn(a, { ...clip, length: 2 })]).toEqual([undefined, { from: 1, to: 3 }, undefined, { from: 1, to: 2 }]);
+it('is the loop of the song, the same in every clip it reaches into, and switches it neither on nor off', () => {
+  const other = makeClip(6, 8), away = makeClip(20, 8), s = songFromPatch({ modules: [], cables: [] }), a = withRange(s, clip, { from: 1, to: 3 });
+  expect(a.loop).toEqual({ start: 5, end: 7, off: true });
+  expect([rangeIn(s, clip), rangeIn(a, clip), rangeIn(a, other), rangeIn(a, away)]).toEqual([undefined, { from: 1, to: 3 }, { from: -1, to: 1 }, undefined]);
   expect(withRange(a, clip, { from: 1, to: 3 })).toBe(a);
-  expect(withRange(a, other)).toBe(a);
-  expect(withRange(a, clip)).toEqual(s);
-  const back = (chosen: unknown) => sanitizeSong({ ...s, chosen })!.chosen;
-  expect(back({ ...a.chosen, more: 1 })).toEqual(a.chosen);
-  expect([{ clip: 'c', from: 2, to: 2 }, { clip: 'c', from: '1', to: 2 }, { from: 1, to: 2 }, null, 'x'].map(back)).toEqual(Array(5).fill(undefined));
+  expect(withRange(toggleLoop(a), other, { from: 0, to: 4 }).loop).toEqual({ start: 6, end: 10 });
 });
 
 it('moves only the end that is dragged, also where the other is on no line of the grid', () => {
@@ -56,7 +52,7 @@ it('moves only the end that is dragged, also where the other is on no line of th
   expect(rangeDragged(clip, 3.75, 6.2, 1)).toEqual({ from: 3.75, to: 6 });
   expect(rangeDragged(clip, 1.25, 5.1, 0)).toEqual({ from: 1.25, to: 5.1 });
   expect(rangeDragged(clip, 2, 2.1, 1)).toBeUndefined();
-  expect(rangeDragged(clip, 2, 11, 1)).toEqual({ from: 2, to: 8 });
+  expect(rangeDragged(clip, 2, 11, 1)).toEqual({ from: 2, to: 11 });
 });
 
 it('is taken by the end that is near, also from outside it, but not by its middle', () => {
@@ -69,4 +65,6 @@ it('moves as a whole, its start to the grid, and not out of what the clip plays'
   const clip = makeClip(4, 8), r = { from: 1, to: 3 }, by = (beats: number, grid = 1) => rangeMoved(clip, r, beats, grid);
   expect([by(1.6), by(0.4), by(-5), by(20), by(0.3, 0)]).toEqual([{ from: 3, to: 5 }, r, { from: 0, to: 2 }, { from: 6, to: 8 }, { from: 1.3, to: 3.3 }]);
   expect(rangeMoved({ ...clip, loop: 4 }, r, 20, 1)).toEqual({ from: 2, to: 4 });
+  // One that reaches out of the clip goes no further out
+  expect([-3, 2].map(b => rangeMoved(clip, { from: -1, to: 1 }, b, 1))).toEqual([{ from: -1, to: 1 }, { from: 1, to: 3 }]);
 });

@@ -8,11 +8,17 @@ export function playOrStop(engine: Engine, play = () => playSong(engine)) {
   else play();
 }
 
-/** Plays the song from beat `from`, or from the playhead (its start when it is at the end). Playing already, it moves there. */
+/** Where the song starts without being told: at the start of the loop if the playhead is outside it, or at its own start if the playhead is at its end. undefined: where the playhead is. */
+function startOf({ loop, atEnd, at }: { loop?: { start: number; end: number }; atEnd: boolean; at: number }): number | undefined {
+  if (loop) return at < loop.start || at >= loop.end ? loop.start : undefined;
+  return atEnd ? 0 : undefined;
+}
+
+/** Plays the song from beat `from`, or from the playhead, unless that is outside the loop or at the end of the song. Playing already, it moves to `from`. */
 export function playSong(engine: Engine, from?: number) {
   const { transport } = engine;
   soundOn(engine);
-  if (from !== undefined) transport.seek(from);
-  else if (transport.atEnd) transport.seek(0);
+  const start = from ?? (transport.playing ? undefined : startOf({ loop: transport.loop, atEnd: transport.atEnd, at: transport.position() }));
+  if (start !== undefined) transport.seek(start);
   if (!transport.playing) transport.play();
 }

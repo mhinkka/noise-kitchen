@@ -177,6 +177,7 @@ export class Transport implements SongClock {
     this.launcher.setSong(s);
     this.following = new Set(s.tracks.filter(followsSong).map(t => t.id));
     this.moduleIds = patch.modules.map(m => m.id);
+    const was = this.range;
     this.range = activeLoop(s);
     this.end = lastBarEnd(s);
     this.map = { bpm: s.bpm, tempos: s.tempos, swing: s.swing };
@@ -185,7 +186,23 @@ export class Transport implements SongClock {
     this.tones = { chords: s.chords, key: s.key, keys: s.keys };
     const moved = this.arrange();
     if (this.on && this.cursor.time >= 0) { this.refreshLanes(); if (moved) this.restartAudio(); this.catchUpFrozen(); }
+    this.keepInLoop(was);
     this.tell();
+  }
+
+  /** Once the loop it goes round in ends sooner than where it is, the song goes on from the start of the loop. was: the loop before. A recording is left alone. */
+  private keepInLoop(was: Song['loop']) {
+    const { range, cursor } = this;
+    if (!this.on || this.part || this.launcher.active || !was || !range || this.host.recording?.()) return;
+    if (cursor.beat < was.end && cursor.beat >= range.end) this.goOnFrom(range.start);
+  }
+
+  /** Goes on from another beat while it plays, once what is handed out has played. */
+  private goOnFrom(beat: number) {
+    this.started++;
+    this.releaseAll();
+    this.cursor = { beat, time: this.cursor.time, jump: true };
+    this.recent = [];
   }
 
   /** Has every track play its timeline, or what is launched on it. Returns whether other recordings play now. */
@@ -252,18 +269,13 @@ export class Transport implements SongClock {
     if (!part?.loop || (part.from === from && part.to === to)) return;
     this.part = { ...part, from, to };
     this.until = to;
-    if (cursor.beat >= to) {
-      this.started++;
-      this.releaseAll();
-      this.cursor = { beat: from, time: cursor.time, jump: true };
-      this.recent = [];
-    }
+    if (cursor.beat >= to) this.goOnFrom(from);
     this.tell();
   }
 
   /** Changes whether the passage playing plays over and over. */
   loopPassage(loop: boolean) {
-    if (!this.part) return;
+    if (!this.part || !!this.part.loop === loop) return;
     this.part = { ...this.part, loop };
     this.tell();
   }

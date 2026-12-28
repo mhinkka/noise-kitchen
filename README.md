@@ -65,7 +65,7 @@ There are other ways to write them:
 
 Under *Lane* you see and paint how hard each note is played (*Velocity*), or what moves while the notes play: pitch bend, modulation (vibrato), volume or pan. Notes sound as you work, and the keys at the left play the instrument, whether you record or not: press one, or slide across them, as on KEYS. They also show what you play on the computer keyboard or a MIDI keyboard, and what the track plays. While you record or step notes in, the view scrolls up or down to each new note that is out of sight. The letters on them, the same as on KEYS, are the keys of the computer keyboard that play them now; Z and X move them by an octave. Playing them, or the keys of KEYS, also ends a *Pause*. Parts the clip does not play are dark.
 
-It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. Its loop button plays them over and over, and *S* solos the track, as *S* in its header does: lit, only the soloed tracks are heard.
+It has its own play and record buttons, apart from the song's: drag along the bar numbers to choose some bars or beats, then play just those, or record into them from the computer keyboard, the on-screen keys or MIDI. These are the loop of the song, the same for every instrument, and its loop button, as that of the toolbar, plays them over and over, and *S* solos the track in place of any other, so that you hear it alone. (*S* in the header of a track leaves other solos on.)
 
 #### Recording
 
@@ -401,7 +401,7 @@ Plug it in and it works. Its eight knobs move the knobs that matter most in the 
 
 In its DAW mode (Shift + pad 3, marked *Prog*), hold Shift and press pads 4 to 8 to loop, stop, play, record and tap the tempo. Its arpeggiator can keep time with the song, whose tempo is sent to it; if a key you hold plays over and over, the arpeggiator is on, and Shift + pad 1 (*Arp*) switches it off.
 
-It can also show what happens in the app: switch on *Settings → Devices → Show what happens on the controller*. Its display then names the track, the knob or fader you move with its value, and the drum that a pad you strike plays, and goes back to the track after two seconds. Its pads take the colours of the drums they play, also of those you put on them yourself, and flash as the song plays them. A pad that plays nothing is dark. In the drum view a line beside the name of each drum shows the colour of its pad, as does one on each pad of the KIT module. Your browser asks for permission first.
+It can also show what happens in the app: switch on *Settings → Devices → Show what happens on the controller*. Its display then names the track, the knob or fader you move with its value, and the drum that a pad you strike plays, and goes back to the track after two seconds. Its pads take the colours of the drums they play, also of those you put on them yourself, and flash as the song plays them. A pad that plays nothing is dark. In the drum view a line beside the name of each drum shows the colour of its pad, as it does in the list of *Drums…* and on each pad of the KIT module. Your browser asks for permission first.
 
 #### Instrument properties
 
@@ -724,8 +724,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Save the instrument in this browser | Ctrl+S (⌘S) with the rack in use, or *Save* in Instrument properties | *Save* in Instrument properties |
 | Delete a saved song, instrument or sub-patch | Point at it in *My songs*, *My instruments* or the panels at the left, click its bin, and click *Delete?*. Or choose *Delete* in Song or Instrument properties, or *Delete from browser* in a sub-patch's *Jacks and knobs*, then *Delete* in the dialog that asks. Undo (Ctrl+Z) brings it back until the app is closed or reloaded; tracks that play the instrument keep their copy | Tap its bin, then *Delete?*, or the same buttons in the dialogs |
 | Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
-| Play or stop the song | Space, or the play button in the toolbar | The play button |
-| Play from a place in the piano roll or the drum view | Space with the mouse over the notes: it plays from the line at the mouse, and goes round in the chosen beats, or in the clip, if the loop button of the piano roll is on. Choose other beats while it goes round, and it follows them. Press it again to stop | Move the playhead there in the timeline, then the play button |
+| Play or stop the song | Space, or the play button in the toolbar. With Loop on and the playhead outside the loop, it starts at the beginning of the loop | The play button |
+| Play from a place in the piano roll or the drum view | Space with the mouse over the notes: it plays from the line at the mouse, and goes round in the loop if Loop is on. Choose other beats while it goes round, and it follows them. Press it again to stop | Move the playhead there in the timeline, then the play button |
 | Change the master volume | Click *Mixer* in the toolbar, then drag the Master fader; double-click it for 100% | Tap *Mixer*, then drag the fader |
 | Change the song's tempo | Type it next to the play button and press Enter; it is the tempo where the playhead is | Tap the number next to the play button |
 | Change the tempo from some bar on | Right-click the bar numbers or the timeline → *Change from here → Change the tempo here…*; then drag or click its mark | Hold the timeline → *Change from here → Change the tempo here…*; then drag or tap its mark |
@@ -733,8 +733,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Change the key from some bar on, or transpose those bars | Right-click the bar numbers or the timeline → *Change from here → Change the key from bar … on…*; then drag or click its mark; Del removes it | Hold the timeline → the same entry; then drag or tap its mark |
 | Insert empty bars, or delete bars, on all tracks | Right-click the bar numbers or the timeline → *Insert empty bars before bar …*; or loop the bars you want gone, then → *Delete bars …, where the loop is* | Hold the timeline, same entries |
 | Bend notes, add vibrato, or move volume and pan | In the piano roll, choose a *Lane* and paint in the strip under the notes; a click sets one step of the grid | The same, with a finger |
-| Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off | The same with a finger |
-| Remove the loop, or delete the bars it covers | Click the loop on the strip and press Del, which takes away only the mark; right-click it → *Remove the loop*, or *Delete bars …* on all tracks | Hold a finger on it |
+| Loop a part of the song | Drag on the strip above the bar numbers; drag the bar or its ends to change it; click it, or the loop button, to switch it on or off. It is tinted over all tracks, and is also what the piano roll shows as chosen | The same with a finger |
+| Remove the loop, or delete the bars it covers | Click the loop on the strip and press Del, which takes away only the mark; right-click it → *Remove the loop*, or *Delete bars …* on all tracks. *Remove the loop* is also in the menu of the chosen beats in the piano roll | Hold a finger on it |
 | Move the playhead | Click or drag on the bar numbers, or use the arrow keys there | Tap or drag on the bar numbers |
 | Add a clip | Drag on an empty part of a track's lane, or double-click it for one bar; it starts at the line under the mouse | Hold a finger on the lane, New clip here |
 | Select clips | Click; Shift-click another for all between them, also across tracks; Ctrl-click for one more or one less; Ctrl+A for all | Tap; for several, switch on **Select** at the top and tap each |
@@ -765,7 +765,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move notes | Drag them, or use the arrow keys; Shift + ↑ / ↓ moves an octave; Alt + drag ignores the grid | Tap a note, then drag it |
 | Make notes longer or shorter | Drag their ends, or Shift + ← / → | Tap a note, then drag its ends |
 | Copy, quantize or remove notes | Ctrl / ⌘ + drag or Ctrl+D; Q; Delete or a double-click | Hold a finger on the note |
-| Copy, cut, paste or delete notes in the piano roll | Ctrl+C, Ctrl+X, Ctrl+V and Delete: they mean the selected notes, or without any those in the beats chosen on the bar numbers. Notes are pasted at the start of those beats, or else where the mouse is | Hold a finger on the notes or the chosen beats |
+| Copy, cut, paste or delete notes in the piano roll | Ctrl+C, Ctrl+X, Ctrl+V and Delete, for the selected notes. Without any, Ctrl+C copies those in the beats chosen on the bar numbers. Notes are pasted where the mouse is, or else at the start of those beats | Hold a finger on the notes or the chosen beats |
 | Place or move a note outside the key, with *Scale* on | Hold Alt while clicking or dragging; Alt+↑ and Alt+↓ move selected notes a semitone | Switch *Scale* off |
 | Choose the song's key, or transpose the song | *Key* in the tracks' toolbar | The same |
 | Name a section of the song | Click a bar in the section row; Enter for the bar at the playhead | Tap |
@@ -787,11 +787,11 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Play from a line of the lyrics | Click it in *Present* | Tap |
 | Put a chord, or change one | Click a bar in the chord row, or a chord's name; Del removes the chord with the focus | Tap |
 | Move a chord | Drag its name in the chord row; hold Alt to place it freely | The same |
-| Choose bars or beats in the piano roll | Drag along its bar numbers, or *R* for those of the selected notes; click the numbers beside them for the whole clip. Choosing is a step of its own in Undo. They stay chosen when you reload the page, as selected notes do | Drag along its bar numbers |
-| Move them with their notes | Drag the chosen beats along the bar numbers; Alt ignores the grid | The same |
-| Select, copy, cut, paste or delete the notes in them | Double-click the chosen beats on the bar numbers to select their notes, and again to select none of them. For all of these right-click the chosen beats, on the bar numbers or on an empty place among the notes. Copied notes can also be pasted on a track, as a clip | Double-tap them, or hold a finger there |
+| Choose bars or beats in the piano roll | Drag along its bar numbers, or *R* for those of the selected notes, or without any for the whole clip. They are the loop of the song, so every instrument and the tracks show the same. Choosing is a step of its own in Undo | Drag along its bar numbers |
+| Move them, with the selected notes in them | Drag the chosen beats along the bar numbers; Alt ignores the grid. Notes that are not selected stay. Double-click the beats first to take all their notes along | The same |
+| Select, copy, cut, paste or delete the notes in them | Double-click the chosen beats on the bar numbers to select their notes, and again to select none of them. Only the notes of the open clip are meant. For all of these right-click the chosen beats, on the bar numbers or on an empty place among the notes. Copied notes can also be pasted on a track, as a clip | Double-tap them, or hold a finger there |
 | Paste copied notes at any place in the piano roll | Right-click there, among the notes or on the bar numbers → *Paste here*, once you have copied notes or a clip | Hold a finger there |
-| Repeat them until you stop | The loop button in the piano roll | The same |
+| Repeat them until you stop | The loop button, in the piano roll or in the toolbar: both are the same switch | The same |
 | Play or record just those | The buttons in the piano roll, or Shift+Space to play | The buttons in the piano roll |
 | Record | The record button in the toolbar, then play; again to stop | The same |
 | Play a track from the keyboard, ready to record | *R* on the track | The same |

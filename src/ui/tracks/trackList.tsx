@@ -522,6 +522,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                 look={lines.at?.trackId === '' && lines.at.knob === knobKey(master) ? lines.at : null} onShow={noTrack} flash={flash} />
             </div>
           )}
+          {!launch && shown.loop && <div className={'tl-span' + (shown.loop.off ? ' off' : '')} style={{ left: head + shown.loop.start * zoom, width: (shown.loop.end - shown.loop.start) * zoom }} aria-hidden="true" />}
           {!launch && <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />}
           {!launch && <CursorLine className="tl-head tl-cursor" xOf={at => (at.apart ? null : head + at.beat * zoom)} />}
         </div>

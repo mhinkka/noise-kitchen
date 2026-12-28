@@ -2,7 +2,7 @@
 // which can follow lines along the song, what it sends to effect tracks, and how much it ducks under another track.
 import type { Engine } from '../../audio/Engine';
 import { MIX, type MixParam } from '../../core/mixLines';
-import { engineId, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, trackName, type Song, type Track } from '../../core/song';
+import { engineId, MAX_TRACK_VOL, MIX_PARAMS, mixTrack, soloOnly, trackName, type Song, type Track } from '../../core/song';
 import { canSendTo, isEffectTrack, MAX_SEND, setSend } from '../../core/sends';
 import { DUCK_DEPTH, setDuck, type Ducks } from '../../core/ducking';
 import { MixSlider, type SliderLine } from '../mixSlider';
@@ -45,9 +45,9 @@ export function TrackToggle({ track, kind, on, text, label, title, set, edits }:
   );
 }
 
-/** The button that solos a track, in its head, its strip in the mixer, and the editors of its clips. */
-export const SoloToggle = ({ track: t, edits }: { track: Track; edits: SongEdits }) => (
-  <TrackToggle track={t} kind="solo" on={!!t.solo} text="S" label="Solo" title="Solo: hear only the soloed tracks" edits={edits} set={s => mixTrack(s, t.id, { solo: !t.solo })} />
+/** The button that solos a track, in its head, its strip in the mixer, and the editors of its clips. alone: takes the solo off all others, as in the editors, which are about one track. */
+export const SoloToggle = ({ track: t, edits, alone }: { track: Track; edits: SongEdits; alone?: boolean }) => (
+  <TrackToggle track={t} kind="solo" on={!!t.solo} text="S" label="Solo" title={alone ? 'Solo: hear only this track. Any other solo is switched off' : 'Solo: hear only the soloed tracks'} edits={edits} set={s => (alone && !t.solo ? soloOnly(s, t.id) : mixTrack(s, t.id, { solo: !t.solo }))} />
 );
 
 /** The buttons every track has in the mix: ON, Mute and Solo. Arm and the rest belong to the head of its row. between: what goes after ON. */

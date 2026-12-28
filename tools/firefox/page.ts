@@ -317,8 +317,9 @@ async function checks() {
     await clip('notes'); await clip('take');
     await until('The playhead where it was', () => place() === '2.1');
   });
-  await check('selects notes with a rectangle, plays from the mouse with Space, also in a loop, has a menu for the chosen beats, and keeps the selection over a reload', async () => {
-    await open({ song: testSong(), welcome: 1, settings: { view: 'split' } });
+  await check('selects notes with a rectangle, plays from the mouse with Space, also in a loop, has a menu for the chosen beats, keeps the selection over a reload, and shares the loop between clips', async () => {
+    const song = testSong(), [one, two] = song.tracks, other = { id: 'other', kind: 'notes', start: 0, length: 16, notes: Array.from({ length: 16 }, (_, start) => ({ pitch: 36, start, length: 0.9, vel: 1 })) };
+    await open({ song: { ...song, tracks: [one, two, { ...one, id: 't3', clips: [other] }] }, welcome: 1, settings: { view: 'split' } });
     await closeDialogs();
     await openClip('notes');
     const notes = () => all('.roll .rn'), picked = () => all('.roll .rn.sel').length, app = () => frame.contentWindow as Window & typeof globalThis;
@@ -358,8 +359,11 @@ async function checks() {
     await until('The seventh note', () => /^2\.[34]/.test(place()));
     space();
     await until('The song to stop', () => named('button', /^Play the song$/));
-    // With the loop of the roll on, from inside the chosen beats: it goes on past their end only by going round
+    // With the loop on, which is one with that of the toolbar, from inside the chosen beats: it goes on past their end only by going round
+    const loops = () => [named('button', /^Loop$/), named('button', /^Loop the notes$/)].map(b => b?.getAttribute('aria-pressed')).join();
+    must(loops() === 'false,false' && all('.tl-span.off').length === 1, 'choosing beats switched the loop on, or did not mark it on the tracks');
     await press(/^Loop the notes$/);
+    must(loops() === 'true,true' && !all('.off:is(.tl-span,.roll-part)').length, 'the two Loop buttons do not go together');
     point('pointermove', grid, box(2).left + 3, box(2).top + 3);
     space();
     const heard = new Set<string>();
@@ -381,7 +385,7 @@ async function checks() {
     must(notes().length < count, 'Cut left the notes');
     await inMenu(/^Paste here/);
     await until('The pasted notes', () => notes().length === count);
-    // The keys do the same: with no notes selected, for those in the chosen beats
+    // The keys do the same for the selected notes, and Ctrl+C also for those in the chosen beats
     const key = async (k: string, ctrlKey = false) => { all('.roll')[0].querySelector<HTMLElement>('.roll-scroll')!.dispatchEvent(new (app().KeyboardEvent)('keydown', { key: k, ctrlKey, bubbles: true, cancelable: true })); await wait(100); };
     await drag(ruler, [chose.right - 2, y], [chose.right - 40, y]);
     await press(/^Undo: Chose /);
@@ -396,10 +400,24 @@ async function checks() {
     await twice();
     must(!picked() && part()?.width === chose.width, 'a second double-click did not let go of the notes');
     await twice();
-    // A drag of them moves both, as one step
-    const lefts = () => all('.roll .rn.sel').map(n => n.getBoundingClientRect().left).sort((a, b) => a - b), at0 = part().left, from0 = lefts(), all0 = notes().length;
+    // A drag of them moves the selected notes along, as one step, and without any only the beats
+    await twice();
+    const still = notes().map(n => n.style.left).join(), was0 = part().left;
     await drag(ruler, middle, [middle[0] + (box(1).left - box(0).left), y]);
+    must(part().left - was0 > 5 && notes().map(n => n.style.left).join() === still && !picked(), 'the chosen beats took notes along that were not selected');
+    await press(/^Undo: Moved the chosen beats/);
+    await twice();
+    const lefts = () => all('.roll .rn.sel').map(n => n.getBoundingClientRect().left).sort((a, b) => a - b), at0 = part().left, from0 = lefts(), all0 = notes().length;
+    const to: [number, number] = [middle[0] + (box(1).left - box(0).left), y];
+    point('pointerdown', ruler, ...middle);
+    point('pointermove', ruler, middle[0] + 9, y);
+    point('pointermove', ruler, ...to);
+    await wait(100);
+    const during = picked();
+    point('pointerup', ruler, ...to);
+    await wait(100);
     const by = part().left - at0;
+    must(during === from0.length, 'the notes looked unselected while they were dragged along');
     must(by > 5 && Math.abs(part().width - chose.width) < 0.5, `the chosen beats moved by ${by} pixels`);
     must(lefts().length === from0.length && lefts().every((x, i) => Math.abs(x - from0[i] - by) < 1) && notes().length === all0, 'their notes did not move along');
     await press(/^Undo: Moved/);
@@ -410,9 +428,14 @@ async function checks() {
     must(!picked() && all('.roll').length > 0, 'Esc did not let go of the notes');
     await key('c', true);
     await key('Delete');
-    must(notes().length < count, 'Delete left the notes in the chosen beats');
+    await key('x', true);
+    must(notes().length === count, 'Delete or Ctrl+X took notes that were not selected');
+    await twice();
+    await key('Delete');
+    must(notes().length < count, 'Delete left the selected notes');
     await key('v', true);
     await until('The notes pasted by the key', () => notes().length === count);
+    if (!picked()) await twice();
     await key('x', true);
     must(notes().length < count, 'Ctrl+X left the pasted notes');
     await key('v', true);
@@ -439,6 +462,18 @@ async function checks() {
     must(chosen > 0, 'Select in the menu selected nothing');
     await until('The selected notes', () => picked() === chosen);
     must(all('.roll-part')[0]?.style.width === range, 'the chosen beats are gone');
+    // Another instrument shows the same beats, and nothing was cut, pasted or removed in it
+    await openClip('other');
+    await until('The notes of the other clip', () => notes().length === 16);
+    must(all('.roll-part')[0]?.style.width === range, 'the other clip does not show the loop');
+  });
+  await check('starts in the loop when the playhead is outside it', async () => {
+    await open({ song: { ...testSong(), loop: { start: 8, end: 12 } }, welcome: 1, settings: { view: 'tracks' } });
+    await closeDialogs();
+    must(place() === '1.1', `the playhead starts at ${place()}`);
+    await press(/^Play the song$/);
+    await until('The song in its loop', () => /^3\./.test(place()));
+    await press(/^Stop the song$/);
   });
   await check('pastes clips one after another without a gap or overlap, and exactly at the line of the mouse', async () => {
     const song = testSong();

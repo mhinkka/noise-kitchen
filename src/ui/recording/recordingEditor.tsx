@@ -127,7 +127,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   // The passage is a part of the song: the beats chosen on the ruler, or else the pieces selected, or all
   const all = useMemo((): Clip => ({ id: clipId, kind: 'notes', start: 0, length: beats, notes: [] }), [clipId, beats]);
   const span = spanOf((chosen.length ? chosen : pieces).map(clip => ({ trackId, clip })));
-  const passage = usePassage(engine, song, edits, all, recording, span && { from: span.start, to: span.end }), { range } = passage;
+  const passage = usePassage(engine, song, edits, all, recording, { whole: span && { from: span.start, to: span.end }, apart: !!inGrid }), { range } = passage;
 
   // In sight as it opens, in the middle; and when it is asked for again, if it is not
   const target = useLatest({ first, zoom, pieces });
@@ -206,7 +206,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         close: <CloseEditor what="the recording editor" onClose={onClose} />,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'}</span>,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} of="recording" noRecord />,
-        others: !inGrid && <SoloToggle track={track} edits={edits} />,
+        others: !inGrid && <SoloToggle track={track} edits={edits} alone />,
         split: (
           <button className={'tl-metro' + (splitting ? ' on' : '')} aria-pressed={splitting} disabled={alone} onClick={() => does.setSplitting(!splitting)}
             title={alone ? ALONE : splitting ? 'Split: click a piece to split it there. It snaps to the grid chosen in Snap, unless you hold Alt. Esc or a click here ends it.' : 'Split: click here, and then a piece wherever to split it. Ctrl+E splits the selected pieces at the playhead.'}><i className="swled" />Split</button>
@@ -229,12 +229,12 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       }} />
       <div className="roll-scroll" ref={scroller} onScroll={cursor.scrolled} tabIndex={0} role="group" aria-label="Recordings of the track. Tab goes to a piece. Then the left and right arrows move it, Shift with them changes its length, and Delete removes it.">
         <div className="roll-body" {...cursor.body} style={{ width: Math.max(size.w, beats * zoom) }}>
-          <PassageRuler clip={all} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => beat * zoom} range={range} onChoose={inGrid ? undefined : passage.choose} onPreview={passage.preview} />
+          <PassageRuler clip={all} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => beat * zoom} range={range} off={!passage.loop} onChoose={inGrid ? undefined : passage.choose} onPreview={passage.preview} />
           <div className="rec-area" ref={area} style={{ height }} onPointerDown={does.emptyDown} onPointerMove={moved} onPointerLeave={left} onContextMenu={e => e.preventDefault()}>
             {others.map(c => <div key={c.id} className="rec-notes" title="A clip of notes on the same track" style={{ left: c.start * zoom, width: c.length * zoom }}><ClipNotes clip={c} zoom={zoom} tempo={song} /></div>)}
             {/* Those being dragged lie over the others */}
             {[...pieces.filter(c => !lifted.includes(c.id)), ...pieces.filter(c => lifted.includes(c.id))].map(c => <div key={c.id} className={'rec-back' + (selected.includes(c.id) ? ' sel' : '')} style={{ left: c.start * zoom, width: c.length * zoom }} />)}
-            {range && <div className="roll-part" style={{ left: range.from * zoom, width: (range.to - range.from) * zoom }} />}
+            {range && <div className={'roll-part' + (passage.loop ? '' : ' off')} style={{ left: range.from * zoom, width: (range.to - range.from) * zoom }} />}
             {ready && <PieceWaves clips={pieces} lifted={lifted} song={shown} zoom={zoom} snap={snap} width={size.w} height={height} scroller={scroller} />}
             {pieces.map(c => {
               const sel = selected.includes(c.id), gain = c.audio.gain ?? 1;

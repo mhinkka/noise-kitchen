@@ -15,8 +15,8 @@ export function PassageBar({ passage, place, of = 'notes', noRecord }: { passage
         title={recording ? 'Stop recording' : `Record what you play on the computer keyboard, the on-screen keys or MIDI into ${what}. ${loop ? 'It goes round until you stop it, and each round adds to the notes.' : 'It stops by itself at the end.'} The metronome (its button is beside Record at the top) and Record snap in the Tracks view count here too; in the drum view, its own Snap comes first.`}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="currentColor" /></svg>
       </button>}
-      <button className={loop ? 'on' : ''} aria-pressed={loop} aria-label={`Loop the ${of}`} onClick={() => passage.setLoop(!loop)}
-        title={loop ? `Loop: ${what} plays over and over. Click to play it once, or to the end of this round.` : `Loop: play ${what} over and over, until you stop it.`}>
+      <button className={loop ? 'on' : ''} aria-pressed={loop} aria-label={`Loop the ${of}`} onClick={passage.toggleLoop}
+        title={loop ? `Loop: ${what} plays over and over. Click to play it once, or to the end of this round. This is the song’s own loop, as in the toolbar.` : `Loop: play ${what} over and over, until you stop it. This is the song’s own loop, as in the toolbar.`}>
         <LoopIcon />
       </button>
     </span>

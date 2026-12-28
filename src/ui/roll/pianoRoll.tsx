@@ -127,23 +127,25 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   };
   const steps = useStepPlace(clip, grid), touchThere = useTouchThere();
   const notes = useNotes({ clip, shown, edits, draft, view, grid, scale: rollScale && key ? keyOver : undefined, drums: drumView ? rows : undefined, stamp, songKey: keyOver, hear,
-    onPlace: steps.on ? steps.place : undefined, onMenu: (x, y, onNote) => openMenu(x, y, onNote), onClose });
+    onPlace: steps.on ? steps.place : undefined, onMenu: (x, y, onNote) => openMenu(x, y, onNote ? 'note' : 'grid'), onClose });
   const { selected } = notes;
   const stepping = useStepInput(engine, trackId, clip, steps, notes);
-  const passage = usePassage(engine, song, edits, clip, recording), { range: chosen } = passage;
+  const passage = usePassage(engine, song, edits, clip, recording, { apart: !!inGrid }), { range: chosen } = passage;
   const launched = useLaunchedClip(engine, inGrid?.song ?? song, clipId, inGrid?.launch);
   const place = chosen && beatsAt(song, clip, chosen);
-  const clipboard = useNoteClipboard({ engine, song, clip, range: chosen, notes, grid });
-  const rangeMenu = useRangeMenu({ range: chosen, clipboard, select: notes.select, title: place ?? '' });
+  const clipboard = useNoteClipboard({ engine, song, clip, range: chosen, notes, grid, overNotes: () => !!area.current?.matches(':hover') });
+  const rangeMenu = useRangeMenu({ range: chosen, clipboard, select: notes.select, title: place ?? '', onRemove: passage.removeLoop });
+  /** The line of the grid at or before a beat of the clip. */
+  const atStep = (beat: number) => Math.max(0, snapDown(clip.start + beat, grid) - clip.start);
   /** Opens the menu of the chosen beats on them, on the bar numbers or an empty place among the notes, and that of the notes elsewhere. */
-  const openMenu = (x: number, y: number, onNote: boolean) => {
+  const openMenu = (x: number, y: number, on: 'ruler' | 'note' | 'grid') => {
     const beat = view.beatAt(x);
-    if (!onNote && chosen && beat >= chosen.from && beat < chosen.to) rangeMenu.open({ x, y }); else setMenu({ x, y, beat });
+    if (on !== 'note' && chosen && beat >= chosen.from && beat < chosen.to) rangeMenu.open({ x, y, beat: on === 'grid' ? atStep(beat) : undefined }); else setMenu({ x, y, beat });
   };
   /** Chooses the beats of the selected notes to play and record, or the whole clip without any. */
-  const chooseNotes = () => passage.choose(rangeOfNotes(clip, selected, grid));
-  /** Chooses beats on the bar numbers. Notes selected before are let go, so that the keys mean those in the beats. */
-  const chooseBeats = (to?: BeatRange) => { passage.choose(to); if (to) notes.select([]); };
+  const chooseNotes = () => passage.choose(rangeOfNotes(clip, selected, grid) ?? { from: 0, to: end });
+  /** Chooses beats on the bar numbers. Notes selected before are let go, so that Ctrl+C means those in the beats. */
+  const chooseBeats = (to: BeatRange) => { passage.choose(to); notes.select([]); };
   /** Selects the notes in the chosen beats, or lets go of them if all are selected. Those selected elsewhere stay so. */
   const toggleRange = () => {
     const own = clipboard.inRange, others = selected.filter(n => !own.includes(n));
@@ -239,7 +241,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const pick = (act: string) => {
     if (act === 'copy') clipboard.copy(selected);
     else if (act === 'cut') clipboard.cut(selected);
-    else if (act === 'paste') clipboard.paste(Math.max(0, snapDown(clip.start + menu!.beat, grid) - clip.start));
+    else if (act === 'paste') clipboard.paste(atStep(menu!.beat));
     else if (act === 'dup') notes.duplicate();
     else if (act === 'quantize') notes.quantize();
     else if (act === 'humanize') humanize(menu!.x, menu!.y);
@@ -256,10 +258,10 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         close: <CloseEditor what="the piano roll" onClose={onClose} />,
         clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : barBeat(clip.start, song)}</span>,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} />,
-        others: !inGrid && <SoloToggle track={track} edits={edits} />,
+        others: !inGrid && <SoloToggle track={track} edits={edits} alone />,
         select: !touchThere && <SelectNotesButton />,
         step: (<span className="tgroup">
-          <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen?.from ?? 0)}
+          <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen && chosen.from < end ? Math.max(0, chosen.from) : 0)}
             title={steps.on ? 'Step: play a note or a chord, and it is written at the bright column, which then moves on. → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it. Steps are as long as Snap says.'
               : 'Step: write notes one after another, without playing in time, on the computer keyboard, the keys at the left or MIDI. It starts at the selected notes, or at the start of the clip.'}><i className="swled" />Step</button>
           {steps.on && <>
@@ -321,18 +323,18 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         aria-label="Notes. The left and right arrows choose a note. Then the arrows move it, Shift with left and right changes its length, and Delete removes it.">
         <div className="roll-body" {...cursor.body} style={{ width: KEYS + beats * zoom }}>
           <PassageRuler clip={clip} view={view} grid={grid} numbers={numbers} zoom={zoom} left={beat => (beat - from) * zoom}
-            range={chosen} onChoose={inGrid ? undefined : chooseBeats} onPreview={passage.preview} onPick={toggleRange} mover={chosen && !inGrid ? rangeDrag({ clip, range: chosen, inRange: clipboard.inRange, notes, passage, draft, edits }) : undefined} lines={linesOfBars} onMenu={(x, y) => openMenu(x, y, false)}
+            range={chosen} off={!passage.loop} onChoose={inGrid ? undefined : chooseBeats} onPreview={passage.preview} onPick={toggleRange} mover={chosen && !inGrid ? rangeDrag({ clip, range: chosen, inRange: clipboard.inRange, notes, passage, draft, edits }) : undefined} lines={linesOfBars} onMenu={(x, y) => openMenu(x, y, 'ruler')}
             corner={drumView && <DrumsButton track={track} open={!!drumsAt} onOpen={(x, y) => setDrumsAt({ x, y })} />} />
           <div className="roll-main">
             <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} pads={padNames} onMenu={openDrumMenu} />
-            <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); openMenu(e.clientX, e.clientY, !!(e.target as HTMLElement).closest('.rn')); }}
+            <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); openMenu(e.clientX, e.clientY, (e.target as HTMLElement).closest('.rn') ? 'note' : 'grid'); }}
               style={{
                 height: rows.pitches.length * row,
                 background: `${linesOfBars},${barLines(song, lines, 'var(--grid-line)', bar => gridStep(snap, bar) || beatLine(bar))},${painted}`,
               }}>
               {from < 0 && <div className="roll-out" style={{ left: 0, width: -from * zoom }} />}
               <div className="roll-out" style={{ left: (end - from) * zoom, right: 0 }} />
-              {chosen && <div className="roll-part" style={{ left: (chosen.from - from) * zoom, width: (chosen.to - chosen.from) * zoom }} />}
+              {chosen && <div className={'roll-part' + (passage.loop ? '' : ' off')} style={{ left: (chosen.from - from) * zoom, width: (chosen.to - chosen.from) * zoom }} />}
               {steps.on && <div className={'roll-step' + (steps.full ? ' full' : '')} style={{ left: (steps.at - from) * zoom, width: steps.full ? 3 : steps.step * zoom }} />}
               {seen.map((n, i) => (
                 <div key={i} className={'rn' + (selected.includes(n) ? ' sel' : '') + (isPlayed(shown, n) ? '' : ' unplayed')}
@@ -370,12 +372,12 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
           items={[
             { act: 'copy', label: 'Copy', keys: 'Ctrl+C', disabled: !selected.length },
             { act: 'cut', label: 'Cut', keys: 'Ctrl+X', disabled: !selected.length },
-            { act: 'paste', label: 'Paste here', keys: 'Ctrl+V', disabled: menu.beat < 0 || menu.beat >= end || !notesCopied(), tip: 'Adds the copied notes from this place on. The key pastes at the start of the beats chosen on the bar numbers, or else where the mouse is.', sep: true },
+            { act: 'paste', label: 'Paste here', keys: 'Ctrl+V', disabled: menu.beat < 0 || menu.beat >= end || !notesCopied(), tip: 'Adds the copied notes from this place on. The key pastes where the mouse is over the notes, or else at the start of the loop.', sep: true },
             { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D', disabled: !selected.length },
             { act: 'quantize', label: selected.length ? 'Quantize' : 'Quantize all', keys: 'Q', disabled: !grid || !notes.seen.length },
             { act: 'humanize', label: selected.length ? 'Humanize…' : 'Humanize all…', disabled: !notes.seen.length },
             ...(key ? [{ act: 'key', label: `${selected.length ? 'Move' : 'Move all'} into ${keyText}`, disabled: !notes.seen.length }] : []),
-            ...(inGrid ? [] : [{ act: 'range', label: selected.length ? 'Choose these beats to play' : 'Choose the whole clip to play', keys: 'R', disabled: !selected.length && !chosen }]),
+            ...(inGrid ? [] : [{ act: 'range', label: selected.length ? 'Choose these beats to play' : 'Choose the whole clip to play', keys: 'R' }]),
             { act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: !notes.seen.length },
             { act: 'remove', label: 'Remove', keys: 'Del', disabled: !selected.length, sep: true },
           ]} />

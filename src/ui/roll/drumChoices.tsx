@@ -5,6 +5,7 @@ import { withDrumShown, withShownDrums } from '../../core/drumLayout';
 import { drumsOnPads } from '../../core/padMap';
 import { ALL_DRUMS, drumName } from '../../core/rollRows';
 import { updateInstrument } from '../../core/song';
+import { padLine } from '../padLine';
 import type { SongEdits } from '../tracks/songEdits';
 import type { PadsNow } from '../usePads';
 import { PadField, PadSets } from './drumPads';
@@ -29,7 +30,7 @@ export function drumRowEdits(change: ChangeLayout, rows: readonly number[]) {
 }
 
 /**
- * The list of drums with its buttons. rows: the drums that have a row now; now: the pads there are; hits: how many each drum has, where there is
+ * The list of drums with its buttons, each drum with a line in the colour of its pad. rows: the drums that have a row now; now: the pads there are; hits: how many each drum has, where there is
  * music; padOf: the drum whose pad is to be chosen first; hear: plays notes for as long as it is not told others, where there is a kit to play.
  */
 export function DrumChoices({ layout, rows, now, hits, padOf, change, hear }: {
@@ -49,7 +50,7 @@ export function DrumChoices({ layout, rows, now, hits, padOf, change, hear }: {
       </div>
       <ul>
         {list.map(d => (
-          <li key={d}>
+          <li key={d} style={padLine(d)}>
             {hear && <button className="drumpick-hear" aria-label={`Play ${drumName(d)}`} onPointerDown={e => { if (e.button === 0) hear([{ pitch: d, vel: VELOCITY }]); }} onPointerUp={silent} onPointerLeave={silent} onPointerCancel={silent}
               onKeyDown={e => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) hear([{ pitch: d, vel: VELOCITY }]); }} onKeyUp={silent}>▶</button>}
             <label>

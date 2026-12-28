@@ -55,7 +55,7 @@ export function PlayButtons({ engine }: { engine: Engine }) {
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M1.5 1.5H3v7H1.5zM8.5 1.5v7L3.5 5z" /></svg>
       </button>
       <button className={playing ? 'on' : ''} aria-pressed={playing} aria-label={playing ? 'Stop the song' : 'Play the song'} onClick={() => playOrStop(engine)}
-        title={playing ? 'Stop the song (Space). Sequencers that follow it stop too.' : 'Play the song (Space). It stops by itself after its last bar, and Play then starts it over. Sequencers with Run on play in time with it.'}>
+        title={playing ? 'Stop the song (Space). Sequencers that follow it stop too.' : 'Play the song (Space). It stops by itself after its last bar, and Play then starts it over. With Loop on it starts in the loop. Sequencers with Run on play in time with it.'}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d={playing ? 'M2 2h6v6H2z' : 'M2.5 1.2 8.8 5 2.5 8.8z'} /></svg>
       </button>
     </span>

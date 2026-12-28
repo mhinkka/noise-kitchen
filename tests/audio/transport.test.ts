@@ -6,7 +6,7 @@ import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 import type { NoteReceiver } from '../../src/audio/noteReceiver';
 import { Transport } from '../../src/audio/transport';
-import { engineId, followTrack, makeClip, putClip, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
+import { engineId, followTrack, loopSong, makeClip, putClip, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
 import { deleteBeats, insertBeats } from '../../src/core/rearrange';
 import { makeModule } from '../../src/core/patch';
 import type { Patch } from '../../src/core/types';
@@ -344,6 +344,21 @@ describe('Transport', () => {
       expect(log.filter(l => l[0] === '+')).toEqual(['+60@0.050 track', '+60@2.050 track']);
       transport.stop();
     });
+  });
+
+  it('goes on from the start of its loop once that ends sooner than where it is, but not if it was past the loop', () => {
+    const s = song([note(60, 0, 1), note(62, 6, 1)]);
+    load(loopSong(s, 0, 8));
+    transport.play();
+    run(5);
+    transport.setSong(loopSong(s, 0, 2), songEnginePatch(loopSong(s, 0, 2)));
+    run(5.5);
+    expect(transport.position()).toBeLessThan(2);
+    transport.seek(5);
+    transport.setSong(loopSong(s, 0, 3), songEnginePatch(loopSong(s, 0, 3)));
+    run(6.5);
+    expect(transport.position()).toBeGreaterThan(5);
+    transport.stop();
   });
 
   it('keeps its place over a restart of the audio, whose clock starts again from zero', () => {

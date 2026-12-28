@@ -1,6 +1,7 @@
-// The part of a clip that the piano roll plays and records by itself: the beats chosen on its ruler, or the whole clip.
+// The part of the song that the piano roll and the recording editor play and record by themselves: the song's loop, where it reaches into their clip, or
+// the whole clip. See decision 191.
 import { playedBeats } from './notes';
-import { MIN_LENGTH, type Clip, type Note, type Song } from './song';
+import { MIN_LENGTH, placeLoop, type Clip, type Note, type Song } from './song';
 import { barBeat } from './songTime';
 import { snapDown, snapTo, stepEnd, type Grid } from './timeline';
 
@@ -13,30 +14,27 @@ export interface BeatRange { from: number; to: number }
  */
 export interface Passage { from: number; to: number; loop?: boolean; at?: number }
 
-/** What is left of a range inside the part of the clip that plays; undefined if that is nothing. */
-export function fitRange(r: BeatRange | undefined, clip: Clip): BeatRange | undefined {
-  if (!r) return undefined;
-  const from = Math.max(0, r.from), to = Math.min(playedBeats(clip), r.to);
-  return to - from < MIN_LENGTH - 1e-6 ? undefined : { from, to };
+/** A range of a clip as far as the song has beats there; undefined if nothing of it is in the part of the clip that plays. */
+function inSong(clip: Clip, r: BeatRange): BeatRange | undefined {
+  const from = Math.max(-clip.start, r.from), { to } = r;
+  return to - from < MIN_LENGTH - 1e-6 || to <= 1e-6 || from >= playedBeats(clip) - 1e-6 ? undefined : { from, to };
 }
 
-/** The beats chosen in a clip, as far as the clip still has them; undefined for the whole clip. */
-export const rangeIn = (s: Song, clip: Clip): BeatRange | undefined => (s.chosen?.clip === clip.id ? fitRange({ from: s.chosen.from, to: s.chosen.to }, clip) : undefined);
+/** A number of beats without the noise of adding and subtracting. */
+const tidy = (beats: number) => +beats.toFixed(6);
 
-/** The song with these beats of a clip chosen in place of any others, or without them the whole clip; the song itself if that is so already. */
-export function withRange(s: Song, clip: Clip, range?: BeatRange): Song {
-  const now = rangeIn(s, clip);
-  if (now?.from === range?.from && now?.to === range?.to) return s;
-  const { chosen: _gone, ...rest } = s;
-  return range ? { ...rest, chosen: { clip: clip.id, ...range } } : rest;
-}
+/** The song's loop, on or off, as a range of a clip, which is what the editors show as chosen. It may reach out of the clip; undefined if it is all elsewhere. */
+export const rangeIn = (s: Song, clip: Clip): BeatRange | undefined => (s.loop && inSong(clip, { from: tidy(s.loop.start - clip.start), to: tidy(s.loop.end - clip.start) }));
+
+/** The song with its loop at these beats of a clip, on only if it was on; the song itself if it is there already. */
+export const withRange = (s: Song, clip: Clip, { from, to }: BeatRange): Song => placeLoop(s, tidy(clip.start + from), tidy(clip.start + to));
 
 /** The range from one beat of the clip to another, in either order, made wider to the lines of the song's grid, if there is one. */
 export function rangeBetween(clip: Clip, a: number, b: number, grid: Grid): BeatRange | undefined {
   const low = clip.start + Math.min(a, b), high = clip.start + Math.max(a, b), from = snapDown(low, grid);
   // A line that the end lies on is the end; at least one step is chosen
   const to = grid ? Math.max(stepEnd(low, grid), stepEnd(Math.max(low, high - 1e-5), grid)) : high;
-  return fitRange({ from: from - clip.start, to: to - clip.start }, clip);
+  return inSong(clip, { from: from - clip.start, to: to - clip.start });
 }
 
 /** Which end of a range a press at a beat takes hold of, if any: the nearer one, from `reach` beats outside it to as far inside, but always leaving the middle third free. */
@@ -48,14 +46,14 @@ export function endNear({ from, to }: BeatRange, beat: number, reach: number): '
 /** A range with one end dragged to a beat of the clip, past the other end too, and to the nearest line of the grid, if there is one. The other end stays as it is, on a line or not. */
 export function rangeDragged(clip: Clip, fixed: number, to: number, grid: Grid): BeatRange | undefined {
   const at = grid ? snapTo(clip.start + to, grid) - clip.start : to;
-  return fitRange({ from: Math.min(fixed, at), to: Math.max(fixed, at) }, clip);
+  return inSong(clip, { from: Math.min(fixed, at), to: Math.max(fixed, at) });
 }
 
-/** A range moved by some beats as a whole: its start to the nearest line of the grid, if there is one, and never out of what the clip plays. */
+/** A range moved by some beats as a whole: its start to the nearest line of the grid, if there is one, and no further out of what the clip plays than it is, as its notes go along. */
 export function rangeMoved(clip: Clip, { from, to }: BeatRange, by: number, grid: Grid): BeatRange {
   const at = by && grid ? snapTo(clip.start + from + by, grid) - clip.start : from + by, length = to - from;
-  const start = +Math.max(0, Math.min(at, playedBeats(clip) - length)).toFixed(6);
-  return { from: start, to: +(start + length).toFixed(6) };
+  const start = tidy(Math.max(Math.min(0, from), Math.min(at, Math.max(from, playedBeats(clip) - length))));
+  return { from: start, to: tidy(start + length) };
 }
 
 /** The range that some notes take up, to the lines of the grid; undefined without notes. */

@@ -1,8 +1,8 @@
 // The strip above the bar numbers, where a drag marks the stretch of the song that loops, and that punch-in recording keeps to. The stretch is
-// selected by a press on it, or as it is drawn: then Delete takes the mark away. A right-click, a finger held on it or Enter opens its menu.
+// what the piano roll and the recording editor show as chosen too (decision 191). It is selected by a press on it, or as it is drawn: then Delete takes the mark away. A right-click, a finger held on it or Enter opens its menu.
 import { useCallback, useRef, useState } from 'react';
 import { loopBars } from '../../core/rearrange';
-import { loopSong, MIN_LENGTH, removeLoop, toggleLoop, type Song } from '../../core/song';
+import { loopSong, MIN_LENGTH, placeLoop, removeLoop, toggleLoop, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { snapDown, snapTo, stepAt, stepEnd } from '../../core/timeline';
 import { loopToggled } from '../../core/undoLabels';
@@ -42,7 +42,8 @@ export function LoopStrip({ song, zoom, grid, view, draft, edits }: StripView & 
         } else if (part === 'start') [a, b] = [Math.min(snapTo(loop.start + by, g), Math.max(0, loop.end - (stepAt(loop.end - 1e-3, g) || MIN_LENGTH))), loop.end];
         else if (part === 'end') [a, b] = [loop.start, Math.max(snapTo(loop.end + by, g), loop.start + (stepAt(loop.start, g) || MIN_LENGTH))];
         else { a = snapTo(loop.start + by, g); b = a + loop.end - loop.start; }
-        draft.preview(s => loopSong(s, a, b));
+        // A new one is on. One moved stays as it was
+        draft.preview(s => (loop && part ? placeLoop : loopSong)(s, a, b));
       },
       drop: () => { draft.commit(!loop || !part ? 'Drew a loop' : part === 'start' || part === 'end' ? 'Resized the loop' : 'Moved the loop'); select(); },
       cancel: () => draft.preview(null),

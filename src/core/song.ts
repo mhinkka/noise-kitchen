@@ -114,9 +114,6 @@ export interface Scene {
   rounds?: number;
 }
 
-/** The beats chosen in a clip, counted from its start. */
-export interface ChosenBeats { clip: string; from: number; to: number }
-
 /** A song: its tracks in order from the top, at least one, its tempo, and the stretch it loops. */
 export interface Song {
   tracks: Track[];
@@ -144,9 +141,8 @@ export interface Song {
   lyricSets?: LyricSet[];
   /** The scenes of its grid of clips to launch, in order; missing means it has none. */
   scenes?: Scene[];
+  /** The stretch it loops, which is also what the piano roll shows as chosen (rangeIn in core/passage.ts). Kept while it is off. */
   loop?: SongLoop;
-  /** The beats chosen in a clip, to play, record or edit: a part of the song so that Undo and a reload keep them. Ask rangeIn (core/passage.ts). */
-  chosen?: ChosenBeats;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
   /** A line that the master volume follows while the song plays (see core/mixLines.ts). */
@@ -382,6 +378,13 @@ export function loopSong(s: Song, start: number, end: number): Song {
   return b - a < MIN_LENGTH ? s : { ...s, loop: { start: a, end: b } };
 }
 
+/** The song with its loop in another place, on only if it was on; the song itself if that is no stretch, or where it is already. */
+export function placeLoop(s: Song, start: number, end: number): Song {
+  if (s.loop?.start === start && s.loop.end === end) return s;
+  const now = loopSong(s, start, end);
+  return now === s || activeLoop(s) ? now : toggleLoop(now);
+}
+
 /**
  * The song with its loop switched on or off, keeping the stretch for the next time. A song that never had
  * one loops as a whole, in full bars, or over its first four bars while it has no clips.
@@ -473,6 +476,10 @@ export function trackOf(id: string): string | undefined {
   const at = id.indexOf(SEPARATOR);
   return at < 0 ? undefined : id.slice(0, at);
 }
+
+/** The song with one track soloed and no other. */
+export const soloOnly = (s: Song, id: string): Song =>
+  s.tracks.reduce((now, t) => (!!t.solo === (t.id === id) ? now : mixTrack(now, t.id, { solo: t.id === id })), s);
 
 /** A track's level in the mix. silent: muted, or left out by a solo; its gain is then 0, whatever line its volume follows. */
 export interface TrackLevel {
@@ -678,8 +685,6 @@ export function sanitizeSong(x: unknown): Song | null {
   if (sections.length) out.sections = sections;
   Object.assign(out, sanitizeLyricSets(x.lyrics, x.lyricSets));
   if (scenes.length) out.scenes = scenes;
-  const { chosen } = x;
-  if (isRaw(chosen) && typeof chosen.clip === 'string' && isNumber(chosen.from) && isNumber(chosen.to) && chosen.from < chosen.to) out.chosen = { clip: chosen.clip, from: chosen.from, to: chosen.to };
   if (isRaw(x.loop) && isNumber(x.loop.start) && isNumber(x.loop.end)) {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };

@@ -244,7 +244,7 @@ then catches, so it has to come before it.
 
 **Decision.** The piano roll's play and record buttons run a `Passage` (`core/passage.ts`) on the one `Transport`
 (`playPassage`): some beats, once, without the song's loop, and then the playhead goes back to where the song stood.
-All tracks play along as they are mixed: to hear one alone, *S* in the editors is the solo of its track. (There was a setting
+All tracks play along as they are mixed: to hear one alone, *S* in the editors is the solo of its track, which takes that of all others off (`soloOnly`), as an editor is about one track. (There was a setting
 *Other tracks* for the passage alone, until the user asked for the one switch.) A recording gets the same beats as its bounds (`NoteRecorder.start(bounds)`).
 
 **Why.** A second transport would play the same modules as the first, and each would end the other's notes.
@@ -2613,11 +2613,11 @@ The chosen beats of the piano roll got a menu that selects, copies, cuts, pastes
 - **There is no new kind of copy.** A copy is a clip as long as the chosen beats, with only their notes. So it can be pasted on a track, in another browser or for the assistant too, and a clip copied on the timeline can be pasted into the piano roll.
 - **A note belongs to the beats it starts in,** so cutting two stretches side by side never takes a note twice.
 - **Pasting adds,** from the start of the chosen beats on. Only a note on the very same pitch and beat is replaced, as two would sound as one that is too loud. What would come after the end of the clip is left out.
-- **A right-click on a note still opens the menu of the selected notes.** In the chosen beats, an empty place and the bar numbers open the new one; beside them, both open that of the notes. Both can paste: at the place clicked, on the grid, or at the start of the chosen beats.
-- **The chosen beats are part of the song** (`Song.chosen`), as its loop is. So choosing them is an undo step of its own, which a `Deed` outside the song could not be without cutting off what Undo keeps over a reload, and they are there after a reload. The song holds one choice at a time. **Selected notes** are no part of it: they are kept for the tab only, like where a view is scrolled to.
-- **The keys mean the selected notes, and without any those in the chosen beats.** Choosing beats on the bar numbers lets go of the selection, so that Ctrl+C after it copies what was just chosen.
-- **A drag of the chosen beats moves them with their notes** (`ui/roll/rangeDrag.ts`), as one undo step: with those of them that are selected, or all if none is. Notes already where they land stay. To choose others, drag from beside them.
-- **A double-click on the chosen beats selects their notes,** or lets go of them if all are selected; a click does nothing, as it did select them at first and that was in the way. A click beside them chooses the whole clip again. It used to do that everywhere on the bar numbers.
+- **A right-click on a note still opens the menu of the selected notes.** In the chosen beats, an empty place and the bar numbers open the new one; beside them, both open that of the notes. Both paste at the place clicked, on the grid; from the bar numbers the new one pastes at the start of the chosen beats.
+- **The chosen beats are part of the song:** they are its loop (decision 191). So choosing them is an undo step of its own, which a `Deed` outside the song could not be without cutting off what Undo keeps over a reload, and they are there after a reload. **Selected notes** are no part of it: they are kept for the tab only, like where a view is scrolled to.
+- **The keys mean the selected notes. Ctrl+C alone means those in the chosen beats without any.** Delete and Ctrl+X did too, until the beats were the same in every clip (decision 191). Choosing beats on the bar numbers lets go of the selection, so that Ctrl+C after it copies what was just chosen.
+- **A drag of the chosen beats moves them with the selected notes in them** (`ui/roll/rangeDrag.ts`), as one undo step. Without any it moves only the beats: it took all their notes at first, but the beats are the loop too, which is moved without wanting to change the music. Notes already where they land stay. To choose others, drag from beside them.
+- **A double-click on the chosen beats selects their notes,** or lets go of them if all are selected; a click does nothing, as it did select them at first and that was in the way.
 - **A loop that plays follows the beats chosen meanwhile** (`Transport.movePassage`), once the drag ends. A recording keeps the beats it began with.
 - **An end of the chosen beats can be taken from a little outside it too.** A press right beside it began a new choice from there, which looked as if the other end had jumped.
 
@@ -2630,3 +2630,18 @@ They used to stay in the clip, unheard, for when it was made longer again. The u
 - **A repeating clip loses nothing** until it is shorter than one round.
 - **Only the user's hand does this,** at the end of a clip or with Shift and an arrow key. Splitting, trimming the start and the assistant still keep what is out of sight.
 - **During a drag nothing is lost:** each move starts from the clip as it was, and the drop is one undo step.
+
+## 191. The beats chosen in an editor are the loop of the song
+
+The piano roll and the recording editor had chosen beats of their own (`Song.chosen`, for one clip at a time) and a Loop of their own (a setting), beside the loop of the song. The user asked for one: chosen in one instrument, it shows in all, on the strip over the tracks, and over their lanes.
+
+- **`Song.loop` is all there is.** `rangeIn` gives it in beats of a clip, on or off, and `withRange` puts it there. It is shown where it is, so it may reach out of the clip. A clip it does not touch shows none, and plays as a whole. In a repeating clip only the first round shows it.
+- **Choosing beats does not switch Loop on.** Beats are chosen to copy, record or play once as well, and the song would start to go round. `placeLoop` keeps it as it was; only a new loop drawn on the strip is on at once.
+- **Every Loop button is the same switch.** In a song without a loop, that of an editor marks the clip, that of the toolbar the song.
+- **A song that goes round follows its loop** as a passage does: once the end is before the playhead, it goes on from the start. Not while recording.
+- **Play starts at the beginning of the loop if the playhead is outside it** (`playSong`). Told where to start, as by Space over the notes, a section or a line of the lyrics, it starts there.
+- **Delete and Ctrl+X need selected notes.** The beats are there in every clip that is opened, so a stray key would take notes that nobody chose. The menu of the beats still cuts and deletes, always in the open clip only.
+- **Ctrl+V goes where the mouse is over the notes,** before the start of the beats, or a loop left on would catch every paste.
+- **A click on the bar numbers does nothing.** It chose the whole clip, which would now take the loop from the whole song. The menu has *Remove the loop*.
+- **A drag in the roll takes the selected notes of the open clip along;** on the strip it moves only the mark.
+- **A clip of the grid to launch shows none,** as it is at no place of the song.

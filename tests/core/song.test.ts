@@ -5,7 +5,7 @@ import { enginePatch } from '../../src/core/bypass';
 import { freshIds } from '../../src/core/patch';
 import {
   activeLoop, addTrack, barCount, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
-  removeClips, removeLoop, removeTrack, renameTrack, swapInstrument, repeatClip, restoreSong, sanitizeSong, songEnd, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
+  removeClips, removeLoop, removeTrack, renameTrack, swapInstrument, repeatClip, restoreSong, sanitizeSong, songEnd, soloOnly, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
   updateInstrument, updateInstruments, type Song, isOtherSong,
 } from '../../src/core/song';
 import { freshSong } from '../../src/core/songShare';
@@ -272,6 +272,12 @@ describe('trackLevels', () => {
   it('silence every track but the soloed ones, and a muted one even when soloed', () => {
     expect(gains({ solo: true })).toEqual([0.5, 0, 0]);
     expect(gains({ solo: true, mute: true }, { solo: true })).toEqual([0, 0.5, 0]);
+  });
+
+  it('solo one track in place of all others', () => {
+    const s = three(), [a, b, c] = s.tracks.map(t => t.id), some = mixTrack(mixTrack(s, a, { solo: true }), b, { solo: true });
+    expect(soloOnly(some, c).tracks.map(t => !!t.solo)).toEqual([false, false, true]);
+    expect(soloOnly(some, b).tracks.map(t => !!t.solo)).toEqual([false, true, false]);
   });
 
   it('take no notice of the solo of a track switched off', () => {

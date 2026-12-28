@@ -4,7 +4,7 @@
 .modmenu .drumpick-sets button{flex:1;justify-content:center;width:auto;padding:4px 6px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised)}
 .modmenu .drumpick-sets button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
 .drumpick ul{list-style:none;margin:0;padding:0;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain}
-.drumpick li{display:flex;align-items:center;gap:6px;min-height:28px}
+.drumpick li{display:flex;align-items:center;gap:6px;min-height:28px;margin:1px 0;padding-left:6px;border-left:4px solid}
 .modmenu button.drumpick-hear{flex:none;justify-content:center;width:28px;min-height:26px;padding:0;color:var(--mute);font-size:10px;touch-action:manipulation}
 .drumpick label{flex:1;display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
 .drumpick input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent)}
