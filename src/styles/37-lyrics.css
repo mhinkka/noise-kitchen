@@ -77,6 +77,13 @@
 
 /* Over the whole app, under its menus, dialogs and messages (useFullScreen.ts) */
 .ly-full{position:fixed;inset:0;z-index:56}
+/* The toolbar lies over the view, so that nothing moves when it goes. It comes back at once */
+.ly-full .ly-bar{position:absolute;inset:0 0 auto;z-index:3}
+.ly-full .ly-shown>.ly-note{margin-top:60px}
+.ly-idle .ly-bar{opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+.ly-idle,.ly-idle *{cursor:none!important}
+/* No line is marked under the hidden pointer, and the tap that brings the toolbar back does not also play from a line */
+.ly-idle .ly-line{pointer-events:none}
 .ly-full .ly-shown .ly-scroll{font-size:calc(clamp(24px,4.6vw,64px)*var(--ly))}
 
 /* The row over the tracks (ui/tracks/lyricRow.tsx) */

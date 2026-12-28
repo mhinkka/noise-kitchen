@@ -137,7 +137,9 @@ Sections are saved with the song, in files and links too, and go into MIDI files
 
 - **Lyrics:** on or off, or which of them in a song that has several.
 - **Visualizer:** *Northern lights* hang higher the louder their pitches are, *Notes as lights* shows every note in the colour of its track, *Flight through stars* gets faster as the music gets louder, and *Spectrum* shows how loud each pitch is. Behind words it is dimmed, so that they stay easy to read. *None* leaves it out. It follows *Live displays* in Settings, and moves slower if you asked your system for less motion.
-- *Full screen* fills the screen (Esc leaves it), without *File* and the buttons *Show*, *Write lyrics* and *Set the times*. Space plays and stops the song there.
+- *Full screen* fills the screen (Esc leaves it), without *File* and the buttons *Show*, *Write lyrics* and *Set the times*. Space plays and stops the song there. While the song plays, the toolbar and the mouse pointer hide after three seconds in which you do nothing, and come back as soon as you move the mouse, touch the screen or press a key. They stay while the mouse is on the toolbar. The tap that brings them back does not play from the line you touch.
+
+**The screen stays on** while the song plays in *Present*, and for ten minutes after it stops, so that a tablet does not go dark before an audience. The device can still refuse, as with a low battery, and older browsers cannot do it.
 
 Press or drag the song's progress bar in the top toolbar to move along the song. The same bar moves the tracks view while that shows.
 

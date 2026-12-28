@@ -21,6 +21,8 @@ import { LyricsShown } from '../lyrics/lyricsShown';
 import { LyricsText } from '../lyrics/lyricsText';
 import { LyricsTimes } from '../lyrics/lyricsTimes';
 import { Backdrop } from './backdrop';
+import { useIdle } from './idleWatch';
+import { useScreenAwake } from './screenAwake';
 import { useFullScreen } from './useFullScreen';
 
 /** What the view does: shows the song, or one of the two ways to make its lyrics; and what each button says. */
@@ -39,6 +41,7 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
   const [chosen, setChosen] = useState<Mode>('show'), mode = lines.length || chosen === 'write' ? chosen : 'show', words = presentLyrics && !!lines.length;
   const songCount = useSongCount(song); // so that lyrics scrolled by hand follow again in another song
   const [full, setFull] = useFullScreen(), stage = useRef<HTMLDivElement>(null);
+  useScreenAwake(engine);
   // Off the button that opened it, which would take Space for itself: now it plays the song
   useEffect(() => { if (full) stage.current?.focus({ preventScroll: true }); }, [full]);
   /** Goes to where the lyrics are made, which is not for an audience: so not in full screen. */
@@ -49,6 +52,9 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null), [finder, setFinder] = useState<{ x: number; y: number } | null>(null);
   const names = lyricNames(song), shown = shownLyrics(song), [naming, setNaming] = useState<{ x: number; y: number; adding: boolean } | null>(null);
   const { transport } = engine, playing = useSyncExternalStore(transport.subscribe, () => transport.playing);
+  const bar = useRef<HTMLDivElement>(null), hidden = useIdle(full && playing, bar);
+  // Off a button that hides, or Space would go nowhere
+  useEffect(() => { if (hidden && bar.current?.contains(document.activeElement)) stage.current?.focus({ preventScroll: true }); }, [hidden]);
   const pick = (act: string) => {
     if (act === 'open') picker.current?.click();
     else if (act === 'save') void files.save();
@@ -58,8 +64,8 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
     else edits.change(removeLyrics, names.length ? `Removed the lyrics “${names[shown]}”` : 'Removed the lyrics');
   };
   return (
-    <section className={'ly' + (full ? ' ly-full' : '')} aria-label="Present" {...files.drop}>
-      <div className="ly-bar">
+    <section className={'ly' + (full ? ' ly-full' : '') + (hidden ? ' ly-idle' : '')} aria-label="Present" {...files.drop}>
+      <div ref={bar} className="ly-bar">
         {!full && (
           <span className="ly-modes" role="group" aria-label="Show the song, or make its lyrics">
             {MODES.map(m => (

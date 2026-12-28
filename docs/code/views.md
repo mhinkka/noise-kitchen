@@ -60,6 +60,7 @@ Any element with `data-tip` (and optionally `data-tip-title`) gets the page's to
 - An example song's words are written with `sungLine`.
 - Whatever changes a line's text must drop its `words`.
 - Its lines are `lineList.tsx`, tapping is `useLyricTaps.ts`.
+- While the view shows, the screen of the device stays on for a song that plays, and ten minutes after it (`ui/present/screenAwake.ts`, decision 193). In full screen its toolbar hides meanwhile, while the user is idle (`ui/present/idleWatch.ts`, decision 194).
 - What must bring the tracks or the rack in sight goes through `showView` or `leavePresent` (`ui/splitView.tsx`).
 - Ask `engine.heardBeat()` for the beat heard now, and `heardTime()` for its time.
 

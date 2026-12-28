@@ -2653,3 +2653,21 @@ MIX was the one module between oscillators and a filter that made one signal of 
 - **A button, Mono as it starts.** Rock organ and the distorted guitars feed several notes into MIX and distort the sum, which is what makes their chords growl, and the user's own racks may do the same. A MIX without the button's value stays as it was.
 - **`polyWhen` in the definition** names the button, and `polyLayout` asks it. The engine then rebuilds the module when the button is turned, as for any change in the number of voices. So the button cannot follow a line.
 - **All the General MIDI instruments play chords now.** *Fuzz bass* and *Vowel lead* only needed the P jacks of KEYS. One note measures the same as before. Tracks made earlier keep the copy they have.
+
+## 193. The screen stays on while a song is presented
+
+A tablet on a stand went dark in the middle of a song, as nobody touched it. *Present* now asks the browser to keep the screen on (Screen Wake Lock, `ui/present/screenAwake.ts`), in full screen or not.
+
+- **Only once the song plays, and for ten minutes after it stops,** the time to talk between two songs. Then the device does as it always does, so that one left behind does not run its battery down.
+- **The browser lets go by itself** when another tab or app is shown, so it is asked again when the page is back.
+- **A refusal says nothing.** It comes with a low battery, in an older browser and inside a page that does not allow it, and the user can do little about it there. No video is played in secret to get around it.
+
+## 194. The toolbar of the full screen hides while nobody does anything
+
+An audience is to see the words and the picture, not the buttons. `ui/present/idleWatch.ts` says when three seconds went by without the mouse, a finger or a key.
+
+- **Only in full screen, while the song plays.** In the window, *Present* is one view of the app among its toolbars. With the song stopped, Play must be in sight.
+- **Not while the mouse is on the toolbar,** something is held down, or a finger opened one of its lists. The pointer hides with it.
+- **The toolbar lies over the view** in full screen, or the words would jump each time it comes and goes. It fades out, and is back at once.
+- **A move to the same place is none:** browsers send those for a mouse at rest as the words scroll under it.
+- **The tap that brings it back does only that.** It does not play from the line it lands on.

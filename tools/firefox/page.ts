@@ -654,6 +654,28 @@ async function checks() {
     await until('The table made', () => named('button', /^Wavetable: My own$/));
     await waveOf('.wt-view');
   });
+  await check('keeps the screen on for a song presented, and hides the toolbar of the full screen while nobody does anything', async () => {
+    await open({ song: waveSong(), welcome: 1, settings: { present: true } });
+    await closeDialogs();
+    const w = frame.contentWindow as Window & typeof globalThis, lock = w.navigator.wakeLock, ask = lock.request.bind(lock), held: WakeLockSentinel[] = [];
+    lock.request = async type => { const l = await ask(type); held.push(l); return l; };
+    await press(/^Full screen$/, '.ly-bar button');
+    await press(/^Play$/, '.ly-bar button');
+    await until('The hold on the screen', () => held.length === 1 && !held[0].released);
+    const bar = () => w.getComputedStyle(all('.ly-bar')[0]).visibility;
+    must(bar() === 'visible', 'the toolbar hid at once');
+    await until('The hidden toolbar', () => bar() === 'hidden');
+    all('.ly-stage')[0].dispatchEvent(new w.PointerEvent('pointermove', { bubbles: true, screenX: 40, screenY: 300, pointerType: 'mouse' }));
+    await until('The toolbar', () => bar() === 'visible', 200);
+    all('.ly-bar')[0].dispatchEvent(new w.PointerEvent('pointermove', { bubbles: true, screenX: 40, screenY: 10, pointerType: 'mouse' }));
+    await wait(3800);
+    must(bar() === 'visible', 'the toolbar hid under the mouse');
+    await press(/^Leave full screen$/, '.ly-bar button');
+    must(!held[0].released, 'the screen was let go while the song plays');
+    await press(/^Close Present$/);
+    await until('The end of the hold', () => held[0].released);
+    await press(/^Stop/).catch(() => {});
+  });
   await check('tells how loud an export is, and makes it louder', async () => {
     await open({ song: waveSong(), welcome: 1, export: { seconds: 2, startStopped: true }, settings: { view: 'instrument' } });
     await closeDialogs();
