@@ -8,6 +8,9 @@ export const slotClips = (t: Pick<Track, 'slots'>): Clip[] => (t.slots ? Object.
 /** Every clip of a track: those on the timeline first, then those to launch. */
 export const allClips = (t: Pick<Track, 'clips' | 'slots'>): readonly Clip[] => (t.slots ? [...t.clips, ...slotClips(t)] : t.clips);
 
+/** Whether any clip of a track has notes, on the timeline or in the grid. */
+export const hasNotes = (t: Pick<Track, 'clips' | 'slots'>) => allClips(t).some(c => c.notes.length > 0);
+
 /** A track with fn done to every clip, on the timeline and to launch. The track itself if fn changed none. */
 export function mapClips(t: Track, fn: (c: Clip) => Clip): Track {
   let changed = false;

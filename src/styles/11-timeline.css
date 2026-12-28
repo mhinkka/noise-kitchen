@@ -91,6 +91,8 @@
 .tl-cursor{background:var(--warn);opacity:.8}
 
 .trk-list{list-style:none;margin:0;padding:0}
+/* The room under the heads, where a double-click adds a track: there is always some, also where the tracks fill the view */
+.trk-below{position:sticky;left:0;flex:1 0 44px;width:var(--head)}
 .trk-row{border-bottom:1px solid var(--gap)}
 .trk-main,.ln-row{display:flex}
 .narrow :is(.trk-main,.ln-row){flex-direction:column}
@@ -113,26 +115,26 @@
 .trk-head .trk-del:hover{color:var(--bad-ink)}
 .trk-head .trk-grip:not(:disabled){cursor:grab;touch-action:none}
 .trk-head .trk-name{flex:1 1 0;min-width:0;padding:2px 4px;border-color:transparent;background:none;text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk-line>.trk-name:not(:last-child){min-width:46px}
 .trk-row.shown .trk-name{color:var(--accent-ink)}
 .trk-row.is-off .trk-name{opacity:.5}
 .trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:calc(6px*var(--corner));background:var(--bg)}
-/* The instrument, and the list to choose another from: beside a name of the track's own, which gives way first, or only the arrow */
-.trk-inst{flex:1 1 0;min-width:60px}
-/* Room left free before the instrument, which a long name of the track takes first */
-.trk-spare{flex:0 1000 35px;min-width:0}
-.trk-inst.alone{flex:none;min-width:0}
-.trk-line:has(>.trk-inst:not(.alone)) .trk-name{flex:0 1 auto;min-width:50px}
-.trk-line>.trk-name:has(+.trk-inst.alone){min-width:80px}
+/* The instrument, and the list to choose another from: beside a name of the track's own, or only the arrow. Its width never goes by what it shows, so that the arrows stay under the pointer */
+.trk-inst{flex:none;width:38%}
+.trk-inst.alone{width:auto}
 :is(.trk-head,.mix-strip) .trk-inst button{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;min-height:26px;padding:1px 4px;text-align:left;font-size:12.5px;color:var(--ink-soft)}
 .trk-inst button>span:not(.pm-caret){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trk-inst .pm-caret{color:var(--mute)}
 :is(.trk-head,.mix-strip) .trk-inst.alone button{justify-content:center;min-width:24px}
 .trk-row.is-off .trk-inst{opacity:.5}
+/* The arrows to the instruments beside it, on the track on show and in the bar over the rack */
+.inst-steps{display:flex;flex:none}
+.trk-inst.with-arrows{display:flex;align-items:center}
+.trk-inst.with-arrows .pmenu{flex:1;min-width:0}
+.trk-head .trk-inst .inst-step,.trk-head .trk-inst.alone .inst-step{justify-content:center;width:auto;min-width:20px;padding:0 5px;font-size:15px}
 .compact .trk-line:has(>.trk-inst:not(.alone))>.trk-load{display:none}
-/* With the marks of its lines and of freezing there too, a name alone gives a little */
-.compact .trk-line:has(>.trk-lines):has(>.frz-chip)>.trk-name:has(+.trk-inst.alone){min-width:50px}
-@media (any-pointer:coarse){:is(.trk-head,.mix-strip) .trk-inst button{min-height:32px}.trk-head .trk-inst.alone button{min-width:34px}}
-.trk-route{flex:0 1 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
+@media (any-pointer:coarse){:is(.trk-head,.mix-strip) .trk-inst button{min-height:32px}.trk-head .trk-inst.alone button{min-width:34px}.trk-head .trk-inst .inst-step,.trk-head .trk-inst.alone .inst-step{min-width:28px}}
+.trk-route{flex:0 1000 auto;min-width:0;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
 .trk-head .trk-noroute{color:var(--accent-ink)}
 .trk-load{flex:none;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}
 .trk-load.warn{color:var(--solo-text)}

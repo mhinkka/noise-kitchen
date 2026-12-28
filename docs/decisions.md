@@ -2671,3 +2671,130 @@ An audience is to see the words and the picture, not the buttons. `ui/present/id
 - **The toolbar lies over the view** in full screen, or the words would jump each time it comes and goes. It fades out, and is back at once.
 - **A move to the same place is none:** browsers send those for a mouse at rest as the words scroll under it.
 - **The tap that brings it back does only that.** It does not play from the line it lands on.
+
+## 195. Going through the instruments of a kind is one step
+
+To hear which bass suits a song, the menu had to be opened for each. The arrows beside the instrument's name, and the keys , and . for the track on show, give it the previous or the next of its category (`core/instrumentTour.ts`, `ui/useInstrumentSteps.ts`), in the order of *Same kind* in its menu.
+
+- **Steps in a row are one step of Undo,** or ten instruments heard would push ten real edits down the list. Anything else done in between begins a new one.
+- **The instrument the track had comes round again as it was,** with its own knobs and lines, not as a fresh copy of the preset. One that is in no list has a place in the round too, so that it can be reached.
+- **On a track with notes, only instruments that play them or run on them** (record 196) are in the round, as a drone would not heed the clips. The menu still offers the others.
+- **Instruments that take what others send are left out,** as *Shared hall*, unless the track has one already. A track that got one on the way became an effect track, was offered only those from then on, and went round among the three for good.
+- **With Shift the keys go from category to category,** in the order of the menus, and each is entered where it was left. They are told by their place on the keyboard (`ui/tracks/stepKeys.ts`), as Shift types something else with them in each country. It is still the same round and the same step of Undo, so the instrument it began with waits in its own category.
+- **The keys are , and .** as they are free of notes and at hand on Nordic keyboards, unlike the brackets. They do nothing in Present.
+- **The arrows are in the head of the track on show only.** On every head they would take the room of the names. They do not take the focus, or Space would press them again rather than play the song.
+
+## 196. Notes that nothing plays run the sequencers of their track
+
+The user asked for *Acid sequence* and its like to play only where the track has notes. Until then the notes of such a track did nothing, and a sequencer could only be on for the whole song or off, short of automating its Run.
+
+- **No setting.** It holds where a track has notes and its instrument has nothing that plays them (`noteTargets` is empty). Such notes were silent before, so no other use of them is lost. An instrument with a keyboard and a sequencer goes on as ever.
+- **A track without any notes is silent in the song** (`waitsForNotes`). At first Run had the say there, so that older songs with a bare sequencer track sounded as they did, but the user then asked for CLOCK and EUCLID to play only where there is a note, and one rule for all sequencers is easier to know. Such an older song now needs a long note, or *F* off. Effect tracks, groups and tracks of recordings alone keep to Run, as they have no notes to give. A track whose launched clip has no note is silent too.
+- **With notes, Run does not matter,** or a track would be silent for a switch far from its clips. A patched clock still wins over the song, and is itself stopped if it is a CLOCK on the same track.
+- **The steps are left out, not the clock stopped** (`SongFollower.steps`, `SongClock.notesAt`; for what is behind a clock see record 204): the sequencer stays where the song has it, so that looping and starting in the middle land on the same step, and a gap does not reset it.
+- **Notes held by hand count too:** a track without a module that plays notes gives `SequencerKeys` to whoever plays it (`Transport.receivers`), so MIDI, the computer keyboard, pads and the keys of the piano roll need not know. While the song is stopped the sequencer then runs at its own tempo, from its first step. What was handed out ahead cannot be called back, so it stops up to 0.12 s after the key.
+- **A step is played if a note sounds where it starts.** What it starts has its own length, so the last one may ring a little past the note.
+
+## 197. The recordings on a track go through its INPUT
+
+The user asked whether samples on a track could be the input of an instrument with INPUT. Until then they went past it into the strip (record 42), so a vocoder or a filter could only be heard live.
+
+- **It is decided by the patch, not by a setting:** recordings go through the instrument when it has an INPUT that is not bypassed and has a cable (`core/recordingRoute.ts`). Otherwise they play as before, so none is lost to an INPUT that leads nowhere.
+- **They are then heard through the instrument alone,** as a voice in a microphone is. Who wants the dry sound too patches it to AUDIO.
+- **The strip gathers them and INPUT taps that** (`TrackBus.recordings`), as RETURN does with sends, at the same level: full scale is 5 V. `ClipPlayer` need not know, and what plays goes on when the instrument changes.
+- **On is for the microphone only,** or a browser would ask for it to play a recording. With both, they add up.
+- **Exports have them,** as they do not come from outside. Freezing such a track stays refused, as INPUT may be live.
+
+*Consequence.* A song made before with recordings on a track whose INPUT is patched sounds different: they were dry.
+
+## 198. DELAY can keep to the song
+
+*Acid sequence* sounded different when notes ran it than when its Run was pressed. The steps were the same to the sample at the same tempo, but the song had another tempo than SEQ-8, and the echo, of three steps at 128 bpm, then fell just beside the steps and was heard as notes played twice.
+
+- **Song on DELAY moves Time to the nearest sixteenth** while the song plays (`core/echoTime.ts`), rather than offering note values: the knob keeps its meaning, also with the song stopped, when the sequencer runs at the tempo it was set for.
+- **It is off unless switched on,** so instruments and songs made before sound as they did. The built-in instruments with a sequencer and a DELAY have it on, and a test holds them to it.
+- DDL-2 has a clock input for the same, but SEQ-8 has no clock to give.
+
+## 199. Sequencers can be moved as a whole
+
+SEQ-8, SEQ-3x8 (its CV 1) and TURING have a *Transpose* knob, a *Transp* jack of 1 volt per octave, and a *Note* button that lets the note of the track move them. All three add up. The knobs are in `core/transpose.ts` and the sound in `audio/transposer.ts`, once for all three.
+
+- **C4 leaves the pattern as written,** as 0 V does on every pitch jack.
+- **Note is on at first,** as the user asked: who holds a key on *Acid sequence* expects to hear that key. A saved sequencer without the button gets it off (`withoutTrackNote`), so no older song changes key by it. In the built-in instruments it is off where a sequencer chooses drums or a sound model instead of a pitch, and where its pitch is added to another that follows, or both would move. Tests hold them to it.
+- **It follows the note whoever plays it:** where notes run the sequencer, and also beside KEYS or TRACK IN.
+- **The note is asked for by the time of the step** (`SongClock.noteAt`) and not at every tick, so that the change comes with the step. TURING and a clocked SEQ-3x8 know no beats, only times.
+- **The jack is added as sound is, to the output,** so it moves a note that sounds already, also with a slide or vibrato from KEYS. The knob and the note wait for the next step on SEQ-8, as its step knobs do.
+- EUCLID, TRIGS and CLOCK have no pitches, and ARP plays those it is given.
+
+## 200. A KIT that a sequencer plays leaves the notes to it
+
+In *Radio drums* and *Drum kit tour* TRIGS plays KIT, and KIT also took the notes of the track. A note drawn to start the beat struck one odd drum, and the beat did not start.
+
+- **A KIT with a cable in a jack that strikes a drum, beside a sequencer, is not a player of notes** (`noteTargets`), so notes run the sequencer (decision 196). Clicking its pads still plays it.
+- Without a sequencer in the instrument it plays the notes as ever, whatever is patched to it.
+
+## 201. What a track puts out is on TRACK IN, and any empty input can be patched from it
+
+The user wanted to remove the wiring from a track to its instrument and patch it by hand. TRACK IN could do most of that, so what it lacked was added, instead of a way to cut each connection (see [the plan](track-wiring-plan.md)).
+
+- **The menu of an empty input** (`core/trackPatch.ts`, `ui/trackPatchMenu.tsx`) adds TRACK IN by itself, as who needs it may not know of it. A right-click there did nothing before; on a plugged one it still unplugs. A finger held still opens it, and one that moves draws a cable, as ever.
+- **Reset comes before the clock of the same moment,** so that a sequencer plays step 1 on it.
+- **Chord has four voices whatever the Voices button says,** and Root is in one octave from C4. Where the song has no chord they take the key's first, as QUANT takes the key.
+- **SEQ-8 with a clock ignores Run,** as EUCLID does. How long its gates are goes by the time between the last two clocks, and the next clock closes one that is still open.
+
+## 202. A TRACK IN patched for the pitch alone does not play the notes
+
+Any cable from a note jack of TRACK IN used to mean that it plays the notes, and that they do not run the sequencer. Patching V/Oct into *Transp* then made the sequencer play on without end.
+
+- **Only Gate and P Gate say when a note lasts.** With neither patched, the notes run the sequencer as well as reaching TRACK IN (`notesRun`). With one of them patched, Run counts too: a sequencer whose Run is off goes by the notes, and one whose Run is on steps all the time, as beside a voice of TRACK IN's own. Before, *Gated acid* was silent with Run off, although notes start every other sequencer. KEYS and KIT still count as players whatever is patched, as they are there to be played by hand.
+- **So instruments whose pitches no sequencer sets can follow the track:** *Switched arpeggio*, *Euclidean polymeter* and *Pumping sidechain* have TRACK IN's V/Oct at their oscillators, and *Gated bells* before its QUANT. *Gated acid* has it at *Transp* in place of *Note*, so that the way of the pitch can be seen.
+- What free LFOs step, as *Random melody*, is no sequencer: it plays all the time and follows nothing.
+
+*Consequence.* In a song made before, a sequencer beside a TRACK IN with V/Oct patched and Gate not is now silent between the notes.
+
+## 203. The light on Run tells what runs the module
+
+SEQ-3x8 and CLOCK had a red light beside Run, SEQ-8, EUCLID and TRIGS had none, and on none did Run tell whether the module runs, as notes, keys and clocks run it as well. The user asked for one light: green for Run, yellow for the track or the keyboard.
+
+- **It is on the button itself** (`ui/runButton.tsx`), one for all five, and the module says what runs it (`SongFollower.ranBy`). The red lights are gone.
+- **Whether Run is on is in the word on the button,** Run or Stop, and in the dim light while it waits.
+- A clock patched into SEQ-8, EUCLID or TRIGS is yellow for two seconds after each pulse. CLOCK needs Run beside its clock, so there it is green. SEQ-3x8 heeds Run too, but notes run it all the same (record 207).
+
+## 204. What is behind a clock counts the steps that are left out
+
+*Drum kit tour* played wrongly on a track with drum notes: its CLOCK gave a pulse only where a note was, so TRIGS, SEQ-3x8 and SEQ-SW behind it went one step for each note, and lost their place in the song. A sequencer that follows the song itself does not (record 196).
+
+- **A step left out is still told,** as a gate that does not rise (`AudioModule.quietly`, `emitSkipped`). Only inputs that count hear of it (`countInput`): Clock and Reset of the sequencers, DIV, SEQ-SW and TURING. They move on and tell those after them, and nothing sounds. The voltage of their pitch waits too, as the last note may still ring.
+- **The step lights go on through the gaps,** to show the place. The light on Run stays dim.
+- **A step still plays only if a note sounds where it starts,** so under short drum notes a pattern is heard only at those. One long note plays it all.
+
+## 205. The buttons in the head of a track have fixed places
+
+The arrows to the next instrument jumped away from the pointer, as the mark *Runs on notes*, the load and the name beside them came, went and changed width.
+
+- **Everything after the name is laid out from the right edge,** and what comes and goes stands before the instrument, so that only the name of the track gives way.
+- **The instrument has a share of the width, not the width of its name,** and the arrows stand before it, as they are there only on the track on show: its ▾ then does not move when the track is chosen.
+- The arrows over the rack stand before the name too.
+- *Runs on notes* is gone from the head, as the user did not need it.
+
+## 206. A KIT that a sequencer plays leaves the keyboards to it
+
+A key held on *Radio drums* struck a drum, and TRIGS did not run. The transport gave the notes to TRIGS (record 200), but the panel of KIT hears the computer keyboard and MIDI by itself, and what plays the track steps aside for such a panel (`panelHears`).
+
+- **The panel asks the transport** (`leavesNotes`), so that the same rule decides for keys and for clips.
+- **Its pads still play one drum each,** by a click, and its hint says what the keys do.
+
+## 207. Notes run a SEQ-3x8 that is clocked, too
+
+*Stumbling sequencer* did not start with a note, as an LFO clocks its SEQ-3x8, and with a clock patched only Run counted there. SEQ-8, EUCLID and TRIGS do not heed Run beside a clock at all.
+
+- **The rule is that of an unclocked one** (`SongFollower.clockedBy`): in the song the notes have the say, and with the song stopped a held key or Run. Steps without a note are counted quietly (record 204).
+- **Whether a step sounds is asked for the time of its clock,** not for now, as clocks are told ahead.
+- The instrument has CLOCK in place of the LFO, so that its hi-hat rests with the notes and it keeps to the song.
+
+## 208. The computer keyboard plays whatever is on the rack
+
+*Gated bells* was deaf to the computer keyboard, which was heard for an armed track, in the piano roll, by KEYS and KIT and by sequencers, but not by TRACK IN. MIDI keyboards did play it (`MidiKeysInput`).
+
+- **It now plays any instrument that takes notes,** unless a panel on the rack does so itself.
+- **TRACK IN ticks its Clock while a key is held and the song is stopped,** at the song's tempo and from a Reset, or what it clocks would still wait for the song.

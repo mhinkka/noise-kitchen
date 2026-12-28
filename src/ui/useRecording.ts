@@ -16,7 +16,7 @@ import { putTake } from '../core/takePicking';
 import { micErrorText } from '../audio/microphone';
 import { keepTake } from './tracks/audioTakes';
 import { localId, makeClip, trackName, type Song, type Track } from '../core/song';
-import { noteRoute } from '../core/songPlayback';
+import { noteRoute, runsOnNotes } from '../core/songPlayback';
 import { barAt } from '../core/bars';
 import { gridOf, type Snap } from '../core/timeline';
 import { useLatest } from './hooks';
@@ -180,7 +180,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     ready: () => {
       const { song: s, track: t, flash: say } = latest.current, isOff = offBy(s, t);
       if (isOff) { say(`${isOff === t ? 'This track is' : `The group “${trackName(isOff)}” is`} off. Press ${isOff === t ? '' : 'its '}ON button to record on ${isOff === t ? 'it' : 'this track'}.`); return false; }
-      if (!t.mic && !getSettings().recordKnobs && !noteRoute(t.instrument).names.length) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
+      if (!t.mic && !getSettings().recordKnobs && !noteRoute(t.instrument).names.length && !runsOnNotes(t.instrument)) { say('This instrument takes no notes. Add KEYS, or TRACK IN with its V/Oct and Gate patched, to record.'); return false; }
       recorder.arm(t.id);
       soundOn(engine);
       return true;

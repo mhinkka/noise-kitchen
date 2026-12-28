@@ -58,16 +58,16 @@ export const SEQUENCES: Preset[] = [
     name: 'Switched arpeggio', category: 'Sequences & arpeggios',
     desc: 'SEQ-SW plays a chord one note at a time.\n\n' +
       'Four VCOs hold C, E♭, G and B♭, and every beat of CLOCK moves the switch on to the next one, so Out walks up the chord. The same beat goes into SEQ-SW In, and the other half sends it to Out 1–4 in step: Out 1 kicks on the first note, Out 3 claps the snare on the third.\n\n' +
-      '**Play:** press **Run** on CLOCK.\n\n' +
+      '**Play:** press **Run** on CLOCK.\n\n**On a track:** it runs while a note lasts. TRACK IN’s V/Oct moves the chord with the note, and C4 plays it as written.\n\n' +
       '**Try:**\n- Turn **Random** on for a melody that never repeats.\n- Turn **Steps** down to 3 for a waltz.',
     patch: build(
-      [['clock', 'clock', { bpm: 112 }], ['seqsw', 'seqsw'],
+      [['trk', 'trackin'], ['clock', 'clock', { bpm: 112 }], ['seqsw', 'seqsw'],
         ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -9 }], ['vco3', 'vco', { freq: -5 }], ['vco4', 'vco', { freq: -2 }],
         ['vcf', 'vcf', { cutoff: 700, res: 0.4, cv: 0.45 }], ['env', 'adsr', { a: 0.003, d: 0.22, s: 0.3, r: 0.15 }], ['vca', 'vca', { level: 0.6 }],
         ['kick', 'kick'], ['snare', 'snare'],
         ['mix', 'mix', { l1: 0.7, l2: 0.8, l3: 0.5, l4: 0, master: 0.8 }],
-        ['dly', 'delay', { time: 0.4, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
-      `clock.x2>seqsw.clk clock.reset>seqsw.reset clock.x2>env.gate clock.x2>seqsw.in
+        ['dly', 'delay', { time: 0.4, fit: 1, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+      `trk.voct>vco1.voct trk.voct>vco2.voct trk.voct>vco3.voct trk.voct>vco4.voct clock.x2>seqsw.clk clock.reset>seqsw.reset clock.x2>env.gate clock.x2>seqsw.in
        vco1.saw>seqsw.i1 vco2.saw>seqsw.i2 vco3.saw>seqsw.i3 vco4.saw>seqsw.i4
        seqsw.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in
        seqsw.o1>kick.trig seqsw.o3>snare.trig dly.out>mix.i1 kick.out>mix.i2 snare.out>mix.i3 mix.out>out.l
@@ -104,20 +104,20 @@ export const SEQUENCES: Preset[] = [
     patch: build(
       [['seq', 'seq', { bpm: 96, len: 0.3, p0: 0, p1: 7, p2: 12, p3: 7, p4: 3, p5: 10, p6: 15, p7: 10, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['smp', 'sampler', { mode: 0, level: 0.9 }, 'builtin:kalimba'], ['lfo', 'lfo', { rate: 0.15, amp: 0.6 }],
-        ['vcf', 'vcf', { cutoff: 1500, res: 0.25, cv: 0.35 }], ['dly', 'delay', { time: 0.47, fb: 0.5, mix: 0.35 }], OUT, SCOPE],
+        ['vcf', 'vcf', { cutoff: 1500, res: 0.25, cv: 0.35 }], ['dly', 'delay', { time: 0.47, fit: 1, fb: 0.5, mix: 0.35 }], OUT, SCOPE],
       `seq.voct>smp.voct seq.gate>smp.gate smp.out>vcf.in lfo.tri>vcf.cutoff vcf.lpf>dly.in dly.out>out.l smp.out>scope.ch1`),
   },
   {
     name: 'Euclidean polymeter', category: 'Sequences & arpeggios',
     desc: 'Three plucked MACRO voices on EUCLID channels of different lengths: 5 hits in 16, 4 in 12 and 3 in 7. Because the lengths differ, the parts slide against each other and the combined pattern takes many bars to repeat.\n\n' +
-      '**Play:** press **Run**.',
+      '**Play:** press **Run**.\n\n**On a track:** it runs while a note lasts. TRACK IN’s V/Oct moves all three with the note, and C4 plays them as written.',
     patch: build(
-      [['euclid', 'euclid', { bpm: 100, len1: 16, hits1: 5, rot1: 0, len2: 12, hits2: 4, rot2: 1, len3: 7, hits3: 3, rot3: 0 }],
+      [['trk', 'trackin'], ['euclid', 'euclid', { bpm: 100, len1: 16, hits1: 5, rot1: 0, len2: 12, hits2: 4, rot2: 1, len3: 7, hits3: 3, rot3: 0 }],
         ['low', 'macro', { model: 12, freq: -12, harm: 0.3, timbre: 0.4, morph: 0.5 }], ['mid', 'macro', { model: 12, freq: 7, harm: 0.4, timbre: 0.5, morph: 0.4 }],
         ['high', 'macro', { model: 11, freq: 15, harm: 0.5, timbre: 0.6, morph: 0.5 }],
         ['mixer', 'mix8', { lvl1: 0.75, pan1: -0.3, b1: 0.3, lvl2: 0.55, pan2: 0.45, b2: 0.4, lvl3: 0.45, pan3: -0.1, b3: 0.5, master: 0.6 }],
         ['plate', 'plate', { dry: 0, wet: 1, size: 0.6, decay: 0.6 }], OUT, SCOPE],
-      `euclid.out1>low.trig euclid.out2>mid.trig euclid.out3>high.trig low.out>mixer.l1 mid.out>mixer.l2 high.out>mixer.l3
+      `trk.voct>low.voct trk.voct>mid.voct trk.voct>high.voct euclid.out1>low.trig euclid.out2>mid.trig euclid.out3>high.trig low.out>mixer.l1 mid.out>mixer.l2 high.out>mixer.l3
        mixer.sbl>plate.l mixer.sbr>plate.r plate.l>mixer.rbl plate.r>mixer.rbr mixer.outl>out.l mixer.outr>out.r mixer.outl>scope.ch1`),
   },
   {
@@ -141,7 +141,7 @@ export const SEQUENCES: Preset[] = [
       '**Try:** turn SONG\'s knobs to change the plan.',
     patch: build(
       [['clock', 'clock', { bpm: 116 }],
-        ['seq', 'seq3', { thru: 0, a0: 0, a1: 0.2917, a2: 0.5, a3: 0.2917, a4: 0.4167, a5: 0.2917, a6: 0.125, a7: 0.2917 }],
+        ['seq', 'seq3', { track: 0, thru: 0, a0: 0, a1: 0.2917, a2: 0.5, a3: 0.2917, a4: 0.4167, a5: 0.2917, a6: 0.125, a7: 0.2917 }],
         ['song', 'seq3', { range: 0, snap: 1, a0: 0, a1: 0, a2: 0.04167, a3: 0.04167, a4: 0.05833, a5: 0.05833, a6: 0.1, a7: 0.1,
           b0: 1, b1: 0, b2: 1, b3: 0, b4: 1, b5: 0, b6: 1, b7: 0 }],
         ['add', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }],

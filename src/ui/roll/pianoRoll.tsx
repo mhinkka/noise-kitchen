@@ -13,7 +13,7 @@ import { drumName, RollRows } from '../../core/rollRows';
 import { inKey, keyAt, keyName, keysWithin, pitchName, type SongKey } from '../../core/scales';
 import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
-import { trackName, type Clip, type Note, type Song } from '../../core/song';
+import { type Clip, type Note, type Song } from '../../core/song';
 import { barBeat } from '../../core/songTime';
 import { barStep, beatInClip, beatLine, gridOf, gridStep, placedClips, snapDown, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
 import { holdKey } from '../appClipboard';
@@ -35,6 +35,7 @@ import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
 import { CloseEditor } from '../passage/closeEditor';
+import { EditorTitle } from '../passage/editorTitle';
 import { PassageBar } from '../passage/passageBar';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { Toolbar } from '../toolbar';
@@ -256,7 +257,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
       onKeyDown={e => { if (onKey(e)) { holdKey(e); e.stopPropagation(); } }}>
       <Toolbar id="roll" className="viewbar" nodes={{
         close: <CloseEditor what="the piano roll" onClose={onClose} />,
-        clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : barBeat(clip.start, song)}</span>,
+        clip: <EditorTitle track={track} more={inGrid ? launched.scene : undefined} />,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} />,
         others: !inGrid && <SoloToggle track={track} edits={edits} alone />,
         select: !touchThere && <SelectNotesButton />,

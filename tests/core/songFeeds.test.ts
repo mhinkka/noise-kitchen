@@ -24,7 +24,7 @@ describe('what modules get from the song', () => {
 
   it('gives the tempo to what has no clock patched in, and marks the jack it stands for', () => {
     const p = build([['clk', 'clock'], ['a', 'seq3'], ['b', 'euclid']], 'clk.x4>a.clk');
-    expect(kinds(p)).toEqual({ clk: 'tempo', b: 'tempo' });
+    expect(kinds(p)).toEqual({ clk: 'tempo', a: 'notes', b: 'tempo' });
     const s = songFromPatch(p);
     expect(songFeeds(s, s.tracks[0], SubPath.ROOT).get('b')![0].jacks).toEqual(['clk']);
     const free = build([['clk', 'clock'], ['in', 'trackin']], 'in.clk>clk.reset'), t = songFromPatch(free);

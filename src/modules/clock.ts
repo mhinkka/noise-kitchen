@@ -1,7 +1,7 @@
 // CLOCK: master clock with multiplied and divided outputs, run and reset, and an external clock input.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
-import { SongFollower, type RunMode } from '../audio/songClock';
-import { clamp, port, runParam, tempoParam } from '../core/params';
+import { SongFollower, type RanBy, type RunMode } from '../audio/songClock';
+import { clamp, port, runParam, RUN_LIGHT, tempoParam } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
 
@@ -46,6 +46,9 @@ export class ClockAudio extends AudioModule {
     this.gateInput('run', (on, t) => { if (on) { this.runFlip = !this.runFlip; this.tick(Math.max(t, this.ctx.currentTime)); } });
     this.song = new SongFollower(() => host.song, id);
   }
+
+  /** What runs it now, for the light of its Run button. A clock patched in only steps it while Run is on. */
+  ranBy(): RanBy { return this.external() ? (this.running ? 'run' : undefined) : this.song.ranBy(this.ctx.currentTime); }
 
   /** While the song plays, it stands in for a clock. */
   fed(p: string) { return p === 'ext' && !this.isPatched('ext') ? this.song.clock(1) : null; }
@@ -92,7 +95,7 @@ export class ClockAudio extends AudioModule {
     }
     if (!run) return;
     if (mode === 'song') {
-      for (const s of steps) { this.n = s.n; this.fire(s.t, s.dur); }
+      for (const s of steps) { this.n = s.n; this.quietly(s.quiet, () => this.fire(s.t, s.dur)); }
       return;
     }
     if (this.external()) { this.schedule(now, this.period / PPB, this.beatEnd); return; }
@@ -151,7 +154,7 @@ const clock: ModuleSpec = {
     about: 'A master clock: one tempo for the whole rack, with gates at four multiples and four divisions of the beat. ×1 ticks once per beat (a quarter note); ×4 ticks in sixteenths, the step rate of SEQ-3x8, and ×3 in triplets; ÷2 to ÷8 tick every 2 to 8 beats, for bar-length events. Every output is a square gate, high for half its period, and all of them line up on the first beat after a start or reset. It can also follow an external clock at Ext, multiplying and dividing it the same way.',
     params: {
       bpm: 'Tempo in beats per minute: the rate of the ×1 output. While the song plays, the clock keeps to the song’s tempo and beat instead. Ignored while a clock is patched into Ext.',
-      run: 'Starts and stops the clock. Starting always begins on the first beat, with a trigger at Reset out so other modules start together. The Run input toggles it too.',
+      run: 'Starts and stops the clock. Starting always begins on the first beat, with a trigger at Reset out so other modules start together. The Run input toggles it too.' + RUN_LIGHT,
     },
     inputs: {
       ext: 'External clock: each rising edge is one beat (×1). The clock measures the time between edges and spreads the multiplied outputs evenly within each beat. While patched, the Tempo knob is ignored.',

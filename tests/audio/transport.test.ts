@@ -5,11 +5,15 @@ import { installFakeAudio, type FakeContext } from './fakeAudio';
 import { voicePatch } from '../fixtures';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 import type { NoteReceiver } from '../../src/audio/noteReceiver';
+import { TrackPlayer } from '../../src/audio/trackPlayer';
+import { RATIOS } from '../../src/audio/clockRatio';
 import { Transport } from '../../src/audio/transport';
 import { engineId, followTrack, loopSong, makeClip, putClip, setTempo, songEnginePatch, songFromPatch, type Note, type Song } from '../../src/core/song';
 import { deleteBeats, insertBeats } from '../../src/core/rearrange';
-import { makeModule } from '../../src/core/patch';
-import type { Patch } from '../../src/core/types';
+import { makeModule, sanitize } from '../../src/core/patch';
+import type { ModType, Patch } from '../../src/core/types';
+import { getDef } from '../../src/modules';
+import { PRESETS } from '../../src/presets';
 import { build as buildPreset, type M } from '../../src/presetKit';
 
 /** A patch of modules, with cables written as in the presets, if any. */
@@ -404,6 +408,8 @@ describe('sequencers in a song', () => {
 
   const ALL_ON = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['g' + i, 1]));
   const seq8 = (run: number) => build([['seq', 'seq', { run, bpm: 120, ...ALL_ON }]]);
+  /** Puts a note on the track that lasts all the while, so that its sequencers play in the song. */
+  const longNote = (s: Song) => putClip(s, s.tracks[0].id, makeClip(0, 64, [note(60, 0, 64)]));
 
   it('run at their own tempo, as ever, until the song plays', () => {
     const { run, rises } = playing(seq8(1));
@@ -413,7 +419,7 @@ describe('sequencers in a song', () => {
   });
 
   it('step with the song while it plays, and stop with it', () => {
-    const { run, rises, transport } = playing(seq8(1));
+    const { run, rises, transport } = playing(seq8(1), longNote);
     run(1);
     rises('seq', 'gate');
     transport.play();
@@ -425,7 +431,7 @@ describe('sequencers in a song', () => {
   });
 
   it('step in a passage of the song', () => {
-    const { run, rises, transport } = playing(seq8(1));
+    const { run, rises, transport } = playing(seq8(1), longNote);
     transport.playPassage({ from: 0, to: 1 });
     run(1.5);
     expect(rises('seq', 'gate')).toEqual([0.05, 0.3, 0.55, 0.8]);
@@ -443,6 +449,288 @@ describe('sequencers in a song', () => {
       run(0.5);
     }
     expect(rises('seq', 'gate').length).toBeGreaterThan(2);
+  });
+
+  /** Puts a clip with a note over the second beat on the track. */
+  const oneNote = (s: Song) => putClip(s, s.tracks[0].id, makeClip(0, 4, [note(60, 1, 1)]));
+
+  it('step only while a note lasts where nothing else plays the notes, whatever their Run says', () => {
+    for (const on of [0, 1]) {
+      const { run, rises, transport } = playing(seq8(on), oneNote);
+      transport.play();
+      run(3.5);
+      expect(rises('seq', 'gate'), `Run ${on}`).toEqual([1.05, 1.3, 1.55, 1.8]);
+    }
+  });
+
+  it('run while a key is held, at their own tempo or in step with the song, and what is held is told as played', () => {
+    const { engine, s, run, rises, transport } = playing(seq8(0)), { id } = s.tracks[0], player = new TrackPlayer(engine, 'live');
+    run(0.5);
+    expect(rises('seq', 'gate')).toEqual([]);
+    player.on(id, 60, 1);
+    expect([...engine.held.of(id)]).toEqual([60]);
+    run(0.5);
+    expect(rises('seq', 'gate').slice(0, 3)).toEqual([0.55, 0.675, 0.8]);
+    player.off(60);
+    expect(engine.held.of(id).size).toBe(0);
+    run(0.5);
+    expect(rises('seq', 'gate')).toEqual([]);
+    transport.play(); // at 1.55
+    run(0.6);
+    expect(rises('seq', 'gate')).toEqual([]);
+    player.on(id, 60, 1);
+    run(0.5);
+    expect(rises('seq', 'gate')).toEqual([2.3, 2.55]);
+    player.off(60);
+    run(1);
+    expect(rises('seq', 'gate')).toEqual([]);
+  });
+
+  it('are not run by the keys of an instrument that plays them', () => {
+    const p = seq8(0), { engine, s, run, rises } = playing({ ...p, modules: [...p.modules, makeModule('keys', 'keys')] });
+    new TrackPlayer(engine, 'live').on(s.tracks[0].id, 60, 1);
+    run(0.5);
+    expect(rises('seq', 'gate')).toEqual([]);
+  });
+
+  it('are moved by the note that runs them where SEQ-8 is told so, and by its knob', () => {
+    const flat = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['p' + i, 0]));
+    const volts = (track: number) => {
+      const p = build([['seq', 'seq', { run: 0, trans: 12, track, ...ALL_ON, ...flat }]]);
+      const { engine, run, transport, id } = playing(p, s => putClip(s, s.tracks[0].id, makeClip(0, 4, [note(63, 0, 1), note(66, 1, 1), note(72, 1, 1)])));
+      const at = (t: number) => engine.get(id('seq'))!.plannedVolts('voct', 0, t);
+      transport.play();
+      run(0.9);
+      const first = at(0.9);
+      run(0.5);
+      return [first, at(1.4)];
+    };
+    expect(volts(0)).toEqual([1, 1]);
+    expect(volts(1)).toEqual([1.25, 1.5]);
+  });
+
+  /** Each sequencer with an output that has a gate on every step it plays, if not on each sixteenth. */
+  const EACH: [string, string, Record<string, number>][] = [['seq', 'gate', ALL_ON], ['seq3', 'trig', {}], ['clock', 'x4', {}], ['euclid', 'out1', {}], ['trigs', 'a', { a0: 1, len: 1 }]];
+  const first = (type: string, want: string) => getDef(type as ModType).outputs.find(o => o.id === want)?.id ?? getDef(type as ModType).outputs[0].id;
+
+  it('play a KIT that is patched to them, whose drums the notes then do not strike', () => {
+    const { run, rises, transport, engine, s } = playing(PRESETS.find(p => p.name === 'Radio drums')!.patch, oneNote), kit = engine.get(engineId(s.tracks[0].id, 'kit')) as unknown as NoteReceiver;
+    expect([engine.transport.leavesNotes(engineId(s.tracks[0].id, 'kit')), playing(PRESETS.find(p => p.name === 'GM drum kit')!.patch).transport.leavesNotes(engineId(s.tracks[0].id, 'kit'))]).toEqual([true, false]);
+    let struck = 0;
+    kit.noteOn = () => { struck++; };
+    transport.play();
+    run(3.5);
+    expect(rises('trigs', 'o3')).toEqual([1.05, 1.55]); // the hi-hat on every eighth
+    expect(struck).toBe(0);
+  });
+
+  it('are silent in the song on a track without notes, and play where there is one, whatever their Run says', () => {
+    for (const [type, out, params] of EACH) for (const on of [0, 1]) {
+      const p = build([['m', type as ModType, { ...params, run: on }]]), gate = first(type, out);
+      const none = playing(p), one = playing(p, oneNote);
+      for (const x of [none, one]) { x.transport.play(); x.run(3.5); }
+      expect(none.rises('m', gate), `${type}, Run ${on}`).toEqual([]);
+      const r = one.rises('m', gate);
+      expect(r[0], `${type}, Run ${on}`).toBe(1.05);
+      expect(r[r.length - 1], `${type}, Run ${on}`).toBeLessThan(2.05);
+    }
+  });
+
+  it('go by their Run on an effect track, which has no notes to give', () => {
+    const p = seq8(1), { run, rises, transport } = playing({ ...p, modules: [...p.modules, makeModule('return', 'ret')] });
+    transport.play();
+    run(1);
+    expect(rises('seq', 'gate').length).toBe(5);
+  });
+
+  it('are moved in the same way where they are a SEQ-3x8 or a TURING, clocked or not', () => {
+    /** A module after a second under a note at C5. */
+    const after = (p: Patch, m: string) => {
+      const { engine, run, transport, id } = playing(p, s => putClip(s, s.tracks[0].id, makeClip(0, 4, [note(72, 0, 4)])));
+      transport.play();
+      run(1);
+      return engine.get(id(m))!;
+    };
+    const flat = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['a' + i, 0]));
+    for (const cable of ['', 'clk.x4>q.clk']) {
+      const p = build([['clk', 'clock', {}], ['q', 'seq3', { ...flat, trans: 6, track: 1, run: 1 }]], cable);
+      expect(after(p, 'q').plannedVolts('cv1', 0, 1), `cable ${cable}`).toBeCloseTo(1.5);
+      expect(after(p, 'q').plannedVolts('cv3', 0, 1), 'the other rows stay').toBeLessThanOrEqual(2);
+    }
+    const p = build([['clk', 'clock', {}], ['tur', 'turing', { range: 0, trans: -6, track: 1 }]], 'clk.x4>tur.clk');
+    expect((after(p, 'tur') as unknown as { volts(): number }).volts()).toBeCloseTo(0.5);
+  });
+
+  it('follow the note of a TRACK IN beside them, from the song or held by hand, and stay where they were saved without the button', () => {
+    const bare = PRESETS.find(p => p.name === 'Acid sequence')!.patch, gated = build([['trk', 'trackin'], ['seq', 'seq', { ...bare.modules.find(m => m.type === 'seq')!.params, run: 1 }], ['env', 'adsr']], 'trk.gate>env.gate seq.gate>env.gate'), lowest = (patch: Patch, byHand: boolean) => {
+      const { engine, s, run, transport, id } = playing(patch, x => (byHand ? x : putClip(x, x.tracks[0].id, makeClip(0, 4, [note(62, 0, 4)]))));
+      if (byHand) new TrackPlayer(engine, 'live').on(s.tracks[0].id, 62, 1);
+      transport.play();
+      run(1);
+      return Math.min(...Array.from({ length: 9 }, (_, i) => engine.get(id('seq'))!.plannedVolts('voct', 0, 0.2 + i / 10) ?? 9)) * 12;
+    };
+    expect(lowest(gated, false)).toBeCloseTo(2);
+    expect(lowest(gated, true)).toBeCloseTo(2);
+    const old = sanitize({ ...gated, modules: gated.modules.map(({ params: { track: _, ...params }, ...m }) => ({ ...m, params })) })!;
+    expect(lowest(old, false)).toBeCloseTo(0);
+  });
+
+  it('are stepped by a clock patched into SEQ-8, whatever Run and the song say, from step 1 again at a reset', () => {
+    const { run, rises, transport, engine, id } = playing(build([['trk', 'trackin', { rate: 1 }], ['seq', 'seq', { ...ALL_ON, len: 0.5, p0: 0, p1: 1, p2: 2, p3: 3, p4: 4, p5: 5, p6: 6, p7: 7 }]], 'trk.clk>seq.clk trk.reset>seq.reset'), s => ({ ...longNote(s), loop: { start: 0, end: 2 } }));
+    transport.play();
+    run(1.9);
+    const at = rises('seq', 'gate'), pitch = (t: number) => Math.round(engine.get(id('seq'))!.plannedVolts('voct', 0, t)! * 12);
+    expect(at.length).toBe(4);
+    at.slice(1).forEach((t, i) => expect(t - at[i]).toBeCloseTo(0.5));
+    expect(at.map(t => pitch(t + 0.01))).toEqual([0, 1, 2, 3]);
+    run(0.6);
+    expect(rises('seq', 'gate').map(t => pitch(t + 0.01))[0]).toBe(0); // the loop has begun again
+  });
+
+  it('close a clocked gate after its share of the step', () => {
+    const engine = playing(build([['trk', 'trackin', { rate: 1 }], ['seq', 'seq', { ...ALL_ON, len: 0.5 }]], 'trk.clk>seq.clk'), longNote), closes: number[] = [];
+    const emit = engine.engine.emitGate.bind(engine.engine);
+    engine.engine.emitGate = (m, p, on, t, v) => { if (m === engine.id('seq') && !on) closes.push(t); emit(m, p, on, t, v); };
+    engine.transport.play();
+    engine.run(1.9);
+    const opens = engine.rises('seq', 'gate');
+    expect(closes[1] - opens[1]).toBeCloseTo(0.25);
+    expect(closes[2] - opens[2]).toBeCloseTo(0.25);
+  });
+
+  it('go on running on notes with a TRACK IN patched for their pitch alone, and tell once of a key held', () => {
+    const patch = build([['trk', 'trackin'], ['seq', 'seq', { ...ALL_ON, track: 0 }]], 'trk.voct>seq.offs');
+    const drawn = playing(patch, x => putClip(x, x.tracks[0].id, makeClip(0, 4, [note(62, 0, 1)])));
+    drawn.transport.play();
+    drawn.run(2);
+    expect(drawn.rises('seq', 'gate')).toHaveLength(4);
+    const held = playing(patch), told: number[] = [], tell = held.engine.notePlayed.bind(held.engine);
+    held.engine.notePlayed = (m, p, vel, t) => { if (vel > 0) told.push(p); tell(m, p, vel, t); };
+    new TrackPlayer(held.engine, 'live').on(held.s.tracks[0].id, 62, 1);
+    held.run(1);
+    expect(told).toEqual([62]);
+    expect(held.rises('seq', 'gate').length).toBeGreaterThan(3);
+    expect(held.engine.get(held.id('seq'))!.plannedVolts('voct', 0, 0.2)! * 12 % 12).toBeCloseTo(2);
+  });
+
+  it('go by the notes with Run off, and all the time with Run on, beside a TRACK IN that plays the notes', () => {
+    const { patch } = PRESETS.find(p => p.name === 'Gated acid')!, withRun = (on: number) => ({ ...patch, modules: patch.modules.map(m => (m.id === 'seq' ? { ...m, params: { ...m.params, run: on } } : m)) });
+    const steps = [0, 1].map(on => {
+      const { run, rises, transport } = playing(withRun(on), x => putClip(x, x.tracks[0].id, makeClip(0, 8, [note(66, 0, 2), note(66, 4, 2)])));
+      transport.play();
+      run(7.9);
+      return { seq: rises('seq', 'gate').length };
+    });
+    expect(steps[0].seq).toBe(14); // two notes of eight steps, one of which is off
+    expect(steps[1].seq).toBe(28);
+    const held = playing(withRun(0));
+    new TrackPlayer(held.engine, 'live').on(held.s.tracks[0].id, 66, 1);
+    held.run(1);
+    expect(held.rises('seq', 'gate').length).toBeGreaterThan(3);
+  });
+
+  it('tell what runs them, for the light on Run', () => {
+    const by = (p: { engine: InstanceType<typeof EngineType>; id(m: string): string }) => (p.engine.get(p.id('seq')) as unknown as { ranBy(): string | undefined }).ranBy();
+    const drawn = playing(seq8(0), x => putClip(x, x.tracks[0].id, makeClip(0, 4, [note(60, 1, 1)])));
+    drawn.run(0.1);
+    expect(by(drawn)).toBeUndefined();
+    drawn.transport.play();
+    drawn.run(0.5);
+    expect(by(drawn)).toBeUndefined();
+    drawn.run(1);
+    expect(by(drawn)).toBe('notes');
+    const free = playing(seq8(1));
+    free.run(0.1);
+    expect(by(free)).toBe('run');
+    const held = playing(seq8(0));
+    new TrackPlayer(held.engine, 'live').on(held.s.tracks[0].id, 60, 1);
+    held.run(0.1);
+    expect(by(held)).toBe('notes');
+    const clocked = playing(build([['clk', 'clock', { run: 1 }], ['seq', 'seq', ALL_ON]], 'clk.x4>seq.clk'));
+    clocked.run(0.5);
+    expect(by(clocked)).toBe('clock');
+  });
+
+  it('keep their place behind a clock where the track has no notes', () => {
+    const hits = (...at: number[]) => (s: Song) => putClip(s, s.tracks[0].id, makeClip(0, 16, at.map(b => note(60, b, 0.25))));
+    const steps = Object.fromEntries(Array.from({ length: 16 }, (_, s) => [`c0_${s}`, [0, 4, 6, 8].includes(s) ? 1 : 0]));
+    for (const [cables, ...more] of [['clk.x4>grid.clk'], ['clk.x4>div.clk div.o1>grid.clk', ['div', 'div', { r1: RATIOS.indexOf(1) }]], ['trk.clk>grid.clk', ['trk', 'trackin']]] as [string, ...M[]][]) {
+      const { run, rises, transport } = playing(build([['clk', 'clock'], ['grid', 'trigs', steps], ...more], cables), hits(1, 2, 3));
+      run(0.1);
+      transport.play();
+      run(4);
+      // Beats 1 and 2 are steps 4 and 8, which are lit; beat 3 is step 12, which is not
+      expect(rises('grid', 'o1'), cables).toEqual([1.15, 2.15]);
+    }
+  });
+
+  it('run a SEQ-3x8 by notes and held keys beside a clock that never rests, whatever its Run says', () => {
+    const clocked = build([['lfo', 'lfo'], ['seq', 'seq3']], 'lfo.sqr>seq.clk');
+    const { run, rises, transport, engine, s } = playing(clocked, x => putClip(x, x.tracks[0].id, makeClip(0, 8, [note(60, 1, 1)]))), seq = engine.get(engineId(s.tracks[0].id, 'seq')) as unknown as { receiveGate(p: string, on: boolean, t: number): void; ranBy(): string | undefined };
+    run(0.1);
+    /** A clock from elsewhere, at time t. */
+    const clock = (t: number) => { seq.receiveGate('clk', true, t); seq.receiveGate('clk', false, t + 0.01); };
+    clock(0.12);
+    expect(rises('seq', 'clk')).toEqual([]);
+    const player = new TrackPlayer(engine, 'live');
+    player.on(s.tracks[0].id, 60, 1);
+    run(0.05);
+    clock(0.2);
+    expect(seq.ranBy()).toBe('notes');
+    expect(rises('seq', 'clk')).toEqual([0.2]);
+    player.allOff();
+    transport.play();
+    run(0.1);
+    rises('seq', 'clk');
+    const now = () => (engine.ctx as unknown as FakeContext).currentTime;
+    run(0.5);
+    clock(now());
+    expect(rises('seq', 'clk')).toEqual([]);
+    run(0.9);
+    clock(now());
+    expect(rises('seq', 'clk').length).toBe(1);
+  });
+
+  it('clock what TRACK IN clocks while a key is held, with the song stopped', () => {
+    const { run, rises, engine, s } = playing(PRESETS.find(p => p.name === 'Gated bells')!.patch), player = new TrackPlayer(engine, 'live');
+    run(1);
+    expect(rises('trk', 'clk')).toEqual([]);
+    player.on(s.tracks[0].id, 60, 1);
+    run(2.5);
+    const r = rises('trk', 'clk');
+    expect(r.length).toBe(6); // two ticks to the beat, at the tempo of the song
+    expect(r[1] - r[0]).toBeCloseTo(0.5);
+    player.allOff();
+    run(2);
+    expect(rises('trk', 'clk')).toEqual([]);
+  });
+
+  it('have the chord of the song to patch, ahead of time', () => {
+    const { engine, run, transport, id } = playing(build([['trk', 'trackin'], ['vco', 'vco']], 'trk.root>vco.voct'), s => ({ ...s, chords: [{ beat: 0, root: 9, kind: 'min' as const }, { beat: 1, root: 5, kind: 'maj' as const }] }));
+    const root = (t: number) => Math.round(engine.get(id('trk'))!.plannedVolts('root', 0, t)! * 12);
+    run(0.1);
+    expect(root(0.1)).toBe(9);
+    transport.play();
+    run(1.5);
+    expect(root(1.4)).toBe(5);
+    transport.stop();
+    transport.seek(0);
+    run(0.1);
+    expect(root(1.6)).toBe(9);
+  });
+
+  it('have the CLOCK that runs them do so', () => {
+    const { run, rises, transport } = playing(build([['clk', 'clock', { run: 1 }], ['tr', 'trigs', { len: 1, a0: 1 }]], 'clk.x4>tr.clk'), oneNote);
+    transport.play();
+    run(3.5);
+    expect(rises('clk', 'x4')).toEqual([1.05, 1.3, 1.55, 1.8]);
+  });
+
+  it('go on through the song beside a keyboard, which plays the notes', () => {
+    const p = seq8(1), { run, rises, transport } = playing({ ...p, modules: [...p.modules, makeModule('keys', 'keys')] }, oneNote);
+    transport.play();
+    run(1);
+    expect(rises('seq', 'gate')).toEqual([0.05, 0.3, 0.55, 0.8, 1.05]);
   });
 
   it('stay silent in a song while their Run is off', () => {
@@ -464,7 +752,7 @@ describe('sequencers in a song', () => {
   });
 
   it('start at the step they would have reached', () => {
-    const { engine, run, transport, id } = playing(build([['trigs', 'trigs', { run: 1 }], ['euclid', 'euclid', { run: 1, len1: 16 }], ['seq3', 'seq3', { run: 1 }]]));
+    const { engine, run, transport, id } = playing(build([['trigs', 'trigs', { run: 1 }], ['euclid', 'euclid', { run: 1, len1: 16 }], ['seq3', 'seq3', { run: 1 }]]), longNote);
     transport.seek(5.5); // step 22: 6 of 16, and of 8
     transport.play();
     run(0.2);
@@ -474,7 +762,7 @@ describe('sequencers in a song', () => {
   });
 
   it('give CLOCK the song’s beat, and what it clocks with it', () => {
-    const { run, rises, transport } = playing(build([['clock', 'clock', { run: 1, bpm: 200 }], ['seq3', 'seq3', { run: 1 }]], 'clock.x4>seq3.clk'));
+    const { run, rises, transport } = playing(build([['clock', 'clock', { run: 1, bpm: 200 }], ['seq3', 'seq3', { run: 1 }]], 'clock.x4>seq3.clk'), longNote);
     run(0.5);
     transport.seek(3);
     transport.play();

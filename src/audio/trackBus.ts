@@ -32,6 +32,9 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   private applied: { gain: number; pan: number };
   /** What other tracks send here, made when first asked for. */
   private gathered?: GainNode;
+  /** The recordings of the track's clips, made when first asked for; and whether its instrument takes them, rather than the strip. */
+  private recorded?: GainNode;
+  private through = false;
   /** The level of each send, by the effect track it goes to, and where it goes. */
   /** Where the strip plays: the engine's output, or the strip of the group the track is in. */
   private out: AudioNode;
@@ -141,15 +144,33 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   copyInto(to: AudioNode) { this.panner.connect(to); }
 
   /** What other tracks send to this one, or all that those in it play if it is a group: two channels, for RETURN. */
-  sendReturn(): AudioNode {
-    return (this.gathered ??= new GainNode(this.ctx, { gain: 1, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' }));
+  sendReturn(): AudioNode { return (this.gathered ??= this.gather()); }
+
+  /** Where the recordings of the track's clips play, which INPUT listens to. */
+  recordings(): AudioNode {
+    if (!this.recorded) {
+      this.recorded = this.gather();
+      if (!this.through) this.recorded.connect(this.speakers);
+    }
+    return this.recorded;
   }
+
+  /** Whether the recordings are heard through the instrument alone (see core/recordingRoute.ts), or straight in the strip. */
+  setThrough(on: boolean) {
+    if (on === this.through) return;
+    this.through = on;
+    if (on) this.recorded?.disconnect(this.speakers); else this.recorded?.connect(this.speakers);
+  }
+
+  /** A node that adds up what comes in, in two channels. */
+  private gather() { return new GainNode(this.ctx, { gain: 1, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' }); }
 
   /** Takes the strip out of the sound. */
   destroy() {
     for (const s of this.sending.values()) s.gain.disconnect();
     this.sending.clear();
     this.gathered?.disconnect();
+    this.recorded?.disconnect();
     this.tap?.destroy();
     this.ducker?.destroy();
     this.played.disconnect();
@@ -168,6 +189,7 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   get song() { return this.engine.song; }
   resume() { this.engine.resume(); }
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number) { this.engine.emitGate(moduleId, port, on, t, voice); }
+  emitSkipped(moduleId: string, port: string, t: number) { this.engine.emitSkipped(moduleId, port, t); }
   sourceVolts(moduleId: string, port: string, voice: number, t: number) { return this.engine.sourceVolts(moduleId, port, voice, t); }
   notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.engine.notePlayed(moduleId, pitch, vel, t); }
   wheelMoved(moduleId: string, kind: 'bend' | 'mod', value: number, t: number) { this.engine.wheelMoved?.(moduleId, kind, value, t); }

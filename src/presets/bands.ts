@@ -12,7 +12,7 @@ export const BANDS: Preset[] = [
       'Two NEW ROW strips give the drums, the bass and chords, and the mixer a row each.\n\n' +
       '**Play:** press **Run** on the first SEQ-3x8: it starts the second one too.',
     patch: build(
-      [['drums', 'seq3', { bpm: 122, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.2917, a5: 0, a6: 0.4167, a7: 0.5, t0: 0, t1: 0, t2: 1, t3: 0, t4: 0, t5: 0, t6: 1, t7: 0 }],
+      [['drums', 'seq3', { track: 0, bpm: 122, a0: 0, a1: 0, a2: 0.5, a3: 0, a4: 0.2917, a5: 0, a6: 0.4167, a7: 0.5, t0: 0, t1: 0, t2: 1, t3: 0, t4: 0, t5: 0, t6: 1, t7: 0 }],
         ['chords', 'seq3', { a0: 0.375, a1: 0.375, a2: 0.0833, a3: 0.0833, a4: 0.1667, a5: 0.1667, a6: 0.0833, a7: 0.0833 }],
         ['kick', 'kick'],
         ['clap', 'snare', { tune: 230, decay: 0.16, snap: 0.95 }],
@@ -62,7 +62,7 @@ export const BANDS: Preset[] = [
         ['hat', 'hat', { decay: 0.05 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 180, res: 0.4, cv: 0.35 }], ['env', 'adsr', { a: 0.002, d: 0.14, s: 0.2, r: 0.06 }], ['vca', 'vca'],
         ['mixer', 'mix8', { lvl1: 0.9, lvl2: 0.7, pan2: 0.15, b2: 0.35, lvl3: 0.45, pan3: 0.45, a3: 0.3, lvl4: 0.8, pan4: -0.1, a4: 0.2, b4: 0.15, master: 0.45 }],
-        ['dly', 'delay', { time: 0.4, fb: 0.4, mix: 1 }], ['plate', 'plate', { dry: 0, wet: 1, size: 0.5, decay: 0.55 }], OUT, SCOPE],
+        ['dly', 'delay', { time: 0.4, fit: 1, fb: 0.4, mix: 1 }], ['plate', 'plate', { dry: 0, wet: 1, size: 0.5, decay: 0.55 }], OUT, SCOPE],
       `seq.s0>kick.trig seq.s4>kick.trig seq.s2>snare.trig seq.s6>snare.trig seq.trig>hat.trig
        seq.cv1>vco.voct seq.cv2>vcf.cutoff seq.clk>env.gate vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv env.env>vcf.cutoff
        kick.out>mixer.l1 snare.out>mixer.l2 hat.out>mixer.l3 vca.out>mixer.l4
@@ -112,14 +112,14 @@ export const BANDS: Preset[] = [
     name: 'Pumping sidechain', category: 'Bands & grooves',
     desc: 'The pumping sound of dance music.\n\n' +
       'A held MACRO chord goes through COMP, and KICK is patched into COMP\'s Sidechain, so the chord ducks on every kick and swells back before the next. The GR meter shows how far COMP turns the chord down.\n\n' +
-      '**Play:** press **Run** on EUCLID.\n\n' +
+      '**Play:** press **Run** on EUCLID.\n\n**On a track:** it runs while a note lasts. TRACK IN’s V/Oct moves the chord with the note, and C4 plays it as written.\n\n' +
       '**Try:** turn **Release** to change the swing of the pump.',
     patch: build(
-      [['euclid', 'euclid', { bpm: 124, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
+      [['trk', 'trackin'], ['euclid', 'euclid', { bpm: 124, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
         ['kick', 'kick'], ['hat', 'hat', { decay: 0.25 }],
         ['chord', 'macro', { model: 6, freq: -12, harm: 0.4, timbre: 0.45, morph: 0.4 }],
         ['comp', 'comp', { thresh: -16, ratio: 8, att: 0.002, rel: 0.18 }], ['mix', 'mix', { ...MIX0, l1: 0.85, l2: 0.35, l3: 0.7, master: 0.7 }], OUT, SCOPE],
-      `euclid.out1>kick.trig euclid.out3>hat.trig chord.out>comp.l kick.out>comp.sc
+      `trk.voct>chord.voct euclid.out1>kick.trig euclid.out3>hat.trig chord.out>comp.l kick.out>comp.sc
        kick.out>mix.i1 hat.out>mix.i2 comp.outl>mix.i3 mix.out>out.l mix.out>scope.ch1 comp.gr>scope.ch2`),
   },
 ];

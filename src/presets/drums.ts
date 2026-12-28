@@ -37,8 +37,8 @@ export const DRUMS: Preset[] = [
     patch: build(
       [['clock', 'clock', { bpm: 104 }],
         ['beat', 'trigs', cells([[0, 8, 10], [4, 12], [0, 4, 8, 12], []])],
-        ['rows', 'seq3', { run: 1, range: 0, ...drumRow('a', [0, 0, 36, 38, 39, 0, 36, 38]), ...drumRow('b', [0, 42, 46, 44, 0, 42, 46, 44]), ...drumRow('c', [0, 50, 48, 47, 49, 45, 43, 41]) }],
-        ['more', 'seq3', { run: 1, range: 0, ...drumRow('a', [0, 63, 64, 60, 61, 56, 75, 70]), ...Object.fromEntries([9, 5, 7, 5.5, 8.5, 5, 7, 6].map((v, i) => ['b' + i, v / 10])) }],
+        ['rows', 'seq3', { track: 0, run: 1, range: 0, ...drumRow('a', [0, 0, 36, 38, 39, 0, 36, 38]), ...drumRow('b', [0, 42, 46, 44, 0, 42, 46, 44]), ...drumRow('c', [0, 50, 48, 47, 49, 45, 43, 41]) }],
+        ['more', 'seq3', { track: 0, run: 1, range: 0, ...drumRow('a', [0, 63, 64, 60, 61, 56, 75, 70]), ...Object.fromEntries([9, 5, 7, 5.5, 8.5, 5, 7, 6].map((v, i) => ['b' + i, v / 10])) }],
         ['pick', 'seqsw'], ['kit', 'kit', { drum: 36 }],
         ['comp', 'comp', { thresh: -20, ratio: 4, att: 0.01, rel: 0.12, makeup: 3 }], ['plate', 'plate', { dry: 1, wet: 0.3, size: 0.45, decay: 0.45 }],
         ['chorus', 'chorus', { rate: 0.25, depth: 0.6 }], OUT, SCOPE],
@@ -69,7 +69,7 @@ export const DRUMS: Preset[] = [
       '**Play:** press **Run**.\n\n' +
       '**Try:** edit the steps to make your own beat.',
     patch: build(
-      [['seq', 'seq', { bpm: 112, len: 0.2, p0: 0, p1: 24, p2: 7, p3: 24, p4: 0, p5: 0, p6: 7, p7: 24, g0: 1, g1: 1, g2: 1, g3: 1, g4: 1, g5: 1, g6: 1, g7: 1 }],
+      [['seq', 'seq', { track: 0, bpm: 112, len: 0.2, p0: 0, p1: 24, p2: 7, p3: 24, p4: 0, p5: 0, p6: 7, p7: 24, g0: 1, g1: 1, g2: 1, g3: 1, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['osc', 'macro', { model: 13, harm: 0.45, timbre: 0.35, morph: 0.35 }], OUT, SCOPE],
       `seq.voct>osc.model seq.gate>osc.trig osc.out>out.l osc.out>scope.ch1 seq.gate>scope.ch2`),
   },

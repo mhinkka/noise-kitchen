@@ -2,8 +2,10 @@
 // output per step, an internal or external clock, and run, reset and step-count control.
 import { PlannedVolts } from '../audio/plannedVolts';
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
-import { SongFollower, type RunMode } from '../audio/songClock';
-import { bip, clamp, wrap, param, port, runParam, tempoParam, toggle } from '../core/params';
+import { SongFollower, type RanBy, type RunMode } from '../audio/songClock';
+import { Transposer } from '../audio/transposer';
+import { bip, clamp, wrap, param, port, runParam, RUN_LIGHT, tempoParam, toggle } from '../core/params';
+import { TRANSPOSE_JACK, transposeDocs, transposeJackDoc, transposeParams, transposePort } from '../core/transpose';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
 
@@ -42,6 +44,7 @@ export class Seq3Audio extends AudioModule {
   private mode: RunMode = 'off';
   private readonly song: SongFollower;
   private readonly planned = new PlannedVolts();
+  private readonly moved: Transposer;
   /** Flipped by each trigger on the RUN input, which toggles the run state like the button. */
   private runFlip = false;
   /** Time the last step began, for the step lights. */
@@ -51,7 +54,12 @@ export class Seq3Audio extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
     this.gateOutput('trig');
-    this.cvs = ROWS.map(r => this.output(r.out, this.constant(0)));
+    this.moved = new Transposer(host, id, this.params);
+    this.cvs = ROWS.map(() => this.constant(0));
+    const pitch = this.gain(1); // CV 1 with what the jack adds
+    this.cvs[0].connect(pitch);
+    this.input(TRANSPOSE_JACK).connect(pitch);
+    ROWS.forEach((r, i) => this.output(r.out, i ? this.cvs[i] : pitch));
     STEP_IDS.forEach(i => this.gateOutput('s' + i));
     this.gateOutput('clk');
     this.gateOutput('reset');
@@ -59,18 +67,21 @@ export class Seq3Audio extends AudioModule {
     this.stepsOut = this.output('steps', this.constant(0));
     this.tempoIn = this.analyser(this.input('tempo'), 32);
     this.stepsIn = this.analyser(this.input('steps'), 32);
-    this.gateInput('clk', (on, t) => this.externalClock(on, t));
-    this.gateInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
+    this.countInput('clk', (on, t) => this.externalClock(on, t));
+    this.countInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
     this.gateInput('run', (on, t) => { if (on) this.toggleRun(Math.max(t, this.ctx.currentTime)); });
     this.song = new SongFollower(() => host.song, id);
     this.show(0, this.ctx.currentTime);
   }
 
-  /** While the song plays, it stands in for a clock. */
-  fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
+  /** Whether Run is on, after the button and the Run input. */
+  private switchedOn() { return (this.params.run >= 0.5) !== this.runFlip; }
 
-  /** Whether the sequencer is running, after the button and the RUN input. */
-  isRunning() { return this.running; }
+  /** What runs it now, for the light of its Run button. */
+  ranBy(): RanBy { return this.isPatched('clk') ? this.song.clockedBy(this.switchedOn(), this.ctx.currentTime) : this.song.ranBy(this.ctx.currentTime); }
+
+  /** While the song plays, it stands in for a clock. */
+  fed(p: string) { return p === TRANSPOSE_JACK ? this.moved.fed(this.ctx.currentTime) : p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
 
   /** The step playing now (0–7). */
   current() {
@@ -91,13 +102,14 @@ export class Seq3Audio extends AudioModule {
 
   /** Schedules the internal clocks within the lookahead window, and follows the run state. */
   tick(now: number) {
-    const on = (this.params.run >= 0.5) !== this.runFlip;
+    const on = this.switchedOn();
     // A patched clock wins over the song, which then neither steps the sequencer nor stops it
-    const mode = this.isPatched('clk') ? (on ? 'free' : 'off') : this.song.mode(on);
+    const mode = this.isPatched('clk') ? (this.song.clockedOn(on, now) ? 'free' : 'off') : this.song.mode(on);
     const run = mode !== 'off';
     if (mode !== this.mode) {
       if (this.mode !== 'off') { this.dropGate('trig', now); this.dropGate('clk', now); }
       this.mode = mode;
+      this.moved.reset();
       this.next = now + 0.02;
     }
     if (run !== this.running) {
@@ -107,7 +119,7 @@ export class Seq3Audio extends AudioModule {
     this.stepsOut.offset.setValueAtTime((this.count() - 1) * STEP_VOLTS, now);
     if (!run || this.isPatched('clk')) return;
     if (mode === 'song') {
-      for (const s of this.song.steps(4)) this.tempoStep(s.t, s.dur, s.n);
+      for (const s of this.song.steps(4)) this.quietly(s.quiet, () => this.tempoStep(s.t, s.dur, s.n));
       return;
     }
     if (this.next < now) this.next = now + 0.01;
@@ -128,7 +140,7 @@ export class Seq3Audio extends AudioModule {
 
   protected onParam(k: string) {
     // Knob changes reach the outputs at once, also while stopped
-    if (/^[abc]\d$/.test(k) || k === 'range' || k === 'snap') this.setCvs(this.step, this.ctx.currentTime);
+    if (/^[abc]\d$/.test(k) || k === 'range' || k === 'snap' || k === 'trans' || k === 'track') this.setCvs(this.step, this.ctx.currentTime);
   }
 
   /** Steps in the pattern: the knob plus the STEPS input. */
@@ -166,8 +178,10 @@ export class Seq3Audio extends AudioModule {
   private externalClock(on: boolean, t: number) {
     t = Math.max(t, this.ctx.currentTime);
     if (on) {
-      this.clock(t);
-      if (this.running) this.sendGate('clk', true, t);
+      this.quietly(this.unheard || !this.song.clockedBy(this.switchedOn(), t), () => {
+        this.clock(t);
+        if (this.running) this.sendGate('clk', true, t);
+      });
     } else {
       this.sendGate('clk', false, t);
       if (this.params.thru >= 0.5) this.sendGate('trig', false, t); // passthrough lasts as long as the clock
@@ -185,7 +199,7 @@ export class Seq3Audio extends AudioModule {
       this.sendGate('s' + this.step, false, t);
     }
     this.step = s;
-    this.setCvs(s, t); // before the gates, whose modules may ask for the pitch
+    if (!this.unheard) this.setCvs(s, t); // before the gates, whose modules may ask for the pitch; it stays through steps left out, as the last note may still ring
     this.sendGate('s' + s, true, t);
     this.marks.push([t, s]);
     if (this.marks.length > 2 * STEPS) this.marks.shift();
@@ -196,12 +210,16 @@ export class Seq3Audio extends AudioModule {
     ROWS.forEach((r, i) => {
       let v = lo + this.params[r.p + s] * (hi - lo);
       if (i === 0 && this.params.snap >= 0.5) v = Math.round(v * 12) / 12; // semitones on V/Oct
+      if (i === 0) v += this.moved.at(t);
       this.cvs[i].offset.setValueAtTime(v, t);
       this.planned.set(i, t, v);
     });
   }
 
-  plannedVolts(port: string, _voice: number, t: number) { const i = ROWS.findIndex(r => r.out === port); return i < 0 ? undefined : this.planned.at(i, t); }
+  plannedVolts(port: string, _voice: number, t: number) {
+    const i = ROWS.findIndex(r => r.out === port), own = i < 0 ? undefined : this.planned.at(i, t);
+    return i ? own : this.moved.planned(own, this.isPatched(TRANSPOSE_JACK), t);
+  }
 
   private pulse(port: string, t: number) {
     this.sendGate(port, true, t);
@@ -220,12 +238,13 @@ const seq3: ModuleSpec = {
       runParam(),
       toggle('thru', 'Clock thru'),
       toggle('snap', 'Snap', 1),
+      ...transposeParams(),
       ...STEP_IDS.map(i => param('a' + i, `CV 1 step ${i + 1}`, 0, 1, DEFAULT_A[i])),
       ...STEP_IDS.map(i => param('b' + i, `CV 2 step ${i + 1}`, 0, 1, DEFAULT_B[i])),
       ...STEP_IDS.map(i => param('c' + i, `CV 3 step ${i + 1}`, 0, 1, DEFAULT_C[i])),
       ...STEP_IDS.map(i => toggle('t' + i, `Trigger ${i + 1}`, 1)),
     ],
-    inputs: [port('tempo', 'Tempo', 'cv'), port('clk', 'Clk', 'gate'), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate'), port('steps', 'Steps', 'cv')],
+    inputs: [port('tempo', 'Tempo', 'cv'), port('clk', 'Clk', 'gate'), port('reset', 'Reset', 'gate'), port('run', 'Run', 'gate'), port('steps', 'Steps', 'cv'), transposePort()],
     outputs: [
       ...STEP_IDS.map(i => port('s' + i, String(i + 1), 'gate')),
       port('trig', 'Trig', 'gate'), port('cv1', 'CV 1', 'cv'), port('cv2', 'CV 2', 'cv'), port('cv3', 'CV 3', 'cv'),
@@ -240,9 +259,10 @@ const seq3: ModuleSpec = {
       tcv: 'Attenuverter for the Tempo input: at +100%, each volt doubles the tempo (1 V/oct).',
       steps: 'Number of steps in the pattern, 1–8. Steps past it are dimmed and skipped.',
       range: 'Voltage range of all the CV knobs: 0–10, ±5, 0–5, ±2, 0–2, ±1, 0–1 or ±10 V. 0–2 V gives two octaves of pitch on CV 1.',
-      run: 'Starts and stops the sequencer. While stopped, clocks are ignored and the step stays put. The light beside it shows the run state, which the Run input also toggles.',
+      run: 'Starts and stops the sequencer. While stopped, clocks are ignored and the step stays put. Where the notes of the track run it, they do so whatever Run says, beside a clock too. The Run input toggles it too.' + RUN_LIGHT,
       thru: 'Clock passthrough: Trig gives a gate as long as the clock (half a step on the internal clock) instead of a 1 ms trigger. Turn it on to drive an ADSR with sustain.',
       snap: 'Rounds CV 1 to whole semitones (1/12 V), so it plays in tune into a V/Oct input. The readout under each CV 1 knob then shows the note.',
+      ...transposeDocs('CV 1'),
       ...Object.fromEntries(STEP_IDS.flatMap(i => ROWS.map((r, k) => [r.p + i, `CV ${k + 1} of step ${i + 1}, within the Range. Sent from the CV ${k + 1} output while the step plays.`]))),
       ...Object.fromEntries(STEP_IDS.map(i => ['t' + i, `Whether step ${i + 1} fires Trig. The step's own gate output and the CVs work either way.`])),
     },
@@ -252,6 +272,7 @@ const seq3: ModuleSpec = {
       reset: 'A trigger here goes back to step 1 at once and restarts the internal clock.',
       run: 'A trigger here toggles the run state, like the Run button.',
       steps: 'Adds steps to the Steps knob: 1.25 V per step. Patch another SEQ-3x8’s Steps output here (with this Steps knob at 1) to keep them the same length.',
+      [TRANSPOSE_JACK]: transposeJackDoc('CV 1'),
     },
     outputs: {
       ...Object.fromEntries(STEP_IDS.map(i => ['s' + i, `A 10 V gate while step ${i + 1} plays.`])),

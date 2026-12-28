@@ -12,7 +12,7 @@ import { droppedOnto } from '../../core/clipOrder';
 import { overlapWays } from '../../core/clipOverlap';
 import { dbText } from '../../core/levels';
 import { recordingsOn, recordingZooms, zoomToFit, type Opened } from '../../core/recordingPieces';
-import { trackName, type Clip, type Song } from '../../core/song';
+import { type Clip, type Song } from '../../core/song';
 import { lineOfGain } from '../../core/takeLines';
 import { barBeat } from '../../core/songTime';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
@@ -52,6 +52,7 @@ import { useClips, type ClipPicks, type TimelineView } from '../tracks/useClips'
 import { useFades } from '../tracks/useFades';
 import type { Recording } from '../useRecording';
 import { keptText, useKeptScroll, useLeft } from '../viewMemory';
+import { EditorTitle } from '../passage/editorTitle';
 import { PieceHits } from './pieceHits';
 import { PieceBack, PieceHitsButton, PieceTempo, PieceTranspose, PieceVolume } from './pieceControls';
 import { LaneChoice, PieceStrip, reachFor } from './pieceStrip';
@@ -204,7 +205,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       onKeyDown={e => { if (onKey(e)) { holdKey(e); e.stopPropagation(); } }}>
       <Toolbar id="recording" className="viewbar" nodes={{
         close: <CloseEditor what="the recording editor" onClose={onClose} />,
-        clip: <span className="roll-title"><i />{trackName(track)} · {inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'}</span>,
+        clip: <EditorTitle track={track} more={inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'} />,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} of="recording" noRecord />,
         others: !inGrid && <SoloToggle track={track} edits={edits} alone />,
         split: (

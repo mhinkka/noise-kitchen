@@ -10,5 +10,6 @@
 .vjack,.vjack .jk{cursor:help}
 .vjack polygon{fill:none;stroke:currentColor;stroke-width:1.4;stroke-dasharray:3 2.2}
 .ports:has(>.vjack){padding-block:0}
+.portrow>.ports:has(>.vjack){padding-block:5px;margin-top:0} /* level with the real jacks beside it */
 /* MIDI-CV has room for them only with its rows closer together */
 @container (max-width:260px){.ports:has(>.vjack){margin-top:-6px}.ports:has(>.vjack)+.outs{row-gap:1px;padding-block:3px}}

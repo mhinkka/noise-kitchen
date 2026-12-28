@@ -2,10 +2,12 @@
 import { useRef } from 'react';
 import { noteName } from '../../core/params';
 import { usePanel, useAudio } from '../context';
+import { RunT } from '../runButton';
 import { TempoK } from '../tempoKnob';
-import { Grow, J, K, Knobs, Outs, T } from '../controls';
+import { TrackNoteT, TransposeK } from '../transposeKnobs';
+import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
 import { useRaf } from '../hooks';
-import { VirtualJacks } from '../virtualJacks';
+import { TRANSPOSE_JACK } from '../../core/transpose';
 import { changedKnob } from '../../core/undoLabels';
 import { type SeqAudio, STEP_IDS } from '../../modules/seq';
 
@@ -19,11 +21,17 @@ export default function SeqPanel() {
     leds.current.forEach((l, i) => l?.classList.toggle('lit', i === cur));
   });
   return <>
-    <Knobs cols={3}>
-      <TempoK />
-      <K p="len" />
-      <T p="run" className="sw run" labels={['Run', 'Stop']} onToggle={() => a.engine.resume()} />
-    </Knobs>
+    <div className="s3top">
+      <Knobs cols={3}>
+        <TempoK />
+        <K p="len" />
+        <TransposeK />
+      </Knobs>
+      <div className="s8btns">
+        <RunT />
+        <TrackNoteT className="sw" />
+      </div>
+    </div>
     <div className="steps">
       {STEP_IDS.map(i => {
         const on = mod.params['g' + i] >= 0.5;
@@ -40,7 +48,9 @@ export default function SeqPanel() {
       })}
     </div>
     <Grow />
-    <VirtualJacks kind="tempo" />
-    <Outs><J p="gate" out /><J p="voct" out /></Outs>
+    <PortRow>
+      <Ins cols={3}><J p={TRANSPOSE_JACK} /><J p="clk" /><J p="reset" /></Ins>
+      <Outs><J p="gate" out /><J p="voct" out /></Outs>
+    </PortRow>
   </>;
 }

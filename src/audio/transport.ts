@@ -1,12 +1,12 @@
 // Plays a song: keeps the playhead, and hands each track's notes to its instrument a little ahead of time
 // with their exact times. The engine runs it on the module clock, before the modules.
 import { barsOf, type Bars } from '../core/bars';
-import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song } from '../core/song';
+import { activeLoop, followsSong, lastBarEnd, trackOf, type Clip, type Song, type Track } from '../core/song';
 import { audioStarting, hasAudio, type AudioPiece, type AudioTake } from '../core/audioClips';
 import { laneAt, laneEvents, LANE_KINDS, LANES, type LaneKind } from '../core/lanes';
 import type { Harmony } from '../core/chordFollow';
 import { isOn } from '../core/groups';
-import { harmonyOf, notesStarting, songNoteTargets } from '../core/songPlayback';
+import { harmonyOf, notesStarting, songNoteTargets, soundingAt, waitsForNotes, type NotesRun } from '../core/songPlayback';
 import type { Passage } from '../core/passage';
 import { beatAt, nextSpans, playTimeOf, secondsBetween, spanAt, tempoAt, timeOf, type Cursor, type Span, type Tempo } from '../core/songTime';
 import type { Patch } from '../core/types';
@@ -14,6 +14,7 @@ import type { NoteReceiver } from './noteReceiver';
 import { PlayedNotes, type Played } from './playedNotes';
 import { Launcher } from './launcher';
 import type { LaunchPlace } from '../core/launch';
+import type { SequencerKeys } from './sequencerKeys';
 import type { SongClock } from './songClock';
 
 /** How far ahead of the audio clock the song is scheduled, in seconds: longer than a tick, as in the sequencers. */
@@ -39,6 +40,10 @@ export interface TransportHost {
   now(): number;
   /** The running module with this engine id, if it plays notes. */
   receiver(id: string): NoteReceiver | undefined;
+  /** What stands in for a module that plays notes, on a track that has only a sequencer. */
+  keys?(trackId: string): SequencerKeys;
+  /** The pitches held by hand on a track whose instrument plays them, the last one pressed at the end. */
+  heldOn?(trackId: string): ReadonlySet<number>;
   /** A track's channel strip, for the volume and pan lanes of its clips. */
   strip?(trackId: string): TrackStrip | undefined;
   /** Whether a recording is under way, which may go on past the end of the song. */
@@ -69,6 +74,8 @@ interface Part {
   id: string; clips: readonly Clip[]; targets: readonly string[]; controls: readonly string[]; lanes: readonly LaneKind[];
   /** Whether it has audio clips to play: only a track that is on. */
   audio: boolean;
+  /** Whether notes say when its sequencers run, as nothing plays them: those played by hand, and those of its clips too unless Run has the say in the song (see waitsForNotes). */
+  runs?: { clips: boolean; besideRun: boolean };
   /** Whether it plays as a recording of itself, in place of its instrument. */
   frozen: boolean;
   /** What its clips that follow the chords follow, if any do. */
@@ -83,6 +90,9 @@ interface Struck { track: string; pitch: number; t: number }
 const TOGETHER = 0.005;
 /** Slack for comparing beats. */
 const HAIR = 1e-6;
+
+/** Part.runs of a track, by how its notes run its sequencers. */
+const runsOf = (t: Track, how: NotesRun | undefined): Part['runs'] => how && { clips: waitsForNotes(t), besideRun: how === 'beside run' };
 
 /** The song's transport: play, stop and the playhead. Tells its subscribers when any of it changes, the tempo too, but not the moving playhead. */
 export class Transport implements SongClock {
@@ -171,7 +181,7 @@ export class Transport implements SongClock {
     const targets = songNoteTargets(patch);
     this.own = s.tracks.map(t => ({
       soundsOn: isOn(s, t), part: {
-        id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [], lanes: [], audio: false, frozen: !!frozen?.has(t.id),
+        id: t.id, clips: t.clips, harmony: harmonyOf(s, t), targets: targets.get(t.id)?.notes ?? [], controls: targets.get(t.id)?.controls ?? [], lanes: [], audio: false, runs: runsOf(t, targets.get(t.id)?.runs), frozen: !!frozen?.has(t.id),
       },
     }));
     this.launcher.setSong(s);
@@ -380,9 +390,10 @@ export class Transport implements SongClock {
     return this.begins === undefined ? this.counting : Math.min(this.counting, Math.max(0, Math.ceil((this.begins - this.host.now()) * this.bpm / 60)));
   }
 
-  /** The modules that play a track's notes. */
+  /** The modules that play a track's notes, or what runs its sequencers in their place. */
   receivers(trackId: string): NoteReceiver[] {
-    return (this.parts.find(p => p.id === trackId)?.targets ?? []).flatMap(id => this.host.receiver(id) ?? []);
+    const part = this.parts.find(p => p.id === trackId), keys = part?.runs && this.host.keys?.(trackId);
+    return [...(keys ? [keys] : []), ...(part?.targets ?? []).flatMap(id => this.host.receiver(id) ?? [])];
   }
 
   /** The pitches a track's clips have struck this moment, however short. */
@@ -394,6 +405,29 @@ export class Transport implements SongClock {
   notesBegun(after: number, upTo: number): Played[] { return this.played.begun(after, upTo); }
 
   follows(id: string) { return this.following.has(trackOf(id) ?? ''); }
+  notesAt(id: string, beat: number, run = false) {
+    const part = this.partOf(id);
+    if (run && part?.runs?.besideRun) return undefined;
+    return this.byHand(id) || (part?.runs?.clips ? soundingAt(part.clips, beat, part.harmony).length > 0 : undefined);
+  }
+  noteAt(id: string, t: number) {
+    const part = this.partOf(id);
+    if (!part) return undefined;
+    const held = part.runs ? this.host.keys?.(part.id).pitch : [...this.host.heldOn?.(part.id) ?? []].pop(), notes = held === undefined && this.on && this.follows(id) ? soundingAt(part.clips, this.beatOf(t + 1e-4), part.harmony) : []; // a hair later, so that a note that starts just then counts
+    // Of a chord the lowest, as its root most often is
+    const last = notes[notes.length - 1]?.start;
+    return held ?? (notes.length ? Math.min(...notes.filter(n => n.start === last).map(n => n.pitch)) : undefined);
+  }
+  /** Whether a module leaves the notes to the sequencers of its track, as a KIT does that they play: a key held then runs them, rather than playing the module. */
+  leavesNotes(id: string) {
+    const part = this.partOf(id);
+    return !!part?.runs && !part.targets.includes(id);
+  }
+  byHand(id: string) {
+    const part = this.partOf(id);
+    return !!part?.runs && !!this.host.keys?.(part.id).down;
+  }
+  private partOf(moduleId: string) { const track = trackOf(moduleId); return this.parts.find(p => p.id === track); }
   isHeld(id: string) { return this.held.has(id); }
   release(id: string) { this.held.delete(id); }
 

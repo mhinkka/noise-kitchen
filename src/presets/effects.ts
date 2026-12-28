@@ -130,11 +130,11 @@ export const EFFECTS: Preset[] = [
       '**Play:** hold a chord. The phrase starts again with the first key.\n\n' +
       '**Try:**\n- Turn the knobs of the first two rows for other words, and switch steps off for pauses.\n- Turn **Shift** on VOCODER for a small robot or a giant.\n- Turn CLOCK **Tempo** down for a slow choir. While a song plays, it speaks in eighth notes of the song.',
     patch: build(
-      [KEYS, ['clk', 'clock', { run: 1, bpm: 105 }], ['seq', 'seq3', { run: 1, range: 0, snap: 0, a0: 0.25, a1: 0.78, a2: 0.78, a3: 0.5, a4: 0, a5: 0.72, a6: 0.05, a7: 0.05, b0: 0.28, b1: 0, b2: 0, b3: 0.05, b4: 0.3, b5: 0, b6: 0.12, b7: 0, t2: 0, t7: 0 }],
+      [KEYS, ['clk', 'clock', { run: 1, bpm: 105 }], ['seq', 'seq3', { track: 0, run: 1, range: 0, snap: 0, a0: 0.25, a1: 0.78, a2: 0.78, a3: 0.5, a4: 0, a5: 0.72, a6: 0.05, a7: 0.05, b0: 0.28, b1: 0, b2: 0, b3: 0.05, b4: 0.3, b5: 0, b6: 0.12, b7: 0, t2: 0, t7: 0 }],
         ['slew', 'slew', { rise1: 0.05, fall1: 0.05 }], ['mouth', 'macro', { model: 7, freq: -12, harm: 0.5, timbre: 0, tcv: 1, morph: 0.05, decay: 0.45, color: 0.3 }],
         ['noise', 'noise', { level: 0.5 }], ['cons', 'adsr', { a: 0.003, d: 0.02, s: 0, r: 0.03 }], ['hiss', 'vca', { level: 2 }],
         ['vco1', 'vco', { freq: -12, fine: -0.06 }], ['vco2', 'vco', { fine: 0.06 }], ['env', 'adsr', { a: 0.01, d: 0.1, s: 1, r: 0.25 }], ['vca', 'vca', { level: 0.5 }],
-        ['voc', 'vocoder', { bands: 20, hiss: 0, rel: 0.04, level: 0.5 }], ['dly', 'delay', { time: 0.286, fb: 0.25, mix: 0.15 }], OUT, SCOPE],
+        ['voc', 'vocoder', { bands: 20, hiss: 0, rel: 0.04, level: 0.5 }], ['dly', 'delay', { time: 0.286, fit: 1, fb: 0.25, mix: 0.15 }], OUT, SCOPE],
       `keys.gate>clk.reset clk.reset>seq.reset clk.x2>seq.clk seq.cv1>slew.in1 slew.out1>mouth.timbre seq.trig>mouth.trig seq.trig>cons.gate seq.cv2>cons.dcv cons.env>hiss.cv noise.white>hiss.in
        mouth.out>voc.voice hiss.out>voc.voice keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>vca.in vco2.saw>vca.in noise.white>vca.in keys.pg>env.gate env.env>vca.cv
        vca.out>voc.carrier voc.out>dly.in dly.out>out.l voc.out>scope.ch1 mouth.out>scope.ch2`),

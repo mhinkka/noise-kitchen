@@ -53,7 +53,7 @@ describe('which knobs can follow a line', () => {
       for (const pd of params) {
         if (pd.id === 'run' || pd.id === 'bpm') expect(canAutomate(pd), `${type} ${pd.id}`).toBe(false);
         if (!polyWidth || !canAutomate(pd)) continue;
-        for (const v of [pd.min, pd.max]) expect(polyWidth({ ...own, [pd.id]: v }), `${type} ${pd.id}`).toBe(polyWidth(own));
+        for (const v of [pd.min, pd.max]) expect(polyWidth({ ...own, [pd.id]: v }, 'pv'), `${type} ${pd.id}`).toBe(polyWidth(own, 'pv'));
       }
     }
     expect(canAutomate(getSpec('audio').def.params[0])).toBe(true);

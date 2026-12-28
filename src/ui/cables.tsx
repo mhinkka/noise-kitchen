@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defOf } from '../core/subpatch';
 import type { PolyLayout } from '../core/poly';
-import type { Cable, End, Patch } from '../core/types';
+import type { Cable, End, ModuleState, Patch } from '../core/types';
 import { CABLE_CLICK_WAIT, CLICK_SLOP, LONG_PRESS, LONG_PRESS_SLOP } from './gestures';
 import { useLatest } from './hooks';
 import { jackAt, jackKey as keyOf, type Pt } from './jackFinder';
@@ -14,13 +14,17 @@ import { rackScale } from './zoom';
 /** A cable being dragged. fixed: the end that stays put. moved: the cable being re-plugged, if a plugged end was picked up. */
 export interface Drag { fixed: End; fixedOut: boolean; color: string; pt: Pt; moved?: Cable }
 
+/** A jack by its module's name and its own: “VCF In”. */
+export function jackTitle(m: ModuleState, port: string, out = false) {
+  const d = defOf(m);
+  return `${d.name} ${(out ? d.outputs : d.inputs).find(x => x.id === port)?.label ?? port}`;
+}
+
 /** What a cable connects, for its menu's title: “VCO Saw → VCF In”. */
 export function cableTitle(p: Patch, c: Cable) {
   const end = (e: End, out: boolean) => {
     const m = p.modules.find(x => x.id === e.m);
-    if (!m) return e.p;
-    const d = defOf(m);
-    return `${d.name} ${(out ? d.outputs : d.inputs).find(x => x.id === e.p)?.label ?? e.p}`;
+    return m ? jackTitle(m, e.p, out) : e.p;
   };
   return `${end(c.from, true)} → ${end(c.to, false)}`;
 }

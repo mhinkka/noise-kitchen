@@ -13,6 +13,7 @@ import { tidyDrumLayout } from './drumLayout';
 import { tidyGm } from './generalMidi';
 import { MAX_DESC, MAX_INSTRUMENT_NAME, tidyCategory, tidyText } from './instrumentInfo';
 import { tidyOrigin } from './origin';
+import { withoutTrackNote } from './transpose';
 import type { Cable, ModType, ModuleState, Patch } from './types';
 
 /** The default cable colours, kept in cableColors.ts; re-exported for the code that has always found them here. */
@@ -102,7 +103,7 @@ export function sanitize(x: unknown, keepLines = false): Patch | null {
     .filter(m => m.type !== 'sub' || sanitizeSub(m.sub, inner))
     .map(m => {
       if (m.type === 'missing') return keepLines ? m : moduleWithoutLines(m); // built just above, from the saved data
-      const ms = makeModule(m.type, m.id, Object.fromEntries(Object.entries(m.params || {}).filter(([, v]) => typeof v === 'number')));
+      const ms = makeModule(m.type, m.id, withoutTrackNote(m.type, Object.fromEntries(Object.entries(m.params || {}).filter((e): e is [string, number] => typeof e[1] === 'number'))));
       if (m.type === 'sub') {
         // A sub-patch keeps only what checks out inside it, and only its own knobs' values
         ms.sub = sanitizeSub(m.sub, inner);

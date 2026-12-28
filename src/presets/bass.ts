@@ -10,10 +10,10 @@ export const BASS: Preset[] = [
     desc: 'A MIX used for voltages rather than sound: it adds KEYS V/Oct to SEQ-8\'s V/Oct, so the bass line keeps playing while each key you press moves it to a new root. C plays it as written.\n\n' +
       '**Play:** press **Run**, then play a slow line of single keys.',
     patch: build(
-      [KEYS, ['seq', 'seq', { bpm: 116, len: 0.35, p0: 0, p1: 0, p2: 12, p3: 0, p4: 7, p5: 0, p6: 10, p7: 12, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
+      [KEYS, ['seq', 'seq', { track: 0, bpm: 116, len: 0.35, p0: 0, p1: 0, p2: 12, p3: 0, p4: 7, p5: 0, p6: 10, p7: 12, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['add', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }], ['vco', 'vco', { freq: -24 }],
         ['vcf', 'vcf', { cutoff: 220, res: 0.55, cv: 0.45, drive: 0.35 }], ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.25, r: 0.1 }], ['vca', 'vca'],
-        ['dly', 'delay', { time: 0.39, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+        ['dly', 'delay', { time: 0.39, fit: 1, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
       `keys.voct>add.i1 seq.voct>add.i2 add.out>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l
        seq.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 add.out>scope.ch2`),
   },
@@ -44,12 +44,12 @@ export const BASS: Preset[] = [
   {
     name: 'Acid sequence', category: 'Bass',
     desc: 'A squelchy, high-resonance bass line driven by SEQ-8.\n\n' +
-      '**Play:** press **Run**.\n\n' +
+      '**Play:** press **Run**, or hold a key: it plays while you hold it, from that note.\n\n' +
       '**Try:** turn **Cutoff**, **Res** and **Drive** as it plays.',
     patch: build(
       [['seq', 'seq', { bpm: 128, len: 0.4, p0: 0, p1: 0, p2: 12, p3: 0, p4: 3, p5: 0, p6: 10, p7: 7, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 260, res: 0.75, cv: 0.5 }], ['env', 'adsr', { a: 0.002, d: 0.2, s: 0.1, r: 0.1 }],
-        ['vca', 'vca'], ['dly', 'delay', { time: 0.35, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
+        ['vca', 'vca'], ['dly', 'delay', { time: 0.35, fit: 1, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
       `seq.voct>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l seq.gate>env.gate
        env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 env.env>scope.ch2`),
   },
@@ -62,7 +62,7 @@ export const BASS: Preset[] = [
     patch: build(
       [['seq', 'seq3', { bpm: 118, thru: 1, a0: 0.0, a1: 0.0, a2: 0.5, a3: 0.0, a4: 0.125, a5: 0.0, a6: 0.625, a7: 0.4167, b0: 0.9, b1: 0.3, b2: 0.6, b3: 0.2, b4: 0.8, b5: 0.3, b6: 1, b7: 0.5, c0: 1, c1: 0, c2: 0, c3: 0.5, c4: 1, c5: 0, c6: 0.5, c7: 0, t0: 1, t1: 1, t2: 1, t3: 0, t4: 1, t5: 1, t6: 1, t7: 1 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 200, res: 0.3, cv: 0.35, drive: 0.3, rescv: 0.5 }],
-        ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.3, r: 0.08 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.38, fb: 0.25, mix: 0.18 }], OUT, SCOPE],
+        ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.3, r: 0.08 }], ['vca', 'vca'], ['dly', 'delay', { time: 0.38, fit: 1, fb: 0.25, mix: 0.18 }], OUT, SCOPE],
       `seq.cv1>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l seq.trig>env.gate env.env>vca.cv
        env.env>vcf.cutoff seq.cv2>vcf.cutoff seq.cv3>vcf.res vca.out>scope.ch1 seq.cv2>scope.ch2`),
   },
@@ -76,7 +76,7 @@ export const BASS: Preset[] = [
       [['seq', 'seq3', { bpm: 124, thru: 1, a0: 0, a1: 0.5, a2: 0, a3: 0.25, a4: 0.5417, a5: 0.125, a6: 0.5, a7: 0.2917, t3: 0 }],
         ['slew', 'slew', { rise1: 0.07, fall1: 0.07, shape1: 1 }],
         ['vco', 'vco', { freq: -24 }], ['vcf', 'vcf', { cutoff: 240, res: 0.72, cv: 0.5, drive: 0.4 }],
-        ['env', 'adsr', { a: 0.002, d: 0.2, s: 0.25, r: 0.08 }], ['vca', 'vca', { level: 0.55 }], ['dly', 'delay', { time: 0.36, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
+        ['env', 'adsr', { a: 0.002, d: 0.2, s: 0.25, r: 0.08 }], ['vca', 'vca', { level: 0.55 }], ['dly', 'delay', { time: 0.36, fit: 1, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
       `seq.cv1>slew.in1 slew.out1>vco.voct vco.saw>vcf.in vcf.lpf>vca.in seq.trig>env.gate env.env>vca.cv env.env>vcf.cutoff
        vca.out>dly.in dly.out>out.l seq.cv1>scope.ch1 slew.out1>scope.ch2`),
   },
@@ -105,15 +105,15 @@ export const BASS: Preset[] = [
   },
   {
     name: 'Gated acid', category: 'Bass',
-    desc: 'An acid line from SEQ-8, for a track: it plays while the track holds a note, whatever its pitch.\n\n' +
-      'LOGIC lets the sequencer’s gate through only while TRACK IN’s gate is open too. QUANT moves its notes to the chord of the song there now, and leaves them as they are while the song has no chords or key. A slow LFO opens and closes the filter.\n\n' +
+    desc: 'An acid line from SEQ-8, for a track: it plays while the track holds a note, from that note.\n\n' +
+      'LOGIC lets the sequencer’s gate through only while TRACK IN’s gate is open too, and TRACK IN’s V/Oct into **Transp** moves the line with the note: C4 plays it as written. QUANT moves its notes to the chord of the song there now, and leaves them as they are while the song has no chords or key. A slow LFO opens and closes the filter.\n\n' +
       '**Play:** draw a long note on the track where the line should play, then press Play from its start.\n\n' +
-      '**Try:**\n- turn **Cutoff** and **Res** on VCF\n- change the steps on SEQ-8\n- turn **Song** on QUANT to Off for the same notes over every chord',
+      '**Try:**\n- turn **Cutoff** and **Res** on VCF\n- change the steps on SEQ-8\n- unplug **Transp** on SEQ-8 for the same line whatever the note\n- turn **Song** on QUANT to Off for the same notes over every chord',
     patch: build(
-      [['trk', 'trackin'], ['seq', 'seq', { run: 1, len: 0.45, p0: 0, p1: 0, p2: 12, p3: 0, p4: 3, p5: 0, p6: 10, p7: 7, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
+      [['trk', 'trackin'], ['seq', 'seq', { track: 0, run: 1, len: 0.45, p0: 0, p1: 0, p2: 12, p3: 0, p4: 3, p5: 0, p6: 10, p7: 7, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['quant', 'quant', { song: 1 }], ['and', 'logic'], ['lfo', 'lfo', { rate: 0.05, amp: 0.25 }], ['vco', 'vco', { freq: -12 }], ['vcf', 'vcf', { cutoff: 420, res: 0.7, cv: 0.45 }],
-        ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.1, r: 0.08 }], ['vca', 'vca', { level: 0.8 }], ['dly', 'delay', { time: 0.363, fb: 0.4, mix: 0.3 }], OUT, SCOPE],
-      `trk.gate>and.a seq.gate>and.b and.and>env.gate seq.voct>quant.in quant.out>vco.voct vco.saw>vcf.in lfo.tri>vcf.cutoff env.env>vcf.cutoff
+        ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.1, r: 0.08 }], ['vca', 'vca', { level: 0.8 }], ['dly', 'delay', { time: 0.363, fit: 1, fb: 0.4, mix: 0.3 }], OUT, SCOPE],
+      `trk.voct>seq.offs trk.gate>and.a seq.gate>and.b and.and>env.gate seq.voct>quant.in quant.out>vco.voct vco.saw>vcf.in lfo.tri>vcf.cutoff env.env>vcf.cutoff
        vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l vca.out>scope.ch1 env.env>scope.ch2`),
   },
   {

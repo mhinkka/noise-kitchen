@@ -1,12 +1,12 @@
 // Playing a song as pure rules: beats to time, loops, the notes and steps in a stretch, and who plays the notes.
 import { describe, expect, it } from 'vitest';
 import { enginePatch } from '../../src/core/bypass';
-import { noteRoute, notesStarting, noteTargets, songNoteTargets } from '../../src/core/songPlayback';
+import { noteRoute, notesStarting, noteTargets, runsOnNotes, songNoteTargets, soundingAt } from '../../src/core/songPlayback';
 import { barBeat, barBeatsIn, beatAt, beatsIn, nextSpans, placeInSong, secondsBetween, stepsIn, tempoAt, type Cursor } from '../../src/core/songTime';
 import { makeModule } from '../../src/core/patch';
 import { addTrack, songEnginePatch, songFromPatch, type Clip } from '../../src/core/song';
 import { makeSub } from '../../src/core/subpatch';
-import type { Patch } from '../../src/core/types';
+import type { ModType, Patch } from '../../src/core/types';
 import { build } from '../../src/presetKit';
 import { voicePatch } from '../fixtures';
 
@@ -140,6 +140,26 @@ describe('repeating clips', () => {
     const got = [];
     for (let i = 0; i < 1000; i++) got.push(...flat(i / 100, (i + 1) / 100));
     expect(got).toEqual(all);
+  });
+});
+
+describe('soundingAt', () => {
+  const clip = (more: Partial<Clip>): Clip => ({ id: 'c', kind: 'notes', start: 4, length: 4, notes: [{ pitch: 60, start: 1, length: 1, vel: 1 }], ...more });
+  const beats = (c: Clip) => Array.from({ length: 24 }, (_, i) => i / 2).filter(b => soundingAt([c], b).length);
+  it('holds from the start of a note up to its end', () => expect(beats(clip({}))).toEqual([5, 5.5]));
+  it('goes round with a clip that repeats, and ends with it', () => expect(beats(clip({ loop: 2, length: 5 }))).toEqual([5, 5.5, 7, 7.5]));
+  it('ends a note with its clip', () => expect(beats(clip({ length: 1.5 }))).toEqual([5]));
+});
+
+describe('runsOnNotes', () => {
+  const of = (...types: ModType[]): Patch => ({ modules: types.map(t => makeModule(t, t)), cables: [] });
+  it('is for sequencers and clocks that no keyboard stands beside', () => {
+    expect(runsOnNotes(of('seq'))).toBe(true);
+    expect(runsOnNotes(of('seq', 'keys'))).toBe(false);
+    expect(runsOnNotes(of('vco'))).toBe(false);
+    const withTrack = (cable: string) => runsOnNotes(build([['trk', 'trackin'], ['seq', 'seq'], ['env', 'adsr']], cable));
+    expect(withTrack('trk.voct>seq.offs')).toBe(true);
+    expect(withTrack('trk.voct>seq.offs trk.gate>env.gate')).toBe(false);
   });
 });
 

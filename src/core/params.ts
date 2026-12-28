@@ -38,6 +38,8 @@ export const toggle = (id: string, label: string, def: 0 | 1 = 0, o: Partial<Par
 export const tempoParam = (min: number, max: number, def: number) => param('bpm', 'Tempo', min, max, def, { step: 1, noauto: true, fmt: v => v + ' bpm' });
 /** See tempoParam. */
 export const runParam = () => toggle('run', 'Run', 0, { noauto: true });
+/** What the light of that button says, for the help of every module that has it. */
+export const RUN_LIGHT = ' The light is green while it runs by Run, yellow while notes of the track, held keys or a clock patched in run it, and dim while Run is on but waits.';
 
 /** Declares a jack. Ports carry audio unless another kind is given. */
 export const port = (id: string, label: string, kind: PortKind = 'audio'): PortDef => ({ id, label, kind });

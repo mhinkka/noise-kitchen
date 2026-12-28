@@ -1,5 +1,5 @@
 // The panel of KIT (modules/kit.ts).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gmDrumName } from '../../core/generalMidi';
 import { clamp, noteName } from '../../core/params';
 import { keyLabel, useComputerKeys } from '../computerKeys';
@@ -32,7 +32,7 @@ const PADS: readonly (readonly [note: number, label: string])[] = [
 const DRUMS = PADS.map(([n]) => n);
 
 /** The pads of every drum: a press plays one, and each lights up when it is struck, from wherever. Those that a pad of the MIDI controller plays are marked, and each has a line in the colour of such a pad. */
-function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: number): void }) {
+function Pads({ base, labelled, on, off }: { base: number; labelled: boolean; on(n: number): void; off(n: number): void }) {
   const audio = useAudio<KitAudio>(), pads = usePanelPads(DRUMS);
   const lights = useRef(new Map<number, HTMLElement>());
   /** The note each pointer holds. */
@@ -53,7 +53,7 @@ function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: num
   return (
     <div className="kitpads" role="group" aria-label="Drums">
       {PADS.map(([n, label]) => {
-        const key = keyLabel(n - base);
+        const key = labelled ? keyLabel(n - base) : undefined;
         return (
           <button key={n} aria-label={gmDrumName(n)} className={pads.has(n) ? 'on-pad' : undefined} style={padLine(n)} {...drumTip(n, key, pads.get(n))}
             onPointerDown={e => { if (e.button) return; held.current.set(e.pointerId, n); on(n); }}
@@ -70,13 +70,16 @@ function Pads({ base, on, off }: { base: number; on(n: number): void; off(n: num
 export default function KitPanel() {
   const { mod, a } = usePanel();
   const audio = useAudio<KitAudio>();
-  const player = useLiveNotes(audio, ['keys', 'midi']);
+  // Played by a sequencer, it leaves the keyboards to that one, which they then run (decision 206). Its pads always play
+  const takes = () => !a.engine.transport.leavesNotes(a.engineId(mod.id)), [left, setLeft] = useState(false);
+  useRaf(() => setLeft(!takes()));
+  const player = useLiveNotes(audio, ['keys', 'midi'], takes);
   const base = BASE + mod.params.oct * 12;
   const on = (n: number, vel = PAD_VEL) => player()?.noteOn(n, vel), off = (n: number) => audio()?.noteOff(n);
-  useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); }, () => !!audio()?.anyOutputPatched());
+  useComputerKeys(base, n => { if (takes()) on(n); }, off, d => { if (!takes()) return; a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); }, () => takes() && !!audio()?.anyOutputPatched());
   const midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
-    if (cmd === 0x90 && d[2] > 0) on(d[1], d[2] / 127);
+    if (cmd === 0x90 && d[2] > 0) { if (takes()) on(d[1], d[2] / 127); }
     else if (cmd === 0x80 || cmd === 0x90) off(d[1]);
     else if (cmd === 0xb0 && (d[1] === 123 || d[1] === 120)) audio()?.allOff();
   });
@@ -84,8 +87,8 @@ export default function KitPanel() {
     <Knobs cols={6}>
       <K p="tune" size="sm" /><K p="decay" size="sm" /><K p="tone" size="sm" /><K p="level" size="sm" /><K p="drum" size="sm" /><K p="oct" size="sm" />
     </Knobs>
-    <Pads base={base} on={on} off={off} />
-    <p className="hint">Keys A–' play from {noteName(base - MIDI_C4)}, Z / X shift octave. {midi}</p>
+    <Pads base={base} labelled={!left} on={on} off={off} />
+    <p className="hint">{left ? 'A sequencer plays this kit, so hold a key to run it. Click a pad to play one drum.' : <>Keys A–' play from {noteName(base - MIDI_C4)}, Z / X shift octave. {midi}</>}</p>
     <Grow />
     <PortRow>
       <Ins cols={7}>{JACKS.map(j => <J key={j} p={j} />)}</Ins>

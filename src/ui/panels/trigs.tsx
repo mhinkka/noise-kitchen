@@ -1,8 +1,9 @@
 // The panel of TRIGS (modules/trigs.ts).
 import { useRef } from 'react';
 import { useAudio, usePanel } from '../context';
-import { Grow, Ins, J, K, Knobs, Outs, PortRow, T } from '../controls';
+import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
 import { useRaf } from '../hooks';
+import { RunT } from '../runButton';
 import { TempoK } from '../tempoKnob';
 import { changedModule } from '../../core/undoLabels';
 import { type TrigsAudio, cell, STEP_IDS, ROW_IDS, outOf } from '../../modules/trigs';
@@ -55,13 +56,12 @@ function Grid() {
 
 /** The panel of TRIGS. */
 export default function TrigsPanel() {
-  const { a } = usePanel();
   return <>
     <Knobs cols={4}>
       <TempoK size="sm" clock="clk" />
       <K p="swing" size="sm" />
       <K p="len" size="sm" />
-      <T p="run" className="sw run" labels={['Run', 'Stop']} onToggle={() => a.engine.resume()} />
+      <RunT />
     </Knobs>
     <Grid />
     <Grow />

@@ -33,7 +33,7 @@ import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
 import { categorizeSong, describeSong, freshSong, ownSong, renameSong, songName } from './core/songShare';
-import type { End, ModType, ModuleState, Patch } from './core/types';
+import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, onSampleSounds, sampleName } from './audio/samples';
 import type { Actions } from './ui/context';
@@ -78,6 +78,8 @@ import { openedBy, type Stored } from './ui/properties/stored';
 import { StoredDialogs } from './ui/properties/storedDialogs';
 import type { TipOpens } from './ui/properties/tipOpens';
 import { CableMenu } from './ui/cableMenu';
+import { TrackPatchMenu } from './ui/trackPatchMenu';
+import { patchFromTrack } from './core/trackPatch';
 import { nextCableColor, recolorCable } from './core/cableOps';
 import { findNotes } from './ui/multi/findNotes';
 import { loadZones } from './ui/multi/loadZones';
@@ -120,9 +122,12 @@ import { useCapture } from './ui/useCapture';
 import { SettingsButton } from './ui/settingsButton';
 import { SongPlace } from './ui/songPlace';
 import { Toolbar } from './ui/toolbar';
+import { InstrumentArrows } from './ui/tracks/instrumentArrows';
+import { useInstrumentSteps } from './ui/useInstrumentSteps';
 import { TrackList, type GivenTrackActions } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { RecordingEditor } from './ui/recording/recordingEditor';
+import { noteRoute, notesCanRun } from './core/songPlayback';
 import { stillOpen, type Opened } from './core/recordingPieces';
 import { ArmedInput } from './ui/armedInput';
 import { MidiKeysInput } from './ui/midiKeysInput';
@@ -151,7 +156,7 @@ import { useKnobTurns } from './ui/useKnobTurns';
 import { useLines } from './ui/useLines';
 import { BackToLine } from './ui/backToLine';
 import { placedClips } from './core/timeline';
-import { Cables, cableTitle, type Drag } from './ui/cables';
+import { Cables, cableTitle, jackTitle, type Drag } from './ui/cables';
 import { JACK_TAPS, jackAt, jackNear, TOUCH_OWN, type Pt } from './ui/jackFinder';
 import { addsToSelection, SelectButton, useTouchThere } from './ui/selectMore';
 import { useSongFeeds } from './ui/songFeed';
@@ -201,6 +206,9 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   /** The open cable menu: where, and for which cable. */
   const [cableMenu, setCableMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const closeCableMenu = useCallback(() => setCableMenu(null), []);
+  /** The open menu of an empty input: where, and for which. */
+  const [inputMenu, setInputMenu] = useState<{ x: number; y: number; to: End } | null>(null);
+  const closeInputMenu = useCallback(() => setInputMenu(null), []);
   const [msg, setMsg] = useState('');
   const audioOn = useSyncExternalStore(engine.subscribe, engine.isRunning);
   const audioOff = !audioOn && engine.isOff();
@@ -312,6 +320,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     setMoving(null);
     setModMenu(null);
     setCableMenu(null);
+    setInputMenu(null);
     setLearn(null);
     setPresetFor(null);
     setSubEdit(null);
@@ -509,6 +518,13 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     if (settings.view === 'tracks') showView('split');
     flash('Added TRACK IN. Patch its V/Oct and Gate, as from a keyboard, and it plays this track’s notes.');
   };
+  /** Patches something the track puts out into an input, through TRACK IN. title: the input's name. */
+  const patchTrack = (jack: string, to: End, title: string) => {
+    const { patch: next, added, tookNotes } = patchFromTrack(patchRef.current, jack, to, { id: uid('c'), color: nextColor() });
+    change(() => next, `Patched the track into ${title}`);
+    if (added) reveal([added]);
+    flash([added ? `Added TRACK IN and patched it into ${title}.` : `Patched TRACK IN into ${title}.`, ...(tookNotes ? ['The track’s notes now come only through TRACK IN.'] : [])].join(' '));
+  };
   /** Copies a track to the clipboard. Returns what else the user is to know. */
   const trackToClipboard = (id: string) => {
     const copied = copyTrack(song, id);
@@ -556,8 +572,10 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     if (!own && id === track.id) view.go(SubPath.ROOT);
     flash(`“${n}” is set to sound like the recording. The orange marks on its knobs show where they were.`);
   };
+  const playable = useMemo(() => notesCanRun(root) || noteRoute(root).names.length > 0, [root]), keysPlayIt = playable && settings.view !== 'tracks' && !settings.present;
+  const stepInstrument = useInstrumentSteps({ history, shownId: track.id, onSwapped: id => { if (id === track.id) view.go(SubPath.ROOT); }, flash });
   const trackActions: GivenTrackActions = {
-    reloading, onMatch: setMatching,
+    reloading, onStep: stepInstrument, onMatch: setMatching,
     onArm: recording.arm,
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
@@ -941,9 +959,11 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       return at[at.length - 1]?.color;
     },
     remove: mid => change(p => ({ ...p, modules: p.modules.filter(m => m.id !== mid), cables: p.cables.filter(c => c.from.m !== mid && c.to.m !== mid) }), `Removed ${what([mid])}`),
-    unplugJack: (mid, port, out) => change(p => ({
-      ...p, cables: p.cables.filter(c => !(out ? c.from.m === mid && c.from.p === port : c.to.m === mid && c.to.p === port)),
-    }), `Unplugged a jack of ${what([mid])}`),
+    jackMenu: (x, y, mid, port, out) => {
+      const here = (c: Cable) => { const e = out ? c.from : c.to; return e.m === mid && e.p === port; };
+      if (patchRef.current.cables.some(here)) change(p => ({ ...p, cables: p.cables.filter(c => !here(c)) }), `Unplugged a jack of ${what([mid])}`);
+      else if (!out) setInputMenu({ x, y, to: { m: mid, p: port } });
+    },
     jackDown: (e, m, p, out) => {
       if (e.button !== 0) return;
       if (dragRef.current) { e.preventDefault(); e.stopPropagation(); return; } // one drag at a time: letting go ends it
@@ -961,7 +981,17 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       }
       if (!ex || e.ctrlKey || e.metaKey) {
         // New cable from this jack: an empty one, or with Ctrl / ⌘ one that keeps its existing cables
-        setDrag({ fixed: { m, p }, fixedOut: out, color: nextColor(), pt });
+        const fixed = { m, p }, { clientX: x, clientY: y } = e;
+        setDrag({ fixed, fixedOut: out, color: nextColor(), pt });
+        // Touch and pen have no right button: holding the finger still on an empty input opens its menu instead
+        window.clearTimeout(longPress.current);
+        if (!ex && !out && e.pointerType !== 'mouse') longPress.current = window.setTimeout(() => {
+          const d = dragRef.current;
+          if (d?.fixed !== fixed || Math.hypot(d.pt.x - pt.x, d.pt.y - pt.y) > LONG_PRESS_SLOP) return;
+          setDrag(null);
+          navigator.vibrate?.(15);
+          setInputMenu({ x, y, to: fixed });
+        }, LONG_PRESS);
       } else {
         // Pick up this end of the cable; the far end stays plugged in
         begin('Moved a cable');
@@ -1309,6 +1339,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   })();
 
   const menuMod = modMenu ? patch.modules.find(m => m.id === modMenu.mid) : undefined;
+  const menuInput = inputMenu ? patch.modules.find(m => m.id === inputMenu.to.m) : undefined;
   const menuCable = cableMenu ? patch.cables.find(c => c.id === cableMenu.id) : undefined;
   /** What the open menu acts on: the selection if the module is part of it, else the module alone. */
   const menuIds = !menuMod ? [] : selected.includes(menuMod.id) ? patch.modules.filter(m => selected.includes(m.id)).map(m => m.id) : [menuMod.id];
@@ -1396,7 +1427,9 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           {roll && notesOpen && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
-              menu={<InstrumentMenu name={name} patch={root} onLoad={load} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} />} />
+              menu={<>{/* Before the name, whose length would move them */}
+                {!track.isGroup && <InstrumentArrows name={trackName(track)} category={root.category} onStep={by => stepInstrument(track.id, by)} />}
+                <InstrumentMenu name={name} patch={root} onLoad={load} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} /></>} />
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
@@ -1425,8 +1458,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           </div>
           </div>
           )} />
-        {/* With the piano roll open, its track is played from the keyboards too */}
-        {(recording.armed || notesOpen) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
+        {/* With the piano roll open, its track is played from the keyboards too, as is an instrument on the rack that has no KEYS to hear them, such as one with a sequencer or TRACK IN */}
+        {(recording.armed || notesOpen || keysPlayIt) && <ArmedInput engine={engine} trackId={recording.armed ?? track.id} />}
         <MidiKeysInput engine={engine} trackId={recording.armed ?? track.id} ask={!!(recording.armed || notesOpen)} />
         <LaunchPads engine={engine} song={song} shown={track.id} launch={recording.launch} />
         <PadInput engine={engine} song={song} shown={track.id} />
@@ -1439,6 +1472,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
         onWait={(knob, way) => flash(`Turn it ${way} until it meets ${knob}: then it moves the knob.`)} />}
       {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}
         onColor={col => change(p => recolorCable(p, cableMenu.id, col), 'Changed a cable’s colour')} onRemove={() => removeCable(cableMenu.id)} />}
+      {inputMenu && menuInput && <TrackPatchMenu x={inputMenu.x} y={inputMenu.y} title={jackTitle(menuInput, inputMenu.to.p)} kind={defOf(menuInput).inputs.find(i => i.id === inputMenu.to.p)?.kind ?? 'cv'}
+        onClose={closeInputMenu} onPick={jack => patchTrack(jack, inputMenu.to, jackTitle(menuInput, inputMenu.to.p))} />}
       {menuMod && (
         <ModuleMenu x={modMenu!.x} y={modMenu!.y} color={menuIds.length > 1 ? undefined : defOf(menuMod).color}
           purpose={menuIds.length > 1 ? undefined : specOf(menuMod).doc.purpose} onClose={closeModMenu} items={modMenuItems(menuIds)} onPick={act => runModMenu(act, menuIds)}

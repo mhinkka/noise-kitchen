@@ -18,7 +18,8 @@ import { clamp } from './params';
 import { lastBarEnd, trackLevels, trackName, type Song, type Track } from './song';
 import { songName } from './songShare';
 import { signatureOf } from './scales';
-import { noteTargets, playsDrums, trackNotes } from './songPlayback';
+import { noteTargets, playsDrums, runsOnNotes, trackNotes } from './songPlayback';
+import { TRANSPOSE_JACK } from './transpose';
 import { swung, type Swing } from './swing';
 import type { ModType, Patch } from './types';
 
@@ -42,16 +43,16 @@ export interface MidiExportTrack {
   notes: number;
   /** Its instrument has sequencers, whose notes are not in the song. */
   sequenced: boolean;
-  /** Its notes have no pitch that is heard: they only say when its sequencers play. */
+  /** Its notes are not the ones heard: they only say when its sequencers play, and how high. */
   onlyStarts: boolean;
   /** It is heard in the mix: on, and not silenced by mute, solo or its volume. */
   heard: boolean;
 }
 
-/** Whether what plays the notes of an instrument takes their pitch, rather than only when they start and end. */
+/** Whether what plays the notes of an instrument takes their pitch, rather than only when they start and end, or how far a sequencer's pattern is moved. */
 function takesPitch(p: Patch): boolean {
   const targets = new Set(noteTargets(p));
-  return !targets.size || p.modules.some(m => targets.has(m.id) && (m.type !== 'trackin' || p.cables.some(c => c.from.m === m.id && (c.from.p === 'voct' || c.from.p === 'pv'))));
+  return !targets.size || p.modules.some(m => targets.has(m.id) && (m.type !== 'trackin' || p.cables.some(c => c.from.m === m.id && (c.from.p === 'voct' || c.from.p === 'pv') && c.to.p !== TRANSPOSE_JACK)));
 }
 
 /** The tracks of a song, and what there is to say of each in a MIDI file. */
@@ -61,7 +62,7 @@ export function midiExportTracks(s: Song): MidiExportTrack[] {
     const p = enginePatch(t.instrument), drums = playsDrums(t.instrument);
     return {
       id: t.id, name: trackName(t), gm: t.instrument.gm ?? (drums ? 'drums' : STAND_IN), known: !!t.instrument.gm || drums,
-      notes: trackNotes(s, t).length, sequenced: p.modules.some(m => SEQUENCERS.includes(m.type)), onlyStarts: !takesPitch(p),
+      notes: trackNotes(s, t).length, sequenced: p.modules.some(m => SEQUENCERS.includes(m.type)), onlyStarts: runsOnNotes(t.instrument) || !takesPitch(p),
       heard: isOn(s, t) && heard.has(t.id),
     };
   });

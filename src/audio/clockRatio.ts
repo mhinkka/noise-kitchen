@@ -8,7 +8,7 @@ export const RATIOS = [1 / 16, 1 / 8, 1 / 7, 1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2, 
 export const ratioLabel = (r: number) => (r >= 1 ? '×' + r : '÷' + Math.round(1 / r));
 
 /** One gate edge of the output: high (on) or low at audio-clock time t. */
-export interface GateEdge { t: number; on: boolean }
+export interface GateEdge { t: number; on: boolean; quiet?: true }
 
 /** Clock periods outside these are not a running clock, in seconds: faster is a glitch, slower a stop. */
 const MIN_PERIOD = 0.002, MAX_PERIOD = 8;
@@ -33,12 +33,14 @@ export class ClockRatio {
   private queue: GateEdge[] = [];
   /** Whether the last edge handed out raised the output. */
   private high = false;
+  private quiet = false;
 
   /** The input clock's period, in seconds, or 0 while it is not known. */
   clockPeriod() { return this.period; }
 
-  /** A rising edge of the input clock at time t. */
-  clock(t: number) {
+  /** A rising edge of the input clock at time t. quiet: it is only counted, and so are the gates it starts. */
+  clock(t: number, quiet = false) {
+    this.quiet = quiet;
     const gap = t - this.lastClock;
     this.lastClock = t;
     if (gap >= MIN_PERIOD && gap <= MAX_PERIOD) this.period = gap;
@@ -83,6 +85,6 @@ export class ClockRatio {
   }
 
   private gate(t: number, len: number) {
-    this.queue.push({ t, on: true }, { t: t + Math.max(MIN_GATE, len), on: false });
+    this.queue.push({ t, on: true, ...(this.quiet && { quiet: true }) }, { t: t + Math.max(MIN_GATE, len), on: false });
   }
 }

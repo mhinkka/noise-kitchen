@@ -11,6 +11,7 @@ import { getSpec } from '../modules';
 import type { AudioHost, AudioModule } from './AudioModule';
 import { Automation, type Drivable } from './automation';
 import { HeldNotes } from './heldNotes';
+import { SequencerKeys } from './sequencerKeys';
 import { KnobRecorder } from './knobRecorder';
 import { strengthOf } from './fedSignal';
 import type { NoteReceiver } from './noteReceiver';
@@ -27,6 +28,7 @@ import { MidiClock } from './midiClock';
 import { NoteRecorder } from './noteRecorder';
 import { Transport } from './transport';
 import { ClipPlayer } from './clipPlayer';
+import { recordedThrough } from '../core/recordingRoute';
 import { FrozenPlayer, type FrozenSound } from './frozenPlayer';
 import { TakeRecorder } from './takeRecorder';
 import { songFitted, songTakes } from '../core/audioClips';
@@ -102,13 +104,20 @@ export class Engine implements AudioHost {
   private readonly meterBuf = new Float32Array(METER_SIZE);
   /** Plays the song last synced. It keeps its place when the audio restarts. */
   /** Plays the recordings of audio clips into their tracks' strips. */
-  private readonly clips = new ClipPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers, track: work => this.track(work), fittedReady: () => this.transport.recordingsChanged() });
+  private readonly clips = new ClipPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.recordings(), track: work => this.track(work), fittedReady: () => this.transport.recordingsChanged() });
   /** Plays the recordings of frozen tracks into their strips. */
   private readonly frozen = new FrozenPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers });
   readonly transport: Transport = new Transport({
     now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording,
-    strip: id => this.buses.get(id), audio: this.clips, frozen: this.frozen,
+    strip: id => this.buses.get(id), audio: this.clips, frozen: this.frozen, keys: id => this.keysOf(id), heldOn: id => this.held.of(id),
   });
+  /** The keys that run the sequencers of a track, made when first asked for. */
+  private keysOf(trackId: string): SequencerKeys {
+    const keys = this.sequencerKeys.get(trackId) ?? new SequencerKeys(this, trackId, () => this.receivers(trackId).length < 2);
+    this.sequencerKeys.set(trackId, keys);
+    return keys;
+  }
+  private readonly sequencerKeys = new Map<string, SequencerKeys>();
   get song() { return this.transport; }
   /** Records what is played live into the armed track. */
   /** Records takes from the microphone onto the armed track. correction: how much earlier they go, in seconds. */
@@ -359,6 +368,8 @@ export class Engine implements AudioHost {
     const p = songEnginePatch(s, frozen);
     this.playing = s;
     this.sync(p, trackLevels(s));
+    const through = recordedThrough(p);
+    this.buses.forEach((bus, id) => bus.setThrough(through.has(id)));
     this.clips.load(songTakes(s));
     this.clips.fit(songFitted(s));
     this.frozen.set(frozen);
@@ -451,6 +462,11 @@ export class Engine implements AudioHost {
       if (c.from.m !== moduleId || c.from.p !== port) continue;
       this.mods.get(c.to.m)?.receiveGate(c.to.p, on, t, voice === undefined ? c.id : `${c.id}:${voice}`, voice);
     }
+  }
+
+  /** Tells the inputs patched to an output of a gate that is left out (see AudioHost.emitSkipped). */
+  emitSkipped(moduleId: string, port: string, t: number) {
+    for (const c of this.cables.values()) if (c.from.m === moduleId && c.from.p === port) this.mods.get(c.to.m)?.receiveSkipped(c.to.p, t);
   }
 
   /** The voltage an input will have, asked of the module patched into it (see AudioHost.sourceVolts). */

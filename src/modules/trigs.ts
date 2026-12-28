@@ -1,7 +1,7 @@
 // TRIGS: drum trigger grid. Four rows of sixteen steps, one gate output per row.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { param, pct, port, runParam, tempoParam, toggle, wrap } from '../core/params';
+import { param, pct, port, runParam, RUN_LIGHT, tempoParam, toggle, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
 
@@ -43,29 +43,33 @@ export class TrigsAudio extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
     for (const r of ROW_IDS) this.gateOutput(outOf(r));
-    this.gateInput('clk', (on, t) => {
+    this.countInput('clk', (on, t) => {
       if (!on) return;
+      if (!this.unheard) this.song.clockCame(t);
       if (this.lastClock >= 0 && t > this.lastClock) this.clockGap = Math.min(2, t - this.lastClock);
       this.lastClock = t;
       this.advance(t, this.clockGap / 2);
     });
-    this.gateInput('rst', on => { if (on) { this.pos = -1; this.song.reset(); } });
+    this.countInput('rst', on => { if (on) { this.pos = -1; this.song.reset(); } });
     this.song = new SongFollower(() => host.song, id);
   }
+
+  /** What runs it now, for the light of its Run button. */
+  ranBy() { return this.song.ranBy(this.ctx.currentTime); }
 
   /** While the song plays, it stands in for a clock. */
   fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
 
   /** Schedules the steps that fall in the lookahead window, the song's or its own; does nothing while Clock is patched. */
   tick(now: number) {
-    const mode = this.song.mode(this.params.run >= 0.5 && !this.isPatched('clk'));
+    const mode = this.song.mode(this.params.run >= 0.5, this.isPatched('clk'));
     if (mode !== this.mode) {
       if (this.mode !== 'off') this.stop();
       this.mode = mode;
       this.pos = -1;
       this.next = now + 0.05;
     }
-    if (mode === 'song') for (const s of this.song.steps(4)) { this.pos = wrap(s.n, this.length()) - 1; this.step(s.t, s.dur); }
+    if (mode === 'song') for (const s of this.song.steps(4)) { this.pos = wrap(s.n, this.length()) - 1; this.quietly(s.quiet, () => this.step(s.t, s.dur)); }
     if (mode !== 'free') return;
     if (this.next < now) this.next = now + 0.01;
     const dur = 60 / this.params.bpm / 4; // sixteenth notes
@@ -132,7 +136,7 @@ const trigs: ModuleSpec = {
       bpm: 'Tempo in beats per minute; each step is a sixteenth note. While the song plays, the grid keeps to the song’s tempo instead. Ignored while Clock is patched.',
       swing: 'Delays every second step, for a shuffling, less mechanical groove. Around 30–50% gives a classic swing. Only for the built-in tempo.',
       len: 'How many steps play before the pattern starts again. 12 gives a triplet feel; odd lengths make the beat drift against other loops.',
-      run: 'Starts and stops the built-in tempo. While Clock is patched, the clock drives the grid instead and Run has no effect.',
+      run: 'Starts and stops the built-in tempo. While Clock is patched, the clock drives the grid instead and Run has no effect.' + RUN_LIGHT,
       ...Object.fromEntries(ROW_IDS.flatMap(r => STEP_IDS.map(s => [cell(r, s), `Row ${r + 1}, step ${s + 1}: lit cells send a trigger.`]))),
     },
     inputs: {

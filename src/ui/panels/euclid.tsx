@@ -2,8 +2,9 @@
 import { useRef } from 'react';
 import { clamp } from '../../core/params';
 import { useAudio, usePanel } from '../context';
-import { Grow, Ins, J, K, Outs, prepareCanvas, T } from '../controls';
+import { Grow, Ins, J, K, Outs, prepareCanvas } from '../controls';
 import { useLatest, useRaf } from '../hooks';
+import { RunT } from '../runButton';
 import { TempoK } from '../tempoKnob';
 import { type EuclidAudio, CHANNELS, MAX, isHit } from '../../modules/euclid';
 import { colors } from '../themes';
@@ -48,7 +49,7 @@ export default function EuclidPanel() {
   return <>
     <div className="euctop">
       <Rings />
-      <div className="eucclk"><TempoK size="sm" clock="clk" /><T p="run" className="tg" /><Ins><J p="clk" /><J p="reset" /></Ins></div>
+      <div className="eucclk"><TempoK size="sm" clock="clk" /><RunT /><Ins><J p="clk" /><J p="reset" /></Ins></div>
     </div>
     <Grow />
     {CHANNELS.map(c => (

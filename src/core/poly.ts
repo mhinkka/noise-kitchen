@@ -45,7 +45,7 @@ export function polyLayout(p: Patch): PolyLayout {
     const t = types.get(id);
     if (!t) return 1;
     const def = getDef(t), fixed = def.outputs.find(o => o.id === port)?.poly;
-    return (fixed && def.polyWidth?.(params.get(id) ?? {})) ?? fixed ?? (isPoly(id) ? voices.get(id) ?? 1 : 1);
+    return (fixed && def.polyWidth?.(params.get(id) ?? {}, port)) ?? fixed ?? (isPoly(id) ? voices.get(id) ?? 1 : 1);
   };
   for (let changed = true, round = 0; changed && round < MAX_VOICES + 2; round++) {
     changed = false;

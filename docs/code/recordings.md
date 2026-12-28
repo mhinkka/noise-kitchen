@@ -4,7 +4,7 @@ Audio clips, how they are edited and stretched, and recording notes and sound. P
 
 ## Audio clips
 
-- A `Clip` of kind `audio` plays a recording kept as a sample (`AudioTake`, `core/audioClips.ts`); `audioStarting` says what starts in a span, the transport hands it to `ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip.
+- A `Clip` of kind `audio` plays a recording kept as a sample (`AudioTake`, `core/audioClips.ts`); `audioStarting` says what starts in a span, the transport hands it to `ClipPlayer` (`audio/clipPlayer.ts`), which plays it into the track's strip, or through its instrument if that has INPUT patched (`core/recordingRoute.ts`, decision 197).
 - `audio/takeRecorder.ts` records the microphone for a track with `mic`, and `ui/tracks/audioTakes.ts` keeps takes and dropped files; `clipWave.tsx` draws them from `takePeaks.ts`.
 - Song files embed them (`songWithSamples` in `ui/fileSamples.ts`), cut to the parts that clips play if the user wants it (`core/sampleParts.ts`, decision 136), but not the built-in samples, which clips may play too. See decision 42.
 - The menu of a clip is made in groups by `ui/tracks/clipMenu.ts`, with what is about the same thing in a sub-menu (`subMenu` in `ui/moduleMenu.tsx`, decision 137); `ui/samples/sampleMenu.ts` is the sub-menu of stored samples for a lane, and `ui/samples/sampleDialog.tsx` tells about one (`core/soundFile.ts` reads its file, `core/sampleUse.ts` finds its uses).

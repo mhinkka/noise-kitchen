@@ -106,7 +106,7 @@ export class ArpAudio extends AudioModule {
     this.withSong = withSong;
     if (by === 'free') this.runFree(now);
     if (!withSong) return;
-    this.waiting.push(...this.song.steps(this.perBeat));
+    this.waiting.push(...this.song.steps(this.perBeat).filter(s => !s.quiet));
     while (this.waiting.length && this.waiting[0].t < now + LOOKAHEAD) {
       const s = this.waiting.shift()!;
       this.step(s.t, s.dur);

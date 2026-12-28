@@ -3,10 +3,12 @@
 // See docs/daw-plan.md.
 import { enginePatch } from './bypass';
 import { heardPitches, settled, type Harmony } from './chordFollow';
-import { allClips } from './slots';
+import { hasAudio } from './audioClips';
+import { isEffectTrack } from './sends';
+import { allClips, hasNotes } from './slots';
 import { trackOf, type Clip, type Song, type Track } from './song';
 import { defOf } from './subpatch';
-import type { ModType, Patch } from './types';
+import type { ModType, ModuleState, Patch } from './types';
 
 /** A clip's note placed in the song: start and end are beats from the start of the song. */
 export interface PlacedNote { pitch: number; vel: number; start: number; end: number }
@@ -38,21 +40,40 @@ export function notesStarting(clips: readonly Clip[], from: number, to: number, 
   return out.sort((a, b) => a.start - b.start);
 }
 
+/** Slack for comparing beats. */
+const HAIR = 1e-6;
+
+/** The notes of these clips that sound at a beat, in the order they started: each from its start up to its end, which is that of its clip or round at the latest. */
+export function soundingAt(clips: readonly Clip[], beat: number, harmony?: Harmony): PlacedNote[] {
+  return clips.filter(c => c.notes.length && beat >= c.start - HAIR && beat < c.start + c.length - HAIR).flatMap(c => {
+    const round = c.loop ? c.start + Math.max(0, Math.floor((beat - c.start + HAIR) / c.loop)) * c.loop : c.start;
+    return notesStarting([c], round, beat + 2 * HAIR, harmony).filter(n => n.end > beat + HAIR);
+  }).sort((a, b) => a.start - b.start);
+}
+
 /** The jacks of TRACK IN that carry the track's notes; its others are for timing. */
 const NOTE_JACKS: readonly string[] = ['voct', 'gate', 'vel', 'pv', 'pg', 'pvel'];
+/** Whether a jack of TRACK IN carries the notes of the track, so that a cable in it takes them from the other modules. */
+export const isNoteJack = (jack: string) => NOTE_JACKS.includes(jack);
+/** Those of them that say when a note begins and ends. */
+const GATE_JACKS: readonly string[] = ['gate', 'pg'];
 /** Modules a track plays when no TRACK IN takes its notes. */
 const KEYBOARDS: readonly ModType[] = ['keys', 'midicv', 'kit'];
 
+/** The inputs of KIT that strike a drum. One that a sequencer plays by them leaves the notes of the track to that sequencer (decision 200). */
+const STRIKES: readonly string[] = ['kick', 'snare', 'closed', 'open', 'gate'];
+
 /**
  * The ids of the modules that play a track's notes: every TRACK IN with a note jack patched, or if there
- * is none, every KEYS, MIDI-CV and KIT. A TRACK IN used only for its Clock or Run leaves the notes to the keyboards.
+ * is none, every KEYS, MIDI-CV and KIT, but not a KIT that a sequencer strikes by cable. A TRACK IN used only for its Clock or Run leaves the notes to the keyboards.
  * modules, cables: the instrument as the engine plays it, with sub-patches opened up (see enginePatch).
  */
 export function noteTargets({ modules, cables }: Patch): string[] {
+  const played = modules.some(isSequencer) ? new Set(cables.filter(c => STRIKES.includes(c.to.p)).map(c => c.to.m)) : new Set<string>();
   const patched = new Set(cables.filter(c => NOTE_JACKS.includes(c.from.p)).map(c => c.from.m));
   const ids = (ok: (t: ModType) => boolean) => modules.filter(m => ok(m.type)).map(m => m.id);
   const inputs = ids(t => t === 'trackin').filter(id => patched.has(id));
-  return inputs.length ? inputs : ids(t => KEYBOARDS.includes(t));
+  return inputs.length ? inputs : ids(t => KEYBOARDS.includes(t)).filter(id => !(played.has(id) && modules.some(m => m.id === id && m.type === 'kit')));
 }
 
 /** Whether an instrument plays its track's notes on a drum kit alone, or stands for one: its notes then name drums, not pitches. */
@@ -83,6 +104,31 @@ export function playsSeveral(instrument: Patch): boolean {
   return p.modules.some(m => ids.has(m.id) && (m.params.poly >= 0.5 || p.cables.some(c => c.from.m === m.id && POLY_JACKS.includes(c.from.p))));
 }
 
+/** Whether a module makes steps of its own: a sequencer or a clock. TRACK IN and ARP only pass on what others play. */
+export const isSequencer = (m: ModuleState) => m.type !== 'trackin' && m.type !== 'arp' && !!defOf(m).inTime;
+
+/** How notes run the sequencers of an instrument: alone, or only those whose Run is off, as the others play all the time. */
+export type NotesRun = 'alone' | 'beside run';
+
+/**
+ * Whether and how the notes run the sequencers of an instrument, as the engine plays it. They do alone where nothing plays them, or only a TRACK IN
+ * that is asked for their pitch and not for when they last. A TRACK IN with its gate patched plays notes of its own, so there Run has a say (decision 202).
+ */
+function notesRun(p: Patch): NotesRun | undefined {
+  const ids = new Set(noteTargets(p));
+  if (!p.modules.some(isSequencer) || p.modules.some(m => ids.has(m.id) && m.type !== 'trackin')) return undefined;
+  return p.cables.some(c => ids.has(c.from.m) && GATE_JACKS.includes(c.from.p)) ? 'beside run' : 'alone';
+}
+
+/** Whether a note, or a key held, can set a sequencer of an instrument going. */
+export const notesCanRun = (instrument: Patch): boolean => !!notesRun(enginePatch(instrument));
+
+/** Whether an instrument that does not play its notes as they last has a sequencer or a clock, which the notes of its track then run (see SongClock.notesAt). */
+export const runsOnNotes = (instrument: Patch): boolean => notesRun(enginePatch(instrument)) === 'alone';
+
+/** Whether the notes of a track say when such an instrument plays in the song, so that it is silent without any. Not on a track that is there for other sound and has no notes, as an effect track, a group or one of recordings: there Run does. */
+export const waitsForNotes = (t: Track): boolean => hasNotes(t) || !(t.isGroup || isEffectTrack(t) || hasAudio(allClips(t)));
+
 /**
  * Where an instrument's track notes go, for showing: the names of the modules that play them, each once.
  * unpatched: none plays them, but there is a TRACK IN that only needs its note jacks patched.
@@ -96,8 +142,8 @@ export function noteRoute(instrument: Patch): { names: string[]; unpatched: bool
 /** The ids of the modules that pitch bend and modulation reach: those that play the notes, and every TRACK IN, for its jacks. */
 const controlTargets = (p: Patch): string[] => [...new Set([...noteTargets(p), ...p.modules.filter(m => m.type === 'trackin').map(m => m.id)])];
 
-/** The modules of a track that its clips play: with their notes, and with their lanes (see core/lanes.ts). */
-export interface TrackTargets { notes: string[]; controls: string[] }
+/** The modules of a track that its clips play: with their notes, and with their lanes (see core/lanes.ts). runs: whether and how the notes run its sequencers. */
+export interface TrackTargets { notes: string[]; controls: string[]; runs?: NotesRun }
 
 /** The targets of every track of a song's engine patch (see songEnginePatch), by track id. */
 export function songNoteTargets(p: Patch): Map<string, TrackTargets> {
@@ -110,5 +156,5 @@ export function songNoteTargets(p: Patch): Map<string, TrackTargets> {
   };
   for (const m of p.modules) of(m.id).modules.push(m);
   for (const c of p.cables) of(c.from.m).cables.push(c);
-  return new Map([...byTrack].map(([id, t]) => [id, { notes: noteTargets(t), controls: controlTargets(t) }]));
+  return new Map([...byTrack].map(([id, t]) => [id, { notes: noteTargets(t), controls: controlTargets(t), runs: notesRun(t) }]));
 }

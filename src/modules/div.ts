@@ -25,8 +25,8 @@ export class DivAudio extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
     CHANNELS.forEach(c => this.gateOutput('o' + c));
-    this.gateInput('clk', (on, t) => { if (on) { this.ch.forEach(r => r.clock(t)); this.send(this.ctx.currentTime); } });
-    this.gateInput('reset', (on, t) => { if (on) { this.ch.forEach(r => r.reset(t)); this.send(this.ctx.currentTime); } });
+    this.countInput('clk', (on, t) => { if (on) { this.ch.forEach(r => r.clock(t, this.unheard)); this.send(this.ctx.currentTime); } });
+    this.countInput('reset', (on, t) => { if (on) { this.ch.forEach(r => r.reset(t)); this.send(this.ctx.currentTime); } });
   }
 
   /** Whether output c is high now, as its light shows. */
@@ -47,8 +47,8 @@ export class DivAudio extends AudioModule {
   private send(now: number) {
     this.ch.forEach((r, i) => {
       for (const e of r.due(now + LOOKAHEAD)) {
-        this.sendGate('o' + CHANNELS[i], e.on, e.t);
-        this.lit[i][e.on ? 'on' : 'off'] = e.t;
+        this.quietly(!!e.quiet, () => this.sendGate('o' + CHANNELS[i], e.on, e.t));
+        if (!e.quiet) this.lit[i][e.on ? 'on' : 'off'] = e.t;
       }
     });
   }

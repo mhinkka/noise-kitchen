@@ -7,7 +7,7 @@ import { instrumentColor, instrumentName, MAX_INSTRUMENT_NAME } from '../../core
 import { joinGroup, ungroup } from '../../core/groups';
 import { colorTrack, followsSong, followTrack, renameTrack, trackName, updateTrack, type Song, type Track } from '../../core/song';
 import { isEffectTrack } from '../../core/sends';
-import { noteRoute } from '../../core/songPlayback';
+import { noteRoute, runsOnNotes } from '../../core/songPlayback';
 import { tipAttrs } from '../menuLists';
 import { FrozenChip } from '../frozen';
 import type { FrozenView } from '../useFrozenTracks';
@@ -34,9 +34,9 @@ const MIC_ICON = (
   </svg>
 );
 
-/** What is missing for the instrument to play the track's notes, if anything is. */
-function NoRoute({ route: { names, unpatched }, onTrackIn }: { route: ReturnType<typeof noteRoute>; onTrackIn(): void }) {
-  if (names.length) return null;
+/** What is missing for the instrument to play the track's notes, if anything is. runs: whether they run its sequencers, so that nothing is. */
+function NoRoute({ route: { names, unpatched }, runs, onTrackIn }: { route: ReturnType<typeof noteRoute>; runs: boolean; onTrackIn(): void }) {
+  if (names.length || runs) return null;
   if (unpatched) return <span className="trk-route trk-noroute" title="Nothing plays this track’s notes yet. Patch V/Oct and Gate on TRACK IN, as from a keyboard.">Patch TRACK IN</span>;
   return (
     <button className="trk-route trk-noroute" onClick={onTrackIn}
@@ -98,6 +98,7 @@ export function TrackHeader({ track: t, number, engine, ducks, lineActions, effe
   const move = (by: 1 | -1) => { const step = group.step(by); if (step) edits.change(step, `Moved the ${what} “${name}” ${by < 0 ? 'up' : 'down'}`); };
   const effect = isEffectTrack(t), plays = !effect && !t.isGroup;
   const route = useMemo(() => noteRoute(t.instrument), [t.instrument]);
+  const runs = useMemo(() => runsOnNotes(t.instrument), [t.instrument]);
   const tip = useMemo(() => playedTip(t), [t]);
   /** The tooltip of the track's name: by that name, which may be cut off in the head, and then what plays it. */
   const nameTip = name === played ? tip : { ...tip, tipTitle: name, subtitle: [`Instrument: ${played}`, tip.subtitle].filter(Boolean).join(' · ') };
@@ -133,17 +134,17 @@ export function TrackHeader({ track: t, number, engine, ducks, lineActions, effe
             const by = ({ ArrowUp: -1, ArrowDown: 1 } as Record<string, 1 | -1 | undefined>)[e.key];
             if (by) { e.preventDefault(); move(by); }
           }}>⠿</button>
-        {lines.count > 0 && <button className="trk-lines" aria-expanded={lines.open} aria-label={`Lines of ${name}`} onClick={lines.toggle}
-          title={`${lines.count === 1 ? 'One knob follows a line' : `${lines.count} knobs follow lines`} along the song. Click to ${lines.open ? 'hide' : 'show'} ${lines.count === 1 ? 'it' : 'them'}.`}>{lines.open ? '▾' : '▸'} {lines.count}</button>}
         {renaming
           ? <NameField label="Track name" title="Leave it empty to use the instrument’s name" max={MAX_INSTRUMENT_NAME} name={t.name ?? ''} placeholder={instrumentName(t.instrument)} onDone={n => { setRenaming(false); if (n !== null) edits.change(s => renameTrack(s, t.id, n), `Renamed the track “${name}”`); }} />
           : <button className="trk-name" aria-current={shown} onClick={() => actions.onInstrument(t.id)} onDoubleClick={() => setRenaming(true)} {...tipAttrs(nameTip)}>
             {name === played ? <>{bar}{name}</> : t.isGroup ? <>{name}<small>{bar}{played}</small></> : name}</button>}
-        {!t.isGroup && name !== played && <span className="trk-spare" />}
-        {!t.isGroup && <InstrumentPick track={t} actions={actions} />}
-        {plays && <NoRoute route={route} onTrackIn={() => actions.onTrackIn(t.id)} />}
+        {/* What comes and goes stands before the instrument, and only the name gives way to it, so that every button after it stays in place */}
+        {plays && <NoRoute route={route} runs={runs} onTrackIn={() => actions.onTrackIn(t.id)} />}
         {t.frozen && <FrozenChip id={t.id} name={name} frozen={frozen} onThaw={() => actions.onFreeze(t.id, false)} />}
         {load !== undefined && !frozen.playing.has(t.id) && <span className={'trk-load ' + loadLevel(load)} title="How much of the computer this track’s sound takes while all its voices sound, roughly. Freeze the track in its ⋯ menu to spare that.">{Math.round(load * 100)}%</span>}
+        {lines.count > 0 && <button className="trk-lines" aria-expanded={lines.open} aria-label={`Lines of ${name}`} onClick={lines.toggle}
+          title={`${lines.count === 1 ? 'One knob follows a line' : `${lines.count} knobs follow lines`} along the song. Click to ${lines.open ? 'hide' : 'show'} ${lines.count === 1 ? 'it' : 'them'}.`}>{lines.open ? '▾' : '▸'} {lines.count}</button>}
+        {!t.isGroup && <InstrumentPick track={t} arrows={shown} actions={actions} />}
         <button className="trk-del" aria-label={`Delete ${name}`} title={`Delete this ${t.isGroup ? 'group and its tracks' : 'track'}. Undo brings it back.`} onClick={() => actions.onRemove(t.id)}><BinIcon /></button>
         <button className="trk-more" aria-haspopup="menu" aria-label={`Menu of ${name}`} title={t.isGroup ? 'Rename, colour, copy, move, dissolve or delete this group' : 'Rename, colour, copy, move, group, freeze or delete this track'}
           onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 2 }); }}>⋯</button>

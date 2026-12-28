@@ -109,7 +109,16 @@
 .s3top{display:flex;align-items:center;gap:6px}
 .s3top>.knobs{flex:1 1 0}
 .s3btns{display:grid;grid-template-columns:auto auto auto;gap:4px;align-items:center;padding-right:6px}
+.s3run{grid-column:1/-1;display:flex;align-items:center;gap:6px}
+.s3run .sw{flex:1}
+/* Run (ui/runButton.tsx): its light tells what runs the module now, and is dim while it waits */
+.runt{display:contents}
+.runt[data-by] .sw.on .swled{background:color-mix(in srgb,var(--on) 40%,var(--lamp-dim));box-shadow:none}
+.runt[data-by=run] .sw .swled,.runt[data-by=run] .sw.on .swled{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
+.runt:is([data-by=notes],[data-by=clock]) .sw .swled,.runt:is([data-by=notes],[data-by=clock]) .sw.on .swled{background:var(--warn);box-shadow:0 0 calc(8px*var(--glow)) var(--warn)}
 .s3btns .sw{height:28px;padding:0 10px}
+.s8btns{display:grid;gap:6px;width:104px;padding-right:6px}
+.s8btns .sw{height:28px;align-self:auto}
 .s3btns .tg{height:24px;font-size:11px}
 .steps.s3{padding:4px 0 2px}
 .steps.s3 .step{gap:2px}

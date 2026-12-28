@@ -49,7 +49,7 @@ export interface ModuleDef {
   openedBy?: string;
   /** Keeps to the song's tempo by itself while the song plays (see SongFollower), except while something is patched into the input unless. */
   inTime?: { readonly unless?: string };
-  polyWidth?(params: Readonly<Record<string, number>>): number;
+  polyWidth?(params: Readonly<Record<string, number>>, port: string): number;
   /** For a module added at run time: the id of the family it belongs with in menus (see core/moduleGroups.ts); others go under Custom. */
   family?: string;
   /** A bare strip, without a name, buttons or jacks, after which the rack starts a new row. */

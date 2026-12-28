@@ -54,6 +54,7 @@ export class PolyModule extends AudioModule {
       get song() { return host.song; },
       resume: () => host.resume(),
       emitGate: (moduleId, port, on, t) => host.emitGate(moduleId, port, on, t, voice),
+      emitSkipped: (moduleId, port, t) => host.emitSkipped(moduleId, port, t),
       sourceVolts: (moduleId, port, _voice, t) => host.sourceVolts(moduleId, port, voice, t),
       notePlayed: (moduleId, pitch, vel, t) => host.notePlayed(moduleId, pitch, vel, t),
       wheelMoved: (moduleId, kind, value, t) => host.wheelMoved?.(moduleId, kind, value, t),

@@ -1,7 +1,9 @@
 // TURING: a random looping sequencer. A shift register replays its last Length steps, changing a bit
 // now and then by chance, so a random melody repeats and slowly evolves.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
+import { Transposer } from '../audio/transposer';
 import { clamp, param, port } from '../core/params';
+import { TRANSPOSE_JACK, transposeDocs, transposeJackDoc, transposeParams, transposePort } from '../core/transpose';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
 
@@ -11,6 +13,7 @@ export const BITS = 16;
 /** Turing machine audio. Public so the panel can show the register. */
 export class TuringAudio extends AudioModule {
   private readonly cv: ConstantSourceNode;
+  private readonly moved: Transposer;
   private readonly chgIn: AnalyserNode;
   private readonly probe = new Float32Array(1);
   /** The register: bit 0 is the newest step. Starts random. */
@@ -21,11 +24,15 @@ export class TuringAudio extends AudioModule {
   /** Creates the jacks. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
-    this.cv = this.output('cv', this.constant(this.volts()));
+    this.moved = new Transposer(host, id, this.params);
+    this.cv = this.constant(this.volts());
+    const out = this.output('cv', this.gain(1));
+    this.cv.connect(out);
+    this.input(TRANSPOSE_JACK).connect(out);
     this.gateOutput('gate');
     this.gateOutput('inv');
     this.chgIn = this.analyser(this.input('chg'), 32);
-    this.gateInput('clk', (on, t) => this.clock(on, Math.max(t, this.ctx.currentTime)));
+    this.countInput('clk', (on, t) => this.clock(on, Math.max(t, this.ctx.currentTime)));
     this.marks.push([0, this.reg]);
   }
 
@@ -37,8 +44,11 @@ export class TuringAudio extends AudioModule {
     return r;
   }
 
+  /** The note of the track, which runs the CLOCK behind it, stands in for the jack. */
+  fed(p: string) { return p === TRANSPOSE_JACK ? this.moved.fed(this.ctx.currentTime) : null; }
+
   protected onParam(k: string) {
-    if (k === 'range') this.cv.offset.setValueAtTime(this.volts(), this.ctx.currentTime);
+    if (k === 'range' || k === 'trans' || k === 'track') this.cv.offset.setValueAtTime(this.volts(), this.ctx.currentTime);
   }
 
   /** Steps in the loop: 2 to 16. */
@@ -50,9 +60,9 @@ export class TuringAudio extends AudioModule {
     return clamp(this.params.change + (this.probe[0] || 0) / 10, 0, 1);
   }
 
-  /** The output voltage: the newest 8 bits as a number from 0 to Range. */
-  private volts(reg = this.reg) {
-    return ((reg & 0xff) / 255) * this.params.range;
+  /** The output voltage from audio time t: the newest 8 bits as a number from 0 to Range, moved as it is transposed. */
+  private volts(t = this.ctx.currentTime) {
+    return ((this.reg & 0xff) / 255) * this.params.range + this.moved.at(t);
   }
 
   private clock(on: boolean, t: number) {
@@ -66,7 +76,7 @@ export class TuringAudio extends AudioModule {
     let bit = (this.reg >> (n - 1)) & 1;
     if (Math.random() < this.chance()) bit ^= 1;
     this.reg = ((this.reg << 1) | bit) & 0xffff;
-    this.cv.offset.setValueAtTime(this.volts(), t);
+    if (!this.unheard) this.cv.offset.setValueAtTime(this.volts(t), t);
     this.sendGate(bit ? 'gate' : 'inv', true, t);
     this.marks.push([t, this.reg]);
     if (this.marks.length > 8) this.marks.shift();
@@ -80,8 +90,9 @@ const turing: ModuleSpec = {
       param('len', 'Length', 2, BITS, 8, { step: 1, fmt: v => Math.round(v) + ' steps' }),
       param('change', 'Change', 0, 1, 0.1, { fmt: v => Math.round(v * 100) + '%' }),
       param('range', 'Range', 0, 10, 2, { fmt: v => v.toFixed(2) + ' V' }),
+      ...transposeParams(),
     ],
-    inputs: [port('clk', 'Clk', 'gate'), port('chg', 'Change', 'cv')],
+    inputs: [port('clk', 'Clk', 'gate'), port('chg', 'Change', 'cv'), transposePort()],
     outputs: [port('cv', 'CV', 'cv'), port('gate', 'Gate', 'gate'), port('inv', 'Inv', 'gate')],
   },
   doc: {
@@ -91,10 +102,12 @@ const turing: ModuleSpec = {
       len: 'Steps in the loop, 2 to 16.',
       change: 'Chance of the returning bit flipping, per step. 0%: locked. A few %: a melody that slowly drifts. 50%: always new. 100%: the loop inverts every time round, so it repeats every twice its Length.',
       range: 'Highest output voltage. 1 V spans one octave on a VCO: put QUANT after CV to keep the notes in a scale.',
+      ...transposeDocs('CV'),
     },
     inputs: {
       clk: 'Each rise moves the register on a step. Nothing happens without a clock.',
       chg: 'Adds 10% chance of change per volt to the Change knob: a gate or an LFO here can unlock a loop for a while.',
+      [TRANSPOSE_JACK]: transposeJackDoc('CV'),
     },
     outputs: {
       cv: 'The newest 8 bits as a voltage from 0 V to Range. It steps on every clock.',

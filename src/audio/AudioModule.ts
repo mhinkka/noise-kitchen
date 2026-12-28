@@ -24,6 +24,8 @@ export interface AudioHost {
    * polyphonic cable the edge belongs to; left out for a mono gate.
    */
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
+  /** Tells the inputs patched to an output of a gate that is left out, so that those that count move on all the same (see AudioModule.quietly). */
+  emitSkipped(moduleId: string, port: string, t: number): void;
   /**
    * The voltage that what is patched into an input will have at audio time t, which may lie a little ahead. voice: the channel of a
    * polyphonic cable. undefined when the module there does not know (see AudioModule.plannedVolts).
@@ -45,6 +47,8 @@ export interface AudioHost {
    * it; elsewhere it is missing.
    */
   sendReturn?(): AudioNode;
+  /** The recordings on the track, for INPUT: two channels at full scale ±1. Only a track's strip has them. */
+  recordings?(): AudioNode;
 }
 
 /** A voltage on a gate input opens the gate at GATE_ON volts or more and closes it at GATE_OFF or less. */
@@ -70,6 +74,9 @@ export abstract class AudioModule {
   private readonly gateHandlers = new Map<string, GateHandler>();
   private readonly gateReaders = new Map<string, GateReader>();
   private readonly gateOutputs = new Set<string>();
+  /** The gate inputs that count what arrives, and whether what the module does now is only to keep count. */
+  private readonly counting = new Set<string>();
+  private keepingCount = false;
   private readonly gateScanBuf = new Float32Array(GATE_SCAN_SIZE);
   private lastGateScan = -1;
   /** Per gate input, the sources (cables, or the panel) whose gate is currently high. */
@@ -298,14 +305,40 @@ export abstract class AudioModule {
     this.gateHandlers.set(port, handler);
   }
 
+  /** Declares a gate input that counts, as a sequencer's Clock and Reset: it hears of gates left out too, and handles them quietly. */
+  protected countInput(port: string, handler: GateHandler) {
+    this.gateInput(port, handler);
+    this.counting.add(port);
+  }
+
+  /** Whether what the module does now is not to be heard. */
+  protected get unheard() { return this.keepingCount; }
+
+  /**
+   * Does what a step does. quiet: the step is left out, as the track has no note there: no gate rises, but whatever counts them, here and
+   * in the modules patched after it, keeps its place in the song (decision 204).
+   */
+  protected quietly(quiet: boolean, act: () => void) {
+    const was = this.keepingCount;
+    this.keepingCount = quiet;
+    try { act(); } finally { this.keepingCount = was; }
+  }
+
+  /** A gate that was left out, at time t. */
+  receiveSkipped(port: string, t: number) {
+    const handler = this.counting.has(port) && this.gateHandlers.get(port);
+    if (handler) this.quietly(true, () => handler(true, t));
+  }
+
   /** Declares a gate output: a constant source switched between 0 and 10 V by sendGate(). */
   protected gateOutput(port: string) {
     this.gateOutputs.add(port);
     return this.output(port, this.constant(0));
   }
 
-  /** Raises or lowers a gate output at time t and tells every patched gate input. */
+  /** Raises or lowers a gate output at time t and tells every patched gate input. Quietly it rises for those that count only. */
   protected sendGate(port: string, on: boolean, t: number) {
+    if (on && this.keepingCount) { this.host.emitSkipped(this.id, port, t); return; }
     (this.outputs.get(port) as ConstantSourceNode).offset.setValueAtTime(on ? 10 : 0, t);
     this.host.emitGate(this.id, port, on, t);
   }

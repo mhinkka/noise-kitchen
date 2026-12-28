@@ -27,8 +27,8 @@ export interface Actions {
   grabKnob(mid: string, param: string, held: boolean): void;
   /** Starts dragging a cable from or to a jack. */
   jackDown(e: PointerStart, mid: string, port: string, out: boolean): void;
-  /** Removes every cable from a jack. */
-  unplugJack(mid: string, port: string, out: boolean): void;
+  /** The right button on a jack, at a screen point: removes every cable from it, or on an empty input opens the menu that patches it from the track. */
+  jackMenu(x: number, y: number, mid: string, port: string, out: boolean): void;
   /** Registers a jack's element so cables can be drawn to it (null when it unmounts). */
   reg(key: string, el: HTMLElement | null): void;
   /** Colour of the newest cable plugged into a jack, or undefined if none is. Read it outside rendering, e.g. in a frame loop. */

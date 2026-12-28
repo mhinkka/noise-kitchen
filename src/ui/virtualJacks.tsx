@@ -20,7 +20,6 @@ const JACKS: Partial<Record<FeedKind, readonly (readonly [id: string, label: str
     ['bend', 'Bend', 1, 'The pitch wheel, or the Pitch bend lane of the track’s clips, −5 to +5 V.'],
     ['mod', 'Mod', 1, 'The modulation wheel, or the Modulation lane of the track’s clips, 0 to 10 V.'],
   ],
-  tempo: [['clk', 'Clk', 0, 'A pulse of 10 V for every step, while the song plays.']],
 };
 
 /** The row of virtual jacks for one kind of feed. Draws nothing while the module does not get it. */

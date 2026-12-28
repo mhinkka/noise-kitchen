@@ -435,7 +435,7 @@ export function J({ p, out }: { p: string; out?: boolean }) {
         data-tip={(own !== undefined ? `This is the sub-patch's ${side} “${own}”: cables plugged into “${own}” outside ${out ? 'carry' : 'arrive at'} this jack. ` : '') + (fed ? `${fed} No cable is needed for this. ` : '') + ((out ? doc.outputs : doc.inputs)[p] ?? '')}
         data-tip-title={`${def.name} ${pd.label} ${side} · ${KIND[pd.kind]}${many ? ', several channels' : ''}`}
         onPointerDown={e => a.jackDown(e, mod.id, p, !!out)}
-        onContextMenu={e => { e.preventDefault(); a.unplugJack(mod.id, p, !!out); }}
+        onContextMenu={e => { e.preventDefault(); a.jackMenu(e.clientX, e.clientY, mod.id, p, !!out); }}
       >
         <JackFace wide={many} />
       </div>

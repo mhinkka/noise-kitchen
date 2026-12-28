@@ -2,6 +2,7 @@
 // black ones, and Z / X shift the octave.
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useLatest } from './hooks';
+import { instrumentStep } from './tracks/stepKeys';
 
 /** Computer keys → semitones above the keyboard's base C. */
 export const KEYMAP: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17 };
@@ -58,6 +59,7 @@ export function useComputerKeys(base: number, on: (n: number) => void, off: (n: 
     const kd = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || t?.closest?.('input,select,textarea,[contenteditable=true]')) return; // typing in a field or code editor
+      if (instrumentStep(e)) return; // Shift+, types ; on some keyboards, which is a note without it
       const k = e.key.toLowerCase();
       if (k === 'z' || k === 'x') { latestRef.current.shiftOctave(k === 'z' ? -1 : 1); return; }
       if (!(k in KEYMAP) || pressed.has(k)) return;

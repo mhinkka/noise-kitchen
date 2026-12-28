@@ -1,4 +1,4 @@
-// INPUT: sound from the computer's microphone or line input, as two audio outputs.
+// INPUT: sound from the computer's microphone or line input, and the recordings on its track, as two audio outputs.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
 import { hasMicrophone, micErrorText, NO_MIC, openMicrophone } from '../audio/microphone';
 import { param, port, toggle } from '../core/params';
@@ -18,6 +18,9 @@ export class InputAudio extends AudioModule {
   private source: MediaStreamAudioSourceNode | null = null;
   private splitter: ChannelSplitterNode | null = null;
   private upmix: GainNode | null = null;
+  /** The recordings on the track, and what splits them. */
+  private readonly recordings?: AudioNode;
+  private readonly sides: ChannelSplitterNode;
   /** Counts start requests, so a late answer to an old one is ignored. */
   private ask = 0;
   /** A line for the panel: what the input is doing, or why it is not working. */
@@ -28,6 +31,11 @@ export class InputAudio extends AudioModule {
     super(host, id, params);
     this.outL = this.output('l', this.gain(0));
     this.outR = this.output('r', this.gain(0));
+    this.sides = this.own(new ChannelSplitterNode(this.ctx, { numberOfOutputs: 2 }));
+    this.sides.connect(this.outL, 0);
+    this.sides.connect(this.outR, 1);
+    this.recordings = host.recordings?.();
+    this.recordings?.connect(this.sides);
     const sum = this.gain(0.5);
     this.outL.connect(sum);
     this.outR.connect(sum);
@@ -55,6 +63,8 @@ export class InputAudio extends AudioModule {
 
   destroy() {
     this.stop('');
+    // Only this module's tap: the strip goes on gathering for the next one
+    try { this.recordings?.disconnect(this.sides); } catch { /* already gone */ }
     super.destroy();
   }
 
@@ -111,10 +121,10 @@ const input: ModuleSpec = {
     outputs: [port('l', 'L', 'audio'), port('r', 'R', 'audio')],
   },
   doc: {
-    purpose: 'Brings a microphone or line input into the rack.',
+    purpose: 'Brings a microphone, a line input or the recordings on the track into the rack.',
     about: 'Brings outside sound into the rack: a microphone, or an instrument or mixer plugged into the computer’s line input or audio interface. Press On and allow the browser to use the microphone. A full-scale input gives ±5 V at Gain ×1, the same level as the other audio modules, so it can go straight into filters, effects, LOOPER, FOLLOW or a VCA. A mono input comes out of both L and R.',
     params: {
-      on: 'Opens the default audio input. The first time, the browser asks for permission. The setting is saved, so the input opens again when the instrument is loaded.',
+      on: 'Opens the default audio input. The recordings on the track come in whether it is on or not. The first time, the browser asks for permission. The setting is saved, so the input opens again when the instrument is loaded.',
       gain: 'Input level, ×0 to ×4. The light turns red when the signal reaches full scale.',
       clean: 'Raw passes the input untouched, best for instruments and line sources. Voice turns on the browser’s echo cancelling, noise suppression and automatic level, made for speech on a laptop microphone.',
     },
@@ -128,6 +138,7 @@ const input: ModuleSpec = {
       'Patch L into VCF In and an LFO into Cutoff to filter your voice or guitar.',
       'Patch L into FOLLOW: louder playing opens a filter or triggers an envelope on another voice.',
       'Patch L into LOOPER to loop what you sing or play.',
+      'Put a recording on the track of the instrument: it comes in here while the song plays, as if it were sung or played into the microphone, and is heard only through what you patch. With nothing patched to L or R it is heard as it is.',
     ],
     tips: [
       'The browser chooses the input device: change the default microphone in the system or browser settings.',

@@ -13,15 +13,17 @@ export default function TrackInPanel() {
   useRaf(() => { if (screen.current) screen.current.textContent = audio()?.place() ?? ''; });
   return <>
     <div className="ddlscreen trkinscreen" ref={screen} data-tip-title="Position" data-tip={spec.doc.extra?.place.text} />
-    <Knobs cols={2}>
+    <Knobs cols={3}>
       <LabeledLed label="Note" get={() => (audio()?.gateOpen() ? 1 : 0)} />
       <K p="rate" size="sm" />
+      <K p="vib" size="sm" />
     </Knobs>
-    <Knobs cols={2}><T p="v8" labels={['4 voices', '8 voices']} /><K p="vib" size="sm" /></Knobs>
+    <Knobs cols={1}><T p="v8" labels={['4 voices', '8 voices']} /></Knobs>
     <Grow />
     <Outs cols={5}>
       <J p="voct" out /><J p="gate" out /><J p="vel" out /><J p="bend" out /><J p="clk" out />
       <J p="pv" out /><J p="pg" out /><J p="pvel" out /><J p="mod" out /><J p="run" out />
+      <J p="chord" out /><J p="root" out /><span /><span /><J p="reset" out />
     </Outs>
   </>;
 }

@@ -17,7 +17,7 @@ function InputState() {
       const c = hot ? 'var(--led-down)' : 'var(--led-up)';
       led.current.style.background = c;
       led.current.style.boxShadow = `0 0 ${2 + 10 * x}px ${c}`;
-      led.current.style.opacity = String(m.isLive() ? 0.15 + 0.85 * Math.sqrt(x) : 0.1);
+      led.current.style.opacity = String(m.isLive() || x > 0.001 ? 0.15 + 0.85 * Math.sqrt(x) : 0.1);
     }
     if (text.current && text.current.textContent !== m.status) text.current.textContent = m.status;
   });

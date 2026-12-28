@@ -26,8 +26,8 @@ export class SeqSwAudio extends AudioModule {
     this.merge = STEPS.map((s, i) => { const g = this.gain(i === 0 ? 1 : 0); this.input('i' + s).connect(g).connect(out); return g; });
     const inp = this.input('in');
     this.split = STEPS.map((s, i) => { const g = this.gain(i === 0 ? 1 : 0); inp.connect(g); this.output('o' + s, g); return g; });
-    this.gateInput('clk', (on, t) => { if (on) this.go(this.stepper.clock(this.params.steps, this.params.rnd >= 0.5), t); });
-    this.gateInput('reset', (on, t) => { if (on) { this.stepper.reset(); this.go(0, t); } });
+    this.countInput('clk', (on, t) => { if (on) this.go(this.stepper.clock(this.params.steps, this.params.rnd >= 0.5), t); });
+    this.countInput('reset', (on, t) => { if (on) { this.stepper.reset(); this.go(0, t); } });
   }
 
   /** The step open now, from 0. */

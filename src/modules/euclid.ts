@@ -1,7 +1,7 @@
 // EUCLID: three Euclidean trigger sequencers. Each spreads its Hits as evenly as it can over its Length steps.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
 import { SongFollower, type RunMode } from '../audio/songClock';
-import { clamp, param, port, runParam, tempoParam, wrap } from '../core/params';
+import { clamp, param, port, runParam, RUN_LIGHT, tempoParam, wrap } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
 
@@ -36,10 +36,13 @@ export class EuclidAudio extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
     CHANNELS.forEach(c => this.gateOutput('out' + c));
-    this.gateInput('clk', (on, t) => this.externalClock(on, Math.max(t, this.ctx.currentTime)));
-    this.gateInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
+    this.countInput('clk', (on, t) => this.externalClock(on, Math.max(t, this.ctx.currentTime)));
+    this.countInput('reset', (on, t) => { if (on) this.reset(Math.max(t, this.ctx.currentTime)); });
     this.song = new SongFollower(() => host.song, id);
   }
+
+  /** What runs it now, for the light of its Run button. */
+  ranBy() { return this.song.ranBy(this.ctx.currentTime); }
 
   /** While the song plays, it stands in for a clock. */
   fed(p: string) { return p === 'clk' && !this.isPatched('clk') ? this.song.clock(4) : null; }
@@ -58,9 +61,6 @@ export class EuclidAudio extends AudioModule {
     return s;
   }
 
-  /** Whether the internal clock is running. */
-  isRunning() { return this.mode !== 'off'; }
-
   /** Back to step 1 on the next clock. */
   reset(t = this.ctx.currentTime) {
     this.fresh = true;
@@ -70,14 +70,14 @@ export class EuclidAudio extends AudioModule {
 
   /** Runs the patterns, a sixteenth note per step, in time with the song or at its own tempo, unless a clock is patched. */
   tick(now: number) {
-    const mode = this.song.mode(this.params.run >= 0.5 && !this.isPatched('clk'));
+    const mode = this.song.mode(this.params.run >= 0.5, this.isPatched('clk'));
     if (mode !== this.mode) {
       if (this.mode !== 'off') CHANNELS.forEach(c => this.sendGate('out' + c, false, now));
       this.mode = mode;
       this.fresh = true;
       this.next = now + 0.02;
     }
-    if (mode === 'song') for (const s of this.song.steps(4)) this.advance(s.t, s.dur / 2, s.n);
+    if (mode === 'song') for (const s of this.song.steps(4)) this.quietly(s.quiet, () => this.advance(s.t, s.dur / 2, s.n));
     if (mode !== 'free') return;
     if (this.next < now) this.next = now + 0.01;
     const dur = 60 / clamp(this.params.bpm, 10, 1000) / 4;
@@ -105,7 +105,7 @@ export class EuclidAudio extends AudioModule {
   }
 
   private externalClock(on: boolean, t: number) {
-    if (on) this.advance(t);
+    if (on) { if (!this.unheard) this.song.clockCame(t); this.advance(t); }
     else CHANNELS.forEach(c => this.sendGate('out' + c, false, t));
   }
 }
@@ -133,7 +133,7 @@ const euclid: ModuleSpec = {
     about: 'Three Euclidean rhythm generators. Instead of switching steps on one by one, you say how many steps a pattern has (Length) and how many of them should play (Hits), and the hits are spread as evenly as possible. 4 hits in 16 steps is a four-on-the-floor kick, 3 in 8 is the Cuban tresillo, 5 in 8 the cinquillo, and many traditional rhythms from around the world appear the same way. Rotate shifts the pattern later. The rings show each pattern, outer ring channel 1, with the current step circled. With different lengths, the channels drift against each other and only line up again after many bars.',
     params: {
       bpm: 'Tempo of the internal clock, which steps once per sixteenth note. While the song plays, the patterns keep to the song’s tempo instead. Ignored while Clk is patched.',
-      run: 'Starts and stops the internal clock. With Clk patched, the external clock drives it instead.',
+      run: 'Starts and stops the internal clock. With Clk patched, the external clock drives it instead.' + RUN_LIGHT,
       len1: 'Channel 1 length: the number of steps before the pattern repeats (1–16).',
       hits1: 'Channel 1 hits: how many of those steps play. They are spread as evenly as possible.',
       rot1: 'Channel 1 rotate: shifts the pattern this many steps later.',
