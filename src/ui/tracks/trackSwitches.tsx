@@ -2,6 +2,7 @@
 // them, and the toolbar over its instrument.
 import { followsSong, followTrack, updateTrack, type Track } from '../../core/song';
 import { isEffectTrack } from '../../core/sends';
+import { useMicTrouble } from '../micPermission';
 import type { SongEdits } from './songEdits';
 import { MixToggles, TrackToggle } from './trackMix';
 
@@ -19,13 +20,14 @@ export const playsNotes = (t: Track) => !t.isGroup && !isEffectTrack(t);
 export function TrackSwitches({ track: t, armed, off, onArm, edits, instead }: {
   track: Track; armed: boolean; off: boolean; onArm(id: string): void; edits: SongEdits; instead?: React.ReactNode;
 }) {
+  const noMic = useMicTrouble();
   if (!playsNotes(t)) return <MixToggles track={t} edits={edits} between={instead} />;
   return (
     <>
       <MixToggles track={t} edits={edits} between={
         <TrackToggle track={t} kind="arm" on={armed} text="R" label="Arm" edits={edits} set={{ act: () => onArm(t.id), disabled: off }}
           title="Arm: play this track from the computer keyboard and MIDI, ready to record. The record button in the toolbar starts recording." />} />
-      <TrackToggle track={t} kind="mic" on={!!t.mic} text={MIC_ICON} label="Record the microphone on" edits={edits}
+      <TrackToggle track={t} kind="mic" on={!!t.mic} text={MIC_ICON} label="Record the microphone on" edits={edits} trouble={noMic}
         title={t.mic ? 'Mic: recording this track records the microphone or line input, as a recording on the track. Click to record notes instead.'
           : 'Mic: switch on to record a voice or an instrument from the microphone onto this track, in place of notes. Arm it with R and press record.'}
         set={s => updateTrack(s, t.id, x => { const { mic: _was, ...rest } = x; return x.mic ? rest : { ...rest, mic: true }; })} />

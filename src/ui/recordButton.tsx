@@ -21,12 +21,13 @@ const entries = (): MenuEntry[] => {
 };
 
 /** The record button with its menu. */
-export function RecordButton({ recording: { recording, toggle } }: { recording: Recording }) {
+export function RecordButton({ recording: { recording, listening, toggle } }: { recording: Recording }) {
   const { metronome, countIn, recordKnobs, punchIn } = useSettings(), how = [...(metronome ? ['with the metronome'] : []), ...(recordKnobs ? ['with knobs'] : []), ...(punchIn ? ['only the marked part'] : [])];
   return (
     <span className="recsplit">
-      <button className={'rec' + (recording ? ' on' : '')} aria-pressed={recording} aria-label={recording ? 'Stop recording' : ['Record', ...how].join(', ')} onClick={toggle}
+      <button className={'rec' + (recording ? ' on' : listening ? ' waits' : '')} aria-pressed={recording} aria-label={recording ? 'Stop recording' : ['Record', ...how].join(', ')} onClick={toggle}
         title={recording ? 'Stop recording. The song plays on.'
+          : listening ? 'Listening: a recording starts by itself once the microphone hears you play or sing, in time with the metronome. Press to start it now. It listens as the metronome is set to Always on, and R and the microphone are on for this track.'
           : `Record what you play on the computer keyboard, the on-screen keys or MIDI as notes on the track shown${recordKnobs ? ', and the knobs you turn as lines along the song' : ''}${punchIn ? '. Only the marked part of the song is recorded (Punch in)' : ''}${countIn ? '. It is counted in' : ''}${metronome ? '. The metronome clicks along' : ''}`}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="currentColor" /></svg>
         {punchIn && <svg className="rec-knob" viewBox="0 0 12 12" width="13" height="13" aria-hidden="true"><path d="M4 2H1.8v8H4M8 2h2.2v8H8" /></svg>}

@@ -33,15 +33,15 @@ const SWITCHED: Record<string, (was: boolean, name: string) => string> = {
 
 /**
  * A button with a light, for one of a track's settings. kind: its class, as trk-mute; text: its face; label: what it does, before the track's
- * name, for a screen reader. set: the song with it switched, or what else a click does.
+ * name, for a screen reader. set: the song with it switched, or what else a click does; trouble: why it cannot be switched on, if it cannot.
  */
-export function TrackToggle({ track, kind, on, text, label, title, set, edits }: {
-  track: Track; kind: string; on: boolean; text: React.ReactNode; label: string; title: string; edits: SongEdits;
+export function TrackToggle({ track, kind, on, text, label, title, set, edits, trouble }: {
+  track: Track; kind: string; on: boolean; text: React.ReactNode; label: string; title: string; edits: SongEdits; trouble?: string | null;
   set: ((s: Song) => Song) | { act(): void; disabled?: boolean };
 }) {
   return (
-    <button className={`trk-tog trk-${kind}` + (on ? ' on' : '')} aria-pressed={on} aria-label={`${label} ${trackName(track)}`} title={title}
-      disabled={typeof set === 'object' && set.disabled} onClick={() => (typeof set === 'object' ? set.act() : edits.change(set, (SWITCHED[kind] ?? ((was, n) => `Changed ${kind} on ${n}`))(on, `“${trackName(track)}”`)))}><i className="swled" />{text}</button>
+    <button className={`trk-tog trk-${kind}` + (on ? ' on' : '')} aria-pressed={on} aria-label={`${label} ${trackName(track)}`} title={trouble ?? title}
+      disabled={(!!trouble && !on) || (typeof set === 'object' && set.disabled)} onClick={() => (typeof set === 'object' ? set.act() : edits.change(set, (SWITCHED[kind] ?? ((was, n) => `Changed ${kind} on ${n}`))(on, `“${trackName(track)}”`)))}><i className="swled" />{text}</button>
   );
 }
 

@@ -26,7 +26,7 @@ const entries = ({ on, ready, run, clear }: Capture): MenuEntry[] => {
     },
     {
       key: 'always', label: 'Always on', on: metronome && metronomeAlways, tipTitle: 'Click all the time',
-      title: 'Clicks also while the song stands still or just plays. What you play on the keys meanwhile is kept for ten minutes, so that you can capture a good take afterwards, without having pressed Record.',
+      title: 'Clicks also while the song stands still or just plays. What you play on the keys meanwhile is kept for ten minutes, so that you can capture a good take afterwards, without having pressed Record. On a track with R and the microphone on, a recording starts by itself once the microphone hears you.',
       onSelect: () => setSettings(metronome && metronomeAlways ? { metronomeAlways: false } : { metronome: true, metronomeAlways: true }),
     },
     { key: 'capture', label: 'Capture what I played', keys: 'Ctrl+Enter', disabled: !on || !ready, tipTitle: 'Capture', title: on ? CAPTURE : `${CAPTURE} It needs Always on.`, onSelect: run },

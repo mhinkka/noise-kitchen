@@ -36,7 +36,7 @@ export class Metronome {
       this.counted = undefined;
       return;
     }
-    if (this.free) this.hush(now);
+    if (this.free) this.hush(this.joined() ? startsAt! - 1e-3 : now);
     if (countIn && startsAt !== undefined && startsAt !== this.counted) {
       this.counted = startsAt;
       // Counted in bars as long as the one the song starts in
@@ -44,6 +44,14 @@ export class Metronome {
       for (const { t, first } of barBeatsIn({ from: 0, to: countIn, time: startsAt - countIn * spb, spb, jump: false }, { beatsPerBar: length })) this.click(t, first);
     }
     if (on) for (const s of spans) for (const { t, first } of barBeatsIn(s, bars)) this.click(t, first);
+  }
+
+  /** Whether the song starts in time with the clicks until now, which then go on up to its start. */
+  private joined(): boolean {
+    const { startsAt, countIn } = this.transport, place = startsAt === undefined || countIn ? undefined : this.placeAt(startsAt);
+    if (!place) return false;
+    const off = Math.abs(place.beat - this.transport.beatOf(startsAt!)) % 1;
+    return Math.min(off, 1 - off) < 0.01;
   }
 
   /** The beat at a time, counted from when it began to run by itself; undefined while it does not. */
@@ -73,9 +81,9 @@ export class Metronome {
     f.next = to;
   }
 
-  /** Takes back the clicks that have not sounded yet. */
-  private hush(now: number) {
-    for (const { osc, t } of this.clicks) if (t > now) osc.stop();
+  /** Ends clicking alone, and takes back the clicks later than a time. */
+  private hush(after: number) {
+    for (const { osc, t } of this.clicks) if (t > after) osc.stop();
     this.clicks = [];
     this.free = undefined;
   }

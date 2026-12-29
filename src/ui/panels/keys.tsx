@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { keyLabel, useComputerKeys } from '../computerKeys';
 import { useLiveNotes } from '../liveNotes';
-import { useMidiInput } from '../midi';
+import { useMidiInput, useMidiTrouble } from '../midi';
 import { clamp } from '../../core/params';
 import { usePanel, useAudio } from '../context';
 import { Grow, J, K, Knobs, LabeledLed, Outs, T } from '../controls';
@@ -30,7 +30,7 @@ export default function KeysPanel() {
   const off = (n: number) => { audio()?.noteOff(n); setDown(s => { const c = new Set(s); c.delete(n); return c; }); };
 
   useComputerKeys(base, on, off, d => { a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, -3, 3)); }, () => !!audio()?.anyOutputPatched());
-  const midi = useMidiInput(d => {
+  const noMidi = useMidiTrouble() ?? undefined, midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
     if (audio()?.wheels(d)) return;
     if (cmd === 0x90 && d[2] > 0) on(d[1], d[2] / 127);
@@ -54,7 +54,7 @@ export default function KeysPanel() {
       {beyond(n => n < base) && <span className="kb-past" aria-label="Notes sound below these keys" />}
       {beyond(n => n > base + KEYS_SPAN) && <span className="kb-past up" aria-label="Notes sound above these keys" />}
     </PianoKeys>
-    <p className="hint">{keyboard && 'Keys A–\' play, W E T Y U O P are sharps, Z / X shift octave. '}{midi}</p>
+    <p className="hint" data-tip={noMidi}>{keyboard && 'Keys A–\' play, W E T Y U O P are sharps, Z / X shift octave. '}{midi}</p>
     <Grow />
     <VirtualJacks kind="notes" />
     <Outs cols={14}>

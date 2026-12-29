@@ -7,7 +7,9 @@ import { PRESETS } from '../presets';
 import { EXAMPLE_SONGS } from '../songs';
 import { AppIntro } from './appIntro';
 import { MarkdownDialog } from './markdownDialog';
-import { MIC_TEXT, useMicPermission, type MicPermission } from './micPermission';
+import { MIC_TEXT, useMicStatus } from './micPermission';
+import { useMidiTrouble } from './midi';
+import type { MicStatus } from '../audio/micAccess';
 import { FeedbackLink, OutLink } from './outLink';
 
 /** A build time as the reader's own date and time, or 'unknown'. */
@@ -17,13 +19,13 @@ function builtAt(iso: string) {
 }
 
 /** What this browser supports of what the app uses. */
-function browserSupport(mic: MicPermission | null, sampleRate?: number) {
+function browserSupport(mic: MicStatus, noMidi: string | null, sampleRate?: number) {
   const yes = (ok: boolean) => (ok ? 'yes' : 'no');
   return [
-    ['Microphone', mic ? MIC_TEXT[mic] : '…'],
+    ['Microphone', mic.trouble ?? (mic.permission ? MIC_TEXT[mic.permission] : '…')],
     ['Sample rate', sampleRate ? `${(sampleRate / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} kHz` : 'unknown'],
     ['Audio worklets', yes(typeof AudioWorkletNode !== 'undefined')],
-    ['Web MIDI', yes(typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator)],
+    ['Web MIDI', noMidi ?? 'yes'],
   ];
 }
 
@@ -33,7 +35,7 @@ function browserSupport(mic: MicPermission | null, sampleRate?: number) {
  */
 export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRate?: number }) {
   const builtin = moduleOrder().filter(isBuiltinType).length;
-  const mic = useMicPermission();
+  const mic = useMicStatus(), noMidi = useMidiTrouble();
   const [licenses, setLicenses] = useState(false);
   const rows: [string, React.ReactNode][] = [
     ['Built', builtAt(BUILD.time)],
@@ -63,7 +65,7 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
           </p>
           <h4>This browser</h4>
           <dl className="about-facts">
-            {browserSupport(mic, sampleRate).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            {browserSupport(mic, noMidi, sampleRate).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
           <p className="empty">Noise Kitchen is free software, without any warranty: you may share and change it under its license. What you make with it is yours.</p>
           <p className="empty">Built with React, TypeScript and Vite, the Web Audio API, Web MIDI, CodeMirror and other libraries. MP3 files are made by lamejs, a version of LAME used under the GNU LGPL 3.</p>

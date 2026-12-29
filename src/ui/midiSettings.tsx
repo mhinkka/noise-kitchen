@@ -1,21 +1,16 @@
 // The MIDI part of Settings: the connected devices and which are listened to, how pads and controls behave, and a monitor
 // that shows what the devices send, to see whether a controller is heard and what its controls are called.
 import { useEffect, useRef, useState } from 'react';
-import { isAppleTouch } from '../audio/device';
 import { describeMidi } from '../core/midiMessage';
-import { midiPorts, useMidiStatus } from './midi';
+import { midiPorts, midiTrouble, useMidiStatus } from './midi';
 import type { MidiPort, MidiState } from './midiPorts';
 import { Choice, Toggle } from './settingRows';
 import { setSettings, useSettings, type Settings } from './settings';
 
-/** What is said when there are no ports to show. */
-const TEXT: Record<MidiState, string> = {
-  none: isAppleTouch()
-    ? 'This browser has no MIDI: on an iPad or iPhone, neither Safari, Chrome nor Firefox has it. Everything else works here. To play from a MIDI device, open Noise Kitchen in the app MIDIWeb Browser from the App Store. Songs you made here are not there, so take them along with a backup.'
-    : 'This browser has no MIDI. Chrome, Edge and Firefox have it on a computer.',
+/** What is said when there are no ports to show, though MIDI can be used. */
+const TEXT: Record<Exclude<MidiState, 'none' | 'refused'>, string> = {
   idle: 'The browser asks you to allow MIDI when you connect.',
   asking: 'Waiting for your answer to the browser’s question…',
-  refused: 'The browser does not let this page use MIDI. Allow it in the browser’s settings for this site, then try again.',
   open: 'No MIDI devices found. Plug one in: it shows up here by itself.',
 };
 /** What the faders can move. */
@@ -94,7 +89,7 @@ function ShowRow() {
 
 /** Everything about MIDI in the Settings dialog. */
 export function MidiSettings() {
-  const { state, ports, outs } = useMidiStatus();
+  const { state, ports, outs } = useMidiStatus(), trouble = midiTrouble(state), off = { disabled: !!trouble, tip: trouble ?? undefined };
   const known = ports.filter(p => p.on).map(p => p.device);
   const { padDrums, midiPickup, faders, controllerBar, controllerGuide } = useSettings();
   const [monitor, setMonitor] = useState(false);
@@ -104,7 +99,7 @@ export function MidiSettings() {
       <legend>MIDI devices</legend>
       {ports.length
         ? <><p className="empty">Tick the ones to play from. A light shows that something arrives.</p>{ports.map(p => <PortRow key={p.id} port={p} />)}</>
-        : <p className="empty">{TEXT[state]}</p>}
+        : <p className="empty">{state === 'none' || state === 'refused' ? trouble : TEXT[state]}</p>}
       {(state === 'idle' || state === 'refused') && <button onClick={() => void midiPorts.open(true)}>{state === 'idle' ? 'Connect MIDI devices' : 'Try again'}</button>}
       {ports.length > 0 && (
         <details className="midi-details" onToggle={e => setMonitor(e.currentTarget.open)}>
@@ -133,9 +128,9 @@ export function MidiSettings() {
         help="A bar over the rack, with each knob of the controller and what it moves in the instrument shown. To choose for yourself, right-click a knob on screen, or hold it." />
     )}
     {outs.some(p => p.device.shows) && <ShowRow />}
-    <Toggle label="Pads play the drums" value={padDrums} onChange={v => setSettings({ padDrums: v })}
+    <Toggle {...off} label="Pads play the drums" value={padDrums} onChange={v => setSettings({ padDrums: v })}
       help="The pads of a MIDI controller (channel 10) play the track that has a drum kit, whichever track is shown. Which drum each plays is chosen in the drum view, under Drums… The keys play the track shown. Without a drum kit in the song, the pads play the track shown too." />
-    <Toggle label="MIDI controls wait for the knob" value={midiPickup} onChange={v => setSettings({ midiPickup: v })}
+    <Toggle {...off} label="MIDI controls wait for the knob" value={midiPickup} onChange={v => setSettings({ midiPickup: v })}
       help="A knob or fader on a controller takes over only once it has reached the position of the knob on screen, so the sound does not jump. Off, it moves the knob at once." />
   </>;
 }

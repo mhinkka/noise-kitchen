@@ -3,7 +3,8 @@
 // delays are taken off where a take lies, and a take goes on that much longer, for its last moment to come in.
 import type { BeatRange } from '../core/passage';
 import { openMicrophone } from './microphone';
-import { MicTake, registerTakes, type FinishedTake } from './micTake';
+import { MicTake, type FinishedTake, type TakeParts } from './micTake';
+import { MicTap, registerTakes } from './micTap';
 import type { Transport } from './transport';
 
 export type { FinishedTake } from './micTake';
@@ -59,14 +60,25 @@ export class TakeRecorder {
     if (stream) this.letGo(stream);
   }
 
-  /** Starts a take on a track, from the microphone opened with open(). To be called before the song plays. bounds: the beats to record, if not all. */
-  begin(trackId: string, bounds?: BeatRange) {
-    const ctx = this.host.ctx(), { stream, transport } = this;
-    if (this.current || !ctx || !stream) return;
+  /** The sound of the microphone opened with open(), to listen to, and how late it is; undefined if none is open. */
+  tap(): { tap: MicTap; delay: number } | undefined {
+    const ctx = this.host.ctx(), { stream } = this;
+    return ctx && stream ? { tap: new MicTap(ctx, stream), delay: this.delayOf(stream) } : undefined;
+  }
+
+  /** How long after what it was played along to a sound comes in, in seconds. */
+  private delayOf(stream: MediaStream) {
     const input = stream.getAudioTracks()[0]?.getSettings() as MediaTrackSettings & { latency?: number };
-    const delay = Math.min(MAX_DELAY, Math.max(0, this.host.outputDelay()) + Math.max(0, input?.latency ?? 0)) + this.host.correction();
+    return Math.min(MAX_DELAY, Math.max(0, this.host.outputDelay()) + Math.max(0, input?.latency ?? 0)) + this.host.correction();
+  }
+
+  /** Starts a take on a track, from the microphone opened with open(). To be called before the song plays. bounds: the beats to record, if not all; heard: what was heard already, for a take that goes on with it. */
+  begin(trackId: string, bounds?: BeatRange, heard?: TakeParts['heard']) {
+    const ctx = this.host.ctx(), { stream, transport } = this;
+    if (this.current || !ctx || !stream) { heard?.tap.close(); return; }
+    const delay = this.delayOf(stream);
     const take: MicTake = new MicTake({
-      ctx, stream, trackId, bounds, delay, transport,
+      ctx, stream, trackId, bounds, delay, transport, heard,
       released: () => {
         this.live.delete(take);
         if (this.current?.take === take) this.current = undefined; // it was full

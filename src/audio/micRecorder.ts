@@ -1,6 +1,7 @@
 // Records the microphone into a sample for SAMPLER: mono, up to MAX_TAKE seconds, then tidied up
 // (silence trimmed at both ends, level evened out) and turned into a WAV file the sample store keeps.
-import { hasMicrophone, micErrorText, NO_MIC, openMicrophone } from './microphone';
+import { hasMicrophone, NO_MIC } from './micAccess';
+import { micErrorText, openMicrophone } from './microphone';
 import { encodeBuffer } from './Recorder';
 
 /** Longest take, in seconds. */

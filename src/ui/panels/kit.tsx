@@ -8,7 +8,7 @@ import { drumTip } from '../drumTip';
 import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
 import { useLatest, useRaf } from '../hooks';
 import { useLiveNotes } from '../liveNotes';
-import { useMidiInput } from '../midi';
+import { useMidiInput, useMidiTrouble } from '../midi';
 import { padLine } from '../padLine';
 import { usePanelPads } from '../usePads';
 import { changedKnob } from '../../core/undoLabels';
@@ -77,7 +77,7 @@ export default function KitPanel() {
   const base = BASE + mod.params.oct * 12;
   const on = (n: number, vel = PAD_VEL) => player()?.noteOn(n, vel), off = (n: number) => audio()?.noteOff(n);
   useComputerKeys(base, n => { if (takes()) on(n); }, off, d => { if (!takes()) return; a.begin(changedKnob(mod, 'oct')); a.setParam(mod.id, 'oct', clamp(mod.params.oct + d, 0, 3)); }, () => takes() && !!audio()?.anyOutputPatched());
-  const midi = useMidiInput(d => {
+  const noMidi = useMidiTrouble() ?? undefined, midi = useMidiInput(d => {
     const cmd = d[0] & 0xf0;
     if (cmd === 0x90 && d[2] > 0) { if (takes()) on(d[1], d[2] / 127); }
     else if (cmd === 0x80 || cmd === 0x90) off(d[1]);
@@ -88,7 +88,7 @@ export default function KitPanel() {
       <K p="tune" size="sm" /><K p="decay" size="sm" /><K p="tone" size="sm" /><K p="level" size="sm" /><K p="drum" size="sm" /><K p="oct" size="sm" />
     </Knobs>
     <Pads base={base} labelled={!left} on={on} off={off} />
-    <p className="hint">{left ? 'A sequencer plays this kit, so hold a key to run it. Click a pad to play one drum.' : <>Keys A–' play from {noteName(base - MIDI_C4)}, Z / X shift octave. {midi}</>}</p>
+    <p className="hint" data-tip={left ? undefined : noMidi}>{left ? 'A sequencer plays this kit, so hold a key to run it. Click a pad to play one drum.' : <>Keys A–' play from {noteName(base - MIDI_C4)}, Z / X shift octave. {midi}</>}</p>
     <Grow />
     <PortRow>
       <Ins cols={7}>{JACKS.map(j => <J key={j} p={j} />)}</Ins>

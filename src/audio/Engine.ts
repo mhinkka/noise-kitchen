@@ -30,6 +30,7 @@ import { Transport } from './transport';
 import { ClipPlayer } from './clipPlayer';
 import { recordedThrough } from '../core/recordingRoute';
 import { FrozenPlayer, type FrozenSound } from './frozenPlayer';
+import { SoundListener } from './soundListener';
 import { TakeRecorder } from './takeRecorder';
 import { songFitted, songTakes } from '../core/audioClips';
 import { VoiceRest } from './voiceRest';
@@ -135,6 +136,8 @@ export class Engine implements AudioHost {
   /** How late the speakers are, in seconds. */
   private get speakerDelay() { return this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0; }
   private readonly metronome = new Metronome(this, this.transport);
+  /** Hears someone begin to play into the microphone while the metronome runs alone. */
+  readonly listener = new SoundListener(this.takes, this.metronome, this.transport);
   /** Moves knobs along the lines of the song last synced. */
   readonly automation: Automation = new Automation(this.transport, id => this.drivable(id), Engine.TICK);
   /** Records the knobs turned while a recording goes on. */

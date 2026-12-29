@@ -83,6 +83,8 @@ The **pitch-bend and modulation wheels** of a MIDI keyboard are recorded too, in
 
 Switch on **Mic** on a track, arm it with *R* and press record: what the microphone or line input picks up becomes a recording on the track, placed where you played it. The app takes off the delays of the speakers and the microphone that the browser reports; if takes still land late, *Microphone takes* in Settings puts them earlier. A take can last about four minutes.
 
+**Recording that starts by itself:** with the metronome set to *Always on* and both *R* and *Mic* on, just begin to play or sing. While the song stands still the app listens, which the dashed edge of the record button shows, and the recording starts as soon as it hears you, without a count-in. The song goes on in time with the metronome, from the bar at the playhead or the next bar line after it, and the moment you began is in the take. Stop the song to end it; after half a second of quiet the app listens for the next one. The clicks themselves do not start a recording, but use headphones all the same, as they are heard in the take. It does not listen while the song plays, nor with *Punch in* on.
+
 **Play a recording through an instrument:** give its track an instrument with INPUT, such as *Talking synth*, which lets a voice shape the chords you play, or *Mic filter sweep*. The recordings on the track then go into INPUT as if they came from the microphone, and are heard only through what is patched to it: filters, echoes, a vocoder. INPUT's *On* is for the microphone alone and can stay off. In any other instrument, recordings play beside it as they are.
 
 **Drop an audio file** (WAV, MP3, OGG, FLAC…) on a track to put it there as a recording, such as a drum loop. A sample the app already has is quicker: right-click the track’s lane where it should start and open *Add a sample at …*. Its sub-menu has the samples of the song, each of your categories, and the built-in ones, each in its category's colour, with a box to find one by name; resting on a sample tells its details. It can load a file too.
@@ -515,7 +517,7 @@ The **Scene morph** (Getting started) and **Scene melody** (Sequences & arpeggio
 
 #### Assistant
 
-The assistant shows only once you give a Claude API key of your own in Settings → Assistant, or, where Noise Kitchen runs as an artifact on claude.ai, on your own Claude plan with no key: claude.ai asks you once to allow it, its use counts toward your plan's usage limits, and the panel's header says *On your plan* in place of a cost; there it cannot search the web.
+The assistant shows only once you give a Claude API key of your own in Settings → Assistant, or, where Noise Kitchen runs as an artifact on claude.ai, on your own Claude plan with no key: claude.ai asks you once to allow it, its use counts toward your plan's usage limits, and the panel's header says *On your plan* in place of a cost; there it cannot search the web. MIDI devices (keyboards and controllers) don't work in an artifact, while importing and exporting MIDI files does: **to have MIDI devices and the assistant together, use [the web page](https://mhinkka.github.io/noise-kitchen/) with an API key**, whose use is billed apart from a plan.
 
 It is a panel at the right edge of the app, which folds into a strip as *Add track* and *Add module* do at the left (click the strip, or press Ctrl+I) and whose left edge you can drag to make it wider (its width, and whether it is open, are remembered). Drag the divider over the message field to make that higher, up to half of the window. There you can ask how to do something, what a module does, or why your patch sounds as it does, or ask for a change.
 
@@ -632,23 +634,25 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 
 ### As a Claude artifact
 
-The app can also run as an artifact: a page on claude.ai, private to you until you share it. There the assistant can use your own Claude plan in place of an API key. You need Claude Code (in a terminal, an editor or the Claude desktop app) signed in to a claude.ai account on a paid plan. How artifacts work, what they need and who can see them is in [Share session output as artifacts](https://code.claude.com/docs/en/artifacts) in the Claude Code documentation; the steps for this app are:
+The app can also run as an artifact: a page on claude.ai, private to you until you share it. There the assistant can use your own Claude plan in place of an API key, but **MIDI devices (keyboards and controllers) don't work**, as claude.ai doesn't let a page use Web MIDI. MIDI files can still be imported and exported. If you want MIDI devices and the assistant, use [the web page](https://mhinkka.github.io/noise-kitchen/) with a Claude API key instead (*Settings → Assistant*). You need Claude Code (in a terminal, an editor or the Claude desktop app) signed in to a claude.ai account on a paid plan. How artifacts work, what they need and who can see them is in [Share session output as artifacts](https://code.claude.com/docs/en/artifacts) in the Claude Code documentation; the steps for this app are:
 
 1. Download **[noise-kitchen-artifact.html](https://github.com/mhinkka/noise-kitchen/releases/download/latest-build/noise-kitchen-artifact.html)**, the whole app in one file. It is built anew at every change of the app, and the link stays the same.
 2. In Claude Code, opened in the folder where the file is, ask:
 
-   > Publish noise-kitchen-artifact.html as an artifact titled “Noise Kitchen”, as it is. Declare the capabilities `downloads` and `sample`.
+   > Publish noise-kitchen-artifact.html as an artifact titled “Noise Kitchen”, as it is. Declare the capabilities `downloads`, `sample` and `microphone`.
 
-   `sample` lets the page ask Claude on the plan of whoever views it, and `downloads` lets a page offer files to save. Claude may ask you to approve them.
+   `sample` lets the page ask Claude on the plan of whoever views it, and `downloads` lets a page offer files to save, and `microphone` lets it record. An artifact with the microphone may be refused when you want to share it with everyone who has the link; leave it out then. Claude may ask you to approve them.
 3. Open the link Claude gives you, in claude.ai or the Claude desktop app. After a few seconds the **Assistant** strip shows at the right edge. claude.ai asks once, at your first question, whether the page may use Claude.
 
 To update it to a newer version, download the file again and ask, with the artifact's own link:
 
 > Update the artifact https://claude.ai/artifact/… from noise-kitchen-artifact.html, and keep its capabilities.
 
+An artifact made before the microphone was among them gets it if you ask to declare `microphone` too.
+
 To build the file yourself, as after changing the code, run `npm run build:artifact` and use `dist-artifact/index.html` in its place. Don't use `dist/index.html`: it carries the security policy made for GitHub Pages, which stops claude.ai from adding what the assistant needs there.
 
-The link stays the same. Some things differ from GitHub Pages: an API key cannot be used, as claude.ai lets the page connect to no other site, and the page runs in a frame that holds back some of what a browser allows, such as the microphone. claude.ai saves only some kinds of files, so a WAV file, a MIDI file or a backup is saved there as a ZIP file (a backup can be restored from it as it is). Songs and instruments you save there are kept apart from those on GitHub Pages; move them with files.
+The link stays the same. Some things differ from GitHub Pages: an API key cannot be used, as claude.ai lets the page connect to no other site, and the page runs in a frame that holds back some of what a browser allows, such as MIDI devices. **The microphone** works if the artifact declares it: claude.ai asks once, when you first record, and loads the page anew when you allow it, so then press record again. If you said no, allow it in the artifact's Permissions menu. It does not work in the Claude mobile apps. claude.ai saves only some kinds of files, so a WAV file, a MIDI file or a backup is saved there as a ZIP file (a backup can be restored from it as it is). Songs and instruments you save there are kept apart from those on GitHub Pages; move them with files.
 
 ## Using Noise Kitchen
 
@@ -680,6 +684,7 @@ On a Mac, and on an iPad with a keyboard, press **⌘** where this guide says Ct
 | Have the metronome always on | The arrow beside the metronome in the toolbar | The same |
 | Forget what is kept for Capture | *Clear what is kept* in the metronome's menu | The same |
 | Capture what you just played | With *Always on*: Ctrl+Enter, or the button with four corners beside Record | The button |
+| Have a microphone recording start by itself when you begin to play | The metronome on *Always on*, and **R** and **Mic** on for the track | The same |
 | Record only a part of the song anew | Mark it on the strip above the bar numbers, click the arrow beside Record and choose **Punch in**, then record | The same |
 | Record knobs into their lines | Click the arrow beside Record and choose **Knobs**, record, and turn knobs or sliders | The same |
 | Leave the lines of knobs in place when clips move | Click **Lines follow** over the tracks to switch it off | Tap it |
@@ -899,8 +904,8 @@ The modules share the voltage conventions of hardware modular synths:
 
 Noise Kitchen runs in current versions of Chrome, Edge, Firefox and Safari, on desktop and tablet.
 
-- **MIDI keyboards** need Web MIDI, which Chrome, Edge and Firefox support on a computer and Safari does not. **On an iPad**, Safari, Chrome and Firefox run everything but MIDI. For a MIDI keyboard there, use the app [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617): a MiniLab 3 has been tried with it and works. It keeps songs of its own, so take yours along with a backup (*Settings*). **If a device is in the list in *Settings → Devices*, but its light and the *MIDI monitor* show nothing** when you play it, close the browser completely, all its windows, and open it again. This can happen when the device was plugged in while the browser was already running.
-- **The microphone (INPUT, and Mic on a track)** needs a secure page (https or `localhost`). It may not work when the app is embedded in a frame on another site; open it in its own tab instead. Use headphones, or the speakers will feed back into the microphone.
+- **MIDI keyboards** need Web MIDI, which Chrome, Edge and Firefox support on a computer and Safari does not. They don't work where the app runs [as a Claude artifact](#as-a-claude-artifact). **On an iPad**, Safari, Chrome and Firefox run everything but MIDI. For a MIDI keyboard there, use the app [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617): a MiniLab 3 has been tried with it and works. It keeps songs of its own, so take yours along with a backup (*Settings*). **If a device is in the list in *Settings → Devices*, but its light and the *MIDI monitor* show nothing** when you play it, close the browser completely, all its windows, and open it again. This can happen when the device was plugged in while the browser was already running.
+- **The microphone (INPUT, and Mic on a track)** needs a secure page (https or `localhost`). It may not work when the app is embedded in a frame on another site; open it in its own tab instead. Where it cannot be used, or none is connected, its buttons are greyed out and their tooltips say why; so are those for MIDI devices. Use headphones, or the speakers will feed back into the microphone.
 - **Sound starts after your first click or key press,** because browsers don't allow pages to play audio on their own.
 - **Songs, instruments and settings are saved in the browser**, for each web address. Saved songs, instruments, sub-patches and module presets are in IndexedDB, as samples are, which has room for gigabytes on most computers; the open song and the settings are in localStorage, which has about 5 MB. Export songs and instruments, or make a backup, to move them to another browser or address.
 

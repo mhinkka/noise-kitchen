@@ -6,6 +6,7 @@ import { clamp } from '../../core/params';
 import { usePanel, useAudio, useVoices } from '../context';
 import { Grow, Ins, J, K, Outs, T, prepareCanvas } from '../controls';
 import { useRaf } from '../hooks';
+import { useMicTrouble } from '../micPermission';
 import { drawPlaying } from '../playLines';
 import { SamplePicker } from '../samples/samplePicker';
 import { rackScale } from '../zoom';
@@ -136,7 +137,7 @@ function RecordButton({ onNote }: { onNote(text: string): void }) {
   const audio = useAudio<SamplerAudio>();
   const [state, setState] = useState<'idle' | 'asking' | 'rec'>('idle');
   const label = useRef<HTMLSpanElement>(null), led = useRef<HTMLSpanElement>(null);
-  const X = spec.doc.extra!.rec;
+  const X = spec.doc.extra!.rec, trouble = useMicTrouble();
   const finish = () => {
     setState('idle');
     const take = audio()?.stopRecording();
@@ -165,7 +166,7 @@ function RecordButton({ onNote }: { onNote(text: string): void }) {
       (e: Error) => { setState('idle'); onNote(e.message); });
   };
   return (
-    <button className={'tg rec' + (state === 'rec' ? ' on' : '')} data-tip={X.text} data-tip-title={X.label} onClick={press}
+    <button className={'tg rec' + (state === 'rec' ? ' on' : '')} disabled={!!trouble && state === 'idle'} data-tip={trouble ?? X.text} data-tip-title={X.label} onClick={press}
       aria-label={state === 'rec' ? 'Stop recording' : 'Record from the microphone'}>
       <span className="sled" ref={led} />
       {/* While recording, the time is written straight into its own element each frame; React only fills it once */}

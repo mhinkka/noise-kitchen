@@ -20,6 +20,7 @@ import { noteRoute, runsOnNotes } from '../core/songPlayback';
 import { barAt } from '../core/bars';
 import { gridOf, type Snap } from '../core/timeline';
 import { useLatest } from './hooks';
+import { useMicTrouble } from './micPermission';
 import { metronomeWhen } from './metronomeWhen';
 import { getSettings, useSettings } from './settings';
 import { soundOn } from './soundOn';
@@ -36,6 +37,8 @@ export interface Recording {
   /** The track that is played and recorded, if any. It is always the one on show. */
   armed: string | null;
   recording: boolean;
+  /** Whether a recording starts by itself once the microphone hears something: with the metronome always on, while the song stands still. */
+  listening: boolean;
   /** Starts recording the track on show, with the song if it does not play yet, or ends the recording. */
   toggle(): void;
   /** Plays a passage from its start and records it into a clip of the track on show. It ends with the passage. */
@@ -58,7 +61,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 }): Recording {
   const { recorder, transport } = engine;
   const { armed, recording } = useSyncExternalStore(recorder.subscribe, recorder.state);
-  const { recordSnap, recordKnobs, takeShift } = useSettings(), when = metronomeWhen(useSettings());
+  const { recordSnap, recordKnobs, takeShift, punchIn: punches } = useSettings(), when = metronomeWhen(useSettings());
   useEffect(() => engine.setTakeShift(takeShift / 1000), [engine, takeShift]);
   const { beatsPerBar, meters } = song;
   const [cells, snapToCells] = useState<Snap>(), snap = recordedSnap(recordSnap, cells);
@@ -189,6 +192,27 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     countIn: () => { const { countIn: on, countInBars } = getSettings(); return on ? countInBars * barAt(latest.current.song, engine.transport.position()).length : 0; },
   }), [engine, recorder, latest]);
 
+  // With the metronome always on, a take starts by itself once the microphone hears something. Not while the song plays, as it would hear that
+  const playing = useSyncExternalStore(transport.subscribe, () => transport.playing), ctx = useSyncExternalStore(engine.subscribe, () => engine.ctx), noMic = useMicTrouble();
+  const waits = micArmed && when === 'always' && !recording && !playing && !punches && !off && !noMic, [listening, setListening] = useState(false);
+  useEffect(() => {
+    if (!waits) return;
+    let over = false, stop: (() => void) | undefined;
+    engine.takes.open().then(() => {
+      if (over) { if (recorder.state().armed !== latest.current.track.id || !latest.current.track.mic) engine.takes.close(); return; }
+      stop = engine.listener.listen(({ from, beatAt, heard: before }) => {
+        if (!ready()) { before.tap.close(); return; }
+        setPunch(null);
+        into.current = undefined;
+        recorder.start();
+        engine.takes.begin(latest.current.track.id, { from, to: Infinity }, before);
+        transport.playAlong(beatAt);
+      });
+      setListening(!!stop);
+    }, (err: unknown) => { if (!over) latest.current.flash(micErrorText(err)); });
+    return () => { over = true; stop?.(); setListening(false); };
+  }, [waits, ctx, track.id, engine, recorder, transport, ready, latest, setPunch]);
+
   const heard = useMemo(() => {
     if (!punch?.hush || !recording) return song;
     if (punch.hush === 'takes') return takesOut(song, punch.trackId, punch.range);
@@ -236,7 +260,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 
   const newSlot = useMemo(() => (slot?.fresh ? { trackId: slot.trackId, sceneId: slot.sceneId } : null), [slot]);
   return useMemo(() => ({
-    armed, recording, heard, newSlot, snapToCells,
+    armed, recording, listening, heard, newSlot, snapToCells,
     launch: (trackId, sceneId) => {
       const p = slotting.current, { song: s } = latest.current, t = s.tracks.find(x => x.id === trackId);
       if (p?.fresh && p.trackId === trackId && p.sceneId === sceneId) { if (p.range.to === Infinity) end(p); return; }
@@ -300,5 +324,5 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
         if (latest.current.track.mic) engine.takes.begin(latest.current.track.id, p);
       });
     },
-  }), [armed, recording, heard, newSlot, recorder, transport, ready, countIn, latest, engine, withMic, setPunch, setSlot, record, end]);
+  }), [armed, recording, listening, heard, newSlot, recorder, transport, ready, countIn, latest, engine, withMic, setPunch, setSlot, record, end]);
 }

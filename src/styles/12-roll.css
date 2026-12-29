@@ -90,7 +90,9 @@
 .pm-led.on{background:var(--on);box-shadow:0 0 calc(8px*var(--glow)) var(--on)}
 .tools .tport .rec.on{background:var(--rec-bg);border-color:var(--bad);color:var(--strong);animation:rec-pulse 1.2s ease-in-out infinite}
 @keyframes rec-pulse{50%{background:var(--ai-deep)}}
-@media (prefers-reduced-motion:reduce){.tools .tport .rec.on{animation:none}}
+/* Waiting to hear someone begin: a dashed edge */
+.tools .tport .rec.waits{border:1px dashed var(--bad);animation:rec-pulse 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.tools .tport .rec:is(.on,.waits){animation:none}}
 /* Around the page as a recording begins (recordFlash.tsx) */
 .rec-flash{position:fixed;inset:0;z-index:205;opacity:0;pointer-events:none;background:color-mix(in srgb,var(--rec) 10%,transparent);box-shadow:inset 0 0 0 4px var(--rec),inset 0 0 70px color-mix(in srgb,var(--rec) 65%,transparent)}
 .trk-arm.on .swled{background:var(--rec);box-shadow:0 0 calc(8px*var(--glow)) var(--rec)}

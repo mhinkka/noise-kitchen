@@ -1,52 +1,18 @@
-// One take from the microphone, from its start until its sound is a WAV file. An AudioWorklet hands over the sound in chunks, each with the
+// One take from the microphone, from its start until its sound is a WAV file. The sound comes in chunks (micTap.ts), each with the
 // time of its first frame on the audio clock, which places the take in the song to the frame. A take keeps all it needs to itself, so that one
 // can come in to its end while the next has begun (see TakeRecorder).
-import { secondsBetween } from '../core/songTime';
+import { secondsBetween, tempoAt } from '../core/songTime';
 import type { BeatRange } from '../core/passage';
 import { beatInTake } from '../core/recordedTake';
 import { encodeBuffer } from './Recorder';
 import { MAX_BYTES } from './samples';
+import { MicTap, type Chunk } from './micTap';
 import type { Transport } from './transport';
-
-/** The processor's name; one registration per audio context. */
-const PROCESSOR = 'nk-take';
-/** Mixes the input to one channel and posts it in chunks of up to 4096 frames, each with its time. Told 'end', it posts what it still has, and then 'ended'. */
-const SOURCE = `registerProcessor('${PROCESSOR}', class extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = new Float32Array(4096); this.n = 0; this.t = 0; this.on = true;
-    this.port.onmessage = e => { if (e.data === 'end') { this.flush(); this.on = false; this.port.postMessage('ended'); } }; }
-  flush() { if (this.n) { this.port.postMessage({ t: this.t, data: this.buf.slice(0, this.n) }); this.n = 0; } }
-  process(inputs) {
-    if (!this.on) return false;
-    const ch = inputs[0];
-    if (!ch || !ch.length) return true;
-    if (this.n === 0) this.t = currentTime;
-    for (let i = 0; i < ch[0].length; i++) { let v = 0; for (const c of ch) v += c[i]; this.buf[this.n++] = v / ch.length; }
-    if (this.n + 128 > this.buf.length) this.flush();
-    return true;
-  }
-});`;
-const registered = new WeakMap<BaseAudioContext, Promise<void>>();
-/** Loads the processor into an audio context, once. */
-export function registerTakes(ctx: AudioContext): Promise<void> {
-  let p = registered.get(ctx);
-  if (!p) {
-    const url = URL.createObjectURL(new Blob([SOURCE], { type: 'text/javascript' }));
-    p = ctx.audioWorklet ? ctx.audioWorklet.addModule(url) : Promise.reject(new Error('no AudioWorklet'));
-    void p.catch(() => {}).then(() => URL.revokeObjectURL(url));
-    registered.set(ctx, p);
-  }
-  return p;
-}
 
 /** The most frames a take holds: what fits in a stored recording as 16-bit mono WAV. */
 const maxFrames = (rate: number) => Math.floor((MAX_BYTES - 44) / 2 / rate) * rate;
-/** How long the processor may take to hand over the last of the sound, in ms. One whose context is closed or held never answers. */
-const LAST_WAIT = 300;
 /** How far the song may be from where a take expects it, in beats, for the take to have gone round one loop all the while. */
 const ASTRAY = 0.1;
-
-/** A chunk of sound from the processor, or its word that there is no more. */
-type Message = { t: number; data: Float32Array } | 'ended';
 
 /** A take that is complete: its sound, and where it goes. */
 export interface FinishedTake {
@@ -67,6 +33,8 @@ export interface FinishedTake {
 /** What a take is made of. bounds: the beats to record, if not all; delay: how late the sound comes in, in seconds. */
 export interface TakeParts {
   ctx: AudioContext; stream: MediaStream; trackId: string; bounds?: BeatRange; delay: number; transport: Transport;
+  /** What was heard before the take was asked for, if it goes on with that: it may begin before the song does, from bounds on. */
+  heard?: { tap: MicTap; chunks: readonly Chunk[] };
   /** Called once no more sound comes in, when the microphone can be let go of. */
   released(): void;
   /** Called with the take once it is complete, unless nothing was recorded. */
@@ -75,9 +43,9 @@ export interface TakeParts {
 
 /** A take being recorded. It records from the moment it is made. */
 export class MicTake {
-  private readonly source: MediaStreamAudioSourceNode;
-  private readonly node: AudioWorkletNode;
-  private readonly sink: GainNode;
+  private readonly tap: MicTap;
+  /** What came in before it was known when the song starts, for a take that begins before that. */
+  private waiting: Chunk[];
   private readonly rate: number;
   private chunks: Float32Array[] = [];
   private frames = 0;
@@ -93,17 +61,11 @@ export class MicTake {
   private done = false;
 
   constructor(private readonly parts: TakeParts) {
-    const { ctx, stream } = parts;
+    const { ctx, stream, heard } = parts;
     this.rate = ctx.sampleRate;
-    this.source = new MediaStreamAudioSourceNode(ctx, { mediaStream: stream });
-    this.node = new AudioWorkletNode(ctx, PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    // A node is run only while it leads to the speakers: silently here
-    this.sink = new GainNode(ctx, { gain: 0 });
-    this.source.connect(this.node).connect(this.sink).connect(ctx.destination);
-    this.node.port.onmessage = e => {
-      const m = e.data as Message;
-      if (m === 'ended') this.finish(); else this.take(m);
-    };
+    this.waiting = [...heard?.chunks ?? []];
+    this.tap = heard?.tap ?? new MicTap(ctx, stream);
+    this.tap.listen(c => this.take(c), () => this.finish());
   }
 
   /** The microphone it records. */
@@ -126,16 +88,14 @@ export class MicTake {
   /** Asks for the last of the sound, and waits for it. */
   private collect() {
     if (this.done) return;
-    this.node.port.postMessage('end');
-    setTimeout(() => this.finish(), LAST_WAIT);
+    this.tap.end();
   }
 
   /** Lets go of the microphone and hands the take on, if anything was recorded. */
   private finish() {
     if (this.done) return;
     this.done = true;
-    this.node.port.onmessage = null;
-    for (const n of [this.source, this.node, this.sink]) n.disconnect();
+    this.tap.close();
     this.parts.released();
     const { beat, frames, rate, until, loop, full, parts: { trackId, finished } } = this;
     if (beat === undefined || !frames) return;
@@ -157,16 +117,28 @@ export class MicTake {
   }
 
   /** Takes a chunk: what came before the song started, in the count-in, is left out; the first frame after it fixes where the take is. */
-  private take({ t, data }: { t: number; data: Float32Array }) {
+  private take(chunk: Chunk) {
+    if (this.full) return;
+    // The song it began before is not placed yet
+    if (this.parts.heard && this.parts.transport.startsAt === undefined && !this.songOver) { this.waiting.push(chunk); return; }
+    const all = [...this.waiting, chunk];
+    this.waiting = [];
+    for (const c of all) this.add(c);
+  }
+
+  private add({ t, data }: Chunk) {
     if (this.full) return;
     const { rate } = this, { transport, bounds, delay } = this.parts;
     if (this.beat === undefined) {
       const { startsAt } = transport, heard = t - delay;
-      if (this.songOver || startsAt === undefined || heard + data.length / rate <= startsAt) return;
-      const skip = Math.max(0, Math.ceil((startsAt - heard) * rate - 1e-6)); // a hair over a frame is rounding, not a frame
+      if (this.songOver || startsAt === undefined) return;
+      const earliest = this.parts.heard ? -Infinity : startsAt;
+      if (heard + data.length / rate <= earliest) return;
+      const skip = Math.max(0, Math.ceil((earliest - heard) * rate - 1e-6)); // a hair over a frame is rounding, not a frame
       data = data.subarray(skip);
       // The transport knows the beat only of the last moment, so the place is fixed as the first chunk comes in
-      let beat = transport.beatOf(heard + skip / rate);
+      const first = heard + skip / rate;
+      let beat = first < startsAt ? transport.beatOf(startsAt) - (startsAt - first) * tempoAt(transport.tempo, transport.beatOf(startsAt)) / 60 : transport.beatOf(first);
       if (bounds && beat < bounds.from) {
         // A passage counts in before its start, and a stretch of the song has some bars before it: the take starts where they end
         const cut = Math.round(secondsBetween(transport.tempo, beat, bounds.from) * rate);

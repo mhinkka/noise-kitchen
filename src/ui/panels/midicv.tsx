@@ -2,7 +2,7 @@
 import { usePanel, useAudio } from '../context';
 import { Grow, J, K, Knobs, Led, Outs, T } from '../controls';
 import { useLiveNotes } from '../liveNotes';
-import { useMidiInput } from '../midi';
+import { useMidiInput, useMidiTrouble } from '../midi';
 import { VirtualJacks } from '../virtualJacks';
 import { type MidiCvAudio, VOICES } from '../../modules/midicv';
 
@@ -11,7 +11,7 @@ export default function MidiCvPanel() {
   const audio = useAudio<MidiCvAudio>();
   const { mod } = usePanel();
   const player = useLiveNotes(audio, ['midi']);
-  const status = useMidiInput(d => player()?.midi(d));
+  const noMidi = useMidiTrouble(), status = useMidiInput(d => player()?.midi(d));
   const told = `${status}${mod.params.poly < 0.5 ? ' · Mono: voice 1' : ''}`;
   return <>
     <Knobs cols={4}>
@@ -22,7 +22,7 @@ export default function MidiCvPanel() {
     </Knobs>
     <div className="ledrow midileds">
       <span role="group" aria-label="Voices playing">{VOICES.map(v => <Led key={v} color="var(--on)" get={() => (audio()?.isOn(v - 1) ? 1 : 0)} />)}</span>
-      <p className="hint" data-tip={told}>{told}</p>
+      <p className="hint" data-tip={noMidi ?? told}>{told}</p>
     </div>
     <Grow />
     <VirtualJacks kind="notes" />

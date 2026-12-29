@@ -2886,3 +2886,21 @@ Who wants the app as an artifact of their own should not need Node to build it. 
 - **Not beside the app on GitHub Pages:** a click would open it there, without our security policy and with the same storage as the app.
 - **Not as an artifact of the workflow:** those need a GitHub account and expire. Nor committed, at 5 MB a build.
 - **The tag moves with the file,** as GitHub offers the source code of the tag beside it, and the license asks for the source of what is given out.
+
+## 220. What a device is missing for is greyed out, with the reason
+
+A button for the microphone or a MIDI device that cannot work is disabled, and its tooltip says what is in the way: no such feature in the browser, the page around ours (as on claude.ai), a refusal, or nothing connected.
+
+- **Only what is known disables.** Where a browser does not say, the button stays, and trying it tells. In a frame, a refusal is taken for the frame's.
+- **On claude.ai the microphone is asked for on first use,** and until then the browser calls it forbidden. So there it is greyed out only once it has been tried and refused.
+- **What is on can always be switched off.** Nothing hides, so that one can read why.
+- **No MIDI device connected disables nothing:** one can be plugged in at any time, and is found.
+
+## 221. A recording may start by itself, only while the song stands still
+
+With the metronome always on and the microphone armed, the first sound starts a recording. It listens only while the song stands still: the microphone would hear the song from the speakers, and every Play would record.
+
+- **The clicks are heard too.** Moments with a click count only if they are much louder than the clicks have been; a sound still there after a click is taken to have begun with it.
+- **It must have been quiet first,** or what rings on after Stop would start the next take.
+- **The song joins the metronome,** not the other way round, as the player has the beat already. A sound up to a quarter of a beat before a bar line is meant for that bar.
+- **Not with Punch in,** which has a place of its own.

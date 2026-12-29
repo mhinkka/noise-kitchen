@@ -1,6 +1,7 @@
 // INPUT: sound from the computer's microphone or line input, and the recordings on its track, as two audio outputs.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
-import { hasMicrophone, micErrorText, NO_MIC, openMicrophone } from '../audio/microphone';
+import { hasMicrophone, NO_MIC } from '../audio/micAccess';
+import { micErrorText, openMicrophone } from '../audio/microphone';
 import { param, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';

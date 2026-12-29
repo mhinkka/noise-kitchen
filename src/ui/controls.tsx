@@ -5,7 +5,7 @@ import { clamp, fromNorm, parseValue, toNorm } from '../core/params';
 import { canAutomate, lineOf } from '../core/automation';
 import { knobPlace } from '../core/trackLines';
 import type { MidiMap, ParamDef, PortKind } from '../core/types';
-import { midiSupported, useControllerDevice } from './midi';
+import { useControllerDevice, useMidiTrouble } from './midi';
 import { usePanel } from './context';
 import { useKnobMark, type KnobMark } from './controller/knobMarks';
 import { LONG_PRESS, LONG_PRESS_SLOP } from './gestures';
@@ -295,6 +295,7 @@ export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSe
     return () => { cancelAnimationFrame(t); removeEventListener('pointerdown', down, true); };
   }, [close]);
 
+  const trouble = useMidiTrouble();
   const apply = () => {
     const v = parseValue(pd, text, value);
     if (v === null) { setBad(true); input.current?.select(); return; }
@@ -320,7 +321,7 @@ export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSe
         {was !== undefined && <button type="button" onClick={() => { onSet(was); onClose(); }} title={`Back to ${fmt(was)}, as in the original instrument`}>Original</button>}
         {!onLearn ? null : midi
           ? <button type="button" onClick={() => { onUnmap?.(); onClose(); }} title={`Played by CC ${midi.cc}, channel ${midi.ch}`}>Forget MIDI CC {midi.cc}</button>
-          : <button type="button" disabled={!midiSupported()} title={midiSupported() ? 'Then move a knob or slider on your MIDI controller' : 'This browser has no Web MIDI'}
+          : <button type="button" disabled={!!trouble} title={trouble ?? 'Then move a knob or slider on your MIDI controller'}
             onClick={() => { onLearn(); onClose(); }}>MIDI learn</button>}
       </div>
       {line !== undefined && (
@@ -347,10 +348,10 @@ export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSe
 
 /**
  * On/off button bound to 0/1 parameter p. labels: text when off and when on (default: the parameter label). A right-click, or holding a
- * finger on it, offers a line to follow along the song.
+ * finger on it, offers a line to follow along the song. trouble: why it cannot be switched on, if it cannot.
  */
-export function T({ p, labels, className = 'tg', onToggle }: {
-  p: string; labels?: [string, string]; className?: string; onToggle?(on: boolean): void;
+export function T({ p, labels, className = 'tg', onToggle, trouble }: {
+  p: string; trouble?: string | null; labels?: [string, string]; className?: string; onToggle?(on: boolean): void;
 }) {
   const { mod, a } = usePanel();
   const { pd, value, tip, title, set } = useParam(p), { can, lined, heard, turned } = useLine(pd);
@@ -374,7 +375,7 @@ export function T({ p, labels, className = 'tg', onToggle }: {
     onToggle?.(to);
   };
   return <>
-    <button ref={el} className={className + (on ? ' on' : '')} data-turned={turned} aria-pressed={on} aria-label={pd.label} data-tip={tip && (lined ? `${tip} ${FOLLOWS}` : tip)} data-tip-title={title} onClick={click}
+    <button ref={el} className={className + (on ? ' on' : '')} data-turned={turned} aria-pressed={on} aria-label={pd.label} disabled={!!trouble && !on} data-tip={trouble ?? (tip && (lined ? `${tip} ${FOLLOWS}` : tip))} data-tip-title={title} onClick={click}
       onContextMenu={can ? e => { e.preventDefault(); letGo(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
       onPointerDown={can ? e => {
         letGo();

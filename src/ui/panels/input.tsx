@@ -3,12 +3,13 @@ import { useRef } from 'react';
 import { useAudio } from '../context';
 import { Grow, J, K, Knobs, Outs, PortRow, T } from '../controls';
 import { useRaf } from '../hooks';
+import { useMicTrouble } from '../micPermission';
 import { type InputAudio, FULL } from '../../modules/input';
 
 /** A level light and the status line. */
 function InputState() {
   const audio = useAudio<InputAudio>();
-  const led = useRef<HTMLSpanElement>(null), text = useRef<HTMLParagraphElement>(null);
+  const led = useRef<HTMLSpanElement>(null), text = useRef<HTMLParagraphElement>(null), trouble = useMicTrouble();
   useRaf(() => {
     const m = audio();
     if (!m) return;
@@ -22,7 +23,7 @@ function InputState() {
     if (text.current && text.current.textContent !== m.status) text.current.textContent = m.status;
   });
   return <>
-    <div className="inrow"><T p="on" labels={['On', 'On']} /><span className="led" ref={led} title="Input level: red when clipping" /></div>
+    <div className="inrow"><T p="on" labels={['On', 'On']} trouble={trouble} /><span className="led" ref={led} title="Input level: red when clipping" /></div>
     <p className="hint instatus" ref={text} />
   </>;
 }

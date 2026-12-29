@@ -105,6 +105,8 @@ export class Transport implements SongClock {
   /** Where the song's last bar ends; undefined for a song without clips. */
   private end?: number;
   private counting = 0;
+  /** Which beat is at a time, for a song that joins in with something under way (see playAlong). */
+  private along?: (t: number) => number;
   private due: readonly Span[] = [];
   private count = 0;
   private started = 0;
@@ -253,12 +255,22 @@ export class Transport implements SongClock {
     this.on = true;
     this.started++;
     this.until = until;
+    this.along = undefined;
     this.begins = undefined;
     this.counting = countIn;
     this.held.clear();
     this.cursor = { beat: this.cursor.beat, time: -1, jump: true };
     this.recent = [];
     this.tell();
+  }
+
+  /** Plays from the beat that beatAt has for the time the song starts at, so as to join in with what is under way, such as the metronome alone. */
+  playAlong(beatAt: (t: number) => number) {
+    if (this.on) return;
+    // Not by seek, which tells everyone of a song that stands still: a take begun just before would end
+    this.cursor = { beat: Math.max(0, beatAt(this.host.now())), time: -1, jump: true };
+    this.play();
+    this.along = beatAt;
   }
 
   /**
@@ -453,6 +465,8 @@ export class Transport implements SongClock {
     }
     if (cursor.time < 0) {
       cursor = { ...cursor, time: Math.max(now + LEAD, this.quiet) + this.counting * 60 / tempoAt(this.map, cursor.beat) };
+      if (this.along) cursor.beat = Math.max(0, this.along(cursor.time));
+      this.along = undefined;
       this.begins = cursor.time;
     }
     // After a hold-up, such as a tab in the background, the song goes on from where it was
@@ -484,7 +498,7 @@ export class Transport implements SongClock {
     this.due = [];
     this.recent = [];
     this.quiet = 0; // the new clock starts over
-    this.begins = undefined;
+    this.begins = this.along = undefined;
     this.counting = 0;
     this.cursor = { beat, time: -1, jump: true };
   }
