@@ -11,9 +11,7 @@ import { useLift, type Lift } from './lift';
 import { useModuleColors } from './moduleColors';
 import { FeedBadge } from './songFeed';
 import { panelOf } from './panels';
-
-/** Width of one rack unit (HP) in pixels. */
-const HP_PX = 15;
+import { HP_PX } from './rackUnit';
 
 /** A module in the rack. lift: it is being dragged, and is drawn under the pointer, lifted out of its slot. */
 export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, learn, ports, was, feeds, wide }: {
@@ -41,6 +39,15 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
     </section>
     <i className="rowbreak-end" />
   </>;
+  // Empty space is all handle too, but for the edge that sets its width
+  if (def.spaceOf) return (
+    <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was, feeds, wide }}>
+      <section ref={el} className={cls + ' indent'} data-mod={mod.id} style={{ width: (mod.params[def.spaceOf] ?? def.hp) * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+        <div className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onContextMenu={menu} />
+        <Body />
+      </section>
+    </PanelContext.Provider>
+  );
   return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was, feeds, wide }}>
       <section ref={el} className={cls} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>

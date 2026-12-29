@@ -37,6 +37,7 @@ import wave from './wave';
 import seqsw from './seqsw';
 import sw from './switch';
 import newrow from './newrow';
+import indent from './indent';
 import noise from './noise';
 import plate from './plate';
 import quant from './quant';
@@ -66,7 +67,7 @@ import sub from './sub';
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
   keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, wave, sampler, multi, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow, sub, missing,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow, indent, sub, missing,
 };
 
 // Each colour is worked out as it is asked for, as the user may change those of the families

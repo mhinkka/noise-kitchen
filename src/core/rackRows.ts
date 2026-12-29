@@ -1,4 +1,8 @@
-// Rules for NEW ROW strips in the rack: where one lands when it is dragged into the empty space at the end of a row.
+// Rules for the modules that only arrange the rack: which they are, and where a NEW ROW strip lands when it is dragged into the empty space at the end of a row.
+import type { ModuleDef } from './types';
+
+/** Whether a module only arranges the rack, as NEW ROW and INDENT do: it has nothing to patch, hear or tell of. */
+export const onlyArranges = (d: ModuleDef) => !!d.rowBreak || !!d.spaceOf;
 
 /**
  * The order of the modules with the strip `strip` dropped in the empty end of a row. at: its place among the others

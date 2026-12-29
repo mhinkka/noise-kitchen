@@ -4,6 +4,7 @@ import { defOf, isSub } from './subpatch';
 import { instrumentCategories, tidyCategory } from './categories';
 import { tidyGm, type GmProgram } from './generalMidi';
 import { isSameName } from './origin';
+import { onlyArranges } from './rackRows';
 import type { ModType, ModuleState, Patch } from './types';
 
 /** Instrument categories live in core/categories.ts; re-exported here for the code that uses both. */
@@ -65,7 +66,7 @@ export function moduleSummary(p: Patch): ModuleUse[] {
   const uses = new Map<string, ModuleUse>();
   for (const m of p.modules) {
     const d = defOf(m);
-    if (d.rowBreak) continue; // only arranges the rack
+    if (onlyArranges(d)) continue; // only arranges the rack
     const key = (isSub(m) ? 'sub:' : '') + d.name, u = uses.get(key);
     if (u) u.count++;
     else uses.set(key, { name: d.name, color: d.color, count: 1,

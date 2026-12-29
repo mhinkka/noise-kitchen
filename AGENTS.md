@@ -26,7 +26,7 @@ What a user can do is in the README, which is also what the assistant in the app
 | Themes, sizes, toolbars, tooltips, lyrics and Present, Welcome | [docs/code/views.md](docs/code/views.md) |
 | Memory, audio contexts, the CPU meter, resting voices | [docs/code/memory-and-load.md](docs/code/memory-and-load.md) |
 
-The plans the features were built from are `docs/*-plan.md`, each linked from the file above that covers it. All are built, except for a few phases marked there as open or only if needed.
+The plans the features were built from are `docs/*-plan.md`, each linked from the file above that covers it. All are built, except for a few phases marked there as open or only if needed, and [rack templates](docs/rack-templates-plan.md).
 
 **Keep this file short,** as it is read at the start of every session. How a feature works goes in its file in `docs/code/`, why it is so in a decision record, and here only a rule that people break who did not know of it.
 

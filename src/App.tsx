@@ -33,6 +33,7 @@ import { mapLevels, SubPath } from './core/subPath';
 import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
 import { categorizeSong, describeSong, freshSong, ownSong, renameSong, songName } from './core/songShare';
+import { onlyArranges } from './core/rackRows';
 import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, onSampleSounds, sampleName } from './audio/samples';
@@ -150,6 +151,7 @@ import { chooseKnob } from './core/controllerKnobs';
 import { MixerButton } from './ui/mixerButton';
 import { PresentButton } from './ui/present/presentButton';
 import { PresentView } from './ui/present/presentView';
+import { fullScreen } from './ui/present/useFullScreen';
 import { stripOrder } from './ui/stripDrag';
 import { useRecording } from './ui/useRecording';
 import { useKnobTurns } from './ui/useKnobTurns';
@@ -661,9 +663,9 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   };
   /** Opens a file that is no sound: a song, an instrument or something copied by what its text says, or else a MIDI or tracker file. */
   const openFile = (f: File) => { if (/\.(json|txt)$/i.test(f.name) || f.type === 'application/json') void appClipboard.open(f); else if (/^(image|video|text)\/|pdf$/.test(f.type)) flash(`${f.name}: this kind of file cannot be opened here.`); else void midi.open(f); };
-  /** Opens a song from the Welcome dialog and plays it. */
+  /** Opens a song from the Welcome dialog and plays it, presented over the whole screen. */
   // Presented, as a first song is to be heard and seen; its tracks are what closing that shows
-  const welcomeSong = (s: Song) => { songActions.onLoad(s); showView('tracks'); setSettings({ present: true }); soundOn(engine); playWhenReady(); };
+  const welcomeSong = (s: Song) => { fullScreen.set(true); /* at once, while the press counts */ songActions.onLoad(s); showView('tracks'); setSettings({ present: true }); soundOn(engine); playWhenReady(); };
   /** After a MIDI or tracker file has been imported: from Welcome, the song shows as its tracks, as an example song does. */
   /** Shows a track in place of the dialog that named it. */
   const showTrackOf = (id: string) => { closeDialog(); if (settings.view === 'instrument') showView('split'); showTrack(id); };
@@ -1363,7 +1365,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
         ...(subs.length === 1 ? [{ act: 'savesub', label: 'Save to My sub-patches' }] : []),
         ...(subs.length === 1 && isSavedSub(subs[0].sub!.name) ? [{ act: 'forgetsub', label: 'Remove from My sub-patches' }] : []),
       ] : []),
-      ...(ids.length === 1 && patch.modules.some(m => m.id === ids[0] && !defOf(m).rowBreak) ? [{ act: 'properties', label: 'Module properties…', sep: true }] : []),
+      ...(ids.length === 1 && patch.modules.some(m => m.id === ids[0] && !onlyArranges(defOf(m))) ? [{ act: 'properties', label: 'Module properties…', sep: true }] : []),
       ...(presets ? [{ act: 'presets', label: 'Presets…' }] : []),
       ...subMenu('knobs', 'Knobs', [{ act: 'init', label: `Initialize${n}` }, { act: 'rand', label: `Randomize${n}` }]),
       { act: 'all', label: 'Select all modules', keys: 'Ctrl+A', sep: true },

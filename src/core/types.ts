@@ -16,7 +16,7 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type built into the app. Each one has a file in src/modules. */
 export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'spectrum' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'wave' | 'multi' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'eq' | 'vocoder' | 'room' | 'arp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
-  | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'sub' | 'missing';
+  | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'indent' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
 export type CustomType = `lib:${string}`;
 /** Every module type: built in, or registered at run time (see modules/index.ts registerModule). */
@@ -54,6 +54,8 @@ export interface ModuleDef {
   family?: string;
   /** A bare strip, without a name, buttons or jacks, after which the rack starts a new row. */
   rowBreak?: boolean;
+  /** Empty space, without a name, buttons or jacks: the id of the parameter that says how wide it is, in HP. */
+  spaceOf?: string;
 }
 
 /** User documentation for a module, shown in its help window and in tooltips. */

@@ -66,4 +66,4 @@ Any element with `data-tip` (and optionally `data-tip-title`) gets the page's to
 
 ## Welcome
 
-`ui/welcomeDialog.tsx` shows at the first visit, which `WelcomeState` (`ui/welcomeState.ts`) decides in `main.tsx`: when nothing is saved yet, and not where the address asks for something. To play a song just opened, use `usePlayWhenReady`: the engine has it only after the next render.
+`ui/welcomeDialog.tsx` shows at the first visit, which `WelcomeState` (`ui/welcomeState.ts`) decides in `main.tsx`: when nothing is saved yet, and not where the address asks for something. A song opened from it is presented in full screen, which must be asked for first of all, while the press still counts (`fullScreen.set`). To play a song just opened, use `usePlayWhenReady`: the engine has it only after the next render.

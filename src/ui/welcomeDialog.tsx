@@ -97,7 +97,7 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClos
             <li><b>Change the sound:</b> drag a knob up or down. Drag from one jack to another to connect them with a cable. Undo takes back anything you try.</li>
             <li><b>Ask what something is:</b> point at any knob or jack to read about it, or press <b>?</b> on a module for its full help.</li>
             <li><b>Play and stop the song</b> with Space. The three buttons at the top left show the tracks, the instrument, or both.</li>
-            <li><b>Sing along:</b> a song you open here is presented, with its words, if it has any, over a picture that moves with it. Press <b>Present</b> at the top to see its tracks, and again to come back.</li>
+            <li><b>Sing along:</b> a song you open here fills the screen, with its words, if it has any, over a picture that moves with it. Press Esc to leave the full screen, then <b>Present</b> at the top to see its tracks, and again to come back.</li>
             <li><b>Look inside a song:</b> among its tracks, click the name of a track to see the instrument that plays it, and turn its knobs as it plays.</li>
             <li><b>Find more</b> in the Song and Instrument menus. What you make is kept in this browser; save it under a name to find it again.</li>
           </ul>
