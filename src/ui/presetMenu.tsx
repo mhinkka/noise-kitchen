@@ -16,6 +16,8 @@ import { instrumentStore, readLibrary } from './library';
 import { instrumentName, moduleSummary, type ExampleInfo } from '../core/instrumentInfo';
 import { instrumentEntries } from './copyEntries';
 import { gmMenu } from './gmMenu';
+import type { RackTemplate } from '../core/rackTemplates';
+import { newEntries } from './templates/templateMenu';
 import type { InstrumentRef } from './properties/tipOpens';
 import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries';
 
@@ -23,7 +25,7 @@ import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries'
 export const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
 
 /** The Instrument menu's quick actions. */
-export type MenuAction = 'manage' | 'copy' | 'new' | 'clear' | 'match';
+export type MenuAction = 'manage' | 'copy' | 'clear' | 'match' | 'templates' | 'saveTemplate';
 
 /** The entry that turns an instrument's knobs until it sounds like a recording, in every menu of instruments. */
 export const matchEntry = (onSelect: () => void): MenuItem => ({ key: 'match', label: 'Match to a recording…', title: 'Turns the knobs of this instrument, or of the best of a kind, until a note on it sounds as much like a note of a recording as it can. You compare them by ear before anything changes.', onSelect });
@@ -92,10 +94,12 @@ export function instrumentLists(list: readonly InstrumentChoice[], also: readonl
  * The Instrument button and menu; onLoad gets a chosen patch and its name, onAction a quick action.
  * inRack, read each time the menu opens, badges the modules in Instruments by Module the rack holds.
  */
-export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack }: {
+export function InstrumentMenu({ name, patch, onLoad, onNew, onAction, onReload, inRack }: {
   /** The rack's instrument, whose name, description and modules the menu button's tooltip shows. */
   name: string; patch: Patch;
   onLoad: LoadInstrument;
+  /** Begins a new instrument with a template's rack. */
+  onNew(t: RackTemplate): void;
   /** Puts the instrument back to its original; undefined if it has none. */
   onReload?(): void;
   onAction(a: MenuAction): void; inRack(): ReadonlyMap<ModType, number>;
@@ -119,7 +123,8 @@ export function InstrumentMenu({ name, patch, onLoad, onAction, onReload, inRack
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
       matchEntry(() => onAction('match')),
-      { key: 'new', label: 'New instrument', onSelect: () => onAction('new') },
+      ...newEntries('Empties this track’s rack, to build an instrument in.', onNew, () => onAction('templates')),
+      { key: 'save-template', label: 'Save as template…', title: 'Keeps this rack to begin new instruments from, with its modules, knobs and cables.', onSelect: () => onAction('saveTemplate') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       saved,
       {

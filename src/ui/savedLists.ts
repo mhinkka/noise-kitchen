@@ -1,11 +1,11 @@
-// Where the lists of saved songs, instruments, sub-patches and module presets are kept: IndexedDB, as they can outgrow the 5 MB of localStorage,
+// Where the lists of saved songs, instruments, sub-patches, module presets and rack templates are kept: IndexedDB, as they can outgrow the 5 MB of localStorage,
 // where they were before. The stores read and write a list at once, as they did there (Facade): it is held in memory, and written behind. See decision 147.
 import { KeptValues } from '../audio/keptValues';
 import { mergedLists } from '../core/savedLists';
 import { savedChanged } from './savedChanges';
 
 /** The lists kept here, by the keys they had in localStorage, which backups still give them. */
-export const LIST_KEYS = ['modsynth.songs.v1', 'modsynth.library.v1', 'modsynth.subs.v1', 'modsynth.modpresets.v1'] as const;
+export const LIST_KEYS = ['modsynth.songs.v1', 'modsynth.library.v1', 'modsynth.subs.v1', 'modsynth.modpresets.v1', 'modsynth.templates.v1'] as const;
 /** Tells, in localStorage, that IndexedDB has lists: so that they are known to be missing when it cannot be read. */
 const MARK = 'modsynth.listsmoved.v1';
 /** How long the app waits for IndexedDB as it starts, in ms, before it goes on without. */

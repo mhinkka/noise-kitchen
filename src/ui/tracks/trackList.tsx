@@ -103,6 +103,7 @@ import { controlSize } from '../controlSize';
 import { useMouseLane } from './useMouseLane';
 import { useTrackLoads } from './useTrackLoads';
 import { useKeptScroll } from '../viewMemory';
+import { defaultTemplate } from '../templates/templateStore';
 import { useScrolledToStart, useSongCount } from '../otherSong';
 
 /** How far the middle of a dragged track is below the last of its group when it leaves it, in its own height: there it rests at a half. */
@@ -522,7 +523,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                 look={lines.at?.trackId === '' && lines.at.knob === knobKey(master) ? lines.at : null} onShow={noTrack} flash={flash} />
             </div>
           )}
-          <div className="trk-below" title="Double-click to add an empty track" onDoubleClick={() => onAdd({ modules: [], cables: [] }, '')} />
+          <div className="trk-below" title="Double-click to add an empty track" onDoubleClick={() => onAdd(defaultTemplate().patch, '')} />
           {!launch && shown.loop && <div className={'tl-span' + (shown.loop.off ? ' off' : '')} style={{ left: head + shown.loop.start * zoom, width: (shown.loop.end - shown.loop.start) * zoom }} aria-hidden="true" />}
           {!launch && <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />}
           {!launch && <CursorLine className="tl-head tl-cursor" xOf={at => (at.apart ? null : head + at.beat * zoom)} />}

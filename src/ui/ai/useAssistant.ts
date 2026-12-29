@@ -72,12 +72,12 @@ export interface OpenDialogs {
   /** Properties of something that is not in the song, over all others. */
   stored?: 'song' | 'instrument' | 'modules';
   settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
-  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | null;
+  midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | 'templates' | 'saveTemplate' | null;
 }
 
 /** The titles of the dialogs App keeps in one state. */
 const OTHER: Record<NonNullable<OpenDialogs['other']>, string> = {
-  samples: 'Samples', sample: 'Sample properties', analyse: 'Analyse (a picture of a sound)', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', modifySong: 'Modify the song with the assistant', saveMidi: 'Save MIDI file',
+  samples: 'Samples', sample: 'Sample properties', analyse: 'Analyse (a picture of a sound)', share: 'Share instrument', export: 'Export instrument audio', song: 'Song properties', shareSong: 'Share song', exportSong: 'Export song audio', modifySong: 'Modify the song with the assistant', saveMidi: 'Save MIDI file', templates: 'Rack templates', saveTemplate: 'Rack templates',
 };
 
 /** The title of the dialog open, the topmost first, or null. help: the name of the module whose documentation is open. */

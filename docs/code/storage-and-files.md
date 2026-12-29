@@ -4,7 +4,7 @@ What is kept in the browser, and what leaves or enters it. Part of the guide to 
 
 ## Where things are saved
 
-- The lists of saved songs, instruments, sub-patches and module presets are in IndexedDB, through `savedLists` (`ui/savedLists.ts`): it holds them in memory, so they are read and written at once with `getItem` and `setItem`, as in `localStorage`, and writes behind.
+- The lists of saved songs, instruments, sub-patches, module presets and rack templates are in IndexedDB, through `savedLists` (`ui/savedLists.ts`): it holds them in memory, so they are read and written at once with `getItem` and `setItem`, as in `localStorage`, and writes behind.
 - `main.tsx` awaits `savedLists.open()` before anything else, which also moves there what an older version left in `localStorage`.
 - Read nothing of them while a file is being loaded.
 - A new list that can grow large goes in `LIST_KEYS`.
@@ -35,6 +35,10 @@ What is kept in the browser, and what leaves or enters it. Part of the guide to 
 - Songs are stored in parts, each once (`core/undoParts.ts`): what is large and often unchanged within a song belongs in `PLACES` there.
 - A step with a `Deed` cannot be stored, nor any before it.
 - `SongStore` keeps each tab's own song in `sessionStorage` too. See decision 185.
+
+## Rack templates
+
+A template is a rack that a new instrument begins with ([plan](../rack-templates-plan.md), decision 209). `core/rackTemplates.ts` has the rules, `presets/templates.ts` the built-in ones and `ui/templates/` the store, the menu entries and the dialog. **Where the user asks for a new, empty rack, give `defaultTemplate().patch`,** not `{ modules: [], cables: [] }`; a rack the app is to fill itself, as an import does, stays empty.
 
 ## Deleting what is saved
 

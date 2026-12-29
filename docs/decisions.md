@@ -2798,3 +2798,10 @@ A key held on *Radio drums* struck a drum, and TRIGS did not run. The transport 
 
 - **It now plays any instrument that takes notes,** unless a panel on the rack does so itself.
 - **TRACK IN ticks its Clock while a key is held and the song is stopped,** at the song's tempo and from a Reset, or what it clocks would still wait for the song.
+
+## 209. New instruments begin with a template
+
+- **A template is no instrument:** it has no name, description, category or program to give, and is in no list of instruments, so ‹ › and searching never come upon one. It has a store of its own.
+- **The default is a setting that names a template,** not a mark on it, so that a built-in one can be it too. It says whether it is the user's own, as the two may share a name (record 186). When it is deleted new racks are empty, and when Undo brings it back it is the default again.
+- **The empty rack is a template as well, and the default at first,** so nothing changed for anyone by itself.
+- **Only racks the user asks for begin with it.** A track for a recording or an import stays empty.

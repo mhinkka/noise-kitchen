@@ -2,6 +2,7 @@
 // A small store outside React, so animation loops and the tooltip can read it without re-rendering.
 import { VISUALIZERS, type VisualizerId } from '../core/visualizers';
 import { tidyDrumLayout } from '../core/drumLayout';
+import { tidyTemplateRef, type TemplateRef } from '../core/rackTemplates';
 import type { DrumLayout } from '../core/types';
 import { levelOf, type ImproveLevel } from '../core/ai/keepRule';
 import { clamp } from '../core/params';
@@ -170,6 +171,8 @@ export interface Settings {
   padDrums: boolean;
   /** The rows and pads that a new drum kit starts with; without it, the usual ones (core/drumLayout.ts). */
   newDrums?: DrumLayout;
+  /** The template that new instruments begin with; without it, the empty one (ui/templates/templateStore.ts). */
+  rackTemplate?: TemplateRef;
   /** The toolbar items that always show, as "tracks.snap", and the toolbars that show everything on several lines, by id (ui/toolbar.tsx). */
   toolbarPins: string[];
   toolbarLines: string[];
@@ -255,7 +258,7 @@ function load(): Settings {
     s.aiModel = modelIdOf(s.aiModel); s.aiEffort = effortOf(s.aiEffort); s.assistantOpen = !!s.assistantOpen; s.aiWebSearch = !!s.aiWebSearch; s.aiNextSteps = s.aiNextSteps !== false;
     s.improveMidi = !!s.improveMidi; s.improveLevel = levelOf(s.improveLevel);
     s.controllerBar = !!s.controllerBar; s.controllerGuide = !!s.controllerGuide; s.midiShow = !!s.midiShow;
-    s.newDrums = tidyDrumLayout(s.newDrums);
+    s.newDrums = tidyDrumLayout(s.newDrums); s.rackTemplate = tidyTemplateRef(s.rackTemplate);
     s.moduleColors = tidyFamilyColors(s.moduleColors); s.oneModuleColor = !!s.oneModuleColor;
     if (!/^#[0-9a-f]{6}$/.test(s.moduleColor)) s.moduleColor = d.moduleColor;
     for (const k of ['cablePalette', 'trackPalette', 'sectionPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];

@@ -1,6 +1,6 @@
 # Plan: templates for racks
 
-Nothing of this is built yet.
+Phases 1 and 2 are built, as described in decision 209 of [decisions.md](decisions.md). Phase 3 is only if wanted.
 
 ## The trouble
 
@@ -23,7 +23,7 @@ So templates never show among the instruments, nor in stepping with ‹ › or i
 - **New instrument** (Instrument menu and *Add track*) begins with the default template. Its tooltip names it.
 - **New from template** beside it opens a list: the user's own, then the built-in ones, with the default marked. Choosing one begins with it this once.
 - **Save as template…** in the Instrument menu asks for a name, with a box *Use for new instruments*. A name already in use asks before it replaces.
-- **Rack templates…** at the end of the list opens a small dialog: make default, rename, delete (undoable, as with everything saved). To change a template, begin with it and save it under the same name.
+- **Rack templates…** at the end of the list opens the same dialog, which also has: make default, rename, delete (undoable, as with everything saved). To change a template, begin with it and save it under the same name.
 
 ### Built-in templates
 
@@ -32,9 +32,9 @@ So templates never show among the instruments, nor in stepping with ‹ › or i
 | Empty | Nothing. **The default until the user chooses another,** so nothing changes for anyone by itself |
 | Voice | KEYS, VCO, VCF, ADSR, VCA, AUDIO, patched so that it sounds |
 | Voice from the track | The same with TRACK IN |
-| Sequence | CLOCK and SEQ-8 before such a voice |
+| Sequence | SEQ-8, which has a clock of its own, before such a voice |
 | Drums | TRIGS, KIT, AUDIO |
-| Effect | RETURN and AUDIO, with a row between for the effects |
+| Effect | RETURN and AUDIO, for the effects to go between |
 
 They can be made the default, but not renamed or deleted.
 
@@ -74,7 +74,7 @@ A rack from a template with sound differs from an empty one in *New song*: the m
 - **Templates for whole songs.** A saved song opened and saved under another name does that. It can get a plan of its own.
 - **Putting a template into a rack that has modules.** Sub-patches, and copying modules, do that already.
 
-## To decide
+## Decided
 
-1. **Should *New song* begin with the default as well?** Proposed: yes, as it also makes a new, empty rack.
-2. **Should *Empty* stay the default at first?** Proposed: yes. *Voice* would be kinder to beginners, as the first note sounds at once, but it changes what *New instrument* does for those used to it.
+1. **Should *New song* begin with the default as well?** Yes, as it also makes a new, empty rack.
+2. **Should *Empty* stay the default at first?** Yes. *Voice* would be kinder to beginners, as the first note sounds at once, but it changes what *New instrument* does for those used to it.

@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { instrumentCategories } from '../../core/categories';
 import { instrumentColor, instrumentName } from '../../core/instrumentInfo';
+import type { RackTemplate } from '../../core/rackTemplates';
 import { isEffectTrack } from '../../core/sends';
 import { trackName, type Track } from '../../core/song';
 import { noteRoute } from '../../core/songPlayback';
@@ -9,14 +10,17 @@ import { instrumentEntries } from '../copyEntries';
 import { DropMenu } from '../dropMenu';
 import type { MenuContent, TipSource } from '../menuLists';
 import { instrumentTip, instrumentLists, instrumentsToChoose, matchEntry, propertiesEntry, RELOAD_TIP, type LoadInstrument } from '../presetMenu';
+import { newEntries } from '../templates/templateMenu';
 import { InstrumentArrows } from './instrumentArrows';
 import { alikeEntries, choicesFor } from './instrumentsAlike';
 
 /** What the dropdown can do with a track. */
 export interface InstrumentActions {
-  /** Another instrument was chosen for a track, or a new and empty one, whose rack is then shown. */
+  /** Another instrument was chosen for a track, or a new one that begins with a template, whose rack is then shown. */
   onLoad(t: Track, ...given: Parameters<LoadInstrument>): void;
-  onNew(t: Track): void;
+  onNew(t: Track, from: RackTemplate): void;
+  /** Opens the dialog of rack templates. */
+  onTemplates(): void;
   /** Gives a track the previous (−1) or the next instrument of the same kind. */
   onStep(id: string, by: 1 | -1): void;
   /** Shows a track's instrument in Instrument properties. */
@@ -48,7 +52,7 @@ function listsFor(t: Track, actions: InstrumentActions): MenuContent {
       ...instrumentEntries(() => actions.onCopyInstrument(t), (...given) => actions.onLoad(t, ...given)),
       ...(alike.length ? [{ kind: 'sub' as const, key: 'alike', label: `Same kind: ${category}`, color: instrumentCategories.color(category), title: 'Instruments of the same category as this one.', items: alike }] : []),
       ...subs, propertiesEntry(() => actions.onProperties(t.id)),
-      ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id)), { key: 'new', label: 'New instrument', title: 'Empties this track’s rack, to build an instrument in. The clips and the mix stay.', onSelect: () => actions.onNew(t) }]),
+      ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id)), ...newEntries('Empties this track’s rack, to build an instrument in. The clips and the mix stay.', from => actions.onNew(t, from), actions.onTemplates)]),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
     ],
     search: all.search(),

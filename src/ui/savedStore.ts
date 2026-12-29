@@ -66,6 +66,13 @@ export class SavedStore<T> implements Shelf<T> {
     };
   }
 
+  /** Gives a thing another name, in its place in the list; false if that is empty or taken, or the browser would not store it. */
+  rename(name: string, to: string): boolean {
+    const n = to.trim().slice(0, MAX_SAVED_NAME), items = this.read();
+    if (!n || !items.some(x => x.name === name) || items.some(x => x.name !== name && sameName(x.name, n))) return false;
+    return this.write(items.map(x => (x.name === name ? { ...x, name: n } : x)));
+  }
+
   /** Changes everything saved with fn; false if the browser would not store it. */
   update(fn: (x: T) => T): boolean { return this.write(this.read().map(x => ({ ...x, value: fn(x.value) }))); }
 

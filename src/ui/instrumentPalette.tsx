@@ -9,19 +9,20 @@ import { Palette } from './palette';
 import { instrumentChoices, instrumentsToChoose, type LoadInstrument } from './presetMenu';
 import { useSavedVersion } from './savedChanges';
 import { setSettings, useSettings } from './settings';
+import { newEntries } from './templates/templateMenu';
 import { shortlistEntries, starOf, useRecent } from './shortlists';
 
 /**
- * The palette. onAdd adds a track with a copy of the instrument chosen, or with an empty rack when it has no name.
+ * The palette. onAdd adds a track with a copy of the instrument chosen, or with the rack of a template, which has no name.
  * inSong: the names of the instruments the tracks play, one on each line, so that it changes only when they do.
  */
 export const InstrumentPalette = memo(function InstrumentPalette({ inSong, onAdd }: { inSong: string; onAdd: LoadInstrument }) {
-  const { showInstruments: open } = useSettings();
+  const { showInstruments: open, rackTemplate } = useSettings();
   const version = useSavedVersion();
   const [recent, refresh] = useRecent(instrumentShortlists);
   const setOpen = (on: boolean) => { setSettings({ showInstruments: on }); refresh(); };
   const { entries, search } = useMemo(() => {
-    void version; // what is saved is read again when it changes
+    void version; void rackTemplate; // what is saved, and which template is the default, is read again when it changes
     const { favourites } = instrumentShortlists.read();
     /** How many tracks play each instrument, by its name. */
     const counts = new Map<string, number>();
@@ -41,13 +42,13 @@ export const InstrumentPalette = memo(function InstrumentPalette({ inSong, onAdd
     const short = (k: ShortlistKey, prefix: string) => { const c = byKey.get(k); return c ? { ...all.entryOf(c), key: prefix + c.key } : null; };
     const own = all.saved().items;
     const entries: MenuEntry[] = [
-      { key: 'new', label: 'New instrument', sep: true, title: 'A track with nothing in its rack yet, to build an instrument in.', onSelect: () => onAdd({ modules: [], cables: [] }, '') },
+      ...newEntries('A track to build an instrument in.', t => onAdd(t.patch, '')),
       ...shortlistEntries(favourites, recent, short),
       ...(own.length ? [{ kind: 'head' as const, key: 'mine', label: 'My instruments' }, ...own] : []),
       { kind: 'head', key: 'presets', label: 'Presets' },
       ...all.categories(instrumentCategoryStore.all()),
     ];
     return { entries, search: all.search() };
-  }, [onAdd, version, inSong, recent]);
+  }, [onAdd, version, rackTemplate, inSong, recent]);
   return <Palette label="Add track" tip="Adds a track that plays the instrument you click, in a copy of its own." open={open} onOpen={setOpen} entries={entries} search={search} onLeave={refresh} />;
 });

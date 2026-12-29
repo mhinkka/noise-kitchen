@@ -75,7 +75,7 @@ export function backupSummary({ local, kept }: Pick<BackupContents, 'local' | 'k
   const all = [
     local['modsynth.song.v1'] ? 'the open song' : '',
     some(countOf(local['modsynth.songs.v1']), 'saved song'), some(countOf(local['modsynth.library.v1']), 'saved instrument'),
-    some(countOf(local['modsynth.subs.v1']), 'saved sub-patch').replace(/patchs$/, 'patches'), some(kept.samples?.size ?? 0, 'sample'), 'your settings',
+    some(countOf(local['modsynth.subs.v1']), 'saved sub-patch').replace(/patchs$/, 'patches'), some(countOf(local['modsynth.templates.v1']), 'rack template'), some(kept.samples?.size ?? 0, 'sample'), 'your settings',
   ].filter(Boolean);
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0];
 }

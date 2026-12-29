@@ -3,7 +3,7 @@ import { useLatest, useRaf } from './ui/hooks';
 import { useSong } from './ui/useSong';
 import { hasLines } from './core/automation';
 import { freshIds, makeModule, recheckTypes, uid } from './core/patch';
-import { asChosen, instrumentName, ownInstrument, withInfo, type ExampleInfo, type FoundModules, type InstrumentInfo } from './core/instrumentInfo';
+import { asChosen, instrumentName, ownInstrument, UNTITLED, withInfo, type ExampleInfo, type FoundModules, type InstrumentInfo } from './core/instrumentInfo';
 import { clearScene, recallScene, storeScene } from './core/scenes';
 import { bypassedSignal, setBypass } from './core/bypass';
 import { copyTrack } from './core/trackCopy';
@@ -149,6 +149,10 @@ import { KnobBar } from './ui/controller/knobBar';
 import { useMidiClock } from './ui/useMidiClock';
 import { chooseKnob } from './core/controllerKnobs';
 import { MixerButton } from './ui/mixerButton';
+import type { RackTemplate } from './core/rackTemplates';
+import { withRack } from './ui/templates/templateMenu';
+import { TemplateDialog } from './ui/templates/templateDialog';
+import { defaultTemplate } from './ui/templates/templateStore';
 import { PresentButton } from './ui/present/presentButton';
 import { PresentView } from './ui/present/presentView';
 import { fullScreen } from './ui/present/useFullScreen';
@@ -167,7 +171,6 @@ import { DOUBLE_TAP, DOUBLE_TAP_REACH, LONG_PRESS, LONG_PRESS_SLOP } from './ui/
 /** Where in the palette new cables start: a different colour each visit. */
 const FIRST_COLOR = Math.floor(Math.random() * 1000);
 /** The rack of an empty instrument. */
-const NO_MODULES: Patch = { modules: [], cables: [] };
 
 /** The whole app: toolbar, tracks, rack with cables, and dialogs. greet: start with the Welcome dialog; onGreeted: it was closed. */
 export default function App({ engine, initial, undoSteps, onChange, greet, onGreeted }: { engine: Engine; initial: Song; undoSteps: UndoStack<Song>; onChange(s: Song): void; greet: boolean; onGreeted(): void }) {
@@ -216,7 +219,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   const audioOff = !audioOn && engine.isOff();
   const [libOpen, setLibOpen] = useState(false);
   /** The Share link or Export audio dialog of the instrument or the song, or Song properties, when open. */
-  const [dialog, setDialog] = useState<'samples' | 'sample' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | null>(null);
+  const [dialog, setDialog] = useState<'samples' | 'sample' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | 'templates' | 'saveTemplate' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   /** The sample the samples window begins with, if it was opened from one. */
   const [sampleAt, setSampleAt] = useState<string | undefined>();
@@ -488,9 +491,9 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     flash(msg);
   }, [setSong, flash]);
 
-  /** Adds a track with an instrument, or an empty rack when it has no name, and shows it. after: the track it goes below, if not last. */
+  /** Adds a track with an instrument, or with the rack of a template when it has no name, and shows it. after: the track it goes below, if not last. */
   const newTrack = (p: Patch, name: string, info?: ExampleInfo, after?: string) => {
-    const given = name ? withStartLayout(asChosen(p, name, info), getSettings().newDrums) : p, palette = getSettings().trackPalette;
+    const given = withStartLayout(name ? asChosen(p, name, info) : p, getSettings().newDrums), palette = getSettings().trackPalette;
     const next = after ? addTrackAfter(song, given, after, palette) : addTrack(song, given, palette), made = addedTrack(song, next)!;
     changeSong(() => next, name ? `Added a track with “${name}”` : 'Added a track');
     showTrack(made.id);
@@ -500,7 +503,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     }
     if (name) { flash(`Added a track with “${name}”.`); return; }
     if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
-    flash('Added a track with an empty instrument. Choose another for it in the Instrument menu, or add modules.');
+    flash(p.modules.length ? 'Added a track with a new instrument, begun from a template.' : 'Added a track with an empty instrument. Choose another for it in the Instrument menu, or add modules.');
   };
   const newTrackRef = useLatest(newTrack);
   /** The same, for the palette, which is drawn again only when what it is given changes. */
@@ -582,7 +585,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     // Choosing a track is asking for its instrument
     onShow: id => { showTrack(id); closeRoll(); },
     onLoad: (t, ...given) => loadInto(t, ...given),
-    onNew: t => { loadInto(t, NO_MODULES, 'Untitled'); trackActions.onInstrument(t.id); },
+    onNew: (t, from) => { beginNew(t, from); trackActions.onInstrument(t.id); }, onTemplates: () => setDialog('templates'),
     // The dialog is about the track on show, so another is shown first
     onProperties: id => { if (id !== track.id) trackActions.onShow(id); setLibOpen(true); },
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
@@ -593,14 +596,18 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   /**
    * Replaces the whole rack, with its name and other details, in one undoable step. info: for
    * an example instrument, whose details are kept beside it; otherwise the rack's
-   * own. Fresh ids keep the audio engine from reusing old modules.
+   * own. Fresh ids keep the audio engine from reusing old modules. did: the undo step; said: the message, where these are not about loading.
    */
-  const loadInto = useCallback(({ id, instrument }: Track, p: Patch, n: string, info?: ExampleInfo) => {
-    changeSong(s => swapInstrument(s, id, asChosen(freshIds(p), n, info), getSettings().newDrums), `Loaded the instrument “${n}”`);
+  const loadInto = useCallback(({ id, instrument }: Track, p: Patch, n: string, info?: ExampleInfo, did = `Loaded the instrument “${n}”`, said = `Loaded “${n}”.`) => {
+    changeSong(s => swapInstrument(s, id, asChosen(freshIds(p), n, info), getSettings().newDrums), did);
     if (id === trackRef.current.id) view.go(SubPath.ROOT);
-    flash(`Loaded “${n}”.${hasLines(instrument) ? ' The lines that moved the knobs of the last instrument went with it. Undo brings them back.' : ''}`);
+    flash(`${said}${hasLines(instrument) ? ' The lines that moved the knobs of the last instrument went with it. Undo brings them back.' : ''}`);
   }, [changeSong, trackRef, flash, view]);
-  /** The same for the track shown. */
+  /** Begins a new instrument on a track with a copy of a template's rack, and shows it. */
+  const beginNew = (t: Track, from: RackTemplate) => {
+    loadInto(t, from.patch, UNTITLED, undefined, 'Began a new instrument', `Began a new instrument with ${withRack(from)}. Undo brings back the one you had.`);
+  };
+  /** The same as loadInto, for the track shown. */
   const load = useCallback<LoadInstrument>((...given) => loadInto(trackRef.current, ...given), [loadInto, trackRef]);
 
   /**
@@ -652,9 +659,10 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     onManage: () => setDialog('song'),
     ...(aiOn ? { onModify: () => setDialog('modifySong') } : {}),
     onNew: () => {
-      loadSong(songFromPatch({ modules: [], cables: [] }, getSettings().trackPalette));
+      const { patch: rack, name: template } = defaultTemplate(), empty = !rack.modules.length;
+      loadSong(songFromPatch(withStartLayout(freshIds(rack), getSettings().newDrums), getSettings().trackPalette));
       if (settings.view === 'tracks') showView('split'); // an empty rack needs somewhere to build
-      flash('Started a new song. Choose an instrument for its track in the Instrument menu, or add modules. Undo brings back the song you had.');
+      flash(`Started a new song${empty ? '. Choose an instrument for its track in the Instrument menu, or add modules.' : ` with the rack of the template “${template}”.`} Undo brings back the song you had.`);
     },
     onLoad: s => { loadSong(s); flash(`Opened “${songName(s)}”. Undo brings back the song you had.`); },
     onReload: s => { loadSong(s, `Reloaded the song “${songName(s)}”`); flash(`Reloaded “${songName(s)}”. Undo brings back your changes.`); },
@@ -741,7 +749,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     if (a === 'copy') { flash(copyInstrument(root, name)); return; }
     if (a === 'manage') setLibOpen(true);
     else if (a === 'match') setMatching(track.id);
-    else if (a === 'new') load(NO_MODULES, 'Untitled');
+    else if (a === 'templates' || a === 'saveTemplate') setDialog(a);
     else change(p => ({ ...p, cables: [] }), 'Removed all cables');
   };
 
@@ -1431,7 +1439,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
             <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
               menu={<>{/* Before the name, whose length would move them */}
                 {!track.isGroup && <InstrumentArrows name={trackName(track)} category={root.category} onStep={by => stepInstrument(track.id, by)} />}
-                <InstrumentMenu name={name} patch={root} onLoad={load} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} /></>} />
+                <InstrumentMenu name={name} patch={root} onLoad={load} onNew={from => beginNew(track, from)} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} /></>} />
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
@@ -1503,6 +1511,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       {dialog === 'shareSong' && <ShareSongDialog song={song} onClose={closeDialog} />}
       {dialog === 'exportSong' && <SongExportDialog song={song} sampleRate={engine.ctx.sampleRate} onClose={closeDialog} />}
       {dialog === 'modifySong' && <ModifyDialog song={song} loop={assistant.loop} onClose={closeDialog} onModify={how => { closeDialog(); assistant.improve(song, how); }} />}
+      {(dialog === 'templates' || dialog === 'saveTemplate') && <TemplateDialog patch={root} saving={dialog === 'saveTemplate'} onClose={closeDialog} />}
       {dialog === 'saveMidi' && <MidiExportDialog song={song} onClose={closeDialog} />}
       {midi.opened?.kind === 'midi' && <MidiDialog file={midi.opened.file} name={midi.opened.name} song={song} loop={assistant.loop} onClose={midi.close}
         onOpen={(s, how) => openImported(s, '', how)} onAdd={addImported} />}

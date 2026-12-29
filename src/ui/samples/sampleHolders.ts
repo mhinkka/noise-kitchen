@@ -13,6 +13,7 @@ import { readAllPresets } from '../modulePresetStore';
 import { savedSongs } from '../songLibrary';
 import { readInstalled } from '../subLibraries';
 import { readSubs } from '../subLibrary';
+import { ownTemplates } from '../templates/templateStore';
 
 const ofModules = (modules: ModuleState[]) => new Set(sampleIds({ modules, cables: [] }));
 
@@ -23,6 +24,7 @@ export function sampleHolders(song: Song): SampleHolder[] {
     ...trackHolders(song),
     ...savedSongs.read().map(s => songHolder(`Saved song “${s.name}”`, s.value)),
     ...readLibrary().map(i => ({ where: `Saved instrument “${i.name}”`, ids: new Set(sampleIds(i.patch)) })),
+    ...ownTemplates().map(t => ({ where: `Rack template “${t.name}”`, ids: new Set(sampleIds(t.patch)) })),
     ...readSubs().map(s => ({ where: `Sub-patch “${s.name}” in My sub-patches`, ids: ofModules([s.module]) })),
     ...readInstalled().map(l => ({ where: `Library “${l.name}”`, ids: ofModules(l.subs.map(s => s.module)) })),
     ...readAllPresets().map(p => ({ where: `Module preset “${p.name}”`, ids: new Set(samplesOf(p.state)) })),

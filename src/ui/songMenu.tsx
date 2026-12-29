@@ -14,6 +14,8 @@ import type { SongRef } from './properties/tipOpens';
 import { songEntries } from './copyEntries';
 import { songSummary } from './songDialog';
 import { savedSongs, unchangedSong } from './songLibrary';
+import { beginning } from './templates/templateMenu';
+import { defaultTemplate } from './templates/templateStore';
 
 /** What the Song menu does. */
 export interface SongActions {
@@ -76,7 +78,7 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
     return [
       ...songEntries(actions.onCopy, actions.onPaste),
       ...own.map((e, i) => (i === own.length - 1 ? { ...e, sep: true } : e)),
-      { key: 'new', label: 'New song', title: 'Starts over with one track, which has no instrument yet. Undo brings back the song you had.', onSelect: actions.onNew },
+      { key: 'new', label: 'New song', title: `Starts over with one track, which begins with ${beginning(defaultTemplate())}. Undo brings back the song you had.`, onSelect: actions.onNew },
       { key: 'midi', label: 'Import MIDI or tracker file…', title: 'Makes a song of a .mid file, with an instrument for each of its parts, or of a tracker’s .mod, .xm or .s3m file, with its own samples. You can also drop the file on the tracks.', sep: true, onSelect: () => actions.onMidi() },
       all.saved(),
       {
