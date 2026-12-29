@@ -626,7 +626,7 @@ The unit tests in `tests/` use [Vitest](https://vitest.dev/) and run in Node, wi
 
 The app is published with GitHub Pages at <https://mhinkka.github.io/noise-kitchen/>.
 
-The workflow in `.github/workflows/pages.yml` runs `npm ci`, `npm test` and `npm run build` on every push to `main`, then publishes `dist/`. The built file is not committed: `dist/` is in `.gitignore`.
+The workflow in `.github/workflows/pages.yml` runs `npm ci`, `npm test` and `npm run build` on every push to `main`, then publishes `dist/`. After that it runs `npm run build:artifact` and attaches the file to the release *Latest build*, for [running the app as a Claude artifact](#as-a-claude-artifact). The built file is not committed: `dist/` is in `.gitignore`.
 
 To set it up in a fork, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
 
@@ -634,23 +634,19 @@ To set it up in a fork, go to **Settings → Pages** and set **Source** to **Git
 
 The app can also run as an artifact: a page on claude.ai, private to you until you share it. There the assistant can use your own Claude plan in place of an API key. You need Claude Code (in a terminal, an editor or the Claude desktop app) signed in to a claude.ai account on a paid plan. How artifacts work, what they need and who can see them is in [Share session output as artifacts](https://code.claude.com/docs/en/artifacts) in the Claude Code documentation; the steps for this app are:
 
-1. Build the page:
+1. Download **[noise-kitchen-artifact.html](https://github.com/mhinkka/noise-kitchen/releases/download/latest-build/noise-kitchen-artifact.html)**, the whole app in one file. It is built anew at every change of the app, and the link stays the same.
+2. In Claude Code, opened in the folder where the file is, ask:
 
-   ```
-   npm run build:artifact
-   ```
-
-   This writes `dist-artifact/index.html`, one self-contained file. Don't use `dist/index.html`: it carries the security policy made for GitHub Pages, which stops claude.ai from adding what the assistant needs there.
-2. In Claude Code, opened in this folder, ask:
-
-   > Publish dist-artifact/index.html as an artifact titled “Noise Kitchen”, as it is. Declare the capabilities `downloads` and `sample`.
+   > Publish noise-kitchen-artifact.html as an artifact titled “Noise Kitchen”, as it is. Declare the capabilities `downloads` and `sample`.
 
    `sample` lets the page ask Claude on the plan of whoever views it, and `downloads` lets a page offer files to save. Claude may ask you to approve them.
 3. Open the link Claude gives you, in claude.ai or the Claude desktop app. After a few seconds the **Assistant** strip shows at the right edge. claude.ai asks once, at your first question, whether the page may use Claude.
 
-To update it after a change, build again and ask, with the artifact's own link:
+To update it to a newer version, download the file again and ask, with the artifact's own link:
 
-> Update the artifact https://claude.ai/artifact/… from dist-artifact/index.html, and keep its capabilities.
+> Update the artifact https://claude.ai/artifact/… from noise-kitchen-artifact.html, and keep its capabilities.
+
+To build the file yourself, as after changing the code, run `npm run build:artifact` and use `dist-artifact/index.html` in its place. Don't use `dist/index.html`: it carries the security policy made for GitHub Pages, which stops claude.ai from adding what the assistant needs there.
 
 The link stays the same. Some things differ from GitHub Pages: an API key cannot be used, as claude.ai lets the page connect to no other site, and the page runs in a frame that holds back some of what a browser allows, such as the microphone. claude.ai saves only some kinds of files, so a WAV file, a MIDI file or a backup is saved there as a ZIP file (a backup can be restored from it as it is). Songs and instruments you save there are kept apart from those on GitHub Pages; move them with files.
 

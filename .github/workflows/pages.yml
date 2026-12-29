@@ -1,4 +1,4 @@
-# Builds the app and publishes dist/ to GitHub Pages on every push to main.
+# Builds the app and publishes dist/ to GitHub Pages on every push to main, then offers the page for claude.ai as a download.
 # Requires Settings → Pages → Source: GitHub Actions.
 name: Deploy to GitHub Pages
 
@@ -37,3 +37,36 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Once the site is out, builds the page for claude.ai from the same commit and attaches it to one release, whose file is replaced each
+  # time, so that its download link stays the same (decision 219). Apart from the job above, as only this one may write to the repository.
+  artifact-file:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: latest-build
+      FILE: noise-kitchen-artifact.html
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build:artifact
+      - name: Attach the file to the release
+        run: |
+          cp dist-artifact/index.html "$FILE"
+          notes="The app as one file, \`$FILE\`, to run as an artifact on claude.ai: see *As a Claude artifact* in the README. Built from $GITHUB_SHA and replaced at every change."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # The tag follows, so that the source code GitHub offers beside the file is that of the file
+            gh api --silent -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true
+            gh release upload "$TAG" "$FILE" --clobber
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --title "Latest build" --notes "$notes"
+          fi

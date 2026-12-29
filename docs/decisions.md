@@ -2878,3 +2878,11 @@ The heads used to stand above the clips where there was no room for both. A trac
 ## 218. Pause is beside Play, and keeps its icon while paused
 
 Pause silences every track, so it stands in the main toolbar and not over one instrument. It has no text. While sound is paused it is lit in the accent colour rather than turned into a triangle: that is the icon of Play, right beside it, and the two do different things.
+
+## 219. The page for claude.ai is a download from one release
+
+Who wants the app as an artifact of their own should not need Node to build it. The pipeline builds the file at every push and attaches it to the release `latest-build`, replacing the one before, so that one link always gives the file of the site.
+
+- **Not beside the app on GitHub Pages:** a click would open it there, without our security policy and with the same storage as the app.
+- **Not as an artifact of the workflow:** those need a GitHub account and expire. Nor committed, at 5 MB a build.
+- **The tag moves with the file,** as GitHub offers the source code of the tag beside it, and the license asks for the source of what is given out.
