@@ -81,7 +81,7 @@ export const KEYS_PLUCKS: Preset[] = [
     patch: build(
       [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 200, res: 0.35, cv: 0.6 }], ['func', 'func', { rise1: 0.002, fall1: 0.6, curve1: 0.7 }],
         ['vca', 'vca', { level: 0.8 }], ['dly', 'delay', { time: 0.3, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l keys.gate>func.trig1
+      `keys.pv>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l keys.pg>func.trig1
        func.out1>vca.cv func.out1>vcf.cutoff vca.out>scope.ch1 func.out1>scope.ch2`),
   },
   {
@@ -89,9 +89,9 @@ export const KEYS_PLUCKS: Preset[] = [
     desc: 'West-coast style: a plain triangle goes through FOLD, and the envelope drives both the amount of folding and the VCA. Each note starts bright and metallic and softens as it dies away, without any filter.\n\n' +
       '**Try:**\n- Turn FOLD\'s **Fold** and **CV** amount.\n- Try **Bias** for a reedier tone.',
     patch: build(
-      [KEYS, ['vco', 'vco'], ['fold', 'fold', { fold: 0.1, cvamt: 0.6 }], ['env', 'adsr', { a: 0.002, d: 0.6, s: 0.1, r: 0.5 }], ['vca', 'vca', { level: 0.8 }],
+      [KEYS, ['vco', 'vco'], ['fold', 'fold', { fold: 0.1, cvamt: 0.6 }], ['env', 'adsr', { a: 0.002, d: 0.6, s: 0.1, r: 0.5 }], ['vca', 'vca', { level: 0.55 }],
         ['dly', 'delay', { time: 0.33, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>vco.voct vco.tri>fold.in env.env>fold.cv fold.out>vca.in env.env>vca.cv keys.gate>env.gate
+      `keys.pv>vco.voct vco.tri>fold.in env.env>fold.cv fold.out>vca.in env.env>vca.cv keys.pg>env.gate
        vca.out>dly.in dly.out>out.l vca.out>scope.ch1 env.env>scope.ch2`),
   },
   {
@@ -169,5 +169,33 @@ export const KEYS_PLUCKS: Preset[] = [
         ['vell', 'vca', { level: 1.6 }], ['velr', 'vca', { level: 1.6 }], ['echo', 'ddl', { time: 0.417, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
       `keys.pv>wave.voct keys.pg>env.gate env.env>wave.pos wave.out>vcal.in wave.out2>vcar.in env.env>vcal.cv env.env>vcar.cv vcal.out>vell.in vcar.out>velr.in keys.pvel>vell.cv keys.pvel>velr.cv
        vell.out>echo.inl velr.out>echo.inr echo.outl>out.l echo.outr>out.r vell.out>scope.ch1 env.env>scope.ch2`),
+  },
+  {
+    name: 'Strummed strings', category: 'Keys & plucks',
+    desc: 'Chords that are strummed like a guitar: the notes you press together start one after another.\n\n' +
+      'SPLIT takes the gates of the chord apart, a GATE delays each of the later ones a little more, and MERGE joins them again for ADSR. The pitches go to VCO as they are.\n\n' +
+      '**Play:** chords of three or four notes.\n\n' +
+      '**Try:**\n- raise **Delay** on the three GATEs for a slower strum, or give them very different ones for a broken chord\n- set the last GATE to **Set** with a short **Length**, and its note becomes a stab',
+    patch: build(
+      [['about', 'note', { width: 13 }, '# Strum\nPress **three or four keys** together.\n\nEach GATE starts its note a little later. Turn **Delay** on them to change the strum.'], KEYS, ['apart', 'split'],
+        ['late2', 'gate', { mode: 0, delay: 0.035 }], ['late3', 'gate', { mode: 0, delay: 0.07 }], ['late4', 'gate', { mode: 0, delay: 0.105 }], ['join', 'merge'],
+        ['vco', 'vco', { pw: 0.3 }], ['vcf', 'vcf', { cutoff: 900, res: 0.15, cv: 0.35 }], ['env', 'adsr', { a: 0.002, d: 0.9, s: 0.12, r: 0.6 }], ['vca', 'vca', { level: 0.6 }],
+        ['wide', 'chorus', { rate: 0.3, depth: 0.35, mix: 0.35 }], ['hall', 'plate', { size: 0.5, decay: 0.45, dry: 1, wet: 0.22 }], OUT],
+      `keys.pv>vco.voct keys.pg>apart.gate apart.g1>join.g1 apart.g2>late2.gate apart.g3>late3.gate apart.g4>late4.gate
+       late2.out>join.g2 late3.out>join.g3 late4.out>join.g4 join.gate>env.gate
+       vco.saw>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>wide.l wide.outl>hall.l wide.outr>hall.r hall.l>out.l hall.r>out.r`),
+  },
+  {
+    name: 'Drifting keys', category: 'Keys & plucks',
+    desc: 'A soft keyboard whose tone never stands still, with low notes on the left and high ones on the right, as at a piano.\n\n' +
+      'The upper half of XFADE drifts between a round triangle and a bright pulse, moved by a slow LFO. Its lower half gives every note its place: the pitch itself goes into **Pan CV**.\n\n' +
+      '**Play:** chords with both hands, on headphones.\n\n' +
+      '**Try:**\n- turn the LFO **Rate** up for a tone that wobbles\n- pull the LFO out of **Fade CV** and choose the tone with **Fade** yourself',
+    patch: build(
+      [['about', 'note', { width: 13 }, '# Drifting keys\nXFADE is used **twice** here:\n- its upper half blends two waves\n- its lower half places each note from left to right'], KEYS,
+        ['vco', 'vco', { pw: 0.25 }], ['drift', 'lfo', { rate: 0.13, amp: 0.9 }], ['blend', 'xfade'], ['vcf', 'vcf', { cutoff: 1500, res: 0.1, cv: 0.3 }],
+        ['env', 'adsr', { a: 0.004, d: 1.2, s: 0.35, r: 0.5 }], ['vca', 'vca', { level: 0.55 }], ['hall', 'plate', { size: 0.6, decay: 0.5, dry: 1, wet: 0.25 }], OUT],
+      `keys.pv>vco.voct keys.pg>env.gate vco.tri>blend.a vco.sqr>blend.b drift.sin>blend.fcv blend.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
+       vca.out>blend.in keys.pv>blend.pcv blend.l>hall.l blend.r>hall.r hall.l>out.l hall.r>out.r`),
   },
 ];

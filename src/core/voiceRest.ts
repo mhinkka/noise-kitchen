@@ -29,16 +29,18 @@ export function restGroups(p: Patch, layout: PolyLayout): Map<string, RestGroup>
   const add = (to: Map<string, Cable[]>, id: string, c: Cable) => { const l = to.get(id); if (l) l.push(c); else to.set(id, [c]); };
   for (const c of p.cables) if (defs.has(c.from.m) && defs.has(c.to.m)) { add(into, c.to.m, c); add(outOf, c.from.m, c); }
 
+  /** The input that lets what comes to an input through. */
+  const openerOf = (id: string, input: string) => { const by = defs.get(id)?.openedBy; return typeof by === 'function' ? by(input) : by; };
   /** Whether nothing arrives from a cable in a voice of the module it goes to. */
   const nothingFrom = (c: Cable, voice: number, idle: IdleTest) => {
     const n = layout.voices(c.from.m);
     if (n === 1) return idle(c.from.m, 0); // one signal for every voice
-    if (layout.voices(c.to.m) === 1) return Array.from({ length: n }, (_, v) => v).every(v => idle(c.from.m, v)); // their sum
+    if (layout.inChannels(c.to.m, c.to.p) === 1) return Array.from({ length: n }, (_, v) => v).every(v => idle(c.from.m, v)); // their sum
     return voice >= n || idle(c.from.m, voice);
   };
-  /** Whether a module's voice lets nothing through: the input that opens it is patched, and nothing arrives there. */
-  const shut = (id: string, voice: number, idle: IdleTest) => {
-    const opener = defs.get(id)?.openedBy;
+  /** Whether a module's voice lets nothing of an input through: the one that opens it is patched, and nothing arrives there. */
+  const shut = (id: string, input: string, voice: number, idle: IdleTest) => {
+    const opener = openerOf(id, input);
     const cables = opener ? (into.get(id) ?? []).filter(c => c.to.p === opener) : [];
     return cables.length > 0 && cables.every(c => nothingFrom(c, voice, idle));
   };
@@ -59,8 +61,8 @@ export function restGroups(p: Patch, layout: PolyLayout): Map<string, RestGroup>
         const found = new Set<VoiceOf>();
         /** Whether what a cable carries from a voice is heard by nobody: it ends at a shut VCA, or in a voice that rests too. */
         const unheard = (c: Cable, voice: number) => {
-          const to = layout.voices(c.to.m) === 1 ? 0 : voice, next = at.get(`${c.to.m}:${to}`);
-          return (!!next && found.has(next)) || (c.to.p !== defs.get(c.to.m)?.openedBy && shut(c.to.m, to, idle));
+          const to = layout.inChannels(c.to.m, c.to.p) === 1 ? 0 : voice, next = at.get(`${c.to.m}:${to}`);
+          return (!!next && found.has(next)) || (c.to.p !== openerOf(c.to.m, c.to.p) && shut(c.to.m, c.to.p, to, idle));
         };
         // From the VCAs back towards the oscillators, a round at a time. A loop never finds an end, and so never rests
         for (let grew = true; grew;) {

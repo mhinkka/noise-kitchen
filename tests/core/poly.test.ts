@@ -68,3 +68,15 @@ describe('polyLayout', () => {
     expect(polyLayout(voicePatch()).outChannels('ghost', 'out')).toBe(1);
   });
 });
+
+describe('a channel of MIX-8', () => {
+  const of = (wires: string) => {
+    const l = polyLayout(build([['k', 'keys'], ['v', 'vco'], ['e', 'adsr'], ['m', 'mix8'], ['o', 'audio']], `k.pv>v.voct k.pg>e.gate v.saw>m.l1 v.sin>m.l2 m.outl>o.l ${wires}`));
+    return [l.voices('m'), l.inChannels('m', 'l1'), l.inChannels('m', 'lc1'), l.inChannels('m', 'l2'), l.outChannels('m', 'outl')];
+  };
+  it('takes the notes apart for a thick level or pan, and only there', () => {
+    expect(of('')).toEqual([1, 1, 1, 1, 1]);
+    expect(of('e.env>m.lc1')).toEqual([1, 4, 4, 1, 1]);
+    expect(of('e.env>m.pc2')).toEqual([1, 1, 1, 4, 1]);
+  });
+});

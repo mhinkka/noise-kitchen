@@ -88,6 +88,8 @@ export interface Actions {
   clearScene(mid: string, slot: number): void;
   /** Sets the code of a SCRIPT module, as one undo step; the module restarts with it. */
   setCode(mid: string, code: string): void;
+  /** Changes the text of a NOTE without an undo step; call begin() first for one. */
+  setText(mid: string, text: string): void;
   /** Gives a module a name for its panel, as one undo step; '' puts back its type's name. */
   setName(mid: string, name: string): void;
   /**

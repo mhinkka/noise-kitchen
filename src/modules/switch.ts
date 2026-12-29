@@ -1,7 +1,7 @@
 // SWITCH: A/B switch. Picks one of two signals for its output (2 → 1), and at the same time sends one
 // signal to one of two outputs (1 → 2). The button, or a gate at Sel, chooses A or B.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
-import { openPath, SwitchTimeline } from '../audio/switchRouting';
+import { openPath, SharedTurns, SwitchTimeline } from '../audio/switchRouting';
 import { port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
@@ -9,16 +9,17 @@ import { moduleColor } from '../core/moduleGroups';
 /** Path 0 is A, path 1 is B. */
 type Side = 0 | 1;
 
-/** A/B switch audio. Public so the panel's lights can show which side is open. */
+/** A/B switch audio, for one note. Public so the panel's lights can show which side is open. */
 export class SwitchAudio extends AudioModule {
   /** 2 → 1: A to Out, B to Out. */
   private readonly merge: GainNode[];
   /** 1 → 2: In to Out A, In to Out B. */
   private readonly split: GainNode[];
   private readonly side = new SwitchTimeline(0);
-  /** Whether the gate at Sel is high, and the side it has flipped to in toggle mode. */
+  /** Whether the gate at Sel is high, and the turn it has in toggle mode, which the voices of a chord count together. */
   private gateHigh = false;
-  private flipped = false;
+  private turns = new SharedTurns();
+  private turn = 0;
 
   /** Creates both halves, starting on A. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
@@ -31,7 +32,7 @@ export class SwitchAudio extends AudioModule {
     this.gateInput('sel', (on, t) => {
       if (on === this.gateHigh) return;
       this.gateHigh = on;
-      if (on) this.flipped = !this.flipped;
+      if (on) this.turn = this.turns.next(this.turn, t);
       this.apply(t);
     });
   }
@@ -39,14 +40,19 @@ export class SwitchAudio extends AudioModule {
   /** The side open now: 0 for A, 1 for B. */
   openSide(): Side { return this.side.at(this.ctx.currentTime) as Side; }
 
+  /** When the side open now took over. */
+  openSince() { return this.side.since(this.ctx.currentTime); }
+
+  joinVoices(first: SwitchAudio) { this.turns = first.turns; }
+
   protected onParam(k: string) {
-    if (k === 'tgl') this.flipped = false; // a new mode starts from the button's side
+    if (k === 'tgl') { this.turns?.restart(); this.turn = 0; } // a new mode starts from the button's side
     if (k === 'pick' || k === 'tgl') this.apply(this.ctx.currentTime);
   }
 
   /** The side chosen: the button, turned over while Sel is high (or, in toggle mode, by every other gate). */
   private chosen(): Side {
-    const held = this.params.tgl >= 0.5 ? this.flipped : this.gateHigh;
+    const held = this.params.tgl >= 0.5 ? this.turn % 2 === 1 : this.gateHigh;
     return ((this.params.pick >= 0.5 ? 1 : 0) ^ (held ? 1 : 0)) as Side;
   }
 
@@ -64,14 +70,14 @@ export class SwitchAudio extends AudioModule {
 
 const sw: ModuleSpec = {
   def: {
-    type: 'switch', name: 'SWITCH', full: 'A/B switch', hp: 8, color: moduleColor('switch'),
+    type: 'switch', name: 'SWITCH', full: 'A/B switch', hp: 8, color: moduleColor('switch'), poly: true,
     params: [toggle('pick', 'Side'), toggle('tgl', 'Toggle mode')],
     inputs: [port('sel', 'Sel', 'gate'), port('a', 'A', 'cv'), port('b', 'B', 'cv'), port('in', 'In', 'cv')],
     outputs: [port('out', 'Out', 'cv'), port('oa', 'Out A', 'cv'), port('ob', 'Out B', 'cv')],
   },
   doc: {
     purpose: 'Chooses between two signals, or sends one signal one of two ways, with a button or a gate.',
-    about: 'An A/B switch with two halves that always point the same way. The upper half picks A or B for Out (two into one); the lower half sends In to Out A or Out B (one into two). The button chooses the side. A gate at Sel turns the choice over: in Hold mode for as long as the gate is high, in Toggle mode at every gate, so gates take turns between A and B. Switching fades over a couple of milliseconds, so audio does not click. Any signal works: audio, pitch, gates and control voltages.',
+    about: 'An A/B switch with two halves that always point the same way. The upper half picks A or B for Out (two into one); the lower half sends In to Out A or Out B (one into two). The button chooses the side. A gate at Sel turns the choice over: in Hold mode for as long as the gate is high, in Toggle mode at every gate, so gates take turns between A and B. Switching fades over a couple of milliseconds, so audio does not click. Any signal works: audio, pitch, gates and control voltages. With thick cables each note of a chord is switched by itself; in Toggle mode the notes take turns, and those pressed together share one.',
     params: {
       pick: 'The side that is open while Sel is low: A or B.',
       tgl: 'Hold: a gate at Sel turns the choice over while it is high. Toggle: every gate at Sel turns it over and it stays that way.',

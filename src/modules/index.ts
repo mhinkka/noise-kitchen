@@ -54,6 +54,12 @@ import trigs from './trigs';
 import trackin from './trackIn';
 import ret from './return';
 import turing from './turing';
+import split from './split';
+import merge from './merge';
+import xfade from './xfade';
+import gate from './gate';
+import pitch from './pitch';
+import note from './note';
 import vca from './vca';
 import vcf from './vcf';
 import vco from './vco';
@@ -67,7 +73,7 @@ import sub from './sub';
 /** Every built-in module type, keyed by type. */
 const BUILTIN: Record<BuiltinType, ModuleSpec> = {
   keys, midicv, trackin, input, return: ret, scenes, clock, div, euclid, seq, seq3, turing, trigs, arp, vco, macro, wave, sampler, multi, kick, snare, hat, kit, lfo, func, noise, sh, quant, slew, atten, mult, switch: sw, seqsw, logic, coin, script,
-  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow, indent, sub, missing,
+  vcf, svf, fold, adsr, follow, vca, ring, mix, mix8, comp, eq, chorus, delay, ddl, looper, grain, vocoder, room, plate, scope, spectrum, audio, newrow, indent, split, merge, xfade, gate, pitch, note, sub, missing,
 };
 
 // Each colour is worked out as it is asked for, as the user may change those of the families

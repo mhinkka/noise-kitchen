@@ -1,0 +1,13 @@
+/* NOTE: a sheet of paper with text, and the field to write it in. */
+.mod.sized{max-width:100%}
+.note-text{flex:1;min-height:0;box-sizing:border-box;width:100%;margin:0;padding:8px 10px;overflow:auto;overscroll-behavior:contain;border:1px solid color-mix(in srgb,var(--panel-ink) 20%,transparent);border-radius:calc(4px*var(--corner));
+  background:color-mix(in srgb,var(--panel-bright) 55%,transparent);color:var(--panel-ink);font:500 14px/1.4 var(--cond);overflow-wrap:anywhere}
+textarea.note-text{resize:none;user-select:text;-webkit-user-select:text}
+.note-words>:first-child{margin-top:0}
+.note-words>:last-child{margin-bottom:0}
+.note-empty{margin:0;color:var(--panel-mute)}
+.note-write{align-self:center}
+/* Markdown elsewhere stands on dark; here it is ink on paper */
+.note-words :is(h1,h2,h3,h4,h5,h6,b,strong,em,li,code){color:inherit}
+.note-words :is(h1,h2,h3,h4,h5,h6){font:700 18px/1.2 var(--cond)}
+.mod.sized:hover .width-edge::after,.mod.sized.sel .width-edge::after{opacity:.6}

@@ -1,6 +1,7 @@
 // Every preset must load cleanly and make sound: no broken cables, and no module left doing nothing.
 import { describe, expect, it } from 'vitest';
 import { sanitize } from '../src/core/patch';
+import { polyLayout } from '../src/core/poly';
 import { defOf, flatten } from '../src/core/subpatch';
 import { levels } from '../src/core/subPath';
 import type { Patch } from '../src/core/types';
@@ -94,5 +95,18 @@ describe('built-in instrument names', () => {
     expect(presetNamed('  basic VOICE ')?.name).toBe('Basic voice');
     expect(presetNamed('Basic voice 2')).toBeUndefined();
     expect(PRESETS.every(p => presetNamed(p.name) === p)).toBe(true);
+  });
+});
+
+describe('built-in instruments that play chords', () => {
+  /** SCOPE only draws them, and ARP takes a chord in to play its notes one after another. */
+  const TAKES_ALL = ['scope', 'arp'];
+  it('take the thick cables of KEYS and TRACK IN to modules that have a voice for each note', () => {
+    const lost = PRESETS.flatMap(({ name, patch }) => {
+      const { inChannels } = polyLayout(patch), at = new Map(patch.modules.map(m => [m.id, m]));
+      return patch.cables.filter(({ from, to }) => ['keys', 'trackin'].includes(at.get(from.m)!.type) && ['pv', 'pg', 'pvel'].includes(from.p) && !TAKES_ALL.includes(at.get(to.m)!.type) && inChannels(to.m, to.p) < 2)
+        .map(c => `${name}: ${c.from.p} into ${c.to.m}`);
+    });
+    expect(lost).toEqual([]);
   });
 });

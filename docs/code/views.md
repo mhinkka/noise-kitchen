@@ -71,3 +71,5 @@ Any element with `data-tip` (and optionally `data-tip-title`) gets the page's to
 ## Welcome
 
 `ui/welcomeDialog.tsx` shows at the first visit, which `WelcomeState` (`ui/welcomeState.ts`) decides in `main.tsx`: when nothing is saved yet, and not where the address asks for something. A song opened from it is presented in full screen, which must be asked for first of all, while the press still counts (`fullScreen.set`). To play a song just opened, use `usePlayWhenReady`: the engine has it only after the next render.
+
+**Keys in menus** are the same everywhere (`ui/menuKeys.ts`, with the rules in `core/menuSteps.ts`): `MenuLists` and `ModuleMenu` call `moveByKey`, so what is put inside a `ModuleMenu` needs no arrow keys of its own. The mouse opens sub-menus by `onPointerMove`, not `onPointerEnter`, as a list that scrolls for the keyboard under a mouse at rest would fire that too.

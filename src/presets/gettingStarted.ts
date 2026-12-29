@@ -17,8 +17,8 @@ export const GETTING_STARTED: Preset[] = [
       '**Play:** use your computer keyboard (A to \', sharps on W E T Y U O P).\n\n' +
       '**Try:** moving the VCO\'s cable from **Saw** to **Sin**, **Tri** or **Sqr** to hear the other waveforms.',
     patch: build(
-      [KEYS, ['vco', 'vco'], ['vca', 'vca', { level: 0.8 }], OUT, SCOPE],
-      `keys.voct>vco.voct keys.gate>vca.cv vco.saw>vca.in vca.out>out.l vca.out>scope.ch1`),
+      [KEYS, ['vco', 'vco'], ['vca', 'vca', { level: 0.55 }], OUT, SCOPE],
+      `keys.pv>vco.voct keys.pg>vca.cv vco.saw>vca.in vca.out>out.l vca.out>scope.ch1`),
   },
   {
     name: 'Seeing a filter', category: 'Getting started',
@@ -26,8 +26,8 @@ export const GETTING_STARTED: Preset[] = [
       '**Play:** hold a low note, such as the A key, and watch.\n\n' +
       '**Try:**\n- Turn **Res** on VCF up: the tones at the cutoff light up, one after another.\n- Switch **Spectrogram** off to see the sound of the moment as a line.\n- Move the VCO\'s cable from **Saw** to **Sqr**: every second line goes away.',
     patch: build(
-      [KEYS, ['vco', 'vco'], ['lfo', 'lfo', { rate: 0.25 }], ['vcf', 'vcf', { cutoff: 900, res: 0.35, cv: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.9, r: 0.4 }], ['vca', 'vca', { level: 0.8 }], ['spec', 'spectrum', { past: 1 }], OUT],
-      `keys.voct>vco.voct keys.gate>env.gate vco.saw>vcf.in lfo.sin>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>spec.in spec.out>out.l`),
+      [KEYS, ['vco', 'vco'], ['lfo', 'lfo', { rate: 0.25 }], ['vcf', 'vcf', { cutoff: 900, res: 0.35, cv: 0.4 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.9, r: 0.4 }], ['vca', 'vca', { level: 0.4 }], ['spec', 'spectrum', { past: 1 }], OUT],
+      `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in lfo.sin>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>spec.in spec.out>out.l`),
   },
   {
     name: 'First sequence', category: 'Getting started',

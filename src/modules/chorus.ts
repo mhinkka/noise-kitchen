@@ -1,7 +1,7 @@
 // CHORUS: stereo chorus, flanger and phaser in one module, chosen by mode.
 import type { AudioHost } from '../audio/AudioModule';
 import { ChorusDsp } from '../audio/chorusDsp';
-import { DspModule } from '../audio/DspModule';
+import { StereoDspModule } from '../audio/StereoDspModule';
 import { bip, hz, param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
@@ -11,20 +11,11 @@ const SETTINGS = ['mode', 'rate', 'depth', 'fb', 'mix'];
 export const MODES = ['Chorus', 'Flanger', 'Phaser'];
 
 /** Modulation effect audio: a processor with L, R and Rate CV as inputs and two outputs. */
-class ChorusAudio extends DspModule {
+class ChorusAudio extends StereoDspModule {
   /** Builds the jacks around the processor. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
-    super(host, id, params, ChorusDsp, 'chorus-flanger-phaser', 3, SETTINGS);
-    ['l', 'r', 'rate'].forEach((p, i) => this.input(p).connect(this.dspIn, 0, i));
-    this.dspOut.connect(this.output('outl', this.gain(1)), 0);
-    this.dspOut.connect(this.output('outr', this.gain(1)), 1);
+    super(host, id, params, ChorusDsp, 'chorus-flanger-phaser', SETTINGS, ['rate']);
   }
-
-  protected onPatched(port: string, on: boolean) {
-    if (port === 'r') this.setDsp({ inROn: on ? 1 : 0 });
-  }
-
-  protected onDspReady() { this.setDsp({ inROn: this.isPatched('r') ? 1 : 0 }); }
 }
 
 const chorus: ModuleSpec = {

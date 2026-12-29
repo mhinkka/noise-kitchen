@@ -48,7 +48,7 @@ const DEFAULTS: Record<1 | 2, [number, number]> = { 1: [0.01, 0.4], 2: [0.5, 0.5
 
 const func: ModuleSpec = {
   def: {
-    type: 'func', name: 'FUNC', full: 'Function generator', hp: 13, color: moduleColor('func'),
+    type: 'func', name: 'FUNC', full: 'Function generator', hp: 13, color: moduleColor('func'), poly: true,
     params: CHANNELS.flatMap(c => [
       param('rise' + c, `Rise ${c}`, 0.001, 20, DEFAULTS[c][0], { exp: true, fmt: sec }),
       param('fall' + c, `Fall ${c}`, 0.001, 20, DEFAULTS[c][1], { exp: true, fmt: sec }),
@@ -60,7 +60,7 @@ const func: ModuleSpec = {
   },
   doc: {
     purpose: 'A shape generator: envelopes, slopes and slow cycles.',
-    about: 'A dual function generator in the style of Make Noise Maths, one of the most used modules for learning modular synthesis. Each channel makes one shape: it rises to 10 V in the Rise time and falls back in the Fall time. What that shape becomes depends on how you patch it. Trigger it and it is an envelope. Switch Cycle on and it retriggers itself, so it is an LFO whose speed and shape come from Rise and Fall. Patch a voltage into In and it follows it slowly, so it is a slew limiter. EOC (end of cycle) goes high when a fall ends, so one channel can trigger the other, or itself.',
+    about: 'A dual function generator in the style of Make Noise Maths, one of the most used modules for learning modular synthesis. Each channel makes one shape: it rises to 10 V in the Rise time and falls back in the Fall time. What that shape becomes depends on how you patch it. Trigger it and it is an envelope. Switch Cycle on and it retriggers itself, so it is an LFO whose speed and shape come from Rise and Fall. Patch a voltage into In and it follows it slowly, so it is a slew limiter. EOC (end of cycle) goes high when a fall ends, so one channel can trigger the other, or itself. With thick cables every note of a chord has shapes of its own.',
     params: {
       rise1: 'Channel 1 rise time: how long it takes to go from 0 to 10 V. As an envelope this is the attack.',
       fall1: 'Channel 1 fall time: how long it takes to come back down. As an envelope this is the decay.',
@@ -86,7 +86,7 @@ const func: ModuleSpec = {
       eoc2: 'Channel 2 end of cycle.',
     },
     usage: [
-      'Envelope: patch a gate or trigger (KEYS Gate, SEQ-8 Gate, a CLOCK output) into Trig and Out into a VCA CV. Rise is the attack and Fall the decay.',
+      'Envelope: patch a gate or trigger (KEYS Gate, SEQ-8 Gate, a CLOCK output) into Trig and Out into a VCA CV. Rise is the attack and Fall the decay. For chords, use KEYS P Gate.',
       'LFO: switch Cycle on. Equal Rise and Fall make a triangle; a short Rise and long Fall make a falling ramp, and the other way round a rising one.',
       'Slew: patch KEYS V/Oct into In and Out into VCO V/Oct for portamento.',
       'Chain: patch EOC 1 into Trig 2. When channel 1 finishes, channel 2 starts, so you get two envelopes one after the other.',

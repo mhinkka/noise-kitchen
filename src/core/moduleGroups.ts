@@ -22,12 +22,12 @@ export const MODULE_GROUPS: ModuleGroup[] = [
   { id: 'source', label: 'Sound sources', hue: 2, sat: 78, light: 58, types: ['vco', 'macro', 'wave', 'sampler', 'multi', 'noise'] },
   { id: 'drums', label: 'Drums', hue: 328, sat: 72, light: 62, types: ['kick', 'snare', 'hat', 'kit'] },
   { id: 'mod', label: 'Modulation', hue: 272, sat: 68, light: 66, types: ['lfo', 'func', 'adsr', 'follow', 'sh', 'slew'] },
-  { id: 'util', label: 'Utilities', hue: 220, sat: 18, light: 62, types: ['quant', 'atten', 'mult', 'switch', 'seqsw', 'logic', 'coin', 'script'] },
+  { id: 'util', label: 'Utilities', hue: 220, sat: 18, light: 62, types: ['quant', 'atten', 'mult', 'split', 'merge', 'switch', 'seqsw', 'logic', 'gate', 'coin', 'script'] },
   { id: 'filter', label: 'Filters and shaping', hue: 212, sat: 85, light: 60, types: ['vcf', 'svf', 'fold', 'ring', 'vca'] },
-  { id: 'mix', label: 'Mixing and dynamics', hue: 82, sat: 55, light: 52, types: ['mix', 'mix8', 'comp', 'eq'] },
-  { id: 'fx', label: 'Effects', hue: 150, sat: 62, light: 52, types: ['chorus', 'delay', 'ddl', 'looper', 'grain', 'vocoder', 'room', 'plate'] },
+  { id: 'mix', label: 'Mixing and dynamics', hue: 82, sat: 55, light: 52, types: ['mix', 'mix8', 'xfade', 'comp', 'eq'] },
+  { id: 'fx', label: 'Effects', hue: 150, sat: 62, light: 52, types: ['chorus', 'pitch', 'delay', 'ddl', 'looper', 'grain', 'vocoder', 'room', 'plate'] },
   { id: 'out', label: 'Output and display', hue: 195, sat: 8, light: 78, types: ['scope', 'spectrum', 'audio'] },
-  { id: 'layout', label: 'Rack layout', hue: 220, sat: 6, light: 55, types: ['newrow', 'indent'] },
+  { id: 'layout', label: 'Rack layout', hue: 220, sat: 6, light: 55, types: ['newrow', 'indent', 'note'] },
 ];
 
 /** Sub-patches: a family of their own, kept out of MODULE_GROUPS since they are made, not added from the list. */

@@ -1,6 +1,6 @@
 // Built-in instruments, Bands & grooves: whole bands and grooves: drums, bass and chords playing together.
 import { build } from '../presetKit';
-import { KEYS, OUT, SCOPE, MIX0 } from './parts';
+import { OUT, SCOPE, MIX0 } from './parts';
 import type { Preset } from './index';
 
 /** The built-in instruments in the category Bands & grooves. */
@@ -96,16 +96,16 @@ export const BANDS: Preset[] = [
     name: 'Ducking pad', category: 'Bands & grooves',
     desc: 'FOLLOW listens to the kick drum, and its Inv output, which drops when the kick is loud, drives the pad\'s VCA, so the pad ducks on every beat and swells back.\n\n' +
       'EUCLID plays the kick (4 hits in 16) and an off-beat hi-hat.\n\n' +
-      '**Play:** press **Run** on EUCLID and hold a key for the pad.\n\n' +
-      '**Try:** turn **Release** on FOLLOW to set how fast the pad comes back.',
+      '**Play:** hold a key or a chord: the beat and the pad run while it is down. On a track they run while a note lasts.\n\n' +
+      '**Try:**\n- turn **Release** on FOLLOW to set how fast the pad comes back\n- press **Run** on EUCLID for a beat that goes on between the notes',
     patch: build(
-      [KEYS, ['euclid', 'euclid', { bpm: 118, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
+      [['trk', 'trackin'], ['euclid', 'euclid', { bpm: 118, len1: 16, hits1: 4, rot1: 0, hits2: 0, len3: 16, hits3: 4, rot3: 2 }],
         ['kick', 'kick'], ['hat', 'hat', { decay: 0.25 }],
-        ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -12, fine: 0.12 }], ['pmix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
-        ['vcf', 'vcf', { cutoff: 900, res: 0.2 }], ['vca', 'vca'], ['follow', 'follow', { gain: 0.8, att: 0.002, rel: 0.12 }],
+        ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -12, fine: 0.12 }], ['pmix', 'mix', { ...MIX0, poly: 1, l1: 0.6, l2: 0.6 }],
+        ['vcf', 'vcf', { cutoff: 900, res: 0.2 }], ['env', 'adsr', { a: 0.06, d: 0.2, s: 1, r: 0.35 }], ['held', 'vca'], ['vca', 'vca'], ['follow', 'follow', { gain: 0.8, att: 0.002, rel: 0.12 }],
         ['mix', 'mix', { ...MIX0, l1: 0.85, l2: 0.35, l3: 0.7, master: 0.7 }], OUT, SCOPE],
       `euclid.out1>kick.trig euclid.out3>hat.trig kick.out>follow.in follow.inv>vca.cv
-       keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>pmix.i1 vco2.saw>pmix.i2 pmix.out>vcf.in vcf.lpf>vca.in
+       trk.pv>vco1.voct trk.pv>vco2.voct trk.pg>env.gate vco1.saw>pmix.i1 vco2.saw>pmix.i2 pmix.out>vcf.in vcf.lpf>held.in env.env>held.cv held.out>vca.in
        kick.out>mix.i1 hat.out>mix.i2 vca.out>mix.i3 mix.out>out.l mix.out>scope.ch1 follow.env>scope.ch2`),
   },
   {

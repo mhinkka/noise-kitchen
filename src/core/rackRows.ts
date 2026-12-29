@@ -1,8 +1,9 @@
 // Rules for the modules that only arrange the rack: which they are, and where a NEW ROW strip lands when it is dragged into the empty space at the end of a row.
+import { groupOf } from './moduleGroups';
 import type { ModuleDef } from './types';
 
-/** Whether a module only arranges the rack, as NEW ROW and INDENT do: it has nothing to patch, hear or tell of. */
-export const onlyArranges = (d: ModuleDef) => !!d.rowBreak || !!d.spaceOf;
+/** Whether a module only arranges the rack, as NEW ROW, INDENT and NOTE do: it has nothing to patch or hear. */
+export const onlyArranges = (d: ModuleDef) => groupOf(d.type).id === 'layout';
 
 /**
  * The order of the modules with the strip `strip` dropped in the empty end of a row. at: its place among the others

@@ -67,7 +67,7 @@ export function frozenPart(s: Song, t: Track): FrozenPart | null {
 }
 
 /** A module without what only the user sees, or a hand turns. */
-const heardModule = ({ midi: _midi, ctl: _ctl, ...m }: ModuleState) => m;
+const heardModule = ({ midi: _midi, ctl: _ctl, text: _text, ...m }: ModuleState) => m;
 const heardPatch = (p: Patch) => ({ modules: p.modules.map(heardModule), cables: p.cables.map(c => [c.from.m, c.from.p, c.to.m, c.to.p]) });
 
 /** What a recording depends on: its key, short enough to keep it by, and the samples it plays. */

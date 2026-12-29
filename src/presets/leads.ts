@@ -12,13 +12,13 @@ export const LEADS: Preset[] = [
       '**Play:** hold a key.\n\n' +
       '**Try:** turn LFO **Rate** to change the speed.',
     patch: build(
-      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['vco3', 'vco', { freq: 7 }], ['mix', 'mix', { ...MIX0, l1: 0.55, l2: 0.55, l3: 0.4 }],
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['vco3', 'vco', { freq: 7 }], ['mix', 'mix', { ...MIX0, poly: 1, l1: 0.55, l2: 0.55, l3: 0.4 }],
         ['vcf', 'vcf', { cutoff: 500, res: 0.35, cv: 0.45 }], ['lfo', 'lfo', { rate: 6, amp: 1 }],
         ['pulse', 'adsr', { a: 0.002, d: 0.1, s: 0.15, r: 0.04 }], ['hold', 'adsr', { a: 0.01, d: 0.1, s: 1, r: 0.35 }],
         ['vca1', 'vca'], ['vca2', 'vca'], ['dly', 'delay', { time: 0.333, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct keys.voct>vco3.voct vco1.saw>mix.i1 vco2.saw>mix.i2 vco3.saw>mix.i3 mix.out>vcf.in
+      `keys.pv>vco1.voct keys.pv>vco2.voct keys.pv>vco3.voct vco1.saw>mix.i1 vco2.saw>mix.i2 vco3.saw>mix.i3 mix.out>vcf.in
        vcf.lpf>vca1.in vca1.out>vca2.in vca2.out>dly.in dly.out>out.l
-       lfo.sqr>pulse.gate pulse.env>vca1.cv pulse.env>vcf.cutoff keys.gate>hold.gate hold.env>vca2.cv
+       lfo.sqr>pulse.gate pulse.env>vca1.cv pulse.env>vcf.cutoff keys.pg>hold.gate hold.env>vca2.cv
        vca2.out>scope.ch1 pulse.env>scope.ch2`),
   },
   {
@@ -64,15 +64,15 @@ export const LEADS: Preset[] = [
   {
     name: 'Taking turns', category: 'Leads',
     desc: 'SWITCH in Toggle mode swaps between two sounds on every key you press.\n\n' +
-      'KEYS Gate goes into SWITCH Sel, so the first note plays VCO 1’s saw (side A), the next VCO 2’s square an octave up (side B), and so on. Both VCOs follow KEYS V/Oct, and the chosen one goes on through the filter and delay.\n\n' +
-      '**Play:** play a melody.\n\n' +
+      'KEYS P Gate goes into SWITCH Sel, so the first note plays VCO 2’s square an octave up (side B), the next VCO 1’s saw (side A), and so on. The notes of a chord share a turn. Both VCOs follow KEYS P V/Oct, and the chosen one goes on through the filter and delay.\n\n' +
+      '**Play:** play a melody, or chords.\n\n' +
       '**Try:**\n- Press the **A/B** button to change which sound starts.\n- Switch **Toggle** off: then B plays only while a key is held.',
     patch: build(
       [KEYS, ['vco1', 'vco', { freq: 0, fine: 0.05 }], ['vco2', 'vco', { freq: 12, pw: 0.3 }],
         ['switch', 'switch', { tgl: 1 }],
         ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.004, d: 0.35, s: 0.5, r: 0.3 }], ['vca', 'vca', { level: 0.75 }],
         ['dly', 'delay', { time: 0.3, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct keys.gate>switch.sel keys.gate>env.gate
+      `keys.pv>vco1.voct keys.pv>vco2.voct keys.pg>switch.sel keys.pg>env.gate
        vco1.saw>switch.a vco2.sqr>switch.b switch.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
        vca.out>dly.in dly.out>out.l vco1.saw>scope.ch1 switch.out>scope.ch2`),
   },
@@ -83,9 +83,9 @@ export const LEADS: Preset[] = [
       '**Try:** turn the synced VCO\'s **Freq** for different vowels.',
     patch: build(
       [KEYS, ['mst', 'vco', { freq: -12 }], ['slv', 'vco', { freq: 7, fm: 0.28 }], ['sweep', 'adsr', { a: 0.001, d: 0.7, s: 0.15, r: 0.4 }],
-        ['vcf', 'vcf', { cutoff: 4200, res: 0.12 }], ['env', 'adsr', { a: 0.004, d: 0.3, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }],
+        ['vcf', 'vcf', { cutoff: 4200, res: 0.12 }], ['env', 'adsr', { a: 0.004, d: 0.3, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 0.6 }],
         ['dly', 'delay', { time: 0.32, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>mst.voct keys.voct>slv.voct mst.sin>slv.sync keys.gate>sweep.gate keys.gate>env.gate sweep.env>slv.fm
+      `keys.pv>mst.voct keys.pv>slv.voct mst.sin>slv.sync keys.pg>sweep.gate keys.pg>env.gate sweep.env>slv.fm
        slv.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>dly.in dly.out>out.l mst.sin>scope.ch1 slv.saw>scope.ch2`),
   },
   {
@@ -117,8 +117,8 @@ export const LEADS: Preset[] = [
       '**Try:**\n- Choose another warp, such as **Bend** or **Squeeze**.\n- Turn **Unison** and **Detune**.\n- Turn **Position** for another wave to tear.',
     patch: build(
       [KEYS, ['wave', 'wave', { pos: 0.65, kind: 4, warp: 0.05, wcv: 0.75, uni: 3, det: 0.16 }, { built: 'classic' }], ['tear', 'adsr', { a: 0.005, d: 0.9, s: 0.15, r: 0.5 }],
-        ['env', 'adsr', { a: 0.004, d: 0.4, s: 0.8, r: 0.25 }], ['vcal', 'vca'], ['vcar', 'vca'], ['echo', 'ddl', { time: 0.3, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>wave.voct keys.gate>tear.gate tear.env>wave.warp keys.gate>env.gate wave.out>vcal.in wave.out2>vcar.in env.env>vcal.cv env.env>vcar.cv
+        ['env', 'adsr', { a: 0.004, d: 0.4, s: 0.8, r: 0.25 }], ['vcal', 'vca', { level: 0.55 }], ['vcar', 'vca', { level: 0.55 }], ['echo', 'ddl', { time: 0.3, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
+      `keys.pv>wave.voct keys.pg>tear.gate tear.env>wave.warp keys.pg>env.gate wave.out>vcal.in wave.out2>vcar.in env.env>vcal.cv env.env>vcar.cv
        vcal.out>echo.inl vcar.out>echo.inr echo.outl>out.l echo.outr>out.r vcal.out>scope.ch1 tear.env>scope.ch2`),
   },
 ];

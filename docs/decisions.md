@@ -2812,3 +2812,37 @@ With Time at 1 s, the steps of S&H stood still in SCOPE for a quarter of a secon
 
 - **A window of 0.2 s or more is lined up only on a tone,** which is told by two crossings at most 40 ms apart, the last of them new (`audio/scopeTrigger.ts`). All else rolls by, with the newest sound at the right edge.
 - **Shorter windows are as they were,** as nothing can be followed there while it rolls.
+
+## 211. SPLIT, MERGE, XFADE, GATE, PITCH and NOTE
+
+The six modules that other modular synths have and this one lacked.
+
+- **An input can take a thick cable apart in a module with one voice:** its port says for how many (`polyPort` among the inputs, `AudioModule.wideInput`). Every other input of such a module still gets the sum. A mono cable reaches every channel there, as it does everywhere.
+- **SPLIT and MERGE have separate jacks for gates.** Gates travel as events with exact times, and one jack for both would have had to read them from the voltage, up to 25 ms late.
+- **MERGE has a Voices knob** rather than counting its cables, so that plugging one in does not make every module after it start again.
+- **GATE holds its edges back until 0.1 s before they are due** (`audio/gateShaper.ts`). Sent at once, a gate four seconds away would come after gates that are earlier than it, and nothing could take it back. An end that a new gate overtakes is dropped.
+- **PITCH jumps to where the wave is most alike** (`audio/pitchDsp.ts`), instead of fading between two heads that run all the time, which makes a held note waver.
+- **The text of NOTE is a field of its own** (`ModuleState.text`), not a name or code. It is no part of what a frozen track depends on, as nobody hears it. Typing is one undo step from the first key to leaving the field.
+- **Which modules only arrange the rack is told by their family** (`onlyArranges`), as three of them no longer share a look.
+
+## 212. The notes run Ducking pad
+
+Its KEYS took the notes of the track, so EUCLID waited for Run (record 196), and its pad had no gate and never ended. It has TRACK IN now, with Gate at an envelope: notes run EUCLID while its Run is off (record 202), and the pad lasts as long as they do. *Transposed sequence* and *Singing robot* also have KEYS beside a sequencer, and still wait for Run.
+
+## 213. Instruments that play one note at a time only where that is the point
+
+Of the built-in instruments that take notes, 23 played one at a time only because they were wired before the thick cables. They now use P V/Oct, P Gate and P Vel, with Poly on the MIX that adds a voice's oscillators.
+
+- **Their last amplifier is lower,** by up to 6 dB, so that a chord of four peaks near full scale as in the others. One note is that much quieter. *Bending Light* has its bass and lead turned up to match.
+- **Left as they are:** *Basic voice*, which is the tutorial; leads that glide or are for one note (*Talking lead*, *MIDI mono lead*); drums and drum loops; those where notes run or move a sequencer; and *Pumping sidechain*, whose every note is a chord.
+- **Left because its module has one voice:** *Script oscillator*, as a copy of a script for each note could be heavy to run. Three more followed with record 214.
+- **A test follows every thick cable** from KEYS and TRACK IN to a module that plays it as voices, as a module that cannot would quietly play the notes' sum.
+
+## 214. FUNC, SWITCH and MIX-8 for each note of a chord
+
+*Rise-fall pluck*, *Taking turns* and *Auto-pan pad* could play one note at a time only because of these.
+
+- **FUNC and SWITCH run a voice for each note,** as most modules do.
+- **The voices of a SWITCH count their turns together** (`SharedTurns`). Counted apart, four notes one after another, each with a voice of its own, would all have got the same side. Notes that begin within 30 ms are a chord and share a turn, and a voice keeps its side until its next note.
+- **MIX-8 is still one module with one mix.** Whole copies of it would have added what comes back from its sends, and every thin cable, once for each voice. Only the start of a channel is made for each note, and only while a thick cable is at its Lvl or Pan input: without that the sum of the notes sounds the same. `apartBy` in the definition says so, `polyLayout` works out the width, and the engine tells the module before it joins the cable (`setInputChannels`).
+- **Voices rest behind a channel as behind a VCA** (record 22), as `openedBy` can now differ from input to input.

@@ -44,7 +44,7 @@ export const bendingLight = (name: string): Song => makeSong(name, 108, [
   { name: 'Drums', instrument: example('GM drum kit'), clips: [
     bars(8, 24, SOFT, 1), bars(24, 28, ROLL), bars(28, 44, FULL, 1), bars(52, 56, ROLL), bars(56, 72, FULL, 1), bars(72, 73, CRASH)], vol: 0.74 },
   { name: 'Bass', instrument: example('Snarling bass'), clips: [
-    bars(8, 24, walk(ROUND), 8), bars(28, 44, drive(LIFT), 8), bars(56, 72, drive(LIFT), 8), bars(72, 77, over(END, c => `4/ ${c.low}`))], vol: 0.4, duck: { under: 'Drums', depth: 4 },
+    bars(8, 24, walk(ROUND), 8), bars(28, 44, drive(LIFT), 8), bars(56, 72, drive(LIFT), 8), bars(72, 77, over(END, c => `4/ ${c.low}`))], vol: 0.8, duck: { under: 'Drums', depth: 4 },
     lines: { 'wave.pos': [[0, 0.04], [24, 0.08], [28, 0.16], [44, 0.22], [56, 0.16], [72, 0.3], [73, 0.02]] } },
   { name: 'Pad', instrument: example('Rising tide'), clips: [
     bars(0, 24, pad(ROUND), 8), bars(24, 28, pad(RISE)), bars(28, 44, pad(LIFT), 8), bars(44, 52, pad(ROUND)), bars(52, 56, pad(RISE)), bars(56, 72, pad(LIFT), 8), bars(72, 77, pad(END))], vol: 0.25, duck: { under: 'Drums', depth: 6 },
@@ -55,7 +55,7 @@ export const bendingLight = (name: string): Song => makeSong(name, 108, [
     lines: { 'wave.pos': [[0, 0.05], [16, 0.12], [24, 0.12], [28, 0.4], [44, 0.3], [52, 0.05], [56, 0.45], [72, 0.4], [76, 0.02]] } },
   { name: 'Bells', instrument: example('Glass bells'), clips: [bars(0, 8, swell(BELLS, 0.6)), bars(16, 24, swell(BELLS, 0.5)), bars(44, 52, swell(BELLS, 0.7))], vol: 0.4, pan: -0.3 },
   { name: 'Voice', instrument: example('Talking lead'), clips: [bars(8, 24, TALK, 8), bars(44, 52, swell(TALK, 0.7))], vol: 0.39, pan: -0.05 },
-  { name: 'Lead', instrument: example('Tearing lead'), clips: [bars(28, 44, HOOK, 8), bars(56, 72, HOOK, 8)], vol: 0.28,
+  { name: 'Lead', instrument: example('Tearing lead'), clips: [bars(28, 44, HOOK, 8), bars(56, 72, HOOK, 8)], vol: 0.51,
     lines: { 'wave.warp': [[28, 0], [44, 0.12], [56, 0.05], [72, 0.25]] } },
 ], { vol: 0.95, sections: [['Intro', 0], ['Verse', 8], ['Rise', 24], ['Chorus', 28], ['Break', 44], ['Rise', 52], ['Chorus', 56], ['Outro', 72]], key: { root: 11, scale: 'minor' },
   chords: [ROUND, ROUND, ROUND, RISE, LIFT, LIFT, ROUND, RISE, LIFT, LIFT, END].flat().join(' ') });

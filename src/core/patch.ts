@@ -5,6 +5,7 @@ import { moduleWithoutLines, sanitizeLines } from './automation';
 import { sanitizeCtl } from './controllerKnobs';
 import { sanitizeMulti } from './multi';
 import { sanitizeWave } from './wavetable';
+import { tidyNote } from './noteText';
 import { MAX_SCRIPT } from './scriptCode';
 import { sanitizeScenes, withRenamedScenes } from './sceneData';
 import { defOf, moduleName, sanitizeSub } from './subpatch';
@@ -120,6 +121,8 @@ export function sanitize(x: unknown, keepLines = false): Patch | null {
       if (m.bypass === true) ms.bypass = true;
       if (m.type === 'script' && typeof m.code === 'string') ms.code = m.code.slice(0, MAX_SCRIPT);
       if (m.type === 'script' && typeof m.name === 'string') { const n = moduleName(m.name); if (n) ms.name = n; }
+      const text = m.type === 'note' && tidyNote(m.text);
+      if (text) ms.text = text;
       if (m.type === 'scenes') { const scenes = sanitizeScenes(m.scenes); if (scenes) ms.scenes = scenes; }
       const midi = sanitizeMidi(m.midi, ms.params);
       if (midi) ms.midi = midi;

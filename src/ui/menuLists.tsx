@@ -4,7 +4,7 @@
 //
 // Flyouts are drawn as siblings of the main list, not inside the list they open from: a long list
 // scrolls, and Safari on iPad clips everything inside a scrolling element, even fixed-position flyouts.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ModuleUse } from '../core/instrumentInfo';
 import type { InstrumentUse } from '../core/songInstruments';
 import { TIP_MODULES, tipModules } from './moduleChips';
@@ -13,6 +13,7 @@ import { TIP_OPENS, tipOpens, type TipOpens } from './properties/tipOpens';
 import { controlSize } from './controlSize';
 import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
+import { focusFirst, moveByKey } from './menuKeys';
 import { headingColor, useTheme } from './themes';
 import { TIP_MARKDOWN } from './tooltip';
 
@@ -186,13 +187,6 @@ export function flyoutStyle(rect: DOMRect, n: number): React.CSSProperties {
   return { position: 'fixed', top, maxHeight: h - top - EDGE, ...side };
 }
 
-/** Moves keyboard focus to the next (step 1) or previous (−1) entry inside root, wrapping around. which: what counts as one. */
-export function focusEntry(root: HTMLElement, step: number, which = 'input.pm-search, [role^=menuitem]') {
-  const all = [...root.querySelectorAll<HTMLElement>(which)].filter(e => !e.matches(':disabled'));
-  const i = all.indexOf(document.activeElement as HTMLElement);
-  all[(i + step + all.length) % all.length]?.focus();
-}
-
 /** The search text of each menu level that has a search box, by level key (ROOT for the main list). */
 type Searches = Readonly<Record<string, string>>;
 /** The main list's key among the levels. */
@@ -203,24 +197,44 @@ export interface MenuContent { entries: MenuEntry[]; search?: MenuSearch }
 
 /**
  * The main list and the sub-menus open from it. className and style place the main list; onChoose is told of the entry chosen, and does it. Up and
- * down arrows move between entries. Enter in a search box picks the first result, or opens it when it is a sub-menu.
+ * down arrows move between entries, right goes into a sub-menu and left out of it. Enter in a search box picks the first result, or opens it when it is a sub-menu.
+ * start: how the menu was opened, if its first entry should have the keyboard at once.
  */
-export function MenuLists({ label, entries: list, search, className, style, onChoose: choose }: MenuContent & {
-  label: string; className: string; style?: React.CSSProperties; onChoose(it: MenuItem): void;
+export function MenuLists({ label, entries: list, search, className, style, start, onChoose: choose }: MenuContent & {
+  label: string; start?: 'keys' | 'pointer'; className: string; style?: React.CSSProperties; onChoose(it: MenuItem): void;
 }) {
   const [searches, setSearches] = useState<Searches>({}), theme = useTheme();
-  // Keys of the open sub-menus, one per level, and where each one's entry is on screen
-  const [path, setPath] = useState<{ key: string; rect: DOMRect }[]>([]);
+  // Keys of the open sub-menus, one per level, and each one's entry and where that is on screen
+  const [path, setPath] = useState<{ key: string; entry: HTMLElement; rect: DOMRect }[]>([]);
+  /** The list of each level in the page, and whether the one opened last is to have the keyboard. */
+  const lists = useRef<(HTMLUListElement | null)[]>([]), entering = useRef(false);
+  useEffect(() => { if (start && lists.current[0]) focusFirst(lists.current[0], start === 'keys'); }, [start]);
+  useEffect(() => {
+    const list = lists.current[path.length];
+    if (entering.current && list) focusFirst(list, true);
+    entering.current = false;
+  }, [path]);
 
   /** Opens sub-menu key at level depth (closing deeper ones), or only closes deeper ones when key is null. */
-  const openAt = (depth: number, key: string | null, el?: Element) => {
-    const next = key && el ? [...path.slice(0, depth), { key, rect: el.getBoundingClientRect() }] : path.slice(0, depth);
+  const openAt = (depth: number, key: string | null, el?: HTMLElement) => {
+    const next = key && el ? [...path.slice(0, depth), { key, entry: el, rect: el.getBoundingClientRect() }] : path.slice(0, depth);
     setPath(next);
     // A sub-menu's search is forgotten once the sub-menu closes
     const kept = Object.keys(searches).filter(k => k === ROOT || next.some(x => x.key === k));
     if (kept.length !== Object.keys(searches).length) setSearches(Object.fromEntries(kept.map(k => [k, searches[k]])));
   };
   const isOpen = (depth: number, key: string) => path[depth]?.key === key;
+  /** Opens sub-menu key and gives it the keyboard. */
+  const enter = (depth: number, key: string, el: HTMLElement) => { entering.current = true; openAt(depth, key, el); };
+  /** Closes the sub-menu at depth, and goes back to its entry. */
+  const leave = (depth: number) => { path[depth - 1].entry.focus(); openAt(depth - 1, null); };
+  /**
+   * What the mouse does over an entry: opens its sub-menu, if it has one, and closes others. Goes by movement, as a list that scrolls under a mouse
+   * at rest, for the keyboard, enters entries too.
+   */
+  const hover = (depth: number, key: string | null) => (p: React.PointerEvent<HTMLElement>) => {
+    if (p.pointerType === 'mouse' && (key ? !isOpen(depth, key) : path.length > depth)) openAt(depth, key, p.currentTarget.firstElementChild as HTMLElement);
+  };
 
   /** What a level shows now: its search results while its search box holds text, else its entries. */
   const shownOf = (key: string, items: MenuEntry[], find?: MenuSearch) => {
@@ -240,17 +254,17 @@ export function MenuLists({ label, entries: list, search, className, style, onCh
   /** The entries of one level; depth 0 is the main list. */
   const entriesOf = (items: MenuEntry[], depth: number): React.ReactNode[] => items.map(e => e.kind === 'head' ? (
     <li key={'h-' + e.key} role="presentation" className="pm-head" style={headingColor(e.color, theme)}
-      onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
+      onPointerMove={hover(depth, null)}>
       {e.label}
     </li>
   ) : e.kind === 'sub' ? (
     <li key={e.key} role="none" className={'pm-cat' + (e.sep ? ' pm-sep' : '') + (isOpen(depth, e.key) ? ' open' : '')}
-      onPointerEnter={p => { if (p.pointerType === 'mouse' && !isOpen(depth, e.key)) openAt(depth, e.key, p.currentTarget.firstElementChild!); }}>
+      onPointerMove={hover(depth, e.key)}>
       <button role="menuitem" aria-haspopup="menu" aria-expanded={isOpen(depth, e.key)} {...tipOf(e)}
-        onClick={b => openAt(depth, isOpen(depth, e.key) ? null : e.key, b.currentTarget)}
+        onClick={b => { if (b.detail === 0) enter(depth, e.key, b.currentTarget); else openAt(depth, isOpen(depth, e.key) ? null : e.key, b.currentTarget); }}
         onKeyDown={k => {
-          if (k.key === 'ArrowRight') openAt(depth, e.key, k.currentTarget);
-          if (k.key === 'ArrowLeft') openAt(depth, null);
+          if (k.key === 'ArrowRight') { k.preventDefault(); enter(depth, e.key, k.currentTarget); }
+          if (k.key === 'ArrowLeft' && isOpen(depth, e.key)) { k.preventDefault(); openAt(depth, null); }
         }}>
         {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.show ?? e.label}</span>{e.badge && <span className="pm-badge">{e.badge}</span>}<span className="pm-n">{choosable(e.items).length}</span><span className="pm-arrow">▸</span>
       </button>
@@ -258,7 +272,7 @@ export function MenuLists({ label, entries: list, search, className, style, onCh
     </li>
   ) : (
     <li key={e.key} role="none" className={[e.sep && 'pm-sep', e.remove && 'pm-own'].filter(Boolean).join(' ') || undefined}
-      onPointerEnter={p => { if (p.pointerType === 'mouse') openAt(depth, null); }}>
+      onPointerMove={hover(depth, null)}>
       {item(e)}
       {e.remove && <DeleteButton remove={e.remove} />}
     </li>
@@ -273,18 +287,21 @@ export function MenuLists({ label, entries: list, search, className, style, onCh
     className: string; style?: React.CSSProperties;
   }) {
     const text = searches[key] ?? '', shown = shownOf(key, items, find);
-    /** Enter picks the first result, or opens it when it is a sub-menu; the arrows move into the list. */
+    /** Enter picks the first result, or opens it when it is a sub-menu. */
     const searchKey = (k: React.KeyboardEvent<HTMLInputElement>) => {
       const first = choosable(shown)[0], list = k.currentTarget.closest('ul')!;
       if (k.key === 'Enter' && first) {
         k.preventDefault();
-        if (first.kind === 'sub') openAt(depth, first.key, list.querySelector('.pm-cat [role=menuitem]')!);
+        if (first.kind === 'sub') enter(depth, first.key, list.querySelector<HTMLElement>('.pm-cat [role=menuitem]')!);
         else choose(first);
-      } else if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); focusEntry(list, k.key === 'ArrowDown' ? 1 : -1); }
+      }
     };
     return (
-      <ul key={'level-' + depth} className={listClass} role="menu" aria-label={name} style={place} onKeyDown={k => {
-        if ((k.key === 'ArrowDown' || k.key === 'ArrowUp') && !(k.target as Element).matches('input')) { k.preventDefault(); focusEntry(k.currentTarget, k.key === 'ArrowDown' ? 1 : -1); }
+      <ul key={'level-' + depth} className={listClass} role="menu" aria-label={name} style={place} ref={el => { lists.current[depth] = el; }} onKeyDown={k => {
+        // On a narrow screen a sub-menu is inside the list it opens from, which has the key next
+        if (moveByKey(k)) { if (!narrow && path.length > depth) openAt(depth, null); return; }
+        const at = k.target as HTMLElement;
+        if (k.key === 'ArrowLeft' && depth > 0 && !k.isDefaultPrevented() && !(at instanceof HTMLInputElement && at.value)) { k.preventDefault(); leave(depth); }
       }}>
         {find && (
           <li role="none" className="pm-searchrow">

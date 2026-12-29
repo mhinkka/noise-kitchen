@@ -28,13 +28,11 @@ export class PolyModule extends AudioModule {
   constructor(host: AudioHost, id: string, params: Record<string, number>, Voice: AudioModuleClass, def: ModuleDef, readonly n: number) {
     super(host, id, params);
     this.voices = Array.from({ length: n }, (_, i) => new Voice(PolyModule.voiceHost(host, i), id, params));
+    for (const v of this.voices) v.joinVoices(this.voices[0]);
     this.resting = this.voices.map(() => false);
     const ctx = host.ctx;
     for (const { id: port } of def.inputs) {
-      // Discrete channels: an n-channel cable arrives as it is, a narrower one fills the first channels
-      const jack = this.own(new GainNode(ctx, { channelCount: n, channelCountMode: 'explicit', channelInterpretation: 'discrete' }));
-      const split = this.own(new ChannelSplitterNode(ctx, { numberOfOutputs: n }));
-      jack.connect(split);
+      const { jack, split } = this.channelJack(n);
       this.voices.forEach((v, i) => { const to = v.inputNode(port); if (to) split.connect(to, i); });
       this.ins.set(port, jack);
     }

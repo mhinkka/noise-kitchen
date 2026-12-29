@@ -71,7 +71,7 @@ added to `PRESETS` in `presets/index.ts`.
 },
 ```
 
-- **Modules** are `[id, type, params?, sample?]`; for MULTI the fourth is its `Multi`, with its zones and envelopes. Any knob you leave out takes its default.
+- **Modules** are `[id, type, params?, own?]`; for MULTI the fourth is its `Multi`, with its zones and envelopes, and for NOTE its text. Any knob you leave out takes its default.
 - **Cables** are `from.port>to.port`, separated by spaces or newlines. The port ids are the ones in the
   module's `def`.
 - **The category** is one of `CATEGORIES` in `src/core/categories.ts`.

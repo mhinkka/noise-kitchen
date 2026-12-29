@@ -1,4 +1,5 @@
-// MIX-8: eight-channel stereo mixer with level and pan CV, mute and solo, and two aux send/return loops.
+// MIX-8: eight-channel stereo mixer with level and pan CV, mute and solo, and two aux send/return loops. A thick cable at a channel's Lvl or Pan
+// input gives every note there a level and a place of its own; the mix is one signal as ever (decision 214).
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
 import { clamp, param, port, toggle } from '../core/params';
 import type { ModuleSpec } from '../core/types';
@@ -11,16 +12,25 @@ type Loop = typeof LOOPS[number];
 /** Meter range in decibels below full scale (±5 V). */
 const METER_DB = 48;
 
-/** One channel's nodes. */
-interface Strip { level: GainNode; cv: GainNode; mute: GainNode; pan: StereoPannerNode; sends: Record<Loop, GainNode>; normal: GainNode; meter: AnalyserNode }
+/** The jacks of a channel, by what their ids begin with. */
+const JACKS = ['l', 'r', 'lc', 'pc'] as const;
+type Jack = typeof JACKS[number];
+/** The channel a jack belongs to, or undefined for the others. */
+const channelOf = (port: string) => /^(?:l|r|lc|pc)([1-8])$/.exec(port)?.[1];
 
-/** Builds a stereo pair of inputs (R copies L while empty) into a merger; returns the merger and the copy's gain. */
-function stereoIn(m: { input(p: string): GainNode; gain(g?: number): GainNode; merger(): ChannelMergerNode }, l: string, r: string) {
-  const merge = m.merger(), inL = m.input(l), inR = m.input(r), normal = m.gain(1);
-  inL.connect(merge, 0, 0);
-  inR.connect(merge, 0, 1);
-  inL.connect(normal).connect(merge, 0, 1);
-  return { merge, normal };
+/** One note on its way through a channel, or everything there while its CVs are thin: its level and its place. */
+interface Path { level: GainNode; cv: GainNode; pan: StereoPannerNode; normal: GainNode }
+/** What a channel begins with, made again when the number of notes it takes apart changes: its jacks, and a path for each note. */
+interface Front { jacks: Record<Jack, AudioNode>; paths: Path[]; nodes: AudioNode[] }
+/** One channel: its front, and what is after the paths come together. */
+interface Strip { front: Front; mute: GainNode; sends: Record<Loop, GainNode>; meter: AnalyserNode }
+
+/** Builds a stereo pair of inputs (R copies L while empty) into merge; returns the copy's gain. channel: which of theirs. */
+function stereoInto(merge: ChannelMergerNode, normal: GainNode, inL: AudioNode, inR: AudioNode, channel = 0) {
+  inL.connect(merge, channel, 0);
+  inR.connect(merge, channel, 1);
+  inL.connect(normal, channel).connect(merge, 0, 1);
+  return normal;
 }
 
 /** Mixer audio. Public so the panel can read the meters. */
@@ -34,19 +44,13 @@ export class Mix8Audio extends AudioModule {
   /** Builds the eight channels, the two aux loops and the master bus. */
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
     super(host, id, params);
-    const self = { input: (p: string) => this.input(p), gain: (g = 1) => this.gain(g), merger: () => this.own(new ChannelMergerNode(this.ctx, { numberOfInputs: 2 })) };
     const bus = this.gain(1);
     const auxBus = { a: this.gain(1), b: this.gain(1) };
     CH.forEach(c => {
-      const { merge, normal } = stereoIn(self, 'l' + c, 'r' + c);
-      const level = this.gain(0), cv = this.gain(0), mute = this.gain(1);
-      const pan = this.own(new StereoPannerNode(this.ctx, { pan: this.params['pan' + c] }));
-      merge.connect(level).connect(mute).connect(pan).connect(bus);
-      this.input('lc' + c).connect(cv).connect(level.gain);
-      this.input('pc' + c).connect(this.gain(0.2)).connect(pan.pan); // ±5 V pans fully left or right
-      const sends = { a: this.gain(0), b: this.gain(0) };
-      LOOPS.forEach(x => pan.connect(sends[x]).connect(auxBus[x])); // post-fader sends
-      this.strips.push({ level, cv, mute, pan, sends, normal, meter: this.analyser(pan, this.buf.length) });
+      const mute = this.gain(1), sends = { a: this.gain(0), b: this.gain(0) };
+      mute.connect(bus);
+      LOOPS.forEach(x => mute.connect(sends[x]).connect(auxBus[x])); // post-fader sends
+      this.strips.push({ front: this.front(c, 1, mute), mute, sends, meter: this.analyser(mute, this.buf.length) });
     });
     this.returns = {} as Mix8Audio['returns'];
     LOOPS.forEach(x => {
@@ -55,7 +59,7 @@ export class Mix8Audio extends AudioModule {
       this.output(`s${x}l`, this.gain(1)); this.output(`s${x}r`, this.gain(1));
       split.connect(this.outputNode(`s${x}l`)!, 0);
       split.connect(this.outputNode(`s${x}r`)!, 1);
-      const { merge, normal } = stereoIn(self, `r${x}l`, `r${x}r`);
+      const merge = this.merger(), normal = stereoInto(merge, this.gain(1), this.input(`r${x}l`), this.input(`r${x}r`));
       const gain = this.gain(0);
       merge.connect(gain).connect(bus);
       this.returns[x] = { gain, normal };
@@ -67,6 +71,44 @@ export class Mix8Audio extends AudioModule {
     split.connect(outL, 0); split.connect(outR, 1);
     this.outMeters = [this.analyser(outL, this.buf.length), this.analyser(outR, this.buf.length)];
     this.updateAll();
+  }
+
+  private merger() { return this.own(new ChannelMergerNode(this.ctx, { numberOfInputs: 2 })); }
+
+  /** Makes the front of channel c for n notes, ending in to. */
+  private front(c: number, n: number, to: AudioNode): Front {
+    const nodes: AudioNode[] = [], mine = <T extends AudioNode>(x: T) => { nodes.push(x); return x; };
+    const gain = (g: number) => mine(this.gain(g)), P = this.params;
+    const jacks = {} as Front['jacks'], from = {} as Front['jacks'];
+    for (const j of JACKS) {
+      // One path takes a jack as any input does, so that a stereo signal in one cable still passes
+      const wide = n > 1 ? this.channelJack(n) : undefined;
+      jacks[j] = mine(wide?.jack ?? this.gain(1));
+      from[j] = wide ? mine(wide.split) : jacks[j];
+    }
+    const paths = Array.from({ length: n }, (_, i): Path => {
+      const level = gain(this.isPatched('lc' + c) ? 0 : P['lvl' + c]), cv = gain(P['lvl' + c] / 10), merge = mine(this.merger());
+      const pan = mine(this.own(new StereoPannerNode(this.ctx, { pan: P['pan' + c] })));
+      const normal = stereoInto(merge, gain(this.isPatched('r' + c) ? 0 : 1), from.l, from.r, i);
+      merge.connect(level).connect(pan).connect(to);
+      from.lc.connect(cv, i).connect(level.gain);
+      from.pc.connect(gain(0.2), i).connect(pan.pan); // ±5 V pans fully left or right
+      return { level, cv, pan, normal };
+    });
+    return { jacks, paths, nodes };
+  }
+
+  /** A thick cable at Lvl or Pan takes its channel apart, and without one it is whole again. The engine has pulled its cables, which all change with it. */
+  setInputChannels(port: string, n: number) {
+    const c = channelOf(port), s = c && this.strips[+c - 1];
+    if (!s || s.front.paths.length === n) return;
+    for (const x of s.front.nodes) { x.disconnect(); this.disown(x); }
+    s.front = this.front(+c, n, s.mute);
+  }
+
+  inputNode(port: string) {
+    const c = channelOf(port);
+    return c ? this.strips[+c - 1].front.jacks[port.slice(0, -1) as Jack] : super.inputNode(port);
   }
 
   /** Peak level of channel c (1–8) after its fader, 0–1 on a decibel scale. */
@@ -82,7 +124,7 @@ export class Mix8Audio extends AudioModule {
 
   protected onPatched(port: string, on: boolean) {
     const m = /^r(\d)$/.exec(port);
-    if (m) this.smooth(this.strips[+m[1] - 1].normal.gain, on ? 0 : 1);
+    if (m) for (const x of this.strips[+m[1] - 1].front.paths) this.smooth(x.normal.gain, on ? 0 : 1);
     const r = /^r([ab])r$/.exec(port);
     if (r) this.smooth(this.returns[r[1] as Loop].normal.gain, on ? 0 : 1);
     if (/^lc\d$/.test(port)) this.updateAll();
@@ -93,9 +135,11 @@ export class Mix8Audio extends AudioModule {
     this.strips.forEach((s, i) => {
       const c = i + 1, lvl = P['lvl' + c];
       // With Level CV patched the channel is a VCA: 10 V gives the knob's level, 0 V silence
-      this.smooth(s.level.gain, this.isPatched('lc' + c) ? 0 : lvl);
-      this.smooth(s.cv.gain, lvl / 10);
-      this.smooth(s.pan.pan, P['pan' + c]);
+      for (const x of s.front.paths) {
+        this.smooth(x.level.gain, this.isPatched('lc' + c) ? 0 : lvl);
+        this.smooth(x.cv.gain, lvl / 10);
+        this.smooth(x.pan.pan, P['pan' + c]);
+      }
       LOOPS.forEach(x => this.smooth(s.sends[x].gain, P[x + c]));
     });
     LOOPS.forEach(x => this.smooth(this.returns[x].gain.gain, P['ret' + x]));
@@ -132,6 +176,9 @@ const chParams = CH.flatMap(c => [
 const mix8: ModuleSpec = {
   def: {
     type: 'mix8', name: 'MIX-8', full: 'Stereo mixer', hp: 61, color: moduleColor('mix8'),
+    // A channel takes the notes of its cables apart only for a level or a place of their own: their sum sounds the same otherwise, for less work
+    apartBy: input => { const c = channelOf(input); return c ? ['lc' + c, 'pc' + c] : []; },
+    openedBy: input => { const c = channelOf(input); return c && 'lc' + c; },
     params: [
       ...chParams,
       param('reta', 'Ret A', 0, 1, 0.8), param('retb', 'Ret B', 0, 1, 0.8), param('master', 'Master', 0, 1, 0.8),
@@ -144,7 +191,7 @@ const mix8: ModuleSpec = {
   },
   doc: {
     purpose: 'An eight-channel stereo mixer with pan, mutes and effect sends.',
-    about: 'An eight-channel stereo mixer in the style of a studio console, after a VCV "8 track, 2 loops, CV controlled" mixer. Each channel has a stereo input, Level and Pan with their own CV inputs, two aux sends, Mute and Solo, and a level light. Two send/return loops let you share effects such as DELAY and PLATE between channels, and the master section has the return levels, a master level, meters and the stereo output.',
+    about: 'An eight-channel stereo mixer in the style of a studio console, after a VCV "8 track, 2 loops, CV controlled" mixer. Each channel has a stereo input, Level and Pan with their own CV inputs, two aux sends, Mute and Solo, and a level light. Two send/return loops let you share effects such as DELAY and PLATE between channels, and the master section has the return levels, a master level, meters and the stereo output. A thick cable at a channel’s Lvl or Pan input works on each note of a chord by itself.',
     params: {
       ...Object.fromEntries(CH.flatMap(c => [
         ['lvl' + c, `Channel ${c} level. With the Lvl CV input patched it sets how far 10 V opens the channel.`],
@@ -185,7 +232,7 @@ const mix8: ModuleSpec = {
     ],
     tips: [
       'Patch an LFO into a channel’s Pan input for auto-panning.',
-      'Patch an ADSR into a channel’s Lvl input to use the channel as a VCA.',
+      'Patch an ADSR into a channel’s Lvl input to use the channel as a VCA. With thick cables, from KEYS P V/Oct and P Gate, it is one for every note.',
       'The sends follow the channel’s level, pan and mute, so turning a channel down also turns down its echo and reverb.',
     ],
   },

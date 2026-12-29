@@ -12,12 +12,15 @@
 .tools button.pal-fold:hover{background:var(--hover);color:var(--ink)}
 .pal .pal-search{flex:none;width:auto;margin:0 8px 6px}
 .pal-list,.pal-inner{list-style:none;margin:0;padding:0}
-.pal-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 8px}
+.pal-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 8px;scroll-padding-top:32px}
 .pal-inner{padding:0 0 4px 12px}
 .pal-list li{position:relative}
 .pal-entry{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border:0;border-radius:calc(5px*var(--corner));background:none;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
 .pal-entry:hover,.pal-entry:focus-visible{background:var(--hover)}
 .pal-entry>span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Inside: the headings around it, which stay at the top and so have a background, would cover an outline outside */
+.pal :is(.pal-entry,.pal-headfold):focus-visible{outline-offset:-2px}
+.pal-headfold:focus-visible{border-radius:calc(5px*var(--corner))}
 .pal-entry .pm-mod{min-width:62px}
 .pal-arrow{flex:none;width:10px;color:var(--faint);font-style:normal;transition:transform .12s}
 .pal-sep{border-bottom:1px solid var(--edge);margin-bottom:3px;padding-bottom:3px}

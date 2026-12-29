@@ -13,7 +13,7 @@ const drop = (order: string, room: number, at = 1) =>
 
 describe('what only arranges the rack', () => {
   it('is NEW ROW and INDENT, and no module with a jack', () => {
-    expect(moduleOrder().filter(t => onlyArranges(getDef(t)))).toEqual(['newrow', 'indent']);
+    expect(moduleOrder().filter(t => onlyArranges(getDef(t)))).toEqual(['newrow', 'indent', 'note']);
   });
   it('keeps how wide an INDENT is through saving and a share link, and leaves it out of the summary of modules', async () => {
     const p = { modules: [{ id: 'space', type: 'indent' as const, params: { width: 23 } }], cables: [] };

@@ -31,6 +31,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   const stop = (e: React.PointerEvent) => e.stopPropagation();
   const cls = 'mod' + (lift ? ' lifted' : '') + (selected ? ' sel' : '') + (mod.bypass ? ' bypassed' : '');
   const menu = (e: React.MouseEvent) => { e.preventDefault(); a.modMenu(e.clientX, e.clientY, mod.id); };
+  const width = (def.widthOf ? mod.params[def.widthOf] ?? def.hp : def.hp) * HP_PX;
   // A row break is all handle; the empty line after it makes the next module start a new row
   if (def.rowBreak) return <>
     <section ref={el} className={cls + ' rowbreak'} data-mod={mod.id} style={{ '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
@@ -40,9 +41,9 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
     <i className="rowbreak-end" />
   </>;
   // Empty space is all handle too, but for the edge that sets its width
-  if (def.spaceOf) return (
+  if (def.space) return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was, feeds, wide }}>
-      <section ref={el} className={cls + ' indent'} data-mod={mod.id} style={{ width: (mod.params[def.spaceOf] ?? def.hp) * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+      <section ref={el} className={cls + ' indent'} data-mod={mod.id} style={{ width, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <div className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onContextMenu={menu} />
         <Body />
       </section>
@@ -50,7 +51,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
   );
   return (
     <PanelContext.Provider value={{ mod, spec, a, dragDir, learn, ports, was, feeds, wide }}>
-      <section ref={el} className={cls} data-mod={mod.id} style={{ width: def.hp * HP_PX, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
+      <section ref={el} className={def.widthOf ? cls + ' sized' : cls} data-mod={mod.id} style={{ width, '--acc': def.color } as React.CSSProperties} aria-label={def.full}>
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onDoubleClick={mod.sub ? () => a.openSub(mod.id) : undefined}
           onContextMenu={menu}>

@@ -83,6 +83,7 @@ export function describeModule(m: ModuleState, open = false, nameOf = noNames): 
   const d = defOf(m);
   const knobs = Object.fromEntries(d.params.filter(p => p.id in m.params).map(p => [p.label || p.id, knobText(m, p.id, m.params[p.id])]));
   const out: Record<string, unknown> = { id: m.id, type: m.type, name: moduleLabel(m), knobs, ...samplesPlayed(m, nameOf) };
+  if (m.text) out.text = m.text;
   if (m.auto && Object.keys(m.auto).length) out.knobsFollowingLines = Object.keys(m.auto).map(id => d.params.find(p => p.id === id)?.label ?? id);
   if (m.sub) out.subPatch = open ? describePatch(m.sub.patch, true, nameOf) : `${m.sub.patch.modules.length} modules inside; ask with openSubPatches to see them`;
   return out;

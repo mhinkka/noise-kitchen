@@ -628,9 +628,10 @@ export class Engine implements AudioHost {
   }
 
   private plug(c: Cable) {
+    const from = this.layout.outChannels(c.from.m, c.from.p), to = this.layout.inChannels(c.to.m, c.to.p);
+    this.mods.get(c.to.m)?.setInputChannels(c.to.p, to); // which may make the jack anew
     const { b, src, dst } = this.nodes(c);
     if (!b || !dst || !this.mods.has(c.from.m)) return;
-    const from = this.layout.outChannels(c.from.m, c.from.p), to = this.layout.inChannels(c.to.m, c.to.p);
     // Events-only gate cables have no nodes, but still remember their channels for the checks in sync()
     this.links.set(c.id, { nodes: src ? this.link(src, dst, from, to) : [], from, to });
     this.cables.set(c.id, c);

@@ -4,7 +4,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { DeleteButton } from './deleteButton';
 import { FoldButton, FoldStrip } from './foldStrip';
-import { choosable, countsUnder, focusEntry, isUnfolded, tipAttrs, withoutFolded, type MenuEntry, type MenuHeading, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
+import { moveByKey, moveInTree } from './menuKeys';
+import { choosable, countsUnder, isUnfolded, tipAttrs, withoutFolded, type MenuEntry, type MenuHeading, type MenuItem, type MenuSearch, type MenuSub } from './menuLists';
 import { PaletteOver, useLiesOver, usePaletteOpen } from './paletteRoom';
 import { headingColor, useTheme } from './themes';
 import { keptTexts, useKeptScroll, useLeft } from './viewMemory';
@@ -59,29 +60,29 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   /** Lets go of the keyboard after a click with a pointer, so that Space plays the song instead of pressing the entry again. */
   const letGo = (e: React.MouseEvent<HTMLElement>) => { if (e.detail) e.currentTarget.blur(); };
 
-  /** The button of a heading or category, which opens what is under it, with how much that is. */
-  const folding = (label: React.ReactNode, count: number, on: boolean, toggle: () => void, tip: ReturnType<typeof tipAttrs> = {}) => (
-    <button className="pal-headfold" data-entry="" aria-expanded={on} {...tip} onClick={b => { letGo(b); toggle(); }}>
+  /** The button of a heading or category, which opens what is under it, with how much that is. depth: how many it is under itself, for the arrow keys. */
+  const folding = (label: React.ReactNode, count: number, depth: number, on: boolean, toggle: () => void, tip: ReturnType<typeof tipAttrs> = {}) => (
+    <button className="pal-headfold" data-entry={depth} aria-expanded={on} {...tip} onClick={b => { letGo(b); toggle(); }}>
       <span>{label}</span><i className="pal-arrow" aria-hidden="true">▸</i><span className="pm-n">{count}</span>
     </button>
   );
 
-  const section = (e: MenuSub) => {
+  const section = (e: MenuSub, depth: number) => {
     const on = sections.has(e.key);
     return (
       <li key={e.key}>
         <div className="pal-head pal-category" style={headingColor(e.color, theme)}>
-          {folding(e.show ?? e.label, choosable(e.items).length, on, () => setSections(s => toggled(s, e.key)), tipAttrs({ title: e.title, tipTitle: e.tipTitle }, 'right'))}
+          {folding(e.show ?? e.label, choosable(e.items).length, depth, on, () => setSections(s => toggled(s, e.key)), tipAttrs({ title: e.title, tipTitle: e.tipTitle }, 'right'))}
         </div>
-        {on && <ul className="pal-inner" aria-label={e.label}>{e.items.length ? listed(e.items) : <li className="pm-empty">{e.empty}</li>}</ul>}
+        {on && <ul className="pal-inner" aria-label={e.label}>{e.items.length ? listed(e.items, depth + 1) : <li className="pm-empty">{e.empty}</li>}</ul>}
       </li>
     );
   };
-  const entry = (e: MenuEntry): React.ReactNode => e.kind === 'sub' ? section(e) : e.kind === 'head' ? (
+  const entry = (e: MenuEntry, depth: number): React.ReactNode => e.kind === 'sub' ? section(e, depth) : e.kind === 'head' ? (
     <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>{e.label}</li>
   ) : (
     <li key={e.key} className={[e.sep && 'pal-sep', e.remove && 'pal-own'].filter(Boolean).join(' ') || undefined}>
-      <button className={'pal-entry' + (e.action ? ' pal-action' : '')} data-entry="" {...tipAttrs(e, 'right')} onClick={b => { letGo(b); choose(e); }}>
+      <button className={'pal-entry' + (e.action ? ' pal-action' : '')} data-entry={depth} {...tipAttrs(e, 'right')} onClick={b => { letGo(b); choose(e); }}>
         {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.label}</span>{e.badge && <span className="pm-badge">{e.badge}</span>}
       </button>
       {e.remove && <DeleteButton remove={e.remove} />}
@@ -93,24 +94,28 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
   );
 
   /** A heading of the list or of a category in it, which folds what is under it. */
-  const heading = (e: MenuHeading, count: number) => (
+  const heading = (e: MenuHeading, count: number, depth: number) => (
     <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>
-      {folding(e.label, count, isUnfolded(e, turned), () => setTurned(s => toggled(s, e.key)))}
+      {folding(e.label, count, depth, isUnfolded(e, turned), () => setTurned(s => toggled(s, e.key)))}
     </li>
   );
 
   /** The entries of the list, or of a category in it, without what is folded away. */
-  const listed = (items: readonly MenuEntry[]) => {
+  const listed = (items: readonly MenuEntry[], depth = 0) => {
     const counts = countsUnder(items);
-    return withoutFolded(items, turned).map(e => (e.kind === 'head' ? heading(e, counts.get(e.key) ?? 0) : entry(e)));
+    let under = false;
+    return withoutFolded(items, turned).map(e => {
+      if (e.kind === 'head') { under = true; return heading(e, counts.get(e.key) ?? 0, depth); }
+      if (e.kind !== 'sub' && e.apart) under = false;
+      return entry(e, under ? depth + 1 : depth);
+    });
   };
 
-  /** The arrow keys move between the entries; Enter in the search box picks the first one, and Esc empties it. */
+  /** The arrow keys move between the entries, and into headings and out of them; Enter in the search box picks the first one, and Esc empties it. */
   const key = (e: React.KeyboardEvent<HTMLElement>) => {
     const inSearch = (e.target as Element).matches('input');
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step) focusEntry(e.currentTarget, step, 'input, [data-entry]');
-    else if (inSearch && e.key === 'Enter' && searching) list.current?.querySelector<HTMLElement>('[data-entry]')?.click();
+    if (moveInTree(e) || moveByKey(e, 'input, [data-entry]')) return;
+    if (inSearch && e.key === 'Enter' && searching) list.current?.querySelector<HTMLElement>('[data-entry]')?.click();
     else if (inSearch && e.key === 'Escape' && text) setText('');
     else return;
     e.preventDefault();
@@ -129,7 +134,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
         onChange={e => { setText(e.target.value); list.current?.scrollTo({ top: 0 }); }} />
       <ul className="pal-list" ref={list}>
         {searching && !shown.length && <li className="pm-empty">{search.empty}</li>}
-        {searching ? shown.map(entry) : listed(shown)}
+        {searching ? shown.map(e => entry(e, 0)) : listed(shown)}
       </ul>
     </section>
     </>

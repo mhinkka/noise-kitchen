@@ -14,7 +14,7 @@ export interface PolyLayout {
   voices(moduleId: string): number;
   /** How many channels an output carries. */
   outChannels(moduleId: string, port: string): number;
-  /** How many channels an input takes: a poly module's inputs take one per voice, every other input one. */
+  /** How many channels an input takes: a poly module's inputs take one per voice, one that takes a cable apart as many as it says or the cables beside it carry, every other input one. */
   inChannels(moduleId: string, port: string): number;
 }
 
@@ -41,6 +41,7 @@ export function polyLayout(p: Patch): PolyLayout {
     const t = types.get(id), def = t && getDef(t);
     return !!def?.poly && (!def.polyWhen || (params.get(id)?.[def.polyWhen] ?? 0) >= 0.5);
   };
+  const wideInput = (id: string, port: string) => { const t = types.get(id); return t && getDef(t).inputs.find(i => i.id === port)?.poly; };
   const outChannels = (id: string, port: string) => {
     const t = types.get(id);
     if (!t) return 1;
@@ -55,9 +56,16 @@ export function polyLayout(p: Patch): PolyLayout {
       if (n > (voices.get(c.to.m) ?? 1)) { voices.set(c.to.m, n); changed = true; }
     }
   }
+  /** The channels of the widest cable into a jack. */
+  const widest = new Map<string, number>();
+  for (const { from, to } of p.cables) { const jack = `${to.m}:${to.p}`; widest.set(jack, Math.max(widest.get(jack) ?? 1, Math.min(MAX_VOICES, outChannels(from.m, from.p)))); }
+  const apart = (id: string, port: string) => {
+    const t = types.get(id), by = t && getDef(t).apartBy?.(port);
+    return by && Math.max(1, ...by.map(x => widest.get(`${id}:${x}`) ?? 1));
+  };
   return {
     voices: id => voices.get(id) ?? 1,
     outChannels,
-    inChannels: id => (isPoly(id) ? voices.get(id) ?? 1 : 1),
+    inChannels: (id, port) => wideInput(id, port) ?? apart(id, port) ?? (isPoly(id) ? voices.get(id) ?? 1 : 1),
   };
 }

@@ -1,16 +1,16 @@
 // The panel of SWITCH (modules/switch.ts).
 import { useRef } from 'react';
-import { useAudio } from '../context';
+import { useVoices } from '../context';
 import { Grow, Ins, J, Outs, PortRow, T } from '../controls';
 import { useRaf } from '../hooks';
 import type { SwitchAudio } from '../../modules/switch';
 
-/** The A and B lights. */
+/** The A and B lights. Of several voices they show the one switched last. */
 function SideLeds() {
-  const audio = useAudio<SwitchAudio>();
+  const voices = useVoices<SwitchAudio>();
   const a = useRef<HTMLSpanElement>(null), b = useRef<HTMLSpanElement>(null);
   useRaf(() => {
-    const s = audio()?.openSide() ?? 0;
+    const last = voices().reduce<SwitchAudio | undefined>((x, y) => (x && x.openSince() >= y.openSince() ? x : y), undefined), s = last?.openSide() ?? 0;
     a.current?.classList.toggle('lit', s === 0);
     b.current?.classList.toggle('lit', s === 1);
   });

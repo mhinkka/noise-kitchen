@@ -8,8 +8,8 @@ import type { Multi } from './core/multi';
 import type { Wave } from './core/wavetable';
 import type { Cable, ModType, Patch } from './core/types';
 
-/** A module in a preset: id, type, knob settings, and for a SAMPLER its sample, for a MULTI what it plays, or for a WAVE its wavetable. */
-export type M = [id: string, type: ModType, params?: Record<string, number>, sample?: string | Multi | Wave];
+/** A module in a preset: id, type, knob settings, and for a SAMPLER its sample, for a MULTI what it plays, for a WAVE its wavetable, or for a NOTE its text. */
+export type M = [id: string, type: ModType, params?: Record<string, number>, own?: string | Multi | Wave];
 
 /** The cables of a wiring list such as "keys.gate>env.gate vco.saw>vcf.in", as buildPatch takes them, coloured in turn. */
 export const readWires = (wires: string) => wires.trim().split(/\s+/).map((w, i): [string, string, string, string, number] => {
@@ -20,7 +20,8 @@ export const readWires = (wires: string) => wires.trim().split(/\s+/).map((w, i)
 
 /** Builds a patch from module specs and a wiring list such as "keys.gate>env.gate vco.saw>vcf.in". */
 export function build(mods: M[], wires: string): Patch {
-  const modules = mods.map(([id, t, p, smp]) => (smp ? { ...makeModule(t, id, p), ...(typeof smp === 'string' ? { sample: smp } : !('zones' in smp) ? { wave: smp } : { multi: smp }) } : makeModule(t, id, p)));
+  const kept = (t: ModType, own: string | Multi | Wave) => (typeof own !== 'string' ? ('zones' in own ? { multi: own } : { wave: own }) : t === 'note' ? { text: own } : { sample: own });
+  const modules = mods.map(([id, t, p, own]) => ({ ...makeModule(t, id, p), ...(own ? kept(t, own) : {}) }));
   const { cables } = buildPatch(modules, readWires(wires));
   const p = sanitize({ modules, cables })!;
   if (p.cables.length !== cables.length) console.warn('Preset has invalid cables:', wires);

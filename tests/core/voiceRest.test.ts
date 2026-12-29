@@ -42,4 +42,11 @@ describe('restGroups', () => {
     expect(resting(build(MODS, WIRES.replace('vcf.lpf>vca.in', 'vcf.lpf>vco.fm')))).toEqual([]);
     expect(resting(build(MODS, WIRES.replace('keys.pv', 'keys.voct').replace('keys.pg', 'keys.gate')))).toEqual([]);
   });
+
+  it('rests, voice by voice, what leads to a channel of MIX-8 that envelopes open', () => {
+    const p = (wires: string) => build([...MODS, ['mix', 'mix8']], `keys.pv>vco.voct vco.saw>vcf.in keys.pg>env.gate vcf.lpf>mix.l1 mix.outl>out.l ${wires}`);
+    expect(resting(p('env.env>mix.lc1'), 'env:1')).toEqual(voices(0, 2, 3));
+    expect(resting(p('env.env>mix.lc2'))).toEqual([]);
+    expect(resting(p(''))).toEqual([]);
+  });
 });

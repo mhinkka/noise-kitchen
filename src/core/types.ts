@@ -16,13 +16,14 @@ export type PortKind = 'audio' | 'cv' | 'gate';
 /** Every module type built into the app. Each one has a file in src/modules. */
 export type BuiltinType = 'keys' | 'seq' | 'vco' | 'lfo' | 'vcf' | 'adsr' | 'vca' | 'mix' | 'delay' | 'scope' | 'spectrum' | 'audio' | 'noise' | 'sampler' | 'plate' | 'macro' | 'wave' | 'multi' | 'seq3' | 'quant' | 'atten' | 'coin' | 'mix8' | 'ddl'
   | 'func' | 'follow' | 'logic' | 'euclid' | 'fold' | 'chorus' | 'comp' | 'eq' | 'vocoder' | 'room' | 'arp' | 'midicv' | 'looper' | 'input' | 'turing' | 'kick' | 'snare' | 'hat' | 'kit'
-  | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'indent' | 'sub' | 'missing';
+  | 'sh' | 'clock' | 'slew' | 'mult' | 'div' | 'svf' | 'ring' | 'grain' | 'trigs' | 'scenes' | 'script' | 'switch' | 'seqsw' | 'trackin' | 'return' | 'newrow' | 'indent' | 'note' | 'split' | 'merge' | 'xfade' | 'gate' | 'pitch' | 'sub' | 'missing';
 /** A module type added while the app runs, from a module library: "lib:" then the library and module names. */
 export type CustomType = `lib:${string}`;
 /** Every module type: built in, or registered at run time (see modules/index.ts registerModule). */
 export type ModType = BuiltinType | CustomType;
 
-/** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct. */
+/** A patch jack on a module panel. poly: an output that always carries this many channels (voices), such as KEYS P.V/Oct, or an input that
+ * takes so many one by one in a module with one voice, as SPLIT does, where any other would get their sum. */
 export interface PortDef { id: string; label: string; kind: PortKind; poly?: number }
 
 /** A knob or switch. exp: logarithmic travel; step: snap size; fmt: value shown on the panel; norand: Randomize leaves it alone;
@@ -45,17 +46,21 @@ export interface ModuleDef {
   params: ParamDef[]; inputs: PortDef[]; outputs: PortDef[]; poly?: boolean; polyWhen?: string;
   /** May stop computing while nobody hears it, and go on from there: nothing it does in the meantime matters later. */
   rests?: boolean;
-  /** The input whose voltage lets the others through: while that is patched and at 0 V, nothing comes out. */
-  openedBy?: string;
+  /** The input whose voltage lets the others through: while that is patched and at 0 V, nothing comes out. A function where that differs from input to input. */
+  openedBy?: string | ((input: string) => string | undefined);
   /** Keeps to the song's tempo by itself while the song plays (see SongFollower), except while something is patched into the input unless. */
   inTime?: { readonly unless?: string };
   polyWidth?(params: Readonly<Record<string, number>>, port: string): number;
+  /** For a module with one voice that treats each note of a thick cable by itself inside: the inputs of which a thick cable makes this one take every note apart. */
+  apartBy?(input: string): readonly string[];
   /** For a module added at run time: the id of the family it belongs with in menus (see core/moduleGroups.ts); others go under Custom. */
   family?: string;
   /** A bare strip, without a name, buttons or jacks, after which the rack starts a new row. */
   rowBreak?: boolean;
-  /** Empty space, without a name, buttons or jacks: the id of the parameter that says how wide it is, in HP. */
-  spaceOf?: string;
+  /** The id of the parameter that says how wide it is, in HP, for a module whose right edge can be dragged. */
+  widthOf?: string;
+  /** Empty space, without a name, buttons or jacks. */
+  space?: boolean;
 }
 
 /** User documentation for a module, shown in its help window and in tooltips. */
@@ -107,6 +112,8 @@ export interface ModuleState {
   wave?: Wave;
   /** For a SCRIPT module: its code, a JavaScript class run in the audio worklet (see core/scriptCode.ts). */
   code?: string;
+  /** For a NOTE module: what is written on it, as Markdown (see core/noteText.ts). */
+  text?: string;
   /** A name given to the module (SCRIPT), shown on its panel and in menus instead of its type's name. */
   name?: string;
   /** For a placeholder (type 'missing'): the module of an unknown type it stands for (see core/placeholder.ts). */

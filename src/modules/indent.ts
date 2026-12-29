@@ -2,7 +2,7 @@
 // and no sound; the frame in ui/Panel.tsx draws it, and its edge, ui/panels/indent.tsx, sets how wide it is.
 import { AudioModule } from '../audio/AudioModule';
 import { moduleColor } from '../core/moduleGroups';
-import { param } from '../core/params';
+import { widthParam } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 
 /** Nothing to hear. */
@@ -11,8 +11,8 @@ class IndentAudio extends AudioModule {}
 const indent: ModuleSpec = {
   def: {
     type: 'indent', name: 'INDENT', full: 'Empty space in a row', hp: 8, color: moduleColor('indent'),
-    params: [param('width', 'Width', 1, 80, 8, { step: 1, norand: true, noauto: true, fmt: v => `${Math.round(v)} HP` })],
-    inputs: [], outputs: [], spaceOf: 'width',
+    params: [widthParam(1, 80, 8)],
+    inputs: [], outputs: [], widthOf: 'width', space: true,
   },
   doc: {
     purpose: 'Leaves empty space at the left of the modules after it.',

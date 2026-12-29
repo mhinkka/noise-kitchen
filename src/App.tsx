@@ -34,6 +34,7 @@ import { useSubView } from './ui/useSubView';
 import { SubNav } from './ui/subNav';
 import { categorizeSong, describeSong, freshSong, ownSong, renameSong, songName } from './core/songShare';
 import { onlyArranges } from './core/rackRows';
+import { withNoteText } from './core/noteText';
 import type { Cable, End, ModType, ModuleState, Patch } from './core/types';
 import { Engine } from './audio/Engine';
 import { addSample, onSampleSounds, sampleName } from './audio/samples';
@@ -958,6 +959,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     recallScene: (mid, slot) => change(p => recallScene(p, mid, slot), `Recalled scene ${slot}`),
     clearScene: (mid, slot) => change(p => clearScene(p, mid, slot), `Cleared scene ${slot}`),
     setCode: (mid, code) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, code } : m)) }), `Changed the code of ${what([mid])}`),
+    setText: (mid, text) => setPatch(p => withNoteText(p, mid, text)),
     setName: (mid, raw) => {
       const name = moduleName(raw);
       change(p => ({ ...p, modules: p.modules.map(m => (m.id !== mid ? m : name ? { ...m, name } : (({ name: _n, ...rest }) => rest)(m))) }), name ? `Named a module “${name}”` : 'Took away a module’s name');
@@ -1269,7 +1271,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],.modmenu,.pm-over')) return;
+      if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[role=dialog],[role=menu],.modmenu,.pm-over')) return;
       const k = e.key.toLowerCase();
       // With the rack out of sight, or the keys in the track list, nothing in the rack may change
       const elsewhere = getSettings().view === 'tracks' || getSettings().present || !!(e.target as HTMLElement)?.closest?.('.trk-pane,.roll');

@@ -42,10 +42,10 @@ export const EFFECTS: Preset[] = [
       'Its Send goes through a second VCF, swept slowly by an LFO, and back into Return, so each repeat is filtered again and the echoes darken and swirl like a dub delay.\n\n' +
       '**Play:** short notes on the keys.',
     patch: build(
-      [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.18, s: 0, r: 0.1 }], ['vca', 'vca'],
+      [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 900, res: 0.3, cv: 0.4 }], ['env', 'adsr', { a: 0.003, d: 0.18, s: 0, r: 0.1 }], ['vca', 'vca', { level: 0.75 }],
         ['echo', 'ddl', { mode: 2, time: 0.6435, fb: 0.7, mix: 0.45 }],
         ['loopf', 'vcf', { cutoff: 1400, res: 0.3, cv: 0.35 }], ['lfo', 'lfo', { rate: 0.12, amp: 0.8 }], OUT, SCOPE],
-      `keys.voct>vco.voct keys.gate>env.gate vco.saw>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
+      `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv
        vca.out>echo.inl echo.send>loopf.in loopf.lpf>echo.ret lfo.sin>loopf.cutoff
        echo.outl>out.l echo.outr>out.r echo.outl>scope.ch1 echo.send>scope.ch2`),
   },
@@ -57,10 +57,10 @@ export const EFFECTS: Preset[] = [
       '**Try:** turn the LFO **Rate** to change the speed.',
     patch: build(
       [KEYS, ['vco', 'vco', { freq: -12 }], ['clock', 'lfo', { rate: 8, amp: 1 }], ['sh', 'sh'],
-        ['vcf', 'vcf', { cutoff: 700, res: 0.75, cv: 0.45 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.85, r: 0.4 }], ['vca', 'vca', { level: 0.6 }],
+        ['vcf', 'vcf', { cutoff: 700, res: 0.75, cv: 0.45 }], ['env', 'adsr', { a: 0.01, d: 0.3, s: 0.85, r: 0.4 }], ['vca', 'vca', { level: 0.4 }],
         ['dly', 'delay', { time: 0.25, fb: 0.35, mix: 0.25 }], OUT, SCOPE],
-      `keys.voct>vco.voct vco.saw>vcf.in clock.sqr>sh.trig1 sh.out1>vcf.cutoff vcf.lpf>vca.in
-       keys.gate>env.gate env.env>vca.cv vca.out>dly.in dly.out>out.l sh.out1>scope.ch1 vca.out>scope.ch2`),
+      `keys.pv>vco.voct vco.saw>vcf.in clock.sqr>sh.trig1 sh.out1>vcf.cutoff vcf.lpf>vca.in
+       keys.pg>env.gate env.env>vca.cv vca.out>dly.in dly.out>out.l sh.out1>scope.ch1 vca.out>scope.ch2`),
   },
   {
     name: 'Smooth random', category: 'Effects & textures',
@@ -69,12 +69,12 @@ export const EFFECTS: Preset[] = [
       '**Play:** hold a note.\n\n' +
       '**Try:** turn **Rise 1** and **Fall 1** to make the movement lazier or more nervous.',
     patch: build(
-      [KEYS, ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -12, fine: 0.12 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
+      [KEYS, ['vco1', 'vco', { freq: -12 }], ['vco2', 'vco', { freq: -12, fine: 0.12 }], ['mix', 'mix', { ...MIX0, poly: 1, l1: 0.6, l2: 0.6 }],
         ['clock', 'lfo', { rate: 1.5, amp: 1 }], ['sh', 'sh'], ['slew', 'slew', { rise1: 0.5, fall1: 0.5, shape1: 1 }],
-        ['vcf', 'vcf', { cutoff: 650, res: 0.5, cv: 0.45 }], ['env', 'adsr', { a: 0.2, d: 0.5, s: 0.9, r: 1 }], ['vca', 'vca', { level: 0.65 }],
+        ['vcf', 'vcf', { cutoff: 650, res: 0.5, cv: 0.45 }], ['env', 'adsr', { a: 0.2, d: 0.5, s: 0.9, r: 1 }], ['vca', 'vca', { level: 0.45 }],
         ['plate', 'plate', { dry: 0.75, wet: 0.35, size: 0.6, decay: 0.55 }], OUT, ['scope', 'scope', { time: 1000 }]],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in
-       clock.sqr>sh.trig1 sh.out1>slew.in1 slew.out1>vcf.cutoff keys.gate>env.gate env.env>vca.cv
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vcf.in vcf.lpf>vca.in
+       clock.sqr>sh.trig1 sh.out1>slew.in1 slew.out1>vcf.cutoff keys.pg>env.gate env.env>vca.cv
        vca.out>plate.l plate.l>out.l plate.r>out.r sh.out1>scope.ch1 slew.out1>scope.ch2`),
   },
   {
@@ -83,10 +83,10 @@ export const EFFECTS: Preset[] = [
       'A slow LFO sweeps the cutoff, so the sound moves across the stereo field as the split point rises and falls.\n\n' +
       '**Play:** play and hold chords.',
     patch: build(
-      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6 }],
-        ['env', 'adsr', { a: 0.05, d: 0.5, s: 0.85, r: 0.8 }], ['vca', 'vca'],
+      [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.12 }], ['mix', 'mix', { ...MIX0, poly: 1, l1: 0.6, l2: 0.6 }],
+        ['env', 'adsr', { a: 0.05, d: 0.5, s: 0.85, r: 0.8 }], ['vca', 'vca', { level: 0.75 }],
         ['lfo', 'lfo', { rate: 0.2, amp: 1 }], ['svf', 'svf', { cutoff: 2000, res: 0.35, cv: 0.5 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vca.in keys.gate>env.gate env.env>vca.cv
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>mix.i1 vco2.saw>mix.i2 mix.out>vca.in keys.pg>env.gate env.env>vca.cv
        vca.out>svf.in lfo.tri>svf.cut svf.lp>out.l svf.hp>out.r svf.lp>scope.ch1 svf.hp>scope.ch2`),
   },
   {
@@ -108,7 +108,7 @@ export const EFFECTS: Preset[] = [
     patch: build(
       [KEYS, ['smp', 'sampler', { loop: 1, rel: 0.2, level: 0.9 }, 'builtin:vox'], ['robot', 'vco', { freq: -16 }], ['ring', 'ring'],
         ['dly', 'delay', { time: 0.18, fb: 0.25, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>smp.voct keys.gate>smp.gate smp.out>ring.a robot.sin>ring.b ring.out>dly.in dly.out>out.l
+      `keys.pv>smp.voct keys.pg>smp.gate smp.out>ring.a robot.sin>ring.b ring.out>dly.in dly.out>out.l
        ring.out>scope.ch1 smp.out>scope.ch2`),
   },
   {
@@ -157,7 +157,7 @@ export const EFFECTS: Preset[] = [
       '**Try:** the kalimba sample too.',
     patch: build(
       [KEYS, ['smp', 'sampler', { rev: 1, start: 0.35, rel: 0.25, level: 0.9 }, 'builtin:piano'], ['dly', 'delay', { time: 0.5, fb: 0.55, mix: 0.4 }], OUT, SCOPE],
-      `keys.voct>smp.voct keys.gate>smp.gate smp.out>dly.in dly.out>out.l smp.out>scope.ch1`),
+      `keys.pv>smp.voct keys.pg>smp.gate smp.out>dly.in dly.out>out.l smp.out>scope.ch1`),
   },
   {
     name: 'Drum loop auto-wah', category: 'Effects & textures',
@@ -233,7 +233,7 @@ export const EFFECTS: Preset[] = [
         ['lfo', 'lfo', { rate: 0.07 }], ['atten', 'atten', { att1: 0.4 }],
         ['grain', 'grain', { pos: 0.3, size: 0.2, density: 24, pitch: 12, spray: 0.25, spread: 0.7, mix: 0.5 }],
         ['plate', 'plate', { dry: 0.8, wet: 0.45, size: 0.75, decay: 0.75 }], OUT, SCOPE],
-      `keys.voct>vco.voct keys.gate>env.gate vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>grain.l
+      `keys.pv>vco.voct keys.pg>env.gate vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>grain.l
        lfo.sin>atten.in1 atten.out1>grain.pos grain.l>plate.l grain.r>plate.r plate.l>out.l plate.r>out.r vca.out>scope.ch1 grain.l>scope.ch2`),
   },
   {
@@ -253,9 +253,9 @@ export const EFFECTS: Preset[] = [
       '**Play:**\n1. Press **Rec**.\n2. Play a phrase.\n3. Press **Rec** again: the phrase repeats at exactly the length you played.\n\n' +
       '**Try:**\n- Press **Rec** to overdub harmonies, and turn **Fade** down so older layers fade as you add new ones.\n- Press **Stop** to rewind and **Clear** to start over.',
     patch: build(
-      [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 1800, res: 0.15 }], ['env', 'adsr', { a: 0.01, d: 0.6, s: 0.4, r: 0.6 }], ['vca', 'vca', { level: 0.6 }],
+      [KEYS, ['vco', 'vco'], ['vcf', 'vcf', { cutoff: 1800, res: 0.15 }], ['env', 'adsr', { a: 0.01, d: 0.6, s: 0.4, r: 0.6 }], ['vca', 'vca', { level: 0.35 }],
         ['loop', 'looper', { fade: 0.85 }], ['plate', 'plate', { dry: 0.8, wet: 0.5, size: 0.7, decay: 0.65 }], OUT, SCOPE],
-      `keys.voct>vco.voct keys.gate>env.gate vco.tri>vcf.in vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>loop.l
+      `keys.pv>vco.voct keys.pg>env.gate vco.tri>vcf.in vco.saw>vcf.in vcf.lpf>vca.in env.env>vca.cv vca.out>loop.l
        loop.outl>plate.l loop.outr>plate.r plate.l>out.l plate.r>out.r vca.out>scope.ch1 loop.outl>scope.ch2`),
   },
 ];

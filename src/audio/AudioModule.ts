@@ -136,6 +136,12 @@ export abstract class AudioModule {
   /** The node that feeds an input port, or undefined if there is no such port. */
   inputNode(port: string): AudioNode | undefined { return this.inputs.get(port); }
 
+  /** Tells how many channels an input is about to be given, before each cable into it is joined: for a module that takes notes apart by itself (see ModuleDef.apartBy). */
+  setInputChannels(_port: string, _n: number) { /* nothing by default */ }
+
+  /** Tells each voice of a polyphonic module, once all are made, which is the first: for what they decide together. */
+  joinVoices(_first: AudioModule) { /* nothing by default */ }
+
   /** The node behind an output port, or undefined if there is no such port. */
   outputNode(port: string): AudioNode | undefined { return this.outputs.get(port); }
 
@@ -288,6 +294,21 @@ export abstract class AudioModule {
     const g = this.gain(1);
     this.inputs.set(port, g);
     return g;
+  }
+
+  /** A node that takes n channels just as they come, and the splitter behind it, with one output for each. A narrower cable fills the first. */
+  protected channelJack(n: number) {
+    const jack = this.own(new GainNode(this.ctx, { channelCount: n, channelCountMode: 'explicit', channelInterpretation: 'discrete' }));
+    const split = this.own(new ChannelSplitterNode(this.ctx, { numberOfOutputs: n }));
+    jack.connect(split);
+    return { jack, split };
+  }
+
+  /** Declares an input that hands a module with one voice every channel of a polyphonic cable, where others get their sum. Its def entry is a polyPort. Returns the channels. */
+  protected wideInput(port: string, n: number): ChannelSplitterNode {
+    const { jack, split } = this.channelJack(n);
+    this.inputs.set(port, jack);
+    return split;
   }
 
   /** Declares an output port backed by node, and returns the node. */

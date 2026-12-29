@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SwitchStepper, SwitchTimeline } from '../../src/audio/switchRouting';
+import { SharedTurns, SwitchStepper, SwitchTimeline } from '../../src/audio/switchRouting';
 
 describe('switch timeline', () => {
   it('says which path is open at each moment, changes in the future included', () => {
@@ -51,5 +51,22 @@ describe('sequential switch steps', () => {
     const st = new SwitchStepper();
     st.jump(2);
     expect(st.clock(4, false)).toBe(3);
+  });
+});
+
+describe('SharedTurns', () => {
+  /** The turns that gates get, each given as a voice and a time. */
+  const turns = (...gates: [voice: number, t: number][]) => {
+    const shared = new SharedTurns(), last = [0, 0, 0, 0];
+    return gates.map(([v, t]) => (last[v] = shared.next(last[v], t)));
+  };
+  it('go on from note to note, whichever voice plays it', () => {
+    expect(turns([0, 0], [1, 1], [2, 2], [0, 3])).toEqual([1, 2, 3, 4]);
+  });
+  it('are one for a chord, and for every voice of a mono gate', () => {
+    expect(turns([0, 0], [1, 0.01], [2, 0.02], [0, 1], [1, 1], [3, 1])).toEqual([1, 1, 1, 2, 2, 2]);
+  });
+  it('are new for each gate of the same voice, however fast', () => {
+    expect(turns([0, 0], [0, 0.005], [0, 0.01])).toEqual([1, 2, 3]);
   });
 });

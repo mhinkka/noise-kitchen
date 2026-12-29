@@ -18,6 +18,9 @@ export class SwitchTimeline {
   /** The path chosen last, whenever it takes over: what the next change starts from. */
   get latest() { return this.changes[this.changes.length - 1].v; }
 
+  /** When the path open at time now took over. */
+  since(now: number) { this.at(now); return this.changes[0].t; }
+
   /** Records that path v opens at time t. A change dated before the last one replaces those after it. */
   set(v: number, t: number) {
     this.changes = this.changes.filter(c => c.t < t);
@@ -31,6 +34,27 @@ export class SwitchTimeline {
     if (i > 0) this.changes = this.changes.slice(i);
     return this.changes[0].v;
   }
+}
+
+/** How close together the notes of a chord come, in seconds: played by hand, never quite at once. */
+const CHORD = 0.03;
+
+/**
+ * The turns that the voices of a SWITCH take in Toggle mode. They count them together, so that notes one after another take turns whichever voice
+ * plays them; the notes of a chord share one. A voice keeps the turn it got until its next note.
+ */
+export class SharedTurns {
+  private turn = 0;
+  private at = -Infinity;
+
+  /** The turn for a voice's gate at time t. last: the one it had. Its own next gate is always a new turn. */
+  next(last: number, t: number) {
+    if (last === this.turn || Math.abs(t - this.at) > CHORD) { this.turn++; this.at = t; }
+    return this.turn;
+  }
+
+  /** Begins again from turn 0. */
+  restart() { this.turn = 0; this.at = -Infinity; }
 }
 
 /**

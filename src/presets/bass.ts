@@ -24,12 +24,12 @@ export const BASS: Preset[] = [
       '**Play:** play low notes.\n\n' +
       '**Try:**\n- Turn ATTEN\'s **Atten 1**.\n- Turn the LFO **Rate**.',
     patch: build(
-      [KEYS, ['vco1', 'vco', { freq: -24 }], ['vco2', 'vco', { freq: -24, fine: 0.1 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.5 }],
+      [KEYS, ['vco1', 'vco', { freq: -24 }], ['vco2', 'vco', { freq: -24, fine: 0.1 }], ['mix', 'mix', { ...MIX0, poly: 1, l1: 0.6, l2: 0.5 }],
         ['growl', 'lfo', { rate: 55, amp: 1 }], ['atten', 'atten', { att1: 0.6 }],
-        ['vcf', 'vcf', { cutoff: 380, res: 0.5, cv: 0.35, drive: 0.5 }], ['env', 'adsr', { a: 0.005, d: 0.4, s: 0.6, r: 0.25 }], ['vca', 'vca'],
+        ['vcf', 'vcf', { cutoff: 380, res: 0.5, cv: 0.35, drive: 0.5 }], ['env', 'adsr', { a: 0.005, d: 0.4, s: 0.6, r: 0.25 }], ['vca', 'vca', { level: 0.55 }],
         ['echo', 'ddl', { mode: 3, time: 0.6, tr: -0.12, fb: 0.4, mix: 0.4 }], OUT, SCOPE],
-      `keys.voct>vco1.voct keys.voct>vco2.voct vco1.saw>mix.i1 vco2.sqr>mix.i2 mix.out>vcf.in
-       growl.tri>atten.in1 atten.out1>vcf.cutoff keys.gate>env.gate env.env>vcf.cutoff env.env>vca.cv vcf.lpf>vca.in
+      `keys.pv>vco1.voct keys.pv>vco2.voct vco1.saw>mix.i1 vco2.sqr>mix.i2 mix.out>vcf.in
+       growl.tri>atten.in1 atten.out1>vcf.cutoff keys.pg>env.gate env.env>vcf.cutoff env.env>vca.cv vcf.lpf>vca.in
        vca.out>echo.inl echo.outl>out.l echo.outr>out.r vca.out>scope.ch1 atten.out1>scope.ch2`),
   },
   {
@@ -121,10 +121,10 @@ export const BASS: Preset[] = [
     desc: 'A bass that snarls as each note begins and then settles: an envelope runs WAVE back through the Growl wavetable, with a sine underneath for weight.\n\n' +
       '**Try:**\n- Turn **Position** for a rougher or rounder note.\n- Turn **Decay** for a longer snarl.\n- Turn **Amount** on the LFO up for a wobble.',
     patch: build(
-      [KEYS_AT(-2), ['wave', 'wave', { pos: 0.08, pcv: 0.6 }, { built: 'growl' }], ['sub', 'vco'], ['mix', 'mix', { ...MIX0, l1: 0.75, l2: 0.5 }],
+      [KEYS_AT(-2), ['wave', 'wave', { pos: 0.08, pcv: 0.6 }, { built: 'growl' }], ['sub', 'vco'], ['mix', 'mix', { ...MIX0, poly: 1, l1: 0.75, l2: 0.5 }],
         ['snarl', 'adsr', { a: 0.004, d: 0.35, s: 0.25, r: 0.2 }], ['lfo', 'lfo', { rate: 3, amp: 0.12 }], ['vcf', 'vcf', { cutoff: 2600, res: 0.15, cv: 0.2 }],
-        ['env', 'adsr', { a: 0.003, d: 0.4, s: 0.8, r: 0.12 }], ['vca', 'vca'], touch(1.7), OUT, SCOPE],
-      `keys.voct>wave.voct keys.voct>sub.voct keys.gate>snarl.gate keys.gate>env.gate snarl.env>wave.pos lfo.sin>wave.pos wave.out>mix.i1 sub.sin>mix.i2 mix.out>vcf.in
-       snarl.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>vel.in keys.vel>vel.cv vel.out>out.l vel.out>scope.ch1 snarl.env>scope.ch2`),
+        ['env', 'adsr', { a: 0.003, d: 0.4, s: 0.8, r: 0.12 }], ['vca', 'vca'], touch(0.85), OUT, SCOPE],
+      `keys.pv>wave.voct keys.pv>sub.voct keys.pg>snarl.gate keys.pg>env.gate snarl.env>wave.pos lfo.sin>wave.pos wave.out>mix.i1 sub.sin>mix.i2 mix.out>vcf.in
+       snarl.env>vcf.cutoff vcf.lpf>vca.in env.env>vca.cv vca.out>vel.in keys.pvel>vel.cv vel.out>out.l vel.out>scope.ch1 snarl.env>scope.ch2`),
   },
 ];
