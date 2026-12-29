@@ -2805,3 +2805,10 @@ A key held on *Radio drums* struck a drum, and TRIGS did not run. The transport 
 - **The default is a setting that names a template,** not a mark on it, so that a built-in one can be it too. It says whether it is the user's own, as the two may share a name (record 186). When it is deleted new racks are empty, and when Undo brings it back it is the default again.
 - **The empty rack is a template as well, and the default at first,** so nothing changed for anyone by itself.
 - **Only racks the user asks for begin with it.** A track for a recording or an import stays empty.
+
+## 210. SCOPE rolls for what is slow
+
+With Time at 1 s, the steps of S&H stood still in SCOPE for a quarter of a second and then jumped, over and over, which looked like a UI that could not keep up. In Firefox the frames came evenly, each with some 2 ms of work, and its audio clock agreed with what the analyser gave. The trigger did it: the picture began at the last rising zero crossing, and stayed there until that had left the held sound.
+
+- **A window of 0.2 s or more is lined up only on a tone,** which is told by two crossings at most 40 ms apart, the last of them new (`audio/scopeTrigger.ts`). All else rolls by, with the newest sound at the right edge.
+- **Shorter windows are as they were,** as nothing can be followed there while it rolls.

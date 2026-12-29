@@ -1,5 +1,6 @@
 // SCOPE: two-channel oscilloscope.
 import { type AudioHost, AudioModule } from '../audio/AudioModule';
+import { pictureStart } from '../audio/scopeTrigger';
 import { param, port } from '../core/params';
 import type { ModuleSpec } from '../core/types';
 import { moduleColor } from '../core/moduleGroups';
@@ -41,8 +42,8 @@ export class ScopeAudio extends AudioModule {
   }
 
   /**
-   * The latest `length` samples of each patched channel (null if unpatched), aligned to a rising
-   * zero crossing of channel 1 so a steady tone stands still on screen. Call it once per frame.
+   * The latest `length` samples of each patched channel (null if unpatched), aligned so that a steady
+   * tone on channel 1 stands still on screen. Call it once per frame.
    */
   traces(length: number): (Float32Array | null)[] {
     this.capture();
@@ -58,14 +59,12 @@ export class ScopeAudio extends AudioModule {
       bufs = this.outs;
     }
     const size = bufs[0].length, N = Math.min(length, Math.floor(size / (1 + TRIGGER_ROOM)));
-    return this.align(bufs, size, N);
+    return this.align(bufs, N);
   }
 
-  /** Windows of N samples ending near the newest sample, starting at a rising zero crossing of channel 1 if there is one. */
-  private align(bufs: Float32Array[], size: number, N: number) {
-    const b1 = bufs[0];
-    let start = size - N - 1;
-    for (let i = start; i > 0; i--) if (b1[i - 1] < 0 && b1[i] >= 0) { start = i; break; }
+  /** Windows of N samples ending near the newest sample, starting where the picture of channel 1 stands still or rolls (audio/scopeTrigger.ts). */
+  private align(bufs: Float32Array[], N: number) {
+    const start = pictureStart(bufs[0], N, this.ctx.sampleRate);
     return bufs.map((b, i) => (this.isPatched(CHANNELS[i]) ? b.subarray(start, start + N) : null));
   }
 
@@ -106,7 +105,7 @@ const scope: ModuleSpec = {
       scale: 'Vertical range: the voltage at the top and bottom edges of the screen.',
     },
     inputs: {
-      ch1: 'Channel 1, drawn in the colour of its cable. The display triggers on it, so a steady tone stands still.',
+      ch1: 'Channel 1, drawn in the colour of its cable. The display triggers on it, so a steady tone stands still. With a long Time, slow signals roll by instead, the newest at the right.',
       ch2: 'Channel 2, drawn in the colour of its cable.',
     },
     outputs: {

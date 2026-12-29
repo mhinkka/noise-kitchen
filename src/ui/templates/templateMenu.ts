@@ -20,19 +20,20 @@ const entryOf = (t: RackTemplate, chosen: RackTemplate, onNew: (t: RackTemplate)
 
 /**
  * New instrument, and New from template. does: what the first does besides, for its tooltip; onNew begins with the template it is given;
- * onManage opens the dialog of templates, left out where there is no way to it.
+ * onManage opens the dialog of templates, and onSave the same to save the rack; each is left out where there is no way to it. They are a group of their own, with a line under it.
  */
-export function newEntries(does: string, onNew: (t: RackTemplate) => void, onManage?: () => void): MenuEntry[] {
+export function newEntries(does: string, onNew: (t: RackTemplate) => void, onManage?: () => void, onSave?: () => void): MenuEntry[] {
   const chosen = defaultTemplate(), own = ownTemplates(), entry = (t: RackTemplate) => entryOf(t, chosen, onNew);
   return [
     { key: 'new', label: 'New instrument', title: `${does} It begins with ${beginning(chosen)}.`, onSelect: () => onNew(chosen) },
     {
-      kind: 'sub', key: 'new-from', label: 'New from template', title: 'Begins a new instrument with a rack made ready: one of your own templates, or one that comes with the app.',
+      kind: 'sub', key: 'new-from', label: 'New from template', sep: !onSave, title: 'Begins a new instrument with a rack made ready: one of your own templates, or one that comes with the app.',
       items: [
         ...(own.length ? [{ kind: 'head' as const, key: 'my-templates', label: 'My templates' }, ...own.map(entry), { kind: 'head' as const, key: 'app-templates', label: 'Built-in' }] : []),
         ...BUILTIN_TEMPLATES.map(entry),
         ...(onManage ? [{ key: 'templates', label: 'Rack templates…', apart: true, title: 'Choose the template that new instruments begin with, and rename or delete your own.', onSelect: onManage }] : []),
       ],
     },
+    ...(onSave ? [{ key: 'save-template', label: 'Save as template…', sep: true, title: 'Keeps this rack to begin new instruments from, with its modules, knobs and cables.', onSelect: onSave }] : []),
   ];
 }

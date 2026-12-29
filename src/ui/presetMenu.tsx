@@ -120,11 +120,10 @@ export function InstrumentMenu({ name, patch, onLoad, onNew, onAction, onReload,
     };
     return [
       ...instrumentEntries(() => onAction('copy'), onLoad),
+      ...newEntries('Empties this track’s rack, to build an instrument in.', onNew, () => onAction('templates'), () => onAction('saveTemplate')),
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
       matchEntry(() => onAction('match')),
-      ...newEntries('Empties this track’s rack, to build an instrument in.', onNew, () => onAction('templates')),
-      { key: 'save-template', label: 'Save as template…', title: 'Keeps this rack to begin new instruments from, with its modules, knobs and cables.', onSelect: () => onAction('saveTemplate') },
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
       saved,
       {

@@ -50,9 +50,10 @@ function listsFor(t: Track, actions: InstrumentActions): MenuContent {
   return {
     entries: [
       ...instrumentEntries(() => actions.onCopyInstrument(t), (...given) => actions.onLoad(t, ...given)),
+      ...(effect ? [] : newEntries('Empties this track’s rack, to build an instrument in. The clips and the mix stay.', from => actions.onNew(t, from), actions.onTemplates)),
       ...(alike.length ? [{ kind: 'sub' as const, key: 'alike', label: `Same kind: ${category}`, color: instrumentCategories.color(category), title: 'Instruments of the same category as this one.', items: alike }] : []),
       ...subs, propertiesEntry(() => actions.onProperties(t.id)),
-      ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id)), ...newEntries('Empties this track’s rack, to build an instrument in. The clips and the mix stay.', from => actions.onNew(t, from), actions.onTemplates)]),
+      ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id))]),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
     ],
     search: all.search(),
