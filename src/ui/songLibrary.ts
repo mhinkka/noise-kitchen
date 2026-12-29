@@ -3,10 +3,11 @@
 import { isInstrumentFile, isNewer, SONG_FILE, songFields, songIn } from '../core/fileText';
 import { sameNotes } from '../core/origin';
 import { sanitizeSong, updateInstruments, type Song } from '../core/song';
-import { ownSong } from '../core/songShare';
-import { exampleNamed, exampleOf } from '../songs';
+import { ownSong, songName } from '../core/songShare';
+import { exampleNamed, exampleOf, isExample } from '../songs';
 import { songWithSamples } from './fileSamples';
 import { toldInstrument } from './library';
+import { orReplace } from './replaceMine';
 import { SavedStore } from './savedStore';
 
 /** The songs saved in this browser. All are the user's own. */
@@ -40,6 +41,12 @@ export const reopened = (s: Song) => told(s, example => {
 export function unchangedSong(song: Song): Song | undefined {
   const example = exampleOf(song);
   return example ? example.make() : savedSong(song.name ?? '');
+}
+
+/** Why a song cannot be saved under the name it has, for the user, or nothing to say where it has none yet; undefined if it can. */
+export function songWaits(song: Song): string | undefined {
+  if (!song.name?.trim()) return '';
+  return isExample(song) ? `“${songName(song)}” is an example song. Give it a name of your own to save it${orReplace(savedSongs, songName(song))}.` : undefined;
 }
 
 /** Song file text. Uploaded samples its instruments use, and its recordings, are embedded, so the file is self-contained. parts: only what its clips play of the recordings. */

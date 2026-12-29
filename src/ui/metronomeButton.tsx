@@ -29,7 +29,7 @@ const entries = ({ on, ready, run, clear }: Capture): MenuEntry[] => {
       title: 'Clicks also while the song stands still or just plays. What you play on the keys meanwhile is kept for ten minutes, so that you can capture a good take afterwards, without having pressed Record.',
       onSelect: () => setSettings(metronome && metronomeAlways ? { metronomeAlways: false } : { metronome: true, metronomeAlways: true }),
     },
-    { key: 'capture', label: 'Capture what I played', hint: 'Ctrl+Enter', disabled: !on || !ready, tipTitle: 'Capture', title: on ? CAPTURE : `${CAPTURE} It needs Always on.`, onSelect: run },
+    { key: 'capture', label: 'Capture what I played', keys: 'Ctrl+Enter', disabled: !on || !ready, tipTitle: 'Capture', title: on ? CAPTURE : `${CAPTURE} It needs Always on.`, onSelect: run },
     {
       key: 'clear', label: 'Clear what is kept', disabled: !on || !ready, tipTitle: 'Start afresh',
       title: 'Forgets what you have played until now, so that Capture takes only what you play from here on. The song does not change. This cannot be undone.', onSelect: clear,

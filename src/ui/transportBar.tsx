@@ -1,10 +1,11 @@
-// The song's controls in the toolbar, each an item of its own there: back to the start with play and stop, loop, and the tempo. Record is in
+// The song's controls in the toolbar, each an item of its own there: back to the start with play, stop and pause, loop, and the tempo. Record is in
 // recordButton.tsx and the playhead's place in songPlace.tsx. Space plays and stops too.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { MAX_BPM, MIN_BPM, toggleLoop, type Song } from '../core/song';
 import { setTempoAt } from '../core/tempo';
 import { LoopIcon } from './loopIcon';
+import { PauseButton } from './pauseButton';
 import { playOrStop } from './playSong';
 import { playsFromLine } from './tracks/timelineCursor';
 import { loopToggled } from '../core/undoLabels';
@@ -45,7 +46,7 @@ export function useSpacePlays(engine: Engine) {
   }, [engine]);
 }
 
-/** Back to the start, and play or stop. */
+/** Back to the start, play or stop, and pause all sound. */
 export function PlayButtons({ engine }: { engine: Engine }) {
   const { transport } = engine, playing = usePlaying(engine);
 
@@ -58,6 +59,7 @@ export function PlayButtons({ engine }: { engine: Engine }) {
         title={playing ? 'Stop the song (Space). Sequencers that follow it stop too.' : 'Play the song (Space). It stops by itself after its last bar, and Play then starts it over. With Loop on it starts in the loop. Sequencers with Run on play in time with it.'}>
         <svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path fill="currentColor" d={playing ? 'M2 2h6v6H2z' : 'M2.5 1.2 8.8 5 2.5 8.8z'} /></svg>
       </button>
+      <PauseButton engine={engine} />
     </span>
   );
 }
@@ -91,7 +93,7 @@ function Tempo({ bpm, onSet }: { bpm: number; onSet(v: number): void }) {
     el.value = String(bpm); // stays if the value was not usable; otherwise the new tempo makes a new field
   };
   return (
-    <label className="tport-bpm" title="The song’s tempo where the playhead is, in beats per minute. Right-click the timeline to change the tempo from some bar on.">
+    <label className="tb-number" title="The song’s tempo where the playhead is, in beats per minute. Right-click the timeline to change the tempo from some bar on.">
       <input ref={field} type="number" min={MIN_BPM} max={MAX_BPM} step={1} defaultValue={bpm} aria-label="Song tempo"
         onBlur={apply} onKeyDown={e => { if (e.key === 'Enter') apply(); }} />bpm
     </label>

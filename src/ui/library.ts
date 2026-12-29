@@ -2,12 +2,13 @@
 // Instrument properties dialog (instrumentDialog.tsx) uses these.
 import { withoutLines } from '../core/automation';
 import { instrumentFields, instrumentIn, isInstrumentFile } from '../core/fileText';
-import { ownInstrument } from '../core/instrumentInfo';
+import { instrumentName, ownInstrument } from '../core/instrumentInfo';
 import { distance } from '../core/originalInstrument';
 import { sanitize } from '../core/patch';
 import type { Patch } from '../core/types';
-import { presetNamed, withBuiltinGm } from '../presets';
+import { isBuiltin, presetNamed, withBuiltinGm } from '../presets';
 import { embedSamples } from './fileSamples';
+import { orReplace } from './replaceMine';
 import { SavedStore } from './savedStore';
 
 /** An instrument saved in this browser. */
@@ -38,6 +39,16 @@ export function toldInstrument(p: Patch): Patch {
   if (!built) return withBuiltinGm(p);
   const mine = namesake(built.name);
   return withBuiltinGm({ ...p, builtin: mine && distance(p, mine) < distance(p, built.patch) ? false : built.name });
+}
+
+/** Whether a name is a placeholder that should not be saved as is. */
+const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
+
+/** Why an instrument cannot be saved under the name it has, for the user, or nothing to say where it has none yet; undefined if it can. */
+export function instrumentWaits(p: Patch): string | undefined {
+  const name = instrumentName(p);
+  if (isUntitled(name)) return '';
+  return isBuiltin(p) ? `“${name}” is a built-in instrument. Give it a name of your own to save it${orReplace(instrumentStore, name)}.` : undefined;
 }
 
 /** The instruments saved in this browser, skipping any that are damaged. */

@@ -29,6 +29,7 @@ import { PassageBar } from '../passage/passageBar';
 import { PassageRuler } from '../passage/passageRuler';
 import { usePassage } from '../passage/usePassage';
 import { setSettings, useSettings } from '../settings';
+import { keysIn } from '../shortcuts';
 import { LANE_HEIGHT } from '../roll/laneFrame';
 import { Toolbar } from '../toolbar';
 import { ClipEdges } from '../tracks/clipEdges';
@@ -223,8 +224,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         lane: <LaneChoice lane={recLane} onChoose={lane => setSettings({ recLane: lane })} reach={reach} wide={reachFor(0, pieces, song) > 0} onReach={setReach} ids={selected.length ? selected : pieces.map(c => c.id)} song={song} edits={edits} />,
         zoom: (
           <span className="tgroup">
-            <button className="icon" aria-label="Zoom the recording out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= zooms[0]} onClick={() => zoomBy(-1, size.w / 2)}>−</button>
-            <button className="icon" aria-label="Zoom the recording in" title="Zoom in (Ctrl + mouse wheel), until you see the wave itself" disabled={zoom >= zooms[zooms.length - 1]} onClick={() => zoomBy(1, size.w / 2)}>+</button>
+            <button className="icon" aria-label="Zoom the recording out" title={keysIn('Zoom out (Ctrl + mouse wheel)')} disabled={zoom <= zooms[0]} onClick={() => zoomBy(-1, size.w / 2)}>−</button>
+            <button className="icon" aria-label="Zoom the recording in" title={keysIn('Zoom in (Ctrl + mouse wheel), until you see the wave itself')} disabled={zoom >= zooms[zooms.length - 1]} onClick={() => zoomBy(1, size.w / 2)}>+</button>
           </span>
         ),
       }} />

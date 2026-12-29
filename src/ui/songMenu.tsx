@@ -9,7 +9,7 @@ import { EXAMPLE_SONGS, isExample } from '../songs';
 import { Choices, type Choice } from './choices';
 import { deleteSaved } from './deletions';
 import { DropMenu } from './dropMenu';
-import { type MenuEntry, type MenuItem, type TipSource } from './menuLists';
+import { asGroup, type MenuEntry, type MenuItem, type TipSource } from './menuLists';
 import type { SongRef } from './properties/tipOpens';
 import { songEntries } from './copyEntries';
 import { songSummary } from './songDialog';
@@ -19,6 +19,8 @@ import { defaultTemplate } from './templates/templateStore';
 
 /** What the Song menu does. */
 export interface SongActions {
+  /** Saves the song under its name, or opens Song properties to give it one. */
+  onSave(): void;
   /** Opens Song properties. */
   onManage(): void;
   /** Asks how the assistant is to modify the song; left out while it is not enabled. */
@@ -56,7 +58,7 @@ export function songsToChoose(onLoad: (s: Song) => void, current?: Song) {
     ...EXAMPLE_SONGS.map(s => choice(s.name, s.name, s.make(), false)),
     ...savedSongs.read().map(s => choice('my:' + s.name, s.name, { ...s.value, name: s.name }, true)),
   ], songCategories, {
-    example: 'example', saved: 'My songs', none: 'No saved songs yet. Save one from Song properties, or press Ctrl+S.',
+    example: 'example', saved: 'My songs', none: 'No saved songs yet. Save song in this menu keeps the one you have.',
     placeholder: 'Search songs by name', noMatch: 'No song has that in its name.', emptyCategory: 'No song in this category yet.',
   });
 }
@@ -70,14 +72,15 @@ export function SongMenu({ song, actions }: { song: Song; actions: SongActions }
     const all = songsToChoose(actions.onLoad, song), unchanged = unchangedSong(song);
     // What is about this song. A line stands under an entry with `sep`
     const own: MenuItem[] = [
-      { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect: actions.onManage },
+      { key: 'save', label: 'Save song', keys: 'Ctrl+S', title: 'Keeps the song in this browser under its name, in place of the one saved there before. If it has no name of its own yet, Song properties opens to give it one.', onSelect: actions.onSave },
+      { key: 'manage', label: 'Song properties…', title: 'Name, describe and categorise the song, save it in this browser, share it as a link, export its audio, or import and export it as a file.', onSelect: actions.onManage },
       ...(unchanged ? [{ key: 'reload', label: 'Reload song', title: 'Opens the song again as you last saved it, or an example song as it came, without the changes made since. Undo brings them back.', onSelect: () => actions.onReload(unchanged) }] : []),
       ...(actions.onModify ? [{ key: 'modify', label: 'Modify with the assistant…', disabled: !song.tracks.some(t => t.clips.length),
         title: 'Has the assistant work on the whole song by itself: its sounds, effects and mix and, if you allow it, new parts and the order of the song. You choose how far it may go. Undo brings back the song as it was.', onSelect: actions.onModify }] : []),
     ];
     return [
       ...songEntries(actions.onCopy, actions.onPaste),
-      ...own.map((e, i) => (i === own.length - 1 ? { ...e, sep: true } : e)),
+      ...asGroup(own),
       { key: 'new', label: 'New song', title: `Starts over with one track, which begins with ${beginning(defaultTemplate())}. Undo brings back the song you had.`, onSelect: actions.onNew },
       { key: 'midi', label: 'Import MIDI or tracker file…', title: 'Makes a song of a .mid file, with an instrument for each of its parts, or of a tracker’s .mod, .xm or .s3m file, with its own samples. You can also drop the file on the tracks.', sep: true, onSelect: () => actions.onMidi() },
       all.saved(),

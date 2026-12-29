@@ -48,7 +48,7 @@ A clip put on top of others can change places with them (if they follow each oth
 
 Right-click for **inserting empty bars** or **deleting the bars of the loop** on all tracks at once: the chords, changes of tempo, bar length and key, and lines after them move along.
 
-Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reordered, and *Add track* starts one from any instrument. Double-click the empty room below the heads of the tracks for an empty track. To give a track another instrument, open the ▾ at the instrument's name in the track's head: *Same kind* lists those like it, the box at the top searches, and the song can go on playing while you compare them. **Quicker still:** press **.** for the next instrument of the same category and **,** for the previous one, or use the arrows ‹ › beside the name, on the track on show and over the rack. **Shift+.** and **Shift+,** go to the next and the previous category, to the instrument you last heard there or else its first. The one you started from comes round again with the changes you had made, and one Undo brings it back at once. On a track with notes, instruments that do nothing with them are left out. The clips, the mix and a name you gave the track stay. *Instrument properties…* there shows the track's instrument in its dialog.
+Tracks can be renamed, coloured, copied, pasted, duplicated, deleted and reordered, and *Add track* starts one from any instrument. Double-click the empty room below the heads of the tracks for an empty track. To give a track another instrument, open the menu at the instrument's name in the track's head: *Same kind* lists those like it, the box at the top searches, and the song can go on playing while you compare them. **Quicker still:** press **.** for the next instrument of the same category and **,** for the previous one, or use the arrows ‹ › to the right of the name, on the track on show and over the rack. **Shift+.** and **Shift+,** go to the next and the previous category, to the instrument you last heard there or else its first. The one you started from comes round again with the changes you had made, and one Undo brings it back at once. On a track with notes, instruments that do nothing with them are left out. The clips, the mix and a name you gave the track stay. *Save instrument* there keeps the track's instrument in this browser, and *Instrument properties…* shows it in its dialog. A track without a name of its own goes by its instrument's, and that menu is then its name.
 
 #### Piano roll
 
@@ -218,7 +218,7 @@ The example instruments that make up their own notes, such as *Wandering melody*
 
 The Song menu, first in the tracks' toolbar, starts a new song (one track, with no instrument until you choose one), opens the ones you saved under *My songs*, and lists them in *Songs by Category*, with a search box, beside eighteen **example songs**: Pachelbel's *Canon in D*, Bach's *Prelude in C*, Mozart's *Eine kleine Nachtmusik* for strings, the Allegretto of Beethoven's *Symphony No. 7* for an orchestra of twelve tracks, Grieg's *In the Hall of the Mountain King* for one of fourteen, the *Largo* from Dvořák's *New World Symphony*, Joplin's *The Entertainer*, the old English tune *Greensleeves*, and pieces written for Noise Kitchen: the synth-pop of *Neon harbour*, the industrial metal march *Eisenherz*, with words that light up as it plays, *Stage lights*, made for launching its clips, *Bending light*, whose sounds are all wavetables, *Waltz in the middle*, which shows linked clips, a key change and bars that change their length, the hopping *Rubber ball*, *One bar, many chords*, whose bass, plucks and pad play a whole song from one bar each by following its chords, *House arrangement*, a house track arranged with clips, *Chance of rain*, whose melody and bells are left to chance but keep to the chords, and *Slow bells*, an ambient piece whose bells choose their own notes.
 
-In *Song properties…* you name and describe the song, give it a category (a built-in one, or one of your own; each has a colour, and its songs have the same one in the menu and on the Song button), save it in this browser (or press Ctrl+S among the tracks), share it as a link, and export or import it as a file with its instruments and samples inside.
+In *Song properties…* you name and describe the song, give it a category (a built-in one, or one of your own; each has a colour, and its songs have the same one in the menu and on the Song button), save it in this browser (or choose *Save song* above it in the menu, or press Ctrl+S), share it as a link, and export or import it as a file with its instruments and samples inside.
 
 **Back up everything** kept in the browser under *Settings → General → Backup*: the open song, all saved songs, instruments and sub-patches, module presets and libraries, samples and recordings, settings, and the assistant's conversation go into one file (`.nkbackup`), but never an API key. *Restore a backup…* shows what a file has and asks before it replaces everything, as Undo cannot take that back; samples already here are kept. Reloading the page keeps the track, the notes and the places you had scrolled to in each view.
 
@@ -295,7 +295,7 @@ Noise Kitchen has **66 modules** in the spirit of Eurorack and VCV Rack: sound s
 
 A **small dark badge** beside a module's name says that something comes to it from the track or the song without a cable: a note for the notes of the track, a metronome for the song's tempo, bars of text for its chords or key, and a wave for the sound of other tracks (in RETURN) or the track's own recordings (in INPUT). On a narrow module it is under the name. Inputs that this concerns, such as *Clk* of a sequencer that keeps to the song, have a small arrow at their left. Rest the pointer on the badge or the input to read what it is. Patch a cable into *Clk* and its mark goes, as the cable then has the say. While the song plays, these inputs are lit by what a cable would have to carry for the same result, and their tooltips tell it in volts. KEYS, MIDI-CV and SEQ-8 have no such inputs, so they show **track inputs**: jacks with a dashed edge: Gate, V/Oct and Vel (KEYS also Bend and Mod), or Clk, lit in the same way, with the voltages of all notes now in their tooltips. After a note its pitch and velocity voltages stay, but the lights go dark. Track inputs only show what comes: no cable goes there.
 
-There is **built-in help** for every module, knob and jack. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for. At your first visit the **Welcome** dialog says what the app is and how to begin. From there you can open an example song and hear it at once, [presented](#present-the-song-with-its-lyrics) over the whole screen with its words and a picture that moves with it (Esc leaves the full screen, and *Present* then shows its tracks), or open any built-in instrument alone in a new song, or a MIDI or tracker file of your own. The song and the instrument are chosen from menus like those of the main view, by category or by searching, with the same colours and tooltips. **Welcome…** in Settings opens it again.
+There is **built-in help** for every module, knob and jack. Hovering over a jack shows the signal on it right now. In the menus, hovering over a module name says in one line what the module is for. At your first visit the **Welcome** dialog says what the app is and how to begin. From there you can open an example song and hear it at once, [presented](#present-the-song-with-its-lyrics) over the whole screen with its words and a picture that moves with it (Esc leaves the full screen, and *Present* then shows its tracks), or open any built-in instrument alone in a new song, or a MIDI or tracker file of your own. The song and the instrument are chosen from menus like those of the main view, by category or by searching, with the same colours and tooltips. At its foot, as in *About*, a link takes you to GitHub to report a problem or suggest an idea. **Welcome…** in Settings opens it again.
 
 Modules that do similar jobs **share a colour** (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family. Instruments have the colour of their category, in the menus, in *Add track* and as a bar before their names on the tracks; a track keeps a colour of its own. **Each view has a toolbar:** the tracks have their own (Song menu, bar length, swing, quantize, snap, zoom), and so does the instrument (Instrument menu, zoom, cables). The one at the top holds what serves both.
 
@@ -323,7 +323,7 @@ The NEW ROW strip starts a **row of your own**: it makes the module after it sta
 
 **Freeze a track** when a song gets too heavy for the computer and starts to crackle: *Sound → Freeze* in the track's ⋯ menu. The app records what its instrument plays along the song, and then plays that recording in its place, which takes almost no computing. You can go on changing a frozen track, or the tempo and the chords: its instrument plays until it has been recorded again, by itself, a moment after. Volume, pan, sends, mute and solo work as always. A ❄ at the track's name shows it is frozen, or how far the recording is; click it to unfreeze. While a frozen track is armed or its notes are open, its instrument plays, so that you can play it by hand. Effect tracks, tracks that keep their own tempo, and instruments with INPUT or LOOPER cannot be frozen. To cut or stretch what a track plays, turn it into a recording instead.
 
-The **CPU meter** in the toolbar is a rough estimate: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the sound of all tracks uses now, more while more notes sound) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the most the sound can take, with every voice sounding, and the heaviest modules of the instrument on show; Settings can hide it. **Pause**, in the instrument view's toolbar, stops all sound, of every track, and stays paused after a reload until you press Resume, or play or record the song.
+The **CPU meter** in the toolbar is a rough estimate: one bar with two colours, *Sound* (how much of the computer's real-time audio budget the sound of all tracks uses now, more while more notes sound) and *UI* (how much of the page's time goes to redrawing scopes, meters and lights). Click it for the most the sound can take, with every voice sounding, for what each track takes, heaviest first (click one to show it), and for the heaviest modules of the instrument on show. That instrument's own figure stands beside its name in the instrument view's toolbar, after the arrows. Settings can hide all of this. **Pause** (❚❚), right of Play in the main toolbar, stops all sound, of every track, and stays paused after a reload until you press Resume, or play or record the song.
 
 It works on **desktop and tablet**, with mouse, touch and pen. This includes long press and double tap for cables, and zooming with two fingers in the rack, the tracks and the editors. On a touch screen a **Select** button in the toolbar at the top stands in for the Ctrl key: while it is on, taps add clips, notes, pieces or modules to those selected. The app **ships as a single HTML file** (plus icons and a small script for offline use), with no server, and nothing to install.
 
@@ -341,6 +341,10 @@ A copy starts empty, as the browser keeps its songs apart from those of the web 
 #### Panels for adding things
 
 At the left of the rack, *Add module* lists every module, and at the left of the tracks, *Add track* lists the instruments a new track can play, by category, your own first in each. Both put your favourites (☆) and what you added last first, have a search box, headings and categories that open and fold away what is under them (all are folded at first) and tell how many things that is, and show with a number such as ×2 what is in use already. Click one to add it.
+
+The toolbar over an instrument has the switches of its track too (ON, R, M, S, the microphone and F), with its volume and pan, so that you need not go back to the tracks for them.
+
+**On a phone,** upright or held sideways, each track takes one low line: its name beside its clips, and M, S or R while they are on. Its **▾** unfolds the rest over that line: the instrument, volume and pan, the sends and the menu.
 
 The arrow at the top folds a panel into a narrow strip, and a click on the strip opens it again. Where there is little room, as on a phone or beside the open assistant, the panels start folded; a panel then opens over the view and closes when you have chosen.
 
@@ -423,7 +427,7 @@ It can also show what happens in the app: switch on *Settings → Devices → Sh
 
 #### Instrument properties
 
-Open *Instrument properties* from the Instrument menu to give the instrument a name, a description, a category and a MIDI program, to see the modules it uses, save it in this browser (or press Ctrl+S), share it as a link, export its audio, and copy it, or import or export it as a file. The instruments saved in this browser are listed under *Saved in this browser*, which opens with a click.
+Open *Instrument properties* from the Instrument menu to give the instrument a name, a description, a category and a MIDI program, to see the modules it uses, save it in this browser (or choose *Save instrument* above it in the menu, or press Ctrl+Shift+S), share it as a link, export its audio, and copy it, or import or export it as a file. The instruments saved in this browser are listed under *Saved in this browser*, which opens with a click.
 
 *Reload instrument*, in the Instrument menu and in a track’s ⋯ menu, puts one track’s instrument back to how it was, while its clips, mix, group and lines stay. That is how you last saved it, in the song or by itself, or else how it came with the app. An **orange mark** on a knob shows where it was there, so you can see what has been changed, such as by the knobs of a MIDI controller. Undo brings your changes back.
 
@@ -433,7 +437,7 @@ Instrument properties also list the **modules** and **samples** of the instrumen
 
 Name and description apply as you type, and Undo takes them back; they travel in saved instruments, files and share links.
 
-Point at an instrument in the Instrument menu, or at the instrument's name in the toolbar for the one on the rack, to see its description and the modules it uses; a sub-patch opens up there, and in Instrument properties, into the modules inside it, grouped on a background in its colour.
+Point at an instrument in the Instrument menu, or at the instrument's name in the toolbar for the one on the rack, to see its description and the modules it uses; at the name in the head of a track you also see its category, in its colour; a sub-patch opens up there, and in Instrument properties, into the modules inside it, grouped on a background in its colour.
 
 Your saved instruments are also listed in Instruments by Module and, once they have a category, in Instruments by Category. Choose **New category…** in the Category list to add a category of your own; a category of your own can be deleted again (its saved instruments are kept, with no category), while the built-in ones stay.
 
@@ -657,6 +661,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 3. Turn a knob, or move one cable, and listen to what changes.
 4. Hover over any knob or jack to read what it does. The **?** on each module opens its full help, on touch screens too.
 
+On a Mac, and on an iPad with a keyboard, press **⌘** where this guide says Ctrl, and **⌥** (Option) for Alt; the menus and tooltips there show them so. Without a keyboard they show no shortcuts.
+
 ### Patching
 
 | Action | Mouse | Touch screen |
@@ -737,13 +743,13 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Ungroup a sub-patch | Ctrl+Shift+G, or the module menu | Module menu |
 | Add a module | Click it in the Add module panel, or type in its search box (a name, or what it does: “reverb”, “drum”) and press Enter | Tap the + Add module strip, then the module |
 | Try the instruments of the same category on the track on show | **.** for the next and **,** for the previous, or ‹ › before its name | ‹ › before its name |
-| Go to another category of instruments on the track on show | **Shift+.** for the next and **Shift+,** for the previous | *Instruments by Category* in the ▾ of its name |
+| Go to another category of instruments on the track on show | **Shift+.** for the next and **Shift+,** for the previous | *Instruments by Category* in the menu at its name |
 | Keep a module or saved sub-patch at the top of Add module | Point at it in the panel and click its ☆; your favourites and what you added last are listed first | Tap its ☆ |
 | Keep an instrument at the top of Add track | Point at it in the panel and click its ☆ | Tap its ☆ |
 | Start a new row in the rack | Add NEW ROW, and drag it in front of the module that should come first | The same with a finger |
 | Indent a row of the rack | Add INDENT, and drag it in front of the first module of the row; drag its right edge to set how wide it is | The same with a finger |
-| Save the song in this browser | Ctrl+S (⌘S) with the tracks or the piano roll in use, or *Save* in Song properties | *Save* in Song properties |
-| Save the instrument in this browser | Ctrl+S (⌘S) with the rack in use, or *Save* in Instrument properties | *Save* in Instrument properties |
+| Save the song in this browser | Ctrl+S, or Song menu → *Save song*. A song that has no name of its own yet, as an example, opens Song properties to give it one | Song menu → *Save song* |
+| Save the instrument on show in this browser | Ctrl+Shift+S, or Instrument menu → *Save instrument*. One that has no name of its own yet, as a built-in one, opens Instrument properties to give it one | Instrument menu → *Save instrument* |
 | Delete a saved song, instrument or sub-patch | Point at it in *My songs*, *My instruments* or the panels at the left, click its bin, and click *Delete?*. Or choose *Delete* in Song or Instrument properties, or *Delete from browser* in a sub-patch's *Jacks and knobs*, then *Delete* in the dialog that asks. Undo (Ctrl+Z) brings it back until the app is closed or reloaded; tracks that play the instrument keep their copy | Tap its bin, then *Delete?*, or the same buttons in the dialogs |
 | Show the tracks, the instrument, or both | The three view buttons in the toolbar | The same buttons |
 | Play or stop the song | Space, or the play button in the toolbar. With Loop on and the playhead outside the loop, it starts at the beginning of the loop | The play button |
@@ -777,7 +783,8 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | See the place under the mouse | Move it over the tracks, the piano roll or the recording editor: a line shows it in both views, on the grid of *Snap*; Alt goes without the grid. With *Auto-scroll* off, the other view scrolls to it | – |
 | Keep the play position in view, or scroll freely | *Auto-scroll* over the tracks: on, the tracks, the piano roll and the recording editor scroll along with the play position; off, they stay where you scroll them, and show the place under the mouse. Switch it on to go to the playhead, if it is out of view, also while the song is stopped. The tracks also go to it when you come back from the Mixer or the instrument | The same |
 | Zoom the timeline | Ctrl / ⌘ + mouse wheel over it, or the − / + buttons over the tracks | Two-finger pinch, also in the piano roll and the recording editor; or the − / + buttons |
-| Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click the name to rename it | ⋯ on the track |
+| See all the controls of a track on a phone | **▾** in its head; **▴** folds them away | The same |
+| Rename, colour or duplicate a track | ⋯ on the track, or right-click its head; double-click a name of its own to change it | ⋯ on the track |
 | Write a clip's notes | Double-click the clip, or Enter on it; Esc or **▾**, first in its toolbar, goes back | Hold a finger on the clip, Edit the notes |
 | Add a note in the piano roll | Click, or drag to draw its length | Tap |
 | Select notes | Click; Shift- or Ctrl-click for more; switch on *Select* in the piano roll and drag a rectangle, or Shift or Ctrl + drag over an empty place; Ctrl+A for all; ← / → steps through them | Tap; for several, switch on **Select** at the top and tap each, or drag a rectangle; tap an empty place to select none |
@@ -842,7 +849,7 @@ The link stays the same. Some things differ from GitHub Pages: an API key cannot
 | Move in *Add track* and *Add module* | ↑ and ↓; → opens a folded heading and goes to its first entry, ← goes back to the heading and folds it. Enter or Space adds | Tap |
 | Module menu | Right-click a module's name | Hold a finger on the name |
 | Remove modules | × on the module, or Delete for the selection | × on the module, or the menu |
-| Zoom the rack | Ctrl / ⌘ + mouse wheel, or the − / + buttons | Two-finger pinch |
+| Zoom the rack | Ctrl / ⌘ + mouse wheel, or the zoom field over the rack: its arrows, or type a number from 25 to 200; click its **%** for 100% | Two-finger pinch, or the zoom field |
 | Undo / redo (the button's tooltip says what) | Ctrl+Z / Ctrl+Y | Toolbar buttons |
 | Go straight to any undo step | Hold *Undo* or *Redo*, or right-click it | Hold *Undo* or *Redo* |
 | Open or fold the assistant (only once it is enabled) | Ctrl+I, or the **Assistant** strip at the right edge | The **Assistant** strip at the right edge |

@@ -44,6 +44,7 @@ import { Toolbar } from '../toolbar';
 import { useLatest } from '../hooks';
 import type { LoadInstrument } from '../presetMenu';
 import { getSettings, setSettings, useSettings } from '../settings';
+import { keysIn } from '../shortcuts';
 import type { Lift } from '../lift';
 import { useFileDrop } from '../midiImport/useMidiImport';
 import { AUDIO_FILES, isAudioFile, keepAudioFile, placeAudioFile, sampleTake, type DropPlace, type KeptTake } from './audioTakes';
@@ -98,10 +99,9 @@ import { useSlots } from '../launch/useSlots';
 import { scenesMenu } from '../launch/scenesMenu';
 import { useClipActs } from './useClipActs';
 import { useFades } from './useFades';
-import { headLayout } from './headLayout';
+import { headLayout, usePhoneSized } from './headLayout';
 import { controlSize } from '../controlSize';
 import { useMouseLane } from './useMouseLane';
-import { useTrackLoads } from './useTrackLoads';
 import { useKeptScroll } from '../viewMemory';
 import { defaultTemplate } from '../templates/templateStore';
 import { useScrolledToStart, useSongCount } from '../otherSong';
@@ -148,7 +148,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   flash(text: string): void;
 }) {
   const { transport } = engine;
-  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, showCpu, followPlayhead: follow, view: chosenView, present, mixer, launch, chordRow, sectionRow, lyricRow, linesFollow } = useSettings();
+  const { timelineZoom: zoom, timelineSnap: snap, recordSnap, followPlayhead: follow, view: chosenView, present, mixer, launch, chordRow, sectionRow, lyricRow, linesFollow } = useSettings();
   /** Whether the timeline shows, rather than the mixer or the grid of clips to launch. */
   const timeline = !mixer && !launch, state = useLaunchState(engine), scenes = scenesOf(song);
   // Under the lyrics nothing of it is seen, as with the instrument alone
@@ -165,7 +165,6 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t), group: t.group })), [shown]);
   const groups = useMemo(() => groupsOf(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
   const folds = useGroupFolds(), takes = useOpenTakes();
-  const loads = useTrackLoads(song, engine.ctx.sampleRate, showCpu && shownView !== 'instrument');
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift; onto?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; trackId?: string; beat?: number } | null>(null);
@@ -190,7 +189,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     ro.observe(scrollerRef.current!);
     return () => ro.disconnect();
   }, []);
-  const { kind: heads, width: head } = headLayout(width, controlSize()), narrow = heads === 'above';
+  const { kind: heads, width: head } = headLayout(width, controlSize(), usePhoneSized());
+  /** The track whose slim head is unfolded, if any. */
+  const [unfolded, setUnfolded] = useState<string | null>(null);
   const beats = timelineBeats(shown, (width - head) / zoom);
 
   /** Does what deletes a track, and puts the keyboard on the one that takes its place, so that the next press of Delete means that one. */
@@ -425,7 +426,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
   const loudness = useCallback((id: string) => engine.loudness(id), [engine]);
 
   return (
-    <section className={'trk-pane' + (narrow ? ' narrow' : heads === 'compact' ? ' compact' : '') + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) holdKey(e); }}>
+    <section className={'trk-pane' + (heads === 'wide' ? '' : ` ${heads}`) + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) holdKey(e); }}>
       <Toolbar id="tracks" className="viewbar" nodes={{
         menu: <SongMenu song={song} actions={songActions} />,
         launch: <LaunchButton engine={engine} />,
@@ -468,8 +469,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
         snap: timeline && <SnapChoice title="What clips, the playhead and the line under the mouse snap to, here and in the recording editor. Hold Alt while dragging to place them freely." />,
         zoom: timeline && (
           <span className="tgroup">
-            <button className="icon" aria-label="Zoom the timeline out" title="Zoom the timeline out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
-            <button className="icon" aria-label="Zoom the timeline in" title="Zoom the timeline in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
+            <button className="icon" aria-label="Zoom the timeline out" title={keysIn('Zoom the timeline out (Ctrl + mouse wheel)')} disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
+            <button className="icon" aria-label="Zoom the timeline in" title={keysIn('Zoom the timeline in (Ctrl + mouse wheel)')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
           </span>
         ),
       }} />
@@ -478,7 +479,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
       {mixer && <Mixer engine={engine} song={shown} shownId={shownId} effects={effects} ducks={ducks} folds={folds} lines={lines} edits={edits} actions={actions} live={shownView !== 'instrument'} />}
       <div className="tl-scroll" ref={scrollerRef} tabIndex={-1} hidden={mixer} onScroll={launch ? undefined : cursor.scrolled}>
         <div className={'tl-body' + (launch ? ' lg-body' : (shown.tempos ? ' with-tempos' : '') + (shown.meters ? ' with-meters' : '') + (shown.keys ? ' with-keys' : '') + (withChords ? ' with-chords' : '') + (withSections ? ' with-sections' : '') + (withLyricRow ? ' with-lyrics' : ''))} ref={body} {...(launch ? {} : cursor.body)} style={{
-          width: launch ? Math.max(width, head + (BACKS + (scenes.length + 1) * CELL) * controlSize()) : head + beats * zoom, '--head': `${narrow ? width : head}px`, 
+          width: launch ? Math.max(width, head + (BACKS + (scenes.length + 1) * CELL) * controlSize()) : head + beats * zoom, '--head': `${head}px`, '--view': `${width}px`, 
           '--lines-ruler': barLines(barsShown, { until: beats, zoom }, 'var(--groove)', b => b), '--lines-bar': barLines(barsShown, { until: beats, zoom }, 'var(--edge)', b => b),
           '--lines-beat': zoom < 8 ? 'none' : barLines(barsShown, { until: beats, zoom }, 'var(--grid-beat)', beatLine),
         } as React.CSSProperties}>
@@ -499,8 +500,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
-                <TrackHeader track={t} number={shown.tracks.indexOf(t) + 1} engine={engine} ducks={ducks} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
-                  group={{ all: groups, folds, members: members.length, off: !isOn(song, t), step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} load={loads.get(t.id)} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
+                <TrackHeader track={t} unfold={heads === 'slim' ? { open: unfolded === t.id, toggle: () => setUnfolded(unfolded === t.id ? null : t.id) } : undefined} number={shown.tracks.indexOf(t) + 1} engine={engine} ducks={ducks} frozen={frozen} lineActions={lines} effects={effects} shown={t.id === shownId} armed={t.id === armed} count={song.tracks.length}
+                  group={{ all: groups, folds, members: members.length, off: !isOn(song, t), step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 {launch ? <SlotRow track={t} song={shown} tempo={speed} name={trackName(t)} state={state} engine={engine} selected={slots.selected} links={slotLinks} armed={t.id === armed && isOn(song, t)} recording={newSlot?.trackId === t.id ? newSlot.sceneId : undefined}
                   over={slots.over?.trackId === t.id ? slots.over.sceneId : undefined} open={open} on={slots.on} />
                 : <Lane track={t} harmony={harmony} name={trackName(t)} zoom={zoom} bars={barsShown} tempo={speed} selected={clips.selected} links={links} open={open} on={lane}

@@ -7,6 +7,8 @@ import { readTipOpens, TIP_OPENS, type TipOpens } from './properties/tipOpens';
 import { InstrumentChips, readTipInstruments, TIP_INSTRUMENTS } from './instrumentChips';
 import { useRaf } from './hooks';
 import { getSettings } from './settings';
+import { keysIn } from './shortcuts';
+import { headingColor, useTheme } from './themes';
 import { watchHoldTips } from './holdTip';
 import { jackAt } from './jackFinder';
 import { Markdown, MarkdownBox } from './markdown';
@@ -67,14 +69,20 @@ export interface JackTaps {
   doubleMs: number;
 }
 
+/** The category a tooltip names, in its colour. */
+function TipCategory({ el }: { el: HTMLElement }) {
+  const theme = useTheme(), { tipCat, tipCatColor } = el.dataset;
+  return tipCat ? <span className="tipcat" style={headingColor(tipCatColor, theme)}><i className="pm-bar pm-inline" style={{ background: tipCatColor }} />{tipCat}</span> : null;
+}
+
 /** A tooltip to show: its heading, the line under it and its text, the control it belongs to, and where that control is. */
 interface Shown extends Placeable { title: string; sub: string; text: string; r: DOMRect; el: HTMLElement; /** Whether a finger opened it. */ touch?: boolean }
 
 /** Whether the pointer can go onto an element's tooltip, to scroll its description or point at a chip. */
 const isUsable = (el: HTMLElement) => el.hasAttribute(TIP_MARKDOWN) || el.hasAttribute(TIP_INSTRUMENTS) || el.hasAttribute(TIP_OPENS);
 
-/** What an element's data-tip attributes say to show. */
-const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', sub: el.dataset.tipSub ?? '', text: el.dataset.tip ?? '', r: el.getBoundingClientRect(), side: el.dataset.tipSide, el });
+/** What an element's data-tip attributes say to show, with shortcuts as they are here, but for what the user wrote. */
+const shownOf = (el: HTMLElement): Shown => ({ title: el.dataset.tipTitle ?? '', sub: el.dataset.tipSub ?? '', text: (el.hasAttribute(TIP_MARKDOWN) ? String : keysIn)(el.dataset.tip ?? ''), r: el.getBoundingClientRect(), side: el.dataset.tipSide, el });
 
 /**
  * One tooltip for the whole page. Any element with data-tip (and optionally data-tip-title)
@@ -239,9 +247,10 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
   const opens = !!tip?.el.hasAttribute(TIP_OPENS), of = opens ? readTipOpens(tip!.el) : null, innerOpens = !!inner?.el.hasAttribute(TIP_OPENS);
   return (
     <>
-      {tip && (tip.text || tip.sub || mods || insts) && (
+      {tip && (tip.text || tip.sub || tip.el.dataset.tipCat || mods || insts) && (
         <div ref={box} className={'tip' + (isUsable(tip.el) ? ' live' : '')} role="tooltip" style={place} data-opens={opens || undefined} onClick={opens ? e => open(e, tip.el) : undefined}>
           {tip.title && <b>{tip.title}</b>}
+          <TipCategory el={tip.el} />
           {tip.sub && <span className="tipsub">{tip.sub}</span>}
           {tip.text && (md ? <MarkdownBox text={tip.text} className="tipmd" onOpen={read} inTooltip /> : <span>{tip.text}</span>)}
           {tip.el.dataset.tipLive && <LiveLine el={tip.el} />}

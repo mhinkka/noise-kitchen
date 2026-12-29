@@ -5,6 +5,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CONTROLS, moveByKey } from './menuKeys';
 import { useLatest } from './hooks';
+import { useShortcuts } from './shortcuts';
 import { editsFirst } from './menuOrder';
 import { flyoutStyle, MenuLists, NARROW, ROW, type MenuContent, type MenuItem } from './menuLists';
 
@@ -36,7 +37,7 @@ export const subMenu = (act: string, label: string, items: readonly GroupedItem[
 
 /** The entries of a sub-menu as those of a menu list, which draws its lines under entries and not over them. */
 const listed = (items: readonly GroupedItem[], onPick: (act: string) => void): MenuItem[] => items.map((it, i) => ({
-  key: it.act, label: it.label, hint: it.keys, title: it.tip, tipTitle: it.tip && it.label, cur: it.checked, disabled: it.disabled, sep: items[i + 1]?.sep, onSelect: () => onPick(it.act),
+  key: it.act, label: it.label, keys: it.keys, title: it.tip, tipTitle: it.tip && it.label, cur: it.checked, disabled: it.disabled, sep: items[i + 1]?.sep, onSelect: () => onPick(it.act),
 }));
 
 /** Height of an entry on a touch screen, in pixels, as in 04-menus.css. */
@@ -121,6 +122,7 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
 
   useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, []);
 
+  const shortcut = useShortcuts();
   const { edits, rest } = editsFirst(items);
   const entry = (it: ModMenuItem) => (
     <Fragment key={it.label}>
@@ -134,7 +136,7 @@ export function ModuleMenu({ x, y, title, color, purpose, items, onPick, onClose
           // On a narrow screen it folds out under the entry, and in again
           if (open?.act === it.act && matchMedia(NARROW).matches) setOpen(null); else openChild(it.act, e.currentTarget, e.detail === 0);
         }}>
-        <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{it.keys && <kbd>{it.keys}</kbd>}{opens(it) && <span className="pm-arrow">▸</span>}
+        <span>{it.label}</span>{it.checked && <i className="modmenu-on" aria-hidden="true">✓</i>}{shortcut(it.keys) && <kbd>{shortcut(it.keys)}</kbd>}{opens(it) && <span className="pm-arrow">▸</span>}
       </button>
       {opens(it) && open?.act === it.act && (
         <div className="modmenu-childbox" onKeyDown={e => {

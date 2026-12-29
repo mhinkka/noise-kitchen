@@ -14,6 +14,7 @@ import { controlSize } from './controlSize';
 import { DeleteButton, type MenuRemove } from './deleteButton';
 import { TIP_HOLD } from './holdTip';
 import { focusFirst, moveByKey } from './menuKeys';
+import { useShortcuts } from './shortcuts';
 import { headingColor, useTheme } from './themes';
 import { TIP_MARKDOWN } from './tooltip';
 
@@ -22,8 +23,10 @@ export interface MenuItem {
   kind?: 'item';
   key: string;
   label: React.ReactNode;
-  /** Short text at the right edge, such as a shortcut. */
+  /** Short text at the right edge, such as a length. */
   hint?: string;
+  /** Its keyboard shortcut, written as on a PC (core/shortcuts.ts), at the right edge too. */
+  keys?: string;
   /** A small rounded badge at the right edge, such as how many of a module the rack holds. */
   badge?: string;
   /** Tooltip text, shown beside the menu. */
@@ -32,6 +35,8 @@ export interface MenuItem {
   tipTitle?: string;
   /** A short line under the tooltip's heading, such as an instrument's General MIDI program. */
   subtitle?: string;
+  /** The category of what the tooltip is about, shown under its heading in that category's colour. */
+  category?: { name: string; color: string };
   /** On a touch screen, a long press opens the tooltip instead of choosing the entry (see holdTip.ts). */
   holdTip?: boolean;
   /** The tooltip text is Markdown, such as an instrument's description. */
@@ -140,6 +145,9 @@ export interface MenuSearch {
   empty: string;
 }
 
+/** Entries as a group of their own, with a line under the last. */
+export const asGroup = <T extends MenuEntry>(entries: T[]): T[] => entries.map((e, i) => (i === entries.length - 1 ? { ...e, sep: true } : e));
+
 /** Gap between a flyout and the screen edge, in pixels. */
 export const EDGE = 8;
 /** Below this width, sub-menus open inline under their entry instead of as flyouts, and palettes lie over their view. */
@@ -151,7 +159,7 @@ export const ROW = 34;
 export const rowHeight = () => ROW * controlSize();
 
 /** What a tooltip shows, and how it opens: the tooltip fields of a menu entry. */
-export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'modules' | 'instruments' | 'holdTip' | 'markdown' | 'opens'>;
+export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'category' | 'modules' | 'instruments' | 'holdTip' | 'markdown' | 'opens'>;
 
 /**
  * The page tooltip's attributes for tip (see Tooltip), or none when it has nothing to show. side places
@@ -159,8 +167,9 @@ export type TipSource = Pick<MenuItem, 'title' | 'tipTitle' | 'subtitle' | 'modu
  */
 export function tipAttrs(tip: TipSource, side?: 'left' | 'right') {
   const mods = tip.modules?.length ? tip.modules : null, insts = tip.instruments?.length ? tip.instruments : null;
-  return tip.title || tip.subtitle || mods || insts ? {
+  return tip.title || tip.subtitle || tip.category || mods || insts ? {
     'data-tip': tip.title ?? '', 'data-tip-title': tip.tipTitle, 'data-tip-side': side, 'data-tip-sub': tip.subtitle,
+    'data-tip-cat': tip.category?.name, 'data-tip-cat-color': tip.category?.color,
     ...(mods ? { [TIP_MODULES]: tipModules(mods) } : {}),
     ...(insts ? { [TIP_INSTRUMENTS]: tipInstruments(insts) } : {}),
     ...(tip.holdTip ? { [TIP_HOLD]: '' } : {}),
@@ -245,9 +254,10 @@ export function MenuLists({ label, entries: list, search, className, style, star
 
   // On a narrow screen sub-menus open inline, inside their entry; otherwise as flyouts beside it
   const narrow = window.matchMedia(NARROW).matches;
+  const shortcut = useShortcuts();
   const item = (it: MenuItem) => (
     <button {...(it.on === undefined ? { role: 'menuitem' } : { role: 'menuitemcheckbox', 'aria-checked': it.on })} {...tipOf(it)} className={it.cur ? 'cur' : undefined} disabled={it.disabled} onClick={() => choose(it)}>
-      {it.on !== undefined && <i className={'swled pm-led' + (it.on ? ' on' : '')} />}{it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{it.hint && <span className="pm-n">{it.hint}</span>}{it.badge && <span className="pm-badge">{it.badge}</span>}
+      {it.on !== undefined && <i className={'swled pm-led' + (it.on ? ' on' : '')} />}{it.color && <i className="pm-bar" style={{ background: it.color }} />}<span>{it.label}</span>{(it.hint ?? shortcut(it.keys)) && <span className="pm-n">{it.hint ?? shortcut(it.keys)}</span>}{it.badge && <span className="pm-badge">{it.badge}</span>}
     </button>
   );
 

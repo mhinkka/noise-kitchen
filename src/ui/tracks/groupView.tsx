@@ -30,7 +30,7 @@ export function GroupButton({ name, count, folded, onFold }: { name: string; cou
   return (
     <button className="trk-group" aria-expanded={!folded} aria-label={`Tracks of ${name}`} onClick={onFold}
       title={`A group of ${what}: their sound goes through here, so its volume, pan, mute, solo, sends and effects work on all of them. Click to ${folded ? 'show its tracks' : 'fold its tracks away'}.`}>
-      {folded ? '▸' : '▾'} Group of {count}
+      {folded ? '▸' : '▾'}<span> Group of {count}</span>
     </button>
   );
 }

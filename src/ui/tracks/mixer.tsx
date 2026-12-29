@@ -57,7 +57,7 @@ function Strip({ track: t, number, group, count, folds, engine, shown, effects, 
     <section className={'mix-strip' + (t.off || group?.off ? ' off' : '') + (group ? ' in-group' : '')} aria-label={name} style={{ '--trk': t.color, ...(group ? { '--grp': group.color } : {}) } as React.CSSProperties}>
       <span className="trk-num">{number}</span>
       <button className="mix-name" aria-current={shown} onClick={onName} title={`${name}, played by ${instrumentName(t.instrument)}. Click to show its instrument.`}>{name}</button>
-      {!t.isGroup && <InstrumentPick track={t} wide actions={actions} />}
+      {!t.isGroup && <InstrumentPick track={t} actions={actions} />}
       <div className="mix-togs"><MixToggles track={t} edits={edits} /></div>
       {effect || t.isGroup
         ? <div className="mix-group">{effect ? <EffectChip /> : <GroupButton name={name} count={count} folded={folds.has(t.id)} onFold={() => folds.toggle(t.id)} />}{sends}</div>

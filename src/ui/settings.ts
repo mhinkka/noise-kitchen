@@ -62,7 +62,7 @@ export interface Settings {
   moduleColor: string;
   /** Whether the audio output is restarted by itself when the sound starts lagging behind (see audio/outputDelay.ts). */
   steadyAudio: boolean;
-  /** Whether all sound is paused (the instrument view's Pause button); kept so a reload stays paused. */
+  /** Whether all sound is paused (the Pause button in the main toolbar); kept so a reload stays paused. */
   paused: boolean;
   /** What fills the window (the toolbar's view buttons). */
   view: View;

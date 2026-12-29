@@ -5,7 +5,7 @@ import { songName } from '../core/songShare';
 import type { Patch } from '../core/types';
 import { appClipboard } from './appClipboard';
 
-const HOW = 'Paste it with Ctrl+V (⌘V) or from the Song menu, here or in another tab or browser.';
+const HOW = 'Paste it from the Song menu (Ctrl+V), here or in another tab or browser.';
 
 /** Copies a song. Returns what to say. */
 export const copySong = (song: Song) => { const more = appClipboard.write({ kind: 'song', song }, song); return `Copied the song “${songName(song)}”. ${HOW}${more}`; };

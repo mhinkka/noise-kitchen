@@ -8,8 +8,8 @@ import { trackName, type Track } from '../../core/song';
 import { noteRoute } from '../../core/songPlayback';
 import { instrumentEntries } from '../copyEntries';
 import { DropMenu } from '../dropMenu';
-import type { MenuContent, TipSource } from '../menuLists';
-import { instrumentTip, instrumentLists, instrumentsToChoose, matchEntry, propertiesEntry, RELOAD_TIP, type LoadInstrument } from '../presetMenu';
+import { asGroup, type MenuContent, type TipSource } from '../menuLists';
+import { instrumentTip, instrumentLists, instrumentsToChoose, matchEntry, propertiesEntry, RELOAD_TIP, saveEntry, type LoadInstrument } from '../presetMenu';
 import { newEntries } from '../templates/templateMenu';
 import { InstrumentArrows } from './instrumentArrows';
 import { alikeEntries, choicesFor } from './instrumentsAlike';
@@ -23,6 +23,8 @@ export interface InstrumentActions {
   onTemplates(): void;
   /** Gives a track the previous (−1) or the next instrument of the same kind. */
   onStep(id: string, by: 1 | -1): void;
+  /** Saves a track's instrument in this browser. */
+  onSave(t: Track): void;
   /** Shows a track's instrument in Instrument properties. */
   onProperties(id: string): void;
   /** Asks which sound of a recording a track's instrument is to be matched to. */
@@ -33,11 +35,12 @@ export interface InstrumentActions {
   reloading(id: string): (() => void) | undefined;
 }
 
-/** The tooltip of a track's instrument: what it is, and which of its modules play the notes of the track. */
+/** The tooltip of a track's instrument: what it is, its category, and which of its modules play the notes of the track. */
 export function playedTip(t: Track): TipSource {
   const own = instrumentTip(instrumentName(t.instrument), t.instrument, { instrument: 'track', id: t.id }), names = isEffectTrack(t) || t.isGroup ? [] : noteRoute(t.instrument).names;
   const by = names.length ? `This track’s notes are played by ${names.join(' and ')}.` : '';
-  return { ...own, title: [own.title, by].filter(Boolean).join('\n\n') || undefined };
+  const { category } = t.instrument;
+  return { ...own, category: category && !t.isGroup ? { name: category, color: instrumentCategories.color(category) } : undefined, title: [own.title, by].filter(Boolean).join('\n\n') || undefined };
 }
 
 /** What it lists: those of the same category first. */
@@ -45,30 +48,34 @@ function listsFor(t: Track, actions: InstrumentActions): MenuContent {
   const { category } = t.instrument, effect = isEffectTrack(t), onReload = actions.reloading(t.id);
   const list = choicesFor(t, (...given) => actions.onLoad(t, ...given)), alike = alikeEntries(t, list);
   const all = instrumentsToChoose(list), { saved, byCategory, byGm } = instrumentLists(list, effect ? [] : undefined);
-  // A line stands under an entry with `sep`
-  const subs = [saved, { ...byCategory, sep: !byGm.items.length }, ...(byGm.items.length ? [{ ...byGm, sep: true }] : [])];
   return {
     entries: [
       ...instrumentEntries(() => actions.onCopyInstrument(t), (...given) => actions.onLoad(t, ...given)),
+      ...asGroup([
+        saveEntry(() => actions.onSave(t)), propertiesEntry(() => actions.onProperties(t.id)),
+        ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
+        ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id))]),
+      ]),
       ...(effect ? [] : newEntries('Empties this track’s rack, to build an instrument in. The clips and the mix stay.', from => actions.onNew(t, from), actions.onTemplates)),
       ...(alike.length ? [{ kind: 'sub' as const, key: 'alike', label: `Same kind: ${category}`, color: instrumentCategories.color(category), title: 'Instruments of the same category as this one.', items: alike }] : []),
-      ...subs, propertiesEntry(() => actions.onProperties(t.id)),
-      ...(effect ? [] : [matchEntry(() => actions.onMatch(t.id))]),
-      ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
+      saved, byCategory, ...(byGm.items.length ? [byGm] : []),
     ],
     search: all.search(),
   };
 }
 
-/** The dropdown, in the head of a track and in its strip of the mixer. In the head, a track that goes by its instrument's name has only the arrow, as the name is there already; wide: it is always named; arrows: whether it has those to the instruments beside it. */
-export function InstrumentPick({ track: t, wide = false, arrows = false, actions }: { track: Track; wide?: boolean; arrows?: boolean; actions: InstrumentActions }) {
-  const name = trackName(t), played = instrumentName(t.instrument), alone = !wide && name === played, tip = useMemo(() => playedTip(t), [t]);
+/**
+ * The dropdown, in the head of a track and in its strip of the mixer. asName: it stands for the name of the track too, which goes by its instrument's,
+ * so that a press on it chooses the track as well; shown: whether that is the one on show; arrows: whether it has those to the instruments beside it.
+ */
+export function InstrumentPick({ track: t, asName, arrows = false, actions }: { track: Track; asName?: { shown: boolean; onShow(): void }; arrows?: boolean; actions: InstrumentActions }) {
+  const name = trackName(t), played = instrumentName(t.instrument), tip = useMemo(() => playedTip(t), [t]);
   return (
-    <div className={'trk-inst' + (alone ? ' alone' : '') + (arrows ? ' with-arrows' : '')}>
+    // The menu is drawn over the page, but its clicks reach this too
+    <div className={'trk-inst' + (asName ? ' as-name' : '')} onClick={e => { if (asName && !asName.shown && e.currentTarget.contains(e.target as Node)) asName.onShow(); }}>
+      <DropMenu overPage label={`Instruments for ${name}`} buttonLabel={`Instrument of ${name}: ${played}`} buttonClass={asName && 'trk-name'} current={asName?.shown} buttonTip={tip}
+        button={<><i className="pm-bar" style={{ background: instrumentColor(t.instrument) }} /><span>{played}</span></>} entries={() => listsFor(t, actions)} />
       {arrows && <InstrumentArrows name={name} category={t.instrument.category} onStep={by => actions.onStep(t.id, by)} />}
-      <DropMenu overPage label={`Instruments for ${name}`} buttonLabel={`Instrument of ${name}: ${played}`}
-        buttonTip={alone ? { tipTitle: 'Change the instrument', title: 'Gives this track another instrument. Its clips and its mix stay.' } : tip}
-        button={alone ? null : <><i className="pm-bar" style={{ background: instrumentColor(t.instrument) }} /><span>{played}</span></>} entries={() => listsFor(t, actions)} />
     </div>
   );
 }

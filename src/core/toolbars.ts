@@ -24,7 +24,7 @@ export const TOOLBARS = {
     { id: 'undo', name: 'Undo and redo', rank: 80, group: 'undo' },
     { id: 'view', name: 'View', rank: 90, group: 'view' },
     { id: 'select', name: 'Select', rank: 75, group: 'select', named: true },
-    { id: 'play', name: 'Play', rank: 100, group: 'song' },
+    { id: 'play', name: 'Play and pause', rank: 100, group: 'song' },
     { id: 'record', name: 'Record', rank: 70, group: 'song' },
     { id: 'capture', name: 'Capture', rank: 72, group: 'song' },
     { id: 'metronome', name: 'Metronome', rank: 55, group: 'song' },
@@ -63,7 +63,8 @@ export const TOOLBARS = {
   ] },
   rack: { label: 'Instrument', items: [
     { id: 'menu', name: 'Instrument menu', rank: 100, group: 'menu', named: true },
-    { id: 'pause', name: 'Pause', rank: 90, group: 'pause', named: true, end: true },
+    { id: 'switches', name: 'Track switches', rank: 90, group: 'track', named: true, end: true },
+    { id: 'mix', name: 'Volume and pan', rank: 85, group: 'track', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 70, group: 'zoom', end: true },
     { id: 'cables', name: 'Cables', rank: 80, group: 'cables', named: true, end: true },
   ] },

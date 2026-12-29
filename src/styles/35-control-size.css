@@ -14,6 +14,7 @@
 
 /* --head is the width on the screen */
 [data-sized] .trk-head{width:calc(var(--head)/var(--ui))}
+[data-sized] .trk-head.unfolded{width:calc(var(--view)/var(--ui));margin-right:calc((var(--head) - var(--view))/var(--ui))}
 [data-sized] .lg-heads{height:calc(44px*var(--ui))}
 [data-sized] .lg-row{min-height:calc(62px*var(--ui))}
 [data-sized] .kedit{width:calc(230px*var(--ui))}

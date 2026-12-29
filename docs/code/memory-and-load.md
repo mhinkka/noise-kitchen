@@ -13,6 +13,8 @@ Keeping the app light enough for a tablet. Part of the guide to the code: read [
 
 Its Sound figure is worked out, as browsers do not tell it: `ui/useSoundLoad.ts` times the song with all voices sounding and with all resting (`measureLoadRange`), and the voices awake (`engine.awake()`) say where between the two it is now (`core/soundLoad.ts`). See decision 66.
 
+What each track takes is timed apart, once for each shape of its instrument (`ui/useTrackLoads.ts`): `App.tsx` asks for it once, and gives it to the meter's list and to the toolbar of the rack (`TrackLoad`).
+
 ## Resting voices
 
 Voices of polyphonic modules that nobody can hear are not computed (`core/voiceRest.ts`, `audio/voiceRest.ts`). See decision 22 before marking a module `rests`.

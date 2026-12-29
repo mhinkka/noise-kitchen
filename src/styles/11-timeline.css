@@ -14,7 +14,6 @@
 
 .tl-ruler{position:sticky;top:0;z-index:4;display:flex;height:calc(var(--ruler) + var(--tempos,0px) + var(--meters,0px) + var(--keys,0px) + var(--chords,0px) + var(--sections,0px) + var(--lyrics,0px));flex:none;background:var(--bar);border-bottom:1px solid var(--gap)}
 .tl-corner{position:sticky;left:0;z-index:1;flex:none;width:var(--head);background:var(--bar);border-right:1px solid var(--gap)}
-.narrow .tl-corner{display:none}
 .tl-rulerlane{flex:1;min-width:0;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
 .tl-loops{position:relative;height:14px;flex:none;background:var(--well);cursor:crosshair}
 .tl-loop{position:absolute;top:2px;bottom:2px;min-width:4px;border-radius:3px;background:var(--accent);cursor:grab}
@@ -40,7 +39,6 @@
 .tl-sections p{position:sticky;left:var(--head);width:max-content;margin:0;padding:0 8px;color:var(--mute);font-size:13px;line-height:calc(var(--sections) - 1px);pointer-events:none}
 .tl-section{position:absolute;top:1px;bottom:1px;padding:0;border:0;border-left:1px solid var(--gap);border-radius:calc(4px*var(--corner));overflow:clip;text-align:left;background:var(--sec);font:600 14px/1 var(--cond);cursor:pointer}
 .tl-section span{position:sticky;left:var(--head);display:block;box-sizing:border-box;width:max-content;max-width:100%;padding:0 8px;overflow:hidden;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
-.narrow :is(.tl-section span,.tl-sections p){left:0}
 .tl-section:hover{filter:brightness(1.15)}
 .tl-section.lifted{z-index:1;outline:2px solid var(--strong);outline-offset:-2px;cursor:grabbing}
 .tl-sectionend{position:absolute;top:0;bottom:0;width:10px;margin-left:-6px;padding:0;border:0;background:none;cursor:ew-resize}
@@ -95,7 +93,6 @@
 .trk-below{position:sticky;left:0;flex:1 0 44px;width:var(--head)}
 .trk-row{border-bottom:1px solid var(--gap)}
 .trk-main,.ln-row{display:flex}
-.narrow :is(.trk-main,.ln-row){flex-direction:column}
 /* A dragged track floats over everything, and leaves its place open. Clipped, as it would otherwise make the list longer */
 .trk-row.lifted{position:relative;z-index:5;pointer-events:none;box-shadow:0 18px 40px var(--cast),0 0 0 2px var(--solo)}
 .trk-slot.open{background:color-mix(in srgb,var(--trk) 14%,var(--bg));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--trk) 55%,var(--bg))}
@@ -119,24 +116,26 @@
 .trk-row.shown .trk-name{color:var(--accent-ink)}
 .trk-row.is-off .trk-name{opacity:.5}
 .trk-rename{flex:1 1 0;min-width:0;min-height:28px;box-sizing:border-box;padding:2px 4px;border:1px solid var(--acc);border-radius:calc(6px*var(--corner));background:var(--bg)}
-/* The instrument, and the list to choose another from: beside a name of the track's own, or only the arrow. Its width never goes by what it shows, so that the arrows stay under the pointer */
-.trk-inst{flex:none;width:38%}
-.trk-inst.alone{width:auto}
+/* The instrument, and the list to choose another from: beside a name of the track's own, or in its place. Its width never goes by what it shows, so that the arrows stay under the pointer */
+.trk-inst{display:flex;align-items:center}
+.trk-head .trk-inst{flex:none;width:calc(38% + 31px)}
+.compact .trk-inst{width:38%}
+.trk-head .trk-inst.as-name{flex:1 1 0;width:auto;min-width:60px}
+.trk-inst .pmenu{flex:1;min-width:0}
 :is(.trk-head,.mix-strip) .trk-inst button{display:flex;align-items:center;gap:4px;box-sizing:border-box;width:100%;min-height:26px;padding:1px 4px;text-align:left;font-size:12.5px;color:var(--ink-soft)}
 .trk-inst button>span:not(.pm-caret){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trk-inst .pm-caret{color:var(--mute)}
-:is(.trk-head,.mix-strip) .trk-inst.alone button{justify-content:center;min-width:24px}
+.trk-head .trk-inst .trk-name{border-color:var(--edge);background:var(--raised);font-size:inherit}
+.trk-row:not(.shown) .trk-inst .trk-name{color:inherit}
 .trk-row.is-off .trk-inst{opacity:.5}
 /* The arrows to the instruments beside it, on the track on show and in the bar over the rack */
 .inst-steps{display:flex;flex:none}
-.trk-inst.with-arrows{display:flex;align-items:center}
-.trk-inst.with-arrows .pmenu{flex:1;min-width:0}
-.trk-head .trk-inst .inst-step,.trk-head .trk-inst.alone .inst-step{justify-content:center;width:auto;min-width:20px;padding:0 5px;font-size:15px}
-.compact .trk-line:has(>.trk-inst:not(.alone))>.trk-load{display:none}
-@media (any-pointer:coarse){:is(.trk-head,.mix-strip) .trk-inst button{min-height:32px}.trk-head .trk-inst.alone button{min-width:34px}.trk-head .trk-inst .inst-step,.trk-head .trk-inst.alone .inst-step{min-width:28px}}
+.viewbar .inst:not(.song) .inst-name{width:clamp(100px,14vw,190px);text-align:left}
+.trk-head .trk-inst .inst-step{justify-content:center;width:auto;min-width:20px;padding:0 5px;font-size:15px}
+@media (any-pointer:coarse){:is(.trk-head,.mix-strip) .trk-inst button{min-height:32px}.trk-head .trk-inst .inst-step{min-width:28px}}
 .trk-route{flex:0 1000 auto;min-width:0;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:12px}
 .trk-head .trk-noroute{color:var(--accent-ink)}
-.trk-load{flex:none;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}
+.trk-load{flex:none;min-width:26px;text-align:right;color:var(--on-text);font-size:12px;font-variant-numeric:tabular-nums}
 .trk-load.warn{color:var(--solo-text)}
 .trk-load.high{color:var(--bad-text)}
 /* Buttons with a light, as Cables in the toolbar; Mute and Solo light up in the colours they have on MIX-8 */
@@ -149,10 +148,25 @@
 .trk-mute.on .swled{background:var(--bad);box-shadow:0 0 calc(8px*var(--glow)) var(--bad)}
 .trk-solo.on .swled{background:var(--solo);box-shadow:0 0 calc(8px*var(--glow)) var(--solo)}
 .trk-mix{flex:0 0 73px;margin-left:auto;min-width:0;display:flex;flex-direction:column;gap:1px}
-/* With the whole width to itself, the head gives the sliders a line of their own */
-.narrow .trk-line:has(.trk-mix){flex-wrap:wrap}
-.narrow .trk-mix{flex:1 0 100%;margin-left:0;flex-direction:row;gap:14px}
-.narrow .trk-slide{flex:1}
+/* On a phone the head is slim, one line as low as a finger allows: the name, Mute, Solo and R while they are on, and the button that unfolds the rest
+   over the row, as wide as the view. The clips keep their place under it */
+.trk-unfold{margin-left:auto}
+.trk-head.unfolded{z-index:4;width:var(--view);margin-right:calc(var(--head) - var(--view))}
+.unfolded .trk-line:has(.trk-mix){flex-wrap:wrap}
+.unfolded .trk-mix{flex:1 0 100%;margin-left:0;flex-direction:row;gap:14px}
+.unfolded .trk-slide{flex:1}
+.slim .trk-head:not(.unfolded,.ln-head){flex-direction:row;align-items:center;gap:2px;padding:2px 8px 2px 2px}
+.slim .trk-head:not(.unfolded,.ln-head) .trk-line:first-of-type{flex:1}
+.slim .trk-head:not(.unfolded,.ln-head) .trk-line{gap:2px}
+.slim .trk-head:not(.unfolded,.ln-head) :is(.trk-grip,.trk-del,.trk-more,.trk-mix,.trk-fx,.trk-sends,.trk-noroute,.trk-route,.trk-lines,.frz-chip,.inst-steps,.swled,.pm-caret,.trk-group span,.trk-tog:not(.on),.trk-enabled,.trk-mic,.trk-follow,.trk-name~.trk-inst){display:none}
+.slim .trk-head:not(.unfolded,.ln-head) button{min-height:28px}
+.slim .trk-head:not(.unfolded,.ln-head) :is(.trk-tog,.trk-unfold,.trk-group){flex:none;width:22px;min-width:0;padding:0;border-color:transparent;background:none;justify-content:center}
+.slim .trk-head:not(.unfolded,.ln-head) .trk-tog.on{width:20px;color:var(--strong);background:color-mix(in srgb,var(--lit) 60%,var(--raised))}
+.trk-mute{--lit:var(--bad)}.trk-solo{--lit:var(--solo)}.trk-arm{--lit:var(--rec)}
+.slim .trk-head:not(.unfolded) .lvlm{right:2px;top:3px;bottom:3px;width:5px;gap:1px}
+.slim .trk-main>.tl-lane{min-height:32px}
+.slim .trk-head:not(.unfolded,.ln-head) .trk-name{min-height:32px;padding:8px 2px 0;font-size:13px;letter-spacing:-.01em}
+.slim .trk-main>.tl-lane>.tl-hint{margin:8px 12px 0}
 /* Beside a timeline with little room, the head is slimmer and its buttons take two lines; Delete is in its menu only */
 .compact .trk-line:has(.trk-mix){flex-wrap:wrap}
 .compact .trk-head .trk-del{display:none}
@@ -171,7 +185,6 @@
   background:var(--lines-bar),var(--lines-beat),var(--lane)}
 .trk-row.shown .tl-lane{background-color:var(--dialog)}
 .tl-hint{position:sticky;left:calc(var(--head) + 12px);z-index:0;display:inline-block;margin:26px 12px 0;color:var(--ink-dim);font-size:13px;pointer-events:none}
-.narrow .tl-hint{left:12px}
 .tl-clip{position:absolute;top:3px;bottom:3px;box-sizing:border-box;min-width:3px;overflow:hidden;border:1px solid color-mix(in srgb,var(--trk) 70%,#000);border-radius:calc(5px*var(--corner));background:color-mix(in srgb,var(--trk) 55%,var(--clip-base));cursor:grab}
 .tl-clip.sel{border-color:var(--strong);background:color-mix(in srgb,var(--trk) 80%,var(--clip-base));box-shadow:0 0 0 1px var(--strong);z-index:1}
 /* A finger on a selected clip moves it; anywhere else it scrolls */
@@ -195,7 +208,11 @@
 .ln-row>:is(.ln-head,.ln-area){box-shadow:inset 0 1px var(--gap)}
 .trk-head.ln-head{flex-direction:row;align-items:center;gap:8px;padding:2px 6px 2px 14px;background:var(--bar)}
 .trk-row.shown .ln-head{background:var(--header)}
-.narrow .trk-head.ln-head{padding-left:10px}
+/* In a slim head the name of a line has the first line to itself, or, of a folded one, all but the button that opens it */
+.slim .trk-head.ln-head{flex-wrap:wrap;align-content:center;gap:0 4px;padding:2px 4px}
+.slim .ln-row:not(.folded,.tk-row) .ln-name{flex:1 0 100%;order:-1}
+.slim .ln-row:not(.folded,.tk-row) .ln-value{flex:1}
+.slim .folded .ln-head :is(.ln-value,.trk-more),.slim .tk-gap{display:none}
 .ln-name{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink-soft)}
 .ln-value{flex:none;color:var(--accent-ink);font:600 14px var(--cond);font-variant-numeric:tabular-nums}
 .ln-area{cursor:crosshair;outline-offset:-2px}
@@ -284,10 +301,16 @@
   .trk-head button{min-height:38px}
   .trk-slide{--knob:15px}
   .trk-slide input{height:18px}
-  .narrow .trk-slide{--knob:20px}
-  .narrow .trk-slide input{height:32px}
+  .unfolded .trk-slide{--knob:20px}
+  .unfolded .trk-slide input{height:32px}
+  .slim .trk-head:not(.unfolded,.ln-head) button{min-height:34px}
 }
 /* Mix sliders that follow a line (ui/mixSlider.tsx): a mark after the name, as knobs have; and the master volume's row below the tracks */
+/* Volume and pan in the toolbar over an instrument */
+.tb-mix{display:flex;gap:12px}
+.tb-mix .trk-slide{--knob:14px;width:104px;font-size:13px}
+.tb-mix .trk-slide span{width:auto}
+.tb-mix .trk-slide input{height:28px}
 .trk-slide.lined>span{color:var(--accent-ink)}
 /* Lit from its low end towards the knob, by how much of the value is in use now: the ducking as it happens */
 .trk-slide.reaches input{--lit:calc(var(--reached,0)*(var(--knob)/2 + var(--at)*(100% - var(--knob))))}

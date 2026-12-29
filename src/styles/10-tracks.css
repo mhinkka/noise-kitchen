@@ -27,7 +27,7 @@
 .tools .tport button.on:where(:not(.tl-metro)){background:var(--on-fill-bg);border-color:var(--on-edge);color:var(--on-text)}
 .tport-at{position:relative;margin-left:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:52px;padding:0 7px;box-sizing:border-box;border:1px solid transparent;border-radius:calc(6px*var(--corner));font-variant-numeric:tabular-nums}
 /* The place in the song and the tempo stand side by side, so they share their height and lettering */
-:is(.tport-at,.tport-bpm input){height:32px;font:400 15px/1.5 Barlow,system-ui,sans-serif}
+:is(.tport-at,.tb-number input){height:32px;font:400 15px/1.5 Barlow,system-ui,sans-serif}
 /* With a length to go: the bar behind the numbers fills from the left */
 .tport-at.long{background:var(--bg);border-color:var(--edge)}
 /* A press or a drag moves the tracks view */
@@ -38,11 +38,14 @@
 .tport-part{position:absolute;top:0;bottom:0;box-sizing:border-box;border:solid color-mix(in srgb,var(--caution) 45.1%,transparent);border-width:1px 2px;border-radius:calc(5px*var(--corner));background:color-mix(in srgb,var(--caution) 5.1%,transparent)}
 .tport-now,.tport-len{position:relative;white-space:nowrap}
 .tport-len{color:var(--mute)}
-.tport-bpm{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
-.tport-bpm input{width:58px;padding:3px 5px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit}
+/* A number with its unit in a toolbar: the tempo, and the zoom of the rack, whose unit is a button */
+.tb-number{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
+.tb-number input{width:58px;padding:3px 5px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--bg);color:inherit}
+.tools .tb-number .tb-unit{min-width:0;padding:0 4px;border:0;background:none;color:var(--mute);font-size:13px}
+.tools .tb-number .tb-unit:hover{color:var(--strong)}
 
 /* While a knob is off its line */
-.tools button.backline{background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
+.tools :is(button.backline,.tport button.held){background:var(--accent-bg);border-color:var(--accent-edge);color:var(--accent-ink)}
 
 /* TRACK IN's position, and a Tempo knob the song has taken over */
 .trkinscreen{height:30px;margin:4px 0 10px;border:3px solid var(--frame);border-radius:calc(4px*var(--corner));background:var(--screen)}

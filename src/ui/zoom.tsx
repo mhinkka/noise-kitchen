@@ -1,14 +1,15 @@
-// Rack zoom, 25% to 200%: buttons in the toolbar, Ctrl or ⌘ with the mouse wheel (or a trackpad pinch),
+// Rack zoom, 25% to 200%: a field in the toolbar, Ctrl or ⌘ with the mouse wheel (or a trackpad pinch),
 // and a two-finger pinch on touch screens. The rack is scaled with a CSS transform, so its layout is the
 // same at every zoom; code that turns screen points into rack points divides by rackScale.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { watchPinch } from './pinch';
+import { keysIn } from './shortcuts';
 
 const ZOOM_KEY = 'modsynth.zoom.v1';
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 2;
-/** The levels the buttons step through. */
-const STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+/** How far the arrows of the field go at a time, in percent. */
+const ZOOM_STEP = 5;
 /** Where a touch leaves the page to drag something (jacks, knobs, keys) instead of scrolling. */
 const TOUCH_CONTROLS = 'button,input,select,textarea,a,.jk,.knob,.kb,.wave,.mod-head,[role=slider]';
 
@@ -17,12 +18,6 @@ const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.roun
 /** How much an element is scaled on screen: 1 unless it sits in the zoomed rack. */
 export function rackScale(el: HTMLElement) {
   return el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
-}
-
-/** The next button level above (dir 1) or below (dir −1) z. */
-export function stepZoom(z: number, dir: 1 | -1) {
-  const next = dir > 0 ? STEPS.find(s => s > z + 0.001) : [...STEPS].reverse().find(s => s < z - 0.001);
-  return next ?? z;
 }
 
 type Pt = { x: number; y: number };
@@ -121,13 +116,26 @@ export function useRackZoom() {
   return { scroller, box, rack, zoom, zoomTo };
 }
 
-/** The toolbar's zoom buttons: out, the level (click for 100%), in. */
+/** The toolbar's zoom: a small field with arrows, as the tempo has, and its % sign, which goes back to 100%. What is typed counts at once, but for one too small, which may be the start of a larger number: that becomes the smallest on Enter and on leaving the field. */
 export function ZoomControl({ zoom, zoomTo }: { zoom: number; zoomTo(z: number): void }) {
+  /** What is being typed, until the field is left. */
+  const [typed, setTyped] = useState<string | null>(null), now = Math.round(zoom * 100);
+  const enter = (text: string) => {
+    const z = parseFloat(text) / 100;
+    setTyped(text);
+    if (z >= ZOOM_MIN) zoomTo(z);
+  };
+  /** Ends the typing: the field then shows the zoom there is, which zoomTo keeps within the range. */
+  const done = () => {
+    const z = parseFloat(typed ?? '') / 100;
+    if (Number.isFinite(z)) zoomTo(z);
+    setTyped(null);
+  };
   return (
-    <span className="tgroup zoomctl" title="Rack zoom. Also Ctrl or ⌘ with the mouse wheel, or pinch with two fingers.">
-      <button className="icon" aria-label="Zoom out" disabled={zoom <= ZOOM_MIN} onClick={() => zoomTo(stepZoom(zoom, -1))}>−</button>
-      <button className="zpct" aria-label={`Zoom ${Math.round(zoom * 100)}%, click for 100%`} onClick={() => zoomTo(1)}>{Math.round(zoom * 100)}%</button>
-      <button className="icon" aria-label="Zoom in" disabled={zoom >= ZOOM_MAX} onClick={() => zoomTo(stepZoom(zoom, 1))}>+</button>
+    <span className="tb-number" title={keysIn(`Rack zoom, from ${ZOOM_MIN * 100} to ${ZOOM_MAX * 100}%. Also Ctrl + mouse wheel, or pinch with two fingers. Click % for 100%.`)}>
+      <input type="number" min={ZOOM_MIN * 100} max={ZOOM_MAX * 100} step={ZOOM_STEP} value={typed ?? now} aria-label="Rack zoom, in percent"
+        onChange={e => enter(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') done(); }} />
+      <button className="tb-unit" aria-label="Zoom to 100%" onClick={() => { setTyped(null); zoomTo(1); }}>%</button>
     </span>
   );
 }

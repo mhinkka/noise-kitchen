@@ -28,7 +28,7 @@
 .tools .tbm-lines{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;color:var(--mute);font-size:14px}
 /* The list of loads opens in its row, as the panel would cut it */
 .tbm-row:has(.loadm-pop){align-items:flex-start}
-.tbm .loadm-pop{position:static;box-sizing:border-box;width:min(310px,calc(100vw - 80px));margin-top:6px;white-space:normal;box-shadow:none}
+.tbm .loadm-pop{position:static;max-height:none;box-sizing:border-box;width:min(310px,calc(100vw - 80px));margin-top:6px;white-space:normal;box-shadow:none}
 @media (any-pointer:coarse){.tbm-row{min-height:44px}.tools .tbm-pin{min-width:40px;min-height:40px}}
 /* Five tabs on the smallest phones */
 @media (max-width:400px){.lib .tabs{padding:0 6px}.lib .tabs button[role=tab]{padding-inline:8px}}

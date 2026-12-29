@@ -41,8 +41,10 @@ Each is a `Toolbar` (`ui/toolbar.tsx`), which keeps to one line by the rule in `
 
 Any element with `data-tip` (and optionally `data-tip-title`) gets the page's tooltip.
   Do not use `title` for this. A module list in a tooltip goes in `data-tip-mods` (see `tipModules`).
+  - **Shortcuts** are written as on a PC (`Ctrl+S`), and shown to suit the keyboard: `core/shortcuts.ts` has the rules, and `ui/shortcuts.ts` knows the device. Menu entries give theirs in `keys`, not in `hint` or the label. Tooltips (`data-tip`, not Markdown) and messages (`flash`) are done for you; a `title` goes through `keysIn`. In a text, put a shortcut in brackets after what it does, as in “Undo (Ctrl+Z)”: brackets with one are left out where there is no keyboard. See decision 216.
   - `ui/tipPlace.ts` says where a tooltip goes: never over the pointer, and cut only where all of it fits nowhere.
   - `data-tip-md` draws the text as Markdown, in a box that scrolls and that the pointer can use.
+  - `data-tip-cat` and `data-tip-cat-color` (`category` in `tipAttrs`) name a category in its colour under the heading.
   - `data-tip-live` is a line kept current while the tooltip is open: the component goes on writing the attribute (`ui/songPlace.tsx`).
   - `data-tip-hold` opens the tooltip on a long press on a touch screen (`ui/holdTip.ts`).
   - The tooltip cannot show a tooltip over itself, so a control inside it uses `title`.

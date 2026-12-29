@@ -2856,3 +2856,25 @@ A restart (`Engine.renew`) closes the old audio context, waits 300 ms and opens 
 - **Where recordings go is part of building the strips,** so a restart keeps it. Before, a track with an INPUT also played its recordings beside the instrument after one.
 - **A gate that is left out has a channel, as a gate has** (record 204), and voices hear of it too. MERGE sends no gates of jacks beyond its Voices, as they would play another voice.
 - **The voices of a patch spread for as many rounds as it takes.** Counts only grow and are capped, so that ends by itself. A limit of ten rounds left the end of a long chain with one voice, depending on the order its cables were plugged in.
+
+## 216. Save is in the menus, and shortcuts are written for the keyboard at hand
+
+- **Ctrl+S saves the song and Ctrl+Shift+S the instrument on show, wherever the focus is.** Ctrl+S used to save whichever the keys were in, so the same press in the split view saved one or the other, depending on the last click.
+- **Save is never greyed out.** What has no name of its own yet, or is an example, opens its properties, where it gets one: that is what the user has to do next anyway. The menu, the key and the dropdown in a track's head all ask `songWaits` (`ui/songLibrary.ts`) or `instrumentWaits` (`ui/library.ts`).
+- **A track that goes by its instrument's name has one button for both.** It named the same thing twice. A press on it also shows the track, as a press on a name does. A track with a name of its own keeps that beside the menu.
+- **What stands to the right of a name must not move with it,** or the arrow would leave the pointer as one steps through the instruments. So the dropdowns have a width that does not go by the name, and the CPU share, in the rack's toolbar, a least width.
+- **Texts name shortcuts as on a PC, and one place turns them into a Mac's** (`core/shortcuts.ts`), rather than each text naming both. Every key handler takes ⌘ as well as Ctrl, so the wrong guess of a device only costs a sign.
+- **Where there is no keyboard, a shortcut in brackets is left out.** `ui/keyboardThere.ts` tells: a tablet has one from the first key pressed on it.
+
+## 217. On a phone the head of a track is one line beside its clips
+
+The heads used to stand above the clips where there was no room for both. A track then took some 150 pixels, so two or three filled the view, and the clips of one were far from those of the next.
+
+- **The slim head has the name and the button that unfolds it,** and Mute, Solo and R only while they are on: what explains why a track is silent must show, and what is off need not. Rows are as low as a finger can hit, 39 pixels.
+- **An unfolded head lies over its own row,** as wide as the view, and makes the row higher. It takes the same place in the layout as a slim one (a negative margin), so the clips of all tracks stay in line and nothing scrolls. One is unfolded at a time.
+- **It is the same head,** whose parts the styles hide (`.slim`), so that a new control needs no second place. One that should show in a slim head too must be left out of the list in `11-timeline.css`.
+- **Any window of a phone's size gets them** (480 pixels wide or high at most), whatever the size of the controls: held sideways it has width to spare, but shows only two whole heads.
+
+## 218. Pause is beside Play, and keeps its icon while paused
+
+Pause silences every track, so it stands in the main toolbar and not over one instrument. It has no text. While sound is paused it is lit in the accent colour rather than turned into a triangle: that is the icon of Play, right beside it, and the two do different things.

@@ -14,7 +14,7 @@ import { copyInstrument, copySong } from './ui/copyThing';
 import { usePasting } from './ui/usePasting';
 import type { ThingOf } from './core/pasted';
 import { isAudioClip } from './core/audioClips';
-import { membersOf } from './core/groups';
+import { isOn, membersOf } from './core/groups';
 import { isEffectTrack } from './core/sends';
 import { makeGroup } from './core/groupTrack';
 import { addedTrack, addTrack, addTrackAfter, duplicateTrack, engineId, pasteTrack, removeTrack, songFromPatch, swapInstrument, trackName, updateInstrument, updateInstruments, type Song, type Track } from './core/song';
@@ -49,9 +49,8 @@ import { withPalette, type Colored } from './core/applyPalette';
 import { useThemeEverywhere } from './ui/themeEverywhere';
 import { polyLayout, wideJacks, type PolyLayout } from './core/poly';
 import { InstrumentDialog } from './ui/instrumentDialog';
-import { instrumentStore } from './ui/library';
-import { orReplace } from './ui/replaceMine';
-import { savedSongs, upToDate } from './ui/songLibrary';
+import { instrumentStore, instrumentWaits } from './ui/library';
+import { savedSongs, songWaits, upToDate } from './ui/songLibrary';
 import { backToOriginal, useOriginals } from './ui/originals';
 import { counterpartsAt } from './core/originalInstrument';
 import { SongDialog } from './ui/songDialog';
@@ -62,8 +61,7 @@ import { useMidiImport } from './ui/midiImport/useMidiImport';
 import { TrackerDialog } from './ui/trackerImport/trackerDialog';
 import { soundOn } from './ui/soundOn';
 import type { SongActions } from './ui/songMenu';
-import { isBuiltin, presetNamed, type Preset } from './presets';
-import { isExample } from './songs';
+import { presetNamed, type Preset } from './presets';
 import { Logo } from './ui/logo';
 import { APP_NAME, SLOGAN } from './ui/slogan';
 import { ShareDialog, ShareSongDialog } from './ui/share';
@@ -95,13 +93,15 @@ import { LibrariesDialog } from './ui/librariesDialog';
 import { SettingsDialog } from './ui/settingsDialog';
 import { keptText, useKeptScroll, useLeft } from './ui/viewMemory';
 import { getSettings, setSettings, useSettings, type View } from './ui/settings';
+import { keysIn } from './ui/shortcuts';
 import { FrozenNote } from './ui/frozen';
 import { useFrozenTracks } from './ui/useFrozenTracks';
 import { freezeTrack, whyNotFreeze } from './core/freeze';
-import { LoadMeter } from './ui/loadMeter';
+import { LoadMeter, TrackLoad } from './ui/loadMeter';
 import { loadTiming } from './ui/loadTiming';
+import { useTrackLoads } from './ui/useTrackLoads';
 import { ExportDialog } from './ui/exportAudio';
-import { InstrumentMenu, isUntitled, type LoadInstrument, type MenuAction } from './ui/presetMenu';
+import { InstrumentMenu, type LoadInstrument, type MenuAction } from './ui/presetMenu';
 import { ModulePalette } from './ui/modulePalette';
 import { WithPalette } from './ui/palette';
 import { Panel } from './ui/Panel';
@@ -457,6 +457,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   // Launched clips are not in their recordings either, and an instrument takes longer to build than a press may wait
   const { launcher } = engine.transport, launched = useSyncExternalStore(launcher.subscribe, () => launcher.active), launching = !!song.scenes && (settings.launch || launched);
   const frozen = useFrozenTracks(engine, song, [recording.armed, roll ? track.id : null, ...(launching ? song.tracks.map(t => t.id) : [])]);
+  const loads = useTrackLoads(song, engine.ctx.sampleRate, track.id, settings.showCpu);
   useEffect(() => { launcher.startOn(settings.launchWhen); }, [launcher, settings.launchWhen]);
   const { heard } = recording;
   useEffect(() => { engine.syncSong(heard, frozen.playing); }, [engine, heard, frozen.playing]);
@@ -580,6 +581,17 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   };
   const playable = useMemo(() => notesCanRun(root) || noteRoute(root).names.length > 0, [root]), keysPlayIt = playable && settings.view !== 'tracks' && !settings.present;
   const stepInstrument = useInstrumentSteps({ history, shownId: track.id, onSwapped: id => { if (id === track.id) view.go(SubPath.ROOT); }, flash });
+  /**
+   * Saves a track's instrument under its name in one step. An untitled one, or a built-in one (which must
+   * be renamed before it is saved), opens Instrument properties to name it.
+   */
+  const saveInstrument = useCallback(({ id, instrument: p }: Track) => {
+    const n = instrumentName(p), wait = instrumentWaits(p);
+    if (wait !== undefined) { showTrack(id); setLibOpen(true); if (wait) flash(wait); return; }
+    flash(instrumentStore.save(n, p) ? `Saved “${n}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
+  }, [flash, showTrack]);
+  const quickSave = useCallback(() => saveInstrument(trackRef.current), [saveInstrument, trackRef]);
+
   const trackActions: GivenTrackActions = {
     reloading, onStep: stepInstrument, onMatch: setMatching,
     onArm: recording.arm,
@@ -588,7 +600,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     onLoad: (t, ...given) => loadInto(t, ...given),
     onNew: (t, from) => { beginNew(t, from); trackActions.onInstrument(t.id); }, onTemplates: () => setDialog('templates'),
     // The dialog is about the track on show, so another is shown first
-    onProperties: id => { if (id !== track.id) trackActions.onShow(id); setLibOpen(true); },
+    onProperties: id => { if (id !== track.id) trackActions.onShow(id); setLibOpen(true); }, onSave: t => saveInstrument(t),
     onInstrument: id => { showTrack(id); closeRoll(); if (settings.view === 'tracks') showView('split'); },
     onDuplicate: twinTrack, onTrackIn: addTrackIn, onRemove: id => dropTrack(id), onPasted: pasteAfter, onGroup: groupTrack,
     onCopy: id => { const more = trackToClipboard(id); flash(`Copied the track, with its instrument and clips. Paste adds it below the track shown.${more}`); },
@@ -610,16 +622,6 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   };
   /** The same as loadInto, for the track shown. */
   const load = useCallback<LoadInstrument>((...given) => loadInto(trackRef.current, ...given), [loadInto, trackRef]);
-
-  /**
-   * Saves under the current name in one step. An untitled rack, or a built-in instrument (which must
-   * be renamed before it is saved), opens Instrument properties to name it.
-   */
-  const quickSave = useCallback(() => {
-    if (isUntitled(name)) { setLibOpen(true); return; }
-    if (isBuiltin(root)) { setLibOpen(true); flash(`“${name}” is a built-in instrument. Give it a name of your own to save it${orReplace(instrumentStore, name)}.`); return; }
-    flash(instrumentStore.save(name, root) ? `Saved “${name}” in this browser.` : 'This browser would not let the page store data. Use Export file instead.');
-  }, [name, root, flash]);
 
   const startOf = useStartOfSong(engine.transport, song);
   /** Opens a song in place of the one worked on, from its start, as one undoable step. Returns it as it was opened, with ids of its own. */
@@ -657,7 +659,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     },
   });
   const songActions: Omit<SongActions, 'onPaste'> = {
-    onManage: () => setDialog('song'),
+    onManage: () => setDialog('song'), onSave: () => saveSong(),
     ...(aiOn ? { onModify: () => setDialog('modifySong') } : {}),
     onNew: () => {
       const { patch: rack, name: template } = defaultTemplate(), empty = !rack.modules.length;
@@ -737,17 +739,14 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   };
   /** Saves the song under its name, or opens Song properties to name it. */
   const saveSong = useCallback(() => {
-    if (!song.name?.trim()) { setDialog('song'); return; }
-    if (isExample(song)) {
-      setDialog('song');
-      flash(`“${songName(song)}” is an example song. Give it a name of your own to save it${orReplace(savedSongs, songName(song))}.`);
-      return;
-    }
-    flash(savedSongs.save(song.name, song) ? `Saved the song “${songName(song)}” in this browser.` : 'This browser would not store the song: its space may be full. Use Export file in Song properties instead.');
+    const wait = songWaits(song);
+    if (wait !== undefined) { setDialog('song'); if (wait) flash(wait); return; }
+    flash(savedSongs.save(songName(song), song) ? `Saved the song “${songName(song)}” in this browser.` : 'This browser would not store the song: its space may be full. Use Export file in Song properties instead.');
   }, [song, flash]);
 
   const menuAction = (a: MenuAction) => {
     if (a === 'copy') { flash(copyInstrument(root, name)); return; }
+    if (a === 'save') { quickSave(); return; }
     if (a === 'manage') setLibOpen(true);
     else if (a === 'match') setMatching(track.id);
     else if (a === 'templates' || a === 'saveTemplate') setDialog(a);
@@ -847,7 +846,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   const copyMods = useCallback((ids: string[]) => {
     if (!ids.length) return;
     const more = appClipboard.write({ kind: 'modules', clip: makeClip(patchRef.current, ids) });
-    flash(`Copied ${what(ids)}. Paste with Ctrl+V (⌘V), or from the menu on a module name.${more}`);
+    flash(`Copied ${what(ids)}. Paste from the menu on a module name (Ctrl+V).${more}`);
   }, [patchRef, flash, what]);
 
   /** Adds copied modules after module `after` (or at the end), and selects them. */
@@ -880,7 +879,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     if (!ids.length) return;
     const on = !ids.every(id => patchRef.current.modules.find(m => m.id === id)?.bypass);
     change(p => setBypass(p, ids, on), `${on ? 'Bypassed' : 'Brought back'} ${what(ids)}`);
-    flash(on ? `Bypassed ${what(ids)}: effects pass their input straight through, other modules are silent. Ctrl+E brings ${ids.length === 1 ? 'it' : 'them'} back.` : `${what(ids)} back in the sound.`);
+    flash(on ? `Bypassed ${what(ids)}: effects pass their input straight through, other modules are silent. The same again (Ctrl+E) brings ${ids.length === 1 ? 'it' : 'them'} back.` : `${what(ids)} back in the sound.`);
   }, [patchRef, change, flash, what]);
 
   const closeSubEdit = useCallback(() => setSubEdit(null), []);
@@ -923,7 +922,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     for (const id of subs) { const r = ungroup(p, id, t => uid(t)); p = r.patch; all = [...all, ...r.ids]; }
     change(() => p, subs.length === 1 ? 'Unpacked a sub-patch' : `Unpacked ${subs.length} sub-patches`);
     setSelected(all);
-    flash(`Unpacked ${subs.length === 1 ? 'the sub-patch' : `${subs.length} sub-patches`} into ${all.length} modules. Ctrl+G wraps them again.`);
+    flash(`Unpacked ${subs.length === 1 ? 'the sub-patch' : `${subs.length} sub-patches`} into ${all.length} modules. Make sub-patch (Ctrl+G) wraps them again.`);
   }, [change, flash, patchRef]);
 
   /** Initializes or randomizes the knobs of modules (see core/moduleOps), as one undo step. */
@@ -1284,8 +1283,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
         return;
       }
       if (e.altKey) return;
-      // Saves what the keys are in: the song among the tracks, the instrument in the rack
-      if (k === 's') { e.preventDefault(); if (elsewhere) saveSong(); else quickSave(); return; }
+      if (k === 's') { e.preventDefault(); if (e.shiftKey) quickSave(); else saveSong(); return; }
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
       if (elsewhere) return;
@@ -1425,7 +1423,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           mixer: <MixerButton engine={engine} />,
           lyrics: <PresentButton />,
           line: <BackToLine engine={engine} />,
-          cpu: settings.showCpu && <LoadMeter engine={engine} song={song} resting={frozen.playing} patch={root} onReveal={revealOne} />,
+          cpu: settings.showCpu && <LoadMeter engine={engine} song={song} resting={frozen.playing} loads={loads} track={track} onTrack={showTrack} onReveal={revealOne} />,
         }} last={<SettingsButton onOpen={openSettings} />} />
       </header>
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
@@ -1438,10 +1436,11 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
             flash={flash} onOpen={editNotes} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} onClose={closeRoll} />}
           {roll && notesOpen && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
-            <RackBar engine={engine} zoom={zoom} zoomTo={zoomTo}
-              menu={<>{/* Before the name, whose length would move them */}
+            <RackBar of={{ track, engine, armed: recording.armed === track.id, off: !isOn(song, track), lines: lines.open, edits: history, onArm: trackActions.onArm }} zoom={zoom} zoomTo={zoomTo}
+              menu={<>
+                <InstrumentMenu name={name} patch={root} onLoad={load} onNew={from => beginNew(track, from)} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} />
                 {!track.isGroup && <InstrumentArrows name={trackName(track)} category={root.category} onStep={by => stepInstrument(track.id, by)} />}
-                <InstrumentMenu name={name} patch={root} onLoad={load} onNew={from => beginNew(track, from)} onReload={reloading(track.id)} onAction={menuAction} inRack={rackCounts} /></>} />
+                {settings.showCpu && isOn(song, track) && !frozen.playing.has(track.id) && <TrackLoad load={loads.get(track.id)} />}</>} />
             <KnobBar root={root} view={controllerView} heard={knobs.heard} onReveal={revealOne} />
           <WithPalette palette={<ModulePalette inRack={patch.modules.map(m => m.type).join('\n')} onAdd={onAddModule} onAddSub={onAddSub} onLibraries={openLibraries} />}>
           <div className="scroller" ref={scroller} onPointerDown={rectSel.onPointerDown}>
@@ -1528,7 +1527,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
       <Tooltip volts={jackVolts} taps={JACK_TAPS} onOpen={openTip} />
       <RecordFlash engine={engine} recording={recording.recording} />
-      {msg && <div className="toast" role="status">{msg}</div>}
+      {msg && <div className="toast" role="status">{keysIn(msg)}</div>}
     </div>
   );
 }

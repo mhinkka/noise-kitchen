@@ -55,7 +55,7 @@ export const Panel = memo(function Panel({ mod, a, dragDir, selected, lift, lear
         <i className="screw tl" /><i className="screw bl" /><i className="screw br" />
         <header className="mod-head" onPointerDown={e => a.modDown(e, mod.id)} onDoubleClick={mod.sub ? () => a.openSub(mod.id) : undefined}
           onContextMenu={menu}>
-          {mod.bypass && <span className="byp-tag" data-tip={passesThrough(mod.type) ? 'Its input passes straight through, as if the module were not there. Ctrl+E, or Bypass in its menu, brings it back.' : 'It is silent. Ctrl+E, or Bypass in its menu, brings it back.'} data-tip-title="Bypassed">BYP</span>}
+          {mod.bypass && <span className="byp-tag" data-tip={passesThrough(mod.type) ? 'Its input passes straight through, as if the module were not there. Bypass in its menu (Ctrl+E) brings it back.' : 'It is silent. Bypass in its menu (Ctrl+E) brings it back.'} data-tip-title="Bypassed">BYP</span>}
           <h3 data-tip="Drag the name to move the module. Click it to select the module (Shift-click for more), right-click it, or hold a finger on it, to copy, paste or duplicate." data-tip-title={`${def.full} · ${groupOf(def.type).label}`}>{def.name}</h3>
           <HelpButton of={{ def, doc }} onPointerDown={stop} onOpen={() => a.help(mod.type)} />
           <button className="x" aria-label={`Remove ${def.name}`} data-tip="Removes this module and every cable patched to it. Undo brings it back." data-tip-title={`Remove ${def.name}`}

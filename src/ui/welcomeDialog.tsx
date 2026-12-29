@@ -15,7 +15,7 @@ import { ResizeGrip } from './dialogResize';
 import { DropMenu } from './dropMenu';
 import { type TipSource } from './menuLists';
 import { Markdown } from './markdown';
-import { OutLink } from './outLink';
+import { FeedbackLink, OutLink } from './outLink';
 import { instrumentChoices, instrumentsToChoose, instrumentTip } from './presetMenu';
 import { songsToChoose, songTip } from './songMenu';
 
@@ -104,6 +104,7 @@ export function WelcomeDialog({ onSong, onInstrument, onMidi, onMidiFile, onClos
           <p className="welcome-links">
             <OutLink href={REPO_URL}>Project and user guide on GitHub</OutLink>
             <OutLink href={SITE_URL}>The app on GitHub Pages</OutLink>
+            <FeedbackLink />
           </p>
           <div className="about-bar">
             <span className="empty">Settings, the cog at the top, opens this again.</span>

@@ -21,7 +21,7 @@ export function trackKey(e: React.KeyboardEvent, { shownId, clipsSelected, actio
   const on = target.closest('.trk-name,.trk-grip')?.closest<HTMLElement>('[data-track]')?.dataset.track;
   const k = e.key.toLowerCase();
   if (!(e.ctrlKey || e.metaKey)) {
-    if (k !== 'delete' || !on) return false;
+    if ((k !== 'delete' && k !== 'backspace') || !on) return false;
     actions.onRemove(on);
     return true;
   }

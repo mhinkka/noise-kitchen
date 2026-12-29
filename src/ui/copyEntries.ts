@@ -16,7 +16,7 @@ export function pasteItems(label: string, tip?: string, variant?: PasteVariant):
 /** The entries that copy a whole song or instrument and paste, in its menu: a group of their own, at its top. goes: what a paste does there. */
 const wholeEntries = (noun: string, goes: string, onCopy: () => void, onPaste: () => void): MenuItem[] => [
   { key: 'copy', label: `Copy ${noun}`, title: `Copies the whole ${noun}, with the samples it plays. Paste it here, in another tab or browser, or into a message.`, onSelect: onCopy },
-  { key: 'paste', label: 'Paste', title: `Pastes what was copied, also in another tab or browser, or a share link. ${goes} Your browser may ask you first. The same as Ctrl+V.`, disabled: !appClipboard.mayPaste, sep: true, onSelect: onPaste },
+  { key: 'paste', label: 'Paste', title: `Pastes what was copied, also in another tab or browser, or a share link. ${goes} Your browser may ask you first (not with Ctrl+V).`, disabled: !appClipboard.mayPaste, sep: true, onSelect: onPaste },
 ];
 
 /** Those of the Song menu. */

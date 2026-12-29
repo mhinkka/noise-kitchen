@@ -166,8 +166,8 @@ class AppClipboard {
     if (text !== null) { await this.#paste(text, run, shift); return; }
     const own = this.read();
     if (own) this.#give(own, run, shift);
-    this.#app?.say(own ? 'Pasted what was copied last in this browser, as it did not let the menu read the clipboard. Ctrl+V (⌘V) also pastes what was copied elsewhere.'
-      : 'The browser did not let the menu read the clipboard. Press Ctrl+V (⌘V) instead.');
+    this.#app?.say(own ? 'Pasted what was copied last in this browser, as it did not let the menu read the clipboard. Ctrl+V also pastes what was copied elsewhere.'
+      : 'The browser did not let the menu read the clipboard. Press Ctrl+V instead.');
   }
 
   /** Whether a paste is on its way. */

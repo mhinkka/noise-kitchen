@@ -24,10 +24,12 @@ function overPageStyle(r: DOMRect, n: number): React.CSSProperties {
  * Choosing an item closes the menu; outside clicks and Escape close it too, and the down arrow on its button opens it. Up and down arrows move
  * between entries, right and left into sub-menus and back. A menu or sub-menu with a search has a box at its top that filters it; Enter there picks the first result, or opens it when it is a sub-menu.
  */
-export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, label, entries, search: given, overPage: over_, onChange = subscribeSaved }: {
+export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, current, label, entries, search: given, overPage: over_, onChange = subscribeSaved }: {
   button: React.ReactNode; buttonClass?: string; title?: string;
   /** The button's accessible name, for one that shows only its arrow. */
   buttonLabel?: string;
+  /** Whether what the button names is the one on show. */
+  current?: boolean;
   /** The page tooltip of the button, in place of title, such as the instrument's own. Hidden while the menu is open. */
   buttonTip?: TipSource;
   label: string; entries(): MenuEntry[] | MenuContent;
@@ -92,7 +94,7 @@ export function DropMenu({ button, buttonClass, buttonLabel, title, buttonTip, l
 
   return (
     <div className="pmenu" ref={root}>
-      <button className={buttonClass} aria-label={buttonLabel} aria-haspopup="menu" aria-expanded={open} {...(buttonTip ? (open ? {} : tipAttrs(buttonTip)) : { title })}
+      <button className={buttonClass} aria-label={buttonLabel} aria-current={current} aria-haspopup="menu" aria-expanded={open} {...(buttonTip ? (open ? {} : tipAttrs(buttonTip)) : { title })}
         onKeyDown={e => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); openFrom(e.currentTarget, 'keys'); } }}
         onClick={e => { if (open) close(); else openFrom(e.currentTarget, e.detail === 0 ? 'keys' : 'pointer'); }}>
         {button}<span className="pm-caret">▾</span>

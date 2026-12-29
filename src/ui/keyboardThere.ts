@@ -30,5 +30,7 @@ export class KeyboardWatch {
 let watch: KeyboardWatch | undefined;
 const theWatch = () => (watch ??= new KeyboardWatch(matchMedia('(any-hover:hover) and (any-pointer:fine)').matches, window));
 
-/** Whether there is a computer keyboard, as far as is known. */
+/** Whether there is a computer keyboard now, as far as is known. */
+export const keyboardThere = () => theWatch().there();
+/** The same as a hook. */
 export const useKeyboardThere = () => useSyncExternalStore(cb => theWatch().subscribe(cb), () => theWatch().there());

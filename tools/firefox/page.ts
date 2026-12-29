@@ -231,7 +231,7 @@ async function checks() {
     await press(/^Instruments by Category/, '.pm-over button');
     await press(/^Bass/, '.pm-over button');
     await press(/^Fat bass/, '.pm-over button');
-    await until('The new instrument', () => played() === 'Fat bass');
+    await until('The new instrument', () => played()!.startsWith('Fat bass'));
     must(all('.tl-lane [data-clip]').length === 3, 'the clips did not stay');
     await press(/^Undo/);
     await until('The old instrument', () => played() === before);

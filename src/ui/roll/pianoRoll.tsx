@@ -26,6 +26,7 @@ import { FollowNote } from './followNote';
 import { LinkNote } from './linkNote';
 import { SelectNotesButton, useTouchThere } from '../selectMore';
 import { setSettings, useSettings } from '../settings';
+import { keysIn } from '../shortcuts';
 import { useKeptScroll } from '../viewMemory';
 import { barLines } from '../tracks/barLines';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
@@ -315,8 +316,8 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
           title="Humanize: vary when and how hard the selected notes, or all, are played a little, so that they sound less mechanical">Humanize…</button>,
         zoom: (
           <span className="tgroup">
-            <button className="icon" aria-label="Zoom the notes out" title="Zoom out (Ctrl + mouse wheel)" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
-            <button className="icon" aria-label="Zoom the notes in" title="Zoom in (Ctrl + mouse wheel)" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
+            <button className="icon" aria-label="Zoom the notes out" title={keysIn('Zoom out (Ctrl + mouse wheel)')} disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
+            <button className="icon" aria-label="Zoom the notes in" title={keysIn('Zoom in (Ctrl + mouse wheel)')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>+</button>
           </span>
         ),
       }} />

@@ -25,13 +25,10 @@ import { allTypes, modLabel, moduleSearch, withHeadings } from './moduleEntries'
 export const RELOAD_TIP = 'Puts this track’s instrument back to how you last saved it, in the song or by itself, or to how it came with the app. An orange mark on a knob shows where it was. The clips, the mix and the lines of the track stay. Undo brings your changes back.';
 
 /** The Instrument menu's quick actions. */
-export type MenuAction = 'manage' | 'copy' | 'clear' | 'match' | 'templates' | 'saveTemplate';
+export type MenuAction = 'save' | 'manage' | 'copy' | 'clear' | 'match' | 'templates' | 'saveTemplate';
 
 /** The entry that turns an instrument's knobs until it sounds like a recording, in every menu of instruments. */
 export const matchEntry = (onSelect: () => void): MenuItem => ({ key: 'match', label: 'Match to a recording…', title: 'Turns the knobs of this instrument, or of the best of a kind, until a note on it sounds as much like a note of a recording as it can. You compare them by ear before anything changes.', onSelect });
-
-/** Whether a name is a placeholder that should not be saved as is. */
-export const isUntitled = (n: string) => !n.trim() || n === 'Untitled';
 
 /**
  * An instrument's tooltip: its name, its General MIDI program and description (Markdown) if any, and the modules it
@@ -69,13 +66,16 @@ export function instrumentChoices(onLoad: LoadInstrument, current?: Patch): Inst
 
 /** The lists made of them, in the words for instruments. */
 export const instrumentsToChoose = (list: readonly InstrumentChoice[]) => new Choices(list, instrumentCategories, {
-  example: 'built-in', saved: 'My instruments', examples: 'Presets', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save one from Instrument properties, or press Ctrl+S.',
+  example: 'built-in', saved: 'My instruments', examples: 'Presets', savedColor: 'var(--strong)', none: 'No saved instruments yet. Save instrument in this menu keeps the one you have.',
   placeholder: 'Name or MIDI program', noMatch: 'No instrument has that in its name or MIDI program.',
   emptyCategory: 'No instrument in this category yet. Choose it in Instrument properties.',
 });
 
 /** The entry that opens Instrument properties, in every menu of instruments. */
-export const propertiesEntry = (onSelect: () => void): MenuItem => ({ key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file. Ctrl+S saves it at once.', onSelect });
+export const propertiesEntry = (onSelect: () => void): MenuItem => ({ key: 'manage', label: 'Instrument properties…', title: 'Name, describe and categorise this instrument, see the modules it uses, save it in this browser, share it as a link, export its audio, or import and export it as a file.', onSelect });
+
+/** The entry that saves the instrument, over the last one in every menu of instruments. keys: its shortcut, where that means the same one. */
+export const saveEntry = (onSelect: () => void, keys?: string): MenuItem => ({ key: 'save', label: 'Save instrument', keys, title: 'Keeps the instrument in this browser under its name, in place of the one saved there before. If it has no name of its own yet, Instrument properties opens to give it one.', onSelect });
 
 /** The sub-menus that every menu of instruments has: the user's own, all by category, and by General MIDI program. also: categories shown even when nothing is in them. */
 export function instrumentLists(list: readonly InstrumentChoice[], also: readonly string[] = instrumentCategoryStore.all()): Record<'saved' | 'byCategory' | 'byGm', MenuSub> {
@@ -120,11 +120,12 @@ export function InstrumentMenu({ name, patch, onLoad, onNew, onAction, onReload,
     };
     return [
       ...instrumentEntries(() => onAction('copy'), onLoad),
-      ...newEntries('Empties this track’s rack, to build an instrument in.', onNew, () => onAction('templates'), () => onAction('saveTemplate')),
+      saveEntry(() => onAction('save'), 'Ctrl+Shift+S'),
       propertiesEntry(() => onAction('manage')),
       ...(onReload ? [{ key: 'reload', label: 'Reload instrument', title: RELOAD_TIP, onSelect: onReload }] : []),
       matchEntry(() => onAction('match')),
       { key: 'clear', label: 'Remove all cables', sep: true, onSelect: () => onAction('clear') },
+      ...newEntries('Empties this track’s rack, to build an instrument in.', onNew, () => onAction('templates'), () => onAction('saveTemplate')),
       saved,
       {
         kind: 'sub', key: 'by-module', label: 'Instruments by Module', title: 'Example instruments, and your own, that use a given module',

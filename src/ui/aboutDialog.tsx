@@ -8,7 +8,7 @@ import { EXAMPLE_SONGS } from '../songs';
 import { AppIntro } from './appIntro';
 import { MarkdownDialog } from './markdownDialog';
 import { MIC_TEXT, useMicPermission, type MicPermission } from './micPermission';
-import { OutLink } from './outLink';
+import { FeedbackLink, OutLink } from './outLink';
 
 /** A build time as the reader's own date and time, or 'unknown'. */
 function builtAt(iso: string) {
@@ -59,7 +59,7 @@ export function AboutDialog({ onClose, sampleRate }: { onClose(): void; sampleRa
           <p className="about-links">
             <OutLink href={SITE_URL}>Open the app on GitHub Pages</OutLink>
             <OutLink href={REPO_URL}>Source code on GitHub</OutLink>
-            <OutLink href={`${REPO_URL}/issues`}>Report a problem or suggest an idea</OutLink>
+            <FeedbackLink />
           </p>
           <h4>This browser</h4>
           <dl className="about-facts">
