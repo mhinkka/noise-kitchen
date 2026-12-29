@@ -15,6 +15,7 @@ import { ClipFades, type FadeHandlers } from './clipFades';
 import { ClipNotes, useNoteSound } from './clipNotes';
 import { ClipWave } from './clipWave';
 import { FitMark } from './fitMenu';
+import { isLive } from './liveClips';
 import { FollowMark } from './followMark';
 import { RoundBadge } from './roundsMenu';
 
@@ -33,9 +34,9 @@ export interface LaneHandlers extends FadeHandlers {
   onMenu(e: React.MouseEvent, trackId: string, clip?: Clip): void;
 }
 
-/** A track's lane. harmony: the song's chords and keys, which clips may follow; links: the links of the selected clips, whose others are marked; open: the clip whose notes are shown; hint: shown while it is empty. */
-export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, links, open, hint, on, children }: {
-  track: Track; harmony: Harmony; name: string; zoom: number; bars: Bars; tempo: Tempo; selected: readonly string[]; links: readonly string[]; open: string | null; hint?: string; on: LaneHandlers;
+/** A track's lane. harmony: the song's chords and keys, which clips may follow; links: the links of the selected clips, whose others are marked; open: the clip whose notes are shown; red: the clips recorded into now; hint: shown while it is empty. */
+export function Lane({ track, red, harmony: song, name, zoom, bars, tempo, selected, links, open, hint, on, children }: {
+  track: Track; harmony: Harmony; name: string; zoom: number; bars: Bars; tempo: Tempo; selected: readonly string[]; links: readonly string[]; open: string | null; red?: ReadonlySet<string>; hint?: string; on: LaneHandlers;
   /** What is drawn under its clips. */
   children?: React.ReactNode;
 }) {
@@ -48,7 +49,7 @@ export function Lane({ track, harmony: song, name, zoom, bars, tempo, selected, 
       {track.clips.map(c => {
         const sel = selected.includes(c.id), audio = isAudioClip(c);
         return (
-          <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '') + (!sel && c.link && links.includes(c.link) ? ' tl-mate' : '')} tabIndex={0} role="button" aria-pressed={sel}
+          <div key={c.id} data-clip={c.id} className={'tl-clip' + (sel ? ' sel' : '') + (c.id === open ? ' open' : '') + (audio ? ' tl-audio' : '') + (!sel && c.link && links.includes(c.link) ? ' tl-mate' : '') + (red?.has(c.id) ? ' tl-rec' : '') + (isLive(c.id) ? ' tl-live' : '')} tabIndex={0} role="button" aria-pressed={sel}
             aria-label={`${audio ? 'Recording' : 'Clip'} at ${barBeat(c.start, bars)}, ${+c.length.toFixed(2)} beats${audio ? '' : `, ${c.notes.length || 'no'} notes`}${c.loop ? ', repeating' : ''}${c.link ? ', linked' : ''}${c.audio?.bpm ? ', fitted to the tempo' : ''}${c.audio?.semis ? `, transposed by ${semisText(c.audio.semis)} semitones` : ''}${c.audio?.back ? ', backwards' : ''}${followWay(c) ? `, ${followText(followWay(c)!)}` : ''}${c.lanes ? `, with ${LANE_KINDS.filter(k => c.lanes?.[k]).map(k => LANES[k].label.toLowerCase()).join(' and ')}` : ''}`}
             style={{ left: c.start * zoom, width: c.length * zoom, ...(c.loop ? { '--round': `${c.loop * zoom}px` } : {}) } as React.CSSProperties}
             onPointerDown={e => on.clipDown(e, track.id, c)} onDoubleClick={() => on.onOpen(c.id)} onContextMenu={e => { e.stopPropagation(); on.onMenu(e, track.id, c); }}>

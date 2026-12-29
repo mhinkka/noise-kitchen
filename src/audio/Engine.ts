@@ -136,8 +136,8 @@ export class Engine implements AudioHost {
   /** How late the speakers are, in seconds. */
   private get speakerDelay() { return this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0; }
   private readonly metronome = new Metronome(this, this.transport);
-  /** Hears someone begin to play into the microphone while the metronome runs alone. */
-  readonly listener = new SoundListener(this.takes, this.metronome, this.transport);
+  /** Hears someone begin to play into the microphone. */
+  readonly listener = new SoundListener({ takes: this.takes, metronome: this.metronome, transport: this.transport, output: () => this.limiter });
   /** Moves knobs along the lines of the song last synced. */
   readonly automation: Automation = new Automation(this.transport, id => this.drivable(id), Engine.TICK);
   /** Records the knobs turned while a recording goes on. */

@@ -107,6 +107,7 @@ export class Transport implements SongClock {
   private counting = 0;
   /** Which beat is at a time, for a song that joins in with something under way (see playAlong). */
   private along?: (t: number) => number;
+  private jumped?: { at: number };
   private due: readonly Span[] = [];
   private count = 0;
   private started = 0;
@@ -166,6 +167,8 @@ export class Transport implements SongClock {
   get startsAt() { return this.begins; }
   /** Counts how often it was started or moved to another place: what is played while it stays the same is played in one go. */
   get runs() { return this.started; }
+  /** The last time the song was moved to another place while it played, and when it goes on from there: another object for each. */
+  get lastJump() { return this.jumped; }
   /** How many beats were counted in before that. */
   get countIn() { return this.counting; }
   /** The beat up to which notes have been handed out, a little ahead of the playhead. */
@@ -255,7 +258,7 @@ export class Transport implements SongClock {
     this.on = true;
     this.started++;
     this.until = until;
-    this.along = undefined;
+    this.along = this.jumped = undefined;
     this.begins = undefined;
     this.counting = countIn;
     this.held.clear();
@@ -329,6 +332,7 @@ export class Transport implements SongClock {
     this.releaseAll();
     this.endLaunch(this.position());
     // What is already scheduled still plays, so the new place follows it
+    if (this.on && this.cursor.time >= 0) this.jumped = { at: this.cursor.time };
     this.cursor = { beat: Math.max(0, beat), time: this.cursor.time, jump: true };
     this.recent = [];
     this.tell();

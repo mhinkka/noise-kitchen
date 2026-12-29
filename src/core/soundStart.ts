@@ -9,8 +9,8 @@ const LEAST = 0.01, OVER_ROOM = 4;
 const OVER_CLICK = 2.5, KNOWN_CLICKS = 4, CLICKS_KEPT = 8;
 /** How quickly the level of the room is taken to fall and to rise, for each level given. */
 const FALL = 0.1, RISE = 0.002;
-/** How long it must have been quiet before a sound counts as a beginning, in seconds. */
-const QUIET = 0.5;
+/** How much louder than the song from the speakers a sound must be, how many levels it takes to know how much of the song is heard, how quickly that is learnt, and the least level of the song that counts. */
+const OVER_SONG = 3, KNOWN_SONG = 60, LEARNT = 1.01, SONG_LEAST = 0.003;
 /** A sound is as many loud levels as this within so many seconds; its beginning is looked for so far back. */
 const LOUD = 3, WITHIN = 0.1, BACK = 0.35;
 /** How long a click is heard in a room, in seconds, and how much sooner than expected it may come. */
@@ -38,12 +38,29 @@ export class SoundStart {
   /** How loud the click heard now has been, and those before it, when nothing else was heard. */
   private peak = 0;
   private clicks: number[] = [];
+  /** How much of the song the microphone hears, as it mostly is, and from how many levels that is known. */
+  private leak = 0;
+  private learnt = 0;
 
-  /** Takes the level (RMS) at time t. click: the time of the metronome's click that is heard then, if any. Returns when a sound began, once there is one. */
-  add(t: number, level: number, click?: number): number | undefined {
-    const room = this.room ?? level, least = Math.max(LEAST, room * OVER_ROOM);
+  /** quiet: how long it must have been quiet before a sound counts as a beginning, in seconds. */
+  constructor(private readonly quiet = 0.5) {}
+
+  /** The level the song may reach in the microphone; beyond all while that is not known yet. */
+  private ofSong(level: number, song: number, clicks: boolean): number {
+    if (song < SONG_LEAST) return 0;
+    const now = Math.max(1e-6, level / song);
+    // Goes up or down by the same step each time, and so settles where half the levels are above: someone who sings now and then does not move it much
+    if (!this.learnt) this.leak = now;
+    else if (!clicks) this.leak *= now > this.leak ? LEARNT : 1 / LEARNT;
+    this.learnt++;
+    return this.learnt < KNOWN_SONG ? Infinity : this.leak * song * OVER_SONG;
+  }
+
+  /** Takes the level (RMS) at time t. click: the time of the metronome's click that is heard then, if any; song: how loud the app's own sound was around then. Returns when a sound began, once there is one. */
+  add(t: number, level: number, { click, song = 0 }: { click?: number; song?: number } = {}): number | undefined {
+    const room = this.room ?? (song < SONG_LEAST ? level : 0), least = Math.max(LEAST, room * OVER_ROOM, this.ofSong(level, song, click !== undefined));
     this.lastLoud ??= t;
-    const ready = t - this.lastLoud >= QUIET;
+    const ready = t - this.lastLoud >= this.quiet;
     // Worked out anew for each level, the time of one click differs by a hair
     if (this.click !== undefined && (click === undefined || Math.abs(click - this.click) > CLICK_EARLY)) {
       if (ready) this.clicks = [...this.clicks, this.peak].slice(-CLICKS_KEPT);
@@ -51,7 +68,7 @@ export class SoundStart {
     }
     this.click = click;
     if (click !== undefined) this.peak = Math.max(this.peak, level);
-    else this.room = room + (level - room) * (level < room ? FALL : RISE);
+    else if (song < SONG_LEAST) this.room = room + (level - room) * (level < room ? FALL : RISE);
     const loud = level > (click === undefined ? least : this.clicks.length < KNOWN_CLICKS ? Infinity : Math.max(least, Math.max(...this.clicks) * OVER_CLICK));
     this.recent = [...this.recent.filter(x => x.t > t - BACK), { t, loud, click }];
     if (!ready) { if (loud) this.lastLoud = t; return undefined; }

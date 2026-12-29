@@ -23,7 +23,7 @@ interface Port { onmessage: ((e: { data: unknown }) => void) | null; postMessage
 describe('TakeRecorder', () => {
   const CHUNK = 2400; // 50 ms at 48 kHz
   let now: number, ctx: FakeContext, transport: Transport, takes: TakeRecorderType, done: FinishedTake[];
-  const run = (t: number) => { for (; now < t - 1e-9; now += 0.025) transport.advance(now); };
+  const run = (t: number) => { for (; now < t - 1e-9; now += 0.025) { ctx.currentTime = now; transport.advance(now); } };
   /** Hands the recorder a chunk whose first frame came in at audio time t. */
   const chunk = (t: number, value = 0.5) => {
     ports().at(-1)!.onmessage!({ data: { t, data: new Float32Array(CHUNK).fill(value) } });
@@ -115,13 +115,32 @@ describe('TakeRecorder', () => {
     expect(await goRound(6)).toMatchObject({ beat: 1, until: 2, loop: { from: 0, to: 2 } });
   });
 
-  it('tells no loop when the song was moved on the way', async () => {
-    expect((await goRound(6, { t: 3.4, does: () => transport.seek(0.2) })).loop).toBeUndefined();
+  it('begins another take when the song was moved on the way, which goes round the loop by itself', async () => {
+    await goRound(6, { t: 3.4, does: () => transport.seek(0.2) });
+    // Their files are made side by side, so either may be done first
+    expect(done.map(d => [+d.beat.toFixed(3), d.loop]).sort()).toEqual([[0.2, { from: 0, to: 2 }], [1, { from: 0, to: 2 }]]);
   });
 
   it('tells no loop when the loop changed on the way', async () => {
     const other = { ...setTempo(songFromPatch(voicePatch()), 60), loop: { start: 0, end: 3 } };
     expect((await goRound(6, { t: 3.4, does: () => transport.setSong(other, songEnginePatch(other)) })).loop).toBeUndefined();
+  });
+
+  it('goes on in another take where the song is moved to', async () => {
+    await takes.open();
+    takes.begin('track');
+    transport.play(0); // beat 0 at 0.05
+    for (let t = 0.15; t < 2.1; t += 0.05) { run(t + 0.05); chunk(t); }
+    transport.seek(16); // what is handed out plays on until 2.2 or so
+    const at = transport.lastJump!.at;
+    expect(takes.now()).toBeUndefined();
+    for (let t = 2.15; t < 4.1; t += 0.05) { run(t + 0.05); chunk(t); }
+    expect(takes.now()!.beat).toBeCloseTo(16, 6);
+    await wait();
+    transport.stop();
+    await wait();
+    expect(done.map(d => Math.abs(Math.round(d.beat)))).toEqual([0, 16]);
+    expect(done[1].secs).toBeCloseTo(4.15 - 0.1 - at, 1);
   });
 
   it('records a take begun right after the song stopped, and keeps the one before', async () => {

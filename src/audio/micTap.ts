@@ -37,15 +37,15 @@ const LAST_WAIT = 300;
 /** Some sound of one channel, and the audio time of its first frame. */
 export interface Chunk { t: number; data: Float32Array }
 
-/** Takes the sound of a microphone from the moment it is made. */
+/** Takes the sound of a microphone, or of a node, from the moment it is made. */
 export class MicTap {
-  private readonly source: MediaStreamAudioSourceNode;
+  private readonly source: AudioNode;
   private readonly node: AudioWorkletNode;
   private readonly sink: GainNode;
   private ended?: () => void;
 
-  constructor(readonly ctx: AudioContext, stream: MediaStream) {
-    this.source = new MediaStreamAudioSourceNode(ctx, { mediaStream: stream });
+  constructor(readonly ctx: AudioContext, from: MediaStream | AudioNode) {
+    this.source = 'connect' in from ? from : new MediaStreamAudioSourceNode(ctx, { mediaStream: from });
     this.node = new AudioWorkletNode(ctx, PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
     // A node is run only while it leads to the speakers: silently here
     this.sink = new GainNode(ctx, { gain: 0 });
@@ -68,6 +68,8 @@ export class MicTap {
   close() {
     this.ended = undefined;
     this.node.port.onmessage = null;
-    for (const n of [this.source, this.node, this.sink]) n.disconnect();
+    this.source.disconnect(this.node); // a node goes on into the rest
+    this.node.disconnect();
+    this.sink.disconnect();
   }
 }

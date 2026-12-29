@@ -1,5 +1,5 @@
 // The metronome in the toolbar: the button switches it on and off, and the arrow beside it opens its menu: the count-in and how long that is, and
-// whether it runs all the time. While it does, a button beside Record captures what was just played.
+// whether it runs all the time. While it does, the menu also captures what was just played on a track that was not armed.
 import { DropMenu } from './dropMenu';
 import { type MenuEntry } from './menuLists';
 import { getSettings, setSettings, useSettings } from './settings';
@@ -26,7 +26,7 @@ const entries = ({ on, ready, run, clear }: Capture): MenuEntry[] => {
     },
     {
       key: 'always', label: 'Always on', on: metronome && metronomeAlways, tipTitle: 'Click all the time',
-      title: 'Clicks also while the song stands still or just plays. What you play on the keys meanwhile is kept for ten minutes, so that you can capture a good take afterwards, without having pressed Record. On a track with R and the microphone on, a recording starts by itself once the microphone hears you.',
+      title: 'Clicks also while the song stands still or just plays. On a track with R on, a recording then starts by itself as you begin to play, or to sing with its microphone on, and goes on until you press Record. What you play on a track without R is kept for ten minutes, so that you can capture it afterwards.',
       onSelect: () => setSettings(metronome && metronomeAlways ? { metronomeAlways: false } : { metronome: true, metronomeAlways: true }),
     },
     { key: 'capture', label: 'Capture what I played', keys: 'Ctrl+Enter', disabled: !on || !ready, tipTitle: 'Capture', title: on ? CAPTURE : `${CAPTURE} It needs Always on.`, onSelect: run },
@@ -50,14 +50,5 @@ export function MetronomeButton({ capture }: { capture: Capture }) {
       {/* Over the page, so that the look of the toolbar's own buttons does not reach the menu */}
       <DropMenu overPage label="Metronome" buttonLabel="How the metronome runs" buttonClass="rec-more" title="Choose the count-in, and whether the metronome runs all the time" button={null} entries={() => entries(capture)} />
     </span>
-  );
-}
-
-/** Captures what was just played. It stands there only while that is kept. */
-export function CaptureButton({ capture: { ready, run } }: { capture: Capture }) {
-  return (
-    <button disabled={!ready} onClick={run} aria-label="Capture what I played" title={`Capture (Ctrl+Enter). ${CAPTURE}${ready ? '' : ' Nothing has been played yet.'}`}>
-      <svg className="rec-knob" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M3.6 1.4H1.4v2.2M8.4 1.4h2.2v2.2M3.6 10.6H1.4V8.4M8.4 10.6h2.2V8.4" /><circle cx="6" cy="6" r="2" fill="currentColor" stroke="none" /></svg>
-    </button>
   );
 }

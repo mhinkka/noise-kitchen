@@ -2,10 +2,10 @@
 // value of every short bin. Observer: a clip being drawn subscribes, and is drawn again once its recording is ready.
 import { getBuffer, loadedSample, onSampleSounds } from '../../audio/samples';
 import { USUAL_RATE } from '../../audio/zoneSounds';
+import { BINS_PER_SECOND } from '../../core/livePeaks';
 import { soundFileFacts } from '../../core/soundFile';
 
-/** How many bins a second of recording has. */
-export const BINS_PER_SECOND = 200;
+export { BINS_PER_SECOND };
 
 /** A recording's loudness: for bin i, its lowest value at 2i and its highest at 2i+1, from −1 to 1. */
 export interface Peaks { values: Float32Array; bins: number; secs: number; channels: number }
@@ -55,6 +55,12 @@ class PeakStore {
     this.listeners.add(cb);
     return () => { this.listeners.delete(cb); };
   };
+
+  /** Puts in the peaks of a recording that is being made, under an id of its own. */
+  show(id: string, peaks: Peaks) {
+    this.known.set(id, { ...peaks, fileRate: USUAL_RATE });
+    this.listeners.forEach(cb => cb());
+  }
 
   /** Forgets recordings whose sound came or went, to be asked for again. */
   forget(ids: ReadonlySet<string>) {

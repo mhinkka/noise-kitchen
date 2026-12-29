@@ -53,6 +53,9 @@ export interface RecorderHost {
 /** When what is played at audio time t was heard: people play along to the speakers, which are late. */
 export const heardAt = (host: RecorderHost, t: number) => t - Math.min(MAX_DELAY, Math.max(0, host.delay()));
 
+/** How long nothing must have been played after a recording before a note starts another by itself, in seconds. */
+export const RESTED = 2;
+
 /** Records the armed track. The engine tells it every note played live, and runs it on the module clock. */
 export class NoteRecorder {
   private current: RecorderState = { armed: null, recording: false };
@@ -60,6 +63,12 @@ export class NoteRecorder {
   private waiting: Waiting[] = [];
   private grid: Grid = 0;
   private take = 0;
+  /** Which beat is at a time before the song starts, for a recording that a note began. */
+  private before?: (t: number) => number;
+  /** Told of the first note while nothing is recorded (see awaitNote). */
+  private awaits?: (heard: number) => void;
+  /** When something was last played, or a recording ended, once there was one. */
+  private busy = -Infinity;
   /** The beats of the song that are recorded, if not all. */
   private bounds?: BeatRange;
   private readonly listeners = new Set<() => void>();
@@ -113,17 +122,19 @@ export class NoteRecorder {
   arm(trackId: string | null) {
     if (trackId === this.current.armed) return;
     this.stop();
+    this.busy = -Infinity;
     this.change({ armed: trackId });
   }
 
-  /** Starts recording the armed track. To be called before the transport's play, if the song does not play yet. bounds: the beats of the song to record, if not all. */
-  start(bounds?: BeatRange) {
+  /** Starts recording the armed track. To be called before the transport's play, if the song does not play yet. bounds: the beats of the song to record, if not all; before: which beat is at a time before the song starts, if what was played then counts. */
+  start(bounds?: BeatRange, before?: (t: number) => number) {
     if (!this.current.armed || this.current.recording) return;
     this.held.clear();
     this.waiting = [];
     this.wheels.clear();
     this.take++;
     this.bounds = bounds;
+    this.before = before;
     this.change({ recording: true });
   }
 
@@ -136,23 +147,45 @@ export class NoteRecorder {
     for (const pitch of [...this.held.keys()]) this.end(pitch, this.heardAt(this.host.now()));
     this.write(() => true);
     this.writeLanes();
+    this.busy = this.host.now();
     this.change({ recording: false });
   }
 
   /** Forgets the keys held, as their times mean nothing once the audio context is replaced. */
-  contextLost() { this.held.clear(); }
+  contextLost() { this.held.clear(); this.busy = -Infinity; }
+
+  /** Calls cb when a note is played on the armed track while nothing is recorded, with the time it was heard: a recording started then has the note. Returns a function that ends it. */
+  awaitNote(cb: (heard: number) => void) {
+    this.awaits = cb;
+    return () => { if (this.awaits === cb) this.awaits = undefined; };
+  }
+
+  /** The notes not in the song yet: those just complete, and those held, as long as they have been. */
+  sounding(): Note[] {
+    const now = this.heardAt(this.host.now()), { loop, tempo } = this.transport;
+    return [...this.waiting.map(w => w.note), ...[...this.held].map(([pitch, h]) => ({
+      pitch, vel: h.vel, start: Math.max(this.bounds?.from ?? 0, quantizeBeat(h.start, this.grid, loop)), length: Math.max(SHORTEST, unswung(h.at + beatsIn(tempo, h.at, now - h.time), this.swing) - h.start),
+    }))];
+  }
 
   /** A note played live on a module at audio time t; velocity 0 is its release. */
   played(moduleId: string, pitch: number, vel: number, t: number) {
-    if (!this.current.recording || trackOf(moduleId) !== this.current.armed) return;
+    if (trackOf(moduleId) !== this.current.armed) return;
     const time = this.heardAt(t), before = this.held.get(pitch);
+    if (!this.current.recording && this.awaits) {
+      const rested = t - this.busy >= RESTED;
+      if (this.busy > -Infinity) this.busy = t;
+      if (vel > 0 && rested) this.awaits(time);
+    }
+    if (!this.current.recording) return;
     if (vel <= 0) { this.end(pitch, time); return; }
     if (before && Math.abs(time - before.time) < SAME_KEY) return;
     this.end(pitch, time);
     const { startsAt, bpm } = this.transport;
-    if (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY) return; // during the count-in
-    const from = Math.max(time, startsAt);
-    const at = this.transport.beatOf(from), start = unswung(at, this.swing);
+    const early = this.before && (startsAt === undefined || time < startsAt) ? Math.max(0, this.before(time)) : undefined;
+    if (early === undefined && (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY)) return; // during the count-in
+    const from = early === undefined ? Math.max(time, startsAt!) : time;
+    const at = early ?? this.transport.beatOf(from), start = unswung(at, this.swing);
     if (this.bounds && (start >= this.bounds.to || start < this.bounds.from - this.haste)) return;
     this.held.set(pitch, { at, start, time: from, vel });
   }

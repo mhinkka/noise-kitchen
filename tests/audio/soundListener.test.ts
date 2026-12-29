@@ -32,11 +32,13 @@ it('records what was heard from the bar line on, in time with the metronome', as
   takes.onTake(t => done.push(t));
   await takes.open();
   let froms = -1;
-  new SoundListener(takes, metronome, transport).listen(({ from, beatAt, heard }) => {
-    froms = from;
-    takes.begin('track', { from, to: Infinity }, heard);
-    transport.playAlong(beatAt);
+  new SoundListener({ takes, metronome, transport, output: () => ctx.destination as unknown as AudioNode }).listen(0.5, ({ heard, join }) => {
+    froms = join!.from;
+    takes.begin('track', undefined, heard);
+    transport.playAlong(join!.beatAt);
+    return true;
   });
+  // The microphone's processor is the first, that of the app's own sound the second
   const port = ctx.nodes.map(n => n.port as unknown as { onmessage: ((e: { data: unknown }) => void) | null }).find(p => p.onmessage)!;
   // The metronome starts at 0.1, so its third bar at 4.1; someone plays from its second beat on, at 4.6, which comes in at 4.7
   for (let n = 0; now < 7; now += 0.025) {

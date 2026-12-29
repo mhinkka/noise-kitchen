@@ -54,6 +54,8 @@ import { Mixer } from './mixer';
 import { SongMenu, type SongActions } from '../songMenu';
 import type { OpenLines } from '../useLines';
 import { followItems } from './followMenu';
+import { LiveLane } from './liveLane';
+import type { LiveClips } from './liveClips';
 import { Lane, type LaneHandlers } from './lane';
 import { KeyButton, KeyMenu, type SongPart } from './keyMenu';
 import { TransposeDialog } from './transposeDialog';
@@ -124,13 +126,15 @@ export type GivenTrackActions = Omit<TrackActions, 'onBounce' | 'onPaste'> & {
 };
 
 /** The tracks and their timeline. armed: the track that is recorded; open: the clip whose notes are shown, which onOpen chooses; picks: the clips selected. onAdd adds a track with an instrument, or an empty rack for null. */
-export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onFile, onAdd, onSamples, onSampleInfo, onAnalyse, onRebuild, lines, flash }: {
+export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot, onLaunch, open, picks, edits, actions: given, songActions, onOpen, onFile, onAdd, onSamples, onSampleInfo, onAnalyse, onRebuild, lines, flash }: {
   engine: Engine; song: Song; shownId: string; armed: string | null; open: string | null; picks: ClipPicks; edits: SongEdits; actions: GivenTrackActions; songActions: SongActions;
   onOpen(clipId: string): void;
   /** Opens a file that is no sound, dropped on the tracks. */
   onFile(f: File): void;
   /** A press on a place of the grid of clips to launch, and where a clip is being recorded there. */
   onLaunch(trackId: string, sceneId: string): void;
+  /** What is being recorded, drawn as it grows. */
+  live: LiveClips | null;
   newSlot: { trackId: string; sceneId: string } | null;
   onAdd: LoadInstrument;
   /** Opens the samples window, at a sample if one is given. */
@@ -257,6 +261,11 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
     clips.paste(copied, first.id, placeOfPlayhead(transport, grid), linked);
   };
   const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse, onRebuild });
+  /** What the lane of a track shows. members: how many tracks it has, if it is a group. */
+  const laneOf = (t: Track, members: number): Parameters<typeof Lane>[0] => ({
+    track: t, harmony, name: trackName(t), zoom, bars: barsShown, tempo: speed, selected: clips.selected, links, open, on: lane,
+    hint: t.isGroup ? (members ? undefined : 'An empty group: drag tracks under it by their ⠿, or choose “Put into” in their ⋯ menus.') : isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined,
+  });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });
   const lane: LaneHandlers = {
     ...clips, ...fades, onOpen,
@@ -504,8 +513,8 @@ export function TrackList({ engine, frozen, song, shownId, armed, newSlot, onLau
                   group={{ all: groups, folds, members: members.length, off: !isOn(song, t), step: by => (stepTrack(song, t.id, by, folds.has) === song ? null : s => stepTrack(s, t.id, by, folds.has)) }} lines={{ count: own.length, open: isOpen, toggle: () => lines.toggle(t.id) }} loudness={shownView === 'instrument' ? null : loudness} edits={edits} actions={actions} onGrip={e => grip(e, t.id)} />
                 {launch ? <SlotRow track={t} song={shown} tempo={speed} name={trackName(t)} state={state} engine={engine} selected={slots.selected} links={slotLinks} armed={t.id === armed && isOn(song, t)} recording={newSlot?.trackId === t.id ? newSlot.sceneId : undefined}
                   over={slots.over?.trackId === t.id ? slots.over.sceneId : undefined} open={open} on={slots.on} />
-                : <Lane track={t} harmony={harmony} name={trackName(t)} zoom={zoom} bars={barsShown} tempo={speed} selected={clips.selected} links={links} open={open} on={lane}
-                  hint={t.isGroup ? (members.length ? undefined : 'An empty group: drag tracks under it by their ⠿, or choose “Put into” in their ⋯ menus.') : isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined}>{members.length > 0 && <GroupClips tracks={members} zoom={zoom} />}</Lane>}
+                : live?.trackId === t.id ? <LiveLane live={live} song={shown} {...laneOf(t, members.length)} />
+                : <Lane {...laneOf(t, members.length)}>{members.length > 0 && <GroupClips tracks={members} zoom={zoom} />}</Lane>}
               </TrackRow>
               );
             })}

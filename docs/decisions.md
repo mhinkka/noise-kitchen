@@ -2896,11 +2896,14 @@ A button for the microphone or a MIDI device that cannot work is disabled, and i
 - **What is on can always be switched off.** Nothing hides, so that one can read why.
 - **No MIDI device connected disables nothing:** one can be plugged in at any time, and is found.
 
-## 221. A recording may start by itself, only while the song stands still
+## 221. With the metronome always on, an armed track records as soon as someone begins
 
-With the metronome always on and the microphone armed, the first sound starts a recording. It listens only while the song stands still: the microphone would hear the song from the speakers, and every Play would record.
+The first note, or the first sound in the microphone, starts a recording, whether the song plays or not, and only Record or Stop ends it. So one needs no button to begin, and no count-in, as the beat is heard already.
 
-- **The clicks are heard too.** Moments with a click count only if they are much louder than the clicks have been; a sound still there after a click is taken to have begun with it.
-- **It must have been quiet first,** or what rings on after Stop would start the next take.
-- **The song joins the metronome,** not the other way round, as the player has the beat already. A sound up to a quarter of a beat before a bar line is meant for that bar.
+- **The clicks and the song are heard in the microphone too.** A moment with a click counts only if it is much louder than the clicks have been. How much of the song comes back is learnt as the median of the two levels, and a sound must be three times that. On headphones that is next to nothing.
+- **Two seconds of quiet after a recording,** or what is still played as one presses Record would start the next.
+- **A song that stands still joins the metronome,** not the other way round, as the player has the beat already. A sound up to a quarter of a beat before a bar line is meant for that bar.
+- **Moving the song begins another clip** there, as one clip cannot be in two places. A take that is as long as one can be goes on in another, with no gap.
+- **What grows on the track is only drawn.** The song gets notes as they are complete and a take once it ends, so undo, saving and the engine never see half of one.
+- **Capture has no button of its own any more.** It is only for what was played on a track that is not armed, so it is in the metronome's menu.
 - **Not with Punch in,** which has a place of its own.

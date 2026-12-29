@@ -3,7 +3,7 @@
 // delays are taken off where a take lies, and a take goes on that much longer, for its last moment to come in.
 import type { BeatRange } from '../core/passage';
 import { openMicrophone } from './microphone';
-import { MicTake, type FinishedTake, type TakeParts } from './micTake';
+import { MicTake, type FinishedTake, type HeardBefore, type TakeSoFar } from './micTake';
 import { MicTap, registerTakes } from './micTap';
 import type { Transport } from './transport';
 
@@ -28,14 +28,16 @@ export interface TakeHost {
 export class TakeRecorder {
   private stream?: MediaStream;
   /** The take being recorded, and how late its sound comes in. One that is ending is no longer it, so that the next can begin at once. */
-  private current?: { take: MicTake; delay: number };
+  private current?: { take: MicTake; delay: number; trackId: string; bounds?: BeatRange };
+  /** The last move of the song that is known of. */
+  private moved?: Transport['lastJump'];
   /** Every take whose sound is still coming in. */
   private readonly live = new Set<MicTake>();
   private readonly writers = new Set<(t: FinishedTake) => void>();
 
   constructor(private readonly host: TakeHost, private readonly transport: Transport) {
     transport.subscribe(() => {
-      if (transport.playing) return;
+      if (transport.playing) { this.follow(); return; }
       this.endCurrent(TAIL);
       this.live.forEach(t => t.songStopped());
     });
@@ -72,13 +74,15 @@ export class TakeRecorder {
     return Math.min(MAX_DELAY, Math.max(0, this.host.outputDelay()) + Math.max(0, input?.latency ?? 0)) + this.host.correction();
   }
 
-  /** Starts a take on a track, from the microphone opened with open(). To be called before the song plays. bounds: the beats to record, if not all; heard: what was heard already, for a take that goes on with it. */
-  begin(trackId: string, bounds?: BeatRange, heard?: TakeParts['heard']) {
+  /** Starts a take on a track, from the microphone opened with open(). To be called before the song plays. bounds: the beats to record, if not all; heard: what was heard already, for a take that goes on with it; after: when it starts, if not with the song. */
+  begin(trackId: string, bounds?: BeatRange, heard?: HeardBefore, after?: number) {
     const ctx = this.host.ctx(), { stream, transport } = this;
     if (this.current || !ctx || !stream) { heard?.tap.close(); return; }
     const delay = this.delayOf(stream);
     const take: MicTake = new MicTake({
-      ctx, stream, trackId, bounds, delay, transport, heard,
+      ctx, stream, trackId, bounds, delay, transport, heard, after,
+      // One without an end goes on in another, as long as it is recorded
+      goesOn: bounds ? undefined : rest => { if (this.current) rest.tap.close(); else this.begin(trackId, undefined, rest); },
       released: () => {
         this.live.delete(take);
         if (this.current?.take === take) this.current = undefined; // it was full
@@ -87,7 +91,22 @@ export class TakeRecorder {
       finished: t => this.writers.forEach(cb => cb(t)),
     });
     this.live.add(take);
-    this.current = { take, delay };
+    this.current = { take, delay, trackId, bounds };
+    this.moved = transport.lastJump;
+  }
+
+  /** The take being recorded, as far as it goes. */
+  now(): TakeSoFar | undefined { return this.current?.take.soFar; }
+
+  /** Goes on where the song was moved to, in a take of its own. One of a stretch or a clip has its place. */
+  private follow() {
+    const { current, transport: { lastJump: moved } } = this;
+    if (moved === this.moved) return;
+    this.moved = moved;
+    if (!current || current.bounds || !moved) return;
+    const { trackId } = current, ctx = this.host.ctx();
+    this.endCurrent(Math.max(0, moved.at - (ctx?.currentTime ?? moved.at)));
+    this.begin(trackId, undefined, undefined, moved.at);
   }
 
   /** Ends the take, and hands it on once all of it is in, if anything was recorded. */

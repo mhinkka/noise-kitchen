@@ -3,6 +3,7 @@
 // can come in to its end while the next has begun (see TakeRecorder).
 import { secondsBetween, tempoAt } from '../core/songTime';
 import type { BeatRange } from '../core/passage';
+import { LivePeaks } from '../core/livePeaks';
 import { beatInTake } from '../core/recordedTake';
 import { encodeBuffer } from './Recorder';
 import { MAX_BYTES } from './samples';
@@ -30,11 +31,20 @@ export interface FinishedTake {
   full: boolean;
 }
 
+/** A take while it is recorded. */
+export interface TakeSoFar { beat: number; loop?: BeatRange; peaks: LivePeaks }
+
+/** What was heard before a take was asked for, which it goes on with. after: the time from which it is in the take; from: the beat from which it is, which may lie before the one the song starts on. */
+export interface HeardBefore { tap: MicTap; chunks: readonly Chunk[]; after?: number; from?: number }
+
 /** What a take is made of. bounds: the beats to record, if not all; delay: how late the sound comes in, in seconds. */
 export interface TakeParts {
   ctx: AudioContext; stream: MediaStream; trackId: string; bounds?: BeatRange; delay: number; transport: Transport;
-  /** What was heard before the take was asked for, if it goes on with that: it may begin before the song does, from bounds on. */
-  heard?: { tap: MicTap; chunks: readonly Chunk[] };
+  heard?: HeardBefore;
+  /** The time the take starts at, where the song was moved to another place while it was recorded. */
+  after?: number;
+  /** Called when the take is as long as one can be, with what comes after it. */
+  goesOn?(rest: HeardBefore): void;
   /** Called once no more sound comes in, when the microphone can be let go of. */
   released(): void;
   /** Called with the take once it is complete, unless nothing was recorded. */
@@ -48,6 +58,7 @@ export class MicTake {
   private waiting: Chunk[];
   private readonly rate: number;
   private chunks: Float32Array[] = [];
+  private readonly peaks: LivePeaks;
   private frames = 0;
   /** The beat of the song its first frame belongs to; undefined until the song has started. */
   private beat?: number;
@@ -63,10 +74,14 @@ export class MicTake {
   constructor(private readonly parts: TakeParts) {
     const { ctx, stream, heard } = parts;
     this.rate = ctx.sampleRate;
+    this.peaks = new LivePeaks(this.rate);
     this.waiting = [...heard?.chunks ?? []];
     this.tap = heard?.tap ?? new MicTap(ctx, stream);
     this.tap.listen(c => this.take(c), () => this.finish());
   }
+
+  /** What it has so far, for drawing it: where it begins, the loop it goes round, and its loudness; undefined until the song has started. */
+  get soFar(): TakeSoFar | undefined { const { beat, loop, peaks } = this; return beat === undefined ? undefined : { beat, loop, peaks }; }
 
   /** The microphone it records. */
   get stream() { return this.parts.stream; }
@@ -77,12 +92,17 @@ export class MicTake {
   /** Ends the take some seconds from now, for what was played up to now to come in. */
   end(after: number) {
     if (this.ending) return;
+    this.close();
+    if (after > 0) setTimeout(() => this.collect(), after * 1000); else this.collect();
+  }
+
+  /** Notes where it ends. */
+  private close() {
     this.ending = true;
     // Read now, as another passage or loop may play by the time all of it is in
     const { loop } = this.parts.transport, to = this.parts.bounds?.to ?? Infinity, { beat } = this;
     const until = Math.min(to, loop && (beat === undefined || beat < loop.end) ? loop.end : Infinity);
     if (until < Infinity) this.until = until;
-    if (after > 0) setTimeout(() => this.collect(), after * 1000); else this.collect();
   }
 
   /** Asks for the last of the sound, and waits for it. */
@@ -92,10 +112,10 @@ export class MicTake {
   }
 
   /** Lets go of the microphone and hands the take on, if anything was recorded. */
-  private finish() {
+  private finish(keepTap = false) {
     if (this.done) return;
     this.done = true;
-    this.tap.close();
+    if (!keepTap) this.tap.close();
     this.parts.released();
     const { beat, frames, rate, until, loop, full, parts: { trackId, finished } } = this;
     if (beat === undefined || !frames) return;
@@ -127,32 +147,45 @@ export class MicTake {
   }
 
   private add({ t, data }: Chunk) {
-    if (this.full) return;
-    const { rate } = this, { transport, bounds, delay } = this.parts;
+    if (this.full || this.done) return;
+    const all = data.length;
+    const { rate } = this, { transport, bounds, delay, heard: before, after = before?.after } = this.parts;
     if (this.beat === undefined) {
       const { startsAt } = transport, heard = t - delay;
       if (this.songOver || startsAt === undefined) return;
-      const earliest = this.parts.heard ? -Infinity : startsAt;
+      const earliest = after ?? (before ? -Infinity : startsAt);
       if (heard + data.length / rate <= earliest) return;
       const skip = Math.max(0, Math.ceil((earliest - heard) * rate - 1e-6)); // a hair over a frame is rounding, not a frame
       data = data.subarray(skip);
       // The transport knows the beat only of the last moment, so the place is fixed as the first chunk comes in
       const first = heard + skip / rate;
       let beat = first < startsAt ? transport.beatOf(startsAt) - (startsAt - first) * tempoAt(transport.tempo, transport.beatOf(startsAt)) / 60 : transport.beatOf(first);
-      if (bounds && beat < bounds.from) {
+      const from = bounds?.from ?? before?.from;
+      if (from !== undefined && beat < from) {
         // A passage counts in before its start, and a stretch of the song has some bars before it: the take starts where they end
-        const cut = Math.round(secondsBetween(transport.tempo, beat, bounds.from) * rate);
+        const cut = Math.round(secondsBetween(transport.tempo, beat, from) * rate);
         if (cut >= data.length) return;
         data = data.subarray(cut);
-        beat = bounds.from;
+        beat = from;
       }
       this.beat = beat;
       const { loop } = transport;
       if (loop && beat < loop.end) this.loop = { from: loop.start, to: loop.end };
     } else if (this.loop && !this.ending && transport.playing && this.strays(t - delay)) this.loop = undefined;
     const room = maxFrames(rate) - this.frames;
-    if (data.length > room) { data = data.subarray(0, room); this.full = true; }
-    if (data.length) { this.chunks.push(data.slice()); this.frames += data.length; }
-    if (this.full) { this.end(0); this.finish(); }
+    let rest: Chunk | undefined;
+    if (data.length > room) {
+      rest = { t: t + (all - data.length + room) / rate, data: data.slice(room) };
+      data = data.subarray(0, room);
+      this.full = true;
+    }
+    if (data.length) { this.chunks.push(data.slice()); this.frames += data.length; this.peaks.add(data); }
+    if (!rest) return;
+    const { goesOn } = this.parts;
+    if (!goesOn || this.ending) { this.end(0); this.finish(); return; }
+    this.full = false; // it is not cut short: the next take has the rest, and the microphone
+    this.close();
+    this.finish(true);
+    goesOn({ tap: this.tap, chunks: [rest], after: rest.t - delay });
   }
 }

@@ -117,7 +117,7 @@ import { useOpenedAddress } from './ui/openedAddress';
 import { StartDialog } from './ui/startDialog';
 import { WelcomeDialog } from './ui/welcomeDialog';
 import { LoopButton, PlayButtons, SongTempo, useSpacePlays } from './ui/transportBar';
-import { CaptureButton, MetronomeButton } from './ui/metronomeButton';
+import { MetronomeButton } from './ui/metronomeButton';
 import { RecordButton } from './ui/recordButton';
 import { RecordFlash } from './ui/recordFlash';
 import { useCapture } from './ui/useCapture';
@@ -1415,7 +1415,6 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           select: touchThere && <SelectButton />,
           play: <PlayButtons engine={engine} />,
           record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
-          capture: capture.on && <span className="tgroup tport"><CaptureButton capture={capture} /></span>,
           metronome: <span className="tgroup tport"><MetronomeButton capture={capture} /></span>,
           loop: <LoopButton song={song} edits={history} />,
           place: <SongPlace engine={engine} song={song} />,
@@ -1429,7 +1428,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       <div className={'main' + (guided ? '' : ' noguide') + (aiOn ? ' withai' : '')}>
         <SplitView view={layoutOf(settings.view, !!roll)} at={settings.splitAt} onView={pickView}
           cover={settings.present && <PresentView engine={engine} song={song} edits={history} flash={flash} />}
-          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} lines={lines.open} flash={flash} />}
+          tracks={<TrackList frozen={frozen} engine={engine} song={song} shownId={track.id} armed={recording.armed} live={recording.live} newSlot={recording.newSlot} onLaunch={recording.launch} open={roll} picks={picks} edits={history} actions={trackActions} songActions={{ ...songActions, onPaste: pasting.intoSong }} onOpen={editNotes} onFile={openFile} onAdd={onAddTrack} onSamples={openSamples} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} lines={lines.open} flash={flash} />}
           instrument={(
           <div className="lower-pane">
           {roll && !notesOpen && <RecordingEditor key={home.slot ? roll : opened!.track} engine={engine} song={home.song} clipId={roll} opened={opened!} picks={picks} edits={home.edits} grid={home.slot ? { song, launch: recording.launch } : undefined} recording={recording}

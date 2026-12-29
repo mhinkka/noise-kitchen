@@ -190,6 +190,8 @@
 /* A finger on a selected clip moves it; anywhere else it scrolls */
 .tl-clip.sel{touch-action:none}
 .tl-clip.open::after{content:'';position:absolute;inset:auto 0 0;height:3px;background:var(--accent-ink)}
+.tl-clip.tl-rec{border-color:var(--rec);background:color-mix(in srgb,var(--rec) 45%,var(--clip-base));box-shadow:0 0 0 1px var(--rec),0 0 calc(8px*var(--glow)) var(--rec);z-index:2}
+.tl-clip.tl-live{pointer-events:none}
 .tl-clip:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :is(.is-off,.is-mute) .tl-clip{opacity:.45}
 .tl-notes{position:absolute;inset:5px 0;width:100%;height:calc(100% - 10px);fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent);pointer-events:none}

@@ -65,6 +65,8 @@ The plan for an editor of recordings, which opens as the piano roll does, is in 
 
 - `audio/metronome.ts` clicks with the song, and with `settings.metronomeAlways` also alone while it stands still, in bars of its own (`placeAt`).
 - `engine.played` (`audio/playedBuffer.ts`) then keeps what is played live, and `core/capture.ts` says which of it is the take and writes it in; `ui/useCapture.ts` carries that out.
-- With the metronome always on, `engine.listener` (`audio/soundListener.ts`) hears someone begin on an armed track with `mic`, by the rules of `core/soundStart.ts`; the take goes on with what was heard (`TakeParts.heard`) and the song joins the metronome with `transport.playAlong`. See decision 221.
+- With the metronome always on, an armed track is recorded as soon as someone begins (decision 221): `NoteRecorder.awaitNote` tells of the first note, `engine.listener` (`audio/soundListener.ts`, rules in `core/soundStart.ts`) of the first sound, and `beginBySelf` in `ui/useRecording.ts` starts it. A take goes on with what was heard (`HeardBefore`), and a song that stood still joins the metronome with `transport.playAlong`.
+- `transport.lastJump` tells that the song was moved while it played: `TakeRecorder` then goes on in another take, and notes go into another clip.
+- What is being recorded is drawn by `ui/tracks/liveLane.tsx` from `liveClips.ts`, as clips that are not in the song: never look for them there.
 - Whether the microphone can be used, and why not, is `micAccess` (`audio/micAccess.ts`, `useMicTrouble` in the UI), and for MIDI devices `useMidiTrouble` (`ui/midi.ts`): give a new control that needs one its reason as tooltip, and disable it. See decision 220.
 - How many beats are counted in is `countIn` in `ui/useRecording.ts`, for every kind of recording. See decision 157.

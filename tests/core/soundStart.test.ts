@@ -4,10 +4,10 @@ import { clickHeard, joinSong, SoundStart } from '../../src/core/soundStart';
 
 const AT = { bar: 4, bpm: 120 };
 /** Listens from 0 for some seconds, to a level for each moment, with clicks every half second. Returns when a sound was found to begin. */
-function listen(secs: number, level: (t: number) => number, clicks = true) {
+function listen(secs: number, level: (t: number) => number, clicks = true, song?: (t: number) => number) {
   const s = new SoundStart();
   for (let t = 0; t < secs; t += 0.01) {
-    const began = s.add(t, level(t), clicks ? clickHeard(t, { ...AT, beat: t * 2 }) : undefined);
+    const began = s.add(t, level(t), { click: clicks ? clickHeard(t, { ...AT, beat: t * 2 }) : undefined, song: song?.(t) });
     if (began !== undefined) return began;
   }
   return undefined;
@@ -31,6 +31,16 @@ describe('hearing someone begin', () => {
   });
   it('waits for quiet first, so that what rings on from before starts nothing', () => {
     expect(listen(3, t => (t < 1.2 ? (t < 0.05 ? 0.002 : 0.1) : 0.002), false)).toBeUndefined();
+  });
+  /** A song from the speakers, louder and softer by turns. */
+  const song = (t: number) => 0.2 + 0.15 * Math.sin(t * 3);
+  it('is not started by the song from the speakers, but by someone clearly louder', () => {
+    const heard = (t: number) => song(t) * (0.3 + 0.1 * Math.sin(t * 40));
+    expect(listen(20, heard, false, song)).toBeUndefined();
+    expect(listen(20, t => heard(t) + (t >= 8 ? 0.5 : 0), false, song)).toBeCloseTo(8, 1);
+  });
+  it('hears someone over a song played on headphones', () => {
+    expect(listen(6, t => (t >= 3 ? 0.05 : 0.002), true, song)).toBeCloseTo(3, 1);
   });
   it('leaves out a single bump', () => {
     expect(listen(3, t => (t >= 1.3 && t < 1.315 ? 0.2 : 0.002))).toBeUndefined();
