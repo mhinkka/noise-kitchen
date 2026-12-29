@@ -43,6 +43,7 @@ import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
 import { PassageRuler } from '../passage/passageRuler';
 import { usePlayedInSight } from './playedInSight';
+import { RollTakes, RollTakesButton, useRollTakes } from './rollTakes';
 import { changeOnTrack, drumRowEdits } from './drumChoices';
 import { DrumPicker, DrumsButton } from './drumPicker';
 import { HiddenDrumsLine } from './hiddenDrums';
@@ -70,9 +71,9 @@ const rowsOf = (key?: SongKey) => `linear-gradient(${RollRows.every.pitches.slic
 /** The rows of drums as a background: all alike. */
 const DRUM_ROWS = 'linear-gradient(var(--row-white) calc(var(--row) - 1px),var(--gap) 0)';
 
-/** The notes of a clip, for editing. edits: the song's; recording: records into it; onClose: shows what was there before it. */
-export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording, onClose }: {
-  engine: Engine; song: Song; clipId: string; edits: SongEdits; recording: Recording; onClose(): void;
+/** The notes of a clip, for editing. edits: the song's; recording: records into it; onOpen: shows another clip; onClose: shows what was there before it. */
+export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording, flash, onOpen, onClose }: {
+  engine: Engine; song: Song; clipId: string; edits: SongEdits; recording: Recording; flash(text: string): void; onOpen(clipId: string): void; onClose(): void;
   /** For a clip of the grid to launch, which `song` holds alone (ui/launch/slotEdits.ts): the song it is really in, and what launches it. */
   grid?: { song: Song; edits: SongEdits; launch(trackId: string, sceneId: string): void };
 }) {
@@ -118,7 +119,9 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     ro.observe(scroller.current!);
     return () => ro.disconnect();
   }, []);
-  const range = rollRange(shown, barAt(song, clip.start + playedBeats(shown)).length), { from } = range;
+  // With the takes under them, all that they reach over shows: what plays there may be in clips of its own, once parts were picked
+  const takes = useRollTakes({ song, edits, track: draft.shown.tracks.find(t => t.id === trackId) ?? track, clip: shown, alone: !!inGrid, harmony });
+  const notesRange = rollRange(shown, barAt(song, clip.start + playedBeats(shown)).length), range = { from: Math.min(notesRange.from, Math.floor(takes.from)), to: Math.max(notesRange.to, takes.to) }, { from } = range;
   const beats = Math.max(range.to - from, (width - KEYS) / zoom), end = playedBeats(shown);
 
   const view: RollView = {
@@ -174,6 +177,12 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     s.scrollLeft = -from * zoom;
     s.focus({ preventScroll: true });
   }, [clip, row, from, zoom, rows, drumView]);
+  // What is in sight stays there as earlier beats come in under it, or go
+  const began = useRef(from);
+  useLayoutEffect(() => {
+    if (began.current !== from) scroller.current!.scrollLeft += (began.current - from) * zoom;
+    began.current = from;
+  }, [from, zoom]);
   useKeptScroll(scroller, drumView ? 'drums' : 'notes', clipId);
   usePlayedInSight(scroller, area, { rows, held: drumRows.held, row, drumView, notes: clip.notes, writing: recording.recording || steps.on });
   // The place of step input stays in sight as it moves on
@@ -199,16 +208,19 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   }, true);
 
   // The line where the mouse is, at the start of the step a note put there would take. The timeline shows it too, and the other way round
-  const cursor = useTellCursor((x, free) => {
+  const placeAt = (x: number, free: boolean): CursorAt => {
     const at = clip.start + view.beatAt(x);
     return { trackId, beat: Math.max(0, free ? at : snapDown(Math.max(0, at), grid)), apart: !!inGrid, play: passage.playFrom };
-  });
+  };
+  const cursor = useTellCursor(placeAt);
   /** Where a place in the song is among the clip's notes, in pixels, or null if it is not on show here. */
   const cursorX = (at: CursorAt) => {
     if (!!at.apart !== !!inGrid) return null;
     const x = ((at.trackId === undefined ? beatInClip(clip, at.beat) : at.beat - clip.start) - from) * zoom;
     return x < 0 || x > beats * zoom ? null : x;
   };
+  /** The same among the rows of the takes, which have no keys beside them. */
+  const takesX = (at: CursorAt) => { const x = cursorX(at); return x === null ? null : KEYS + x; };
   useCursorFollowed(scroller, cursorX, KEYS, !followPlayhead);
 
   // The lines and numbers are those of the song, which the clip may start between
@@ -262,6 +274,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} />,
         others: !inGrid && <SoloToggle track={track} edits={edits} alone />,
         select: !touchThere && <SelectNotesButton />,
+        takes: <RollTakesButton song={song} clip={written} edits={edits} rows={takes} />,
         step: (<span className="tgroup">
           <button className={'tl-metro' + (steps.on ? ' on' : '')} aria-pressed={steps.on} onClick={() => steps.toggle(selected.length ? Math.min(...selected.map(n => n.start)) : chosen && chosen.from < end ? Math.max(0, chosen.from) : 0)}
             title={steps.on ? 'Step: play a note or a chord, and it is written at the bright column, which then moves on. → makes a rest, or a longer note while you hold the keys; ← goes back; Backspace goes back and removes; click the grid to go elsewhere; Esc ends it. Steps are as long as Snap says.'
@@ -348,6 +361,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
                   {!drumView && <><i data-edge="start" /><i data-edge="end" /></>}
                 </div>
               ))}
+              {takes.beside.map((n, i) => rows.has(n.pitch) && <div key={`b${i}`} className="rn beside" aria-hidden="true" style={{ left: (n.start - clip.start - from) * zoom, width: (drumView ? hitLength(stepAt(n.start, grid)) : n.end - n.start) * zoom, top: rows.rowOf(n.pitch) * row, '--vel': `${Math.round(35 + n.vel * 65)}%` } as React.CSSProperties} />)}
               {!seen.length && <span className="roll-hint">{steps.on ? 'Play a note or a chord to write it at the bright column.' : drumView ? 'Click a cell to add a hit, or drag across several.' : stamp === 'off' ? 'Click to add a note, or drag to draw one.' : 'Click to add a chord, or drag to draw one.'}</span>}
               {notes.box && (
                 <div className="roll-box" style={{
@@ -363,6 +377,8 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
           {lane !== 'off' && lane !== 'vel' && <LaneStrip key={lane} kind={lane} clip={clip} shown={shown} from={from} beats={beats} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />}
         </div>
       </div>
+      {takes.open && <RollTakes scroller={scroller} view={view} at={clip.start} x0={KEYS - (clip.start + from) * zoom} width={KEYS + beats * zoom} placeAt={placeAt}
+        rows={{ track: takes.track, song, zoom, grid, bars: song, draft, edits, shows: takes.shows, lineAt: takesX, flash, onOpen, onClose: takes.toggle }} />}
       {drumView && <HiddenDrumsLine hidden={drumRows.hidden} held={drumRows.held} onShow={drumEdits.show} />}
       {drumsAt && <DrumPicker {...drumsAt} track={(inGrid?.song ?? song).tracks.find(t => t.id === trackId) ?? track} rows={rows.pitches} now={padsNow} edits={inGrid?.edits ?? edits} hear={hear} onClose={() => { hear([]); setDrumsAt(null); }} />}
       {drumMenu && <ModuleMenu {...drumMenu} title={drumName(drumMenu.drum)} onClose={() => setDrumMenu(null)}

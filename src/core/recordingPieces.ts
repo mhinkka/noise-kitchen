@@ -19,13 +19,17 @@ export function lengthText(c: AudioClip, s: Song): string {
   return timeText(secs) + (Math.abs(secs - whole) < SAME ? '' : ` (whole sample ${timeText(whole)})`);
 }
 
-/** What was opened large: a clip, and for a recording on the timeline its track, whose other recordings the editor shows too. */
-export interface Opened { clip: string; track?: string }
+/** What was opened large: a clip, and for one on the timeline its track, whose other recordings the editor shows too. at: where a clip of notes starts. */
+export interface Opened { clip: string; track?: string; at?: number }
 
-/** The clip to show of what was opened: the clip itself, or, once that is gone, another recording of the same track, as after an undo; null if nothing is left. */
-export function stillOpen(s: Song, { clip, track }: Opened): string | null {
+/**
+ * The clip to show of what was opened: the clip itself, or, once that is gone, another recording of the same track, as after an undo, or for
+ * notes the clip that is there now, as after picking parts of takes made two into one; null if nothing is left. */
+export function stillOpen(s: Song, { clip, track, at }: Opened): string | null {
   if (s.tracks.some(t => t.clips.some(c => c.id === clip)) || slotPlace(s, clip)) return clip;
-  return recordingsOn(track === undefined ? undefined : s.tracks.find(t => t.id === track))[0]?.id ?? null;
+  const t = track === undefined ? undefined : s.tracks.find(x => x.id === track);
+  if (at !== undefined) return t?.clips.find(c => c.takes && c.start <= at + 1e-6 && at < c.start + c.length - 1e-6)?.id ?? null;
+  return recordingsOn(t)[0]?.id ?? null;
 }
 
 /** How near and far the editor can look, in pixels to the beat: near enough to see the wave itself. */

@@ -52,6 +52,20 @@ describe('NoteRecorder', () => {
     expect(lanes[1].from).toBeGreaterThan(lanes[0].points[0][0]); // each batch writes on from the one before
   });
 
+  it('tells in which round of a loop each note was played, a late one and one meant for the next round too', () => {
+    load(song({ loop: { start: 0, end: 4 } }));
+    recorder.setGrid(1);
+    start();
+    press(60, 1.05, 1.5);
+    press(61, 3.95, 4.02); // just ahead of the second round, whose first beat it is
+    press(62, 4.8, 5.3);
+    press(63, 6.05, 9.5); // let go in the third round
+    press(64, 10.05, 10.5);
+    recorder.stop();
+    expect(out.flatMap(r => r.notes.map((n, i) => [n.pitch, r.rounds[i]]))).toEqual([[60, 0], [61, 1], [62, 1], [63, 1], [64, 2]]);
+    expect(recorder.round).toBe(2);
+  });
+
   it('places notes in beats of the song, the first of which comes a moment after Play', () => {
     start();
     press(60, 1.05, 1.55);

@@ -440,8 +440,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   const capture = useCapture({ engine, song, track, edits: history, show: showTrack, flash });
 
   // The clip whose notes cover the instrument, unless it is gone, as after an undo
-  const [opened, setOpened] = useState<Opened | null>(() => { const [clip, track] = keptText('notes')?.split('\n') ?? []; return clip ? { clip, ...(track ? { track } : {}) } : null; });
-  useLeft('notes', opened && [opened.clip, ...(opened.track ? [opened.track] : [])].join('\n'));
+  const [opened, setOpened] = useState<Opened | null>(() => { const [clip, track, at] = keptText('notes')?.split('\n') ?? []; return clip ? { clip, ...(track ? { track } : {}), ...(at ? { at: +at } : {}) } : null; });
+  useLeft('notes', opened && [opened.clip, ...(opened.track ? [opened.track] : []), ...(opened.at === undefined ? [] : [String(opened.at)])].join('\n'));
   // The clips selected, on the timeline and in the recording editor alike
   const picks = useState<readonly string[]>(() => (opened ? [opened.clip] : [])), [, pickClips] = picks;
   const openClip = useMemo(() => opened && stillOpen(song, opened), [song, opened]);
@@ -473,7 +473,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   const openLarge = (id: string): boolean => {
     const onTimeline = placedClips(song, [id])[0], placed = onTimeline ?? slotPlace(song, id);
     if (!placed) return false;
-    setOpened({ clip: id, ...(onTimeline && isAudioClip(onTimeline.clip) ? { track: onTimeline.trackId } : {}) });
+    setOpened({ clip: id, ...(onTimeline ? { track: onTimeline.trackId, ...(isAudioClip(onTimeline.clip) ? {} : { at: onTimeline.clip.start }) } : {}) });
     if (!onTimeline) pickClips([id]); // the timeline has selected its own already
     showTrack(placed.trackId);
     return true;
@@ -1414,8 +1414,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           view: <ViewSwitch view={settings.present ? null : settings.view} onView={pickView} />,
           select: touchThere && <SelectButton />,
           play: <PlayButtons engine={engine} />,
-          record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
-          metronome: <span className="tgroup tport"><MetronomeButton capture={capture} /></span>,
+          record: <span className="tgroup tport"><RecordButton recording={recording} capture={capture} /></span>,
+          metronome: <span className="tgroup tport"><MetronomeButton /></span>,
           loop: <LoopButton song={song} edits={history} />,
           place: <SongPlace engine={engine} song={song} edits={history} />,
           tempo: <SongTempo engine={engine} song={song} edits={history} />,
@@ -1433,7 +1433,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           <div className="lower-pane">
           {roll && !notesOpen && <RecordingEditor key={home.slot ? roll : opened!.track} engine={engine} song={home.song} clipId={roll} opened={opened!} picks={picks} edits={home.edits} grid={home.slot ? { song, launch: recording.launch } : undefined} recording={recording}
             flash={flash} onOpen={editNotes} onSampleInfo={showSample} onAnalyse={analyse} onRebuild={rebuildClip} onClose={closeRoll} />}
-          {roll && notesOpen && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} onClose={closeRoll} />}
+          {roll && notesOpen && <PianoRoll key={roll} engine={engine} song={home.song} clipId={roll} edits={home.edits} grid={home.slot ? { song, edits: history, launch: recording.launch } : undefined} recording={recording} flash={flash} onOpen={editNotes} onClose={closeRoll} />}
           <div className={'rack-pane' + (roll ? ' covered' : '')}>
             <RackBar of={{ track, engine, armed: recording.armed === track.id, off: !isOn(song, track), lines: lines.open, edits: history, onArm: trackActions.onArm }} zoom={zoom} zoomTo={zoomTo}
               menu={<>

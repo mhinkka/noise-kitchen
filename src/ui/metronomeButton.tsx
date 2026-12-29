@@ -1,18 +1,14 @@
 // The metronome in the toolbar: the button switches it on and off, and the arrow beside it opens its menu: the count-in and how long that is, and
-// whether it runs all the time. While it does, the menu also captures what was just played on a track that was not armed.
+// whether it runs all the time.
 import { DropMenu } from './dropMenu';
 import { type MenuEntry } from './menuLists';
 import { getSettings, setSettings, useSettings } from './settings';
-import type { Capture } from './useCapture';
-
-/** What capturing does, for the button and the menu. */
-const CAPTURE = 'Writes what you just played into the song, as if you had recorded it: back to the last silence of two bars. Played along with the song, it goes where you heard it; with the song stopped, into the next empty bars of the track.';
 
 /** How long the count-in is, in words. */
 const lengthOf = (bars: 1 | 2) => (bars === 2 ? '2 bars' : '1 bar');
 
 /** The menu's entries, read as it opens. */
-const entries = ({ on, ready, run, clear }: Capture): MenuEntry[] => {
+const entries = (): MenuEntry[] => {
   const { metronome, metronomeAlways, countIn, countInBars } = getSettings();
   return [
     {
@@ -26,19 +22,14 @@ const entries = ({ on, ready, run, clear }: Capture): MenuEntry[] => {
     },
     {
       key: 'always', label: 'Always on', on: metronome && metronomeAlways, tipTitle: 'Click all the time',
-      title: 'Clicks also while the song stands still or just plays. On a track with R on, a recording then starts by itself as you begin to play, or to sing with its microphone on, and goes on until you press Record. What you play on a track without R is kept for ten minutes, so that you can capture it afterwards.',
+      title: 'Clicks also while the song stands still or just plays, not only along with a recording.',
       onSelect: () => setSettings(metronome && metronomeAlways ? { metronomeAlways: false } : { metronome: true, metronomeAlways: true }),
-    },
-    { key: 'capture', label: 'Capture what I played', keys: 'Ctrl+Enter', disabled: !on || !ready, tipTitle: 'Capture', title: on ? CAPTURE : `${CAPTURE} It needs Always on.`, onSelect: run },
-    {
-      key: 'clear', label: 'Clear what is kept', disabled: !on || !ready, tipTitle: 'Start afresh',
-      title: 'Forgets what you have played until now, so that Capture takes only what you play from here on. The song does not change. This cannot be undone.', onSelect: clear,
     },
   ];
 };
 
 /** The metronome's switch with its menu. */
-export function MetronomeButton({ capture }: { capture: Capture }) {
+export function MetronomeButton() {
   const { metronome, metronomeAlways, countIn, countInBars } = useSettings();
   return (
     <span className="recsplit">
@@ -48,7 +39,7 @@ export function MetronomeButton({ capture }: { capture: Capture }) {
         <svg className="rec-knob" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M4.4 1.5h3.2L9.8 10.5H2.2zM6 8 9.8 2.6" /></svg>
       </button>
       {/* Over the page, so that the look of the toolbar's own buttons does not reach the menu */}
-      <DropMenu overPage label="Metronome" buttonLabel="How the metronome runs" buttonClass="rec-more" title="Choose the count-in, and whether the metronome runs all the time" button={null} entries={() => entries(capture)} />
+      <DropMenu overPage label="Metronome" buttonLabel="How the metronome runs" buttonClass="rec-more" title="Choose the count-in, and whether the metronome runs all the time" button={null} entries={entries} />
     </span>
   );
 }

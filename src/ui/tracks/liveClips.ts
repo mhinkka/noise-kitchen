@@ -17,8 +17,8 @@ const LEAST = 1 / 16;
 /** The clips of a track as shown while it is recorded. red: those recorded into now. */
 export interface LiveTrack { track: Track; red: ReadonlySet<string> }
 
-/** What the recording knows: the clips it has made since the song was last moved, and the one that was asked for. */
-export interface TakeSoFar { clips: readonly string[]; into?: string }
+/** What the recording knows: the clips it has made since the song was last moved, and the one that was asked for. apart: it leaves the other clips alone, as it becomes a new take. */
+export interface TakeSoFar { clips: readonly string[]; into?: string; apart?: boolean }
 
 /** Works out the clips of the recording that goes on. */
 export class LiveClips {
@@ -40,7 +40,16 @@ export class LiveClips {
 
   /** The track with the notes held now written in, and a clip for the notes to come if none is there. */
   private notes(song: Song, track: Track, now: number, alone: boolean): LiveTrack {
-    const { clips: own, into } = this.soFar(), mine = [...own, NEW];
+    const so = this.soFar();
+    if (!so.apart) return this.writtenIn(song, track, now, alone, so);
+    // Worked out as if there were no other clips, which then lie under it
+    const others = track.clips.filter(c => !so.clips.includes(c.id)), only = { ...track, clips: track.clips.filter(c => so.clips.includes(c.id)) };
+    const live = this.writtenIn({ ...song, tracks: song.tracks.map(t => (t.id === track.id ? only : t)) }, only, now, alone, so);
+    return { ...live, track: { ...live.track, clips: [...others, ...live.track.clips] } };
+  }
+
+  private writtenIn(song: Song, track: Track, now: number, alone: boolean, { clips: own, into }: TakeSoFar): LiveTrack {
+    const mine = [...own, NEW];
     let s = song;
     for (const n of this.engine.recorder.sounding()) s = recordNote(s, track.id, n, mine, NEW, into);
     const shown = s.tracks.find(t => t.id === track.id) ?? track, covers = (c: Clip) => !isAudioClip(c) && c.start <= now && now < c.start + c.length;

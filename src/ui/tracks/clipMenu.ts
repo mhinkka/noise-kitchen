@@ -10,7 +10,12 @@ import { PASTE_INTO, pasteItems } from '../copyEntries';
 import { subMenu, type GroupedItem, type MenuChild, type ModMenuItem } from '../moduleMenu';
 
 /** The entry that leaves only the take that plays, here and in the menu of the number on the clip. */
-export const OTHER_TAKES: GroupedItem = { act: 'onetake', label: 'Delete the other takes', tip: 'The clip keeps only the take that plays. The recordings stay in the samples window.' };
+export const otherTakes = (audio: boolean): GroupedItem => ({ act: 'onetake', label: 'Delete the other takes', tip: `The clip keeps only the take that plays.${audio ? ' The recordings stay in the samples window.' : ''}` });
+/** The entries that add a take to a clip of notes. */
+export const NEW_TAKES: readonly GroupedItem[] = [
+  { act: 'newtake', label: 'New take from this one', tip: 'A copy of the notes that play becomes another take, to try a variation. Those there are now are kept under it.' },
+  { act: 'emptytake', label: 'New empty take', tip: 'Another take without notes, to write or record something else. The notes there are now are kept under it.' },
+];
 
 /** What notes can be made from. */
 export type NotesOf = 'melody' | 'drums' | 'bass';
@@ -28,9 +33,11 @@ export interface ClipMenuFacts {
   where?: 'editor' | 'slot';
   /** The recording of the clip pressed; undefined for notes. */
   take?: AudioTake;
+  /** For a clip of notes, where takes can be made of it: how many it has, and which plays. */
+  takes?: { now: number; count: number };
   /** Whether the clips selected repeat, whether some overlap so that they can crossfade, and whether some lie over others that can become takes with them. */
   repeats: boolean; crossfades: boolean; stacks: boolean;
-  /** Whether several recordings of a track are selected, which can become one. */
+  /** Whether several clips of a track are selected of the kind pressed, recordings or notes, which can become one. */
   joins: boolean;
   /** Whether there are gaps between the clips selected, which can be closed. */
   gaps: boolean;
@@ -114,9 +121,16 @@ const hitItems = ({ marked, grid, done }: NonNullable<ClipMenuFacts['hits']>, al
 };
 
 /** The entries for a clip of notes or a recording. What is about the same thing is in a sub-menu, so that the menu itself stays short (decision 137). */
-export function clipItems({ where, take, repeats, crossfades, stacks, joins, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, takes, repeats, crossfades, stacks, joins, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard }: ClipMenuFacts): ModMenuItem[] {
   const slot = where === 'slot', repeat = (what: string): GroupedItem => ({ act: 'repeat', label: repeats ? `Play the ${what} only once` : `Repeat the ${what} when made longer` });
   const loop: GroupedItem[] = slot ? [] : [{ act: 'loop', label: 'Loop the song here' }];
+  const { now, count } = take ? { now: choiceNow(take), count: choiceCount(take) } : takes ?? { now: 0, count: 1 };
+  const ofTakes = subMenu('takes', 'Takes', [
+    ...(count > 1 ? [{ act: 'round', label: `Choose the take… (${now + 1} of ${count})` }] : []),
+    ...(stacks ? [{ act: 'stack', label: 'Play only this one where they overlap', tip: 'The others are kept under it as takes: the number on the clip switches between them, and you can pick the best parts of each.' }] : []),
+    ...(takes && !take ? NEW_TAKES : []),
+    ...(count > 1 ? [otherTakes(!!take)] : []),
+  ]);
   const own = take ? [
     where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
@@ -133,11 +147,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       ...(slot ? [] : subMenu('notes', 'Notes', [...NOTES_ITEMS, rebuildItem(unheard)])),
       ...subMenu('chords', 'Chords', follow),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
-      ...subMenu('takes', 'Takes', [
-        ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),
-        ...(stacks ? [{ act: 'stack', label: 'Play only this one where they overlap', tip: 'The others are kept under it as takes: the number on the clip switches between them, and you can pick the best parts of each.' }] : []),
-        ...(choiceCount(take) > 1 ? [OTHER_TAKES] : []),
-      ]),
+      ...ofTakes,
       ...subMenu('sample', 'Sample', [
         ...(slot ? [] : [{ act: 'slice', label: 'Slice to keys, on a new track', tip: 'Puts each piece on a key of its own, with notes that play them where they were: a single recording is cut at its hits, several selected ones stay as they are cut. Each piece is kept as a sample.' }]),
         { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' },
@@ -150,7 +160,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       BOUNCE_ITEM,
       ...lookItems(look),
     ],
-    [...subMenu('chords', 'Chords', follow), ...subMenu('playback', 'Playback', [repeat('notes'), ...loop])],
+    [...subMenu('chords', 'Chords', follow), ...subMenu('playback', 'Playback', [repeat('notes'), ...loop]), ...ofTakes],
   ];
   return inGroups([
     ...own,
@@ -158,7 +168,9 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       ...(slot ? [] : [{ act: 'split', label: splitAt ? `Split at ${splitAt}` : 'Split here', disabled: !splitAt }]),
       ...(take && !slot ? [{ act: 'silence', label: 'Remove silence…', tip: 'Takes out the quiet stretches and leaves the parts that sound as pieces, each where it was. The recording stays whole behind them, so you can pull an edge out again.' }] : []),
       ...(gaps && !slot ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
-      ...(joins && !slot ? [{ act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }] : []),
+      ...(joins && !slot ? [take
+        ? { act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }
+        : { act: 'join', label: 'Join into one clip', tip: 'Makes one clip of notes of those selected. Every note stays where it is, repeats are written out, and a gap becomes a rest.' }] : []),
       ...(take ? [{ act: 'whole', label: `Show the whole ${take.rounds ? 'round' : 'recording'}` }] : []),
     ],
     slot ? [] : [
@@ -174,8 +186,8 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
     ],
     linked ? subMenu('links', 'Linked clips', [{ act: 'selectlinked', label: 'Select all linked to it' }, { act: 'unlink', label: 'Unlink', tip: 'From now on it changes by itself. Its notes stay as they are.' }]) : [],
     [
-      ...(take?.spares ? [
-        { act: 'remove', label: 'Remove', keys: 'Del', tip: 'Removes the recording that plays. The one under it comes back in its place.' },
+      ...(take?.spares || (!take && count > 1) ? [
+        { act: 'remove', label: 'Remove', keys: 'Del', tip: 'Removes the take that plays. The one under it comes back in its place.' },
         { act: 'removeall', label: 'Remove with all its takes' },
       ] : [{ act: 'remove', label: 'Remove', keys: 'Del' }]),
       ...(slot ? [] : [{ act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: allSelected, tip: where ? 'Selects all recordings of this track.' : 'Selects all clips of the song.' }])],

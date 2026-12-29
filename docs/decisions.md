@@ -1646,6 +1646,8 @@ varies them as they play, as swing is.
 
 ## 104. A clip keeps the takes that lie under it, and parts of them are picked by cutting it
 
+*Decision 225 gives clips of notes takes as well.*
+
 **Decision.** Recordings laid over each other become one clip that plays one of them and keeps the others (`AudioTake.spares`, `core/takeChoices.ts`). Together with the rounds of a loop (decision 77) these are its *takes*. Rows under the track
 show them, and a drag along one picks it for that stretch (`core/takePicking.ts`), which cuts the clip and has the piece play another take.
 
@@ -1656,7 +1658,7 @@ show them, and a drag along one picks it for that stretch (`core/takePicking.ts`
 - **A dropped or moved recording asks first**, as any clip that lands on another does: *Play one recording at a time* is the first of the answers (decision 223).
 - **Pieces that play the same take again become one**, where they touch the stretch picked, or a clip would fall into ever smaller parts.
 - **Takes go on into each other over 4 ms**, as rounds do. A longer crossfade can still be set by hand where two clips overlap.
-- **The number of a take is its place in the clip, from the oldest**, so a row holds takes of different recordings where they begin and end at different places.
+- **The number of a take is its place in the clip, from the oldest.** The rows go by the recording instead (decision 224).
 - **Volume belongs to a take, fades to the clip.** Fitting to the tempo changes the take that plays only.
 - **All takes of a clip count as used**: they are in song files and loaded with the song, and deleting their sample asks. *Delete the other takes* lets go of them.
 - **Repeating clips are written out round by round where they are stacked** (decision 223). One with rounds of its own changes its take as a whole.
@@ -2931,3 +2933,59 @@ Where recordings overlap on a track, the last one placed plays, or the one the u
 - **Repeating recordings take part,** written out as a clip for each round where they meet others, up to 64 rounds.
 - **Songs that have overlapping recordings already sound as they did.** *Play only this one where they overlap*, under *Takes* in the menu, changes that.
 - **Rounds of a loop are one recording,** so Delete takes them together.
+
+## 224. A part of one take can be deleted, copied and pasted, and a take keeps its row
+
+In the rows of the takes, what is dragged over is picked, as before, and stays selected. Delete, Ctrl+C, Ctrl+X and Ctrl+V then work inside that one take (`core/takeParts.ts`), so that one good take can be put together from several.
+
+- **Deleting a part takes it out of one take only.** The take stays on both sides, and in between there are the others. Where there is no other, there is silence.
+- **Nothing ever moves.** Takes lie at the same place in the song, so a part taken out leaves a hole in its row, and a paste goes in place of what the row has. This differs from *Select part* in the recording editor, which closes gaps and makes room (decision 222). Where the part there has other takes, it now deletes only the one that plays, and pasting over it makes another take.
+- **A row goes by the recording, not by the order in the clip** (`core/takeRows.ts`). With a part of take 1 deleted, take 2 would else show in row 1 there. What was pasted goes to the row the clip leaves free. The number on the clip still counts what there is to choose at that place.
+- **A drag still picks,** as that is the quickest way to combine takes. With Shift, or *Select* on a touch screen, it only selects.
+- **Pasted sound plays at once,** as one wants to hear it. The other takes stay under it.
+- **The same recording may be in two rows at one place,** after copying from one take to another. When clips are laid over each other, it is still kept only once.
+- **The recording editor shows the rows too,** under the waves, wherever its track has takes, but not for a clip of the grid, which cannot be cut.
+
+## 225. Clips of notes have takes too, each with an id
+
+What decisions 104, 223 and 224 give recordings, clips of notes now have as well: takes to choose from, rows to pick and combine parts in, and a new take in place of adding to what is there. Decision 104 left notes out, as notes recorded over others go into the same clip. That stays the default, since a beat is built that way.
+
+- **What plays stays in `clip.notes`, `lanes` and `follow`;** the others are in `clip.takes`. So the player, the exports and the effects did not change, and an older version plays the song as it was.
+- **A take has an id.** A recording is known by its sample, but notes change as they are edited. The id tells which pieces are of one take, for the rows and for joining pieces again. Copies get new ids, or a copy beside its original would be joined with it.
+- **`everyTake` makes a change in all takes.** Splitting, trimming and a change of key would else leave the hidden ones at the wrong place.
+- **Pieces joined again are what they were.** Each piece holds the notes out of its sight, so notes before the cut come from the first and those after it from the second. A long note that only started again at the cut is one note again.
+- **Recording as a new take writes each round into clips of its own,** which are laid over what was there at the end, in the same undo step (`core/noteRounds.ts`). In an editor it goes into the clip that is open instead, as a copy with the stretch played anew, so that the clip is not cut.
+- **The last whole round plays,** as one stops in the middle of the next. A round without notes makes no take. A wheel moved without any note goes to the notes that are there.
+- **The notes there are silent while a new take is recorded,** with knobs recorded too only from the first note on, as nothing says before that notes will come.
+- **Notes and recordings are not takes of each other.** They may lie over each other and both play. Their rows are apart, and a paste of the other kind is refused.
+- **Editors show the clips that hang together,** as picking parts makes several of one. The piano roll edits the one that is open and shows the notes of the others faintly.
+- **The borders of a selected part can be dragged** (`ui/tracks/partBorders.tsx`), in the rows as in *Select part*. That changes only what is selected: what plays was picked by the drag before it.
+
+## 226. The selected part, and whether the takes show, are in the song
+
+Undo covers the song only, so what is to be undone has to be in it. Which part of a take or recording is selected was state of the view, and so was whether the takes show. Both are now fields of the song, as the stretch of the loop is (decision 191).
+
+- **`Song.part` is the one part selected** (`core/selectedPart.ts`), in a row of takes or over the waves of *Select part*. Dragging along a take picks and selects in one step. Undoing a cut or a deletion selects the part again.
+- **Not as a deed of the undo stack.** Steps beyond a deed cannot be kept over a reload, and the view it would change may be closed by then.
+- **A drag is one step, and so is each press of an arrow key on a border.** Going through the pieces with Tab selects them without a step, or it would fill the list.
+- **`Track.takesUnder` and `Track.takesHidden`** say whether the takes show under the track and in the editors: hidden there and shown here to begin with, as before. This replaces a setting that held for all tracks at once.
+- **A song file keeps them, a link does not** keep the part, as track ids are left out of links.
+
+## 227. Selected clips of notes are joined where they lie
+
+Clips of notes could be merged only by putting one on another, which moved them. *Join into one clip* in the menu of the clips now makes one of those selected on each track (`core/joinNotes.ts`).
+
+- **It plays what they did.** Notes stay at their beats, a gap becomes a rest and repeats are written out. A note that was cut by splitting is whole again.
+- **It has the id of the first,** and the piano roll goes over to it if one of the others was open.
+- **If one follows the chords, all of it does,** as when merging: the notes are written over the chords there now, so they sound the same until the chords change.
+- **Parts of the same takes keep their takes.** Otherwise only the notes that play are kept, and the app says so, as takes of different clips do not belong together.
+- **Not over a clip that is not selected,** which would lie buried under the new one.
+
+## 228. Starting a recording automatically does not need the metronome
+
+It used to come with the metronome's *Always on* (decisions 157 and 221), so nobody could have one without the other. It is now *Start automatically* in the menu beside Record, with *Capture what I played* and *Clear what is kept*, and *Always on* only clicks.
+
+- **One switch for starting and for keeping,** as both are about just beginning to play: a track with R is recorded, and what is played on others can be captured.
+- **Without clicks the first note gives the beat.** While the song stands still, the note after a pause of two bars is the first beat of a bar, for a recording as for a capture.
+- **It and *Punch in* switch each other off,** in `setSettings`, whoever changes them. Both could be on before, and then nothing started by itself, with no word of why.
+- **Whoever had *Always on* has both on,** so that nothing changes for them.

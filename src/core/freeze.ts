@@ -47,7 +47,7 @@ export interface FrozenPart { song: Song; to: number }
 /** The lanes that move the instrument; those of volume and pan move the track, frozen or not. */
 function playedLanes({ vol: _vol, pan: _pan, ...own }: Lanes): { lanes?: Lanes } { return Object.keys(own).length ? { lanes: own } : {}; }
 
-const playedClip = ({ lanes, waves: _waves, ...c }: Clip, i: number): Clip => ({ ...c, id: `clip-${i}`, ...(lanes ? playedLanes(lanes) : {}) });
+const playedClip = ({ lanes, waves: _waves, takes: _takes, ...c }: Clip, i: number): Clip => ({ ...c, id: `clip-${i}`, ...(lanes ? playedLanes(lanes) : {}) });
 
 /** A song that is nothing but some clips played by a track's instrument, as loud as it is before its place in the mix. */
 export function playedAlone(s: Song, t: Track, clips: Clip[]): Song {

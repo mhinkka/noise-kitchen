@@ -12,21 +12,21 @@ import type { Transport } from './transport';
 
 /** The track whose instrument is played and recorded, if any, and whether recording is going on. */
 export interface RecorderState { armed: string | null; recording: boolean }
-/** Complete notes, with their starts in beats from the start of the song. take: counts the recordings made. */
-export interface Recorded { trackId: string; notes: Note[]; take: number }
+/** Complete notes, with their starts in beats from the start of the song. take: counts the recordings made; rounds: for each note, in which round of the loop it was played, from 0. */
+export interface Recorded { trackId: string; notes: Note[]; take: number; rounds: number[] }
 
 /**
  * Moves of a wheel, as points with their beats in the song, written over what the lane held from just after `from` up to the last.
- * kind: which wheel, as the lane it goes into; take: counts the recordings made.
+ * kind: which wheel, as the lane it goes into; take, round: as for notes.
  */
-export interface RecordedLane { trackId: string; kind: WheelKind; from: number; points: LanePoint[]; take: number }
+export interface RecordedLane { trackId: string; kind: WheelKind; from: number; points: LanePoint[]; take: number; round: number }
 /** The wheels of a MIDI keyboard that are recorded: pitch bend, in semitones, and modulation, 0 to 1. */
 export type WheelKind = 'bend' | 'mod';
 
 /** A key held down. at: the beat where it was heard; start: that beat as it is written, when the song swings; time: when it was heard, on the audio clock. */
-interface Held { at: number; start: number; time: number; vel: number }
+interface Held { at: number; start: number; time: number; vel: number; round: number }
 /** A note that is complete. played: the beat where it was released; next: it belongs to the loop's next round. */
-interface Waiting { note: Note; played: number; next: boolean }
+interface Waiting { note: Note; played: number; next: boolean; round: number }
 
 /** The shortest note recorded, in beats: a tap shorter than this is easily lost sight of. */
 const SHORTEST = 1 / 16;
@@ -75,7 +75,10 @@ export class NoteRecorder {
   private readonly writers = new Set<(r: Recorded) => void>();
   private readonly laneWriters = new Set<(r: RecordedLane) => void>();
   /** The wheel moves not yet handed on, and the beat each wheel's lane is written over from. */
-  private wheels = new Map<WheelKind, { from: number; points: LanePoint[]; last?: { time: number; value: number } }>();
+  private wheels = new Map<WheelKind, { from: number; round: number; points: LanePoint[]; last?: { time: number; value: number } }>();
+
+  /** How often the song went back while it was recorded, as a loop does, and where it was when. */
+  private went = { rounds: 0, time: -Infinity, beat: -Infinity };
 
   constructor(private readonly host: RecorderHost, private readonly transport: Transport) {
     // The song stopping ends a recording too
@@ -84,6 +87,9 @@ export class NoteRecorder {
 
   /** How many recordings were made, the one going on included. */
   get takes() { return this.take; }
+
+  /** The round of the loop that is being recorded, from 0. */
+  get round() { return this.went.rounds; }
 
   /** The beat heard now, as it is written in a song that swings; undefined while nothing is recorded, or not yet or no longer. */
   placeNow(): number | undefined {
@@ -133,6 +139,7 @@ export class NoteRecorder {
     this.waiting = [];
     this.wheels.clear();
     this.take++;
+    this.went = { rounds: 0, time: -Infinity, beat: -Infinity };
     this.bounds = bounds;
     this.before = before;
     this.change({ recording: true });
@@ -187,7 +194,7 @@ export class NoteRecorder {
     const from = early === undefined ? Math.max(time, startsAt!) : time;
     const at = early ?? this.transport.beatOf(from), start = unswung(at, this.swing);
     if (this.bounds && (start >= this.bounds.to || start < this.bounds.from - this.haste)) return;
-    this.held.set(pitch, { at, start, time: from, vel });
+    this.held.set(pitch, { at, start, time: from, vel, round: early === undefined ? this.roundAt(from) : 0 });
   }
 
   /**
@@ -206,12 +213,20 @@ export class NoteRecorder {
     // Back to an earlier beat, as the loop went round: what was gathered is written first, and the new round starts afresh
     if (w && beat < (w.points[w.points.length - 1]?.[0] ?? w.from) - 1e-6) {
       this.writeLanes();
-      w = { from: beat - 1e-6, points: [] };
+      w = { from: beat - 1e-6, round: w.round + 1, points: [] };
     }
-    const points = w?.points ?? [], prev = points[points.length - 1];
+    const round = this.roundAt(Math.max(time, startsAt)), points = w?.points ?? [], prev = points[points.length - 1];
     if (prev && beat - prev[0] < WHEEL_STEP) points[points.length - 1] = [prev[0], value];
     else points.push([beat, value]);
-    this.wheels.set(kind, { from: w?.from ?? beat - 1e-6, points, last: { time, value } });
+    this.wheels.set(kind, { from: w?.from ?? beat - 1e-6, round, points, last: { time, value } });
+  }
+
+  /** Which round of the loop something heard at a time belongs to. */
+  private roundAt(time: number): number {
+    const { went } = this, beat = this.transport.beatOf(time);
+    if (time < went.time) return beat > went.beat + 1e-6 ? went.rounds - 1 : went.rounds;
+    this.went = { rounds: went.rounds + (beat < went.beat - 1e-6 ? 1 : 0), time, beat };
+    return this.went.rounds;
   }
 
   /** How much too early a note may come for the first beat that is recorded, in beats: half a step of the grid, if there is one. */
@@ -227,6 +242,8 @@ export class NoteRecorder {
   /** Hands on the notes and wheel moves that are due, and ends a recording of a stretch once it is over. The song plays on. */
   advance() {
     if (this.past) { this.stop(); return; }
+    const now = this.heardAt(this.host.now()), { startsAt } = this.transport;
+    if (this.current.recording && startsAt !== undefined && now >= startsAt) this.roundAt(now);
     this.writeLanes();
     if (!this.waiting.length) return;
     // A note moved later by the grid, or to the loop's next round, must not be in the song before the song has
@@ -252,7 +269,8 @@ export class NoteRecorder {
     let length = Math.max(SHORTEST, unswung(h.at + beatsIn(this.transport.tempo, h.at, time - h.time), this.swing) - h.start);
     if (loop && h.start < loop.end) length = Math.min(length, Math.max(SHORTEST, loop.end - h.start));
     if (bounds) length = Math.min(length, Math.max(SHORTEST, bounds.to - start));
-    this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next: h.start - start > stepAt(h.start, this.grid) / 2 + 1e-6 });
+    const next = h.start - start > stepAt(h.start, this.grid) / 2 + 1e-6;
+    this.waiting.push({ note: { pitch, start, length, vel: h.vel }, played: this.transport.beatOf(time), next, round: h.round + (next ? 1 : 0) });
   }
 
   /** Hands on the wheel moves gathered. The next ones are written over from the last of these, so nothing old is left between them. */
@@ -262,10 +280,10 @@ export class NoteRecorder {
       if (!w.points.length) continue;
       const last = w.points[w.points.length - 1];
       if (trackId) {
-        const out: RecordedLane = { trackId, kind, from: w.from, points: w.points, take: this.take };
+        const out: RecordedLane = { trackId, kind, from: w.from, points: w.points, take: this.take, round: w.round };
         this.laneWriters.forEach(cb => cb(out));
       }
-      this.wheels.set(kind, { from: last[0] + 1e-6, points: [], last: w.last });
+      this.wheels.set(kind, { from: last[0] + 1e-6, round: w.round, points: [], last: w.last });
     }
   }
 
@@ -273,7 +291,7 @@ export class NoteRecorder {
     const ready = this.waiting.filter(due);
     if (!ready.length || !this.current.armed) return;
     this.waiting = this.waiting.filter(w => !ready.includes(w));
-    const out: Recorded = { trackId: this.current.armed, notes: ready.map(w => w.note), take: this.take };
+    const out: Recorded = { trackId: this.current.armed, notes: ready.map(w => w.note), take: this.take, rounds: ready.map(w => w.round) };
     this.writers.forEach(cb => cb(out));
   }
 }

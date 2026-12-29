@@ -144,13 +144,10 @@ export class Engine implements AudioHost {
   readonly knobs: KnobRecorder = new KnobRecorder(() => this.now(), this.recorder, this.transport, this.automation);
   /** Tells MIDI devices the song's tempo, once it is given somewhere to send it. */
   readonly midiClock = new MidiClock(this.transport, () => performance.now());
-  /** What was played live lately, to be captured. It is kept while the metronome runs all the time. */
+  /** What was played live lately, to be captured. It is kept while played.keep is on. */
   readonly played: PlayedBuffer = new PlayedBuffer({ now: () => this.now(), delay: () => this.speakerDelay }, this.transport, this.metronome);
   /** When the metronome clicks: while recording, always, or never. */
-  setMetronome(when: 'recording' | 'always' | 'off') {
-    this.clicking = when;
-    this.played.keep(when === 'always');
-  }
+  setMetronome(when: 'recording' | 'always' | 'off') { this.clicking = when; }
   private clicking: 'recording' | 'always' | 'off' = 'recording';
   /** Watches how late the speakers are behind the computed sound, and restarts the output when it lags (live only). */
   readonly outputDelay: OutputDelay | null = null;

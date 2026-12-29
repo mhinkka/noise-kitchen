@@ -92,7 +92,11 @@
 @keyframes rec-pulse{50%{background:var(--ai-deep)}}
 /* Waiting to hear someone begin: a dashed edge */
 .tools .tport .rec.waits{border:1px dashed var(--bad);animation:rec-pulse 2.4s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.tools .tport .rec:is(.on,.waits){animation:none}}
+/* Start automatically is on: it blinks while a recording would start by itself */
+.rec-auto{color:var(--rec);font:700 13px/1 var(--cond)}
+.rec.on .rec-auto{color:inherit}
+.rec.waits .rec-auto{animation:lg-blink 1s steps(2,jump-none) infinite}
+@media (prefers-reduced-motion:reduce){.tools .tport .rec:is(.on,.waits),.rec.waits .rec-auto{animation:none}}
 /* Around the page as a recording begins (recordFlash.tsx) */
 .rec-flash{position:fixed;inset:0;z-index:205;opacity:0;pointer-events:none;background:color-mix(in srgb,var(--rec) 10%,transparent);box-shadow:inset 0 0 0 4px var(--rec),inset 0 0 70px color-mix(in srgb,var(--rec) 65%,transparent)}
 .trk-arm.on .swled{background:var(--rec);box-shadow:0 0 calc(8px*var(--glow)) var(--rec)}

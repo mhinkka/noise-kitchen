@@ -1,6 +1,7 @@
-// What was played live lately, kept while the metronome runs all the time, so that a good take can be written into the song afterwards (Capture).
+// What was played live lately, kept if the user has recordings start automatically, so that a good take can be written into the song afterwards (Capture).
 // The engine tells it every note and wheel, as it does the recorder. What of it is the take is decided in core/capture.ts.
-import type { Played, PlayedMove, PlayedNote } from '../core/capture';
+import { barAt } from '../core/bars';
+import { PAUSE_BARS, type Played, type PlayedMove, type PlayedNote } from '../core/capture';
 import type { SlotTake } from '../core/slotRecording';
 import { trackOf } from '../core/song';
 import { beatsIn } from '../core/songTime';
@@ -11,8 +12,11 @@ import type { Transport } from './transport';
 /** For how long what was played is kept, in seconds, and the most notes and wheel moves. */
 const KEEP = 600, MOST = 5000;
 
-/** A key held down, with what is known of its note so far. bpm: the metronome's tempo, if it ran alone. */
+/** A key held down, with what is known of its note so far. bpm: the tempo of the beats it was counted in, if the song stood still. */
 interface Down { note: Omit<PlayedNote, 'secs' | 'end'>; bpm?: number }
+
+/** Beats counted from a note on, where neither the song nor the metronome gives any. songs: how often the song had been started. */
+interface Count { starts: number; bpm: number; bar: number; songs: number; run: number }
 
 /** Keeps what is played live, and tells its subscribers when there begins or ceases to be anything (an Observer). */
 export class PlayedBuffer {
@@ -22,6 +26,8 @@ export class PlayedBuffer {
   private notes: PlayedNote[] = [];
   private moves: PlayedMove[] = [];
   private any = false;
+  private count?: Count;
+  private counts = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly host: RecorderHost, private readonly transport: Transport, private readonly metronome: Metronome) {}
@@ -50,6 +56,7 @@ export class PlayedBuffer {
     this.down.clear();
     this.notes = [];
     this.moves = [];
+    this.count = undefined;
     this.told();
   }
 
@@ -69,7 +76,7 @@ export class PlayedBuffer {
       const old = this.notes.findIndex(n => n.time > time - KEEP);
       this.notes.splice(0, Math.max(old, this.notes.length - MOST));
     }
-    const at = vel > 0 && trackId ? this.placeAt(trackId, time) : undefined;
+    const at = vel > 0 && trackId ? this.placeAt(trackId, time, true) : undefined;
     if (at) this.down.set(key, { note: { ...at.at, pitch, vel }, bpm: at.bpm });
     this.told();
   }
@@ -84,13 +91,28 @@ export class PlayedBuffer {
     if (this.moves.length > MOST) this.moves.splice(0, MOST / 10); // the oldest, some at a time
   }
 
-  /** Where something heard at a time was: in the song while it plays, else by the metronome. Undefined while nothing is kept, or there is no beat yet. */
-  private placeAt(trackId: string, time: number): { at: Omit<PlayedNote, 'pitch' | 'vel' | 'secs' | 'end'>; bpm?: number } | undefined {
+  /**
+   * The beats counted silently at a time, while the song stands still without the metronome. The first note after a pause that ends a take is the first
+   * beat of a bar, so that a take captured begins with one. note: whether it is a note, not a wheel, that is played then.
+   */
+  private counted(time: number, note: boolean): Count {
+    const { bpm, bars, runs: songs } = this.transport, bar = barAt(bars, this.transport.position()).length, { count } = this;
+    const rested = !this.down.size && time - this.notes.reduce((last, n) => Math.max(last, n.time + n.secs), -Infinity) > PAUSE_BARS * bar * 60 / bpm;
+    if (count && count.bpm === bpm && count.bar === bar && count.songs === songs && !(note && rested)) return count;
+    const fresh = { starts: time, bpm, bar, songs, run: ++this.counts };
+    if (note) this.count = fresh;
+    return fresh;
+  }
+
+  /** Where something heard at a time was: in the song while it plays, else by the metronome, or in beats counted from the first note. Undefined while nothing is kept, or there is no beat yet. */
+  private placeAt(trackId: string, time: number, note = false): { at: Omit<PlayedNote, 'pitch' | 'vel' | 'secs' | 'end'>; bpm?: number } | undefined {
     if (!this.on || this.paused) return undefined;
     const { transport } = this;
     if (!transport.playing) {
       const free = this.metronome.placeAt(time);
-      return free && { at: { trackId, time, at: free.beat, run: `metronome ${free.run}`, bar: free.bar }, bpm: free.bpm };
+      if (free) return { at: { trackId, time, at: free.beat, run: `metronome ${free.run}`, bar: free.bar }, bpm: free.bpm };
+      const { starts, bpm, bar, run } = this.counted(time, note);
+      return { at: { trackId, time, at: (time - starts) * bpm / 60, run: `counted ${run}`, bar }, bpm };
     }
     const { startsAt, bpm, loop } = transport;
     if (startsAt === undefined || (startsAt - time) * bpm / 60 > EARLY) return undefined;

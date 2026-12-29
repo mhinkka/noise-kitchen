@@ -34,7 +34,7 @@ const recordingsMeeting = (s: Song, top: readonly string[]) =>
 /** What can be done about clips on top of others, besides moving those later. */
 export interface OverlapWays { merge: boolean; takes: boolean; crossfade: boolean; /** Leaving them: not where all are recordings, of which one plays at a time. */ keep: boolean }
 
-/** Which of these there are: merging works on notes, takes and a crossfade on recordings. See decision 223. */
+/** Which of these there are: merging works on notes, a crossfade on recordings, and takes on either. See decisions 223 and 225. */
 export function overlapWays(s: Song, top: readonly string[]): OverlapWays {
   const merge = s.tracks.some(t => {
     const over = t.clips.filter(c => top.includes(c.id) && !isAudioClip(c));

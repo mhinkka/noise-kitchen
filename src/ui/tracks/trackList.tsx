@@ -21,7 +21,7 @@ import { canStack } from '../../core/takePicking';
 import { overlapWays } from '../../core/clipOverlap';
 import type { SlotAt } from '../../core/launchCopy';
 import type { BounceWhat } from '../../core/bounce';
-import { joinsOf } from '../../core/joinClips';
+import { joinsOf, noteJoinsOf } from '../../core/joinClips';
 import { allClips } from '../../core/slots';
 import { addedTrack, masterVol, trackName, type Song, type Track } from '../../core/song';
 import { groupOf, groupsOf, isOn, membersOf, placeTrack, stepTrack } from '../../core/groups';
@@ -68,6 +68,7 @@ import { ChordRow } from './chordRow';
 import { LineRow } from './lineRow';
 import { OverlapDialog } from './overlapDialog';
 import { pressDrag } from './pressDrag';
+import { takeCount, takeNow } from '../../core/takeChoices';
 import { mostTakes, TakeRows, useOpenTakes } from './takeRows';
 import { LyricRow } from './lyricRow';
 import { RowToggle, rowShows } from './rowToggle';
@@ -168,7 +169,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
   const ducks = useMemo(() => ducksOf(shown), [shown]);
   const effects = useMemo(() => effectTracks(shown).map(t => ({ id: t.id, name: trackName(t), group: t.group })), [shown]);
   const groups = useMemo(() => groupsOf(shown).map(t => ({ id: t.id, name: trackName(t) })), [shown]);
-  const folds = useGroupFolds(), takes = useOpenTakes();
+  const folds = useGroupFolds(), takes = useOpenTakes(song, edits, 'under');
   /** The track being dragged, and where it is held. */
   const [lifted, setLifted] = useState<{ id: string; at: Lift; onto?: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; trackId?: string; beat?: number } | null>(null);
@@ -260,7 +261,12 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
     setSettings({ launch: false });
     clips.paste(copied, first.id, placeOfPlayhead(transport, grid), linked);
   };
-  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onTrack: actions.onShow, onSampleInfo, onAnalyse, onRebuild });
+  /** The clip open under the tracks may have become a part of another, which is open then. */
+  const onJoined = (ids: readonly string[]) => {
+    const was = open && !ids.includes(open) && clips.selected.includes(open) ? placedClips(song, [open])[0]?.trackId : undefined, now = was && placedClips(song, ids).find(p => p.trackId === was);
+    if (now) onOpen(now.clip.id);
+  };
+  const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onJoined, onTrack: actions.onShow, onSampleInfo, onAnalyse, onRebuild });
   /** What the lane of a track shows. members: how many tracks it has, if it is a group. */
   const laneOf = (t: Track, members: number): Parameters<typeof Lane>[0] => ({
     track: t, harmony, name: trackName(t), zoom, bars: barsShown, tempo: speed, selected: clips.selected, links, open, on: lane,
@@ -503,7 +509,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
               return (
               <TrackRow key={t.id} track={t} group={groupOf(shown, t)} shown={t.id === shownId} lift={lifted?.id === t.id ? lifted.at : null}
                 onto={lifted?.onto === t.id} joins={lifted?.id === t.id && lifted.onto ? joinText(song, lifted.onto) : undefined}
-                takes={!launch && takes.has(t.id) && lifted?.id !== t.id && mostTakes(t) > 1 && <TakeRows track={t} zoom={zoom} grid={grid} bars={barsShown} tempo={speed} view={view} draft={draft} edits={edits} onClose={() => takes.toggle(t.id)} />}
+                takes={!launch && takes.has(t.id) && lifted?.id !== t.id && mostTakes(t) > 1 && <TakeRows track={t} song={song} zoom={zoom} grid={grid} bars={barsShown} view={view} draft={draft} edits={edits} flash={flash} onClose={() => takes.toggle(t.id)} />}
                 lines={!launch && isOpen && lifted?.id !== t.id && own.map(l => (
                   <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song}
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
@@ -542,7 +548,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
       </WithPalette>
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
-          items={clipItems({ allSelected: clips.allSelected, take: menuTake, unheard: menuClip && whyNotHeard(menuClip), joins: joinsOf(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ allSelected: clips.allSelected, take: menuTake, takes: menuClip && { now: takeNow(menuClip), count: takeCount(menuClip) }, unheard: menuClip && whyNotHeard(menuClip), joins: (menuTake ? joinsOf : noteJoinsOf)(song, clips.selected).length > 0, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, look: lookOf(song, clips.selected, menu.clipId), linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },

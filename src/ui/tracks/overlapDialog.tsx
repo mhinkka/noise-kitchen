@@ -7,7 +7,7 @@ import { SmallDialog } from '../smallDialog';
 export type OverlapChoice = 'swap' | 'merge' | 'takes' | 'crossfade' | 'later' | 'keep';
 
 const CHOICES: { id: OverlapChoice; label: string; about: string }[] = [
-  { id: 'takes', label: 'Play one recording at a time', about: 'Where they overlap, only the one you placed is heard. The others are kept under it: the number on the clip, such as 2/2, switches between them, and deleting the one that plays brings back the one before it.' },
+  { id: 'takes', label: 'Play one at a time', about: 'Where they overlap, only the one you placed is heard. The others are kept under it: the number on the clip, such as 2/2, switches between them, and deleting the one that plays brings back the one before it.' },
   { id: 'swap', label: 'Change their order', about: 'What you dragged goes past the clips it was dropped on, and they close up behind it, so that none overlap.' },
   { id: 'merge', label: 'Merge them', about: 'The clips that overlap become one clip with the notes of all.' },
   { id: 'crossfade', label: 'Crossfade the recordings', about: 'Where two recordings overlap, the earlier fades out while the later fades in.' },
@@ -28,7 +28,7 @@ export function OverlapDialog({ under, ways, onChoose }: { under: number; ways: 
           <b>{c.label}</b><small>{c.about}</small>
         </button>
       ))}
-      {ways.takes && <p className="empty">To hear recordings at the same time, put them on tracks of their own.</p>}
+      {ways.takes && !ways.keep && <p className="empty">To hear recordings at the same time, put them on tracks of their own.</p>}
     </SmallDialog>
   );
 }

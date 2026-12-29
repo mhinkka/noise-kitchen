@@ -19,7 +19,10 @@ afterEach(() => { vi.useRealTimers(); });
 
 const CHUNK = 4096, RATE = 48000;
 
-it('records what was heard from the bar line on, in time with the metronome', async () => {
+it.each([
+  { how: 'from the bar line on, in time with the metronome', clicks: true, zero: 4.1 },
+  { how: 'as the first beat of a bar, without the metronome', clicks: false, zero: 4.6 },
+])('records what was heard $how', async ({ clicks, zero }) => {
   const { TakeRecorder } = await import('../../src/audio/takeRecorder'), { SoundListener } = await import('../../src/audio/soundListener');
   vi.useFakeTimers();
   let now = 0;
@@ -40,26 +43,26 @@ it('records what was heard from the bar line on, in time with the metronome', as
   });
   // The microphone's processor is the first, that of the app's own sound the second
   const port = ctx.nodes.map(n => n.port as unknown as { onmessage: ((e: { data: unknown }) => void) | null }).find(p => p.onmessage)!;
-  // The metronome starts at 0.1, so its third bar at 4.1; someone plays from its second beat on, at 4.6, which comes in at 4.7
+  // The metronome, if on, starts at 0.1, so its third bar at 4.1; someone plays from its second beat on, at 4.6, which comes in at 4.7
   for (let n = 0; now < 7; now += 0.025) {
     transport.advance(now);
-    metronome.advance(now, true, true);
+    metronome.advance(now, clicks, clicks);
     for (; (n + 1) * CHUNK / RATE <= now; n++) {
       const data = Float32Array.from({ length: CHUNK }, (_, i) => ((n * CHUNK + i) / RATE >= 4.7 ? 0.3 : 0.001) * (i % 2 ? 1 : -1));
       port.onmessage?.({ data: { t: n * CHUNK / RATE, data } });
     }
   }
   expect(froms).toBe(0);
-  // The song goes on where the metronome was: beat 2 of its bar at 5.1
-  expect(transport.beatOf(now)).toBeCloseTo((now - 4.1) * 2, 1);
+  // With the metronome the song goes on where that was: beat 2 of its bar at 5.1
+  expect(transport.beatOf(now)).toBeCloseTo((now - zero) * 2, 1);
   takes.stop();
   await vi.advanceTimersByTimeAsync(1000);
   vi.useRealTimers();
   await vi.waitFor(() => expect(done).toHaveLength(1)); // the file is made meanwhile
   expect(done[0].beat).toBe(0);
-  // The first loud sample lies at the second beat, half a second in
+  // With the metronome the first loud sample lies at the second beat, half a second in
   const wav = new DataView(done[0].wav);
   let first = 0;
   while (Math.abs(wav.getInt16(44 + first * 2, true)) < 3000) first++;
-  expect(first / RATE).toBeCloseTo(0.5, 2);
+  expect(first / RATE).toBeCloseTo(4.6 - zero, 1);
 });

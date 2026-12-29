@@ -1,8 +1,9 @@
 // A repeating clip with all its rounds written out as notes, so that each round can be changed by itself. It plays exactly the same. Pure rules.
 // Humanizing needs it: the same small mistakes in every round would sound like a machine too. See decision 101.
-import { heardPitches, writtenOver } from './chordFollow';
+import { heardPitches, settled, writtenOver } from './chordFollow';
 import { laneEvents, LANE_KINDS, MAX_LANE_POINTS, withLane } from './lanes';
-import type { Clip, Note, Song } from './song';
+import { holding, playingOnly } from './noteTakes';
+import type { Clip, Note, Song, Track } from './song';
 import { allClips } from './slots';
 import { harmonyOf, heardClip } from './songPlayback';
 
@@ -20,11 +21,21 @@ export interface WrittenOut { clip: Clip; origin: ReadonlyMap<Note, Note>; round
  * that were never heard, as they lie outside the round, are left behind.
  */
 export function writtenOut(s: Song, written: Clip): WrittenOut {
-  const clip = heardClip(s, written), size = clip.loop, as = { clip, origin: new Map<Note, Note>() };
+  const t = s.tracks.find(x => allClips(x).includes(written)), out = roundsWritten(s, t, playingOnly(written));
+  if (!written.takes) return out;
+  // The other takes too, as they repeat with it
+  const { others } = written.takes, all = others.map(o => roundsWritten(s, t, holding(written, o)));
+  if (out.rounds && all.some(x => !x.rounds)) return { clip: { ...heardClip(s, written), takes: written.takes }, origin: new Map() };
+  return { ...out, clip: { ...out.clip, takes: { ...written.takes, others: out.rounds ? all.map(({ clip: { notes, lanes, follow } }, i) => ({ id: others[i].id, notes, ...(lanes ? { lanes } : {}), ...(follow ? { follow } : {}) })) : others } } };
+}
+
+/** The same for what one take plays. t: the track it is on. */
+function roundsWritten(s: Song, t: Track | undefined, written: Clip): WrittenOut {
+  const h = t && harmonyOf(s, t), clip = written.follow ? settled(written, h) : written, size = clip.loop, as = { clip, origin: new Map<Note, Note>() };
   if (clip.kind !== 'notes' || !size || size >= clip.length - HAIR) return as;
   const rounds = Math.ceil((clip.length - HAIR) / size), points = Math.max(0, ...LANE_KINDS.map(k => clip.lanes?.[k]?.length ?? 0));
   if (rounds * clip.notes.length > MOST_NOTES || rounds * (points + 1) > MAX_LANE_POINTS) return as;
-  const t = s.tracks.find(x => allClips(x).includes(written)), h = t && harmonyOf(s, t), notes: Note[] = [], origin = as.origin;
+  const notes: Note[] = [], origin = as.origin;
   // From what is written, as the timeline does: from what the first round is heard as, a chord may lie nearer in another octave. Unless notes that meet have become one
   const from = written.notes.length === clip.notes.length ? written : clip;
   for (let k = 0; k < rounds; k++) {

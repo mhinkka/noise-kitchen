@@ -23,6 +23,12 @@ describe('the menu of a clip', () => {
     const more = { ...facts, crossfades: true, stacks: true, take: { ...take, levels: [[0, 0.5]] as const, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };
     expect(groups(more)[1]).toEqual(expect.arrayContaining(['Volume: louder quieter level nolevels crossfade nofades', 'Takes: round stack onetake']));
   });
+  it('makes takes of notes, and chooses and deletes them once there are some', () => {
+    expect(groups({ ...facts, takes: { now: 0, count: 1 } })[1]).toEqual(['Playback: repeat loop', 'Takes: newtake emptytake']);
+    const some = { ...facts, stacks: true, takes: { now: 1, count: 3 } };
+    expect(groups(some)[1]).toContain('Takes: round stack newtake emptytake onetake');
+    expect(has(some)).toContain('removeall');
+  });
   it('leaves out what the recording editor has no use for, and what a place in the grid cannot do', () => {
     expect(has({ ...facts, take, where: 'editor' })).not.toContain('edit');
     expect(groups({ ...facts, take, where: 'slot' })).toEqual([['fit', 'Volume: louder quieter level', 'Pitch: semis tune', 'Playback: back repeat', 'Sample: sampleinfo analyse save'], ['whole'], ['remove']]);
@@ -38,7 +44,9 @@ describe('the menu of a clip', () => {
     expect(groups({ ...editor, where: 'slot' })[0][0]).toBe('Beat: stretchbeat fit');
     expect(has({ ...facts, take })).not.toContain('cuthits');
   });
-  it('offers to join several recordings, and to close gaps only where there are some', () => {
+  it('offers to join several recordings or clips of notes, and to close gaps only where there are some', () => {
+    const join = (f: ClipMenuFacts) => every(f).find(i => i.act === 'join')?.label;
+    expect([join({ ...facts, joins: true }), join({ ...facts, take, joins: true }), join(facts)]).toEqual(['Join into one clip', 'Join into one recording', undefined]);
     expect(groups({ ...facts, take, joins: true })).toContainEqual(['split', 'silence', 'join', 'whole']);
     expect(groups({ ...facts, gaps: true })).toContainEqual(['split', 'gaps']);
     expect(has(facts)).not.toContain('gaps');

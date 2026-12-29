@@ -73,6 +73,7 @@ export const TOOLBARS = {
     { id: 'play', name: 'Play and record', rank: 95, group: 'play' },
     { id: 'others', name: 'Solo', rank: 50, group: 'play' },
     { id: 'select', name: 'Select', rank: 72, group: 'write', named: true },
+    { id: 'takes', name: 'Takes', rank: 66, group: 'write', named: true },
     { id: 'step', name: 'Step', rank: 62, group: 'write', named: true },
     { id: 'drums', name: 'Drum view', rank: 68, group: 'write', named: true },
     { id: 'stamp', name: 'Chord', rank: 58, group: 'write', named: true },

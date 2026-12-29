@@ -22,6 +22,10 @@ describe('what the recording editor shows', () => {
     expect(stillOpen(song, { clip: 'gone', track: id })).toBe(first.id);
     // A clip of notes, or of the grid, has no others
     expect(stillOpen(song, { clip: 'gone' })).toBeNull();
+    // Notes whose clip became one with another go on in that, but an ordinary clip that is gone closes
+    const notes = { id: 'n', kind: 'notes' as const, start: 0, length: 8, notes: [] }, on = (c: object) => ({ ...song, tracks: [{ ...song.tracks[0], clips: [{ ...notes, ...c }] }] });
+    expect(stillOpen(on({ takes: { id: 't', now: 0, others: [] } }), { clip: 'gone', track: id, at: 4 })).toBe('n');
+    expect(stillOpen(on({}), { clip: 'gone', track: id, at: 4 })).toBeNull();
     expect(stillOpen({ ...song, tracks: [{ ...song.tracks[0], clips: [] }] }, { clip: first.id, track: id })).toBeNull();
   });
   it('opens so that the recording takes most of the width, and never makes a page too wide', () => {

@@ -4,7 +4,7 @@ import { isAudioClip } from './audioClips';
 import { barAt, barOf } from './bars';
 import { clipWithin } from './clipCut';
 import type { BeatRange } from './passage';
-import { MIN_LENGTH, type Clip, type Song, type Track } from './song';
+import { MIN_LENGTH, type Clip, type Note, type Song, type Track } from './song';
 import { writtenOut } from './writtenOut';
 
 /** How many bars are played before the stretch, to play along to. */
@@ -27,6 +27,12 @@ const withClips = (s: Song, trackId: string, change: (t: Track) => Clip[]): Song
   return clips.length === t.clips.length && clips.every((c, i) => c === t.clips[i]) ? s : { ...s, tracks: s.tracks.map(x => (x === t ? { ...t, clips } : x)) };
 };
 
+/** Notes without those that start in a stretch, in beats of their clip; one that sounds into it ends there. */
+export const cleared = (notes: readonly Note[], { from, to }: BeatRange): Note[] => notes.flatMap(n => {
+  if (n.start >= to - HAIR || n.start + n.length <= from + HAIR) return [n];
+  return n.start < from - HAIR ? [{ ...n, length: tidy(from - n.start) }] : [];
+});
+
 /**
  * The song without the notes that a track starts in a stretch; one that sounds into it ends there. The clips stay, for new notes to go into,
  * and one that repeats is written out, so that its other rounds keep their notes.
@@ -36,11 +42,7 @@ export function notesOut(s: Song, trackId: string, range: BeatRange): Song {
     if (isAudioClip(c) || !overlaps(c, range)) return c;
     const { clip } = writtenOut(s, c);
     if (clip.loop && clip.loop < clip.length - HAIR) return c; // too many notes to write out
-    const from = range.from - clip.start, to = range.to - clip.start;
-    const notes = clip.notes.flatMap(n => {
-      if (n.start >= to - HAIR || n.start + n.length <= from + HAIR) return [n];
-      return n.start < from - HAIR ? [{ ...n, length: tidy(from - n.start) }] : [];
-    });
+    const notes = cleared(clip.notes, { from: range.from - clip.start, to: range.to - clip.start });
     return notes.length === clip.notes.length && notes.every((n, i) => n === clip.notes[i]) ? c : { ...clip, notes };
   }));
 }

@@ -1,8 +1,9 @@
-// Capture: writing what was just played, without having recorded it. While the metronome runs all the time, all that is played live is kept for a
+// Capture: writing what was just played, without having recorded it. If the user has recordings start automatically, all that is played live is kept for a
 // while (audio/playedBuffer.ts). These rules say which of it is the take, and where that goes in the song. See decision 157.
 import { barAt, barLineFrom, barOf } from './bars';
 import { slotPlace } from './launchGrid';
 import { LANES, type LaneKind, type LanePoint } from './lanes';
+import { NoteRounds } from './noteRounds';
 import { uid } from './patch';
 import { quantizeBeat, recordLane, recordNote } from './recording';
 import { recordInSlot, recordLaneInSlot, type SlotTake } from './slotRecording';
@@ -16,10 +17,10 @@ interface PlayedAt {
   trackId: string;
   /** When it was heard, on the audio clock, in seconds. */
   time: number;
-  /** The beat then: of the song, or of the metronome while the song stood still. */
+  /** The beat then: of the song, or while it stood still of the metronome, or counted from the first note. */
   at: number;
   run: string;
-  /** How long the bars of the metronome were, in beats, if the song stood still. */
+  /** How long the bars counted were, in beats, if the song stood still. */
   bar?: number;
   /** The loop the song went round then. */
   loop?: SongLoop;
@@ -105,9 +106,9 @@ function byRound(points: readonly LanePoint[]): LanePoint[][] {
 /**
  * The song with the last take of what was played written in, or undefined if nothing was. What was played along with the song goes where it was heard, as
  * a recording does. What was played to the metronome alone goes in whole bars, as counted then, to the first bar from `from` on where its tracks are empty.
- * grid: what the starts of notes snap to.
+ * grid: what the starts of notes snap to; takes: what was there is kept under it as a take, in place of adding to it.
  */
-export function captured(s: Song, played: Played, { grid, from }: { grid: Grid; from: number }): Captured | undefined {
+export function captured(s: Song, played: Played, { grid, from, takes = false }: { grid: Grid; from: number; takes?: boolean }): Captured | undefined {
   const there = (x: PlayedAt) => s.tracks.some(t => t.id === x.trackId && !t.isGroup) && (!x.slot || !!slotPlace(s, x.slot.clipId));
   const take = lastTake(s, played.notes.filter(there));
   if (!take.length) return undefined;
@@ -127,7 +128,7 @@ export function captured(s: Song, played: Played, { grid, from }: { grid: Grid; 
 
   let song = s, first = Infinity, last = 0;
   for (const trackId of tracks) {
-    const own: string[] = [], mine = take.filter(n => n.trackId === trackId);
+    const own: string[] = [], apart = takes ? new NoteRounds(trackId) : undefined, mine = take.filter(n => n.trackId === trackId);
     const placed = mine.map(n => {
       const at = place(n.at), start = Math.max(least, quantizeBeat(at, grid, n.slot ? undefined : n.loop)), length = Math.max(SHORTEST, straight(n.end + shift) - straight(n.at + shift));
       const room = n.loop && !n.slot && start < n.loop.end ? Math.max(SHORTEST, n.loop.end - start) : Infinity;
@@ -135,7 +136,7 @@ export function captured(s: Song, played: Played, { grid, from }: { grid: Grid; 
     }).sort((a, b) => a.note.start - b.note.start);
     for (const { slot, note } of placed) {
       const id = uid('clip');
-      song = slot ? recordInSlot(song, slot, note) : recordNote(song, trackId, note, own, id);
+      song = slot ? recordInSlot(song, slot, note) : apart ? apart.note(note, 0)(song) : recordNote(song, trackId, note, own, id);
       own.push(id);
       first = Math.min(first, note.start);
       last = Math.max(last, note.start + note.length);
@@ -145,10 +146,11 @@ export function captured(s: Song, played: Played, { grid, from }: { grid: Grid; 
       if (!points.some(p => p[1] !== LANES[kind].rest)) continue; // a wheel left alone
       for (const round of byRound(points.map(([b, v]): LanePoint => [place(b), v]))) {
         const start = round[0][0] - HAIR, { slot } = mine[0], id = uid('clip');
-        song = slot ? recordLaneInSlot(song, slot, kind, start, round) : recordLane(song, trackId, kind, start, round, own, id);
+        song = slot ? recordLaneInSlot(song, slot, kind, start, round) : apart ? apart.lane({ kind, from: start, points: round }, 0)?.(song) ?? song : recordLane(song, trackId, kind, start, round, own, id);
         own.push(id);
       }
     }
+    song = apart?.finish(-1)?.(song) ?? song;
   }
   return { song, notes: take.length, tracks, from: first, to: last, inGrid: take.every(n => n.slot) };
 }

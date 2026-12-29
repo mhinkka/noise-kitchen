@@ -1,4 +1,4 @@
-// What is kept of live playing while the metronome is always on, and the metronome running by itself.
+// What is kept of live playing, with the metronome always on or without it, and the metronome running by itself.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeAudio, type FakeContext } from './fakeAudio';
 import { voicePatch } from '../fixtures';
@@ -18,6 +18,7 @@ describe('the metronome always on', () => {
     const engine = new Engine(), s: Song = { ...setTempo(songFromPatch(voicePatch()), 60), ...more }, ctx = FakeCtx.made[FakeCtx.made.length - 1];
     engine.syncSong(s);
     engine.setMetronome('always');
+    engine.played.keep(true);
     const run = (t: number) => { for (; ctx.currentTime < t - 1e-9; ctx.currentTime += 0.025) engine.tick(); };
     const press = (pitch: number, a: number, b: number) => {
       run(a); engine.notePlayed(`${s.tracks[0].id}|keys`, pitch, 0.5, a);
@@ -64,7 +65,7 @@ describe('the metronome always on', () => {
     expect(notes()).toEqual(['60@1.0+2.0']);
   });
 
-  it('keeps nothing during a recording, nor while it is not always on', () => {
+  it('keeps nothing during a recording, nor while it is not to', () => {
     const { engine, track, press, run } = make();
     engine.recorder.arm(track);
     engine.recorder.start();
@@ -73,10 +74,23 @@ describe('the metronome always on', () => {
     press(60, 1.1, 1.6);
     expect(engine.played.ready()).toBe(false);
     engine.transport.stop();
-    engine.setMetronome('recording');
+    engine.played.keep(false);
     run(2);
     press(60, 2.1, 2.6);
     expect(engine.played.ready()).toBe(false);
+  });
+
+  it('counts from the first note while the song stands still without the metronome, and anew after a pause', () => {
+    const { engine, press, run, notes, clicks } = make();
+    engine.setMetronome('recording');
+    run(0.2);
+    const before = clicks();
+    press(60, 1.3, 1.8);
+    press(62, 2.3, 2.8);
+    expect(notes()).toEqual(['60@0.0+0.5', '62@1.0+0.5']);
+    // Over two bars later: another take, which begins with a bar too
+    press(64, 11.6, 12.1);
+    expect([notes(), clicks()]).toEqual([['64@0.0+0.5'], before]);
   });
 
   it('counts two bars in with a high click on each', () => {

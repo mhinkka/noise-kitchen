@@ -13,6 +13,7 @@ import { withoutOthers } from '../../core/takeChoices';
 import type { BounceWhat } from '../../core/bounce';
 import { clearedLine, withoutLine } from '../../core/clipPainting';
 import { joinsOf, wholeAgain } from '../../core/joinClips';
+import { joinNotes } from '../../core/joinNotes';
 import { planSlices } from '../../core/slices';
 import { addedTrack } from '../../core/song';
 import { placedClips, spanOf } from '../../core/timeline';
@@ -26,7 +27,7 @@ import { FitMenu } from './fitMenu';
 import { pickFollow } from './followMenu';
 import { notesFromTake } from './notesFromTake';
 import { NumberMenu } from './numberMenu';
-import { RoundsMenu } from './roundsMenu';
+import { addTake, RoundsMenu } from './roundsMenu';
 import { SilenceMenu } from './silenceMenu';
 import { TempoDialog } from './tempoDialog';
 import { TuneMenu } from './tuneMenu';
@@ -57,10 +58,10 @@ export const TransposeMenu = ({ x, y, now, onSemis, onClose }: { x: number; y: n
   <NumberMenu x={x} y={y} title="Transpose the recording" unit="semitones (0 as it was recorded)" act="Transpose" value={now} min={-MAX_SEMIS} max={MAX_SEMIS} step={1} onNumber={onSemis} onClose={onClose} />
 );
 
-/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onJoined is told of what several clips became, onTrack of a track made, onSampleInfo tells about a sample, onRebuild makes tracks of a recording. */
+/** The actions. takes: which tracks show their takes under each other, where that can be. onOpen shows a clip large, onJoined is told of what several clips became, one on each track, onTrack of a track made, onSampleInfo tells about a sample, onRebuild makes tracks of a recording. */
 export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onJoined, onTrack, onSampleInfo, onAnalyse, onRebuild }: {
   engine: Engine; song: Song; clips: ReturnType<typeof useClips>; edits: SongEdits; takes?: { has(trackId: string): boolean; toggle(trackId: string): void };
-  flash(text: string): void; onOpen(clipId: string): void; onJoined?(clipId: string): void; onTrack?(id: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void; onRebuild(clipId: string): void;
+  flash(text: string): void; onOpen(clipId: string): void; onJoined?(clipIds: readonly string[]): void; onTrack?(id: string): void; onSampleInfo(id: string): void; onAnalyse(s: AnalyseSubject): void; onRebuild(clipId: string): void;
 }): ClipActs {
   const [fitting, setFitting] = useState<{ x: number; y: number; clipId: string } | null>(null);
   const [rounds, setRounds] = useState<{ x: number; y: number; clipId: string } | null>(null);
@@ -94,8 +95,15 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     if (cut) clips.remove(true);
     flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.${more}`);
   };
-  /** Selects what recordings were joined into: it goes on under the id of the first of each track. */
-  const joined = (ids: readonly string[]) => { clips.select(ids); onJoined?.(ids[0]); };
+  /** Selects what clips were joined into: it goes on under the id of the first of each track. */
+  const joined = (ids: readonly string[]) => { clips.select(ids); onJoined?.(ids); };
+  const joinClipsOfNotes = () => {
+    const made = joinNotes(song, selected);
+    if (typeof made === 'string') { flash(made); return; }
+    edits.change(s => { const now = joinNotes(s, selected); return typeof now === 'string' ? s : now.song; }, 'Joined clips of notes');
+    joined(made.ids);
+    if (made.lost) flash('They are one clip now, with the notes that played. Their other takes are gone. Undo brings them back.');
+  };
   const join = () => {
     const firsts = joinsOf(song, selected).map(j => j.clips[0].id);
     if (!wholeAgain(song, selected)) { setMaking({ join: selected }); return; }
@@ -125,13 +133,17 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'repeat') clips.toggleRepeat();
     else if (act === 'loop') { if (span) edits.change(s => loopSong(s, span.start, span.end), 'Looped the song over a clip'); }
     else if (act === 'remove' || act === 'removeall') clips.remove(act === 'removeall');
+    else if (act === 'round') setRounds({ x, y, clipId });
+    else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Kept one clip playing where they overlap');
+    else if (act === 'onetake') edits.change(s => droppingTakes(s, selected, withoutOthers), 'Deleted the other takes');
+    else if (act === 'newtake' || act === 'emptytake') addTake(edits, clipId, act === 'emptytake');
+    else if (act === 'join' && !take) joinClipsOfNotes();
     else if (pickFollow(act, selected, () => songNow.current, edits, engine.ctx, flash)) return true;
     else if (!take) return false;
     else if (act === 'louder' || act === 'quieter') change(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${one ? 'a recording' : 'recordings'} ${act}`);
     else if (act === 'level') setLevel({ x, y, db: Math.round(gainDb(take) * 10) / 10 });
     else if (act === 'join') join();
     else if (act === 'slice') void slice();
-    else if (act === 'round') setRounds({ x, y, clipId });
     else if (act === 'fit') setFitting({ x, y, clipId });
     else if (act === 'heard') setHearing(clipId);
     else if (act === 'rebuild') onRebuild(clipId);
@@ -139,8 +151,6 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'tune') setTuning({ x, y });
     else if (act === 'silence') setSilencing({ x, y });
     else if (act === 'back') turn(!take.back);
-    else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Kept one recording playing where they overlap');
-    else if (act === 'onetake') edits.change(s => droppingTakes(s, selected, withoutOthers), 'Deleted the other takes');
     else if (lineOfAct(act)) change(c => withoutLine(c, lineOfAct(act)!), clearedLine(lineOfAct(act)!, selected.length));
     else if (act === 'nofades') change(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, selected), 'Crossfaded recordings');

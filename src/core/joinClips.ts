@@ -1,18 +1,24 @@
 // Joining recordings of a track into one: which can be joined, and those that were only split, which become what they were without making a
-// sound anew. The others are rendered by core/bounce.ts. Pure rules. See decision 130.
+// sound anew. The others are rendered by core/bounce.ts. Clips of notes are joined by core/joinNotes.ts. Pure rules. See decision 130.
 import { isAudioClip, type AudioClip } from './audioClips';
-import { updateTrack, type Song, type Track } from './song';
+import { updateTrack, type Clip, type Song, type Track } from './song';
 import { rejoin } from './takePicking';
 
-/** The recordings to join on each track, in the order they play. */
-export const joinsOf = (s: Song, ids: readonly string[]): { track: Track; clips: AudioClip[] }[] =>
-  s.tracks.map(track => ({ track, clips: track.clips.filter(isAudioClip).filter(c => ids.includes(c.id)).sort((a, b) => a.start - b.start) })).filter(j => j.clips.length > 1);
+/** Clips of one track to join, in the order they play. */
+export interface Join<C extends Clip = Clip> { track: Track; clips: C[] }
 
-/** Why some recordings cannot be joined, or null. Whatever else lies in a gap between them would be buried under the one they become. */
-export function whyNotJoin({ track, clips }: { track: Track; clips: readonly AudioClip[] }): string | null {
+const joinsBy = <C extends Clip>(s: Song, ids: readonly string[], is: (c: Clip) => c is C): Join<C>[] =>
+  s.tracks.map(track => ({ track, clips: track.clips.filter(is).filter(c => ids.includes(c.id)).sort((a, b) => a.start - b.start) })).filter(j => j.clips.length > 1);
+/** The recordings to join on each track. */
+export const joinsOf = (s: Song, ids: readonly string[]): Join<AudioClip>[] => joinsBy(s, ids, isAudioClip);
+/** The clips of notes to join on each track. */
+export const noteJoinsOf = (s: Song, ids: readonly string[]): Join[] => joinsBy(s, ids, (c): c is Clip => !isAudioClip(c));
+
+/** Why some clips, all recordings or all notes, cannot be joined, or null. Whatever else lies in a gap between them would be buried under the one they become. */
+export function whyNotJoin({ track, clips }: Join): string | null {
   const end = (c: { start: number; length: number }) => c.start + c.length, from = clips[0].start, to = Math.max(...clips.map(end)), HAIR = 1e-6;
   const between = track.clips.some(c => !clips.some(p => p.id === c.id || (p.start < end(c) - HAIR && end(p) > c.start + HAIR)) && c.start < to - HAIR && end(c) > from + HAIR);
-  return between ? 'Another clip lies between them. Select it too if it is a recording, or move it away first.' : null;
+  return between ? `Another clip lies between them. Select it too if it is ${isAudioClip(clips[0]) ? 'a recording' : 'a clip of notes'}, or move it away first.` : null;
 }
 
 /** The song with recordings that were only split whole again, each under the id of its first piece; undefined if some have changed since, and must be rendered. */

@@ -1,5 +1,6 @@
 // The rules of the timeline, apart from how it is drawn: its zoom levels and grid, how long it is, and where
 // clips end up when they are moved, resized or copied. Places are in beats. ui/tracks/ draws it.
+import { everyTake } from './noteTakes';
 import type { Brought } from './lineMoves';
 import { barAt, barLineFrom, barOf, barsOf, runAt, type Bars } from './bars';
 import { shiftFollow } from './chordFollow';
@@ -187,6 +188,7 @@ const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
  */
 export function resizeClip(c: Clip, edge: 'start' | 'end', beat: number, min = MIN_LENGTH): Clip {
   if (edge === 'end') return { ...c, length: Math.max(min, beat - c.start) };
+  if (c.takes) return everyTake(c, x => resizeClip(x, edge, beat, min));
   const end = c.start + c.length, start = clamp(beat, 0, Math.max(0, end - min)), by = start - c.start, { loop } = c;
   if (!by) return c;
   const notes = c.notes.map(n => {

@@ -11,7 +11,8 @@ import { recordLine } from '../core/recordedLine';
 import { recordedSnap, recordLane, recordNote } from '../core/recording';
 import { recordedClips } from '../core/recordedTake';
 import { endSlotTake, OPEN_END, putSlotTake, recordInSlot, recordLaneInSlot, type SlotTake } from '../core/slotRecording';
-import { choiceCount } from '../core/takeChoices';
+import { NoteRounds, recordedInto, withoutNotes } from '../core/noteRounds';
+import { choiceCount, takeCount, takeNow } from '../core/takeChoices';
 import { putTake } from '../core/takePicking';
 import { micErrorText } from '../audio/microphone';
 import { RESTED } from '../audio/noteRecorder';
@@ -40,7 +41,7 @@ export interface Recording {
   /** The track that is played and recorded, if any. It is always the one on show. */
   armed: string | null;
   recording: boolean;
-  /** Whether a recording starts by itself with the first note or sound: with the metronome always on. */
+  /** Whether a recording starts by itself with the first note or sound (the setting recordAuto). */
   listening: boolean;
   /** Starts recording the track on show, with the song if it does not play yet, or ends the recording. */
   toggle(): void;
@@ -66,7 +67,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 }): Recording {
   const { recorder, transport } = engine;
   const { armed, recording } = useSyncExternalStore(recorder.subscribe, recorder.state);
-  const { recordSnap, recordKnobs, takeShift, punchIn: punches } = useSettings(), when = metronomeWhen(useSettings());
+  const { recordSnap, recordKnobs, recordAuto, takeShift } = useSettings(), when = metronomeWhen(useSettings());
   useEffect(() => engine.setTakeShift(takeShift / 1000), [engine, takeShift]);
   const { beatsPerBar, meters } = song;
   const [cells, snapToCells] = useState<Snap>(), snap = recordedSnap(recordSnap, cells);
@@ -101,15 +102,37 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     waiting.current = null;
     if (go) queueMicrotask(go); // after the effects of this render, one of which gives the engine the song
   }, [song]);
+  // Notes recorded as new takes (the setting recordTakes), and what is not to be heard meanwhile
+  const rounds = useRef<NoteRounds | null>(null), [hushed, setHushed] = useState<{ trackId: string; range?: BeatRange } | null>(null);
   const inTake = useCallback((n: number) => {
     if (n === take.current.n) return;
     take.current = { n, clips: [] };
     latest.current.edits.begin(punching.current ? 'Punched in' : 'Recorded');
   }, [latest]);
+  /** The takes to tell of once the song has them. soon: it gets them with the next render only. */
+  const telling = useRef<{ made: NoteRounds; soon: boolean } | null>(null);
+  /** Lays the takes just recorded over what was there, in the same undo step. */
+  const endTakes = useCallback(() => {
+    const made = rounds.current, last = made?.finish(engine.recorder.round);
+    rounds.current = null;
+    if (made && last) {
+      inTake(engine.recorder.takes);
+      latest.current.edits.set(last);
+    }
+    telling.current = made?.takes.length ? { made, soon: !!last } : null;
+  }, [engine, latest, inTake]);
+  /** Before a recording on the timeline starts: whether notes add to those there, or become a take. With knobs recorded, those there are heard until a note is played. */
+  const beginTakes = useCallback((range?: BeatRange, clipId?: string) => {
+    endTakes(); // of a recording that this one follows at once
+    const { song: s, track: t } = latest.current, { recordTakes, recordKnobs: knobs } = getSettings();
+    rounds.current = recordTakes && !t.mic ? new NoteRounds(t.id, range, clipId === undefined ? undefined : recordedInto(s, t.id, clipId)) : null;
+    setHushed(rounds.current && !knobs ? { trackId: t.id, range } : null);
+  }, [latest, endTakes]);
   // The recording of a stretch ends by itself, and the microphone's with it
   useEffect(() => {
     if (recording) return;
     engine.takes.stop();
+    endTakes();
     const p = slotting.current;
     if (!p || waiting.current) return;
     setSlot(null);
@@ -118,7 +141,15 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     const mic = micSlot.current === p, played = engine.transport.launcher.performance()?.to ?? p.from;
     if (mic) p.range.to = Math.max(p.from + barAt(latest.current.song, 0).length, played);
     latest.current.edits.set(s => (mic ? endSlotTake(s, p, p.range.to - p.from) : slotPlace(s, p.clipId)?.clip.notes.length ? endSlotTake(s, p) : removeSlots(s, [p.clipId])));
-  }, [engine, recording, latest, setSlot]);
+  }, [engine, recording, latest, setSlot, endTakes]);
+  useEffect(() => {
+    const t = telling.current;
+    if (!t || recording) return;
+    if (t.soon) { t.soon = false; return; }
+    telling.current = null;
+    const clips = song.tracks.find(x => x.id === t.made.trackId)?.clips.filter(c => t.made.takes.includes(c.takes?.id ?? '')) ?? [], most = clips.sort((a, b) => takeCount(b) - takeCount(a))[0];
+    if (most && takeCount(most) > 1) latest.current.flash(`What you played is a new take, and what was here is kept under it. Click ${takeNow(most) + 1}/${takeCount(most)} on the clip to switch between them.`);
+  }, [song, recording, latest]);
   useEffect(() => engine.knobs.onMovement(m => {
     if (slotting.current?.trackId === m.trackId) return; // a clip of the grid has no place for the lines of knobs
     inTake(m.take);
@@ -132,6 +163,12 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       return;
     }
     inTake(r.take);
+    const asTakes = rounds.current;
+    if (asTakes) {
+      setHushed(h => h ?? { trackId: asTakes.trackId, range: asTakes.range });
+      r.notes.forEach((note, i) => set(asTakes.note(note, r.rounds[i])));
+      return;
+    }
     const p = punching.current;
     if (p?.old) { // the first notes take the place of those before; the next rounds of a loop add to them
       set(s => notesOut(s, p.trackId, p.range));
@@ -146,7 +183,12 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
 
   // The wheels of a MIDI keyboard go into the lanes of the clips the notes go into, in the same undo step
   useEffect(() => recorder.onLanes(r => {
-    const grid = slotting.current;
+    const grid = slotting.current, asTakes = rounds.current;
+    if (asTakes && !grid) {
+      const write = asTakes.lane(r, r.round);
+      if (write) { inTake(r.take); latest.current.edits.set(write); }
+      return;
+    }
     if (!grid?.fresh) inTake(r.take);
     if (grid) { latest.current.edits.set(s => recordLaneInSlot(s, grid, r.kind, r.from, r.points)); return; }
     const own = take.current.clips, id = uid('clip');
@@ -197,8 +239,8 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     countIn: () => { const { countIn: on, countInBars } = getSettings(); return on ? countInBars * barAt(latest.current.song, engine.transport.position()).length : 0; },
   }), [engine, recorder, latest]);
 
-  // With the metronome always on, a recording starts by itself with the first note played or sound heard, whether the song plays or not
-  const ctx = useSyncExternalStore(engine.subscribe, () => engine.ctx), noMic = useMicTrouble(), waits = armed === track.id && when === 'always' && !recording && !punches && !off;
+  // With Start automatically on, a recording starts by itself with the first note played or sound heard, whether the song plays or not
+  const ctx = useSyncExternalStore(engine.subscribe, () => engine.ctx), noMic = useMicTrouble(), waits = armed === track.id && recordAuto && !recording && !off;
   const hears = waits && micArmed && !noMic, listening = waits && (hears || !track.mic);
   const toggleNow = useRef<() => void>(() => {});
   /** Starts it, and says whether it could. begun: when it was heard to begin; sound: what the microphone heard until now. */
@@ -210,11 +252,12 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
     const join = transport.playing ? undefined : sound?.join ?? (begun === undefined ? undefined : engine.listener.join(begun));
     setPunch(null);
     into.current = undefined;
+    beginTakes();
     recorder.start(undefined, join?.beatAt);
     if (t.mic) engine.takes.begin(t.id, undefined, sound?.heard);
     if (join) transport.playAlong(join.beatAt);
     return true;
-  }, [engine, recorder, transport, ready, latest, setPunch]);
+  }, [engine, recorder, transport, ready, latest, setPunch, beginTakes]);
   useEffect(() => (waits ? recorder.awaitNote(t => void beginBySelf(t)) : undefined), [waits, recorder, beginBySelf]);
   useEffect(() => {
     if (!hears) return;
@@ -227,19 +270,20 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
   }, [hears, ctx, track.id, engine, recorder, latest, beginBySelf]);
 
   // Where the song is moved to while it is recorded, notes go into another clip
-  useEffect(() => { let last = transport.lastJump; return transport.subscribe(() => { if (transport.lastJump !== last) { last = transport.lastJump; take.current.clips = []; } }); }, [transport]);
+  useEffect(() => { let last = transport.lastJump; return transport.subscribe(() => { if (transport.lastJump !== last) { last = transport.lastJump; take.current.clips = []; rounds.current?.moved(); } }); }, [transport]);
   const inGrid = !!slot, [live, setLive] = useState<LiveClips | null>(null);
   useEffect(() => {
     if (!recording || !armed || inGrid) return;
-    setLive(new LiveClips(engine, armed, () => ({ clips: take.current.clips, into: into.current })));
+    setLive(new LiveClips(engine, armed, () => (rounds.current && !rounds.current.inside ? { clips: rounds.current.open, apart: true } : { clips: rounds.current?.open ?? take.current.clips, into: into.current })));
     return () => setLive(null);
   }, [engine, recording, armed, inGrid]);
 
   const heard = useMemo(() => {
+    if (hushed && recording && !slot) return withoutNotes(song, hushed.trackId, hushed.range);
     if (!punch?.hush || !recording) return song;
     if (punch.hush === 'takes') return takesOut(song, punch.trackId, punch.range);
     return punch.old ? notesOut(song, punch.trackId, punch.range) : song;
-  }, [song, punch, recording]);
+  }, [song, punch, recording, hushed, slot]);
 
   const { record, end } = useMemo(() => ({
     /** Records a new clip into an empty place of the grid, from the next bar on, or after a count-in if nothing plays. */
@@ -326,7 +370,9 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
           lead = range.from - transport.position();
         }
         // With knobs recorded, nothing says that notes will be played: those there are heard until then
-        setPunch(range ? { trackId: t.id, range, old: !t.mic, hush: t.mic ? 'takes' : knobs ? null : 'notes' } : null);
+        beginTakes(range);
+        const apart = !!rounds.current;
+        setPunch(range ? { trackId: t.id, range, old: !t.mic && !apart, hush: t.mic ? 'takes' : knobs || apart ? null : 'notes' } : null);
         recorder.start(range);
         if (t.mic) engine.takes.begin(t.id, range);
         // The bars before a stretch are its count-in, where there are any
@@ -339,14 +385,15 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       withMic(() => {
         transport.stop(); // which also ends a recording of the song
         setPunch(null);
-        into.current = clipId;
         // The passage first, as playing one stops whatever played, and a recording with it
         transport.playPassage(p, countIn());
+        into.current = clipId;
+        beginTakes(p, clipId);
         recorder.start(p);
         if (latest.current.track.mic) engine.takes.begin(latest.current.track.id, p);
       });
     },
-  }), [armed, recording, listening, live, heard, newSlot, recorder, transport, ready, countIn, latest, engine, withMic, setPunch, setSlot, record, end]);
+  }), [armed, recording, listening, live, heard, newSlot, recorder, transport, ready, countIn, latest, engine, withMic, setPunch, setSlot, beginTakes, record, end]);
   useEffect(() => { toggleNow.current = all.toggle; }, [all]);
   return all;
 }

@@ -4,6 +4,7 @@ import { barAt, nearestBar } from './bars';
 import { chordAt, transposeChord, type ChordChange } from './chords';
 import { splitClips } from './clipCut';
 import { changedApart, keepLinks } from './clipLinks';
+import { everyTake, noteTakesIn } from './noteTakes';
 import { wrap } from './params';
 import { keyAt, likelyKeys, MAX_KEYS, MAX_PITCH, plainKey, tidyKeys, type KeyChange, type SongKey } from './scales';
 import { allClips } from './slots';
@@ -51,7 +52,7 @@ const clipsWithin = (t: Track, from: number, to: number) => (from <= 0 && to ===
 /** How far a song, or a stretch of it, can move down (below 0) and up, in semitones, with every note staying a MIDI note, and at most an octave. */
 export function transposeRange(s: Song, from = 0, to = Infinity): { down: number; up: number } {
   let low = 12, high = MAX_PITCH - 12;
-  for (const t of pitched(s)) for (const c of clipsWithin(t, from, to)) for (const n of c.notes) { low = Math.min(low, n.pitch); high = Math.max(high, n.pitch); }
+  for (const t of pitched(s)) for (const c of clipsWithin(t, from, to)) for (const { notes } of noteTakesIn(c)) for (const n of notes) { low = Math.min(low, n.pitch); high = Math.max(high, n.pitch); }
   return { down: -low, up: MAX_PITCH - high };
 }
 
@@ -84,7 +85,7 @@ export function transposeSong(s: Song, semis: number, from = 0, to = Infinity): 
     ...(c.follow ? { follow: { ...c.follow, over: c.follow.over.map(x => transposeChord(x, by)), ...(c.follow.key ? { key: movedKey(c.follow.key, by) } : {}) } } : {}),
   });
   // Linked clips that are not moved, being elsewhere or on drums, go their own way from here on
-  const moved = changedApart(out, new Map(pitched(out).flatMap(t => clipsWithin(t, from, to).filter(c => c.kind === 'notes' && inside(c)).map(c => [c, move(c)] as const))));
+  const moved = changedApart(out, new Map(pitched(out).flatMap(t => clipsWithin(t, from, to).filter(c => c.kind === 'notes' && inside(c)).map(c => [c, everyTake(c, move)] as const))));
   const { chords } = s, there = (beat: number): KeyChange | undefined => { const k = keyAt(s, beat); return k && { ...k, beat }; };
   const keys = movedBetween(s.keys ?? [], from, to, there, k => ({ ...k, ...movedKey(k, by)! }));
   const first = from > 0 ? s.key : movedKey(s.key, by);

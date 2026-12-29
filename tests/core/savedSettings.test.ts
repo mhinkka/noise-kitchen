@@ -26,6 +26,25 @@ describe('app settings', () => {
     expect((await reload()).getSettings()).toMatchObject({ trackPalette: ['#404040', '#505050'], cablePalette: ['#101010', '#202020', '#303030'] });
   });
 
+  it('let recordings start automatically for who had the metronome always on, which it went with', async () => {
+    for (const [saved, recordAuto] of [[{ metronomeAlways: true }, true], [{ metronome: false, metronomeAlways: true }, false], [{ metronomeAlways: true, recordAuto: false }, false], [{}, false]] as const) {
+      store.set('modsynth.settings.v1', JSON.stringify(saved));
+      expect((await reload()).getSettings()).toMatchObject({ recordAuto });
+    }
+  });
+
+  it('switch starting automatically and punching in off by each other', async () => {
+    store.set('modsynth.settings.v1', JSON.stringify({ punchIn: true, recordAuto: true }));
+    const s = await reload(), now = () => [s.getSettings().punchIn, s.getSettings().recordAuto];
+    expect(now()).toEqual([true, false]);
+    s.setSettings({ recordAuto: true });
+    expect(now()).toEqual([false, true]);
+    s.setSettings({ punchIn: true });
+    expect(now()).toEqual([true, false]);
+    s.setSettings({ punchIn: false });
+    expect(now()).toEqual([false, false]);
+  });
+
   it('leave the count-in off for who had the metronome off, before it had a switch of its own', async () => {
     store.set('modsynth.settings.v1', JSON.stringify({ metronome: false }));
     expect((await reload()).getSettings()).toMatchObject({ metronome: false, countIn: false, countInBars: 1 });

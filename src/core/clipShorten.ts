@@ -2,6 +2,7 @@
 // again. Pure rules, for the ends of clips on the timeline and its keys. See decision 190.
 import { linkedTo } from './clipLinks';
 import { playedBeats } from './notes';
+import { everyTake } from './noteTakes';
 import { mapClips } from './slots';
 import type { Clip, Song } from './song';
 import { placedClips } from './timeline';
@@ -20,7 +21,7 @@ export function withoutNotesPast(before: Song, after: Song, ids: readonly string
   const was = new Map(placedClips(before, ids).map(p => [p.clip.id, reachOf(before, p.clip)])), ends = new Map<string, number>();
   for (const { clip } of placedClips(after, ids)) {
     const end = reachOf(after, clip);
-    if (end < (was.get(clip.id) ?? 0) - 1e-6 && endedAt(clip, end) !== clip) ends.set(clip.id, end);
+    if (end < (was.get(clip.id) ?? 0) - 1e-6 && everyTake(clip, x => endedAt(x, end)) !== clip) ends.set(clip.id, end);
   }
-  return ends.size ? { ...after, tracks: after.tracks.map(t => mapClips(t, c => (ends.has(c.id) ? endedAt(c, ends.get(c.id)!) : c))) } : after;
+  return ends.size ? { ...after, tracks: after.tracks.map(t => mapClips(t, c => (ends.has(c.id) ? everyTake(c, x => endedAt(x, ends.get(c.id)!)) : c))) } : after;
 }

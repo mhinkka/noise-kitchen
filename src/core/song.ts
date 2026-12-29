@@ -2,6 +2,7 @@
 // plays. Pure rules only: making, changing and checking a song, and the one patch the audio engine plays
 // for all its tracks. Every change returns a new song and leaves the old one untouched, so undo can keep
 // snapshots. See docs/daw-plan.md.
+import { sanitizePart, type SelectedPart } from './selectedPart';
 import { barAt, barLineFrom, barOf, tidyMeters } from './bars';
 import { enginePatch } from './bypass';
 import { CABLE_COLORS } from './cableColors';
@@ -19,6 +20,7 @@ import { isEffectTrack, sanitizeSends, sendsOf, withoutSendsTo, withRenamedTrack
 import { freshLinks, tidyLinks } from './clipLinks';
 import { mapClips, withSlots } from './slots';
 import { sanitizeFollow, type Follow } from './chordFollow';
+import { sanitizeNoteTakes, type NoteTakes, type TakeNotes } from './noteTakes';
 import { sanitizeChords, type ChordChange } from './chords';
 import type { LyricLine } from './lyrics';
 import { sanitizeLyricSets, type LyricSet } from './lyricSets';
@@ -48,6 +50,8 @@ export interface Clip {
   audio?: AudioTake;
   /** Follows the chords of the song: its notes are then heard, and shown, moved to them (see core/chordFollow.ts); missing means it does not. */
   follow?: Follow;
+  /** The other takes of a clip of notes, of which its own notes are the one that plays (see core/noteTakes.ts); a recording's are in its `audio`. */
+  takes?: NoteTakes;
   /** What it has in common with the clips it is linked to, whose contents stay the same as its own (see core/clipLinks.ts). */
   link?: string;
   /** Shown as the waves of the samples a MULTI plays for its notes; missing shows the notes (see core/clipLook.ts). */
@@ -89,6 +93,10 @@ export interface Track {
   group?: string;
   /** Whether recording it records the microphone, as an audio clip, rather than notes. */
   mic?: boolean;
+  /** Whether its takes show under each other below it on the timeline (see TakesPlace in core/takeRows.ts). */
+  takesUnder?: boolean;
+  /** Whether they do not in the piano roll and the recording editor, where they show unless hidden. */
+  takesHidden?: boolean;
 }
 
 /** Lines for the knobs of a mix, by MIX_PARAMS id: points of beats and values, as a knob's line. */
@@ -143,6 +151,8 @@ export interface Song {
   scenes?: Scene[];
   /** The stretch it loops, which is also what the piano roll shows as chosen (rangeIn in core/passage.ts). Kept while it is off. */
   loop?: SongLoop;
+  /** The part of a take or of recordings that is selected (see core/selectedPart.ts). */
+  part?: SelectedPart;
   /** The master volume, as a gain; missing means 1 (see masterVol). */
   vol?: number;
   /** A line that the master volume follows while the song plays (see core/mixLines.ts). */
@@ -573,14 +583,15 @@ function sanitizeClip(x: Raw, clipId: (x: unknown) => string): Clip | null {
   if ((x.kind !== 'notes' && x.kind !== 'audio') || !isNumber(x.start) || !isNumber(x.length) || x.length <= 0) return null;
   const audio = x.kind === 'audio' ? sanitizeTake(x.audio) : undefined;
   if (audio === null) return null;
-  const lanes = sanitizeLanes(x.lanes, MAX_BEAT);
-  const follow = audio ? undefined : sanitizeFollow(x.follow);
-  const notes = audio ? [] : raws(x.notes).map(sanitizeNote).filter((n): n is Note => !!n);
+  const held = (y: Raw): TakeNotes => {
+    const lanes = sanitizeLanes(y.lanes, MAX_BEAT), follow = audio ? undefined : sanitizeFollow(y.follow);
+    return { notes: audio ? [] : raws(y.notes).map(sanitizeNote).filter((n): n is Note => !!n), ...(lanes ? { lanes } : {}), ...(follow ? { follow } : {}) };
+  };
+  const { notes, ...more } = held(x), takes = audio ? undefined : sanitizeNoteTakes(x.takes, y => held(y as Raw));
   return {
     id: clipId(x.id), kind: audio ? 'audio' : 'notes', start: tidyStart(x.start), length: tidyLength(x.length), notes, ...(audio ? { audio } : {}),
     ...(isNumber(x.loop) && x.loop > 0 ? { loop: clamp(x.loop, MIN_CLIP_LOOP, MAX_BEAT) } : {}),
-    ...(lanes ? { lanes } : {}),
-    ...(follow ? { follow } : {}),
+    ...more, ...(takes ? { takes } : {}),
     ...(!audio && typeof x.link === 'string' && x.link && x.link.length <= MAX_LINK_NAME ? { link: x.link } : {}),
     ...(!audio && x.waves === true ? { waves: true as const } : {}),
   };
@@ -659,6 +670,8 @@ export function sanitizeSong(x: unknown): Song | null {
       ...(t.frozen === true ? { frozen: true } : {}),
       ...(t.follow === false ? { follow: false } : {}),
       ...(t.mic === true ? { mic: true } : {}),
+      ...(t.takesUnder === true ? { takesUnder: true } : {}),
+      ...(t.takesHidden === true ? { takesHidden: true } : {}),
       ...(t.isGroup === true ? { isGroup: true } : {}),
       ...withAuto(sanitizeLines(t.auto, [MIX_PARAMS.vol, MIX_PARAMS.pan])),
     };
@@ -695,6 +708,8 @@ export function sanitizeSong(x: unknown): Song | null {
     const start = tidyStart(x.loop.start), end = tidyStart(x.loop.end);
     if (end - start >= MIN_LENGTH) out.loop = { start, end, ...(x.loop.off === true ? { off: true } : {}) };
   }
+  const part = sanitizePart(x.part, kept);
+  if (part) out.part = part;
   const vol = number(x.vol, 0, MAX_MASTER_VOL, 1);
   if (vol !== 1) out.vol = vol;
   Object.assign(out, withAuto(sanitizeLines(isRaw(x.auto) ? x.auto : undefined, [MASTER_PARAM])));

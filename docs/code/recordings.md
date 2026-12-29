@@ -15,9 +15,10 @@ Audio clips, how they are edited and stretched, and recording notes and sound. P
 - Phase 1 (decision 76): splitting any clip (`splitClips` in `core/clipCut.ts`, which rearranging cuts with too), the fades of recordings and the gain of a piece while it plays (`core/clipFades.ts`), crossfades (`core/clipOverlap.ts`), their handles (`ui/tracks/clipFades.tsx`, `useFades.ts`) and the assistant's operations (`core/ai/clipOps.ts`).
 - So is phase 2 (decision 77): the rounds of a take recorded over a loop (`core/takeRounds.ts`), the clips a take becomes (`core/recordedTake.ts`), and the menu that chooses a round or take (`ui/tracks/roundsMenu.tsx`).
 - Never take `clip.start + audio.at` for the first sound of a recording: ask `firstSound`.
-- A clip may also keep other recordings of its place (`AudioTake.spares`), and with the rounds these are its takes: ask `choicesOf`, `choiceNow` and `withChoice` (`core/takeChoices.ts`), and `clipSamples` for the samples it needs.
+- A clip may also keep other recordings of its place (`AudioTake.spares`), and with the rounds these are its takes: ask `choicesOf`, `choiceNow` and `withChoice` (`core/takeChoices.ts`), and `clipSamples` for the samples it needs. For a clip of either kind ask `takeCount` and `takeNow`; those of notes are in [the timeline and the editors](timeline-and-editors.md).
 - `core/takePicking.ts` lays recordings over each other and picks parts of them, and `ui/tracks/takeRows.tsx` shows them (decision 104).
 - What the user deletes goes by `removePlaying` there, not `removeClips`: only the recording that plays goes, and the one under it comes back (decision 223).
+- The rows of the takes, under a track and in the recording editor, are by `takeRowsOf` (`core/takeRows.ts`), not by the number of a take in its clip. A part of one take is picked, copied, pasted and deleted by `core/takeParts.ts` and `ui/tracks/useTakePart.tsx` (decision 224). `ui/tracks/partBorders.tsx` moves its borders, and those of *Select part*. Which part is selected (`Song.part`, `core/selectedPart.ts`) and whether the takes show (`takesShown` in `core/takeRows.ts`) are in the song, so change them through `edits` with a label, and never keep them in the view (decision 226).
 - So is phase 3 (decision 78): a recording with `bpm` follows the song's tempo.
 - Measure into a recording by `paceOf` (`core/audioTime.ts`), never by the song's tempo itself; `fittedAt` says how its sound is stretched, `audio/fittedTakes.ts` makes that ahead in a worker (`core/stretch.ts`, attacks found by `core/onsets.ts`), `ClipPlayer.fit` keeps what the song needs, and `ui/tracks/fitMenu.tsx` asks how many beats a loop has (`core/loopTempo.ts`).
 - To hear a change of the stretcher, build `tools/stretchTrial/` into `dist/stretch-trial.html` with `npx vite build --config tools/stretchTrial/vite.config.ts`, after each build of the app.
@@ -60,14 +61,15 @@ The plan for an editor of recordings, which opens as the piano roll does, is in 
 ## Punch-in recording
 
 - With `settings.punchIn`, only the stretch marked for the loop is recorded, on or off (`core/punch.ts`).
+- With `settings.recordTakes`, notes recorded become new takes, one for each round of the loop: `NoteRounds` (`core/noteRounds.ts`) says what to write and `ui/useRecording.ts` writes it. The recorder tells the round of each note. `withoutNotes` keeps the notes there silent meanwhile. Clips of the grid still get what is played added (decision 225).
 - The recorders get it as their `bounds`, and `NoteRecorder` ends by itself after it.
 - `Recording.heard` is the song as it plays meanwhile, without what the track had there: give the engine that, never `song` itself. See decision 109.
 
 ## Metronome and capture
 
 - `audio/metronome.ts` clicks with the song, and with `settings.metronomeAlways` also alone while it stands still, in bars of its own (`placeAt`).
-- `engine.played` (`audio/playedBuffer.ts`) then keeps what is played live, and `core/capture.ts` says which of it is the take and writes it in; `ui/useCapture.ts` carries that out.
-- With the metronome always on, an armed track is recorded as soon as someone begins (decision 221): `NoteRecorder.awaitNote` tells of the first note, `engine.listener` (`audio/soundListener.ts`, rules in `core/soundStart.ts`) of the first sound, and `beginBySelf` in `ui/useRecording.ts` starts it. A take goes on with what was heard (`HeardBefore`), and a song that stood still joins the metronome with `transport.playAlong`.
+- With `settings.recordAuto` (*Start automatically*, decision 228), `engine.played` (`audio/playedBuffer.ts`) keeps what is played live, and `core/capture.ts` says which of it is the take and writes it in; `ui/useCapture.ts` carries that out.
+- With the same setting, an armed track is recorded as soon as someone begins (decision 221): `NoteRecorder.awaitNote` tells of the first note, `engine.listener` (`audio/soundListener.ts`, rules in `core/soundStart.ts`) of the first sound, and `beginBySelf` in `ui/useRecording.ts` starts it. A take goes on with what was heard (`HeardBefore`), and a song that stood still joins the metronome with `transport.playAlong`, or starts with that note on a bar line if none clicks. Never take it for granted that the metronome runs: `placeAt` is undefined without it.
 - `transport.lastJump` tells that the song was moved while it played: `TakeRecorder` then goes on in another take, and notes go into another clip.
 - What is being recorded is drawn by `ui/tracks/liveLane.tsx` from `liveClips.ts`, as clips that are not in the song: never look for them there.
 - Whether the microphone can be used, and why not, is `micAccess` (`audio/micAccess.ts`, `useMicTrouble` in the UI), and for MIDI devices `useMidiTrouble` (`ui/midi.ts`): give a new control that needs one its reason as tooltip, and disable it. See decision 220.

@@ -72,15 +72,15 @@ const shortLanes = (lanes: Lanes) => Object.fromEntries(Object.entries(lanes).ma
 
 const shortChords = (chords: readonly ChordChange[]) => chords.map(c => ({ ...c, beat: short(c.beat) }));
 
-/** A clip without its id, and each note as a short list. */
-const shortClip = ({ id: _id, ...c }: Clip) =>
+/** A clip without its id and the takes of notes that do not play, and each note as a short list. */
+const shortClip = ({ id: _id, takes: _takes, ...c }: Clip) =>
   ({ ...c, notes: c.notes.map(n => [n.pitch, short(n.start), short(n.length), short(n.vel)]), ...(c.lanes ? { lanes: shortLanes(c.lanes) } : {}), ...(c.follow ? { follow: { ...c.follow, over: shortChords(c.follow.over) } } : {}) });
 
 /** Lines of lyrics with their beats made short. */
 const shortLyrics = (lines: readonly LyricLine[]) => lines.map(l => (l.beat === undefined ? l : { ...l, beat: short(l.beat), ...(l.words ? { words: l.words.map(([at, beats]) => [at, short(beats)] as const) } : {}) }));
 
 /** The song as a share link holds it: without ids and default knob values, and each note as a short list. */
-export const compactSong = (s: Song) => ({
+export const compactSong = ({ part: _part, ...s }: Song) => ({
   ...s,
   ...(s.meters ? { meters: s.meters.map(m => ({ ...m, beat: short(m.beat) })) } : {}),
   ...(s.tempos ? { tempos: s.tempos.map(t => ({ beat: short(t.beat), bpm: short(t.bpm) })) } : {}),

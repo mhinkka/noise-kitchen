@@ -182,7 +182,7 @@ function merged(clips: readonly Clip[]): Clip {
 export function sectionClip(s: Song, t: Track, at: PlacedSection): { clip?: Clip; lost: number } {
   const parts = t.clips.flatMap(c => {
     // One that follows the chords is written down as it is heard before it is cut, and follows them no more: where it is launched there may be others
-    const { follow: _follow, ...plain } = c.follow ? writtenOut(s, c).clip : c;
+    const { follow: _follow, takes: _takes, ...plain } = c.follow ? writtenOut(s, c).clip : c;
     return clipWithin(plain, { from: at.start, to: at.end }, s, t).map(x => ({ x, length: x.length }));
   });
   if (!parts.length) return { lost: 0 };

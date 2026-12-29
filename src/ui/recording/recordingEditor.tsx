@@ -57,6 +57,9 @@ import { keptText, useKeptScroll, useLeft } from '../viewMemory';
 import { EditorTitle } from '../passage/editorTitle';
 import { PieceHits } from './pieceHits';
 import { PieceBack, PieceHitsButton, PieceTempo, PieceTranspose, PieceVolume } from './pieceControls';
+import { takeRowsOf, type InRow } from '../../core/takeRows';
+import { PartBorders } from '../tracks/partBorders';
+import { TakeRows, useOpenTakes } from '../tracks/takeRows';
 import { LaneChoice, PieceStrip, reachFor } from './pieceStrip';
 import { PieceWaves } from './pieceWaves';
 import { useHits } from './useHits';
@@ -65,6 +68,10 @@ import { ALONE, usePieces } from './usePieces';
 
 /** How far past the end of a row of pieces one may be dragged to go there, in pixels. */
 const NEAR_END = 10;
+/** The height of a row of takes, in pixels, as in 29-takes.css, and the least that they leave for the waves: with more takes the editor scrolls. */
+const TAKE_ROW = 38, LEAST_WAVES = 130;
+/** The rows of takes that show here. */
+const ofRecordings = (r: InRow) => !!r.clip.audio;
 /** The height of the ruler, in pixels. */
 const RULER = 20;
 const nothing = () => {};
@@ -99,7 +106,9 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     ro.observe(scroller.current!);
     return () => ro.disconnect();
   }, [fit]);
-  const height = Math.max(0, size.h - RULER - (recLane !== 'off' ? LANE_HEIGHT + 1 : 0));
+  const openTakes = useOpenTakes(song, edits, 'editor'), takesOpen = openTakes.has(trackId);
+  const rowsOfTakes = useMemo(() => (alone || !takesOpen ? 0 : takeRowsOf({ clips: pieces }).length), [alone, takesOpen, pieces]);
+  const takesHeight = rowsOfTakes && rowsOfTakes * TAKE_ROW + 1, height = Math.max(takesHeight && LEAST_WAVES, size.h - RULER - takesHeight - (recLane !== 'off' ? LANE_HEIGHT + 1 : 0));
 
   const view: TimelineView = {
     beatAt: x => (x - area.current!.getBoundingClientRect().left) / zoom,
@@ -122,11 +131,11 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     setWas(opened);
     if (was && near && first.length * near > size.w) setZoom(zoomToFit(first.length, size.w, zooms));
   }
-  const acts = useClipActs({ engine, song, clips, edits, flash, onOpen, onJoined: onOpen, onSampleInfo, onAnalyse, onRebuild });
+  const acts = useClipActs({ engine, song, clips, edits, takes: alone ? undefined : openTakes, flash, onOpen, onJoined: ids => onOpen(ids[0]), onSampleInfo, onAnalyse, onRebuild });
   const openPiece = (x: number, y: number, id: string, beat: number) => setMenu({ x, y, clipId: id, beat });
   const does = usePieces({ ctx: engine.ctx, clips, song, edits, draft, view, grid, alone, height: () => height, flash, onMenu: openPiece }), { splitting } = does;
   // Dragging selects a part while its button is on, unless Split or Select asks for something else meanwhile
-  const parting = recPart && !splitting && !does.selecting, chosenPart = usePart({ song, trackId, clips, edits, view, grid, alone, flash, onPieceMenu: openPiece }), { part } = chosenPart;
+  const parting = recPart && !splitting && !does.selecting, chosenPart = usePart({ song, trackId, clips, draft, edits, view, grid, alone, flash, onPieceMenu: openPiece }), { part } = chosenPart;
   const setParting = (on: boolean) => { if (on) { does.setSplitting(false); does.setSelecting(false); } setSettings({ recPart: on }); };
   const hits = useHits(engine.ctx, pieces, shown, !alone, !!menu), marked = [...hits.places].reduce((n, [id, at]) => n + (!selected.length || selected.includes(id) ? at.length : 0), 0);
   const cutHere = useLatest((id: string, beat: number) => clips.split(beat, [id])), [cutHit] = useState(() => (id: string, beat: number) => cutHere.current(id, beat));
@@ -277,16 +286,18 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
             })}
             {part && (
               <div className="rec-part" style={{ left: part.from * zoom, width: (part.to - part.from) * zoom }}>
-                {(['from', 'to'] as const).map(b => (
-                  <i key={b} className={`rec-border rec-border-${b}`} role="slider" tabIndex={0} aria-label={b === 'from' ? 'Start of the part' : 'End of the part'} aria-valuenow={+part[b].toFixed(2)} aria-valuemin={0} aria-valuetext={barBeat(part[b], bars)}
-                    onPointerDown={e => chosenPart.borderDown(e, b)} onKeyDown={e => chosenPart.borderKey(e, b)} />
-                ))}
+                <PartBorders part={part} bars={bars} {...chosenPart.borders} />
               </div>
             )}
             {ready && hits.on && !lifted.length && <PieceHits places={hits.places} zoom={zoom} width={size.w} scroller={scroller} onCut={cutHit} />}
             <CursorLine className="roll-head roll-cursor" xOf={cursorX} />
             <i className="roll-head" ref={head} aria-hidden="true" />
           </div>
+          {rowsOfTakes > 0 && ready && (
+            <div className="rec-takes">
+              <TakeRows track={shown.tracks.find(t => t.id === trackId)!} shows={ofRecordings} song={song} zoom={zoom} grid={grid} bars={bars} view={view} draft={draft} edits={edits} apart lineAt={cursorX} flash={flash} onClose={() => openTakes.toggle(trackId)} />
+            </div>
+          )}
           {recLane !== 'off' && ready && <PieceStrip lane={recLane} reach={reach} trackId={trackId} song={song} pieces={recordingsOn(track)} shown={pieces} selected={selected} beats={beats} zoom={zoom} width={size.w} grid={grid} scroller={scroller} view={view} draft={draft} edits={edits} />}
         </div>
       </div>

@@ -9,7 +9,7 @@ import { isAudioClip } from '../../core/audioClips';
 import type { Bars } from '../../core/bars';
 import { barBeat, type Tempo } from '../../core/songTime';
 import { semisText } from '../../core/audioTurn';
-import { choiceCount, choiceNow } from '../../core/takeChoices';
+import { takeCount, takeNow } from '../../core/takeChoices';
 import { ClipEdges } from './clipEdges';
 import { ClipFades, type FadeHandlers } from './clipFades';
 import { ClipNotes, useNoteSound } from './clipNotes';
@@ -58,7 +58,7 @@ export function Lane({ track, red, harmony: song, name, zoom, bars, tempo, selec
             {c.link && <i className="tl-link" aria-hidden="true" data-tip-title="Linked" data-tip="This clip and those linked to it stay the same: change one, and the others change too. Select it to see them, and right-click it to unlink it.">⧉</i>}
             {c.loop && <span className="tl-rounds" />}
             <ClipEdges clip={c} width={c.length * zoom} onDown={(e, edge, stretch) => on.edgeDown(e, track.id, c, edge, stretch)} />
-            {audio && choiceCount(c.audio) > 1 && <RoundBadge now={choiceNow(c.audio)} count={choiceCount(c.audio)} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
+            {takeCount(c) > 1 && <RoundBadge now={takeNow(c)} count={takeCount(c)} onOpen={(x, y) => on.onRounds(x, y, c.id)} />}
             {audio && <FitMark take={c.audio} />}
             {audio && <ClipFades clip={c} trackId={track.id} tempo={tempo} selected={sel} on={on} />}
           </div>

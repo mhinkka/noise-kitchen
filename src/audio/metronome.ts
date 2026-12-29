@@ -23,12 +23,17 @@ export class Metronome {
   private counted?: number;
   private free?: Free;
   private runs = 0;
+  private along = false;
 
   constructor(private readonly host: Pick<AudioHost, 'ctx' | 'speakers'>, private readonly transport: Transport) {}
+
+  /** Whether it clicks along with the song, if that plays. */
+  get clicksAlong() { return this.along; }
 
   /** Schedules the clicks that fall due. on: whether to click along with the song; a count-in always clicks. alone: whether to click while the song stands still. */
   advance(now: number, on: boolean, alone = false) {
     const { playing, startsAt, countIn, bpm, bars, spans } = this.transport;
+    this.along = on;
     this.clicks = this.clicks.filter(c => c.t > now - LENGTH);
     if (!playing) {
       if (alone) this.runAlone(now);

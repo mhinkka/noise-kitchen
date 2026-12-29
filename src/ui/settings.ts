@@ -124,10 +124,14 @@ export interface Settings {
   /** Whether a recording is counted in, and for how many bars. */
   countIn: boolean;
   countInBars: 1 | 2;
-  /** Whether the metronome, when on, clicks all the time, which also keeps what is played for capturing it (core/capture.ts). */
+  /** Whether the metronome, when on, clicks all the time. */
   metronomeAlways: boolean;
+  /** Whether a recording starts by itself on an armed track, and what is played on others is kept for capturing it (core/capture.ts). Never together with punchIn. */
+  recordAuto: boolean;
   /** Whether a recording also writes the knobs that are turned into their lines. */
   recordKnobs: boolean;
+  /** Whether notes recorded over others become a new take, with those there kept under it, in place of being added to them (core/noteRounds.ts). */
+  recordTakes: boolean;
   /** Whether only the stretch marked for the loop is recorded (punch-in recording, see core/punch.ts). */
   punchIn: boolean;
   /** Whether files of songs leave out what no clip plays of their recordings (ui/fileSamples.ts). */
@@ -224,12 +228,12 @@ const roomy = () => globalThis.innerWidth >= 900;
 const KEY = 'modsynth.settings.v1';
 
 function load(): Settings {
-  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', lyricRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', recPart: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, present: false, presentLyrics: true, visualizer: 'aurora', lyricSize: 1, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordKnobs: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
+  const d: Settings = { theme: 'mixed', decorations: true, themeEverywhere: false, uiRate: 'full', showCpu: true, tipDelay: 550, controlSize: 1, cableSag: 1, cableOpacity: 0.85, showCables: true, cablePalette: [...CABLE_COLORS], trackPalette: [...CABLE_COLORS], sectionPalette: [...SECTION_COLORS], moduleColors: {}, oneModuleColor: false, moduleColor: CABLE_COLORS[3], steadyAudio: true, paused: false, view: 'instrument', singleView: 'instrument', showModules: roomy(), showInstruments: roomy(), splitAt: 0.4, timelineZoom: DEFAULT_ZOOM, timelineSnap: 'beat', chordRow: 'auto', sectionRow: 'auto', lyricRow: 'auto', rollZoom: DEFAULT_ROLL_ZOOM, rollSnap: 'quarter', rollLane: 'off', rollDrums: true, rollStamp: 'off', human: DEFAULT_HUMAN, rollScale: true, recLane: 'off', recPart: false, followPlayhead: true, linesFollow: true, mixer: false, launch: false, present: false, presentLyrics: true, visualizer: 'aurora', lyricSize: 1, launchWhen: 'bar', padsLaunch: true, recordSnap: 'off', metronome: true, countIn: true, countInBars: 1, metronomeAlways: false, recordAuto: false, recordKnobs: false, recordTakes: false, punchIn: false, smallFiles: true, takeShift: 0, aiModel: DEFAULT_MODEL, aiEffort: DEFAULT_EFFORT, assistantOpen: false, assistantWidth: 380, assistantField: ASSISTANT_FIELD.min, aiWebSearch: false, aiNextSteps: true, improveMidi: false, improveLevel: 'sounds', lineTracks: [], lineFolds: [], groupFolds: [], midiIn: {}, midiOut: {}, faders: 'tracks', controllerBar: true, controllerGuide: false, midiShow: false, padDrums: true, midiPickup: true, toolbarPins: [], toolbarLines: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!raw) return d;
-    // Before the count-in had a switch, it went with the metronome; and what is Present now showed only lyrics
-    const s = { ...d, countIn: raw.metronome !== false, present: raw.lyrics, ...raw } as Settings;
+    // Starting automatically went with the metronome always on before it had a switch. Before the count-in had one, it went with the metronome; and what is Present now showed only lyrics
+    const s = { ...d, countIn: raw.metronome !== false, recordAuto: raw.metronome !== false && raw.metronomeAlways, present: raw.lyrics, ...raw } as Settings;
     s.theme = themeOf(s.theme).id;
     if (!UI_RATES.some(r => r.id === s.uiRate)) s.uiRate = d.uiRate;
     if (!TIP_DELAYS.some(r => r.id === s.tipDelay)) s.tipDelay = d.tipDelay;
@@ -265,7 +269,7 @@ function load(): Settings {
     s.moduleColors = tidyFamilyColors(s.moduleColors); s.oneModuleColor = !!s.oneModuleColor;
     if (!/^#[0-9a-f]{6}$/.test(s.moduleColor)) s.moduleColor = d.moduleColor;
     for (const k of ['cablePalette', 'trackPalette', 'sectionPalette'] as const) s[k] = tidyPalette(s[k]) ?? d[k];
-    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.metronomeAlways = !!s.metronomeAlways; s.countIn = !!s.countIn; s.countInBars = s.countInBars === 2 ? 2 : 1; s.recordKnobs = !!s.recordKnobs; s.punchIn = !!s.punchIn; s.smallFiles = !!s.smallFiles; s.linesFollow = !!s.linesFollow; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollScale = !!s.rollScale; s.rollDrums = !!s.rollDrums; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
+    s.showCpu = !!s.showCpu; s.steadyAudio = !!s.steadyAudio; s.showCables = !!s.showCables; s.paused = !!s.paused; s.metronome = !!s.metronome; s.metronomeAlways = !!s.metronomeAlways; s.countIn = !!s.countIn; s.countInBars = s.countInBars === 2 ? 2 : 1; s.recordAuto = !!s.recordAuto; s.recordKnobs = !!s.recordKnobs; s.recordTakes = s.recordTakes === true; s.punchIn = !!s.punchIn; if (s.punchIn) s.recordAuto = false; s.smallFiles = !!s.smallFiles; s.linesFollow = !!s.linesFollow; s.padDrums = !!s.padDrums; s.midiPickup = !!s.midiPickup; s.rollScale = !!s.rollScale; s.rollDrums = !!s.rollDrums; s.followPlayhead = !!s.followPlayhead; s.mixer = !!s.mixer; s.showModules = !!s.showModules; s.showInstruments = !!s.showInstruments;
     return s;
   } catch { return d; }
 }
@@ -285,9 +289,12 @@ const listeners = new Set<() => void>();
 /** The settings now. */
 export const getSettings = () => current;
 
+/** What a change switches off with it: a recording starts at the marked part or as one begins to play, not both. */
+const turnedOff = ({ punchIn, recordAuto }: Partial<Settings>): Partial<Settings> => (punchIn ? { recordAuto: false } : recordAuto ? { punchIn: false } : {});
+
 /** Changes some settings, keeps them in this browser and tells every listener. */
 export function setSettings(change: Partial<Settings>) {
-  current = { ...current, ...change };
+  current = { ...current, ...change, ...turnedOff(change) };
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* storage unavailable */ }
   listeners.forEach(l => l());
 }

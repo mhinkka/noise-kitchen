@@ -51,10 +51,5 @@
 /* As wide as most of what it says, so that the tools beside it stay in place as a part is dragged */
 .rec-editor .roll-says{min-width:190px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rec-part{position:absolute;top:0;bottom:0;box-sizing:border-box;background:color-mix(in srgb,var(--strong) 26%,transparent);border:solid var(--strong);border-width:0 1px;pointer-events:none}
-.rec-border{position:absolute;top:0;bottom:0;width:11px;cursor:ew-resize;pointer-events:auto;touch-action:none;outline:none}
-.rec-border-from{left:-6px}.rec-border-to{right:-6px}
-.rec-border::before{content:'';position:absolute;top:0;bottom:0;left:4px;width:3px;background:var(--strong);opacity:0}
-.rec-border:is(:hover,:active,:focus-visible)::before{opacity:1}
-@media (pointer:coarse){.rec-border{width:29px}.rec-border-from{left:-15px}.rec-border-to{right:-15px}.rec-border::before{left:13px;opacity:.8}}
 .rec-editor:is(.splitting,.parting) :is(.tl-fade,.rec-gain,.tl-edge,.tl-stretch,.tl-round){pointer-events:none}
 @media (pointer:coarse){.rec-hit button{width:24px;height:28px;top:26px}.rec-gain{height:25px;margin-top:-12.5px}.rec-gain::before{inset:12px 0}.rec-gain:active::before{inset:11px 0}.rec-piece .tl-edge{width:min(16px,30%)}.rec-piece .tl-fade{width:20px;height:20px}.rec-piece .tl-stretch{width:28px;height:28px}.rec-piece .tl-stretch::after{inset:-10px}.tl-clip.sel.rec-piece .tl-stretch:not(.tight)~.tl-fit{right:32px;bottom:3px}.tl-clip.sel.rec-piece .tl-stretch:not(.tight)~.tl-round{left:32px}}

@@ -1,7 +1,8 @@
 // The takes a clip can choose from: the rounds of a recording made over a loop, and other recordings that lie at the same place, of which one
 // plays. The others are kept in the clip (AudioTake.spares), so that cutting, moving and copying it takes them along. Here is what they are
-// and changing which one plays; laying takes over each other and picking parts of them are in core/takePicking.ts. Pure rules. See decision 104.
+// and changing which one plays, for clips of notes too, whose takes are kept otherwise (core/noteTakes.ts); laying takes over each other and picking parts of them are in core/takePicking.ts. Pure rules. See decisions 104 and 225.
 import type { AudioTake } from './audioClips';
+import { identified, noteTakesIn, withNoteTakes } from './noteTakes';
 import type { Clip } from './song';
 import { isWhole, roundsLeft, withoutRound, withRound } from './takeRounds';
 
@@ -62,6 +63,14 @@ const countOf = ({ rounds }: Pick<AudioTake, 'rounds'>) => (rounds ? rounds.kept
 /** Which of them plays. */
 export const choiceNow = (a: AudioTake) => (a.spares?.others.slice(0, a.spares.now) ?? []).reduce((n, t) => n + countOf(t), 0) + (a.rounds ? roundsLeft(a.rounds).indexOf(a.rounds.now) : 0);
 
+/** How many takes a clip of either kind has to choose from; 1 when there is nothing to choose. */
+export const takeCount = (c: Clip) => (c.audio ? choiceCount(c.audio) : (c.takes?.others.length ?? 0) + 1);
+/** Which of them plays. */
+export const takeNow = (c: Clip) => (c.audio ? choiceNow(c.audio) : c.takes?.now ?? 0);
+
+/** Whether another take lies under the one that plays, which comes back once that is deleted. */
+export const hasUnder = (c: Clip) => !!(c.audio?.spares || c.takes?.others.length);
+
 /** Whether a choice is only a part of a round, begun in the middle of it or broken off. */
 export function isPart(a: AudioTake, k: number): boolean {
   const pick = choicesOf(a)[k], t = pick && takesIn(a)[pick.take];
@@ -70,17 +79,19 @@ export function isPart(a: AudioTake, k: number): boolean {
 
 /** A clip that plays another of its choices, in the same place; one without that choice as it is. */
 export function withChoice(c: Clip, k: number): Clip {
-  if (!c.audio || k === choiceNow(c.audio)) return c;
+  if (k === takeNow(c)) return c;
+  if (!c.audio) return k >= 0 && k < takeCount(c) ? withNoteTakes(c, noteTakesIn(c), k) : c;
   const pick = choicesOf(c.audio)[k];
   if (!pick) return c;
   const at = c.audio.spares?.now ?? 0, there = pick.take === at ? c : { ...c, audio: withTakes(c.audio, takesIn(c.audio), pick.take) };
   return pick.round === undefined ? there : withRound(there, pick.round);
 }
 
-/** A clip without the recording that plays, and its rounds: the one before it plays again, or else the next. undefined where there is no other. Its fades were for the one that is gone. */
+/** A clip without the recording that plays, and its rounds, or without the notes that play: the one before it plays again, or else the next. undefined where there is no other. Its fades were for the one that is gone. */
 export function withoutPlaying(c: Clip): Clip | undefined {
-  const { audio } = c, now = audio?.spares?.now;
-  if (!audio || now === undefined) return undefined;
+  if (!c.audio) return withoutChoice(c, takeNow(c));
+  const { audio } = c, now = audio.spares?.now;
+  if (now === undefined) return undefined;
   const { fadeIn: _in, fadeOut: _out, spares, ...next } = withTakes(audio, takesIn(audio), now ? now - 1 : 1), place = Math.max(0, now - 1);
   const others = spares!.others.filter((_, i) => i !== place);
   return { ...c, audio: { ...next, ...(others.length ? { spares: { now: place, others } } : {}) } };
@@ -88,7 +99,11 @@ export function withoutPlaying(c: Clip): Clip | undefined {
 
 /** A clip without one of its choices; if that is the one that plays, the one before it does, or else the next. undefined where it has no other. */
 export function withoutChoice(c: Clip, k: number): Clip | undefined {
-  if (!c.audio || choiceCount(c.audio) < 2) return undefined;
+  if (takeCount(c) < 2) return undefined;
+  if (!c.audio) {
+    const all = noteTakesIn(c), now = takeNow(c);
+    return all[k] ? withNoteTakes(c, all.filter((_, i) => i !== k), k > now ? now : Math.max(0, now - 1)) : c;
+  }
   const pick = choicesOf(c.audio)[k];
   if (!pick) return c;
   // The one that takes its place plays first, so that only one that does not play is ever taken out
@@ -101,8 +116,9 @@ export function withoutChoice(c: Clip, k: number): Clip | undefined {
   return { ...c, audio: withTakes(audio!, all.filter(t => !!t), now - (now > pick.take && !all[pick.take] ? 1 : 0)) };
 }
 
-/** A clip that can only play what it plays now: neither other recordings nor other rounds. The recordings stay among the samples. */
+/** A clip that can only play what it plays now: neither other takes nor other rounds. The recordings stay among the samples. */
 export function withoutOthers(c: Clip): Clip {
+  if (!c.audio) return takeCount(c) < 2 ? c : { ...c, takes: { id: identified(c).takes!.id, now: 0, others: [] } };
   const { audio, ...rest } = withoutSpares(c);
   if (!audio || choiceCount(c.audio!) < 2) return c;
   return { ...rest, audio: audio.rounds ? { ...audio, rounds: { ...audio.rounds, kept: [audio.rounds.now] } } : audio };

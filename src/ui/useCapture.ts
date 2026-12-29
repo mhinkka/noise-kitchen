@@ -1,4 +1,4 @@
-// Capturing what was just played: writes the last take, kept while the metronome runs all the time, into the song. The rules are in core/capture.ts.
+// Capturing what was just played: writes the last take, kept if recordings start automatically, into the song. The rules are in core/capture.ts.
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { Engine } from '../audio/Engine';
 import { barAt } from '../core/bars';
@@ -6,7 +6,6 @@ import { captured } from '../core/capture';
 import { trackName, type Song, type Track } from '../core/song';
 import { gridOf } from '../core/timeline';
 import { useLatest } from './hooks';
-import { metronomeWhen } from './metronomeWhen';
 import { getSettings, useSettings } from './settings';
 import type { SongEdits } from './tracks/songEdits';
 
@@ -21,13 +20,14 @@ export function useCapture({ engine, song, track, edits, show, flash }: {
   engine: Engine; song: Song; track: Track; edits: SongEdits; show(trackId: string): void; flash(text: string): void;
 }): Capture {
   const { played, transport, recorder } = engine;
-  const on = metronomeWhen(useSettings()) === 'always', ready = useSyncExternalStore(played.subscribe, played.ready);
+  const { recordAuto: on } = useSettings(), ready = useSyncExternalStore(played.subscribe, played.ready);
   const latest = useLatest({ song, track, edits, show, flash });
+  useEffect(() => played.keep(on), [played, on]);
 
   const run = useCallback(() => {
     const { song: s, track: shown, edits: e, show: open, flash: say } = latest.current;
     if (recorder.state().recording) { say('This is being recorded already, so there is nothing to capture.'); return; }
-    const out = captured(s, played.played(), { grid: gridOf(getSettings().recordSnap, s), from: transport.restsAt });
+    const out = captured(s, played.played(), { grid: gridOf(getSettings().recordSnap, s), from: transport.restsAt, takes: getSettings().recordTakes });
     if (!out) { say('Nothing to capture yet. Play something first, on the computer keyboard, the on-screen keys or MIDI.'); return; }
     played.clear();
     const names = out.tracks.map(id => `“${trackName(s.tracks.find(t => t.id === id)!)}”`).join(' and ');

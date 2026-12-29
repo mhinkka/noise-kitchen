@@ -1,15 +1,16 @@
 // Linked clips: clips of notes that play the same, so that a change of one changes them all. Each keeps its own place and length, on any
-// track; what they share is their contents: the notes, the lanes, the repeat, and the chords they follow. Every linked clip holds these
+// track; what they share is their contents: the notes, the lanes, the repeat, the chords they follow, and their takes. Every linked clip holds these
 // itself, so whatever plays, shows or saves a clip needs to know nothing of links. keepLinks brings the others in line after a change of the
 // song, whoever made it. See decision 111.
+import { freshTakes } from './noteTakes';
 import { uid } from './patch';
 import { allClips, mapClips } from './slots';
 import type { Clip, Song } from './song';
 import type { PlacedClip } from './timeline';
 
 /** What linked clips have in common. */
-type Contents = Pick<Clip, 'notes' | 'lanes' | 'loop' | 'follow'>;
-const SHARED = ['notes', 'lanes', 'loop', 'follow'] as const satisfies readonly (keyof Contents)[];
+type Contents = Pick<Clip, 'notes' | 'lanes' | 'loop' | 'follow' | 'takes'>;
+const SHARED = ['notes', 'lanes', 'loop', 'follow', 'takes'] as const satisfies readonly (keyof Contents)[];
 
 /** Whether two clips hold the very same contents, or equal ones. */
 const identical = (a: Clip, b: Clip) => SHARED.every(k => a[k] === b[k]);
@@ -17,8 +18,8 @@ const identical = (a: Clip, b: Clip) => SHARED.every(k => a[k] === b[k]);
 export const sameContents = (a: Clip, b: Clip) => SHARED.every(k => a[k] === b[k] || JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
 /** A clip with the contents of another. */
-function withContents({ notes: _notes, lanes: _lanes, loop: _loop, follow: _follow, ...own }: Clip, from: Clip): Clip {
-  return { ...own, notes: from.notes, ...(from.lanes ? { lanes: from.lanes } : {}), ...(from.loop ? { loop: from.loop } : {}), ...(from.follow ? { follow: from.follow } : {}) };
+function withContents({ notes: _notes, lanes: _lanes, loop: _loop, follow: _follow, takes: _takes, ...own }: Clip, from: Clip): Clip {
+  return { ...own, notes: from.notes, ...(from.lanes ? { lanes: from.lanes } : {}), ...(from.loop ? { loop: from.loop } : {}), ...(from.follow ? { follow: from.follow } : {}), ...(from.takes ? { takes: from.takes } : {}) };
 }
 
 /** A clip linked to no other. */
@@ -63,10 +64,11 @@ export function tidyLinks(s: Song): Song {
   return replaced(s, by);
 }
 
-/** For copies made together: gives each a new link in place of its own, the same for those linked to each other. So they are not linked to what they were copied from. */
+/** For copies made together: gives each a new link in place of its own, the same for those linked to each other. So they are not linked to what they were copied from, nor taken for parts of the same takes. */
 export function freshLinks(): (c: Clip) => Clip {
-  const links = new Map<string, string>();
-  return c => {
+  const links = new Map<string, string>(), takes = freshTakes();
+  return was => {
+    const c = takes(was);
     if (!c.link) return c;
     if (!links.has(c.link)) links.set(c.link, uid('link'));
     return { ...c, link: links.get(c.link)! };

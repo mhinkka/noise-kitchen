@@ -1,4 +1,4 @@
-// Listens to the microphone until someone begins to play or sing, whether the song plays or the metronome clicks alone. What was heard is
+// Listens to the microphone until someone begins to play or sing, whether the song plays or stands still, with the metronome or without. What was heard is
 // kept for a while, so that the recording that starts then has the beginning too. The rules are in core/soundStart.ts.
 import { barAt } from '../core/bars';
 import { tempoAt } from '../core/songTime';
@@ -30,7 +30,7 @@ export interface HeardStart { heard: HeardBefore; join?: Joined }
 
 /** What the listener needs of the engine. */
 export interface ListenerParts {
-  takes: Pick<TakeRecorder, 'tap'>; metronome: Pick<Metronome, 'placeAt'>; transport: Transport;
+  takes: Pick<TakeRecorder, 'tap'>; metronome: Pick<Metronome, 'placeAt' | 'clicksAlong'>; transport: Transport;
   /** Where all that the app plays comes together, which the microphone may hear from the speakers. */
   output(): AudioNode;
 }
@@ -39,7 +39,7 @@ export interface ListenerParts {
 export class SoundListener {
   constructor(private readonly parts: ListenerParts) {}
 
-  /** The metronome at a time, whether it clicks alone or along with the song. */
+  /** The beat at a time, of the song or of the metronome alone; undefined with neither. */
   private placeAt(t: number): ClickPlace | undefined {
     const { metronome, transport } = this.parts;
     if (!transport.playing) return metronome.placeAt(t);
@@ -47,7 +47,13 @@ export class SoundListener {
     return { beat: beat - bar.start, bar: bar.length, bpm: tempoAt(transport.tempo, beat) };
   }
 
-  /** How the song joins in with a sound that began at time t, so that it goes on as the metronome has counted. */
+  /** The time of the click heard at a time, with that beat then, if one is. */
+  private clickAt(t: number, place: ClickPlace | undefined): number | undefined {
+    const { metronome, transport } = this.parts;
+    return place && (metronome.clicksAlong || !transport.playing) ? clickHeard(t, place) : undefined;
+  }
+
+  /** How the song joins in with a sound that began at time t, so that it goes on as the metronome has counted, or with that sound on the first beat if there is none. */
   join(t: number): Joined {
     const { metronome, transport } = this.parts, song = { ...transport.tempo, ...transport.bars };
     return joinSong(song, transport.position(), t, metronome.placeAt(t) ?? { beat: 0, bar: barAt(song, transport.position()).length, bpm: transport.bpm });
@@ -69,9 +75,9 @@ export class SoundListener {
       const own0 = played.filter(x => x.t > chunk.t - delay - RINGS);
       for (const x of levels(chunk)) {
         const t = x.t - delay, place = this.placeAt(t);
-        if (!place || place.beat < 0) continue;
+        if (place && place.beat < 0) continue;
         const leaks = own0.reduce((most, o) => (o.t > t - RINGS && o.t < t + OFF ? Math.max(most, o.level) : most), 0);
-        const began = sound.add(t, x.level, { click: clickHeard(t, place), song: leaks });
+        const began = sound.add(t, x.level, { click: this.clickAt(t, place), song: leaks });
         if (began === undefined) continue;
         on = false; // the recording has the microphone from here on
         const join = transport.playing ? undefined : this.join(began);

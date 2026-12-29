@@ -15,3 +15,29 @@
   .tk-row,.tk-lane{height:auto;min-height:42px}
   .trk-pane .trk-head .tk-all{min-height:34px}
 }
+.tk-rows{outline:none}
+/* The part of a take that is selected */
+.tk-part{position:absolute;top:0;bottom:0;box-sizing:border-box;border:2px solid var(--strong);border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--strong) 22%,transparent);pointer-events:none}
+/* In the recording editor, where the names lie over the rows, and stay in sight */
+.rec-takes{border-top:1px solid var(--edge)}
+.tk-rows.apart{position:relative}
+.tk-rows.apart :is(.tk-row,.tk-lane){height:38px;min-height:38px}
+.tk-rows.apart .tk-lane{flex:1;background:var(--lane)}
+.tk-name{position:sticky;left:4px;z-index:1;display:inline-flex;align-items:center;gap:6px;height:24px;margin-top:7px;padding:0 6px;border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--accent-ink);font-size:13px;pointer-events:none}
+.tk-name button{pointer-events:auto;min-height:0;margin:0;padding:0 6px;border:1px solid transparent;border-radius:calc(4px*var(--corner));background:none;color:inherit;font:600 12px/18px var(--cond);cursor:pointer}
+.tk-name .tk-all{border-color:color-mix(in srgb,var(--accent-ink) 35%,transparent)}
+.tk-name .tk-all.on{border-color:var(--accent-ink)}
+.tk-name button:is(:hover,:focus-visible){background:var(--hover)}
+@media (pointer:coarse){.tk-name button{padding:0 11px;line-height:26px}.tk-name{height:30px;margin-top:4px}}
+/* The borders of a selected part, here and in the recording editor (partBorders.tsx) */
+.part-border{position:absolute;top:0;bottom:0;width:11px;cursor:ew-resize;pointer-events:auto;touch-action:none;outline:none}
+.part-border-from{left:-6px}.part-border-to{right:-6px}
+.part-border::before{content:'';position:absolute;top:0;bottom:0;left:4px;width:3px;background:var(--strong);opacity:0}
+.part-border:is(:hover,:active,:focus-visible)::before{opacity:1}
+@media (pointer:coarse){.part-border{width:29px}.part-border-from{left:-15px}.part-border-to{right:-15px}.part-border::before{left:13px;opacity:.8}}
+.tk-piece .tl-notes path{fill:var(--faint)}
+.tk-piece.on .tl-notes path{fill:color-mix(in srgb,var(--clip-ink) 86.7%,transparent)}
+/* Under the piano roll, where many takes scroll by themselves. It goes sideways with the notes */
+.roll-takes{flex:none;max-height:40%;overflow:hidden auto;border-top:1px solid var(--gap);background:var(--lane);overscroll-behavior:contain}
+/* The clips of the same takes beside the one that is open */
+.rn.beside{opacity:.3;pointer-events:none}

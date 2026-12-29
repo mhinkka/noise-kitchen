@@ -3,6 +3,7 @@
 import { isAudioClip } from './audioClips';
 import { settled, writtenOver } from './chordFollow';
 import { withFades } from './clipFades';
+import { everyTake, noteTakesIn } from './noteTakes';
 import { uid } from './patch';
 import { MIN_LENGTH, type Clip, type Note, type Song, type Track } from './song';
 import { harmonyOf, playsDrums } from './songPlayback';
@@ -32,7 +33,7 @@ function fromBeat(c: Clip, beat: number): Clip[] {
   };
   if (within < HAIR) return later(k);
   // Turning the round moves its end, which would cut notes that sound there, in every round to come. A recording cannot be turned at all
-  const over = c.notes.some(n => n.start >= 0 && n.start < within - HAIR && n.start + n.length > within + HAIR);
+  const over = noteTakesIn(c).some(({ notes }) => notes.some(n => n.start >= 0 && n.start < within - HAIR && n.start + n.length > within + HAIR));
   if (!over && !isAudioClip(c)) return [resizeClip(c, 'start', beat, 0)];
   return [resizeClip(roundOf(c, k), 'start', beat, 0), ...later(k + 1)];
 }
@@ -59,7 +60,7 @@ export function clipWithin(c: Clip, { from, to }: { from: number; to: number }, 
   const end = c.start + c.length;
   if (Math.min(end, to) - Math.max(c.start, from) < MIN_LENGTH) return [];
   const cutEnd = end > to + HAIR, cutStart = c.start < from - HAIR, short = cutEnd ? resizeClip(c, 'end', to, 0) : c;
-  const parts = cutStart ? fromBeat(short, from).map(x => (near(x.start, from) && !x.loop && !drums ? heldOver(x, s, t) : x)) : [short];
+  const parts = cutStart ? fromBeat(short, from).map(x => (near(x.start, from) && !x.loop && !drums ? everyTake(x, y => heldOver(y, s, t)) : x)) : [short];
   return parts.map((x, i) => withFades(x, { ...(cutStart || i > 0 ? { in: 0 } : {}), ...(cutEnd || i < parts.length - 1 ? { out: 0 } : {}) }));
 }
 

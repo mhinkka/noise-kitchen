@@ -9,6 +9,7 @@ import { asLinks, linkOrigin, unlinkClips, withLinked, type LinkedCopy } from '.
 import { stretchedTo } from '../../core/audioTime';
 import { barsAfter } from '../../core/bars';
 import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type Clip, type Song } from '../../core/song';
+import { hasUnder } from '../../core/takeChoices';
 import { removePlaying, stackTakes } from '../../core/takePicking';
 import { bringing, broughtBy, linesCarried } from '../../core/lineMoves';
 import { copyOfClips, placeCopies, type Copied } from '../../core/trackCopy';
@@ -235,14 +236,14 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
   /** Adds a clip made elsewhere to a track, asking first if it lands on others. */
   const add = (trackId: string, clip: Clip, label: string) => { land([{ trackId, clip }], label); };
 
-  /** Removes the selected clips. Of one with other recordings under it only the one that plays goes, and the one before it comes back, unless all is to go. */
+  /** Removes the selected clips. Of one with other takes under it only the one that plays goes, and the one before it comes back, unless all is to go. */
   const remove = (all = false) => {
     if (!selected.length) return;
-    const under = all ? 0 : placedClips(song, selected).filter(p => p.clip.audio?.spares).length;
+    const under = all ? 0 : placedClips(song, selected).filter(p => hasUnder(p.clip)).length;
     if (under) {
       edits.change(s => removePlaying(s, selected), under === selected.length ? `Deleted the take that played${under > 1 ? ` in ${under} clips` : ''}` : clipsLabel('Removed', selected.length));
-      flash('The recording that was under it is back. Delete again to remove that too.');
-      focus(selected.find(id => placedClips(song, [id])[0]?.clip.audio?.spares) ?? null);
+      flash('The take that was under it is back. Delete again to remove that too.');
+      focus(selected.find(id => placedClips(song, [id]).some(p => hasUnder(p.clip))) ?? null);
       return;
     }
     edits.change(s => removeClips(s, selected), clipsLabel('Removed', selected.length));
