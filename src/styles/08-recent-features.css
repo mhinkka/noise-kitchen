@@ -83,7 +83,7 @@
 /* A tooltip with a module list is wider, so opened-up sub-patches take fewer lines; none outgrows the window */
 .tip:has(.tipmods){max-width:min(400px,calc(100vw - 16px))}
 .tip{max-height:calc(100vh - 16px);overflow:hidden}
-.tip .tipmods>b{margin-bottom:5px;font:700 12px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
+.tip .tipmods>b{margin-bottom:5px;font:var(--heading);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
 .tip .tipmods .modchips{margin:0}
 .instbtns{display:flex;flex-wrap:wrap;gap:8px}
 .lib .saved-details{margin:14px 0 0;padding:10px 0 0;border-top:1px solid var(--line);border-bottom:0;font-size:14px}

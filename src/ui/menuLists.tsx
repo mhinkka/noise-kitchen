@@ -45,6 +45,8 @@ export interface MenuItem {
   on?: boolean;
   /** Draws a separator below the entry. */
   sep?: boolean;
+  /** In a palette (see palette.tsx), written as its headings are: it does something other than add one of the things listed. */
+  action?: boolean;
   /** Belongs to no heading, though one comes before it: it stays when that is folded. */
   apart?: boolean;
   /** Draws a bar of this colour before the label: a module's family colour. */

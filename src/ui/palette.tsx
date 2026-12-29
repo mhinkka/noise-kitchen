@@ -81,7 +81,7 @@ export function Palette({ label, tip, open: saved, onOpen: save, entries, search
     <li key={'h-' + e.key} className="pal-head" style={headingColor(e.color, theme)}>{e.label}</li>
   ) : (
     <li key={e.key} className={[e.sep && 'pal-sep', e.remove && 'pal-own'].filter(Boolean).join(' ') || undefined}>
-      <button className="pal-entry" data-entry="" {...tipAttrs(e, 'right')} onClick={b => { letGo(b); choose(e); }}>
+      <button className={'pal-entry' + (e.action ? ' pal-action' : '')} data-entry="" {...tipAttrs(e, 'right')} onClick={b => { letGo(b); choose(e); }}>
         {e.color && <i className="pm-bar" style={{ background: e.color }} />}<span>{e.label}</span>{e.badge && <span className="pm-badge">{e.badge}</span>}
       </button>
       {e.remove && <DeleteButton remove={e.remove} />}

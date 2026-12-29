@@ -1,5 +1,7 @@
 /* Page basics, the toolbar, its menus and the load meter. */
-:root{color-scheme:dark;--acc:var(--accent);--cond:'Barlow Condensed','Arial Narrow',sans-serif}
+:root{color-scheme:dark;--acc:var(--accent);--cond:'Barlow Condensed','Arial Narrow',sans-serif;
+  /* The small capitals over a list, wherever there are some */
+  --heading:700 13px/1.2 var(--cond)}
 *{box-sizing:border-box;min-width:0}
 html,body,#root{height:100%}
 /* Safari on an iPad adjusts the size of small text by itself, and with anything but none here, 100% too, puts text made smaller by zoom back to its full size (decision 164) */
@@ -69,7 +71,7 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .loadm-ui-k{color:var(--focus-ink)}
 .loadm-rack{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 6px;font-size:14px}
 .loadm-rack b{flex:1;color:var(--mute)}
-.loadm-head{margin:2px 6px 6px;font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.loadm-head{margin:2px 6px 6px;font:var(--heading);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .loadm-note{margin:6px;color:var(--mute);font-size:12px;line-height:1.35}
 .op{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
 .op input{width:70px;accent-color:var(--acc)}

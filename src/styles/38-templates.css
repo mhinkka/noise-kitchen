@@ -2,9 +2,13 @@
 .lib.ovl.tpl-dialog{width:min(600px,100%)}
 .tpl-dialog h4{margin:16px 0 8px}
 .tpl-first{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
-.tpl-list li{flex-wrap:wrap}
-.tpl-list li>div{flex:1 1 200px;min-width:0}
-.tpl-list .tpl-name{font:inherit;width:100%;margin-bottom:4px}
+.tpl-list>li{flex-wrap:wrap}
+.tpl-list>li>div{flex:1 1 200px;min-width:0}
+.tpl-desc textarea{min-height:64px}
+.tpl-edit .sharerow{flex-wrap:wrap}
+.tpl-list .tpl-about{--md-max:120px;font-size:13px;color:var(--mute);margin:2px 0 4px}
+.tpl-list>li>.modchips{flex:1 1 100%;display:block;margin:0}
+.tpl-list .modchips .modgroup,.tpl-list .md span{font-size:inherit;color:inherit}
 .tpl-default{font-style:normal;font-weight:600;color:var(--accent-ink);padding:0 14px}
-.lib.ovl.tpl-dialog .tpl-list button:not(.card):not(.close){min-height:36px;padding:5px 10px}
-@media (any-pointer:coarse){.lib.ovl.tpl-dialog .tpl-list button:not(.card):not(.close){min-height:44px}}
+.lib.ovl.tpl-dialog .tpl-list>li>button:not(.card):not(.close){min-height:36px;padding:5px 10px}
+@media (any-pointer:coarse){.lib.ovl.tpl-dialog .tpl-list>li>button:not(.card):not(.close){min-height:44px}}

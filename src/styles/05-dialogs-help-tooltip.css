@@ -28,8 +28,8 @@
 .note.bad{background:var(--accent-bg-soft);border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
 .empty{margin:0 0 8px;font-size:14px;color:var(--mute)}
 .saved{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.saved li{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:calc(8px*var(--corner));background:var(--raised)}
-.saved li>div{flex:1;display:flex;flex-direction:column}
+.saved>li{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:calc(8px*var(--corner));background:var(--raised)}
+.saved>li>div{flex:1;display:flex;flex-direction:column}
 .saved li span{font-size:12px;color:var(--mute)}
 .filebtns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .filepick{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--lifted);cursor:pointer}

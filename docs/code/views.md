@@ -19,6 +19,10 @@ Never keep `def.color`, nor copy a definition without `liveColor` (`core/moduleG
 - A new control outside the rack, the lanes and the editors that is in none of those must be added there: in the first list, or in the second if the app places its box in pixels of the window.
 - Pixels counted against such controls are multiplied by `controlSize()`. See decision 164.
 
+## Headings of lists
+
+The small capitals over the lists of the palettes, menus, tooltips and the CPU meter are one font, `--heading` (`01-base-toolbar.css`): use it for a new heading, and change its size there. In a palette, an entry that does something else than add one of the things listed, as *New instrument* and *Libraries…*, has `action` and is written in it too.
+
 ## Toolbars
 
 Each is a `Toolbar` (`ui/toolbar.tsx`), which keeps to one line by the rule in `core/toolbarFit.ts` and moves the rest into its ⋯ menu (`ui/toolsMenu.tsx`).

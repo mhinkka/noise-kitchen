@@ -38,7 +38,7 @@ What is kept in the browser, and what leaves or enters it. Part of the guide to 
 
 ## Rack templates
 
-A template is a rack that a new instrument begins with ([plan](../rack-templates-plan.md), decision 209). `core/rackTemplates.ts` has the rules, `presets/templates.ts` the built-in ones and `ui/templates/` the store, the menu entries and the dialog. **Where the user asks for a new, empty rack, give `defaultTemplate().patch`,** not `{ modules: [], cables: [] }`; a rack the app is to fill itself, as an import does, stays empty.
+A template is a rack that a new instrument begins with ([plan](../rack-templates-plan.md), decision 209). `core/rackTemplates.ts` has the rules, `presets/templates.ts` the built-in ones and `ui/templates/` the store, the menu entries and the dialog. **Where the user asks for a new, empty rack, give `defaultTemplate().patch`,** not `{ modules: [], cables: [] }`; a rack the app is to fill itself, as an import does, stays empty. The description of a template is stored as `desc` of its Patch, and `ownTemplate` takes it out on reading, so that a new instrument does not get it.
 
 ## Deleting what is saved
 

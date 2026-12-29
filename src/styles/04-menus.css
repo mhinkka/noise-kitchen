@@ -15,7 +15,7 @@
 /* Family headings in the module menus. They stay pinned at the top while their family scrolls past:
    under the search box where there is one (--pm-head-top). */
 .pm-head{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:7px 14px 3px;background:var(--menu);
-  color:var(--hc,var(--faint));font:700 11px/1.2 var(--cond);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid var(--edge)}
+  color:var(--hc,var(--faint));font:var(--heading);letter-spacing:.08em;text-transform:uppercase;border-top:1px solid var(--edge)}
 .pm-head:first-child,.pm-searchrow+.pm-head{border-top:0}
 :is(.pm-list,.pm-sub):has(>.pm-searchrow) .pm-head{top:var(--pm-head-top,37px)}
 /* A menu drawn over the page, from a button in a dialog: over the dialogs, under the tooltip */

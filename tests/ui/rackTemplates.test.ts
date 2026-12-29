@@ -12,7 +12,7 @@ import { setSettings } from '../../src/ui/settings';
 import { sampleHolders } from '../../src/ui/samples/sampleHolders';
 import { songFromPatch } from '../../src/core/song';
 import { newEntries } from '../../src/ui/templates/templateMenu';
-import { defaultTemplate, ownTemplates, renameTemplate, setDefaultTemplate, templateStore } from '../../src/ui/templates/templateStore';
+import { defaultTemplate, editTemplate, ownTemplates, setDefaultTemplate, templateStore } from '../../src/ui/templates/templateStore';
 import { voicePatch } from '../fixtures';
 
 let store: Map<string, string>;
@@ -44,6 +44,21 @@ describe('a rack template', () => {
     expect(PRESETS.some(p => BUILTIN_TEMPLATES.some(t => t.patch === p.patch))).toBe(false);
   });
 
+  it('has a description of its own, which an instrument made from it does not get', () => {
+    templateStore.save('My start', named(), 'Add a **filter**');
+    expect(ownTemplates()[0].desc).toBe('Add a **filter**');
+    expect(ownTemplates()[0].patch).not.toHaveProperty('desc');
+    expect(editTemplate('My start', 'My start', 'Add an LFO')).toBe(true);
+    expect(ownTemplates()[0]).toMatchObject({ name: 'My start', desc: 'Add an LFO' });
+    const from = newEntries('', () => {})[1];
+    if (from.kind !== 'sub') throw new Error('not the entries expected');
+    const own = from.items.find(e => e.key === 'template:my:My start');
+    expect(own).toMatchObject({ title: 'Add an LFO', markdown: true });
+    expect(own && 'modules' in own && own.modules?.length).toBeGreaterThan(0);
+    editTemplate('My start', 'My start', ' ');
+    expect(ownTemplates()[0]).not.toHaveProperty('desc');
+  });
+
   it('holds on to the samples it plays', () => {
     templateStore.save('Sampled', { modules: [{ id: 'a', type: 'sampler', params: {}, sample: 'kept' }], cables: [] });
     expect(sampleHolders(songFromPatch(voicePatch())).find(h => h.ids.has('kept'))?.where).toBe('Rack template “Sampled”');
@@ -71,10 +86,10 @@ describe('the default template', () => {
     expect(defaultTemplate().patch.modules.length).toBeGreaterThan(3);
     setDefaultTemplate(mine('Voice'));
     expect(defaultTemplate().patch.modules).toEqual([]);
-    expect(renameTemplate('Voice', 'Bare')).toBe(true);
+    expect(editTemplate('Voice', 'Bare', '')).toBe(true);
     expect(defaultTemplate()).toMatchObject(mine('Bare'));
     templateStore.save('Other', named());
-    expect(renameTemplate('Other', 'bare')).toBe(false);
+    expect(editTemplate('Other', 'bare', '')).toBe(false);
     expect(ownTemplates().map(t => t.name)).toEqual(['Other', 'Bare']);
   });
 
