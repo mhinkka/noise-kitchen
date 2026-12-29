@@ -9,7 +9,9 @@ export function SmallDialog({ id, title, className = '', onCancel, buttons, resi
   useEffect(() => {
     // One may be opened from another: only the last, which is on top, is closed
     const onTop = () => [...document.querySelectorAll('.overlay')].at(-1) === over.current;
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && onTop()) { e.stopPropagation(); onCancel(); } };
+    // A field with something typed in it that Esc takes back says so with data-own-esc
+    const own = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('[data-own-esc]');
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && onTop() && !own(e)) { e.stopPropagation(); onCancel(); } };
     addEventListener('keydown', esc, true);
     return () => removeEventListener('keydown', esc, true);
   }, [onCancel]);

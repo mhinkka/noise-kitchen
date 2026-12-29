@@ -170,7 +170,7 @@ export function useRecording({ engine, song, track, edits, show, flash }: {
       const clips = recordedClips(s, { ...t, secs: kept.secs }, kept.sample), put = (x: Song) => putTake(x, t.trackId, clips);
       const ids = clips.map(c => c.id), takes = Math.max(...put(s).tracks.flatMap(x => x.clips.filter(c => c.audio && ids.includes(c.id)).map(c => choiceCount(c.audio!))));
       e.change(put, `Recorded a take on “${tr ? trackName(tr) : 'a track'}”`);
-      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? (takes > 1 ? `There are ${takes} takes here now. Click the number on the clip to choose one, or to pick the best parts of each.` : 'The take is on the track. Drag it to move it, and its edges to trim it.'));
+      say(t.full ? 'The take was as long as a recording can be, so it stopped there.' : kept.warning ?? (takes > 1 ? `The new recording plays, and what was here is kept under it. Click ${takes}/${takes} on the clip to switch between them. Deleting the clip deletes only the one that plays.` : 'The take is on the track. Drag it to move it, and its edges to trim it.'));
     } catch (err) {
       say(err instanceof Error ? err.message : 'The take could not be kept.');
     }

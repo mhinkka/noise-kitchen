@@ -16,6 +16,8 @@ export interface Rounds {
   count: number;
   /** The round that plays, from 0. */
   now: number;
+  /** Those left to choose from, in order, once some were deleted; missing means all. */
+  kept?: readonly number[];
 }
 
 /** The most rounds a recording can have. */
@@ -27,10 +29,22 @@ const NEARLY = 0.05;
 export function sanitizeRounds(x: unknown): Rounds | undefined {
   const r = x as Partial<Record<keyof Rounds, unknown>> | null;
   if (!r || typeof r !== 'object') return undefined;
-  const { first, each, count, now } = r;
+  const { first, each, count, now, kept } = r;
   const time = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   if (!time(first) || !time(each) || !Number.isInteger(count) || (count as number) < 2 || (count as number) > MAX_ROUNDS) return undefined;
-  return { first, each, count: count as number, now: Number.isInteger(now) ? Math.max(0, Math.min((count as number) - 1, now as number)) : 0 };
+  const plays = Number.isInteger(now) ? Math.max(0, Math.min((count as number) - 1, now as number)) : 0;
+  const left = Array.isArray(kept) ? [...new Set([...kept, plays])].filter(k => Number.isInteger(k) && k >= 0 && k < (count as number)).sort((a, b) => a - b) : undefined;
+  return { first, each, count: count as number, now: plays, ...(left && left.length < (count as number) ? { kept: left } : {}) };
+}
+
+/** The rounds there are to choose from. */
+export const roundsLeft = (r: Rounds): readonly number[] => r.kept ?? Array.from({ length: r.count }, (_, k) => k);
+
+/** The rounds without one of them; if that is the one that plays, the one before it does, or else the next. undefined where it is the only one. */
+export function withoutRound(r: Rounds, k: number): Rounds | undefined {
+  const left = roundsLeft(r), i = left.indexOf(k);
+  if (left.length < 2) return undefined;
+  return i < 0 ? r : { ...r, kept: left.filter(x => x !== k), now: r.now === k ? left[i ? i - 1 : 1] : r.now };
 }
 
 /** How far into the recording a round begins, in seconds: below 0 for a first one that the recording began in the middle of. */

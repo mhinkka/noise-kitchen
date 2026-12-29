@@ -26,6 +26,7 @@
 .rec-piece .tl-fade-in b{left:17px}
 .rec-piece .tl-fade-out b{right:17px}
 .rec-piece .tl-round{position:absolute;left:3px;bottom:3px;min-height:0;margin:0;padding:0 7px;border:1px solid color-mix(in srgb,var(--shade) 40%,transparent);border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--accent-ink);font:600 13px/20px var(--cond);cursor:pointer}
+.trk-pane .tl-roundword{display:none}
 .rec-db{width:62px}
 /* The marks at the hits: a line that lets presses through, and a flag under the handles of the fades that takes them */
 .rec-hit{position:absolute;top:0;bottom:0;width:1px;background:var(--accent-ink);opacity:.6;pointer-events:none}
@@ -45,5 +46,15 @@
 .rec-editor.alone .rec-piece{touch-action:auto}
 /* While Split is on, a press anywhere on a piece splits it */
 .rec-editor.splitting .rec-piece{cursor:crosshair;touch-action:auto}
-.rec-editor.splitting :is(.tl-fade,.rec-gain,.tl-edge,.tl-stretch,.tl-round){pointer-events:none}
+/* While Select part is on, a drag anywhere selects */
+.rec-editor.parting :is(.rec-area,.rec-piece){cursor:text;touch-action:none}
+/* As wide as most of what it says, so that the tools beside it stay in place as a part is dragged */
+.rec-editor .roll-says{min-width:190px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rec-part{position:absolute;top:0;bottom:0;box-sizing:border-box;background:color-mix(in srgb,var(--strong) 26%,transparent);border:solid var(--strong);border-width:0 1px;pointer-events:none}
+.rec-border{position:absolute;top:0;bottom:0;width:11px;cursor:ew-resize;pointer-events:auto;touch-action:none;outline:none}
+.rec-border-from{left:-6px}.rec-border-to{right:-6px}
+.rec-border::before{content:'';position:absolute;top:0;bottom:0;left:4px;width:3px;background:var(--strong);opacity:0}
+.rec-border:is(:hover,:active,:focus-visible)::before{opacity:1}
+@media (pointer:coarse){.rec-border{width:29px}.rec-border-from{left:-15px}.rec-border-to{right:-15px}.rec-border::before{left:13px;opacity:.8}}
+.rec-editor:is(.splitting,.parting) :is(.tl-fade,.rec-gain,.tl-edge,.tl-stretch,.tl-round){pointer-events:none}
 @media (pointer:coarse){.rec-hit button{width:24px;height:28px;top:26px}.rec-gain{height:25px;margin-top:-12.5px}.rec-gain::before{inset:12px 0}.rec-gain:active::before{inset:11px 0}.rec-piece .tl-edge{width:min(16px,30%)}.rec-piece .tl-fade{width:20px;height:20px}.rec-piece .tl-stretch{width:28px;height:28px}.rec-piece .tl-stretch::after{inset:-10px}.tl-clip.sel.rec-piece .tl-stretch:not(.tight)~.tl-fit{right:32px;bottom:3px}.tl-clip.sel.rec-piece .tl-stretch:not(.tight)~.tl-round{left:32px}}

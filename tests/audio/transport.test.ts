@@ -350,7 +350,7 @@ describe('Transport', () => {
     });
   });
 
-  it('goes on from the start of its loop once that ends sooner than where it is, but not if it was past the loop', () => {
+  it('goes on from the start of its loop once that is elsewhere than where it is, but may be moved out of it', () => {
     const s = song([note(60, 0, 1), note(62, 6, 1)]);
     load(loopSong(s, 0, 8));
     transport.play();
@@ -359,10 +359,30 @@ describe('Transport', () => {
     run(5.5);
     expect(transport.position()).toBeLessThan(2);
     transport.seek(5);
-    transport.setSong(loopSong(s, 0, 3), songEnginePatch(loopSong(s, 0, 3)));
+    load({ ...loopSong(s, 0, 2), bpm: 60 }); // another change of the song
     run(6.5);
     expect(transport.position()).toBeGreaterThan(5);
+    load(loopSong(s, 20, 24));
+    run(7);
+    expect(transport.position()).toBeGreaterThanOrEqual(20 - 0.1);
+    expect(transport.position()).toBeLessThan(24);
     transport.stop();
+  });
+
+  it('has its playhead go to the nearest place in a loop that is made or switched on elsewhere, while it stands still', () => {
+    const s = song([note(60, 0, 1)]);
+    load(s);
+    const after = (from: number, next: Song) => { load(s); transport.seek(from); load(next); return transport.position(); };
+    expect(after(1, loopSong(s, 4, 6))).toBe(4);
+    expect(after(7, loopSong(s, 4, 6))).toBe(6);
+    expect(after(5, loopSong(s, 4, 6))).toBe(5);
+    const off = { ...s, loop: { start: 4, end: 6, off: true } };
+    expect(after(1, off)).toBe(1);
+    load(loopSong(s, 4, 6));
+    expect(transport.position()).toBe(4);
+    transport.seek(1);
+    load(loopSong(s, 4, 6));
+    expect(transport.position()).toBe(1);
   });
 
   it('keeps its place over a restart of the audio, whose clock starts again from zero', () => {

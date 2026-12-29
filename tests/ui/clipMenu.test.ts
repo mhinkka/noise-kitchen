@@ -21,7 +21,7 @@ describe('the menu of a clip', () => {
       ['split', 'silence', 'whole'], ['copy', 'cut', 'dup'], ['grid'], ['remove', 'all']]);
     expect(groups(facts)).toEqual([['edit', 'humanize', 'bounce'], ['Playback: repeat loop'], ['split'], ['copy', 'cut', 'dup', 'duplinked'], ['grid', 'gridlinked'], ['remove', 'all']]);
     const more = { ...facts, crossfades: true, stacks: true, take: { ...take, levels: [[0, 0.5]] as const, fadeIn: 1, rounds: { first: 1, each: 1, count: 2, now: 0 } } };
-    expect(groups(more)[1]).toEqual(expect.arrayContaining(['Volume: louder quieter level nolevels crossfade nofades', 'Takes: round stack']));
+    expect(groups(more)[1]).toEqual(expect.arrayContaining(['Volume: louder quieter level nolevels crossfade nofades', 'Takes: round stack onetake']));
   });
   it('leaves out what the recording editor has no use for, and what a place in the grid cannot do', () => {
     expect(has({ ...facts, take, where: 'editor' })).not.toContain('edit');
@@ -31,9 +31,10 @@ describe('the menu of a clip', () => {
     const editor = { ...facts, take, where: 'editor' as const, hits: { grid: false, done: ['cuthits'] } };
     expect(groups(editor)[0][0]).toBe('Beat: cuthits onbeat stretchbeat fit heard');
     expect(off({ ...editor, unheard: 'It repeats.' })).toContain('heard');
-    expect(off(editor)).toEqual(['cuthits', 'onbeat', 'stretchbeat']);
-    expect(off({ ...editor, hits: { grid: true, done: [] } })).toEqual([]);
-    expect(off({ ...editor, allSelected: true, hits: { grid: true, done: ['stretchbeat'] } })).toEqual(['stretchbeat', 'all']);
+    // Nothing was copied here, so there is nothing to paste
+    expect(off(editor)).toEqual(['cuthits', 'onbeat', 'stretchbeat', 'paste']);
+    expect(off({ ...editor, hits: { grid: true, done: [] } })).toEqual(['paste']);
+    expect(off({ ...editor, allSelected: true, hits: { grid: true, done: ['stretchbeat'] } })).toEqual(['stretchbeat', 'paste', 'all']);
     expect(groups({ ...editor, where: 'slot' })[0][0]).toBe('Beat: stretchbeat fit');
     expect(has({ ...facts, take })).not.toContain('cuthits');
   });

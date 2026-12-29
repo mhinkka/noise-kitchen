@@ -263,7 +263,11 @@
 .tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:var(--mute);font-size:13px;line-height:1.35}
 .tl-fitabout.wrong{color:var(--bad-pale)}
 .tl-roundlist{max-height:min(50vh,420px);overflow-y:auto}
-.tl-roundlist button{width:100%}
+.tl-roundrow{display:flex}
+.tl-roundrow button{flex:1;min-width:0}
+.tl-roundrow .tl-rounddel{flex:none;justify-content:center;width:34px;padding:0;color:var(--mute)}
+.tl-roundrow .tl-rounddel:is(:hover,:focus-visible){color:var(--bad-pale)}
+@media (any-pointer:coarse){.tl-roundrow .tl-rounddel{width:44px}}
 /* The fades of a recording (ui/tracks/clipFades.tsx): what they take away is shaded, and a handle at each top corner sets them */
 .tl-shade{position:absolute;inset:0;width:100%;height:100%;fill:#000a;pointer-events:none}
 .tl-fade{position:absolute;top:1px;width:10px;height:10px;box-sizing:border-box;border:1px solid var(--gap);border-radius:50%;background:var(--strong);cursor:ew-resize;opacity:0;touch-action:none}
@@ -370,3 +374,4 @@
 .recsounds li>span{flex:1;min-width:150px;color:var(--mute);font-size:13px}
 .recsounds li>span.mixed{color:var(--warn)}
 .lib .recsounds button{min-height:32px;min-width:36px;padding:2px 10px}
+.ovl-choice+.empty{margin:10px 0 0}

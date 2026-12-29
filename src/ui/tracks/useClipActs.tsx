@@ -8,8 +8,8 @@ import { withFades } from '../../core/clipFades';
 import { showClips } from '../../core/clipLook';
 import { crossfadeOverlaps } from '../../core/clipOverlap';
 import { loopSong, putClip, type Clip, type Song } from '../../core/song';
-import { stackTakes } from '../../core/takePicking';
-import { withoutSpares } from '../../core/takeChoices';
+import { droppingTakes, stackTakes } from '../../core/takePicking';
+import { withoutOthers } from '../../core/takeChoices';
 import type { BounceWhat } from '../../core/bounce';
 import { clearedLine, withoutLine } from '../../core/clipPainting';
 import { joinsOf, wholeAgain } from '../../core/joinClips';
@@ -91,7 +91,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   const turn = (back: boolean) => change(c => withBack(c, back, song), `Turned ${one ? 'a recording' : 'recordings'} ${back ? 'round' : 'forwards again'}`);
   const copy = (cut: boolean) => {
     const { n, more } = clips.copy();
-    if (cut) clips.remove();
+    if (cut) clips.remove(true);
     flash(`${cut ? 'Cut' : 'Copied'} ${n === 1 ? 'the clip' : `${n} clips`}. Paste puts ${n === 1 ? 'it' : 'them'} where the mouse is on a lane, or else at the playhead.${more}`);
   };
   /** Selects what recordings were joined into: it goes on under the id of the first of each track. */
@@ -124,7 +124,7 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'copy' || act === 'cut') copy(act === 'cut');
     else if (act === 'repeat') clips.toggleRepeat();
     else if (act === 'loop') { if (span) edits.change(s => loopSong(s, span.start, span.end), 'Looped the song over a clip'); }
-    else if (act === 'remove') clips.remove();
+    else if (act === 'remove' || act === 'removeall') clips.remove(act === 'removeall');
     else if (pickFollow(act, selected, () => songNow.current, edits, engine.ctx, flash)) return true;
     else if (!take) return false;
     else if (act === 'louder' || act === 'quieter') change(c => withGain(c, act === 'louder' ? GAIN_STEP_DB : -GAIN_STEP_DB), `Made ${one ? 'a recording' : 'recordings'} ${act}`);
@@ -139,8 +139,8 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     else if (act === 'tune') setTuning({ x, y });
     else if (act === 'silence') setSilencing({ x, y });
     else if (act === 'back') turn(!take.back);
-    else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Stacked recordings as takes');
-    else if (act === 'onetake') change(withoutSpares, 'Kept only the take that plays');
+    else if (act === 'stack') edits.change(s => stackTakes(s, [clipId]), 'Kept one recording playing where they overlap');
+    else if (act === 'onetake') edits.change(s => droppingTakes(s, selected, withoutOthers), 'Deleted the other takes');
     else if (lineOfAct(act)) change(c => withoutLine(c, lineOfAct(act)!), clearedLine(lineOfAct(act)!, selected.length));
     else if (act === 'nofades') change(c => withFades(c, { in: 0, out: 0 }), 'Removed the fades');
     else if (act === 'crossfade') edits.change(s => crossfadeOverlaps(s, selected), 'Crossfaded recordings');

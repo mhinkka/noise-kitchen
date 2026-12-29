@@ -68,7 +68,7 @@ export function CategoryPicker({ store, id, value, disabled, onChange }: {
         : `No saved ${store.noun} is in “${current}”.`}</p>}
       {adding && !disabled && (
         <div className="catrow">
-          <input ref={input} value={typed} maxLength={MAX_CATEGORY} placeholder="New category name" aria-label="New category name"
+          <input ref={input} data-own-esc="" value={typed} maxLength={MAX_CATEGORY} placeholder="New category name" aria-label="New category name"
             onChange={e => { setTyped(e.target.value); setError(''); }}
             onKeyDown={e => {
               // Enter adds the category rather than submitting the dialog's form; Esc stops adding, not the dialog

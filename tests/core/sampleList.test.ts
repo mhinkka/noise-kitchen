@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleCategories } from '../../src/core/categories';
 import { SAMPLE_ID } from '../../src/core/audioClips';
 import { isLoadedId, newSampleId } from '../../src/core/sampleId';
-import { onShelf, pickSamples, sortSamples, unusedOf, type SampleRow } from '../../src/core/sampleList';
+import { looseUnusedOf, onShelf, pickSamples, sortSamples, unusedOf, type SampleRow } from '../../src/core/sampleList';
 
 const A: SampleRow = { id: 'a', name: 'Kick 10', builtin: false, category: 'Drums', size: 10, secs: 2, added: 5 };
 const B: SampleRow = { id: 'b', name: 'kick 2', builtin: false, size: 30 };
@@ -30,6 +30,7 @@ describe('the list of samples', () => {
   it('knows those nothing uses, without the app’s own', () => {
     expect(unusedOf([A, B, C], id => (id === 'a' ? 2 : 0))).toEqual(['b']);
     expect(unusedOf([C], () => 0)).toEqual([]);
+    expect(looseUnusedOf([{ ...A, category: undefined }, { ...B, category: 'Drums' }, C], () => 0)).toEqual(['a']);
   });
   it('shows those of a category whatever its case, those in none, and the app’s own', () => {
     const on = (s: Parameters<typeof onShelf>[1]) => ids([A, B, C].filter(r => onShelf(r, s)));

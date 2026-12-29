@@ -94,6 +94,7 @@ describe('NoteRecorder', () => {
 
     it('goes on for as long as a loop comes back to it', () => {
       load(song({ loop: { start: 2, end: 4 } }));
+      transport.seek(0); // with a run-up
       recorder.start(BOUNDS);
       transport.play();
       press(60, 2.05, 2.55);

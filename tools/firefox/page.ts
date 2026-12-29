@@ -467,10 +467,10 @@ async function checks() {
     await until('The notes of the other clip', () => notes().length === 16);
     must(all('.roll-part')[0]?.style.width === range, 'the other clip does not show the loop');
   });
-  await check('starts in the loop when the playhead is outside it', async () => {
+  await check('has the playhead in the loop, and goes on from there', async () => {
     await open({ song: { ...testSong(), loop: { start: 8, end: 12 } }, welcome: 1, settings: { view: 'tracks' } });
     await closeDialogs();
-    must(place() === '1.1', `the playhead starts at ${place()}`);
+    await until('The playhead at the start of the loop', () => place() === '3.1');
     await press(/^Play the song$/);
     await until('The song in its loop', () => /^3\./.test(place()));
     await press(/^Stop the song$/);

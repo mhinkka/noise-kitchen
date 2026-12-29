@@ -3,7 +3,7 @@
 // and changing which one plays; laying takes over each other and picking parts of them are in core/takePicking.ts. Pure rules. See decision 104.
 import type { AudioTake } from './audioClips';
 import type { Clip } from './song';
-import { isWhole, withRound } from './takeRounds';
+import { isWhole, roundsLeft, withoutRound, withRound } from './takeRounds';
 
 /** A recording that lies under the one that plays. off: how many beats later than that one's `at` its own is. */
 export type SpareTake = Pick<AudioTake, 'sample' | 'secs' | 'gain' | 'levels' | 'bends' | 'follow' | 'rounds' | 'bpm' | 'paces' | 'semis' | 'back'> & { off: number };
@@ -53,13 +53,14 @@ export interface TakeChoice { take: number; round?: number }
 
 /** All that a clip can play, from the oldest: each recording, or each of its rounds. */
 export const choicesOf = (a: AudioTake): TakeChoice[] =>
-  takesIn(a).flatMap((t, take) => (t.rounds ? Array.from({ length: t.rounds.count }, (_, round) => ({ take, round })) : [{ take }]));
+  takesIn(a).flatMap((t, take) => (t.rounds ? roundsLeft(t.rounds).map(round => ({ take, round })) : [{ take }]));
 
 /** How many choices a clip has; 1 when there is nothing to choose. */
-export const choiceCount = (a: AudioTake) => (a.rounds?.count ?? 1) + (a.spares?.others ?? []).reduce((n, t) => n + (t.rounds?.count ?? 1), 0);
+export const choiceCount = (a: AudioTake) => [a, ...(a.spares?.others ?? [])].reduce((n, t) => n + countOf(t), 0);
+const countOf = ({ rounds }: Pick<AudioTake, 'rounds'>) => (rounds ? rounds.kept?.length ?? rounds.count : 1);
 
 /** Which of them plays. */
-export const choiceNow = (a: AudioTake) => (a.spares?.others.slice(0, a.spares.now) ?? []).reduce((n, t) => n + (t.rounds?.count ?? 1), 0) + (a.rounds?.now ?? 0);
+export const choiceNow = (a: AudioTake) => (a.spares?.others.slice(0, a.spares.now) ?? []).reduce((n, t) => n + countOf(t), 0) + (a.rounds ? roundsLeft(a.rounds).indexOf(a.rounds.now) : 0);
 
 /** Whether a choice is only a part of a round, begun in the middle of it or broken off. */
 export function isPart(a: AudioTake, k: number): boolean {
@@ -74,6 +75,37 @@ export function withChoice(c: Clip, k: number): Clip {
   if (!pick) return c;
   const at = c.audio.spares?.now ?? 0, there = pick.take === at ? c : { ...c, audio: withTakes(c.audio, takesIn(c.audio), pick.take) };
   return pick.round === undefined ? there : withRound(there, pick.round);
+}
+
+/** A clip without the recording that plays, and its rounds: the one before it plays again, or else the next. undefined where there is no other. Its fades were for the one that is gone. */
+export function withoutPlaying(c: Clip): Clip | undefined {
+  const { audio } = c, now = audio?.spares?.now;
+  if (!audio || now === undefined) return undefined;
+  const { fadeIn: _in, fadeOut: _out, spares, ...next } = withTakes(audio, takesIn(audio), now ? now - 1 : 1), place = Math.max(0, now - 1);
+  const others = spares!.others.filter((_, i) => i !== place);
+  return { ...c, audio: { ...next, ...(others.length ? { spares: { now: place, others } } : {}) } };
+}
+
+/** A clip without one of its choices; if that is the one that plays, the one before it does, or else the next. undefined where it has no other. */
+export function withoutChoice(c: Clip, k: number): Clip | undefined {
+  if (!c.audio || choiceCount(c.audio) < 2) return undefined;
+  const pick = choicesOf(c.audio)[k];
+  if (!pick) return c;
+  // The one that takes its place plays first, so that only one that does not play is ever taken out
+  const { audio } = choiceNow(c.audio) === k ? withChoice(c, k ? k - 1 : 1) : c, now = audio!.spares?.now ?? 0;
+  const all = takesIn(audio!).map((t, i) => {
+    if (i !== pick.take) return t;
+    const rounds = pick.round === undefined || !t.rounds ? undefined : withoutRound(t.rounds, pick.round);
+    return rounds && { ...t, rounds };
+  });
+  return { ...c, audio: withTakes(audio!, all.filter(t => !!t), now - (now > pick.take && !all[pick.take] ? 1 : 0)) };
+}
+
+/** A clip that can only play what it plays now: neither other recordings nor other rounds. The recordings stay among the samples. */
+export function withoutOthers(c: Clip): Clip {
+  const { audio, ...rest } = withoutSpares(c);
+  if (!audio || choiceCount(c.audio!) < 2) return c;
+  return { ...rest, audio: audio.rounds ? { ...audio, rounds: { ...audio.rounds, kept: [audio.rounds.now] } } : audio };
 }
 
 /** A clip that keeps only the recording that plays, with its rounds. The others stay among the samples. */

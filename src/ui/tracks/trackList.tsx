@@ -78,7 +78,7 @@ import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { SnapChoice } from './snapChoice';
 import { beatOfLine, CursorLine, placeOfPlayhead, timelineCursor, type CursorAt, useCursorInSight, useTellCursor } from './timelineCursor';
 import { useTellWindow } from './timelineWindow';
-import { useDraft, type SongEdits } from './songEdits';
+import { leaveLoop, useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
 import type { FrozenView } from '../useFrozenTracks';
 import { TrackHeader, type TrackActions } from './trackHeader';
@@ -417,7 +417,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
     else if (act === 'tempo') setTempo({ x: menu!.x, y: menu!.y, beat: snapTo(menu!.beat!, grid) });
     else if (act === 'new') clips.addAt(menu!.trackId!, menu!.beat!);
     else if (act === 'chords') chordWriter(menu!.trackId)?.run();
-    else if (act === 'play') transport.seek(menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid));
+    else if (act === 'play') { const to = menu!.trackId ? menu!.beat! : snapTo(menu!.beat!, grid); transport.seek(to); leaveLoop(song, edits, to); }
     else if (act === 'insertbars') setBars({ x: menu!.x, y: menu!.y, beat: menu!.beat! });
     else if (act === 'deletebars') deleteLoopBars(song, edits);
     else if (act === 'paste' || act === 'pastelinked') pasteFrom(menu!.trackId!, snapTo(menu!.beat!, grid), act === 'pastelinked');

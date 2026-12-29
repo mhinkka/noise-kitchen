@@ -9,7 +9,7 @@ import { barStep, snapTo, type Grid } from '../../core/timeline';
 import { useRaf } from '../hooks';
 import { LoopStrip } from './loopStrip';
 import { pressDrag } from './pressDrag';
-import type { Draft, SongEdits } from './songEdits';
+import { leaveLoop, type Draft, type SongEdits } from './songEdits';
 import { KeyMarks } from './keyMarks';
 import { removeKey } from '../../core/songKey';
 import { MeterMarks } from './meterMarks';
@@ -47,7 +47,9 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
       if (beat !== last) transport.seek(last = beat);
     };
     go(e.clientX, e.altKey);
-    pressDrag(e, { scroller, inset, sideways: true, move: p => go(p.clientX, p.altKey) });
+    // Only where it is let go counts: a drag may pass out of the loop and back
+    const placed = () => leaveLoop(song, edits, last);
+    pressDrag(e, { scroller, inset, sideways: true, move: p => go(p.clientX, p.altKey), drop: placed, click: placed });
   };
   const keys = (e: React.KeyboardEvent) => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], at = transport.position();
@@ -56,6 +58,7 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
     else if (e.key === 'PageDown') transport.seek(barEarlier(song, at));
     else if (by) transport.seek(Math.max(0, Math.round(at) + by));
     else return;
+    leaveLoop(song, edits, transport.position());
     e.preventDefault();
   };
 

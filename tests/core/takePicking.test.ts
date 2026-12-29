@@ -6,8 +6,8 @@ import { recordedClips } from '../../src/core/recordedTake';
 import { sampleUses } from '../../src/core/sampleUse';
 import { putClip, sanitizeSong, songFromPatch, type Clip, type Song } from '../../src/core/song';
 import { secondsBetween } from '../../src/core/songTime';
-import { choiceCount, choiceNow, takesIn, withChoice, withoutSpares } from '../../src/core/takeChoices';
-import { canStack, pickTake, putTake, stackTakes } from '../../src/core/takePicking';
+import { choiceCount, choiceNow, takesIn, withChoice, withoutChoice, withoutOthers, withoutSpares } from '../../src/core/takeChoices';
+import { canStack, droppingTakes, pickTake, putTake, removePlaying, stackTakes } from '../../src/core/takePicking';
 import { shownBins } from '../../src/ui/tracks/clipWave';
 import { voicePatch } from '../fixtures';
 
@@ -45,11 +45,35 @@ describe('takes of one place', () => {
     expect(joins).toEqual([[false, true], [true, true], [true, false]]);
   });
 
-  it('are left alone where recordings only touch, repeat, or are notes', () => {
+  it('are left alone where recordings only touch', () => {
     const next = putTake(putTake(empty, id, [rec('a', 0, 4)]), id, [rec('b', 3.95, 4)]);
     expect(shape(next)).toEqual([[0, 4, 1, 1], [3.95, 4, 1, 1]]);
-    const loops = putClip(putClip(empty, id, { ...rec('a', 0, 8), loop: 2 }), id, rec('b', 2, 2));
-    expect([canStack(loops, ['b']), stackTakes(loops, ['b'])]).toEqual([false, loops]);
+  });
+
+  it('are made of repeating recordings too, round by round where they meet', () => {
+    const loops = putClip(putClip(empty, id, { ...rec('a', 0, 8), loop: 2 }), id, rec('b', 3, 3)), s = stackTakes(loops, ['b']);
+    expect(canStack(loops, ['b'])).toBe(true);
+    expect(shape(s)).toEqual([[0, 3, 1, 1], [3, 1, 2, 2], [4, 2, 2, 2], [6, 2, 1, 1]]);
+    expect([1, 2.5, 3.5, 5, 7].map(b => heard(s, b))).toEqual(['a@1', 'a@0.5', 'b@0.5', 'b@2', 'a@1']);
+    const back = removePlaying(s, clipsOf(s).filter(c => c.audio!.spares).map(c => c.id));
+    expect([1, 2.5, 3.5, 5, 7].map(b => heard(back, b))).toEqual([1, 2.5, 3.5, 5, 7].map(b => heard(putClip(empty, id, { ...rec('a', 0, 8), loop: 2 }), b)));
+    // One that repeats laid over another
+    const over = stackTakes(putClip(putClip(empty, id, rec('a', 2, 4)), id, { ...rec('b', 0, 8), loop: 2, audio: { sample: 'smp-b', at: 0, secs: 2 } }), ['b']);
+    expect([1, 3, 5, 7].map(b => heard(over, b))).toEqual(['b@1', 'b@1', 'b@1', 'b@1']);
+    expect(heard(removePlaying(over, clipsOf(over).filter(c => c.audio!.spares).map(c => c.id)), 5)).toBe('a@3');
+  });
+
+  it('go one at a time when deleted, and what was recorded over is whole again', () => {
+    const top = () => clipsOf(two)[1].id, back = removePlaying(two, [top()]);
+    expect(shape(back)).toEqual([[0, 8, 1, 1]]);
+    expect([1, 3, 7].map(b => heard(back, b))).toEqual(['a@1', 'a@3', 'a@7']);
+    expect(clipsOf(removePlaying(back, [clipsOf(back)[0].id]))).toEqual([]);
+    // The older one can go too, while the newer stays
+    const older = removePlaying(pickTake(two, id, 0, { from: 2, to: 6 }), [top()]);
+    expect([1, 3, 7].map(b => heard(older, b))).toEqual(['a@1', 'b@1', 'a@7']);
+    const three = putTake(two, id, [rec('c', 2, 4)]), one = removePlaying(three, [clipsOf(three)[1].id]);
+    expect(shape(one)).toEqual(shape(two));
+    expect(heard(one, 3)).toBe('b@1');
   });
 });
 
@@ -88,6 +112,35 @@ describe('picking parts of takes', () => {
     const other = withChoice(c, 0);
     expect([c.audio!.gain, other.audio!.gain, withChoice(other, 3).audio!.gain]).toEqual([0.5, undefined, 0.5]);
     expect(withChoice(withChoice(c, 1), 3)).toEqual(c.audio!.spares ? { ...c, audio: { ...c.audio!, spares: { ...c.audio!.spares, others: [{ ...takesIn(c.audio!)[0], rounds: { ...takesIn(c.audio!)[0].rounds!, now: 1 } }] } } } : c);
+  });
+});
+
+describe('takes deleted from a clip', () => {
+  const place = (c: Clip) => [choiceNow(c.audio!), choiceCount(c.audio!)];
+  /** What a clip plays with each of its choices, at beat 5. */
+  const all = (c: Clip) => Array.from({ length: choiceCount(c.audio!) }, (_, k) => heard(putClip(empty, id, withChoice(c, k)), 5));
+
+  it('go one by one, whether they are recordings or rounds, and the one before plays if it was that', () => {
+    const r: Clip = { ...rec('r', 4, 4), audio: { sample: 'smp-r', at: 0, secs: 12, rounds: { first: 4, each: 4, count: 3, now: 1 } } };
+    const [c] = clipsOf(putTake(putClip(empty, id, r), id, [rec('x', 4, 4)]));
+    expect([place(c), all(c)]).toEqual([[3, 4], ['r@1', 'r@5', 'r@9', 'x@1']]);
+    const cut = (k: number, from = c) => { const left = withoutChoice(from, k)!; return [place(left), all(left)]; };
+    expect(cut(0)).toEqual([[2, 3], ['r@5', 'r@9', 'x@1']]);
+    expect(cut(1)).toEqual([[2, 3], ['r@1', 'r@9', 'x@1']]);
+    expect(cut(3)).toEqual([[2, 3], ['r@1', 'r@5', 'r@9']]);
+    expect(cut(1, withChoice(c, 1))).toEqual([[0, 3], ['r@1', 'r@9', 'x@1']]);
+    const last = [0, 0, 0].reduce<Clip>(z => withoutChoice(z, 0)!, c);
+    expect([place(last), all(last), withoutChoice(last, 0)]).toEqual([[0, 1], ['x@1'], undefined]);
+    const some = withoutChoice(withChoice(c, 1), 0)!;
+    expect(sanitizeTake(JSON.parse(JSON.stringify(some.audio)))).toEqual(some.audio);
+  });
+
+  it('go all but the one that plays, which is one clip again with its parts beside', () => {
+    const two = putTake(putTake(empty, id, [rec('a', 0, 8)]), id, [rec('b', 2, 4)]);
+    const s = pickTake(two, id, 0, { from: 2, to: 6 }), old = droppingTakes(s, [clipsOf(s)[1].id], withoutOthers);
+    expect(shape(old)).toEqual([[0, 8, 1, 1]]);
+    const r: Clip = { ...rec('r', 4, 4), audio: { sample: 'smp-r', at: 0, secs: 12, rounds: { first: 4, each: 4, count: 3, now: 1 } } };
+    expect([place(withoutOthers(r)), all(withoutOthers(r))]).toEqual([[0, 1], ['r@5']]);
   });
 });
 

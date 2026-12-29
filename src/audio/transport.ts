@@ -205,11 +205,18 @@ export class Transport implements SongClock {
     this.tell();
   }
 
-  /** Once the loop it goes round in ends sooner than where it is, the song goes on from the start of the loop. was: the loop before. A recording is left alone. */
+  /**
+   * Once a loop is made, moved or switched on elsewhere than where the playhead is, that goes to the nearest place in it. was: the loop before. At the end a song
+   * that plays would go round at once, so it goes on from the start. A recording and a passage are left alone, and so is a playhead moved out of a loop later.
+   */
   private keepInLoop(was: Song['loop']) {
     const { range, cursor } = this;
-    if (!this.on || this.part || this.launcher.active || !was || !range || this.host.recording?.()) return;
-    if (cursor.beat < was.end && cursor.beat >= range.end) this.goOnFrom(range.start);
+    if (!range || (was?.start === range.start && was.end === range.end) || this.part || this.launcher.active || this.host.recording?.()) return;
+    const at = cursor.beat;
+    if (this.on) { if (at < range.start || at >= range.end) this.goOnFrom(range.start); return; }
+    if (at >= range.start && at <= range.end) return;
+    this.started++;
+    this.cursor = { ...cursor, beat: at < range.start ? range.start : range.end, jump: true };
   }
 
   /** Goes on from another beat while it plays, once what is handed out has played. */

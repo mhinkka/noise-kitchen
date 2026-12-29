@@ -138,6 +138,6 @@ export function usePieces({ ctx, clips, song, edits, draft, view, grid, alone, h
     flash(ALONE);
     return true;
   };
-  return { splitting, setSplitting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, pick, done, onBeat, stretchToBeat, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
+  return { splitting, setSplitting, selecting, setSelecting, cutAt, pieceDown, emptyDown, gainDown, gainKey, refused, pick, done, onBeat, stretchToBeat, louderBy: (s: Song, db: number) => louder(s, selected, db), gainLabel: () => label(selected),
     higherBy: (s: Song, semis: number) => higher(s, selected, semis), semisLabel: () => `Transposed ${selected.length === 1 ? 'a recording' : 'recordings'}` };
 }

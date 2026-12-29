@@ -6,7 +6,11 @@ import { semisText } from '../../core/audioTurn';
 import { LINES, type LineKind } from '../../core/takeLines';
 import type { ClipLook } from '../../core/clipLook';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
+import { PASTE_INTO, pasteItems } from '../copyEntries';
 import { subMenu, type GroupedItem, type MenuChild, type ModMenuItem } from '../moduleMenu';
+
+/** The entry that leaves only the take that plays, here and in the menu of the number on the clip. */
+export const OTHER_TAKES: GroupedItem = { act: 'onetake', label: 'Delete the other takes', tip: 'The clip keeps only the take that plays. The recordings stay in the samples window.' };
 
 /** What notes can be made from. */
 export type NotesOf = 'melody' | 'drums' | 'bass';
@@ -131,8 +135,8 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...subMenu('takes', 'Takes', [
         ...(choiceCount(take) > 1 ? [{ act: 'round', label: `Choose the take… (${choiceNow(take) + 1} of ${choiceCount(take)})` }] : []),
-        ...(stacks ? [{ act: 'stack', label: 'Stack as takes, to pick the best parts' }] : []),
-        ...(take.spares ? [{ act: 'onetake', label: 'Forget the other takes', tip: 'The clip keeps only the recording that plays. The others stay in the samples window.' }] : []),
+        ...(stacks ? [{ act: 'stack', label: 'Play only this one where they overlap', tip: 'The others are kept under it as takes: the number on the clip switches between them, and you can pick the best parts of each.' }] : []),
+        ...(choiceCount(take) > 1 ? [OTHER_TAKES] : []),
       ]),
       ...subMenu('sample', 'Sample', [
         ...(slot ? [] : [{ act: 'slice', label: 'Slice to keys, on a new track', tip: 'Puts each piece on a key of its own, with notes that play them where they were: a single recording is cut at its hits, several selected ones stay as they are cut. Each piece is kept as a sample.' }]),
@@ -160,6 +164,7 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
     slot ? [] : [
       { act: 'copy', label: 'Copy', keys: 'Ctrl+C' },
       { act: 'cut', label: 'Cut', keys: 'Ctrl+X' },
+      ...(where === 'editor' ? pasteItems('Paste here', PASTE_INTO) : []),
       { act: 'dup', label: 'Duplicate', keys: 'Ctrl+D' },
       ...(take ? [] : [{ act: 'duplinked', label: 'Duplicate linked', keys: 'Ctrl+Shift+D', tip: LINKED_TIP }]),
     ],
@@ -168,6 +173,11 @@ export function clipItems({ where, take, repeats, crossfades, stacks, joins, gap
       ...(take ? [] : [{ act: 'gridlinked', label: 'Put into the grid, linked', tip: LINKED_TIP, child: grid(true) }]),
     ],
     linked ? subMenu('links', 'Linked clips', [{ act: 'selectlinked', label: 'Select all linked to it' }, { act: 'unlink', label: 'Unlink', tip: 'From now on it changes by itself. Its notes stay as they are.' }]) : [],
-    [{ act: 'remove', label: 'Remove', keys: 'Del' }, ...(slot ? [] : [{ act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: allSelected, tip: where ? 'Selects all recordings of this track.' : 'Selects all clips of the song.' }])],
+    [
+      ...(take?.spares ? [
+        { act: 'remove', label: 'Remove', keys: 'Del', tip: 'Removes the recording that plays. The one under it comes back in its place.' },
+        { act: 'removeall', label: 'Remove with all its takes' },
+      ] : [{ act: 'remove', label: 'Remove', keys: 'Del' }]),
+      ...(slot ? [] : [{ act: 'all', label: 'Select all', keys: 'Ctrl+A', disabled: allSelected, tip: where ? 'Selects all recordings of this track.' : 'Selects all clips of the song.' }])],
   ]);
 }

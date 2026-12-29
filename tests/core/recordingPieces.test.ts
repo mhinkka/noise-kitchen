@@ -1,7 +1,7 @@
 // The rules of the recording editor, and that it cuts, trims and moves as the timeline does.
 import { describe, expect, it } from 'vitest';
 import { audioClip, type AudioClip } from '../../src/core/audioClips';
-import { atSpeed, paceNow, recordingsOn, recordingZooms, stillOpen, zoomToFit } from '../../src/core/recordingPieces';
+import { atSpeed, lengthText, paceNow, recordingsOn, recordingZooms, stillOpen, zoomToFit } from '../../src/core/recordingPieces';
 import { changeInSlot, slotSong } from '../../src/core/slotSong';
 import { gainOfLine, lineOfGain } from '../../src/core/takeLines';
 import { makeClip, songFromPatch, putClip, type Clip, type Song } from '../../src/core/song';
@@ -77,5 +77,15 @@ describe('the columns of a wave', () => {
   it('are flat before the recording begins and after it ends', () => {
     expect([...waveColumns(at(-1, -0.5, 4), bins, sound)].every(v => v === 0)).toBe(true);
     expect([...waveColumns(at(2, 3, 4), bins, sound)].every(v => v === 0)).toBe(true);
+  });
+});
+
+describe('the length of a piece', () => {
+  it('is told in seconds of the song, with that of the sample where they differ', () => {
+    const s: Song = { ...songFromPatch({ modules: [], cables: [] }), bpm: 120 }, whole = audioClip(s, 4, { sample: 'smp-a', secs: 6 }) as AudioClip;
+    expect(lengthText(whole, s)).toBe('6.00 s');
+    expect(lengthText({ ...whole, length: 5 }, s)).toBe('2.50 s (whole sample 6.00 s)');
+    // From beat 6 on the song is half as fast
+    expect(lengthText({ ...whole, length: 4 }, { ...s, tempos: [{ beat: 6, bpm: 60 }] })).toBe('3.00 s (whole sample 6.00 s)');
   });
 });

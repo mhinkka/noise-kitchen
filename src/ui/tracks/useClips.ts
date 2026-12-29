@@ -9,7 +9,7 @@ import { asLinks, linkOrigin, unlinkClips, withLinked, type LinkedCopy } from '.
 import { stretchedTo } from '../../core/audioTime';
 import { barsAfter } from '../../core/bars';
 import { makeClip, MIN_LENGTH, putClip, removeClips, repeatClip, songEnd, type Clip, type Song } from '../../core/song';
-import { stackTakes } from '../../core/takePicking';
+import { removePlaying, stackTakes } from '../../core/takePicking';
 import { bringing, broughtBy, linesCarried } from '../../core/lineMoves';
 import { copyOfClips, placeCopies, type Copied } from '../../core/trackCopy';
 import { withoutNotesPast } from '../../core/clipShorten';
@@ -170,6 +170,12 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
     });
   };
 
+  /** Whether a recording whose edge moved now lies over another that it did not reach before. */
+  const meetsAnew = (c: Clip) => {
+    const over = (s: Song) => clipsUnder(s, [c.id]).filter(p => p.clip.audio).map(p => p.clip.id), was = over(song), { trackId } = placedClips(song, [c.id])[0];
+    return over(putClip(song, trackId, c)).some(id => !was.includes(id));
+  };
+
   /** A press on the start or end of a clip: drags that end. With Shift held, or by the handle for it (stretch), a recording is stretched to it, at its pitch, instead of trimmed. */
   const edgeDown = (e: React.PointerEvent, trackId: string, clip: Clip, edge: 'start' | 'end', stretch: boolean) => {
     if (e.button !== 0 || !e.isPrimary) return;
@@ -179,7 +185,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
     select([clip.id]);
     const from = edge === 'start' ? clip.start : clip.start + clip.length, beat0 = beatAt(e.clientX);
     const min = Math.min(stepAt(edge === 'start' ? from : from - 1e-3, grid) || MIN_LENGTH, clip.length);
-    let stretching = false;
+    let stretching = false, landing: Clip | null = null;
     pressDrag(e, {
       scroller, inset,
       click: () => onShow(trackId),
@@ -187,9 +193,16 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
         const free = from + beatAt(p.clientX) - beat0, to = p.altKey ? free : snapTo(free, grid), least = p.altKey ? MIN_LENGTH : min;
         stretching = (stretch || p.shiftKey) && !!clip.audio;
         const next = stretching ? stretchedTo(clip, edge, to, song, least) : resizeClip(clip, edge, to, least);
-        draft.preview(next.length === clip.length ? null : s => { const put = putClip(s, trackId, next); return edge === 'end' ? withoutNotesPast(s, put, [clip.id]) : put; });
+        landing = next.length === clip.length ? null : next;
+        draft.preview(!landing ? null : s => { const put = putClip(s, trackId, next); return edge === 'end' ? withoutNotesPast(s, put, [clip.id]) : put; });
       },
-      drop: () => { draft.commit(stretching ? 'Stretched a recording' : edge === 'start' ? 'Trimmed the start of a clip' : 'Changed the length of a clip'); focus(clip.id); },
+      drop: () => {
+        const label = stretching ? 'Stretched a recording' : edge === 'start' ? 'Trimmed the start of a clip' : 'Changed the length of a clip';
+        // A recording made to reach over another: only one is to play there
+        if (landing?.audio && meetsAnew(landing) && asks([{ trackId, clip: landing }], label, true)) return;
+        draft.commit(label);
+        focus(clip.id);
+      },
       cancel: () => draft.preview(null),
     });
   };
@@ -222,8 +235,16 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
   /** Adds a clip made elsewhere to a track, asking first if it lands on others. */
   const add = (trackId: string, clip: Clip, label: string) => { land([{ trackId, clip }], label); };
 
-  const remove = () => {
+  /** Removes the selected clips. Of one with other recordings under it only the one that plays goes, and the one before it comes back, unless all is to go. */
+  const remove = (all = false) => {
     if (!selected.length) return;
+    const under = all ? 0 : placedClips(song, selected).filter(p => p.clip.audio?.spares).length;
+    if (under) {
+      edits.change(s => removePlaying(s, selected), under === selected.length ? `Deleted the take that played${under > 1 ? ` in ${under} clips` : ''}` : clipsLabel('Removed', selected.length));
+      flash('The recording that was under it is back. Delete again to remove that too.');
+      focus(selected.find(id => placedClips(song, [id])[0]?.clip.audio?.spares) ?? null);
+      return;
+    }
     edits.change(s => removeClips(s, selected), clipsLabel('Removed', selected.length));
     focus(null);
   };
@@ -296,6 +317,7 @@ export function useClips({ song, picks: [picked, select], rowIds, only, edits, d
       : beats ? placed.map(p => ({ ...p, clip: resizeClip(p.clip, 'end', p.clip.start + p.clip.length + by, Math.min(Math.abs(by), p.clip.length)) })) : [];
     // Holding the key down is one undo step
     const step: SongEdits['change'] = e.repeat ? fn => edits.set(fn) : edits.change;
+    if (e.shiftKey && next.some(p => p.clip.audio && meetsAnew(p.clip)) && asks(next, clipsLabel('Resized', next.length), true)) return true;
     if (e.shiftKey) { put(next, clipsLabel('Resized', next.length), (fn, label) => step(s => withoutNotesPast(s, fn(s), next.map(p => p.clip.id)), label)); return true; }
     if (asks(next, clipsLabel('Moved', next.length), true)) return true;
     const from = walk.current && walk.current.to.tracks.every((t, i) => t === song.tracks[i]) ? walk.current.from : song, there = putAll(from, next);

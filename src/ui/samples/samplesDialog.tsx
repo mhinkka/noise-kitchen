@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { listSamples, measureSamples, onSamplesChanged } from '../../audio/samples';
 import { MAX_CATEGORY } from '../../core/categories';
-import { nameHas, onShelf, pickSamples, sortSamples, unusedOf, type PickWay, type SampleOrder, type SampleShelf } from '../../core/sampleList';
+import { looseUnusedOf, nameHas, onShelf, pickSamples, sortSamples, unusedOf, type PickWay, type SampleOrder, type SampleShelf } from '../../core/sampleList';
 import { placeCounts, samplePlaces } from '../../core/sampleUse';
 import type { Song } from '../../core/song';
 import { chooseFiles } from '../chooseFiles';
@@ -14,7 +14,7 @@ import { AUDIO_FILES, isAudioFile, keepAudioFile, roomLeft, saveTakeFile } from 
 import type { Deed } from '../useHistory';
 import { sampleCategories } from './sampleCategories';
 import { SampleDetails, SeveralSamples, type SampleActions } from './sampleDetails';
-import { SampleEdits } from './sampleEdits';
+import { NOT_STORED, SampleEdits } from './sampleEdits';
 import { sizeText } from './sampleFacts';
 import { useSampleListening } from './samplePreview';
 import { SampleShelves } from './sampleShelves';
@@ -23,12 +23,11 @@ import { useSampleHolders } from './usedIn';
 
 /** Most places named when it is asked whether to delete; the rest are counted. */
 const MAX_NAMED = 8;
-const NOT_STORED = 'This browser would not store the change, so it lasts only until the page is closed.';
 
 /** What the window last said. undo: whether it was a change, which Undo takes back. */
 interface Said { t: string; bad?: boolean; undo?: boolean }
-/** What is asked before deleting: samples that are used, all in the list that are not, or a category with samples in it. */
-type Ask = { ids: string[] } | { unused: string[] } | { category: string };
+/** What is asked before deleting: samples that are used, all in the list that are neither used nor in a category, or a category with samples in it. */
+type Ask = { ids: string[] } | { unused: true } | { category: string };
 
 /**
  * The window. at: a sample to begin with. record: puts a step in the undo history, and onUndo takes back the last one. onTrack: closes the window
@@ -57,7 +56,7 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalys
   const counts = useMemo(() => placeCounts(holders), [holders]);
   const uses = (id: string) => counts.get(id) ?? 0;
   const shown = useMemo(() => sortSamples(rows.filter(r => onShelf(r, shelf) && nameHas(r.name, query)), order.by, order.down, id => counts.get(id) ?? 0), [rows, shelf, query, order, counts]);
-  const unused = useMemo(() => unusedOf(shown, id => counts.get(id) ?? 0), [shown, counts]);
+  const unused = useMemo(() => unusedOf(shown, id => counts.get(id) ?? 0), [shown, counts]), loose = useMemo(() => looseUnusedOf(shown, id => counts.get(id) ?? 0), [shown, counts]);
   const chosen = useMemo(() => new Set(rows.filter(r => picked.ids.has(r.id)).map(r => r.id)), [rows, picked]);
   const own = rows.filter(r => !r.builtin), total = own.reduce((n, r) => n + (r.size ?? 0), 0);
   const one = chosen.size === 1 ? rows.find(r => chosen.has(r.id)) : undefined, category = typeof shelf === 'string' ? undefined : shelf.category;
@@ -118,12 +117,13 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalys
 
   const question = () => {
     if (!ask) return null;
-    const inCat = 'category' in ask ? sampleCategories.idsIn(ask.category) : [], ids = 'ids' in ask ? ask.ids : 'unused' in ask ? ask.unused : inCat;
+    const inCat = 'category' in ask ? sampleCategories.idsIn(ask.category) : [], ids = 'ids' in ask ? ask.ids : 'unused' in ask ? loose : inCat;
+    if ('unused' in ask && !ids.length) return null;
     const places = ids.flatMap(id => samplePlaces(holders, id).map(p => (ids.length > 1 ? `“${rows.find(r => r.id === id)?.name}”: ${p.text}` : p.text)));
     return (
       <div className="set-ask smw-ask" role="group" aria-label="Delete?">
         <p><b>{'category' in ask ? `Delete the category “${ask.category}”? It has ${inCat.length === 1 ? 'one sample' : `${inCat.length} samples`}.`
-          : 'unused' in ask ? `Delete ${ids.length === 1 ? 'the one sample' : `the ${ids.length} samples`} ${category ? `in “${category}”` : 'in this list'}${query.trim() ? ' with that name' : ''} that nothing in this browser uses?`
+          : 'unused' in ask ? `Delete ${ids.length === 1 ? 'the one sample' : `the ${ids.length} samples`} in this list${query.trim() ? ' with that name' : ''} that nothing in this browser uses and ${ids.length === 1 ? 'that is' : 'that are'} in no category?`
           : ids.length === 1 ? 'This sample is used. Delete it anyway?' : 'Some of these samples are used. Delete them anyway?'}</b></p>
         {places.length > 0 && <>
           <p className="empty">Used here, where nothing would be heard in {ids.length === 1 ? 'its' : 'their'} place:</p>
@@ -164,8 +164,8 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalys
               <input type="search" placeholder="Find a sample" aria-label="Find a sample" value={query} onChange={e => { setQuery(e.target.value); setAsk(null); }} />
               <button onClick={() => { setPicked({ ids: new Set(unused) }); setSaid({ t: unused.length ? `Chose ${unused.length === 1 ? 'the one sample' : `${unused.length} samples`} here that nothing in this browser uses.` : 'All samples here are used.' }); }}
                 data-tip="Chooses the samples in this list that nothing in this browser uses, to look through and delete.">Select unused</button>
-              <button disabled={!unused.length} onClick={() => setAsk({ unused })}
-                data-tip="Deletes all samples in this list, of the category shown, that nothing in this browser uses. It asks first.">Delete unused…</button>
+              <button disabled={!loose.length} onClick={() => setAsk({ unused: true })}
+                data-tip="Deletes all samples in this list that nothing in this browser uses and that have no category. Those in a category are kept. It asks first.">Delete unused…</button>
               <button onClick={() => void chooseFiles({ accept: AUDIO_FILES, multiple: true }).then(f => { if (f.length) void load(f); })}>Load files…</button>
             </div>
             {category && (naming === null
@@ -192,7 +192,7 @@ export function SamplesDialog({ ctx, song, at, record, onUndo, onTrack, onAnalys
           <section className="smw-one" aria-label="Chosen">
             <button className="smw-back" onClick={() => setPart('list')}>‹ Samples</button>
             {ask && 'ids' in ask && question()}
-            {one ? <SampleDetails key={`${one.id} ${one.name}`} sample={one} places={samplePlaces(holders, one.id)} ctx={ctx} listening={listening} actions={actions} />
+            {one ? <SampleDetails key={one.id} sample={one} places={samplePlaces(holders, one.id)} ctx={ctx} listening={listening} actions={actions} />
               : chosen.size ? <SeveralSamples ids={[...chosen]} used={[...chosen].filter(uses).length} actions={actions} />
               : <p className="empty">Choose a sample to hear and change it, or several with Ctrl, Shift or their boxes.</p>}
           </section>

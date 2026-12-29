@@ -23,4 +23,7 @@ export const BUILTIN_TEMPLATES: readonly RackTemplate[] = [
     patch: build([['beat', 'trigs'], ['kit', 'kit'], OUT], 'beat.o1>kit.kick beat.o2>kit.snare beat.o3>kit.closed beat.o4>kit.open kit.l>out.l kit.r>out.r') },
   { name: 'Effect', mine: false, desc: 'RETURN brings in what other tracks send, and AUDIO plays it. Put the effects between them. A track with it is an effect track.',
     patch: build([['ret', 'return'], OUT], 'ret.l>out.l ret.r>out.r') },
+  // At full volume, so that recordings are as loud as without an instrument
+  { name: 'Recording effects', mine: false, desc: 'INPUT brings in the samples and recordings on the track itself, and AUDIO plays them. Put the effects between them. INPUT’s On is for the microphone alone.',
+    patch: build([['in', 'input'], ['out', 'audio', { vol: 1 }]], 'in.l>out.l in.r>out.r') },
 ];

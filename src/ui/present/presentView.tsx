@@ -88,7 +88,7 @@ export function PresentView({ engine, song, edits, flash }: { engine: Engine; so
           </label>
         )}
         <span className="ly-right">
-        {full && <><button onClick={() => playOrStop(engine)}>{playing ? 'Stop' : 'Play'}</button><SongPlace engine={engine} song={song} /></>}
+        {full && <><button onClick={() => playOrStop(engine)}>{playing ? 'Stop' : 'Play'}</button><SongPlace engine={engine} song={song} edits={edits} /></>}
         {!full && <button aria-haspopup="menu" aria-expanded={!!menu} title="Open and save lyrics as files, and more" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); setMenu({ x: b.left, y: b.bottom + 4 }); }}>File ▾</button>}
         <button aria-pressed={full} className={full ? 'on' : ''} onClick={() => { setChosen('show'); setFull(!full); }} title={full ? 'Back to the app (Esc)' : 'Fills the whole screen, to be seen from afar'}>{full ? 'Leave full screen' : 'Full screen'}</button>
         {!full && <button className="ly-close" onClick={leavePresent} aria-label="Close Present" title="Back to the tracks and the instrument">×</button>}

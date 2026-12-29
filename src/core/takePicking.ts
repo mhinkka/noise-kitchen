@@ -5,7 +5,7 @@ import { isAudioClip, type AudioClip } from './audioClips';
 import { clipWithin } from './clipCut';
 import { uid } from './patch';
 import { putClip, type Clip, type Song, type Track } from './song';
-import { choiceCount, choiceNow, takesIn, withChoice, withTakes, type SpareTake } from './takeChoices';
+import { choiceCount, choiceNow, takesIn, withChoice, withoutPlaying, withTakes, type SpareTake } from './takeChoices';
 import { sameFollow } from './takeFollow';
 import { sameLine } from './takeLines';
 
@@ -16,7 +16,9 @@ const HAIR = 1e-4;
 
 const endOf = (c: Clip) => c.start + c.length;
 const near = (a: number, b: number) => Math.abs(a - b) < HAIR;
-/** Whether a clip can hold takes: a recording that does not repeat, as its rounds would each need their own. */
+/** The most rounds of a repeating recording written out as clips, so that each can hold takes. */
+const MOST_ROUNDS = 64;
+/** Whether a clip can hold takes as it is: a recording that does not repeat, as its rounds each need their own. */
 const holds = (c: Clip): c is AudioClip => isAudioClip(c) && !c.loop;
 const meet = (a: Clip, b: Clip) => Math.min(endOf(a), endOf(b)) - Math.max(a.start, b.start) >= LEAST;
 /** Whether two are stretched alike: the parts of a split recording have the same paces, or, once read back, equal ones. */
@@ -28,7 +30,30 @@ const named = (id: string, parts: readonly Clip[]) => parts.map((p, i) => ({ ...
 
 /** Whether some recordings on top lie over others that can become takes with them. */
 export const canStack = (s: Song, top: readonly string[]) =>
-  s.tracks.some(t => t.clips.some(c => top.includes(c.id) && holds(c) && t.clips.some(x => holds(x) && !top.includes(x.id) && meet(x, c))));
+  s.tracks.some(t => t.clips.some(c => top.includes(c.id) && stacks(c) && t.clips.some(x => stacks(x) && !top.includes(x.id) && meet(x, c))));
+
+/** Whether a clip can hold takes once its rounds are written out. */
+const stacks = (c: Clip) => isAudioClip(c) && (!c.loop || c.length / c.loop <= MOST_ROUNDS);
+
+/** A track with the repeating recordings that are laid over others, or lie under them, written out as a clip for each round there. top: those laid over; returns them with the ids of their rounds. */
+function writtenOut(s: Song, t: Track, top: readonly string[]): { track: Track; top: readonly string[] } {
+  const added: string[] = [];
+  let changed = false;
+  const isTop = (c: Clip) => top.includes(c.id);
+  const clips = t.clips.flatMap(c => {
+    const met = c.loop && stacks(c) ? t.clips.filter(x => stacks(x) && isTop(x) !== isTop(c) && meet(x, c)) : [];
+    if (!met.length) return [c];
+    changed = true;
+    const from = Math.max(c.start, Math.min(...met.map(x => x.start))), to = Math.min(endOf(c), Math.max(...met.map(endOf))), loop = c.loop!;
+    // Whole rounds, but for the first and the last that are met
+    const cuts = [from, ...Array.from({ length: Math.ceil(c.length / loop) }, (_, k) => c.start + k * loop).filter(b => b > from + HAIR && b < to - HAIR), to];
+    const part = (a: number, b: number) => clipWithin(c, { from: a, to: b }, s, t).map(p => { const { loop: round, ...once } = p; return round && p.length <= round + HAIR ? once : p; });
+    const parts = named(c.id, [...part(0, from), ...cuts.slice(1).flatMap((b, i) => part(cuts[i], b)), ...part(to, Infinity)]);
+    if (isTop(c)) added.push(...parts.slice(1).map(p => p.id));
+    return parts;
+  });
+  return !changed ? { track: t, top } : { track: { ...t, clips }, top: [...top, ...added] };
+}
 
 /** A track with one of its recordings laid over the others there. over: those on top with it, which stay as they are. */
 function laidOver(s: Song, t: Track, id: string, over: readonly string[]): Track {
@@ -63,12 +88,12 @@ function laidOver(s: Song, t: Track, id: string, over: readonly string[]): Track
 
 /**
  * The song with recordings laid over those they overlap on their track: there they become takes of one clip, of which the one on top plays, and
- * what lay beside it stays as it was. Clips that repeat, and notes, are left alone.
+ * what lay beside it stays as it was. Repeating ones are written out round by round where they meet. Notes are left alone.
  */
 export function stackTakes(s: Song, top: readonly string[]): Song {
   let changed = false;
   const tracks = s.tracks.map(t => {
-    const after = top.reduce((x, id) => laidOver(s, x, id, top), t);
+    const out = writtenOut(s, t, top), after = out.top.reduce((x, id) => laidOver(s, x, id, out.top), out.track);
     if (after !== t) changed = true;
     return after;
   });
@@ -79,9 +104,29 @@ export function stackTakes(s: Song, top: readonly string[]): Song {
 export const putTake = (s: Song, trackId: string, clips: readonly Clip[]): Song =>
   stackTakes(clips.reduce((x, c) => putClip(x, trackId, c), s), clips.map(c => c.id));
 
+/**
+ * The song without what these clips play. Where another recording lies under it, that comes back in its place, and is one clip again with the parts
+ * of it beside; a clip with nothing under it goes.
+ */
+export const removePlaying = (s: Song, ids: readonly string[]): Song => droppingTakes(s, ids, withoutPlaying);
+
+/** The song with these clips after some of their takes are gone, as `left` says, and as one again with the parts of the same recording beside; undefined takes the clip away. */
+export function droppingTakes(s: Song, ids: readonly string[], left: (c: Clip) => Clip | undefined): Song {
+  let changed = false;
+  const tracks = s.tracks.map(t => {
+    const gone = t.clips.filter(c => ids.includes(c.id));
+    if (!gone.length) return t;
+    changed = true;
+    const clips = t.clips.flatMap(c => (gone.includes(c) ? left(c) ?? [] : [c]));
+    const beside = gone.filter(c => c.audio?.spares);
+    return { ...t, clips: rejoin(clips, c => holds(c) && beside.some(g => c.start <= endOf(g) + HAIR && endOf(c) >= g.start - HAIR)) };
+  });
+  return changed ? { ...s, tracks } : s;
+}
+
 /** Whether a clip goes on exactly where another ends, with the same takes at the same places and the same one playing, so that the two can be one. */
 function isRestOf(a: Clip, b: Clip): boolean {
-  if (!holds(a) || !holds(b) || !near(endOf(a), b.start) || a.audio.fadeOut || b.audio.fadeIn || choiceNow(a.audio) !== choiceNow(b.audio)) return false;
+  if (!holds(a) || !holds(b) || !near(endOf(a), b.start) || a.audio.fadeOut || b.audio.fadeIn || choiceNow(a.audio) !== choiceNow(b.audio) || choiceCount(a.audio) !== choiceCount(b.audio) || a.audio.rounds?.now !== b.audio.rounds?.now) return false;
   const by = b.start + b.audio.at - (a.start + a.audio.at), one = takesIn(a.audio), two = takesIn(b.audio);
   return one.length === two.length && one.every((t, i) => sameTake(t, { ...two[i], off: two[i].off + by }) && (t.gain ?? 1) === (two[i].gain ?? 1) && sameLine(t.levels, two[i].levels));
 }

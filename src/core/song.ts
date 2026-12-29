@@ -402,6 +402,12 @@ export function removeLoop(s: Song): Song {
   return rest;
 }
 
+/** The song once its playhead was put on a beat by hand: without its loop if that is on and the beat is outside it, else the song itself. */
+export function withLoopLeft(s: Song, beat: number): Song {
+  const loop = activeLoop(s);
+  return loop && (beat < loop.start || beat > loop.end) ? removeLoop(s) : s;
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Changing clips
 

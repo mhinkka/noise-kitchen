@@ -1,9 +1,12 @@
-// What the samples window changes: names, categories, and deleting. Each is a step of the undo history, done outside the song (a Deed, as in
+// What the samples window and Sample properties change: names, categories, and deleting. Each is a step of the undo history, done outside the song (a Deed, as in
 // ui/deletions.ts), so Undo brings back a deleted sample with its id, and all that used it plays again.
 import { setSamples, storedSample, type StoredSample } from '../../audio/samples';
 import { tidySampleName } from '../../core/sampleList';
 import type { Deed } from '../useHistory';
 import { sampleCategories } from './sampleCategories';
+
+/** What is told when `failed` is called. */
+export const NOT_STORED = 'This browser would not store the change, so it lasts only until the page is closed.';
 
 type States = ReadonlyMap<string, StoredSample | null>;
 

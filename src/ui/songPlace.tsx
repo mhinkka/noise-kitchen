@@ -11,6 +11,7 @@ import { shareOf } from '../core/timeline';
 import { useRaf } from './hooks';
 import { minutes } from './songDialog';
 import { setSettings, useSettings } from './settings';
+import { leaveLoop, type SongEdits } from './tracks/songEdits';
 import { timelineWindow, useTimelineWindow } from './tracks/timelineWindow';
 
 /** A place in the song in seconds, and the song's length if it has one: "14.2 of 153.1 seconds (0:14 of 2:33)". */
@@ -31,7 +32,7 @@ function ShownPart({ length }: { length: number }) {
 }
 
 /** The place in the song, its length and the progress. A song without clips has no end, so only the place shows. */
-export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
+export function SongPlace({ engine, song, edits }: { engine: Engine; song: Song; edits: SongEdits }) {
   const { transport } = engine, bars = barCount(song), end = lastBarEnd(song) ?? 0;
   const length = useMemo(() => secondsBetween(song, 0, end), [song, end]);
   const box = useRef<HTMLSpanElement>(null), place = useRef<HTMLSpanElement>(null), fill = useRef<HTMLSpanElement>(null);
@@ -46,6 +47,7 @@ export function SongPlace({ engine, song }: { engine: Engine; song: Song }) {
   const press = moves ? {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => { if (e.button !== 0 || !e.isPrimary) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); last.current = -1; if (views && followPlayhead) setSettings({ followPlayhead: false }); moveTo(e); },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) moveTo(e); },
+    onPointerUp: () => { if (!views && last.current >= 0) leaveLoop(song, edits, last.current); },
   } : {};
   // Each is written only when it changes, as they are read at every frame
   const shown = useRef({ text: '', scale: '', beat: -1 });

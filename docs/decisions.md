@@ -1653,13 +1653,13 @@ show them, and a drag along one picks it for that stretch (`core/takePicking.ts`
 
 - **A take under the one that plays is told by how far from it it begins**, in beats. Trimming, splitting and copying change only `at`, and the others go along.
 - **Recording over a recording makes takes**, where before both played at once. The new one is cut where those below begin or end, so that a piece has the same takes from end to end, and what lies beside it stays. To hear two together, record them on two tracks.
-- **A dropped or moved recording asks first**, as any clip that lands on another does: *Stack them as takes* is one of the answers.
+- **A dropped or moved recording asks first**, as any clip that lands on another does: *Play one recording at a time* is the first of the answers (decision 223).
 - **Pieces that play the same take again become one**, where they touch the stretch picked, or a clip would fall into ever smaller parts.
 - **Takes go on into each other over 4 ms**, as rounds do. A longer crossfade can still be set by hand where two clips overlap.
 - **The number of a take is its place in the clip, from the oldest**, so a row holds takes of different recordings where they begin and end at different places.
 - **Volume belongs to a take, fades to the clip.** Fitting to the tempo changes the take that plays only.
-- **All takes of a clip count as used**: they are in song files and loaded with the song, and deleting their sample asks. *Forget the other takes* lets go of them.
-- **Repeating clips cannot be stacked**, and change their take as a whole.
+- **All takes of a clip count as used**: they are in song files and loaded with the song, and deleting their sample asks. *Delete the other takes* lets go of them.
+- **Repeating clips are written out round by round where they are stacked** (decision 223). One with rounds of its own changes its take as a whole.
 - **Notes have no takes**: notes recorded over a loop still add up in one clip.
 - **The assistant picks takes by bars and number** (`pickTake`, `stackTakes` and `keepTake` in `core/ai/takeOps.ts`), as it cannot drag, and is told to go by the user's words, since it cannot hear which take is best.
 
@@ -2638,7 +2638,8 @@ The piano roll and the recording editor had chosen beats of their own (`Song.cho
 - **`Song.loop` is all there is.** `rangeIn` gives it in beats of a clip, on or off, and `withRange` puts it there. It is shown where it is, so it may reach out of the clip. A clip it does not touch shows none, and plays as a whole. In a repeating clip only the first round shows it.
 - **Choosing beats does not switch Loop on.** Beats are chosen to copy, record or play once as well, and the song would start to go round. `placeLoop` keeps it as it was; only a new loop drawn on the strip is on at once.
 - **Every Loop button is the same switch.** In a song without a loop, that of an editor marks the clip, that of the toolbar the song.
-- **A song that goes round follows its loop** as a passage does: once the end is before the playhead, it goes on from the start. Not while recording.
+- **The playhead goes into a loop that is drawn, moved or switched on elsewhere** (`keepInLoop`): to its start from before it, and to its end from after it. A song that plays goes on from the start in both cases, as it would go round at the end at once. Not while recording. 
+- **Moving the playhead out of the loop by hand removes the loop** (`leaveLoop`): by a drag, a click or the keys on the bar numbers, *Move the playhead here*, or the place in the Present view. It counts where the drag ends, and is an undo step. A loop that is off stays, and so does one that a section, a line of the lyrics or *Back to the start* leads out of.
 - **Play starts at the beginning of the loop if the playhead is outside it** (`playSong`). Told where to start, as by Space over the notes, a section or a line of the lyrics, it starts there.
 - **Delete and Ctrl+X need selected notes.** The beats are there in every clip that is opened, so a stray key would take notes that nobody chose. The menu of the beats still cuts and deletes, always in the open clip only.
 - **Ctrl+V goes where the mouse is over the notes,** before the start of the beats, or a loop left on would catch every paste.
@@ -2907,3 +2908,26 @@ The first note, or the first sound in the microphone, starts a recording, whethe
 - **What grows on the track is only drawn.** The song gets notes as they are complete and a take once it ends, so undo, saving and the engine never see half of one.
 - **Capture has no button of its own any more.** It is only for what was played on a track that is not armed, so it is in the metronome's menu.
 - **Not with Punch in,** which has a place of its own.
+
+## 222. A part of a recording is cut and pasted as pieces, and the ends come together
+
+In the recording editor, *Select part* makes a drag over the wave select a part of it, to be copied, cut, deleted or pasted over, in the same recording or another.
+
+- **The sample is never changed.** The pieces are split at the edges of the part, and what is copied is clips. So undo costs nothing, a piece can be pulled longer again, and the same clipboard serves the tracks.
+- **A button, as a drag already moves pieces.** It is remembered, for those who mostly edit this way. *Split* and *Select* go before it while they are on.
+- **Cutting closes the gap, up to the next gap.** That is what one expects within a sample, and pieces dragged past each other close up likewise. What stands apart keeps its place in the song. Where only the start or the end of a recording is cut off, nothing moves.
+- **Shift+Delete leaves a gap,** for recordings that must stay with the other tracks.
+- **Pasting splits what is there and moves the rest only as far as it must.** It does not ask what to do about an overlap, as the tracks do, since there is none. Clips of notes, or of several tracks, still go in as on the tracks.
+- **After a paste the new piece is selected, not a part,** or the next paste would replace it.
+
+## 223. Of recordings that overlap one plays, and only deleting takes one away
+
+Where recordings overlap on a track, the last one placed plays, or the one the user chooses by the number on the clip. The others stay under it as its takes (decision 104).
+
+- **Delete takes away only the recording that plays.** The one before it comes back, and is one clip again with the parts of it that lay beside. Before, deleting a new recording took the one it was recorded over along, unseen. *Remove with all its takes* does that, and cutting takes all to the clipboard.
+- **The dialog of clips that overlap offers this first,** and no longer leaves recordings playing over each other. Notes with notes, or with a recording, may still both play. To hear two recordings, one uses two tracks, or a crossfade.
+- **Any take can be deleted in the menu of the number,** by the bin beside it, and *Delete the other takes* keeps only the one that plays. Of a recording made over a loop these are its rounds: one deleted is no longer offered (`Rounds.kept`), while the sound stays whole. The samples stay in the samples window either way.
+- **Trimming or stretching a recording over another asks too,** as it made both play without a word.
+- **Repeating recordings take part,** written out as a clip for each round where they meet others, up to 64 rounds.
+- **Songs that have overlapping recordings already sound as they did.** *Play only this one where they overlap*, under *Takes* in the menu, changes that.
+- **Rounds of a loop are one recording,** so Delete takes them together.

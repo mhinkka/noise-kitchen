@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { withInfo } from '../../src/core/instrumentInfo';
 import { sanitize } from '../../src/core/patch';
 import { asTemplate, tidyTemplateRef } from '../../src/core/rackTemplates';
+import { recordedThrough } from '../../src/core/recordingRoute';
 import { PRESETS } from '../../src/presets';
 import { BUILTIN_TEMPLATES } from '../../src/presets/templates';
 import { deleteSaved, onDeletion, type Deletion } from '../../src/ui/deletions';
@@ -10,7 +11,7 @@ import { readLibrary } from '../../src/ui/library';
 import { instrumentChoices } from '../../src/ui/presetMenu';
 import { setSettings } from '../../src/ui/settings';
 import { sampleHolders } from '../../src/ui/samples/sampleHolders';
-import { songFromPatch } from '../../src/core/song';
+import { songEnginePatch, songFromPatch } from '../../src/core/song';
 import { newEntries } from '../../src/ui/templates/templateMenu';
 import { defaultTemplate, editTemplate, ownTemplates, setDefaultTemplate, templateStore } from '../../src/ui/templates/templateStore';
 import { voicePatch } from '../fixtures';
@@ -57,6 +58,11 @@ describe('a rack template', () => {
     expect(own && 'modules' in own && own.modules?.length).toBeGreaterThan(0);
     editTemplate('My start', 'My start', ' ');
     expect(ownTemplates()[0]).not.toHaveProperty('desc');
+  });
+
+  it('of the app takes the recordings of its track where it says so', () => {
+    const through = BUILTIN_TEMPLATES.filter(t => recordedThrough(songEnginePatch(songFromPatch(sanitize(t.patch)!))).size);
+    expect(through.map(t => t.name)).toEqual(['Recording effects']);
   });
 
   it('holds on to the samples it plays', () => {

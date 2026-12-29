@@ -5,7 +5,7 @@ import { enginePatch } from '../../src/core/bypass';
 import { freshIds } from '../../src/core/patch';
 import {
   activeLoop, addTrack, barCount, colorTrack, duplicateTrack, engineId, followsSong, loopSong, makeClip, MAX_BPM, MIN_CLIP_LOOP, MIN_LENGTH, mixTrack, moveTrack, putClip,
-  removeClips, removeLoop, removeTrack, renameTrack, swapInstrument, repeatClip, restoreSong, sanitizeSong, songEnd, soloOnly, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
+  removeClips, removeLoop, withLoopLeft, removeTrack, renameTrack, swapInstrument, repeatClip, restoreSong, sanitizeSong, songEnd, soloOnly, songEnginePatch, songFromPatch, toggleLoop, trackLevels, trackName, trackOf, trackToShow,
   updateInstrument, updateInstruments, type Song, isOtherSong,
 } from '../../src/core/song';
 import { freshSong } from '../../src/core/songShare';
@@ -215,6 +215,10 @@ describe('the loop of the song', () => {
     const s = three();
     expect(removeLoop(loopSong(s, 4, 8))).toEqual(s);
     expect(removeLoop(s)).toBe(s);
+    const on = loopSong(s, 4, 8), off = toggleLoop(on);
+    expect([4, 6, 8].map(b => withLoopLeft(on, b))).toEqual([on, on, on]);
+    expect([3, 9].map(b => withLoopLeft(on, b).loop)).toEqual([undefined, undefined]);
+    expect(withLoopLeft(off, 9)).toBe(off);
   });
 
   it('starts as the whole song in full bars, or four bars when it is empty', () => {

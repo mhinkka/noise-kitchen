@@ -1,12 +1,11 @@
 // The right part of the samples window: the one sample chosen, to hear, rename, put in a category, save or delete, with all that is known of it and
 // where it is used; or what can be done to several at once.
-import { useState } from 'react';
-import { MAX_SAMPLE_NAME, type SampleRow } from '../../core/sampleList';
+import type { SampleRow } from '../../core/sampleList';
 import type { SamplePlace } from '../../core/sampleUse';
-import { CategoryPicker } from '../categoryPicker';
 import { sampleCategories } from './sampleCategories';
 import { Facts, useSampleFacts } from './sampleFacts';
 import { SampleHear } from './sampleHear';
+import { SampleNaming } from './sampleNaming';
 import type { SampleListening } from './samplePreview';
 import { UsedIn } from './usedIn';
 
@@ -25,22 +24,9 @@ export interface SampleActions {
 /** One sample. listening: what plays it. */
 export function SampleDetails({ sample, places, ctx, listening, actions }: { sample: SampleRow; places: readonly SamplePlace[]; ctx: BaseAudioContext; listening: SampleListening; actions: SampleActions }) {
   const { id, name, builtin } = sample, { facts, reading } = useSampleFacts(ctx, id);
-  const [typed, setTyped] = useState(name);
-  const rename = () => { if (typed.trim() && typed.trim() !== name) actions.onRename(id, typed); else setTyped(name); };
   return <>
     <SampleHear id={id} name={name} listening={listening} />
-    <label className="smw-label" htmlFor="smw-name">Name</label>
-    <input id="smw-name" value={typed} maxLength={MAX_SAMPLE_NAME} disabled={builtin} autoComplete="off" onChange={e => setTyped(e.target.value)} onBlur={rename}
-      onKeyDown={e => {
-        if (e.key === 'Enter') rename();
-        if (e.key === 'Escape' && typed !== name) { e.stopPropagation(); setTyped(name); }
-      }} />
-    {builtin
-      ? <p className="empty">One of the app’s own samples, which cannot be changed or deleted.</p>
-      : <>
-        <label className="smw-label" htmlFor="smw-cat">Category</label>
-        <CategoryPicker store={sampleCategories} id="smw-cat" value={sample.category ?? ''} onChange={c => actions.onMove([id], c || undefined)} />
-      </>}
+    <SampleNaming key={id} sample={sample} onRename={actions.onRename} onMove={actions.onMove} />
     <h4>Used in</h4>
     <UsedIn places={places} onTrack={actions.onTrack} />
     <h4>Properties</h4>

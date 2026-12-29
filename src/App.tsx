@@ -1417,7 +1417,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
           record: <span className="tgroup tport"><RecordButton recording={recording} /></span>,
           metronome: <span className="tgroup tport"><MetronomeButton capture={capture} /></span>,
           loop: <LoopButton song={song} edits={history} />,
-          place: <SongPlace engine={engine} song={song} />,
+          place: <SongPlace engine={engine} song={song} edits={history} />,
           tempo: <SongTempo engine={engine} song={song} edits={history} />,
           mixer: <MixerButton engine={engine} />,
           lyrics: <PresentButton />,
@@ -1496,7 +1496,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       {presetFor && (m => m && <PresetDialog mod={m} title={m.type === 'script' ? 'SCRIPT' : defOf(m).name} onClose={closePresets}
         onLoad={pr => change(p => applyPreset(p, m.id, pr.state), `Loaded the preset “${pr.name}” into ${defOf(m).name}`)} />)(patch.modules.find(m => m.id === presetFor))}
       {dialog === 'samples' && <SamplesDialog ctx={engine.ctx} song={song} at={sampleAt} record={recordDeed} onUndo={undo} onClose={closeDialog} onTrack={showTrackOf} onRebuild={id => void rebuildSample(id)} onAnalyse={id => { setSampleAt(id); analyse({ sample: id }, 'samples'); }} />}
-      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} onManage={() => { closeProperties(); openSamples(sampleAt); }} onAnalyse={() => { closeProperties(); analyse({ sample: sampleAt }, 'sample'); }} onRebuild={() => { closeProperties(); void rebuildSample(sampleAt); }} onTrack={id => { closeProperties(); showTrackOf(id); }} onClose={closeDialog} />}
+      {dialog === 'sample' && sampleAt && <SampleDialog id={sampleAt} ctx={engine.ctx} song={song} record={recordDeed} onManage={() => { closeProperties(); openSamples(sampleAt); }} onAnalyse={() => { closeProperties(); analyse({ sample: sampleAt }, 'sample'); }} onRebuild={() => { closeProperties(); void rebuildSample(sampleAt); }} onTrack={id => { closeProperties(); showTrackOf(id); }} onClose={closeDialog} />}
       {analysis && <AnalyseDialog subject={analysis.subject} ctx={engine.ctx} song={song} onClose={closeAnalysis} />}
       {matched && <MatchDialog ctx={engine.ctx} song={song} track={matched} onUse={(...given) => takeMatched(matched.id, ...given)} onClose={endMatching} />}
       {rebuilding && <RebuildDialog ctx={engine.ctx} subject={rebuilding} loop={assistant.loop} onRebuilt={showRebuilt} onClose={endRebuilding} />}

@@ -1,7 +1,7 @@
 // How the tracks view changes the song: in undoable steps, and with a draft that shows a drag before it counts.
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { keepLinks } from '../../core/clipLinks';
-import type { Song } from '../../core/song';
+import { withLoopLeft, type Song } from '../../core/song';
 import { useLatest } from '../hooks';
 
 /** What the view needs to change the song (see History). */
@@ -12,6 +12,11 @@ export interface SongEdits {
   set(fn: (s: Song) => Song): void;
   /** Records an undo step and changes the song; the label says what the change does. */
   change(fn: (s: Song) => Song, label: string): void;
+}
+
+/** Takes the loop away once the playhead was put on a beat outside it by hand, as an undo step. See decision 191. */
+export function leaveLoop(song: Song, edits: SongEdits, beat: number) {
+  if (withLoopLeft(song, beat) !== song) edits.change(s => withLoopLeft(s, beat), 'Removed the loop');
 }
 
 /** A change that is shown but not yet made. */

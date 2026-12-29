@@ -17,6 +17,7 @@ Audio clips, how they are edited and stretched, and recording notes and sound. P
 - Never take `clip.start + audio.at` for the first sound of a recording: ask `firstSound`.
 - A clip may also keep other recordings of its place (`AudioTake.spares`), and with the rounds these are its takes: ask `choicesOf`, `choiceNow` and `withChoice` (`core/takeChoices.ts`), and `clipSamples` for the samples it needs.
 - `core/takePicking.ts` lays recordings over each other and picks parts of them, and `ui/tracks/takeRows.tsx` shows them (decision 104).
+- What the user deletes goes by `removePlaying` there, not `removeClips`: only the recording that plays goes, and the one under it comes back (decision 223).
 - So is phase 3 (decision 78): a recording with `bpm` follows the song's tempo.
 - Measure into a recording by `paceOf` (`core/audioTime.ts`), never by the song's tempo itself; `fittedAt` says how its sound is stretched, `audio/fittedTakes.ts` makes that ahead in a worker (`core/stretch.ts`, attacks found by `core/onsets.ts`), `ClipPlayer.fit` keeps what the song needs, and `ui/tracks/fitMenu.tsx` asks how many beats a loop has (`core/loopTempo.ts`).
 - To hear a change of the stretcher, build `tools/stretchTrial/` into `dist/stretch-trial.html` with `npx vite build --config tools/stretchTrial/vite.config.ts`, after each build of the app.
@@ -39,6 +40,7 @@ The plan for an editor of recordings, which opens as the piano roll does, is in 
 - Stretching between the hits is `core/hitStretch.ts` (decision 135): it gives a recording `paces`, the tempo of each part of it, so always ask `paceOf(t, take, first)` with the beat of its first sound.
 - A clip's `semis` and `back` are set by `core/audioTurn.ts`; `fittedFor` (`core/audioTime.ts`) says what sound is to be made of it, with the fitting to the tempo, and `core/madeTake.ts` makes it.
 - `ui/recording/recordingEditor.tsx` shows the recordings of a track along the song in the place of the piano roll; its pieces are ordinary clips, dragged, trimmed and split by `useClips` as on the timeline, with cutting, the volume line and what a clip of the grid cannot do in `usePieces.ts`.
+- A part of the recordings chosen by dragging (*Select part*, the setting `recPart`) is `ui/recording/usePart.tsx`, with cutting it out and pasting into a recording in `core/recordingPart.ts` (decision 222). What is copied is ordinary clips (`Copied`). While pieces are selected there is no part, so that a key means one of them.
 - `pieceWaves.tsx` draws all waves on one canvas from `core/waveColumns.ts`, its other rules are in `core/recordingPieces.ts`.
 - The line under the mouse on the timeline is `ui/tracks/timelineCursor.tsx`, an Observer store that the timeline, the piano roll and the recording editor all tell and show: a new view along the song uses `useTellCursor`, `CursorLine` and `useCursorFollowed`.
 - The menu of a clip is carried out by `ui/tracks/useClipActs.tsx` for both views: a new entry goes there.

@@ -13,6 +13,9 @@ export function pasteItems(label: string, tip?: string, variant?: PasteVariant):
   return [{ act: 'paste', label, keys: 'Ctrl+V', tip, disabled }, ...(variant ? [{ ...variant, keys: 'Ctrl+Shift+V', disabled }] : [])];
 }
 
+/** What pasting into a recording does, in its editor. */
+export const PASTE_INTO = 'Splits the recording here and puts what was copied in between. What follows moves later, but only as far as it must.';
+
 /** The entries that copy a whole song or instrument and paste, in its menu: a group of their own, at its top. goes: what a paste does there. */
 const wholeEntries = (noun: string, goes: string, onCopy: () => void, onPaste: () => void): MenuItem[] => [
   { key: 'copy', label: `Copy ${noun}`, title: `Copies the whole ${noun}, with the samples it plays. Paste it here, in another tab or browser, or into a message.`, onSelect: onCopy },

@@ -32,15 +32,16 @@ const recordingsMeeting = (s: Song, top: readonly string[]) =>
   });
 
 /** What can be done about clips on top of others, besides moving those later. */
-export interface OverlapWays { merge: boolean; takes: boolean; crossfade: boolean }
+export interface OverlapWays { merge: boolean; takes: boolean; crossfade: boolean; /** Leaving them: not where all are recordings, of which one plays at a time. */ keep: boolean }
 
-/** Which of these there are: merging works on notes, takes and a crossfade on recordings. */
+/** Which of these there are: merging works on notes, takes and a crossfade on recordings. See decision 223. */
 export function overlapWays(s: Song, top: readonly string[]): OverlapWays {
   const merge = s.tracks.some(t => {
     const over = t.clips.filter(c => top.includes(c.id) && !isAudioClip(c));
     return t.clips.some(c => !top.includes(c.id) && !isAudioClip(c) && over.some(o => overlap(o, c)));
   });
-  return { merge, takes: canStack(s, top), crossfade: recordingsMeeting(s, top).length > 0 };
+  const takes = canStack(s, top), notes = s.tracks.some(t => t.clips.some(c => top.includes(c.id) && t.clips.some(x => !top.includes(x.id) && overlap(x, c) && !(isAudioClip(c) && isAudioClip(x)))));
+  return { merge, takes, crossfade: recordingsMeeting(s, top).length > 0, keep: !takes || notes };
 }
 
 /** The song with recordings that overlap fading into each other: the earlier out and the later in, for as long as they overlap. */

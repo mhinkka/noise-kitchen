@@ -6,6 +6,7 @@ What instruments play from, tracker files, and where an instrument came from. Pa
 
 - All that plays a sample names it by its id (`core/sampleId.ts`); its name and category are kept with it in `audio/samples.ts`.
 - The samples window is `ui/samples/` (`samplesDialog.tsx` lays it out, rules in `core/sampleList.ts`).
+- The fields for a sample's name and category are `sampleNaming.tsx`, shared by that window and *Sample properties* (`sampleDialog.tsx`). *Delete unused…* leaves samples in a category alone (`looseUnusedOf`).
 - Change stored samples only through `SampleEdits` there, so that Undo covers it, ask `samplesOf` (`core/multi.ts`) which samples a module plays, and add any new place that can hold a sample to `sampleHolders.ts`.
 - A module that plays samples overrides `samplesChanged`. See decision 82.
 - To let the user hear one in a dialog use `ui/samples/samplePreview.ts`, which plays through the song's own output: never open another `AudioContext` for it (decision 95).

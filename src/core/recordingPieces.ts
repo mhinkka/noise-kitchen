@@ -1,14 +1,23 @@
 // The rules of the recording editor (ui/recording): which clips of a track it shows, how near it can look at them, and playing them at half or double speed. What is done to the clips themselves is in core/clipCut.ts, clipFades.ts, clipOrder.ts and
 // timeline.ts, as on the timeline: a piece of a recording is a clip like any other. See decision 126.
+import { timeText } from './analysis/words';
 import { isAudioClip, type AudioClip } from './audioClips';
 import { MAX_TAKE_BPM, MIN_TAKE_BPM, shownOf, speedAt, withBpm } from './audioTime';
 import { slotPlace } from './launchGrid';
 import type { Clip, Song, Track } from './song';
-import { tempoAt } from './songTime';
+import { secondsBetween, tempoAt } from './songTime';
 import { ZOOMS } from './timeline';
 
 /** The recordings of a track, in the order they play. */
 export const recordingsOn = (t: Track | undefined): AudioClip[] => (t?.clips ?? []).filter(isAudioClip).sort((a, b) => a.start - b.start);
+
+/** How much longer or shorter than its sample a piece must play for both lengths to be told, in seconds: what rounds to another hundredth. */
+const SAME = 0.005;
+/** How long a piece plays in the song, in seconds, and how long its whole sample is, where that differs, as when the piece is trimmed, repeated or stretched. */
+export function lengthText(c: AudioClip, s: Song): string {
+  const secs = secondsBetween(s, c.start, c.start + c.length), whole = c.audio.secs;
+  return timeText(secs) + (Math.abs(secs - whole) < SAME ? '' : ` (whole sample ${timeText(whole)})`);
+}
 
 /** What was opened large: a clip, and for a recording on the timeline its track, whose other recordings the editor shows too. */
 export interface Opened { clip: string; track?: string }

@@ -2,11 +2,15 @@
 // it opens. The menu stays open, so that takes can be compared while the song plays, and all that is tried in it is one undo step. The rules are
 // in core/takeChoices.ts; takeRows.tsx shows the takes side by side.
 import { useEffect, useRef } from 'react';
+import { sampleName } from '../../audio/samples';
 import { isAudioClip } from '../../core/audioClips';
 import { putClip, type Clip, type Song } from '../../core/song';
-import { choiceCount, choiceNow, clipSamples, withChoice } from '../../core/takeChoices';
+import { choiceCount, choiceNow, choicesOf, clipSamples, takesIn, withChoice, withoutChoice, withoutOthers } from '../../core/takeChoices';
+import { droppingTakes } from '../../core/takePicking';
 import { placedClips } from '../../core/timeline';
+import { BinIcon } from '../deleteButton';
 import { ModuleMenu } from '../moduleMenu';
+import { OTHER_TAKES } from './clipMenu';
 import type { SongEdits } from './songEdits';
 import { takeText } from './takeRows';
 
@@ -16,7 +20,7 @@ export function RoundBadge({ now, count, onOpen }: { now: number; count: number;
   return (
     <button className="tl-round" aria-label={`${text}: choose another`} data-tip-title={text} data-tip="Click to choose which take plays, or to show them under each other and pick the best parts of each."
       onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
-      onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom + 4); }}>{now + 1}/{count}</button>
+      onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onOpen(r.left, r.bottom + 4); }}><span className="tl-roundword">Take </span>{now + 1}/{count} ▾</button>
   );
 }
 
@@ -43,13 +47,31 @@ export function RoundsMenu({ x, y, clipId, song, selected, edits, rows, onClose 
     begun.current = true;
     edits.set(s => placedClips(s, ids).reduce((z, p) => putClip(z, p.trackId, withChoice(p.clip, k)), s));
   };
+  // Rounds of one recording need no name, but recordings laid over each other do
+  const nameOf = (k: number) => (clip.audio.spares ? sampleName(takesIn(clip.audio)[choicesOf(clip.audio)[k].take].sample) : undefined);
+  /** Deletes takes, as an undo step apart from those chosen before and after. */
+  const drop = (left: (c: Clip) => Clip | undefined, label: string) => {
+    const ids = alike().map(p => p.clip.id);
+    begun.current = false;
+    edits.change(s => droppingTakes(s, ids, left), label);
+  };
+  const remove = (k: number) => {
+    drop(c => withoutChoice(c, k), 'Deleted a take');
+    if (count === 2) onClose(); else requestAnimationFrame(() => now.current?.focus());
+  };
   return (
-    <ModuleMenu x={x} y={y} title="Which take plays" items={rows ? [{ act: 'rows', label: rows.open ? 'Hide the takes under the track' : 'Pick parts: show the takes under each other' }] : []} onPick={() => rows?.toggle()} onClose={onClose}>
+    <ModuleMenu x={x} y={y} title="Which take plays" onPick={act => { if (act === 'rows') rows?.toggle(); else drop(withoutOthers, 'Deleted the other takes'); }} onClose={onClose} items={[
+      ...(rows ? [{ act: 'rows', label: rows.open ? 'Hide the takes under the track' : 'Pick parts: show the takes under each other' }] : []),
+      OTHER_TAKES,
+    ]}>
       <div className="tl-roundlist">
         {Array.from({ length: count }, (_, k) => (
-          <button key={k} ref={k === at ? now : undefined} role="menuitemradio" aria-checked={k === at} onClick={() => choose(k)}>
-            <span>{takeText(clip, k)}</span>{k === at && <i className="modmenu-on" aria-hidden="true">✓</i>}
-          </button>
+          <div key={k} className="tl-roundrow" role="none">
+            <button ref={k === at ? now : undefined} role="menuitemradio" aria-checked={k === at} onClick={() => choose(k)}>
+              <span>{takeText(clip, k)}{nameOf(k) && `: ${nameOf(k)}`}</span>{k === at && <i className="modmenu-on" aria-hidden="true">✓</i>}
+            </button>
+            <button className="tl-rounddel" role="menuitem" aria-label={`Delete ${takeText(clip, k)}`} title={`Delete ${takeText(clip, k)}`} onClick={() => remove(k)}><BinIcon /></button>
+          </div>
         ))}
       </div>
     </ModuleMenu>
