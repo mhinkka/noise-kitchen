@@ -2,6 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeContext, installFakeAudio, renewed } from './fakeAudio';
 import { voicePatch } from '../fixtures';
+import { addTrack, engineId, songFromPatch } from '../../src/core/song';
+import { build } from '../../src/presetKit';
 import type { Engine as EngineType } from '../../src/audio/Engine';
 
 let Engine: typeof EngineType;
@@ -147,5 +149,48 @@ describe('restart when the app opens or comes back (iPad, iPhone)', () => {
     await vi.advanceTimersByTimeAsync(500);
     await done;
     expect(delay.report().restarts[0]).toMatchObject({ reason: 'hand', delay: null });
+  });
+});
+
+describe('a restart and the song', () => {
+  it('plays what the song was changed to during the pause, on the new context alone', async () => {
+    const engine = new Engine(), song = songFromPatch(voicePatch());
+    engine.syncSong(song);
+    vi.useFakeTimers();
+    try {
+      const done = engine.renew();
+      await vi.advanceTimersByTimeAsync(0); // the old context is closed, the pause goes on
+      const changed = addTrack(song, voicePatch());
+      engine.syncSong(changed);
+      await vi.advanceTimersToNextTimerAsync();
+      await done;
+      for (const t of changed.tracks) for (const m of t.instrument.modules) expect(ctxOf(engine, engineId(t.id, m.id)), `${t.id} ${m.id}`).toBe(engine.ctx);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('plays at once after the playhead was moved during the pause, however long the old clock had run', async () => {
+    const engine = new Engine();
+    engine.syncSong(songFromPatch(voicePatch()));
+    (engine.ctx as unknown as FakeContext).currentTime = 3600;
+    vi.useFakeTimers();
+    try {
+      const done = engine.renew();
+      await vi.advanceTimersByTimeAsync(0);
+      engine.transport.seek(0);
+      await vi.advanceTimersToNextTimerAsync();
+      await done;
+    } finally { vi.useRealTimers(); }
+    engine.transport.play();
+    engine.tick();
+    expect(engine.transport.startsAt).toBeLessThan(1);
+  });
+
+  it('still takes recordings through the instruments that have an INPUT', async () => {
+    const engine = new Engine(), song = songFromPatch(build([['mic', 'input'], ['out', 'audio']], 'mic.l>out.l'));
+    engine.syncSong(song);
+    const through = () => (engine['buses' as keyof EngineType] as unknown as Map<string, { through: boolean }>).get(song.tracks[0].id)!.through;
+    expect(through()).toBe(true);
+    await renewed(engine);
+    expect(through()).toBe(true);
   });
 });

@@ -29,7 +29,7 @@ class SplitAudio extends AudioModule {
     for (const v of voice === undefined ? EACH_VOICE : [voice + 1]) super.receiveGate(gateOf(v), on, t, source, voice);
   }
 
-  receiveSkipped(p: string, t: number) { for (const v of p === 'gate' ? EACH_VOICE : []) super.receiveSkipped(gateOf(v), t); }
+  receiveSkipped(p: string, t: number, voice?: number) { for (const v of p !== 'gate' ? [] : voice === undefined ? EACH_VOICE : [voice + 1]) super.receiveSkipped(gateOf(v), t); }
 
   protected onPatched(p: string, on: boolean) { if (p === 'gate') for (const v of EACH_VOICE) this.setPatched(gateOf(v), on); }
 

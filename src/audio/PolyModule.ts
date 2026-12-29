@@ -52,7 +52,7 @@ export class PolyModule extends AudioModule {
       get song() { return host.song; },
       resume: () => host.resume(),
       emitGate: (moduleId, port, on, t) => host.emitGate(moduleId, port, on, t, voice),
-      emitSkipped: (moduleId, port, t) => host.emitSkipped(moduleId, port, t),
+      emitSkipped: (moduleId, port, t) => host.emitSkipped(moduleId, port, t, voice),
       sourceVolts: (moduleId, port, _voice, t) => host.sourceVolts(moduleId, port, voice, t),
       notePlayed: (moduleId, pitch, vel, t) => host.notePlayed(moduleId, pitch, vel, t),
       wheelMoved: (moduleId, kind, value, t) => host.wheelMoved?.(moduleId, kind, value, t),
@@ -67,7 +67,9 @@ export class PolyModule extends AudioModule {
 
   update(state: ModuleState) { for (const v of this.voices) v.update(state); }
 
-  drive(k: string, v: number | undefined) { for (const x of this.voices) x.drive(k, v); }
+  drive(k: string, v: number | undefined, at?: number) { for (const x of this.voices) x.drive(k, v, at); }
+
+  samplesChanged(ids: ReadonlySet<string>) { for (const v of this.voices) v.samplesChanged(ids); }
 
   inputNode(port: string) { return this.ins.get(port); }
 
@@ -91,6 +93,11 @@ export class PolyModule extends AudioModule {
   receiveGate(port: string, on: boolean, t: number, source = 'panel', voice?: number) {
     if (voice === undefined) for (const v of this.voices) v.receiveGate(port, on, t, source);
     else this.voices[voice % this.n].receiveGate(port, on, t, source, voice);
+  }
+
+  /** Likewise a gate that was left out. */
+  receiveSkipped(port: string, t: number, voice?: number) {
+    for (const v of voice === undefined ? this.voices : [this.voices[voice % this.n]]) v.receiveSkipped(port, t);
   }
 
   isGateInput(port: string) { return this.voices[0].isGateInput(port); }

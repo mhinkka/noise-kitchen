@@ -24,8 +24,8 @@ export interface AudioHost {
    * polyphonic cable the edge belongs to; left out for a mono gate.
    */
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number): void;
-  /** Tells the inputs patched to an output of a gate that is left out, so that those that count move on all the same (see AudioModule.quietly). */
-  emitSkipped(moduleId: string, port: string, t: number): void;
+  /** Tells the inputs patched to an output of a gate that is left out, so that those that count move on all the same (see AudioModule.quietly). voice: as for emitGate. */
+  emitSkipped(moduleId: string, port: string, t: number, voice?: number): void;
   /**
    * The voltage that what is patched into an input will have at audio time t, which may lie a little ahead. voice: the channel of a
    * polyphonic cable. undefined when the module there does not know (see AudioModule.plannedVolts).
@@ -345,8 +345,8 @@ export abstract class AudioModule {
     try { act(); } finally { this.keepingCount = was; }
   }
 
-  /** A gate that was left out, at time t. */
-  receiveSkipped(port: string, t: number) {
+  /** A gate that was left out, at time t. voice: its channel of a polyphonic cable. */
+  receiveSkipped(port: string, t: number, _voice?: number) {
     const handler = this.counting.has(port) && this.gateHandlers.get(port);
     if (handler) this.quietly(true, () => handler(true, t));
   }

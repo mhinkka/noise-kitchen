@@ -6,6 +6,7 @@ import { getSpec } from '../../src/modules';
 import { polyLayout } from '../../src/core/poly';
 import { build } from '../../src/presetKit';
 import type { ModType } from '../../src/core/types';
+import { PolyModule } from '../../src/audio/PolyModule';
 import { FakeContext, installFakeAudio } from './fakeAudio';
 
 beforeAll(() => installFakeAudio());
@@ -16,13 +17,13 @@ function alone(type: ModType, set: Record<string, number> = {}) {
   const host = {
     ctx, silentSink: ctx.destination, resume() { /* nothing */ },
     emitGate: (_m: string, p: string, on: boolean, t: number, v?: number) => told.push(`${p}${v === undefined ? '' : `:${v}`} ${on ? '+' : '-'}${t}`),
-    emitSkipped: (_m: string, p: string) => told.push(`${p} ~`),
+    emitSkipped: (_m: string, p: string, _t: number, v?: number) => told.push(`${p}${v === undefined ? '' : `:${v}`} ~`),
     sourceVolts: (_m: string, p: string, v: number) => (p === 'in' ? v : Number(p.slice(1)) * 10),
   };
   const m = new Audio(host as unknown as AudioHost, 'm', { ...Object.fromEntries(def.params.map(p => [p.id, p.def])), ...set });
   m.init();
   /** What was told since the last time. */
-  return { m, ctx, heard: () => told.splice(0) };
+  return { m, ctx, host: host as unknown as AudioHost, heard: () => told.splice(0) };
 }
 
 describe('SPLIT', () => {
@@ -55,7 +56,7 @@ describe('MERGE', () => {
     m.receiveGate('g4', true, 1);
     m.receiveGate('g4', false, 2);
     m.receiveSkipped('g1', 3);
-    expect(heard()).toEqual(['gate:3 +1', 'gate:3 -2', 'gate ~']);
+    expect(heard()).toEqual(['gate:3 +1', 'gate:3 -2', 'gate:0 ~']);
   });
 });
 
@@ -89,5 +90,50 @@ describe('the curves of XFADE', () => {
       expect(a[i] ** 2 + b[i] ** 2).toBeCloseTo(1, 5);
       expect(x[i] + y[i]).toBeCloseTo(1, 5);
     }
+  });
+});
+
+describe('voices that are not there, or left out', () => {
+  it('stay out of MERGE: a gate beyond its Voices would play another voice', () => {
+    const { m, heard } = alone('merge', { n: 2 });
+    m.receiveGate('g2', true, 1);
+    m.receiveGate('g3', true, 1);
+    m.receiveGate('g3', false, 2);
+    m.receiveSkipped('g3', 3);
+    expect(heard()).toEqual(['gate:1 +1']);
+  });
+
+  it('are left out one by one, so that what counts the others keeps its place', () => {
+    const { m, heard } = alone('merge');
+    m.receiveSkipped('g2', 1);
+    expect(heard()).toEqual(['gate:1 ~']);
+    const split = alone('split');
+    split.m.receiveSkipped('gate', 1, 1);
+    expect(split.heard()).toEqual(['g2 ~']);
+  });
+});
+
+describe('PolyModule', () => {
+  /** GATE or another module with three voices, and what its voices were told. */
+  const three = (type: ModType) => {
+    const { host, heard } = alone(type), { audio, def } = getSpec(type);
+    return { m: new PolyModule(host, 'm', Object.fromEntries(def.params.map(p => [p.id, p.def])), audio, def, 3), heard };
+  };
+
+  it('hands on a gate that is left out, to its voice or to all', () => {
+    const { m, heard } = three('gate');
+    m.init();
+    heard();
+    m.receiveSkipped('gate', 0, 2);
+    m.receiveSkipped('gate', 0);
+    expect(heard()).toEqual(['out:2 ~', 'out:0 ~', 'out:1 ~', 'out:2 ~']);
+  });
+
+  it('tells its voices when samples came, and when the value of a line is due', () => {
+    const { m } = three('sampler'), told: unknown[] = [];
+    for (const v of m.voices) { v.samplesChanged = ids => { told.push([...ids]); }; v.drive = (...x) => { told.push(x); }; }
+    m.samplesChanged(new Set(['s']));
+    m.drive('level', 0.5, 7);
+    expect(told).toEqual([['s'], ['s'], ['s'], ['level', 0.5, 7], ['level', 0.5, 7], ['level', 0.5, 7]]);
   });
 });

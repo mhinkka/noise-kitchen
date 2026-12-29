@@ -42,12 +42,12 @@ describe('sends', () => {
     const node = strip().recordings();
     const toStrip = () => node.connections.filter(n => n === strip().speakers).length; // counts every time it was connected
     expect(node.connections.length).toBeGreaterThan(toStrip()); // INPUT listens
-    expect([toStrip(), node.disconnected]).toEqual([1, true]); // INPUT asked before the cables were known
+    expect(toStrip()).toBe(0);
     engine.syncSong(bare);
     expect(strip().recordings()).toBe(node);
-    expect(toStrip()).toBe(2);
+    expect([toStrip(), node.disconnected]).toEqual([1, false]);
     engine.syncSong(s);
-    expect(toStrip()).toBe(2);
+    expect([toStrip(), node.disconnected]).toEqual([1, true]);
   });
 
   it('gives RETURN the sound sent to its own track', () => {

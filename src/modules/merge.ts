@@ -13,11 +13,15 @@ class MergeAudio extends AudioModule {
     const gates = EACH_VOICE.map(() => this.constant(0));
     this.polyGateOutput('gate', gates);
     for (const v of EACH_VOICE) this.countInput('g' + v, (on, t) => {
-      if (on && this.unheard) { this.host.emitSkipped(this.id, 'gate', t); return; }
+      const carried = v <= this.width; // the cable has no channel for the others, whose gates would play a voice of those it has
+      if (on && this.unheard) { if (carried) this.host.emitSkipped(this.id, 'gate', t, v - 1); return; }
       gates[v - 1].offset.setValueAtTime(on ? 10 : 0, t);
-      this.sendPolyGate('gate', v - 1, on, t);
+      if (carried) this.sendPolyGate('gate', v - 1, on, t);
     });
   }
+
+  /** How many voices the cables carry. */
+  private get width() { return Math.round(this.params.n); }
 
   /** What is planned at the input of a voice. */
   plannedVolts(p: string, voice: number, t: number) { return p === 'out' ? this.host.sourceVolts(this.id, `v${voice + 1}`, 0, t) : undefined; }

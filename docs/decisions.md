@@ -2846,3 +2846,13 @@ Of the built-in instruments that take notes, 23 played one at a time only becaus
 - **The voices of a SWITCH count their turns together** (`SharedTurns`). Counted apart, four notes one after another, each with a voice of its own, would all have got the same side. Notes that begin within 30 ms are a chord and share a turn, and a voice keeps its side until its next note.
 - **MIX-8 is still one module with one mix.** Whole copies of it would have added what comes back from its sends, and every thin cable, once for each voice. Only the start of a channel is made for each note, and only while a thick cable is at its Lvl or Pan input: without that the sum of the notes sounds the same. `apartBy` in the definition says so, `polyLayout` works out the width, and the engine tells the module before it joins the cable (`setInputChannels`).
 - **Voices rest behind a channel as behind a VCA** (record 22), as `openedBy` can now differ from input to input.
+
+## 215. What changes while the audio restarts waits for the new context
+
+A restart (`Engine.renew`) closes the old audio context, waits 300 ms and opens another. On an iPad the tap that sets it off is also the tap on whatever is under the finger, so the song often changes in that pause.
+
+- **A change to the song is kept, not built.** It was built on the closed context, and the song as it was before was then put over it: what had been added stayed silent. `sync` only keeps the latest while `renewing`, and the new context is given that.
+- **The engine's clock stands at 0 meanwhile** (`Engine.now`). A song that was stopped or moved in the pause kept a time of the old clock as the earliest it may start again, so Play waited for as long as the app had been open.
+- **Where recordings go is part of building the strips,** so a restart keeps it. Before, a track with an INPUT also played its recordings beside the instrument after one.
+- **A gate that is left out has a channel, as a gate has** (record 204), and voices hear of it too. MERGE sends no gates of jacks beyond its Voices, as they would play another voice.
+- **The voices of a patch spread for as many rounds as it takes.** Counts only grow and are capped, so that ends by itself. A limit of ten rounds left the end of a long chain with one voice, depending on the order its cables were plugged in.

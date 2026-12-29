@@ -108,7 +108,7 @@ export class Engine implements AudioHost {
   /** Plays the recordings of frozen tracks into their strips. */
   private readonly frozen = new FrozenPlayer({ ctxOf: () => this.ctx, into: id => this.buses.get(id)?.speakers });
   readonly transport: Transport = new Transport({
-    now: () => this.ctx.currentTime, receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording,
+    now: () => this.now(), receiver: id => this.get<AudioModule & NoteReceiver>(id), recording: () => this.recorder.state().recording,
     strip: id => this.buses.get(id), audio: this.clips, frozen: this.frozen, keys: id => this.keysOf(id), heldOn: id => this.held.of(id),
   });
   /** The keys that run the sequencers of a track, made when first asked for. */
@@ -131,18 +131,18 @@ export class Engine implements AudioHost {
   setTakeShift(seconds: number) { this.takeShift = seconds; }
   /** The notes held by hand on each track now. */
   readonly held = new HeldNotes();
-  readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.ctx.currentTime, delay: () => this.speakerDelay }, this.transport);
+  readonly recorder: NoteRecorder = new NoteRecorder({ now: () => this.now(), delay: () => this.speakerDelay }, this.transport);
   /** How late the speakers are, in seconds. */
   private get speakerDelay() { return this.ctx instanceof AudioContext ? outputDelayOf(this.ctx) ?? 0 : 0; }
   private readonly metronome = new Metronome(this, this.transport);
   /** Moves knobs along the lines of the song last synced. */
   readonly automation: Automation = new Automation(this.transport, id => this.drivable(id), Engine.TICK);
   /** Records the knobs turned while a recording goes on. */
-  readonly knobs: KnobRecorder = new KnobRecorder(() => this.ctx.currentTime, this.recorder, this.transport, this.automation);
+  readonly knobs: KnobRecorder = new KnobRecorder(() => this.now(), this.recorder, this.transport, this.automation);
   /** Tells MIDI devices the song's tempo, once it is given somewhere to send it. */
   readonly midiClock = new MidiClock(this.transport, () => performance.now());
   /** What was played live lately, to be captured. It is kept while the metronome runs all the time. */
-  readonly played: PlayedBuffer = new PlayedBuffer({ now: () => this.ctx.currentTime, delay: () => this.speakerDelay }, this.transport, this.metronome);
+  readonly played: PlayedBuffer = new PlayedBuffer({ now: () => this.now(), delay: () => this.speakerDelay }, this.transport, this.metronome);
   /** When the metronome clicks: while recording, always, or never. */
   setMetronome(when: 'recording' | 'always' | 'off') {
     this.clicking = when;
@@ -204,8 +204,17 @@ export class Engine implements AudioHost {
    * over; what was sounding starts afresh.
    */
   async renew() {
-    if (!(this.ctx instanceof AudioContext)) return;
-    const old = this.ctx, { patch, levels } = this;
+    if (!(this.ctx instanceof AudioContext) || this.renewing) return;
+    try { await this.moveToNewContext(this.ctx); } finally { this.renewing = false; }
+    if (this.off) void (this.ctx as AudioContext).suspend().catch(() => {});
+    else this.resume();
+    this.stateChanged();
+  }
+  /** Whether a restart goes on. The old context is closed then and the new one not there yet, so a change to the patch waits for it (see sync), and the clock stands at 0 (see now). */
+  private renewing = false;
+
+  /** Closes the old context with all that is on it, and builds the patch last synced on a new one. */
+  private async moveToNewContext(old: AudioContext) {
     this.knobs.contextLost();
     this.transport.contextLost();
     this.clips.reset();
@@ -215,7 +224,8 @@ export class Engine implements AudioHost {
     this.metronome.contextLost();
     this.played.clear();
     this.held.contextLost();
-    this.sync({ modules: [], cables: [] });
+    this.renewing = true;
+    this.build({ modules: [], cables: [] }, []);
     this.masterTap?.destroy();
     this.bandTap?.destroy();
     this.master.disconnect();
@@ -223,10 +233,7 @@ export class Engine implements AudioHost {
     await old.close().catch(() => {});
     await new Promise(r => setTimeout(r, RENEW_PAUSE_MS));
     this.useContext(Engine.liveContext(this.rates.next(old.sampleRate)));
-    this.sync(patch, levels);
-    if (this.off) void (this.ctx as AudioContext).suspend().catch(() => {});
-    else this.resume();
-    this.stateChanged();
+    this.build(this.patch, this.levels);
   }
 
   /**
@@ -368,8 +375,6 @@ export class Engine implements AudioHost {
     const p = songEnginePatch(s, frozen);
     this.playing = s;
     this.sync(p, trackLevels(s));
-    const through = recordedThrough(p);
-    this.buses.forEach((bus, id) => bus.setThrough(through.has(id)));
     this.clips.load(songTakes(s));
     this.clips.fit(songFitted(s));
     this.frozen.set(frozen);
@@ -387,8 +392,8 @@ export class Engine implements AudioHost {
   /** The song last synced. */
   private playing?: Song;
 
-  /** Adds, changes and removes channel strips so they match the levels. */
-  private syncBuses(levels: readonly TrackLevel[]) {
+  /** Adds, changes and removes channel strips so they match the levels, and the patch in where recordings go. */
+  private syncBuses(levels: readonly TrackLevel[], p: Patch) {
     const ids = new Set(levels.map(l => l.id));
     for (const [id, bus] of [...this.buses]) if (!ids.has(id)) { bus.destroy(); this.buses.delete(id); }
     for (const l of levels) {
@@ -402,6 +407,8 @@ export class Engine implements AudioHost {
       bus.setOutput(l.out && this.buses.get(l.out.to), !!l.out?.direct);
       bus.setDuck(l.duck, l.duck && this.buses.get(l.duck.by));
     }
+    const through = recordedThrough(p);
+    this.buses.forEach((bus, id) => bus.setThrough(through.has(id)));
   }
 
   /** The host a module runs in: its track's channel strip, or the engine itself when it is on no track. */
@@ -409,12 +416,17 @@ export class Engine implements AudioHost {
 
   /**
    * Adds, removes, updates and re-cables audio modules so they match the patch. levels: the tracks whose
-   * modules the patch holds (see songEnginePatch); none for a single rack.
+   * modules the patch holds (see songEnginePatch); none for a single rack. During a restart it is kept for the new context.
    */
   sync(p: Patch, levels: readonly TrackLevel[] = []) {
     this.patch = p;
     this.levels = levels;
-    this.syncBuses(levels); // before the modules, which are built into their track's strip
+    if (!this.renewing) this.build(p, levels);
+  }
+
+  /** Does what sync says, on the context there is now. */
+  private build(p: Patch, levels: readonly TrackLevel[]) {
+    this.syncBuses(levels, p); // before the modules, which are built into their track's strip
     const ids = new Set(p.modules.map(m => m.id));
     const want = new Map(p.cables.map(c => [c.id, c]));
     this.layout = polyLayout(p);
@@ -465,8 +477,8 @@ export class Engine implements AudioHost {
   }
 
   /** Tells the inputs patched to an output of a gate that is left out (see AudioHost.emitSkipped). */
-  emitSkipped(moduleId: string, port: string, t: number) {
-    for (const c of this.cables.values()) if (c.from.m === moduleId && c.from.p === port) this.mods.get(c.to.m)?.receiveSkipped(c.to.p, t);
+  emitSkipped(moduleId: string, port: string, t: number, voice?: number) {
+    for (const c of this.cables.values()) if (c.from.m === moduleId && c.from.p === port) this.mods.get(c.to.m)?.receiveSkipped(c.to.p, t, voice);
   }
 
   /** The voltage an input will have, asked of the module patched into it (see AudioHost.sourceVolts). */
@@ -536,8 +548,8 @@ export class Engine implements AudioHost {
 
   /** The modules that play a track's notes, for playing it by hand (see TrackPlayer). */
   receivers(trackId: string) { return this.transport.receivers(trackId); }
-  /** The time on the audio clock. */
-  now() { return this.ctx.currentTime; }
+  /** The time on the audio clock. During a restart it is where the new one begins: a time of the old clock, kept by what stops or moves the song meanwhile, would be far ahead on the new. */
+  now() { return this.renewing ? 0 : this.ctx.currentTime; }
   /** The time on the audio clock of what is heard now. */
   heardTime() { return this.now() - this.speakerDelay; }
   /** The beat of the song that is heard now: a little behind the playhead where the speakers are late. */

@@ -189,7 +189,7 @@ export class TrackBus implements AudioHost, TrackStrip, Drivable {
   get song() { return this.engine.song; }
   resume() { this.engine.resume(); }
   emitGate(moduleId: string, port: string, on: boolean, t: number, voice?: number) { this.engine.emitGate(moduleId, port, on, t, voice); }
-  emitSkipped(moduleId: string, port: string, t: number) { this.engine.emitSkipped(moduleId, port, t); }
+  emitSkipped(moduleId: string, port: string, t: number, voice?: number) { this.engine.emitSkipped(moduleId, port, t, voice); }
   sourceVolts(moduleId: string, port: string, voice: number, t: number) { return this.engine.sourceVolts(moduleId, port, voice, t); }
   notePlayed(moduleId: string, pitch: number, vel: number, t: number) { this.engine.notePlayed(moduleId, pitch, vel, t); }
   wheelMoved(moduleId: string, kind: 'bend' | 'mod', value: number, t: number) { this.engine.wheelMoved?.(moduleId, kind, value, t); }

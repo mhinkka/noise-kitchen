@@ -80,3 +80,16 @@ describe('a channel of MIX-8', () => {
     expect(of('e.env>m.pc2')).toEqual([1, 1, 1, 4, 1]);
   });
 });
+
+describe('voices spread', () => {
+  it('to the end of a long chain, in whatever order its cables were plugged', () => {
+    const ids = Array.from({ length: 14 }, (_, i) => `f${i}`);
+    const wires = ['k.pv>f0.in', ...ids.slice(1).map((id, i) => `${ids[i]}.lpf>${id}.in`)].reverse().join(' ');
+    expect(polyLayout(build([['k', 'keys'], ...ids.map(id => [id, 'vcf'] as [string, 'vcf'])], wires)).voices('f13')).toBe(4);
+  });
+
+  it('into a channel of MIX-8 as wide as its widest cable, so that no note of eight is lost beside a place for only four', () => {
+    const l = polyLayout(build([['k', 'keys', { v8: 1 }], ['q', 'keys'], ['v', 'vco'], ['e', 'adsr'], ['m', 'mix8']], 'k.pv>v.voct q.pg>e.gate v.saw>m.l1 e.env>m.pc1'));
+    expect(['l1', 'r1', 'lc1', 'pc1', 'l2'].map(p => l.inChannels('m', p))).toEqual([8, 8, 8, 8, 1]);
+  });
+});
