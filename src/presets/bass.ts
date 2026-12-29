@@ -7,14 +7,14 @@ import type { Preset } from './index';
 export const BASS: Preset[] = [
   {
     name: 'Transposed sequence', category: 'Bass',
-    desc: 'A MIX used for voltages rather than sound: it adds KEYS V/Oct to SEQ-8\'s V/Oct, so the bass line keeps playing while each key you press moves it to a new root. C plays it as written.\n\n' +
-      '**Play:** press **Run**, then play a slow line of single keys.',
+    desc: 'A MIX used for voltages rather than sound: it adds TRACK IN\'s V/Oct to SEQ-8\'s V/Oct, so each key you press moves the bass line to a new root. C plays it as written.\n\n' +
+      '**Play:** hold single keys, one after another: the line runs while a key is down. On a track it runs while a note lasts.\n\n**Try:** press **Run** on SEQ-8 for a line that goes on between the keys.',
     patch: build(
-      [KEYS, ['seq', 'seq', { track: 0, bpm: 116, len: 0.35, p0: 0, p1: 0, p2: 12, p3: 0, p4: 7, p5: 0, p6: 10, p7: 12, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
+      [['trk', 'trackin'], ['seq', 'seq', { track: 0, bpm: 116, len: 0.35, p0: 0, p1: 0, p2: 12, p3: 0, p4: 7, p5: 0, p6: 10, p7: 12, g0: 1, g1: 1, g2: 1, g3: 0, g4: 1, g5: 1, g6: 1, g7: 1 }],
         ['add', 'mix', { ...MIX0, l1: 1, l2: 1, master: 1 }], ['vco', 'vco', { freq: -24 }],
         ['vcf', 'vcf', { cutoff: 220, res: 0.55, cv: 0.45, drive: 0.35 }], ['env', 'adsr', { a: 0.002, d: 0.18, s: 0.25, r: 0.1 }], ['vca', 'vca'],
         ['dly', 'delay', { time: 0.39, fit: 1, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
-      `keys.voct>add.i1 seq.voct>add.i2 add.out>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l
+      `trk.voct>add.i1 seq.voct>add.i2 add.out>vco.voct vco.saw>vcf.in vcf.lpf>vca.in vca.out>dly.in dly.out>out.l
        seq.gate>env.gate env.env>vca.cv env.env>vcf.cutoff vca.out>scope.ch1 add.out>scope.ch2`),
   },
   {

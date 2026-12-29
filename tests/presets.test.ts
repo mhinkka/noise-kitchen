@@ -1,6 +1,8 @@
 // Every preset must load cleanly and make sound: no broken cables, and no module left doing nothing.
 import { describe, expect, it } from 'vitest';
 import { sanitize } from '../src/core/patch';
+import { isSequencer, noteTargets, notesCanRun } from '../src/core/songPlayback';
+import { enginePatch } from '../src/core/bypass';
 import { polyLayout } from '../src/core/poly';
 import { defOf, flatten } from '../src/core/subpatch';
 import { levels } from '../src/core/subPath';
@@ -108,5 +110,18 @@ describe('built-in instruments that play chords', () => {
         .map(c => `${name}: ${c.from.p} into ${c.to.m}`);
     });
     expect(lost).toEqual([]);
+  });
+});
+
+describe('built-in instruments with a sequencer', () => {
+  /** What a keyboard gives that plays nothing by itself. */
+  const SILENT = ['voct', 'pv', 'vel', 'pvel', 'bend', 'mod'];
+  it('sound when a track plays them: its notes play something, or run the sequencer', () => {
+    const waiting = PRESETS.filter(({ patch }) => {
+      const p = enginePatch(patch), ids = new Set(noteTargets(p)), sequencers = p.modules.filter(isSequencer);
+      return ids.size > 0 && sequencers.length > 0 && !sequencers.some(m => m.params.run >= 0.5) && !notesCanRun(patch)
+        && !p.cables.some(c => ids.has(c.from.m) && !SILENT.includes(c.from.p));
+    });
+    expect(waiting.map(p => p.name)).toEqual([]);
   });
 });

@@ -2827,7 +2827,7 @@ The six modules that other modular synths have and this one lacked.
 
 ## 212. The notes run Ducking pad
 
-Its KEYS took the notes of the track, so EUCLID waited for Run (record 196), and its pad had no gate and never ended. It has TRACK IN now, with Gate at an envelope: notes run EUCLID while its Run is off (record 202), and the pad lasts as long as they do. *Transposed sequence* and *Singing robot* also have KEYS beside a sequencer, and still wait for Run.
+Its KEYS took the notes of the track, so EUCLID waited for Run (record 196), and its pad had no gate and never ended. It has TRACK IN now, with Gate at an envelope: notes run EUCLID while its Run is off (record 202), and the pad lasts as long as they do. *Transposed sequence* was silent on a track for the same reason, and has TRACK IN too: its notes only move the line, so they run SEQ-8 whatever its Run says. A test finds any other. *Singing robot* keeps its KEYS, as its CLOCK and SEQ-3x8 run all the time and its chord opens the sound.
 
 ## 213. Instruments that play one note at a time only where that is the point
 
