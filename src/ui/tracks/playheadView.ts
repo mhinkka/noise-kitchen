@@ -1,4 +1,4 @@
-// The rules of following the playhead: when the view of a timeline scrolls along with it, and where to.
+// The rules of following the playhead: when the view of a timeline scrolls to it, and where to.
 
 /** How far from the left edge the playhead comes back into view, in pixels. */
 const LEAD_IN = 24;
@@ -6,35 +6,29 @@ const LEAD_IN = 24;
 /** What a scroller shows of a timeline: how wide it is (0 while hidden), what covers its left side, and how far it is scrolled, in pixels. */
 export interface ShownPart { width: number; inset: number; left: number }
 
+/** The playhead at a frame. at: its beat in the song, by which it has moved or not, as pixels also change with the zoom; seeks: how many times it was put somewhere (Transport.seeks); x: where it is in the view, in pixels from the first beat, or null while it is not here; playing: whether the song plays. */
+export interface PlayheadAt { at: number; seeks: number; x: number | null; playing: boolean }
+
 /**
- * Keeps the playhead in view as it leaves at either side, unless it was out of view already when the song began to play. A view that was hidden, as the
- * timeline is by the mixer, goes to the playhead when it is back, if that has moved.
+ * Brings the playhead into view whenever it moves: as the song plays, and however it is moved while the song stands still, also to
+ * where it is already, as Back to the start does. While it stays where it
+ * is, the view can be scrolled away from it. A view that was hidden, as the timeline is by the mixer, goes to it when it is back, if it has moved.
  */
 export class PlayheadView {
-  #inView = false;
-  /** Where the playhead was when the view was hidden, or null while the view shows. */
-  #hiddenAt: { x: number | null } | null = null;
-
-  /** Whether to go to the playhead at the next frame, also while nothing plays. */
+  /** The playhead when the view last showed. */
+  #seen?: Pick<PlayheadAt, 'at' | 'seeks'>;
+  /** Whether to go to the playhead at the next frame, also if it has not moved. */
   #wanted = false;
 
-  /** Goes to the playhead at the next frame if it is out of view, whether the song plays or not. */
-  show() { this.#inView = this.#wanted = true; }
+  /** Goes to the playhead at the next frame if it is out of view. */
+  show() { this.#wanted = true; }
 
-  /** Brings the playhead back into view at the next frame the song plays, or with false leaves the view where it is. */
-  rejoin(on: boolean) { this.#inView = on; }
-
-  /** Where to scroll at a frame, or undefined to stay. x: where the playhead is, in pixels from the first beat, or null while it is not here. */
-  frame({ width, inset, left }: ShownPart, x: number | null, playing: boolean): number | undefined {
-    if (!width) { this.#hiddenAt ??= { x }; return undefined; }
-    const moved = !!this.#hiddenAt && this.#hiddenAt.x !== x;
-    this.#hiddenAt = null;
-    if (moved) this.#inView = true;
-    if (x === null || (!playing && !moved && !this.#wanted)) return undefined;
+  /** Where to scroll at a frame, or undefined to stay. */
+  frame({ width, inset, left }: ShownPart, { at, seeks, x, playing }: PlayheadAt): number | undefined {
+    if (!width) return undefined;
+    const follow = playing || this.#wanted || (!!this.#seen && (this.#seen.at !== at || this.#seen.seeks !== seeks));
+    this.#seen = { at, seeks };
     this.#wanted = false;
-    const inside = (from: number) => x >= from && x <= from + width - inset;
-    const to = this.#inView && !inside(left) ? Math.max(0, x - LEAD_IN) : undefined;
-    this.#inView = inside(to ?? left);
-    return to;
+    return !follow || x === null || (x >= left && x <= left + width - inset) ? undefined : Math.max(0, x - LEAD_IN);
   }
 }

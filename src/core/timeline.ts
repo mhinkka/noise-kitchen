@@ -100,9 +100,9 @@ export function drawnSpan(from: number, to: number, grid: Grid): { start: number
 /** Free bars shown after the end of the song, and the fewest bars shown at all. */
 const ROOM_AFTER = 8, MIN_BARS = 32;
 
-/** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. */
-export function timelineBeats(s: Song, fill = 0): number {
-  const last = barAt(s, barLineFrom(s, Math.max(songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s), s.meters?.[s.meters.length - 1].beat ?? 0, s.keys?.[s.keys.length - 1].beat ?? 0))).index;
+/** How many beats the timeline shows: the song with room to go on after it, and at least `fill`, which fills the view. reached: a beat to have room after as well. */
+export function timelineBeats(s: Song, fill = 0, reached = 0): number {
+  const last = barAt(s, barLineFrom(s, Math.max(reached, songEnd(s), s.loop?.end ?? 0, s.chords?.[s.chords.length - 1].beat ?? 0, sectionsEnd(s), s.meters?.[s.meters.length - 1].beat ?? 0, s.keys?.[s.keys.length - 1].beat ?? 0))).index;
   return Math.max(barOf(s, Math.max(last + ROOM_AFTER, MIN_BARS)).start, Math.ceil(fill));
 }
 

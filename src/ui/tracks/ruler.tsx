@@ -12,6 +12,7 @@ import { pressDrag } from './pressDrag';
 import { leaveLoop, type Draft, type SongEdits } from './songEdits';
 import { KeyMarks } from './keyMarks';
 import { removeKey } from '../../core/songKey';
+import { clamp } from '../../core/params';
 import { MeterMarks } from './meterMarks';
 import { TempoMarks } from './tempoMarks';
 import type { TimelineView } from './useClips';
@@ -42,7 +43,9 @@ export function Ruler({ beats, zoom, song, grid, transport, view, draft, edits, 
   const seek = (e: React.PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     let last = -1;
-    const go = (x: number, free: boolean) => {
+    const go = (at: number, free: boolean) => {
+      // A pointer beyond the view keeps the playhead at its edge, in sight, while the view scrolls on
+      const from = scroller ? scroller.getBoundingClientRect().left : 0, x = scroller ? clamp(at, from + inset, from + scroller.clientWidth) : at;
       const beat = free ? Math.max(0, beatAt(x)) : snapTo(beatAt(x), grid);
       if (beat !== last) transport.seek(last = beat);
     };

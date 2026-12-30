@@ -29,7 +29,7 @@ import { groupOf, groupsOf, isOn, membersOf, placeTrack, stepTrack } from '../..
 import { canGroupOnto, groupOnto } from '../../core/groupTrack';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
-import { beatLine, gridOf, landingPlace, placedClips, snapTo, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { beatLine, gridOf, landingPlace, placedClips, snapTo, SNAPS, ZOOMS, type Snap } from '../../core/timeline';
 import { stretchOf } from '../../core/songStatus';
 import { barBeat } from '../../core/songTime';
 import { copyOfSlots } from '../../core/launchCopy';
@@ -76,7 +76,7 @@ import { RowToggle, rowShows } from './rowToggle';
 import { AtPlayhead, Ruler } from './ruler';
 import { sampleMenu } from '../samples/sampleMenu';
 import { SectionRow } from './sectionRow';
-import { useFollowPlayhead, useZoomSteps } from './scrolling';
+import { useFollowPlayhead, useTimelineBeats, useZoomSteps } from './scrolling';
 import { SnapChoice } from './snapChoice';
 import { beatOfLine, CursorLine, placeOfPlayhead, timelineCursor, type CursorAt, useCursorInSight, useTellCursor } from './timelineCursor';
 import { useTellWindow } from './timelineWindow';
@@ -198,7 +198,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
   const { kind: heads, width: head } = headLayout(width, controlSize(), usePhoneSized());
   /** The track whose slim head is unfolded, if any. */
   const [unfolded, setUnfolded] = useState<string | null>(null);
-  const beats = timelineBeats(shown, (width - head) / zoom);
+  const beats = useTimelineBeats(transport, shown, (width - head) / zoom);
 
   /** Does what deletes a track, and puts the keyboard on the one that takes its place, so that the next press of Delete means that one. */
   const thenNext = (deletes: (id: string) => void, id: string) => {
@@ -340,7 +340,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
     return () => s.removeEventListener('scroll', keep);
   }, [launch]);
   useLayoutEffect(() => { sideways.current.other = 0; }, [songCount]);
-  useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow && !launch);
+  useFollowPlayhead(scrollerRef, transport, head, () => transport.position() * zoom, follow, launch);
   useTellWindow(scrollerRef, zoom, width - head, timeline && shownView !== 'instrument');
   useCursorInSight(scrollerRef, zoom, head, timeline && !follow);
   const cursor = useTellCursor((x, free) => ({ beat: Math.max(0, free ? view.beatAt(x) : snapTo(view.beatAt(x), grid)) }));
@@ -453,7 +453,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
         launch: <LaunchButton engine={engine} />,
         autoscroll: timeline && (
           <button className={'tl-metro' + (follow ? ' on' : '')} aria-pressed={follow} onClick={() => setSettings({ followPlayhead: !follow })}
-            title={follow ? 'Auto-scroll is on: while the song plays, the tracks and the editor under them scroll by themselves to keep the play position in view. Click to switch it off: then they stay where you scroll them, and go only to the line under the mouse.' : 'Auto-scroll is off: the tracks and the editor under them stay where you scroll them, except that pointing at a place in one brings it into view in the other. Click to go to the play position, and keep it in view while the song plays.'}><i className="swled" />Auto-scroll</button>
+            title={follow ? 'Auto-scroll is on: when the play position moves, the tracks and the editor under them scroll by themselves to keep it in view. Click to switch it off: then they stay where you scroll them, and go only to the line under the mouse.' : 'Auto-scroll is off: the tracks and the editor under them stay where you scroll them, except that pointing at a place in one brings it into view in the other. Click to go to the play position, and keep it in view whenever it moves.'}><i className="swled" />Auto-scroll</button>
         ),
         bar: (
           <label className="tl-snap" title={`The length of a bar of the song${song.meters ? ' at its start. It changes later: the marks on the ruler show where' : '. To change it from some bar on, right-click that bar on the ruler'}. The notes stay where they are; the bar lines move.`}>Bar

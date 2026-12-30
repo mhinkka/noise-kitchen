@@ -89,7 +89,7 @@ describe('scrolling into sight', () => {
 describe('timelineBeats', () => {
   it('leaves room after the song and its loop, and fills the view', () => {
     const s = songFromPatch(voicePatch()), long = putClip(s, s.tracks[0].id, makeClip(0, 161));
-    expect([timelineBeats(s), timelineBeats(s, 300.5)]).toEqual([128, 301]);
+    expect([timelineBeats(s), timelineBeats(s, 300.5), timelineBeats(s, 0, 201)]).toEqual([128, 301, (51 + 8) * 4]);
     expect([timelineBeats(long), timelineBeats(loopSong(s, 0, 400))]).toEqual([(41 + 8) * 4, 432]);
   });
 });

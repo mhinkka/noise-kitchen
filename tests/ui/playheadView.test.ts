@@ -1,47 +1,52 @@
-// Following the playhead: scrolling along, leaving alone a view that was elsewhere, and coming back from the mixer.
+// Following the playhead: into view whenever it moves, and free scrolling while it stands still.
 import { describe, expect, it } from 'vitest';
 import { PlayheadView } from '../../src/ui/tracks/playheadView';
 
-const part = (left: number, width = 500) => ({ width, inset: 100, left });
+/** Ten pixels a beat. */
+const part = (left: number, width = 500) => ({ width, inset: 100, left }), head = (at: number, playing = false, x: number | null = at * 10, seeks = 0) => ({ at, seeks, x, playing });
 
 describe('PlayheadView', () => {
-  it('scrolls when the playhead leaves the view, but not when it was out of view to begin with', () => {
+  it('scrolls when the playhead leaves the view, and when the view is scrolled away from it as the song plays', () => {
     const v = new PlayheadView();
-    v.rejoin(true);
-    expect(v.frame(part(0), 400, true)).toBeUndefined();
-    expect(v.frame(part(0), 401, true)).toBe(377);
-    const away = new PlayheadView();
-    expect(away.frame(part(2000), 420, true)).toBeUndefined();
-    expect(away.frame(part(2000), 430, true)).toBeUndefined();
-    away.rejoin(true);
-    expect(away.frame(part(2000), 440, true)).toBe(416);
+    expect(v.frame(part(0), head(40, true))).toBeUndefined();
+    expect(v.frame(part(0), head(40.1, true))).toBe(377);
+    expect(v.frame(part(2000), head(42, true))).toBe(396);
+    expect(new PlayheadView().frame(part(2000), head(42, true))).toBe(396); // out of view as it begins to play
   });
-  it('goes to the playhead after the view was hidden, playing or stopped meanwhile', () => {
+  it('goes to the playhead however it moves while the song is stopped, and else stays where it is scrolled', () => {
+    const v = new PlayheadView();
+    expect(v.frame(part(2000), head(42))).toBeUndefined();
+    expect(v.frame(part(2000), head(0))).toBe(0);
+    expect(v.frame(part(2000), head(0))).toBeUndefined();
+    expect(v.frame(part(2000), head(230))).toBeUndefined(); // in view where it went
+    expect(v.frame(part(2000), head(230, false, 4600))).toBeUndefined(); // the zoom has changed, not the playhead
+  });
+  it('goes to the playhead when it is put where it is already', () => {
+    const v = new PlayheadView();
+    v.frame(part(2000), head(0));
+    expect(v.frame(part(2000), head(0, false, 0, 1))).toBe(0);
+    expect(v.frame(part(2000), head(0, false, 0, 1))).toBeUndefined();
+  });
+  it('goes to the playhead after the view was hidden, if it has moved', () => {
     for (const playing of [true, false]) {
       const v = new PlayheadView();
-      v.rejoin(true);
-      v.frame(part(0), 100, true);
-      v.frame(part(0, 0), 110, true);
-      v.frame(part(0, 0), 3000, playing);
-      expect(v.frame(part(0), 3000, playing)).toBe(2976);
-      expect(v.frame(part(2976), 3001, true)).toBeUndefined();
-      expect(v.frame(part(2976), 3400, true)).toBe(3376);
+      v.frame(part(0), head(10));
+      v.frame(part(0, 0), head(300, playing));
+      expect(v.frame(part(0), head(300))).toBe(2976);
     }
+    const still = new PlayheadView();
+    still.frame(part(2000), head(10));
+    still.frame(part(2000, 0), head(10));
+    expect(still.frame(part(2000), head(10))).toBeUndefined();
   });
-  it('goes to the playhead when following is switched on, playing or not, unless it is in view', () => {
+  it('goes to the playhead once when following is switched on, unless it is in view or not here', () => {
     const v = new PlayheadView();
-    v.frame(part(2000), 420, false);
     v.show();
-    expect(v.frame(part(2000), 420, false)).toBe(396);
-    expect(v.frame(part(900), 420, false)).toBeUndefined(); // once: scrolling away again is left alone
+    expect(v.frame(part(2000), head(42))).toBe(396);
+    expect(v.frame(part(900), head(42))).toBeUndefined();
     v.show();
-    expect(v.frame(part(100), 420, false)).toBeUndefined();
-  });
-  it('stays where it was if the playhead did not move while hidden, or is in view', () => {
-    const v = new PlayheadView();
-    v.frame(part(2000, 0), 100, false);
-    expect(v.frame(part(2000), 100, false)).toBeUndefined();
-    v.frame(part(0, 0), 100, true);
-    expect(v.frame(part(0), 200, true)).toBeUndefined();
+    expect(v.frame(part(100), head(42))).toBeUndefined();
+    v.show();
+    expect(v.frame(part(900), head(42, true, null))).toBeUndefined();
   });
 });

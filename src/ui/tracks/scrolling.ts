@@ -1,8 +1,9 @@
-// What the timeline and the piano roll share in scrolling: zooming around a place that stays put, and following
-// the playhead.
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+// What the timeline and the piano roll share in scrolling: zooming around a place that stays put, following
+// the playhead, and growing as it comes to their end.
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Transport } from '../../audio/transport';
-import { nearestZoom, ZOOMS, zoomStep } from '../../core/timeline';
+import type { Song } from '../../core/song';
+import { nearestZoom, timelineBeats, ZOOMS, zoomStep } from '../../core/timeline';
 import { useLatest, useRaf } from '../hooks';
 import { watchPinch } from '../pinch';
 import { PlayheadView } from './playheadView';
@@ -71,22 +72,34 @@ export function useZoomSteps(scroller: RefObject<HTMLElement>, zoom: number, ins
 }
 
 /**
- * Keeps the playhead in view while the song plays, by the rules of PlayheadView. Switching it on
- * goes to the playhead at once if it is out of view, also while the song is stopped. xOf: where the playhead is, in pixels from the first beat shown, or null while it is not here.
+ * Keeps the playhead in view as it moves, by the rules of PlayheadView. Switching it on goes to the playhead at once if it is out of view. While
+ * something is dragged the view waits, as the drag scrolls it. xOf: where the playhead is, in pixels from the first beat shown, or null while it is
+ * not here; hidden: whether something else shows in the scroller.
  */
-export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null, on = true) {
+export function useFollowPlayhead(scroller: RefObject<HTMLElement>, transport: Transport, inset: number, xOf: () => number | null, on = true, hidden = false) {
   const view = useRef<PlayheadView>();
   view.current ??= new PlayheadView();
   const was = useRef(on);
   useEffect(() => {
     // Only switching it on goes there at once: a view just opened stays where it was left
-    if (on && !was.current) view.current!.show(); else view.current!.rejoin(on);
+    if (on && !was.current) view.current!.show();
     was.current = on;
   }, [on]);
   useRaf(() => {
     const s = scroller.current;
-    if (!s || !on) return;
-    const left = view.current!.frame({ width: s.clientWidth, inset, left: s.scrollLeft }, xOf(), transport.playing);
+    if (!s || !on || isDragging()) return;
+    const left = view.current!.frame({ width: hidden ? 0 : s.clientWidth, inset, left: s.scrollLeft }, { at: transport.position(), seeks: transport.seeks, x: xOf(), playing: transport.playing });
     if (left !== undefined) s.scrollTo({ left });
   }, true);
+}
+
+/** How many beats a timeline shows (timelineBeats), and more as the playhead comes to its end, as it does while recording on after the song. */
+export function useTimelineBeats(transport: Transport, song: Song, fill = 0): number {
+  const [reached, setReached] = useState(0);
+  const own = timelineBeats(song, fill), beats = reached ? timelineBeats(song, fill, reached) : own;
+  useRaf(() => {
+    const at = transport.position(), near = song.beatsPerBar;
+    if (at > beats - near) setReached(at); else if (reached && at < own - near) setReached(0);
+  }, true);
+  return beats;
 }

@@ -23,7 +23,7 @@ export const TRACKS_GUIDE: ViewGuide = {
     toolGroup('tracks', 'The toolbar over the tracks', {
       menu: 'New, saved and example songs, saving, sharing as a link, importing MIDI and tracker files, exporting, and the properties of the song.',
       launch: 'Shows a grid of clips to launch live in place of the timeline.',
-      autoscroll: 'When on, the tracks and the editor scroll by themselves to keep the play position in view. When off, they stay where you scroll them.',
+      autoscroll: 'When on, the tracks and the editor scroll by themselves to the play position when it moves. When off, they stay where you scroll them.',
       bar: 'How long a bar is, such as 4/4 or 7/8. To change it from some bar on, right-click that bar number.',
       swing: 'Plays every second short note a little late, for a shuffling feel. The notes stay where you wrote them.',
       key: 'The key of the song, which the piano roll, the chords and the scale use. You can also transpose the whole song there.',

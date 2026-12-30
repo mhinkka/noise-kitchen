@@ -19,7 +19,7 @@ import { barBeat, secondsBetween } from '../../core/songTime';
 import { timeText } from '../../core/analysis/words';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { canStack } from '../../core/takePicking';
-import { barStep, gridOf, placedClips, snapTo, spanOf, timelineBeats } from '../../core/timeline';
+import { barStep, gridOf, placedClips, snapTo, spanOf } from '../../core/timeline';
 import { whyNotHeard } from '../../core/heardSong';
 import type { AnalyseSubject } from '../analysis/subject';
 import { useLatest, useRaf } from '../hooks';
@@ -43,7 +43,7 @@ import { followItems } from '../tracks/followMenu';
 import { ClipNotes } from '../tracks/clipNotes';
 import { OverlapDialog } from '../tracks/overlapDialog';
 import { RoundBadge } from '../tracks/roundsMenu';
-import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
+import { useFollowPlayhead, useTimelineBeats, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { SnapChoice } from '../tracks/snapChoice';
 import { takePeaks } from '../tracks/takePeaks';
@@ -100,7 +100,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
 
   // Opens as near as fits the recording, or as near as before the page was loaded again
   const [size, setSize] = useState({ w: 0, h: 0 }), [near, setZoom] = useState<number | null>(() => Number(keptText('recording zoom')) || null);
-  const beats = Math.max(alone ? Math.ceil(first.length) + song.beatsPerBar : timelineBeats(shown), near ? size.w / near : 0), zooms = recordingZooms(beats), zoom = near ?? zooms[0];
+  const ofSong = useTimelineBeats(transport, shown);
+  const beats = Math.max(alone ? Math.ceil(first.length) + song.beatsPerBar : ofSong, near ? size.w / near : 0), zooms = recordingZooms(beats), zoom = near ?? zooms[0];
   useLeft('recording zoom', near === null ? null : String(near));
   const fit = useLatest((width: number) => zoomToFit(first.length, width, zooms));
   useEffect(() => {

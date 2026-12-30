@@ -332,8 +332,13 @@ export class Transport implements SongClock {
     this.tell();
   }
 
+  #seeks = 0;
+  /** How many times the playhead was put somewhere, which counts also when it was there already: the views then show it. */
+  get seeks() { return this.#seeks; }
+
   /** Moves the playhead to a beat, playing on from there if the song plays. A passage ends, as it has its own place. */
   seek(beat: number) {
+    this.#seeks++;
     if (this.part) this.stop();
     this.started++;
     this.releaseAll();

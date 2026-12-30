@@ -3086,3 +3086,12 @@ Safari there zooms the page in when a field with text smaller than 16 pixels get
 
 - **Not larger text in every field,** as the number fields of the toolbars and knobs would grow and toolbars show less.
 - **Only on iPhones and iPads.** Safari still lets two fingers zoom, whatever the page says, but on Android this would take that away from people who need it.
+
+## 239. With Auto-scroll on, the views go to the playhead whenever it moves
+
+`PlayheadView` (`ui/tracks/playheadView.ts`) brings the playhead into view at every frame in which the song plays or records, and each time it is moved while the song stands still. In between, the view can be scrolled away from it. Before, a stopped song never moved the view, so that *Back to the start* seemed to do nothing.
+
+- **Moved is told by the beat and not by pixels,** as zooming changes the pixels of a playhead that stands still.
+- **Being put where it is already counts too** (`Transport.seeks`), as *Back to the start* does with the playhead at the start and the view elsewhere.
+- **A drag comes first.** While something is dragged, the drag scrolls the view; the playhead is back in view once it is let go.
+- **The timeline grows ahead of the playhead** (`useTimelineBeats`). It ended some bars after the song, so a recording that went on ran out of the page.

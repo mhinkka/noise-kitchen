@@ -27,6 +27,8 @@ Which panes show is `layoutOf` (`ui/splitView.tsx`), from `settings.view` and wh
 
 ## What the timeline shows, and the progress bar
 
+- With Auto-scroll on, every view goes to the playhead whenever it moves: `useFollowPlayhead` by the rules of `PlayheadView` (decision 239). What moves the playhead calls `transport.seek`, and needs to scroll nothing itself. How long a timeline is, ask `useTimelineBeats`, which grows with the playhead.
+
 The timeline tells which beats it shows in `timelineWindow` (`ui/tracks/timelineWindow.ts`), which the toolbar's progress bar (`ui/songPlace.tsx`) marks. A press on that bar moves the view, or the song where no timeline shows.
 
 The status bar at the bottom of the window (`ui/statusBar.tsx`, wired in `App.tsx`) writes places and lengths as `core/songStatus.ts` says. What is selected is told to it with `useTellSelected` (`ui/tracks/selectedStretch.ts`), in beats of the song, also while it is being drawn: the clips on the tracks to `clipsSelected`, and what an editor or the rows of the takes have to `partSelected`, where what changed last counts. A clip of the grid to launch tells nothing, as it is at no place of the song.
