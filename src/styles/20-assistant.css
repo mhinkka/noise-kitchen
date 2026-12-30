@@ -50,7 +50,7 @@
 @media (hover:none),(any-pointer:coarse){.ai-pencil{opacity:1}}
 @media (pointer:coarse){.ai-pencil{width:40px;height:40px;margin-top:0}}
 .ai-edit{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--edge-strong);border-radius:calc(12px*var(--corner));background:var(--header)}
-.ai-edit textarea{box-sizing:border-box;width:100%;max-height:50vh;padding:8px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);resize:vertical;font-family:inherit;font-size:14px;line-height:1.4;color:inherit}
+.ai-edit textarea{box-sizing:border-box;width:100%;max-height:50dvh;padding:8px 10px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);resize:vertical;font-family:inherit;font-size:14px;line-height:1.4;color:inherit}
 .ai-edit-buttons{display:flex;justify-content:flex-end;gap:6px}
 .ai-edit button{min-height:32px;padding:4px 12px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--lifted);color:inherit;cursor:pointer}
 .ai-edit button.primary{border-color:var(--ai);background:var(--ai-bg);color:var(--ai-pale)}

@@ -74,7 +74,7 @@
 .tl-keypick.tl-chordother select:nth-child(2){flex-grow:2}
 .tl-keypick.tl-chordother select:last-child{flex:1 0 100%}
 .tl-chordend{display:flex;align-items:center;gap:8px;padding:4px 10px 8px}
-.tl-progs{overflow:auto;max-height:min(420px,60vh)}
+.tl-progs{overflow:auto;max-height:min(420px,60dvh)}
 .modmenu .tl-progs button{display:block;width:100%}
 .tl-progs :is(b,small){display:block}
 .tl-progs small{max-width:320px;margin-top:2px;color:var(--ink-dim);font-size:12.5px;white-space:normal}
@@ -263,7 +263,7 @@
 .tl-fit{position:absolute;right:3px;bottom:3px;padding:0 5px;border-radius:calc(4px*var(--corner));background:color-mix(in srgb,var(--shade) 73.3%,transparent);color:var(--ink-soft);font:600 12px/15px var(--cond);white-space:nowrap;pointer-events:none}
 .tl-fitabout{max-width:260px;margin:0;padding:2px 10px 8px;color:var(--mute);font-size:13px;line-height:1.35}
 .tl-fitabout.wrong{color:var(--bad-pale)}
-.tl-roundlist{max-height:min(50vh,420px);overflow-y:auto}
+.tl-roundlist{max-height:min(50dvh,420px);overflow-y:auto}
 .tl-roundrow{display:flex}
 .tl-roundrow button{flex:1;min-width:0}
 .tl-roundrow .tl-rounddel{flex:none;justify-content:center;width:34px;padding:0;color:var(--mute)}

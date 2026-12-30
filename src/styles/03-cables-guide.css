@@ -32,7 +32,7 @@
 @media(max-width:1000px){
   .main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
   .main.noguide{grid-template-rows:minmax(0,1fr)}
-  .guide{max-height:34vh;border-left:0;border-top:1px solid var(--gap)}
+  .guide{max-height:34dvh;border-left:0;border-top:1px solid var(--gap)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 

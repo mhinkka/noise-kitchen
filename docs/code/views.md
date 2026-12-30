@@ -19,6 +19,14 @@ Never keep `def.color`, nor copy a definition without `liveColor` (`core/moduleG
 - A new control outside the rack, the lanes and the editors that is in none of those must be added there: in the first list, or in the second if the app places its box in pixels of the window.
 - Pixels counted against such controls are multiplied by `controlSize()`. See decision 164.
 
+## Phones
+
+Every view and dialog has to fit an iPhone: 393 pixels wide, and about 660 high with Safari's bars.
+
+- **Heights are `dvh`,** never `vh`: on iPhones `vh` counts the part under the bars of the browser, so a dialog of 90vh is cut off.
+- **Rows wrap** (`.about-bar`, `.swatches`): a dialog leaves about 320 pixels for its buttons. A menu is never wider than the window, and up to 700 pixels its entries wrap too.
+- **Fields do not zoom the page in** on iPhones and iPads: `ui/focusZoom.ts` (decision 238). Text in a field may thus be smaller than 16 pixels.
+
 ## Headings of lists
 
 The small capitals over the lists of the palettes, menus, tooltips and the CPU meter are one font, `--heading` (`01-base-toolbar.css`): use it for a new heading, and change its size there. In a palette, an entry that does something else than add one of the things listed, as *New instrument* and *Libraries…*, has `action` and is written in it too.

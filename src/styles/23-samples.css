@@ -1,5 +1,5 @@
 /* The samples window (ui/samples/): categories, the list and the sample chosen side by side, or one at a time where the window is narrow. */
-.lib.smw{width:min(1120px,100%);height:min(86vh,760px);container-type:inline-size;outline:none}
+.lib.smw{width:min(1120px,100%);height:min(86dvh,760px);container-type:inline-size;outline:none}
 .smw-body{flex:1;min-height:0;display:grid;grid-template-columns:190px minmax(0,1fr) 320px;border-top:1px solid var(--line)}
 .smw-shelves,.smw-one{overflow:auto;padding:10px 12px}
 .smw-shelves{display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);background:var(--menu)}

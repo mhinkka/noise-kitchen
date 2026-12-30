@@ -3,7 +3,7 @@
 .drumpick-sets{display:flex;gap:6px}
 .modmenu .drumpick-sets button{flex:1;justify-content:center;width:auto;padding:4px 6px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised)}
 .modmenu .drumpick-sets button.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-ink)}
-.drumpick ul{list-style:none;margin:0;padding:0;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain}
+.drumpick ul{list-style:none;margin:0;padding:0;max-height:min(46dvh,380px);overflow-y:auto;overscroll-behavior:contain}
 .drumpick li{display:flex;align-items:center;gap:6px;min-height:28px;margin:1px 0;padding-left:6px;border-left:4px solid}
 .modmenu button.drumpick-hear{flex:none;justify-content:center;width:28px;min-height:26px;padding:0;color:var(--mute);font-size:10px;touch-action:manipulation}
 .drumpick label{flex:1;display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
@@ -26,7 +26,7 @@
 .drumpick-teach{display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--accent);border-radius:calc(6px*var(--corner))}
 .drumpick-teach b{color:var(--ink)}
 /* The panel was placed when it opened: what teaching takes more, the list gives */
-.drumpick:has(.drumpick-teach) ul{max-height:min(26vh,200px)}
+.drumpick:has(.drumpick-teach) ul{max-height:min(26dvh,200px)}
 /* The same choices for new kits, in Settings (ui/newKitSettings.tsx) */
 .newkits{margin:0 0 10px}
 .newkits summary{min-height:36px;line-height:36px;cursor:pointer}

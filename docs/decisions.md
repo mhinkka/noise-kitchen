@@ -3079,3 +3079,10 @@ The pads were in an order set by hand, and the *Drum sounds* window went by note
 - **Each percussion instrument is a kind of its own,** in the order of their names. By name alone, *High Bongo* and *Low Bongo* would stand far apart.
 - **The name is the full one, of General MIDI,** which the window and the tooltips show. The toms on the pads were numbered 1 to 6, which would read as out of order, so they say which tom they are.
 - **The drum editor keeps the order of notes,** as its rows are pitches.
+
+## 238. iPhones and iPads are told not to zoom in on fields
+
+Safari there zooms the page in when a field with text smaller than 16 pixels gets the focus, and does not zoom back. A dialog that fitted the screen then runs over its edges. `ui/focusZoom.ts` adds `maximum-scale=1` to the page's viewport.
+
+- **Not larger text in every field,** as the number fields of the toolbars and knobs would grow and toolbars show less.
+- **Only on iPhones and iPads.** Safari still lets two fingers zoom, whatever the page says, but on Android this would take that away from people who need it.

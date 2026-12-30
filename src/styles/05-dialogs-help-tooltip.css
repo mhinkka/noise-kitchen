@@ -1,5 +1,5 @@
 /* Dialogs (.lib), the Settings rows, the module help window and the tooltip. */
-.lib{width:min(860px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-radius:calc(12px*var(--corner));box-shadow:0 20px 60px var(--cast);overflow:hidden}
+.lib{width:min(860px,100%);max-height:min(88dvh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-radius:calc(12px*var(--corner));box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .lib>header{display:flex;align-items:center;justify-content:space-between;padding:3px 6px 3px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .lib h2{margin:0;font:700 28px/1.05 var(--cond)}
 .close{width:44px;height:44px;border:0;border-radius:calc(8px*var(--corner));background:transparent;font-size:26px;cursor:pointer}

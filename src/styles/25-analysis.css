@@ -1,5 +1,5 @@
 /* The Analyse window (ui/analysis/) and the picture of SPECTRUM. */
-.lib.ovl.ana{width:min(1040px,100%);height:min(90vh,700px)}
+.lib.ovl.ana{width:min(1040px,100%);height:min(90dvh,700px)}
 .lib.ovl.ana .lib-one{display:flex;flex-direction:column;gap:8px;padding-top:4px}
 .lib.ovl.ana button:not(.card):not(.close){min-height:34px;padding:4px 12px;font-size:14px;flex:none}
 .lib.ovl.ana select{min-height:34px;padding:4px 8px;border-radius:calc(6px*var(--corner));border:1px solid var(--edge);background:var(--well);color:inherit;font:inherit;font-size:14px;max-width:min(260px,100%)}

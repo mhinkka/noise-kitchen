@@ -5,7 +5,7 @@
 .wt-top .tg{flex:none}
 .wt-view{display:block;width:100%;height:118px;box-sizing:border-box;border-radius:calc(4px*var(--corner));border:3px solid var(--frame);cursor:ns-resize;touch-action:none}
 /* Its editor (waveEditor.tsx) */
-.wt-ed{width:min(780px,100%);height:min(720px,88vh)}
+.wt-ed{width:min(780px,100%);height:min(720px,88dvh)}
 .wt-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px 16px 18px;overflow:auto}
 .wt-body>*{flex:none}
 .wt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}

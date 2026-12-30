@@ -46,7 +46,7 @@
 /* At the foot, in sight also where the rest scrolls or is cut */
 .tip .tiphint{position:sticky;bottom:-8px;display:flex;align-items:center;gap:6px;margin:8px -11px -8px;padding:5px 11px 6px;border-top:1px solid var(--line);background:var(--tip);font:600 13px/1.3 var(--cond);color:var(--accent-ink)}
 .tip[data-opens]:hover .tiphint{text-decoration:underline}
-.tip .tipmd{--md-max:min(220px,40vh)}
+.tip .tipmd{--md-max:min(220px,40dvh)}
 /* The separate dialog: the whole text, scrolling in the dialog */
 .mdd-overlay{z-index:70}
 .lib.mdd{width:min(640px,100%)}
@@ -58,6 +58,6 @@
 /* The tooltip of a chip inside a tooltip: over the first, and with its description cut to a few lines, as it cannot scroll */
 .tip.tipinner{z-index:211;border-color:var(--edge-strong)}
 .tip.tipinner:has(.tipmods){max-width:min(360px,calc(100vw - 16px))}
-.tip .tipinner-md{max-height:min(160px,30vh);overflow:hidden}
+.tip .tipinner-md{max-height:min(160px,30dvh);overflow:hidden}
 .tip .tipinner-md.cut{-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
 

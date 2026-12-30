@@ -33,7 +33,7 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .pmenu{position:relative}
 .pm-list,.pm-sub{position:absolute;z-index:60;margin:0;padding:4px;list-style:none;min-width:190px;background:var(--menu);border:1px solid var(--edge);border-radius:calc(8px*var(--corner));box-shadow:0 10px 30px var(--cast)}
 .pm-list{top:calc(100% + 4px);left:0}
-.pm-sub{top:-5px;left:calc(100% + 2px);max-height:70vh;overflow-y:auto}
+.pm-sub{top:-5px;left:calc(100% + 2px);max-height:70dvh;overflow-y:auto}
 .pm-cat{position:relative}
 .tools :is(.pm-list,.pm-sub) button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 10px;border:0;border-radius:calc(5px*var(--corner));background:none;text-align:left;white-space:nowrap}
 .tools :is(.pm-list,.pm-sub) button:hover,.tools :is(.pm-list,.pm-sub) button:focus-visible,.pm-cat.open>button{background:var(--hover)}
@@ -65,7 +65,7 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .loadm-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:calc(5px*var(--corner));background:none;color:inherit;font-size:14px;cursor:pointer;text-align:left}
 .loadm-pop button:hover{background:var(--lifted)}
 .loadm-pop button b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent-ink)}
-.loadm-pop{box-sizing:border-box;width:310px;white-space:normal;max-height:calc(100vh - 70px);overflow-y:auto}
+.loadm-pop{box-sizing:border-box;width:310px;white-space:normal;max-height:calc(100dvh - 70px);overflow-y:auto}
 .loadm-pop ol+.loadm-head{margin-top:12px}
 .loadm-pop .loadm-bar{width:70px}
 .loadm-fig{flex:none;min-width:70px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}

@@ -1,6 +1,6 @@
 /* Cable colours and palette, SWITCH and SEQ-SW, favourites, moving and resizing dialogs, module chips, tabs, Instrument properties. */
 /* The cable menu's colour swatches, and the toolbar's Cables switch */
-.swatches{display:flex;gap:6px;padding:8px 10px 6px}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 6px}
 .modmenu button.swatch{width:24px;height:24px;min-width:0;min-height:0;flex:none;border-radius:50%;border:2px solid #0008;cursor:pointer;padding:0;display:block}
 @media (any-pointer:coarse){.swatches{gap:8px}.modmenu button.swatch{width:32px;height:32px}}
 .modmenu button.swatch:hover,.modmenu button.swatch:focus-visible{transform:scale(1.15)}
@@ -83,7 +83,7 @@
 .tip .tipmods{margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}
 /* A tooltip with a module list is wider, so opened-up sub-patches take fewer lines; none outgrows the window */
 .tip:has(.tipmods){max-width:min(400px,calc(100vw - 16px))}
-.tip{max-height:calc(100vh - 16px);overflow:hidden}
+.tip{max-height:calc(100dvh - 16px);overflow:hidden}
 .tip .tipmods>b{margin-bottom:5px;font:var(--heading);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
 .tip .tipmods .modchips{margin:0}
 .instbtns{display:flex;flex-wrap:wrap;gap:8px}
@@ -97,7 +97,7 @@
 :is(.lib,.help) .tabs button[role=tab].on{color:var(--accent-ink);border-bottom-color:var(--accent)}
 /* Instrument properties: one column, actions at the bottom */
 .lib.instprops{width:min(640px,100%)}
-.lib.instprops{height:min(690px,calc(100vh - 32px))}
+.lib.instprops{height:min(690px,calc(100dvh - 32px))}
 .lib.instprops .lib-one{flex:1 1 auto;min-height:0;padding-top:14px}
 .lib-foot{flex:none;padding:12px 20px 16px;border-top:1px solid var(--line);background:var(--menu)}
 .lib-foot .note{margin:0 0 10px}

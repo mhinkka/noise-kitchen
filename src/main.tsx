@@ -30,6 +30,7 @@ import './styles/index.css';
 import { startModuleColors } from './ui/moduleColors';
 import { startThemes } from './ui/themes';
 import { startControlSize } from './ui/controlSize';
+import { keepScaleOnFocus } from './ui/focusZoom';
 
 /** What is carried over a hot reload: the song, or the rack of a version before songs. */
 interface HotData { song?: unknown; patch?: unknown }
@@ -39,6 +40,7 @@ const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
 startModuleColors();
 startThemes();
 startControlSize();
+keepScaleOnFocus();
 installDialogDrag();
 // Before anything slow, as the browser offers to install the app only once
 offlineApp.start(HAS_WORKER);

@@ -1,5 +1,5 @@
 /* The window of KIT that lists what its drums play (ui/kit/drumSounds.tsx), and the mark of those changed on the pads */
-.lib.ovl.dks{width:min(720px,100%);height:min(88vh,760px)}
+.lib.ovl.dks{width:min(720px,100%);height:min(88dvh,760px)}
 .dks-list{list-style:none;margin:10px 0 0;padding:0}
 .dks-list li{display:grid;grid-template-columns:34px minmax(110px,1fr) minmax(130px,1.1fr) auto 62px;align-items:center;gap:8px;padding:5px 0 5px 8px;border-top:1px solid var(--line);border-left:3px solid transparent}
 .dks-list li.changed{border-left-color:var(--accent)}
