@@ -33,7 +33,7 @@ export interface AppActions {
   select(ids: string[]): void;
   /** Scrolls a module of the patch on the rack into sight. */
   reveal(id: string): void;
-  /** Opens a clip's notes in the piano roll or its recording in the recording editor, or closes that. */
+  /** Opens a clip's notes in the piano roll or its recording in the audio editor, or closes that. */
   openRoll(clip: string | null): void;
   /** Opens a dialog (module: for help), or closes every dialog with null. */
   openDialog(d: DialogName | null, module?: ModType): void;
@@ -74,14 +74,14 @@ export const SETTABLE: Readonly<Partial<Record<keyof Settings, SettingRule>>> = 
   recordKnobs: { kind: 'bool', about: 'a recording also writes knobs turned as lines (Knobs in the menu beside Record)' },
   punchIn: { kind: 'bool', about: 'a recording keeps to the part marked for the loop, on or off, and replaces the notes there (Punch in, in the menu beside Record)' },
   recordSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what recorded notes snap to' },
-  timelineSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what clips snap to in the timeline, and pieces and cuts in the recording editor' },
+  timelineSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what clips snap to in the timeline, and pieces and cuts in the audio editor' },
   timelineZoom: { kind: 'choice', values: [...ZOOMS], about: 'the timeline’s zoom in pixels per beat' },
   rollSnap: { kind: 'choice', values: SNAPS.map(o => o.id), about: 'what notes snap to in the piano roll' },
   rollZoom: { kind: 'choice', values: [...ZOOMS], about: 'the piano roll’s zoom in pixels per beat' },
   rollLane: { kind: 'choice', values: [...ROLL_LANES], about: 'the strip under the piano roll: velocities (vel) or a lane' },
   rollDrums: { kind: 'bool', about: 'show a drum kit’s notes as a grid of drums in the piano roll' },
   rollStamp: { kind: 'choice', values: STAMPS.map(o => o.id), about: 'what a click in the piano roll writes: one note (off), the key’s chord (key) or a kind of chord' },
-  recLane: { kind: 'choice', values: [...REC_LANES], about: 'the strip under the recording editor, where the volume or the pitch along recordings is painted' },
+  recLane: { kind: 'choice', values: [...REC_LANES], about: 'the strip under the audio editor, where the volume or the pitch along recordings is painted' },
   chordRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s chords over the tracks (auto: once the song has chords)' },
   sectionRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s sections, such as Verse and Chorus, over the tracks (auto: once the song has sections)' },
   lyricRow: { kind: 'choice', values: ['auto', 'on', 'off'], about: 'the row of the song’s lyrics over the tracks (auto: once the song has lyrics)' },
@@ -162,7 +162,12 @@ export class AppControl {
         setSettings({ ...(st.modules !== undefined ? { showModules: st.modules } : {}), ...(st.instruments !== undefined ? { showInstruments: st.instruments } : {}) });
         break;
       case 'rackZoom': act.zoomTo(st.zoom); break;
-      case 'settings': setSettings(st.change as Partial<Settings>); break;
+      case 'settings': {
+        const change = st.change as Partial<Settings>;
+        // A lane asked for shows in place of a knob's line
+        setSettings({ ...change, ...(change.rollLane || change.recLane ? { laneKnob: '' } : {}) });
+        break;
+      }
       case 'dialog': act.openDialog(st.dialog, st.module); break;
     }
   }

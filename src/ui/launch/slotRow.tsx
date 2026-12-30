@@ -3,7 +3,7 @@
 import { memo, useRef } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { isAudioClip } from '../../core/audioClips';
-import { slotState, type LaunchState, type SlotState } from '../../core/launch';
+import { launchAt, slotState, type LaunchState, type SlotState } from '../../core/launch';
 import { sceneName, scenesOf, takesSlots } from '../../core/launchGrid';
 import type { Tempo } from '../../core/songTime';
 import type { Clip, Song, Track } from '../../core/song';
@@ -12,6 +12,7 @@ import { ClipWave } from '../tracks/clipWave';
 import type { NoteSound } from '../../core/noteWave';
 import { ClipNotes, useNoteSound } from '../tracks/clipNotes';
 import { LaunchSign, lengthText } from './sceneHeads';
+import { useSettings } from '../settings';
 import { usePressNow } from './useLaunch';
 
 /** The width of a place in the grid, and of what stands before the places, in pixels. */
@@ -34,13 +35,13 @@ export function SlotRow({ track, song, tempo, name, state, engine, selected, lin
   track: Track; song: Song; tempo: Tempo; name: string; state: LaunchState; engine: Engine; selected: readonly string[]; links: readonly string[];
   armed: boolean; recording?: string; over?: string; open: string | null; on: SlotHandlers;
 }) {
-  const { launcher } = engine.transport, mine = state.tracks[track.id], sound = useNoteSound(track.instrument), stop = usePressNow(() => { if (mine?.now?.scene) launcher.clip(track.id, mine.now.scene); }), back = usePressNow(() => launcher.back(track.id));
+  const { launcher } = engine.transport, at = launchAt(useSettings().launchWhen), mine = state.tracks[track.id], sound = useNoteSound(track.instrument), stop = usePressNow(() => { if (mine?.now?.scene) launcher.clip(track.id, mine.now.scene); }), back = usePressNow(() => launcher.back(track.id));
   if (!takesSlots(track)) return <div className="lg-row lg-none"><span>The tracks of the group have the clips</span></div>;
   return (
     <div className="lg-row" role="group" aria-label={`Clips of ${name}`}>
       <span className="lg-backs">
-        <button {...stop} disabled={!mine?.now?.scene} className={mine?.now?.scene && mine.next && !mine.next.scene && !mine.next.back ? 'waits' : ''} aria-label={`Stop the clip of ${name}`} title="Stops this track’s clip at the next bar"><LaunchSign is="plays" /></button>
-        <button {...back} disabled={!mine?.now} className={mine?.next?.back ? 'waits' : ''} aria-label={`${name} back to the timeline`} title={mine?.now ? 'This track plays a clip of the grid, or rests, in place of its timeline. Press to give it back to the timeline at the next bar.' : 'This track plays its timeline'}>↩</button>
+        <button {...stop} disabled={!mine?.now?.scene} className={mine?.now?.scene && mine.next && !mine.next.scene && !mine.next.back ? 'waits' : ''} aria-label={`Stop the clip of ${name}`} title={`Stops this track’s clip ${at}`}><LaunchSign is="plays" /></button>
+        <button {...back} disabled={!mine?.now} className={mine?.next?.back ? 'waits' : ''} aria-label={`${name} back to the timeline`} title={mine?.now ? `This track plays a clip of the grid, or rests, in place of its timeline. Press to give it back to the timeline ${at}.` : 'This track plays its timeline'}>↩</button>
       </span>
       {scenesOf(song).map(({ id }) => {
         const clip = track.slots?.[id];
@@ -51,25 +52,25 @@ export function SlotRow({ track, song, tempo, name, state, engine, selected, lin
   );
 }
 
-/** What a press on a place does, in words. */
-const PRESS: Record<SlotState, string> = {
-  still: 'Starts this clip at the next bar, in place of what the track plays now', waits: 'It waits for its bar. Press again to take it back.', plays: 'Stops this clip at the next bar',
-  stops: 'It ends at the bar. Press again to let it play on.', empty: 'Nothing here: stops the clip that this track plays',
-};
+/** What a press on a place does, in words. at: when it counts. */
+const pressText = (at: string): Record<SlotState, string> => ({
+  still: `Starts this clip ${at}, in place of what the track plays now`, waits: 'It waits for its turn. Press again to take it back.', plays: `Stops this clip ${at}`,
+  stops: 'It is about to stop. Press again to let it play on.', empty: 'Nothing here: stops the clip that this track plays',
+});
 
 /** One place of the grid. long: how long its clip is, in words; mate: linked to a selected one. */
 const SlotCell = memo(function SlotCell({ track, sceneId, scene, clip, is, long, tempo, sound, engine, selected, mate, armed, recording, over, open, on }: {
   track: Track; sceneId: string; scene: string; clip?: Clip; is: SlotState; long: string; tempo: Tempo; sound?: NoteSound; engine: Engine;
   selected: boolean; mate: boolean; armed: boolean; recording: boolean; over: boolean; open: boolean; on: SlotHandlers;
 }) {
-  const press = usePressNow(() => on.press(track.id, sceneId)), records = recording || (!clip && armed), audio = clip && isAudioClip(clip);
+  const at = launchAt(useSettings().launchWhen), press = usePressNow(() => on.press(track.id, sceneId)), records = recording || (!clip && armed), audio = clip && isAudioClip(clip);
   return (
     <div className={`lg-cell is-${is}` + (clip ? ' has' : '') + (selected ? ' sel' : '') + (mate && !selected ? ' mate' : '') + (records ? ' records' : '') + (recording ? ' is-recording' : '') + (over ? ' over' : '') + (open ? ' open' : '')} data-scene={sceneId} data-slot={clip?.id}
       tabIndex={0} role="button" aria-pressed={selected} aria-label={recording ? `Recording into ${scene}` : clip ? `${audio ? 'Recording' : 'Clip'} in ${scene}, ${long}${is === 'plays' ? ', playing' : ''}` : `Empty place in ${scene}`}
       onPointerDown={e => on.down(e, track.id, sceneId, clip)} onDoubleClick={() => on.open(track.id, sceneId, clip)} onContextMenu={e => { e.preventDefault(); on.menu(e.clientX, e.clientY, track.id, sceneId, clip); }}>
       {clip && (audio ? <ClipWave clip={clip} take={clip.audio} zoom={CLIP / clip.length} tempo={tempo} /> : <ClipNotes clip={clip} sound={sound} zoom={CLIP / clip.length} tempo={tempo} />)}
       <button className="lg-go" tabIndex={-1} {...press} aria-label={recording ? 'End the recording' : records ? `Record into ${scene}` : clip ? (is === 'plays' ? 'Stop' : 'Launch') : 'Stop the track'}
-        title={recording ? 'Ends the recording at the next bar: it then plays, over and over' : records ? 'Records what you play here, from the next bar on. Press again to end it.' : PRESS[is]}><LaunchSign is={records ? 'records' : clip ? is : 'plays'} /></button>
+        title={recording ? `Ends the recording ${at}: it then plays, over and over` : records ? `Records what you play here, starting ${at}. Press again to end it.` : pressText(at)[is]}><LaunchSign is={records ? 'records' : clip ? is : 'plays'} /></button>
       {clip && !recording && <span className="lg-long">{clip.link && <i title="Linked: it stays the same as the clips linked to it">⧉ </i>}{long}</span>}
       {recording && <span className="lg-long">Recording</span>}
       {clip && !recording && (is === 'plays' || is === 'stops') && <SlotProgress engine={engine} trackId={track.id} length={clip.length} />}

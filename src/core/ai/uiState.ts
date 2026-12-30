@@ -13,7 +13,7 @@ export interface UiState {
   track: { id: string; name: string; instrument: string; subPatch: string[] };
   /** Modules selected on the rack, by id and name. */
   selectedModules: { id: string; name: string }[];
-  /** The clip open in the piano roll, or in the recording editor, if any. */
+  /** The clip open in the piano roll, or in the audio editor, if any. */
   pianoRoll: { track: string; at: string; recording?: boolean } | null;
   /** The dialog or window open, as the user sees its title. */
   dialog: string | null;
@@ -46,7 +46,7 @@ export function describeUi(s: UiState): string {
     s.view.present ? 'View: Present, the lyrics of the song over a visualizer, in place of the tracks and the instrument.' : `View: ${shown}${s.view.mixer && s.view.shown !== 'instrument' ? ', with the tracks as the mixer' : s.view.launch && s.view.shown !== 'instrument' ? ', with the grid of clips to launch in place of the timeline' : ''}.`,
     `Track on show: “${s.track.name}” (id ${s.track.id}), instrument “${s.track.instrument}”${where ? `, inside the sub-patch ${s.track.subPatch.map(n => `“${n}”`).join(' › ')}` : ''}.`,
     `Selected modules: ${list(s.selectedModules.map(m => `${m.name} (${m.id})`))}.`,
-    s.pianoRoll?.recording ? `Recording editor: open on the recordings of “${s.pianoRoll.track}”, opened at the one at bar ${s.pianoRoll.at}.` : `Piano roll: ${s.pianoRoll ? `open on the clip of “${s.pianoRoll.track}” at bar ${s.pianoRoll.at}` : 'closed'}.`,
+    s.pianoRoll?.recording ? `Audio editor: open on the recordings of “${s.pianoRoll.track}”, opened at the one at bar ${s.pianoRoll.at}.` : `Piano roll: ${s.pianoRoll ? `open on the clip of “${s.pianoRoll.track}” at bar ${s.pianoRoll.at}` : 'closed'}.`,
     `Open dialog: ${s.dialog ?? 'none'}. Palettes: modules ${s.palettes.modules ? 'open' : 'closed'}, instruments ${s.palettes.instruments ? 'open' : 'closed'}.`,
     `MIDI devices listened to: ${list(s.midiInputs)}.`,
     `Settings: theme ${s.settings.theme}, record knobs ${s.settings.recordKnobs ? 'on' : 'off'}, punch in ${s.settings.punchIn ? 'on (only the part marked for the loop is recorded)' : 'off'}, metronome ${s.settings.metronome ? `on${s.settings.metronomeAlways ? ' (runs all the time)' : ''}` : 'off'}${s.settings.recordAuto ? ', recordings start automatically (what the user plays can be captured)' : ''}, count-in ${s.settings.countIn ? `on (${s.settings.countInBars === 2 ? '2 bars' : '1 bar'})` : 'off'}, auto-scroll ${s.settings.followPlayhead ? 'on' : 'off'}, lines follow clips ${s.settings.linesFollow ? 'on' : 'off'}, recorded notes snap to ${s.settings.recordSnap}.`,

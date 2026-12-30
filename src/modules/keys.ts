@@ -114,7 +114,7 @@ const keys: ModuleSpec = {
       'Hold one key and press another: the pitch moves to the new note. Release it and the pitch returns to the note still held.',
     ],
     tips: [
-      'Every jack takes several cables: Ctrl or ⌘ drag from V/Oct to send it to a second VCO as well.',
+      'Every jack takes several cables: Ctrl+drag from V/Oct to send it to a second VCO as well.',
       'Drums use only the Gate output, so every key triggers the same sound.',
       'For chords, patch P V/O into a VCO and P Gate into an ADSR: the thick cables carry four or eight voices, and every module along them plays them all. The Poly cable pad preset shows it. A MIDI sustain pedal holds notes in both modes.',
     ],

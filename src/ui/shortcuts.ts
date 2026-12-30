@@ -10,8 +10,11 @@ const kind = (there: boolean): KeyboardKind => (!there ? 'none' : apple ? 'mac' 
 /** A text as it reads here: for tooltips and messages that name shortcuts. The page's own tooltip and messages do this themselves; a `title` has to. */
 export const keysIn = (text: string) => shortcutsIn(text, kind(keyboardThere()));
 
+/** The keyboard at hand, as a hook: one may come later on a touch screen. */
+export const useKeyboardKind = (): KeyboardKind => kind(useKeyboardThere());
+
 /** What writes the shortcut of a menu entry here, as a hook: a keyboard may come while the menu is open. */
 export function useShortcuts(): (keys: string | undefined) => string | undefined {
-  const on = kind(useKeyboardThere());
+  const on = useKeyboardKind();
   return keys => shortcutFor(keys, on);
 }

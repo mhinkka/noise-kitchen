@@ -32,7 +32,7 @@ export interface OpenLines {
 /** The lines of the shown track's knobs, for the panels, and the open rows. */
 export interface Lines {
   open: OpenLines;
-  /** Gives a knob of the patch shown a line if it has none, with one point at the playhead, and shows it in the tracks view. */
+  /** Gives a knob of the patch shown a line if it has none, with one point at the playhead, and shows it in the track view. */
   automate(mid: string, param: string): void;
   /** Takes the line of a knob of the patch shown away. */
   removeLine(mid: string, param: string): void;
@@ -67,7 +67,7 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, change, 
   /** The playhead, on the grid of the tracks view: where a new line's first point goes. */
   const playhead = useCallback(() => snapTo(engine.transport.position(), gridOf(getSettings().timelineSnap, songRef.current)), [engine, songRef]);
 
-  /** Shows the rows of a track's lines in the tracks view, and brings one into view. */
+  /** Shows the rows of a track's lines in the track view, and brings one into view. */
   const reveal = useCallback((trackId: string, knob: string) => {
     if (getSettings().view === 'instrument') showView('split');
     if (trackId) setTracks(open => new Set(open).add(trackId));
@@ -90,7 +90,7 @@ export function useLines({ engine, songRef, rootRef, trackRef, hereRef, change, 
       const m = hereRef.current.in(rootRef.current)!.modules.find(x => x.id === mid)!, value = m.params[param];
       if (value === undefined) return;
       change(p => withLine(p, mid, param, [[playhead(), value]]), `Gave a line to ${knobOn(m, param)}`);
-      flash('The knob follows a line now. Click the line in the tracks view to add points, and drag them.');
+      flash('The knob follows a line now. Click the line in the track view to add points, and drag them.');
     }
     reveal(trackId, knob);
   }, [rootRef, trackRef, hereRef, placeOf, change, flash, playhead, reveal]);

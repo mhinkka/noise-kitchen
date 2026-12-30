@@ -134,7 +134,7 @@ const trigs: ModuleSpec = {
     about: 'A drum machine’s pattern grid. Each of the four rows is one drum, each of the sixteen columns a sixteenth note: light a cell and that row’s output sends a trigger on that step. Patch the rows into KICK, SNARE and HAT and press Run for a beat. Light the cells you want, listen, change one, listen again.',
     params: {
       bpm: 'Tempo in beats per minute; each step is a sixteenth note. While the song plays, the grid keeps to the song’s tempo instead. Ignored while Clock is patched.',
-      swing: 'Delays every second step, for a shuffling, less mechanical groove. Around 30–50% gives a classic swing. Only for the built-in tempo.',
+      swing: 'Delays every second step, for a shuffling, less mechanical groove. Around 30–50% gives a classic swing. It has no effect while Clock is patched.',
       len: 'How many steps play before the pattern starts again. 12 gives a triplet feel; odd lengths make the beat drift against other loops.',
       run: 'Starts and stops the built-in tempo. While Clock is patched, the clock drives the grid instead and Run has no effect.' + RUN_LIGHT,
       ...Object.fromEntries(ROW_IDS.flatMap(r => STEP_IDS.map(s => [cell(r, s), `Row ${r + 1}, step ${s + 1}: lit cells send a trigger.`]))),

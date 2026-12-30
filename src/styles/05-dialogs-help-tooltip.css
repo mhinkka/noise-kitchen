@@ -73,7 +73,8 @@
 .sharerow input{font:13px/1.4 ui-monospace,Consolas,monospace!important}
 @media(max-width:760px){.lib-grid{grid-template-columns:minmax(0,1fr)}.lib-grid>section+section{border-left:0;border-top:1px solid var(--line)}}
 
-.help{width:min(680px,100%);max-height:min(88vh,900px);display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-top:6px solid var(--acc);border-radius:calc(12px*var(--corner));box-shadow:0 20px 60px var(--cast);overflow:hidden}
+/* The help window floats at the right, below the main toolbar and above the status bar; on a phone it takes the lower half. Dialogs, menus and Present over the whole screen lie over it, unless it was opened from a dialog */
+.help{position:fixed;z-index:55;top:104px;left:max(8px,calc(100vw - 496px));width:min(480px,calc(100vw - 16px));height:min(720px,calc(100dvh - 148px));display:flex;flex-direction:column;background:var(--dialog);border:1px solid var(--edge);border-top:6px solid var(--acc);border-radius:calc(12px*var(--corner));box-shadow:0 20px 60px var(--cast);overflow:hidden}
 .help>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:5px 6px 5px 16px;border-bottom:1px solid var(--line);background:var(--header)}
 .help h2{margin:0;font:700 34px/1.05 var(--cond)}
 .help header p{margin:2px 0 0;color:var(--mute)}
@@ -81,7 +82,9 @@
 .help header .help-family{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:13px;font-weight:600}
 .help-family .pm-bar{align-self:auto;height:14px;min-height:0;margin:0}
 .help .kin{margin-top:-4px;color:var(--mute);font-size:14px}
-.help-body{overflow:auto;padding:4px 20px 24px}
+.help.over{z-index:61}
+.help-body:focus-visible{outline:none} /* it takes the keys as it opens, which is no news */
+.help-body{container-type:inline-size;flex:1 1 auto;min-height:0;overflow:auto;padding:4px 20px 24px}
 .about{font-size:17px;line-height:1.55;margin:14px 0 4px;max-width:65ch}
 .help h3{margin:20px 0 8px;font:700 20px/1.2 var(--cond);color:var(--acc-ink)}
 .help ol,.help ul{margin:0;padding-left:22px;display:grid;gap:6px;max-width:65ch}
@@ -90,7 +93,8 @@
 .help dt{font:700 16px/1.3 var(--cond)}
 .help dt small{display:inline-block;margin-left:6px;padding:0 6px;border-radius:calc(4px*var(--corner));background:var(--soft);color:var(--mute);font:600 12px/1.6 var(--cond)}
 .help dd{margin:0;color:var(--ink-soft);font-size:15px;line-height:1.5}
-@media(max-width:560px){.help dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
+@container(max-width:410px){.help dl>div{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(max-width:560px){.help{top:46dvh;height:calc(54dvh - 40px)}}
 
 .tip{position:fixed;z-index:210;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:8px 11px;border-radius:calc(7px*var(--corner));background:var(--tip);border:1px solid var(--edge);color:var(--ink);box-shadow:0 8px 24px var(--cast);pointer-events:none;font-size:14px;line-height:1.45}
 .tip b{display:block;margin-bottom:2px;font:700 15px/1.2 var(--cond);color:var(--accent-ink)}

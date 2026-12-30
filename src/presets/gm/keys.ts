@@ -47,7 +47,7 @@ export const GM_KEYS: Preset[] = [
   },
   {
     name: 'Glockenspiel', category: 'Keys & plucks', gm: 10,
-    desc: 'Bright steel bars that ring for a long time. The three sines lie as far apart as the tones of a plain metal bar, which is what makes them sound like one.\n\n**Play:** in the upper octaves.\n\n**Try:** turn **D** and **R** on the first ADSR for how long it rings.',
+    desc: 'Bright steel bars that ring for a long time. The three sines lie as far apart as the tones of a plain metal bar, which is what makes them sound like one.\n\n**Play:** in the upper octaves.\n\n**Try:** turn **Decay** and **Release** on the first ADSR for how long it rings.',
     patch: played([struck('bar', 0, 3, 0.7), struck('high', 17.55, 1.2, 0.35), struck('top', 29.2, 0.35, 0.3), puff(0.05, [0.001, 0.01, 0, 0.01])], '',
       { amp: [0.001, 0.01, 1, 2.5], level: 0.39, fx: [ROOM], v8: true }),
   },
@@ -66,7 +66,7 @@ export const GM_KEYS: Preset[] = [
   },
   {
     name: 'Marimba', category: 'Keys & plucks', gm: 13,
-    desc: 'Wooden bars, warm and short. Their makers tune the second tone two octaves above the first and the third more than an octave higher still, and so do the three sines here.\n\n**Play:** low, with fast repeated notes.\n\n**Try:** turn **D** on the first ADSR for harder or softer wood.',
+    desc: 'Wooden bars, warm and short. Their makers tune the second tone two octaves above the first and the third more than an octave higher still, and so do the three sines here.\n\n**Play:** low, with fast repeated notes.\n\n**Try:** turn **Decay** on the first ADSR for harder or softer wood.',
     patch: played([struck('bar', 0, 0.75, 0.9), struck('high', 24, 0.16, 0.3), struck('tick', 39.9, 0.04, 0.15)], '',
       { amp: [0.001, 0.01, 1, 0.8], level: 0.58, fx: [ROOM] }),
   },
@@ -85,7 +85,7 @@ export const GM_KEYS: Preset[] = [
   },
   {
     name: 'Percussive organ', category: 'Keys & plucks', gm: 18,
-    desc: 'A drawbar organ with percussion: at the start of each note a high tone, an octave and a fifth up, sounds for a moment. The three steady sines are the drawbars.\n\n**Play:** short notes and quick solos.\n\n**Try:** turn **D** on the ADSR of the struck tone for longer percussion.',
+    desc: 'A drawbar organ with percussion: at the start of each note a high tone, an octave and a fifth up, sounds for a moment. The three steady sines are the drawbars.\n\n**Play:** short notes and quick solos.\n\n**Try:** turn **Decay** on the ADSR of the struck tone for longer percussion.',
     patch: played([...drawbar('sub', -12, 0.5), ...drawbar('main', 0, 0.6), ...drawbar('fifth', 7.02, 0.35), struck('ping', 19.02, 0.35, 0.7)],
       drawbars(['sub', 'main', 'fifth']),
       { amp: [0.004, 0.05, 1, 0.05], level: 0.53, fx: [['chorus', 'chorus', { rate: 5.8, depth: 0.12, fb: 0, mix: 0.45 }]] }),

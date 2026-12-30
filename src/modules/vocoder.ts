@@ -71,7 +71,7 @@ const vocoder: ModuleSpec = {
     },
     outputs: { out: 'The carrier with the tone of the voice.' },
     usage: [
-      'Singing robot: patch INPUT L to Voice and the P Saw of a VCO, played from KEYS, to Carrier. Hold a chord and speak. Use headphones.',
+      'Singing robot: patch INPUT L to Voice and the Saw of a VCO, played from KEYS P V/O, to Carrier. Hold a chord and speak. Use headphones.',
       'Dancing chords: patch a drum loop from SAMPLER to Voice and held chords to Carrier.',
       'A pad from one word: say “aah”, press Hold, and play.',
     ],

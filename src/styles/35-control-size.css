@@ -8,9 +8,9 @@
   .roll-corner>button,.roll-lanehead>*,.ly-bar,.ly-tap,.toast,.page-notice,.cbrowse,.cdev-offer)>*{--cz:var(--ui)}
 
 /* What is placed by the app in pixels of the window, or takes a share of it: the box keeps those, and what is in it is resized */
-[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog]){zoom:calc(1/var(--cz,1))}
-[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog])>*{--cz:1;zoom:var(--ui)}
-[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog])>*>*{--cz:var(--ui)}
+[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog],.help){zoom:calc(1/var(--cz,1))}
+[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog],.help)>*{--cz:1;zoom:var(--ui)}
+[data-sized] :is(.modmenu,.pm-list,.pm-sub,.loadm-pop,.tbm,.kedit,.overlay>[role=dialog],.help)>*>*{--cz:var(--ui)}
 
 /* --head is the width on the screen */
 [data-sized] .trk-head{width:calc(var(--head)/var(--ui))}

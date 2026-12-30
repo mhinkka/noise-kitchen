@@ -1,4 +1,4 @@
-// Which drums of a kit have a row in the drum view, and what keeps and carries that choice.
+// Which drums of a kit have a row in the drum editor, and what keeps and carries that choice.
 import { describe, expect, it } from 'vitest';
 import { countHits, sameLayout, tidyDrumLayout, withDrumShown, withKitStarted, withLayoutOf, withShownDrums, withStartLayout } from '../../src/core/drumLayout';
 import { frozenNeed, frozenPart } from '../../src/core/freeze';

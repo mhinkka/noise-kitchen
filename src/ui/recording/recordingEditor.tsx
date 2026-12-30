@@ -57,12 +57,15 @@ import { useFades } from '../tracks/useFades';
 import type { Recording } from '../useRecording';
 import { keptText, useKeptScroll, useLeft } from '../viewMemory';
 import { EditorTitle } from '../passage/editorTitle';
+import { changedKnobs } from '../../core/clipLines';
 import { PieceHits } from './pieceHits';
 import { PieceBack, PieceHitsButton, PieceTempo, PieceTranspose, PieceVolume } from './pieceControls';
 import { takeRowsOf, type InRow } from '../../core/takeRows';
 import { PartBorders } from '../tracks/partBorders';
 import { TakeRows, useOpenTakes } from '../tracks/takeRows';
 import { LaneChoice, PieceStrip, reachFor } from './pieceStrip';
+import { KnobStrip, useKnobLanes } from '../roll/knobStrip';
+import { useViewPart } from './viewPart';
 import { PieceWaves } from './pieceWaves';
 import { useHits } from './useHits';
 import { usePart } from './usePart';
@@ -89,6 +92,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const alone = !!inGrid, grid = gridOf(snap, song), draft = useDraft(song, edits), { shown } = draft;
   const { trackId, clip: first } = placedClips(song, [clipId])[0], track = song.tracks.find(t => t.id === trackId)!;
   const pieces = useMemo(() => recordingsOn(shown.tracks.find(t => t.id === trackId)), [shown, trackId]);
+  const knobs = useKnobLanes(shown, trackId, alone), knob = knobs.shown;
   const [chosenReach, setReach] = useState(2), reach = reachFor(chosenReach, pieces, song);
   const others = (shown.tracks.find(t => t.id === trackId)?.clips ?? []).filter(c => !isAudioClip(c));
   const scroller = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null);
@@ -110,7 +114,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   }, [fit]);
   const openTakes = useOpenTakes(song, edits, 'editor'), takesOpen = openTakes.has(trackId);
   const rowsOfTakes = useMemo(() => (alone || !takesOpen ? 0 : takeRowsOf({ clips: pieces }).length), [alone, takesOpen, pieces]);
-  const takesHeight = rowsOfTakes && rowsOfTakes * TAKE_ROW + 1, height = Math.max(takesHeight && LEAST_WAVES, size.h - RULER - takesHeight - (recLane !== 'off' ? LANE_HEIGHT + 1 : 0));
+  const takesHeight = rowsOfTakes && rowsOfTakes * TAKE_ROW + 1, height = Math.max(takesHeight && LEAST_WAVES, size.h - RULER - takesHeight - (knob || recLane !== 'off' ? LANE_HEIGHT + 1 : 0));
 
   const view: TimelineView = {
     beatAt: x => (x - area.current!.getBoundingClientRect().left) / zoom,
@@ -165,6 +169,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
     s.scrollLeft = c.start * z - 24;
   }, [clipId, target]);
   useEffect(() => { scroller.current!.focus({ preventScroll: true }); }, []);
+  const lanePart = useViewPart(scroller, size.w, zoom);
   useKeptScroll(scroller, 'recording', alone ? clipId : trackId, ready);
   const zoomBy = useZoomSteps(scroller, zoom, 0, setZoom, zooms);
 
@@ -220,21 +225,21 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const place = range ? `${text(range.to - range.from)} from ${barBeat(range.from, bars)}` : part ? 'the selected part' : chosen.length ? (chosen.length > 1 ? 'the selected pieces' : 'the selected piece') : 'all recordings of the track';
 
   return (
-    <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (parting ? ' parting' : '') + (alone ? ' alone' : '') + (lifted.length ? ' lifting' : '')} aria-label="Recording editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
+    <section className={'roll rec-editor' + (splitting ? ' splitting' : '') + (parting ? ' parting' : '') + (alone ? ' alone' : '') + (lifted.length ? ' lifting' : '')} aria-label="Audio editor" style={{ '--trk': track.color, '--keys': '0px' } as React.CSSProperties}
       onKeyDown={e => { if (onKey(e)) { holdKey(e); e.stopPropagation(); } }}>
-      <Toolbar id="recording" className="viewbar" nodes={{
-        close: <CloseEditor what="the recording editor" onClose={onClose} />,
+      <Toolbar id="recording" guide="sample" className="viewbar" nodes={{
+        close: <CloseEditor what="the audio editor" onClose={onClose} />,
         clip: <EditorTitle track={track} more={inGrid ? launched.scene : sampleName((lead ?? pieces[0])?.audio.sample ?? '') ?? 'Recording'} />,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} of="recording" noRecord />,
         others: !inGrid && <SoloToggle track={track} edits={edits} alone />,
         part: (
           <button className={'tl-metro' + (parting ? ' on' : '')} aria-pressed={parting} onClick={() => setParting(!parting)}
-            title={keysIn(parting ? 'Select part: drag over the wave to select a part of it. Then Ctrl+C copies it, Ctrl+X cuts it out, Ctrl+V pastes over it and Delete removes it; a right-click or a held finger on it shows the same. Drag its borders to change its length. It snaps to the grid chosen in Snap, unless you hold Alt. Click here to move pieces by dragging again.'
+            title={keysIn(parting ? 'Select part: drag over the wave to select a part of it. Then right-click it, or hold a finger on it, to copy it, cut it out, delete it or paste over it (Ctrl+C, Ctrl+X, Del and Ctrl+V). Drag its borders to change its length. It snaps to the grid chosen in Snap, unless you hold Alt. Click here to move pieces by dragging again.'
               : 'Select part: click here, then drag over the wave to select a part of it, to copy, cut or delete it, or to paste over it. The recording itself is never changed.')}><i className="swled" />Select part</button>
         ),
         split: (
           <button className={'tl-metro' + (splitting ? ' on' : '')} aria-pressed={splitting} disabled={alone} onClick={() => does.setSplitting(!splitting)}
-            title={alone ? ALONE : splitting ? 'Split: click a piece to split it there. It snaps to the grid chosen in Snap, unless you hold Alt. Esc or a click here ends it.' : 'Split: click here, and then a piece wherever to split it. Ctrl+E splits the selected pieces at the playhead.'}><i className="swled" />Split</button>
+            title={alone ? ALONE : splitting ? 'Split: click a piece to split it there. It snaps to the grid chosen in Snap, unless you hold Alt. Click here again when you are done (Esc).' : 'Split: click here, and then a piece, at the place to split it (Ctrl+E splits the selected pieces at the playhead).'}><i className="swled" />Split</button>
         ),
         hits: <PieceHitsButton hits={hits} why={alone ? ALONE : undefined} />,
         says: <span className="roll-says" role="status">{says}</span>,
@@ -244,7 +249,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
         tempo: <PieceTempo clip={lead} song={song} selected={selected} edits={edits} onFit={(x, y) => { if (lead) acts.openFit(x, y, lead.id); }}
           change={() => acts.change(c => withBpm(c, undefined, song), chosen.length > 1 ? 'Gave recordings their own speed back' : 'Gave a recording its own speed back')} />,
         snap: <SnapChoice title="What pieces, their edges and cuts snap to, here and on the timeline. Hold Alt to place them freely." />,
-        lane: <LaneChoice lane={recLane} onChoose={lane => setSettings({ recLane: lane })} reach={reach} wide={reachFor(0, pieces, song) > 0} onReach={setReach} ids={selected.length ? selected : pieces.map(c => c.id)} song={song} edits={edits} />,
+        lane: <LaneChoice lane={recLane} knobs={knobs} trackId={trackId} selected={selected.length > 0} onChoose={lane => setSettings({ recLane: lane })} reach={reach} wide={reachFor(0, pieces, song) > 0} onReach={setReach} ids={selected.length ? selected : pieces.map(c => c.id)} song={song} edits={edits} />,
         zoom: (
           <span className="tgroup">
             <button className="icon" aria-label="Zoom the recording out" title={keysIn('Zoom out (Ctrl + mouse wheel)')} disabled={zoom <= zooms[0]} onClick={() => zoomBy(-1, size.w / 2)}>−</button>
@@ -302,14 +307,15 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
               <TakeRows track={shown.tracks.find(t => t.id === trackId)!} shows={ofRecordings} song={song} zoom={zoom} grid={grid} bars={bars} view={view} draft={draft} edits={edits} apart lineAt={cursorX} flash={flash} onClose={() => openTakes.toggle(trackId)} />
             </div>
           )}
-          {recLane !== 'off' && ready && <PieceStrip lane={recLane} reach={reach} trackId={trackId} song={song} pieces={recordingsOn(track)} shown={pieces} selected={selected} beats={beats} zoom={zoom} width={size.w} grid={grid} scroller={scroller} view={view} draft={draft} edits={edits} />}
+          {knob && ready && <KnobStrip key={knobs.value('')} trackId={trackId} line={knob} song={shown} beats={beats} zoom={zoom} part={lanePart} grid={grid} view={view} draft={draft} edits={edits} flash={flash} />}
+          {!knob && recLane !== 'off' && ready && <PieceStrip lane={recLane} reach={reach} trackId={trackId} song={song} pieces={recordingsOn(track)} shown={pieces} selected={selected} beats={beats} zoom={zoom} width={size.w} grid={grid} scroller={scroller} view={view} draft={draft} edits={edits} />}
         </div>
       </div>
       {menu && menuClip && (
         <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
           onPick={act => { if (act === 'paste') chosenPart.paste(snapTo(menu.beat, grid), false, true); else if (!does.pick(act, hits)) acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat }); }}
           items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, unheard: whyNotHeard(menuClip), allSelected: clips.allSelected, joins: chosen.length > 1, unjoined: whyNotJoinAll(joinsOf(song, selected)), repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
-            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: alone ? [] : followItems(song, selected), notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: alone ? [] : followItems(song, selected), notes: false, linked: false, knobs: alone ? [] : changedKnobs(song, selected), grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
       )}
       {chosenPart.menu}
       {clips.asking && <OverlapDialog under={clips.asking.under} ways={clips.asking.ways} onChoose={clips.settle} />}

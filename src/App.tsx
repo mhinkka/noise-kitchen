@@ -27,6 +27,9 @@ import { AssistantDock } from './ui/ai/assistantDock';
 import { AssistantVeil } from './ui/ai/assistantVeil';
 import type { Improvement } from './ui/ai/improver';
 import { ModifyDialog } from './ui/ai/modifyDialog';
+import { HelpShown } from './ui/helpShown';
+import { openHelp, toggleModuleHelp, useOpenHelp } from './ui/openHelp';
+import { guideOf } from './core/viewGuides';
 import { openDialogTitle, useAssistant } from './ui/ai/useAssistant';
 import { getDef } from './modules';
 import { mapLevels, SubPath } from './core/subPath';
@@ -40,7 +43,6 @@ import { Engine } from './audio/Engine';
 import { addSample, onSampleSounds, sampleName } from './audio/samples';
 import type { Actions } from './ui/context';
 import { Defs } from './ui/controls';
-import { ModuleHelp } from './ui/help';
 import { ModuleMenu, subMenu, type ModMenuItem } from './ui/moduleMenu';
 import { makeClip, pasteClip, type Clip as CopiedModules } from './core/clipboard';
 import { hasMidiMaps, MidiMapper, type Learn } from './ui/midiMap';
@@ -280,8 +282,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   const recolor = (what: Colored, palette: readonly string[]) => changeSong(s => withPalette(s, what, palette, true), `Gave all ${what} the colours in Settings`);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   useSpacePlays(engine);
-  const [helpType, setHelpType] = useState<ModType | null>(null);
-  const closeHelp = useCallback(() => setHelpType(null), []);
+  const help = useOpenHelp();
   const { scroller, box, rack, zoom, zoomTo } = useRackZoom();
   const patchRef = useLatest(patch);
   /** The sub-patches in the rack, whose jacks lead to modules inside. */
@@ -333,7 +334,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     setSubEdit(null);
   }
   // Touch: a finger that lands on a jack (even under a cable end), knob, module header, keyboard or
-  // sample view drags it instead of scrolling the page. While such a drag lasts, scrolling is locked:
+  // audio editor drags it instead of scrolling the page. While such a drag lasts, scrolling is locked:
   // the rack gets the touch-lock class (overflow hidden), and touchmove is cancelled both on the window
   // and on the touched element itself, because picking up a cable removes the element under the finger
   // and its touch events then no longer reach the window. The lock ends when the finger lifts.
@@ -378,7 +379,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     const start = (e: TouchEvent) => {
       if (e.touches.length !== 1) { unlock(); return; } // two fingers still scroll and zoom
       const t = e.touches[0], el = e.target as Element | null;
-      if (!el || el.closest?.('button,input,select,textarea,a,.overlay,.trk-pane,.split-bar,.pal')) return;
+      if (!el || el.closest?.('button,input,select,textarea,a,.overlay,.help,.trk-pane,.split-bar,.pal')) return;
       if (el.closest?.('.jk,.knob,.mod-head,.kb,.wave') || jackNear(t.clientX, t.clientY)) {
         e.preventDefault();
         lock(el);
@@ -639,7 +640,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
   const assistant = useAssistant({
     song, trackId: track.id, root, here, selected, roll, armed: recording.armed ?? null, history, engine, msg,
     audio: audioOn ? 'on' : audioOff ? 'paused' : 'waiting',
-    dialog: openDialogTitle({ stored: stored.at(-1)?.kind, settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: helpType && getDef(helpType).name,
+    dialog: openDialogTitle({ stored: stored.at(-1)?.kind, settings: settingsOpen, welcome: welcomeOpen, instrument: libOpen, libraries: subLibsOpen, help: help?.module ? getDef(help.module).name : null, guide: help?.view ? guideOf(help.view).title : null,
       presets: !!presetFor, subPatch: !!subEdit, midiFile: midi.opened?.kind, other: analysis ? 'analyse' : dialog }),
   }, {
     // What the assistant may do to the UI: what the user's own clicks do (called while it answers, after this render)
@@ -649,12 +650,12 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     changeSong: (fn, label) => history.change(fn, label),
     openTransaction: history.openTransaction, commit: history.commit, record: recordDeed, loadSong, recording: () => recording,
     openDialog: (d, module) => {
-      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); setHelpType(null); setDialog(null); setAnalysis(null); setPresetFor(null); setSubEdit(null); setStored([]); if (welcomeOpen) closeWelcome(); }
+      if (d === null) { setSettingsOpen(false); setLibOpen(false); setSubLibsOpen(false); openHelp.close(); setDialog(null); setAnalysis(null); setPresetFor(null); setSubEdit(null); setStored([]); if (welcomeOpen) closeWelcome(); }
       else if (d === 'settings') setSettingsOpen(true);
       else if (d === 'instrument') setLibOpen(true);
       else if (d === 'libraries') setSubLibsOpen(true);
       else if (d === 'welcome') setWelcomeOpen(true);
-      else if (d === 'help') setHelpType(module ?? null);
+      else if (d === 'help') { if (module) openHelp.open({ module }); }
       else if (d === 'samples') openSamples();
       else setDialog(d);
     },
@@ -1026,7 +1027,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
         }
       }
     },
-    help: t => setHelpType(t),
+    help: toggleModuleHelp,
     setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) }), `Chose a sample for ${what([mid])}`),
     changeMulti,
     setWave: (mid, wave, label) => {
@@ -1410,7 +1411,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       <Defs />
       <header className="top">
         <h1 title={`${APP_NAME}: ${SLOGAN}`}><Logo /></h1>
-        <Toolbar id="main" nodes={{
+        <Toolbar id="main" guide="main" nodes={{
           undo: <span className="tgroup"><UndoButtons history={history} onUndo={undo} onRedo={redo} onJump={jump} /></span>,
           view: <ViewSwitch view={settings.present ? null : settings.view} onView={pickView} />,
           select: touchThere && <SelectButton />,
@@ -1525,8 +1526,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
       {welcomeOpen && <WelcomeDialog onSong={welcomeSong} onInstrument={welcomeInstrument} onMidi={midiStart} onMidiFile={() => void midi.open(undefined, true)} onClose={closeWelcome} />}
       {beginning && <StartDialog engine={engine} name={songName(song)} beginning={beginning} onDone={begun} />}
       <DeviceOffer covered={welcomeOpen || !!beginning} onStart={midiStart} onGuide={() => setSettings({ controllerGuide: true })} />
-      <StoredDialogs list={stored} ctx={engine.ctx} onOpen={openTip} onSample={showSample} onModules={showModules} onHelp={setHelpType} covered={!!helpType} onClose={() => setStored(s => s.slice(0, -1))} />
-      {helpType && <ModuleHelp type={helpType} onClose={closeHelp} />}
+      <StoredDialogs list={stored} ctx={engine.ctx} onOpen={openTip} onSample={showSample} onModules={showModules} onHelp={toggleModuleHelp} onClose={() => setStored(s => s.slice(0, -1))} />
+      <HelpShown />
       <Tooltip volts={jackVolts} taps={JACK_TAPS} onOpen={openTip} />
       <RecordFlash engine={engine} recording={recording.recording} />
       {msg && <div className="toast" role="status">{keysIn(msg)}</div>}

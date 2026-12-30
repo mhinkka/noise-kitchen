@@ -20,16 +20,18 @@ export function ResizeGrip({ min = { w: 360, h: 320 } }: { min?: { w: number; h:
     <span className="resize-grip" aria-hidden="true" title="Drag to resize"
       onPointerDown={e => {
         if (e.button !== 0) return;
-        const dialog = e.currentTarget.closest<HTMLElement>('[role=dialog]');
+        const dialog = e.currentTarget.closest<HTMLElement>('[role=dialog],.help');
         if (!dialog) return;
         e.preventDefault();
         e.stopPropagation();
+        // The help window stands where it is put, so its corner alone moves
+        const shift = dialog.closest('.overlay') ? 0.5 : 0;
         const grip = e.currentTarget, start = dialog.getBoundingClientRect(), o = offsetOf(dialog), x0 = e.clientX, y0 = e.clientY;
         grip.setPointerCapture(e.pointerId);
         const move = (m: PointerEvent) => {
           const { w, h } = resizeBox(start, m.clientX - x0, m.clientY - y0, min, { width: innerWidth, height: innerHeight });
           Object.assign(dialog.style, { width: w + 'px', height: h + 'px', maxWidth: 'none', maxHeight: 'none' });
-          dialog.style.translate = `${o.x + (w - start.width) / 2}px ${o.y + (h - start.height) / 2}px`;
+          dialog.style.translate = `${o.x + (w - start.width) * shift}px ${o.y + (h - start.height) * shift}px`;
         };
         const end = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); };
         grip.addEventListener('pointermove', move);

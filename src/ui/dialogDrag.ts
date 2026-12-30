@@ -3,8 +3,8 @@
 // the dialogs themselves need no code for it. The position is not kept: a dialog opens centred again.
 // Also pins a dialog's top where it is, so that a change of size, as when another tab is chosen, only moves its bottom (pinDialogTop).
 
-/** The header of an open modal dialog: what can be dragged. */
-const HEADER = '[role=dialog][aria-modal="true"] > header';
+/** The header of an open modal dialog, or of the help window: what can be dragged. */
+const HEADER = '[role=dialog][aria-modal="true"] > header, .help > header';
 /** Controls inside a header keep their own clicks and drags. */
 const CONTROLS = 'button, input, select, textarea, a, label, [role=button], [contenteditable]';
 /** How much of a dialog must stay inside the window, in pixels, so it can always be dragged back. */

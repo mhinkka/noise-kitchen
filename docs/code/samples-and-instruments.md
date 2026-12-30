@@ -14,6 +14,10 @@ What instruments play from, tracker files, and where an instrument came from. Pa
 - MULTI keeps its zones and envelopes in `ModuleState.multi` (`core/multi.ts`, `core/envelope.ts`; sound in `audio/multiAudio.ts`, panel in `ui/multi/`).
 - WAV files are read and written by `core/wavFile.ts`, loops the browser cannot play exactly are written out by `core/loopSound.ts`. See decision 83.
 
+## The sounds of KIT
+
+The plan for giving each drum of KIT another sound (another drum, a sample or an instrument) is in [docs/drum-sounds-plan.md](../drum-sounds-plan.md). It is not built yet.
+
 ## Tracker modules, MULTI and matching a sound
 
 - The plan for managing samples (its phase 0) and opening tracker modules (MOD, XM and S3M) is in [docs/tracker-plan.md](../tracker-plan.md): all its phases are built: managing samples (decision 82), MULTI, which plays an instrument of several samples (decision 83), opening MOD (decision 84), XM (decision 87) and S3M files (decision 89), and the assistant reading and modifying them (decision 88).

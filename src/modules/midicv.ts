@@ -123,7 +123,7 @@ const midicv: ModuleSpec = {
       'For chords, patch P V/O into one VCO and P Gate into one ADSR: the thick polyphonic cables carry all four voices through the chain. Or switch to Poly and patch one chain per voice, as the MIDI poly keys preset does.',
     ],
     tips: [
-      'Vel into ADSR D CV gives longer notes for harder playing; into a VCA CV it gives louder ones.',
+      'Vel into ADSR D gives longer notes for harder playing; into a VCA CV it gives louder ones.',
       'The sustain pedal works in both modes.',
       'KEYS listens to MIDI too, on every channel. Remove KEYS, or set MIDI-CV to a channel KEYS’s keyboard does not use, if both would play the same notes.',
     ],

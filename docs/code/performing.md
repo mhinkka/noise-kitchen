@@ -35,7 +35,7 @@ The plan for launching clips from a grid of scenes, also by the pads of a contro
 
 ## Drum rows and pads
 
-- The plan for choosing which drums the drum view shows, and which pads play them, is in [docs/drum-rows-plan.md](../drum-rows-plan.md): all its phases are built (decisions 169 to 173): choosing the rows (`Patch.drums`, `core/drumLayout.ts`, `ui/roll/drumPicker.tsx`, decision 169), and the drums that the pads play (`core/padMap.ts`, `audio/padPlayer.ts`, `ui/roll/drumPads.tsx`, `ui/usePads.ts`, decision 170).
+- The plan for choosing which drums the drum editor shows, and which pads play them, is in [docs/drum-rows-plan.md](../drum-rows-plan.md): all its phases are built (decisions 169 to 173): choosing the rows (`Patch.drums`, `core/drumLayout.ts`, `ui/roll/drumPicker.tsx`, decision 169), and the drums that the pads play (`core/padMap.ts`, `audio/padPlayer.ts`, `ui/roll/drumPads.tsx`, `ui/usePads.ts`, decision 170).
 - Know a pad by its place (`MidiDevice.padPlace`), and ask `drumOfPad` what it plays, never its note.
 - The pads of a device the app does not know can be taught (`core/midiDevices/taughtPads.ts`, `ui/padPlaces.ts`, `ui/roll/teachPads.tsx`, decision 171).
 - The list to choose from is `ui/roll/drumChoices.tsx`, for a kit and for new ones in Settings (`ui/newKitSettings.tsx`), and changes a layout by the `ChangeLayout` given to it.

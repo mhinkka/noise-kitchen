@@ -38,7 +38,7 @@ The status bar at the bottom of the window (`ui/statusBar.tsx`, wired in `App.ts
 - Its keys (`rollKeys.tsx`) are those of KEYS standing upright: both play through `usePointerKeys` (`ui/pointerKeys.ts`) and share their colours.
 - They show (`pressedKeys.ts`) all notes played by hand, from `engine.held` (`audio/heldNotes.ts`), and those the song plays, from `transport.pitchesNow` (`audio/playedNotes.ts`).
 - KEYS itself lights the notes it was given, by anyone (`NoteModule.pitchesNow`), and a panel that shows what each voice does reads them with `useVoices` (decision 90).
-- Its rows are `RollRows` (`core/rollRows.ts`): every pitch, or in the drum view a row for each drum; never work out a row from a pitch by hand, and ask `has` before drawing one, as a drum may be hidden: what edits "all" notes takes `useNotes().seen`, never `clip.notes`.
+- Its rows are `RollRows` (`core/rollRows.ts`): every pitch, or in the drum editor a row for each drum; never work out a row from a pitch by hand, and ask `has` before drawing one, as a drum may be hidden: what edits "all" notes takes `useNotes().seen`, never `clip.notes`.
 - Which drums have a row is `useDrumRows.ts`, and scrolling to what is played or recorded, in both views, `playedInSight.ts`.
 - What the computer keys play now is told by `useKeyLabels` (`ui/computerKeys.ts`), and whether there is a keyboard to name keys of by `useKeyboardThere`; show such a key with `KeyCap` (`ui/keyCap.tsx`), as KEYS and both views of the roll do.
 - Step input is `useStepInput.ts` over `core/stepInput.ts`, the velocity strip `velocityStrip.tsx` over `core/velocityLane.ts` (it and `laneStrip.tsx` share `laneFrame.tsx`), hits are in `core/drumHits.ts` and what a click writes in `core/chordStamp.ts`.
@@ -50,7 +50,7 @@ The status bar at the bottom of the window (`ui/statusBar.tsx`, wired in `App.ts
 - A paste starts exactly where the line of the mouse or the playhead shows: ask `beatOfLine`, wherever the mouse is while the line shows, and `placeOfPlayhead` (`ui/tracks/timelineCursor.tsx`), and do not snap it again, or clips pasted one after another overlap. The rows of the takes do the same: in an editor whose own line does not reach over them, `TakeRows` draws it by `lineAt`.
 - The beats chosen on the ruler are the song's loop, the same in all editors and on the tracks (`rangeIn` and `withRange` in `core/passage.ts`, decision 191), shown as a preview while they are dragged. To move the loop without switching it on, use `placeLoop`.
 - The chosen beats have a menu for their notes (`ui/roll/useRangeMenu.tsx`). It and the keys go through `useNoteClipboard`, which copies them as a clip (`core/noteCopy.ts`, decision 189).
-- Space plays the song from the playhead, but over the notes of the piano roll or drum view from the line at the mouse (`playsFromLine` in `ui/tracks/timelineCursor.tsx`, asked by `useSpacePlays`) (`playFrom` in `usePassage.ts`). There it also takes Space from a control of the roll that was only clicked, not reached by keyboard.
+- Space plays the song from the playhead, but over the notes of the piano roll or drum editor from the line at the mouse (`playsFromLine` in `ui/tracks/timelineCursor.tsx`, asked by `useSpacePlays`) (`playFrom` in `usePassage.ts`). There it also takes Space from a control of the roll that was only clicked, not reached by keyboard.
 
 ## Linked clips
 
@@ -72,7 +72,8 @@ The plan for knobs that move along the song is in [docs/automation-plan.md](../a
 - `audio/automation.ts` moves the knobs with `AudioModule.drive`, over their own values, which stay in `params`; playing never changes the song.
 - A line belongs to its song: `sanitize` drops lines unless told to keep them, and whatever takes an instrument or a module out of a song calls `withoutLines` or `moduleWithoutLines`.
 - Mark a knob `noauto` if it builds the module again, or starts and stops it. See decision 36.
-- The rows with lines are `ui/tracks/lineRow.tsx`, what is done to points `useLinePoints.ts` over `core/linePoints.ts`, and `core/trackLines.ts` lists the lines of a track.
+- The rows with lines are `ui/tracks/lineRow.tsx`. The strip with the points is `ui/tracks/lineStrip.tsx`, which the editors of notes and recordings show too, for the knob chosen in Lane (`ui/roll/knobStrip.tsx`, setting `laneKnob`). What is done to points `useLinePoints.ts` over `core/linePoints.ts`, and `core/trackLines.ts` lists the lines of a track.
+- What knobs do under a clip is `core/clipLines.ts`: which change there, and taking that away. See decision 231.
 - `ui/useLines.ts` joins the panels, the rows and the engine: whatever changes a knob for the user's hand must call its `turning` first, so that the knob leaves its line. See decision 37.
 - Every change by the hand goes through `ui/useKnobTurns.ts`, which asks `engine.knobs` (`audio/knobRecorder.ts`) whether it is recorded; `core/recordedLine.ts` writes a movement into its line (decision 38).
 - A track's volume and pan and the master volume are knobs of made-up modules (`MIX`, `MASTER` in `core/mixLines.ts`) with lines in `Track.auto` and `Song.auto`; the engine moves anything with `drive` (`Drivable`).

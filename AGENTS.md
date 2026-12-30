@@ -147,6 +147,7 @@ Code far from a feature can break it. These are the rules most easily broken; th
 - **Audio contexts** are dear, above all on an iPad: never render once for each track, never open another `AudioContext` to let the user hear something, and let a processor end by returning false from `process` ([memory](docs/code/memory-and-load.md), decisions 184, 187 and 188).
 - **Colours.** Never write one out: use `var(--…)`, or `colors()` on a canvas ([views](docs/code/views.md)).
 - **The assistant** is never called Claude in what the user sees, shows nothing in the main view before it is enabled, and its key is never written anywhere ([assistant](docs/code/assistant.md)). After changing an operation or a view, see whether it has to know.
+- **Guides.** Changing a control or a shortcut of a view changes its guide in `core/viewGuides/` too ([views](docs/code/views.md)).
 
 ## Conventions
 
@@ -224,6 +225,7 @@ The user has asked for these; follow them in every change.
   - Dragging the header moves any such dialog (`ui/dialogDrag.ts`).
   - `<ResizeGrip />` as the dialog's last child makes it resizable (`ui/dialogResize.tsx`).
   - `ui/tabs.tsx` gives a dialog tabs.
+  - The help window is none: it floats and blocks nothing (decision 230).
 - **Touch.** What Shift, Ctrl or ⌘ does to a selection needs a way for fingers: ask `addsToSelection(e)` (`ui/selectMore.tsx`), which also counts the *Select* button in the main toolbar. Two fingers are `watchPinch` (`ui/pinch.ts`); a scroller that uses it has `touch-action:pan-x pan-y`. Small controls get a larger size, or a larger area around them, under `@media (any-pointer:coarse)`. See decision 134.
 - **Toolbars and tooltips.** Tools are listed in `core/toolbars.ts`, and tooltips are `data-tip`, never `title`. Both have traps of their own: read [views](docs/code/views.md) first.
 - **Markdown.** Show user text with `Markdown`, or with `MarkdownBox` (a height limit, a scrollbar and

@@ -39,9 +39,9 @@
 .seqswstep:hover{background:color-mix(in srgb,var(--panel-ink) 7.8%,transparent)}
 .seqswstep.off{opacity:.35}
 /* Dialogs move by their header (see ui/dialogDrag.ts) */
-[role=dialog][aria-modal="true"]>header{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
-[role=dialog][aria-modal="true"]>header :is(button,input,select,textarea,a,label){cursor:auto}
-[role=dialog][aria-modal="true"]>header :is(button,a,label){cursor:pointer}
+[role=dialog][aria-modal="true"]>header,.help>header{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+[role=dialog][aria-modal="true"]>header :is(button,input,select,textarea,a,label),.help>header button{cursor:auto}
+[role=dialog][aria-modal="true"]>header :is(button,a,label),.help>header button{cursor:pointer}
 /* Instrument properties: name, description and used modules */
 .lib .instform textarea{font-size:15px;line-height:1.4;font-family:inherit;margin-bottom:4px}
 .lib .instform .empty{margin:2px 0 10px;font-size:13px}
@@ -92,9 +92,9 @@
 .lib .saved-details .saved{margin-top:8px}
 /* Tabs in dialogs (ui/tabs.tsx) */
 .tabs{display:flex;flex-wrap:wrap;gap:2px;padding:0 20px;border-bottom:1px solid var(--line);flex:none}
-.lib .tabs button[role=tab]{min-height:40px;padding:8px 16px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--mute);font:700 15px/1 var(--cond);letter-spacing:.02em;cursor:pointer;margin-bottom:-1px}
-.lib .tabs button[role=tab]:hover{background:color-mix(in srgb,var(--strong) 3.9%,transparent);color:var(--ink-soft)}
-.lib .tabs button[role=tab].on{color:var(--accent-ink);border-bottom-color:var(--accent)}
+:is(.lib,.help) .tabs button[role=tab]{min-height:40px;padding:8px 16px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--mute);font:700 15px/1 var(--cond);letter-spacing:.02em;cursor:pointer;margin-bottom:-1px}
+:is(.lib,.help) .tabs button[role=tab]:hover{background:color-mix(in srgb,var(--strong) 3.9%,transparent);color:var(--ink-soft)}
+:is(.lib,.help) .tabs button[role=tab].on{color:var(--accent-ink);border-bottom-color:var(--accent)}
 /* Instrument properties: one column, actions at the bottom */
 .lib.instprops{width:min(640px,100%)}
 .lib.instprops{height:min(690px,calc(100vh - 32px))}

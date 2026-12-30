@@ -101,7 +101,7 @@ const audio: ModuleSpec = {
     usage: [
       'For mono, patch the last module of your chain, usually a VCA or DELAY, into either L or R: it plays on both speakers.',
       'For stereo, patch one signal into L and another into R. Each then plays only on its own side.',
-      'The two meters show the left and right level. If they stay empty, check the patch and press the Audio button in the header.',
+      'The two meters show the left and right level. If they stay empty, check the patch, and that Pause in the main toolbar is not lit.',
     ],
     tips: [
       'Browsers start audio only after you click or press a key on the page.',

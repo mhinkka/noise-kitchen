@@ -1,4 +1,4 @@
-// Choosing which drums have a row and which pads play them: the list and its buttons, for the kit in the drum view (drumPicker.tsx) and for the
+// Choosing which drums have a row and which pads play them: the list and its buttons, for the kit in the drum editor (drumPicker.tsx) and for the
 // layout that new kits start with (ui/newKitSettings.tsx). Whose layout it is, it does not know: it is given a way to change it (Strategy).
 import type { DrumLayout, Patch } from '../../core/types';
 import { withDrumShown, withShownDrums } from '../../core/drumLayout';

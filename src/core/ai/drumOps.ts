@@ -1,4 +1,4 @@
-// The assistant's operation for laying out a drum kit for the hand (part of edit_song): which drums have a row in the drum view, and which pads of a
+// The assistant's operation for laying out a drum kit for the hand (part of edit_song): which drums have a row in the drum editor, and which pads of a
 // MIDI controller play them. The rules are in core/drumLayout.ts and core/padMap.ts. It changes nothing that sounds.
 import { countHits, withShownDrums } from '../drumLayout';
 import { GM_DRUM_NAMES } from '../generalMidi';
@@ -61,7 +61,7 @@ function padsAfter(was: Pads | undefined, pads: unknown, shown: readonly number[
 /** Applies drumLayout: the song after it, and what was done in the user's words. */
 export function applyDrumOp(s: Song, f: Fields, pitchOf: (x: unknown) => number | undefined): { song: Song; text: string; track: string } {
   const t = trackIn(s, f.str('track')), name = `“${trackName(t)}”`, said: string[] = [];
-  if (!playsDrums(t.instrument)) throw new ToolInputError(`${name} plays no drums, so it has no drum view and no pads.`);
+  if (!playsDrums(t.instrument)) throw new ToolInputError(`${name} plays no drums, so it has no drum editor and no pads.`);
   if (!f.has('show') && !f.has('pads')) throw new ToolInputError('drumLayout needs “show”, “pads” or both.');
   let song = s;
   if (f.has('show')) {

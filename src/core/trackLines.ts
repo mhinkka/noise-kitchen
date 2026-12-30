@@ -1,9 +1,9 @@
 // The lines of a track, as the tracks view lists them: its volume's and pan's (core/mixLines.ts), then one for each automated knob of its
 // instrument, also those inside sub-patches.
 import { lineOf, withLine, type Line } from './automation';
-import { isMixPlace, mixLineOf, mixLinesOf, putMixLine } from './mixLines';
+import { isMixPlace, mixLineOf, mixLinesOf, mixValue, putMixLine } from './mixLines';
 import { updateInstrument, type Song, type Track } from './song';
-import { defOf, isSub } from './subpatch';
+import { defOf, flatten, isSub } from './subpatch';
 import { levels, SubPath } from './subPath';
 import type { ModuleState, ParamDef, Patch } from './types';
 
@@ -51,6 +51,10 @@ export function trackLines(p: Patch): TrackLine[] {
 
 /** Every line of a track: those of its mix first, then its instrument's. */
 export const linesOfTrack = (t: Track): TrackLine[] => [...mixLinesOf(t), ...trackLines(t.instrument)];
+
+/** The value that the knob of a line has by itself, while nothing moves it. */
+export const ownValueOf = (s: Song, t: Track, l: TrackLine) =>
+  (isMixPlace(l) ? mixValue(s, t.id, l) : flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param]) ?? l.pd.def;
 
 /** The line of a knob of a track, or of the master volume, if it has one. */
 export function lineAtPlace(s: Song, trackId: string, k: KnobPlace): Line | undefined {

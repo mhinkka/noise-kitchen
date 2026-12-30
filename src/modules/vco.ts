@@ -62,8 +62,8 @@ const vco: ModuleSpec = {
     outputs: {
       sin: 'Sine wave, ±5 V. No overtones: good for sub bass, flutes, and FM.',
       tri: 'Triangle wave, ±5 V. Soft odd harmonics.',
-      saw: 'Sawtooth wave, ±5 V. Rich in every harmonic: the classic starting point for subtractive synthesis.',
-      sqr: 'Pulse wave, ±5 V. At 50% width it is a square wave, with odd harmonics only, for a hollow, woody tone. The PW knob and input narrow it.',
+      saw: 'Sawtooth wave, about ±4.2 V. Rich in every harmonic: the classic starting point for subtractive synthesis.',
+      sqr: 'Pulse wave, about ±4.2 V as a square. At 50% width it is a square wave, with odd harmonics only, for a hollow, woody tone. The PW knob and input narrow it.',
     },
     usage: [
       'Patch KEYS V/Oct into V/Oct.',

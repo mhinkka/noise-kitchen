@@ -16,7 +16,7 @@ const newrow: ModuleSpec = {
     usage: [
       'Add it, then drag it in front of the module that should come first on the new row. The rack rearranges itself while you drag.',
       'Drag it to the right, into the empty end of its row, to bring modules up from the next row: each moves there as soon as it fits before the strip.',
-      'Click the strip to select it, then press Delete to remove it, or right-click it for its menu. On a touch screen, hold a finger on it.',
+      'Right-click the strip for its menu, where you can remove it (Del). On a touch screen, hold a finger on it.',
     ],
     tips: ['A row never holds two strips. One right after another, such as a pasted copy, stands at the start of the next row; drag it right to bring modules up before it.', 'Rows still wrap by themselves where the window is too narrow for them.'],
   },

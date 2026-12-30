@@ -10,8 +10,9 @@ import { instrumentName } from '../../core/instrumentInfo';
 import { barAt, barsOf } from '../../core/bars';
 import { barLengths, meterName } from '../../core/meter';
 import { putMeter } from '../../core/meterEdits';
-import { linesOfTrack, knobKey, type TrackLine } from '../../core/trackLines';
-import { isMixPlace, masterLine, mixValue } from '../../core/mixLines';
+import { changedKnobs } from '../../core/clipLines';
+import { linesOfTrack, knobKey, ownValueOf } from '../../core/trackLines';
+import { masterLine } from '../../core/mixLines';
 import { ducksOf } from '../../core/ducking';
 import { effectTracks, isEffectTrack } from '../../core/sends';
 import { dbText } from '../../core/levels';
@@ -28,7 +29,6 @@ import { groupOf, groupsOf, isOn, membersOf, placeTrack, stepTrack } from '../..
 import { canGroupOnto, groupOnto } from '../../core/groupTrack';
 import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
-import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapTo, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
 import { stretchOf } from '../../core/songStatus';
 import { barBeat } from '../../core/songTime';
@@ -115,7 +115,6 @@ import { useScrolledToStart, useSongCount } from '../otherSong';
 const OUT_OF_GROUP = 0.8;
 
 /** The own value of the knob that a line moves. */
-const ownValue = (s: Song, t: Track, l: TrackLine) => (isMixPlace(l) ? mixValue(s, t.id, l) : flatten(t.instrument).modules.find(m => m.id === l.module)?.params[l.param]) ?? l.pd.def;
 
 /** The colour of the master volume's line. */
 const MASTER_COLOR = 'var(--cream)';
@@ -449,7 +448,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
 
   return (
     <section className={'trk-pane' + (heads === 'wide' ? '' : ` ${heads}`) + (drop.over ? ' midi-drop' : '')} aria-label="Tracks" {...drop.on} onKeyDown={e => { if (!mixer && key(e)) holdKey(e); }}>
-      <Toolbar id="tracks" className="viewbar" nodes={{
+      <Toolbar id="tracks" guide="tracks" className="viewbar" nodes={{
         menu: <SongMenu song={song} actions={songActions} />,
         launch: <LaunchButton engine={engine} />,
         autoscroll: timeline && (
@@ -482,13 +481,13 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
             title={linesFollow ? 'The lines of a track’s knobs go along with its clips: a clip you move or copy takes the stretch of each line under it. Click to switch it off: then lines stay where they are.' : 'The lines of a track’s knobs stay where they are when you move or copy clips. Click to have the stretch under a clip go along with it.'}><i className="swled" />Lines follow</button>
         ),
         quantize: (
-          <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them. While the drum view is open, its own Snap comes first.">Record snap
+          <label className="tl-snap" title="Moves the starts of the notes you record to this grid. Off keeps them as you played them. While the drum editor is open, its own Snap comes first.">Record snap
             <select value={recordSnap} onChange={e => setSettings({ recordSnap: e.target.value as Snap })}>
               {SNAPS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
         ),
-        snap: timeline && <SnapChoice title="What clips, the playhead and the line under the mouse snap to, here and in the recording editor. Hold Alt while dragging to place them freely." />,
+        snap: timeline && <SnapChoice title="What clips, the playhead and the line under the mouse snap to, here and in the audio editor. Hold Alt while dragging to place them freely." />,
         zoom: timeline && (
           <span className="tgroup">
             <button className="icon" aria-label="Zoom the timeline out" title={keysIn('Zoom the timeline out (Ctrl + mouse wheel)')} disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>−</button>
@@ -518,7 +517,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
                 onto={lifted?.onto === t.id} joins={lifted?.id === t.id && lifted.onto ? joinText(song, lifted.onto) : undefined}
                 takes={!launch && takes.has(t.id) && lifted?.id !== t.id && mostTakes(t) > 1 && <TakeRows track={t} song={song} zoom={zoom} grid={grid} bars={barsShown} view={view} draft={draft} edits={edits} flash={flash} onClose={() => takes.toggle(t.id)} />}
                 lines={!launch && isOpen && lifted?.id !== t.id && own.map(l => (
-                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValue(shown, t, l)} song={song}
+                  <LineRow key={knobKey(l)} trackId={t.id} line={l} own={ownValueOf(shown, t, l)} song={song}
                     folded={lines.folded(t.id, knobKey(l))} onFold={(on, all) => lines.fold(t.id, all ? own.map(knobKey) : [knobKey(l)], on)} beats={beats} zoom={zoom} grid={grid} transport={transport} view={view} draft={draft} edits={edits}
                     look={lines.at?.trackId === t.id && lines.at.knob === knobKey(l) ? lines.at : null} onShow={actions.onShow} flash={flash} />
                 ))}>
@@ -546,7 +545,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
                 look={lines.at?.trackId === '' && lines.at.knob === knobKey(master) ? lines.at : null} onShow={noTrack} flash={flash} />
             </div>
           )}
-          <div className="trk-below" title="Double-click to add an empty track" onDoubleClick={() => onAdd(defaultTemplate().patch, '')} />
+          <div className="trk-below" title="Double-click to add a track with a new instrument" onDoubleClick={() => onAdd(defaultTemplate().patch, '')} />
           {!launch && shown.loop && <div className={'tl-span' + (shown.loop.off ? ' off' : '')} style={{ left: head + shown.loop.start * zoom, width: (shown.loop.end - shown.loop.start) * zoom }} aria-hidden="true" />}
           {!launch && <AtPlayhead transport={transport} zoom={zoom} left={head} className="tl-head" />}
           {!launch && <CursorLine className="tl-head tl-cursor" xOf={at => (at.apart ? null : head + at.beat * zoom)} />}
@@ -556,7 +555,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
       {menu && (menu.clipId
         ? <ModuleMenu x={menu.x} y={menu.y} title={clips.selected.length > 1 ? `${clips.selected.length} clips` : menuTake ? `Recording, ${dbText(menuTake.gain ?? 1)} dB` : 'Clip'} onClose={() => setMenu(null)} onPick={pick}
           items={clipItems({ allSelected: clips.allSelected, take: menuTake, takes: menuClip && { now: takeNow(menuClip), count: takeCount(menuClip) }, unheard: menuClip && whyNotHeard(menuClip), joins: menuJoins.length > 0, unjoined: whyNotJoinAll(menuJoins), repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, clips.selected).crossfade, stacks: canStack(song, [menu.clipId]),
-            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, look: lookOf(song, clips.selected, menu.clipId), linked: links.length > 0, grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
+            splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, song), follow: followItems(song, clips.selected), notes: humanTargets(song, clips.selected).length > 0, look: lookOf(song, clips.selected, menu.clipId), linked: links.length > 0, knobs: changedKnobs(song, clips.selected), grid: linked => scenesMenu(song, clips.selected, linked, edits, flash) })} />
         : <ModuleMenu x={menu.x} y={menu.y} title="Timeline" onClose={() => setMenu(null)} onPick={pick}
           items={[...(menu.trackId ? [{ act: 'new', label: 'New clip here', keys: 'Double-click' },
             { act: 'sample', label: `Add a sample at ${barBeat(snapTo(menu.beat ?? 0, grid), song)}`, child: samplesFor({ trackId: menu.trackId, beat: snapTo(menu.beat ?? 0, grid) }) },

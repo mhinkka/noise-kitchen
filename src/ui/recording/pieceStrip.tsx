@@ -10,6 +10,7 @@ import { putClip, type Song } from '../../core/song';
 import { REC_LANES, type RecLane } from '../../core/recordingPieces';
 import { LINES, MAX_BEND_ST, type LineKind } from '../../core/takeLines';
 import { placedClips, snapDown, stepAt, type Grid } from '../../core/timeline';
+import { ClearKnob, KnobOptions, type KnobLanes } from '../roll/knobStrip';
 import { LANE_EDGE as EDGE, LANE_HEIGHT as HEIGHT, LaneFrame } from '../roll/laneFrame';
 import { pressDrag } from '../tracks/pressDrag';
 import type { Draft, SongEdits } from '../tracks/songEdits';
@@ -105,22 +106,24 @@ export function PieceStrip({ lane, reach, trackId, song, pieces, shown, selected
 export const reachFor = (chosen: number, pieces: readonly AudioClip[], song: Song) =>
   (pieces.some(c => c.audio.bends?.some(p => Math.abs(p[1]) > REACHES[0] + 1e-6) || (c.audio.follow && heardSpots(c, song, c.start, c.start + c.length).some(r => r.some(p => Math.abs(LINES.bends.valueOf(p.down)) > REACHES[0] + 1e-6)))) ? REACHES[1] : chosen);
 
-/** What the strip shows, with a button that clears it on some recordings: the selected pieces, or all if none is selected. reach: as it is now, for the pitch; wide: whether what is painted needs all of it. */
-export function LaneChoice({ lane, onChoose, reach, wide, onReach, ids, song, edits }: {
-  lane: RecLane; onChoose(lane: RecLane): void; reach: number; wide: boolean; onReach(semis: number): void; ids: readonly string[]; song: Song; edits: SongEdits;
+/** What the strip shows, with a button that clears it on some recordings: the selected pieces, or all if none is selected. reach: as it is now, for the pitch; wide: whether what is painted needs all of it; knobs: those of the track that move along the song, offered too; selected: whether ids are pieces selected. */
+export function LaneChoice({ lane, knobs, trackId, selected, onChoose, reach, wide, onReach, ids, song, edits }: {
+  lane: RecLane; knobs: KnobLanes; trackId: string; selected: boolean; onChoose(lane: RecLane): void; reach: number; wide: boolean; onReach(semis: number): void; ids: readonly string[]; song: Song; edits: SongEdits;
 }) {
   const paintedOn = (kind: LineKind) => placedClips(song, ids).filter(p => isAudioClip(p.clip) && p.clip.audio[kind]);
-  const kind = lane === 'off' ? undefined : KINDS[lane], count = kind ? paintedOn(kind).length : 0;
+  const knob = knobs.shown, kind = knob || lane === 'off' ? undefined : KINDS[lane], count = kind ? paintedOn(kind).length : 0;
   const cleared = (s: Song) => placedClips(s, ids).reduce((x, p) => putClip(x, p.trackId, withoutLine(p.clip, kind!)), s);
   return (
     <span className="tgroup rec-lanes">
-      <label className="tl-snap" title="What to show and paint under the recordings: the volume or the pitch along them. A dot marks what is painted.">Lane
-        <select value={lane} onChange={e => onChoose(e.target.value as RecLane)}>
+      <label className="tl-snap" title="What to show and change under the recordings: the volume or the pitch along them, or the line of a knob that moves along the song. A dot marks what is painted, and the knobs that move there.">Lane
+        <select value={knobs.value(lane)} onChange={e => { if (!knobs.choose(e.target.value)) onChoose(e.target.value as RecLane); }}>
           {REC_LANES.map(l => <option key={l} value={l}>{l === 'off' ? 'Off' : `${ABOUT[KINDS[l]].label}${paintedOn(KINDS[l]).length ? ' •' : ''}`}</option>)}
+          <KnobOptions of={knobs} song={song} clipIds={ids} />
         </select>
       </label>
-      {lane === 'pitch' && <button disabled={wide} onClick={() => onReach(REACHES[(REACHES.indexOf(reach) + 1) % REACHES.length])} title="How many semitones the strip reaches up and down. It stays wide while more than 2 are painted, or added by the chords.">±{reach}</button>}
+      {kind === 'bends' && <button disabled={wide} onClick={() => onReach(REACHES[(REACHES.indexOf(reach) + 1) % REACHES.length])} title="How many semitones the strip reaches up and down. It stays wide while more than 2 are painted, or added by the chords.">±{reach}</button>}
       {kind && <button disabled={!count} title={`Clears the ${LINES[kind].name} painted on the selected pieces, or on all if none is selected`} onClick={() => edits.change(cleared, clearedLine(kind, count))}>Clear</button>}
+      {knob && <ClearKnob line={knob} song={song} trackId={trackId} clipIds={ids} what={selected ? 'the selected pieces' : 'all recordings of the track'} edits={edits} />}
     </span>
   );
 }

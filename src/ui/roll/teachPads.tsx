@@ -1,4 +1,4 @@
-// Teaching the app the pads of a controller it does not know: the user strikes them in order. In the panel of the drum view.
+// Teaching the app the pads of a controller it does not know: the user strikes them in order. In the panel of the drum editor.
 import { useEffect, useState } from 'react';
 import { isNoteOff, isNoteOn } from '../../core/midiMessage';
 import { withStruckPad, type TaughtPad } from '../../core/midiDevices/taughtPads';

@@ -136,7 +136,7 @@ const input: ModuleSpec = {
     },
     usage: [
       'Use headphones: with a microphone and speakers, the rack hears itself and can howl.',
-      'Patch L into VCF In and an LFO into Cutoff to filter your voice or guitar.',
+      'Patch L into VCF In and an LFO into Cut to filter your voice or guitar.',
       'Patch L into FOLLOW: louder playing opens a filter or triggers an envelope on another voice.',
       'Patch L into LOOPER to loop what you sing or play.',
       'Put a recording on the track of the instrument: it comes in here while the song plays, as if it were sung or played into the microphone, and is heard only through what you patch. With nothing patched to L or R it is heard as it is.',

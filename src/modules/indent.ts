@@ -22,7 +22,7 @@ const indent: ModuleSpec = {
     usage: [
       'Add it, then drag it in front of the module that should be moved to the right. The rack rearranges itself while you drag.',
       'Drag its right edge to make it wider or narrower. With the edge in focus, the left and right arrow keys do the same.',
-      'Click the space to select it, then press Delete to remove it, or right-click it for its menu. On a touch screen, hold a finger on it.',
+      'Right-click the space for its menu, where you can remove it (Del). On a touch screen, hold a finger on it.',
     ],
     tips: ['To indent a row of your own, put NEW ROW first and INDENT after it.', 'It is never wider than the rack, so a narrow window may wrap the modules after it to the next row.'],
   },

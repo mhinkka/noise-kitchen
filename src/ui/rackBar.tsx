@@ -28,7 +28,7 @@ function CablesControl() {
 /** The instrument view's toolbar. of: the track whose instrument it is, for the same switches and sliders as in the track's head; menu: the Instrument menu, at the left. */
 export function RackBar({ of, zoom, zoomTo, menu }: { of: TrackShown; zoom: number; zoomTo(z: number): void; menu: React.ReactNode }) {
   return (
-    <Toolbar id="rack" className="viewbar" nodes={{
+    <Toolbar id="rack" guide="instrument" className="viewbar" nodes={{
       menu: menu,
       switches: <TrackSwitches {...of} />,
       mix: <div className="tb-mix"><TrackVolume {...of} /><TrackPan {...of} /></div>,

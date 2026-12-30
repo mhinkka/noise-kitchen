@@ -73,7 +73,7 @@ export const SCENE_PRESETS: Preset[] = [
   {
     name: 'Scene morph', category: 'Getting started',
     desc: 'Three sounds for one riff, kept in SCENES.\n\n' +
-      '**Play:** press **Run** on SEQ, then click scene **1**, **2** or **3** to switch between a soft pluck, a bright resonant stab and a slow wobbly swell.\n\n' +
+      '**Play:** press **Run** on SEQ-8, then click scene **1**, **2** or **3** to switch between a soft pluck, a bright resonant stab and a slow wobbly swell.\n\n' +
       '**Try:**\n- Turn **Morph**: it glides every knob from scene A to scene B, so you hear the filter and envelope travel from one sound to the other.\n- Pick other scenes with **A** and **B**.\n- Change some knobs and click an empty scene to store your own sound.',
     patch: sceneMorph(),
   },

@@ -1,4 +1,4 @@
-/* Choosing the drums of the drum view (ui/roll/drumPicker.tsx), and the line that tells of those without a row (ui/roll/hiddenDrums.tsx) */
+/* Choosing the drums of the drum editor (ui/roll/drumPicker.tsx), and the line that tells of those without a row (ui/roll/hiddenDrums.tsx) */
 .drumpick{display:flex;flex-direction:column;gap:8px;width:270px;padding:6px 10px 8px;font-size:13px}
 .drumpick-sets{display:flex;gap:6px}
 .modmenu .drumpick-sets button{flex:1;justify-content:center;width:auto;padding:4px 6px;border:1px solid var(--edge);border-radius:calc(6px*var(--corner));background:var(--raised)}

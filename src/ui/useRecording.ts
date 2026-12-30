@@ -57,7 +57,7 @@ export interface Recording {
   live: LiveClips | null;
   /** The place of the grid where a new clip is being recorded. */
   newSlot: { trackId: string; sceneId: string } | null;
-  /** Has recorded notes snap as the cells of the drum view do, from when it opens until it closes (undefined). Stays the same function. */
+  /** Has recorded notes snap as the cells of the drum editor do, from when it opens until it closes (undefined). Stays the same function. */
   snapToCells(snap: Snap | undefined): void;
 }
 

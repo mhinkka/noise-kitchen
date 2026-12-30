@@ -65,7 +65,7 @@ const div: ModuleSpec = {
   },
   doc: {
     purpose: 'Turns one clock into slower and faster ones, at four ratios of your choice.',
-    about: 'A clock divider and multiplier. Each of the four outputs runs at its own ratio of the clock at Clock In, from ÷16 (one gate every sixteen clocks) through ×1 to ×16 (sixteen gates per clock). A division counts clocks; a multiplication measures the time between two clocks and spreads its gates evenly across it, starting again on every clock so it never drifts. Every gate is half its period long. Reset starts the count again, so the next clock starts a gate on every divided output. Any gate source works as the clock: CLOCK, a sequencer’s gate, TRIGS, EUCLID, or a voltage.',
+    about: 'A clock divider and multiplier. Each of the four outputs runs at its own ratio of the clock at Clock, from ÷16 (one gate every sixteen clocks) through ×1 to ×16 (sixteen gates per clock). A division counts clocks; a multiplication measures the time between two clocks and spreads its gates evenly across it, starting again on every clock so it never drifts. Every gate is half its period long. Reset starts the count again, so the next clock starts a gate on every divided output. Any gate source works as the clock: CLOCK, a sequencer’s gate, TRIGS, EUCLID, or a voltage.',
     params: Object.fromEntries(CHANNELS.map(c => ['r' + c, `Ratio of Out ${c} to the clock, from ÷16 through ×1 to ×16.`])),
     inputs: {
       clk: 'The clock: each rising gate is one clock.',
@@ -73,8 +73,8 @@ const div: ModuleSpec = {
     },
     outputs: Object.fromEntries(CHANNELS.map(c => ['o' + c, `Gates at Ratio ${c} of the clock.`])),
     usage: [
-      'Patch CLOCK ×1 into Clock In and the outputs into drum triggers: a kick on ÷1, a hat on ×2, a crash on ÷8.',
-      'Patch a sequencer’s gate into Clock In to get a rhythm that follows the sequence at a slower or faster pace.',
+      'Patch CLOCK ×1 into Clock and the outputs into drum triggers: a kick on ×1, a hat on ×2, a crash on ÷8.',
+      'Patch a sequencer’s gate into Clock to get a rhythm that follows the sequence at a slower or faster pace.',
       'Patch CLOCK Reset into Reset, so the divisions start together with the sequencers.',
     ],
     tips: [

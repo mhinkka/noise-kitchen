@@ -12,9 +12,12 @@ const HAIR = 1e-6;
 /** When what is pressed starts: at the next line of so many bars, at the next beat, or at once. */
 export type LaunchWhen = 'bar' | 'bars2' | 'bars4' | 'beat' | 'now';
 /** The choices, with their names. */
-export const LAUNCH_WHEN: readonly { id: LaunchWhen; label: string }[] = [
-  { id: 'bar', label: 'Next bar' }, { id: 'bars2', label: '2 bars' }, { id: 'bars4', label: '4 bars' }, { id: 'beat', label: 'Next beat' }, { id: 'now', label: 'At once' },
+export const LAUNCH_WHEN: readonly { id: LaunchWhen; label: string; at: string }[] = [
+  { id: 'bar', label: 'Next bar', at: 'at the next bar' }, { id: 'bars2', label: '2 bars', at: 'at the next even 2 bars' }, { id: 'bars4', label: '4 bars', at: 'at the next even 4 bars' },
+  { id: 'beat', label: 'Next beat', at: 'at the next beat' }, { id: 'now', label: 'At once', at: 'at once' },
 ];
+/** When a press counts, in words that end a sentence: "at the next bar". */
+export const launchAt = (when: LaunchWhen) => LAUNCH_WHEN.find(w => w.id === when)!.at;
 /** How late a press may come and still count for the line just passed, in seconds. */
 export const LATE = 0.1;
 

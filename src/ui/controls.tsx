@@ -327,7 +327,7 @@ export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSe
       {line !== undefined && (
         <div className="kedit-row">
           <button type="button" onClick={() => { onAutomate?.(); onClose(); }}
-            title={line ? 'Shows the line it follows along the song, in the tracks view' : 'Draw a line along the song, in the tracks view, that turns this knob while the song plays'}>{line ? 'Show the line' : 'Automate'}</button>
+            title={line ? 'Shows the line it follows along the song, in the track view' : 'Draw a line along the song, in the track view, that turns this knob while the song plays'}>{line ? 'Show the line' : 'Automate'}</button>
           {line && <button type="button" onClick={() => { onRemoveLine?.(); onClose(); }} title="The knob then stays at its own value">Remove the line</button>}
         </div>
       )}

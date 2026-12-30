@@ -70,7 +70,7 @@ export const StatusBar = memo(function StatusBar({ song, transport }: { song: So
       <CursorItem song={song} />
       <PlayItem song={song} transport={transport} end={end} />
       <SelectedItem song={song} of={clipsSelected} name={clipsNamed} className="st-clip" tip="The clip selected on the tracks, or all of them, from the start of the first to the end of the last." />
-      <SelectedItem song={song} of={partSelected} name={partNamed} className="st-sel" tip="What is selected in the piano roll, the drum view, the recording editor or a take: the notes, the part, or else the beats chosen on the ruler." />
+      <SelectedItem song={song} of={partSelected} name={partNamed} className="st-sel" tip="What is selected in the piano roll, the drum editor, the audio editor or a take: the notes, the part, or else the beats chosen on the ruler." />
       <Item name="Song" className="st-song" tip={`How long the song is, to the end of its last bar. ${LENGTH}`}><Told beats={lengthInBars(whole, song)} secs={stretchSeconds(song, whole)} /></Item>
     </div></div>
   );

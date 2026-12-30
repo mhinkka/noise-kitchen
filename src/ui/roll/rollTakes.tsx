@@ -1,4 +1,4 @@
-// The takes of the clip open in the piano roll or the drum view: the button that tells which one plays and opens the menu of them, and their rows under the
+// The takes of the clip open in the piano roll or the drum editor: the button that tells which one plays and opens the menu of them, and their rows under the
 // notes, as under a track (../tracks/takeRows.tsx). Picking parts of takes makes several clips of one, so the rows show all that hang together with the open one.
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Harmony } from '../../core/chordFollow';

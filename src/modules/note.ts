@@ -19,7 +19,7 @@ const note: ModuleSpec = {
     params: { width: 'How wide it is, in HP, the unit in which the width of modules is counted. Drag its right edge to change it.' },
     inputs: {}, outputs: {},
     usage: [
-      'Click Write, or double-click the paper, and type. Click anywhere else when you are done; Esc does the same.',
+      'Click Write, or double-click the paper, and type. Click anywhere else when you are done (Esc).',
       'Put it in front of the modules it tells about: drag it by its name.',
       'Drag its right edge to make it wider or narrower. With the edge in focus, the left and right arrow keys do the same.',
     ],

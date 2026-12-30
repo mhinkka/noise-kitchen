@@ -2992,3 +2992,37 @@ It used to come with the metronome's *Always on* (decisions 157 and 221), so nob
 - **Without clicks the first note gives the beat.** While the song stands still, the note after a pause of two bars is the first beat of a bar, for a recording as for a capture.
 - **It and *Punch in* switch each other off,** in `setSettings`, whoever changes them. Both could be on before, and then nothing started by itself, with no word of why.
 - **Whoever had *Always on* has both on,** so that nothing changes for them.
+
+## 229. Each view has a guide, opened from its own toolbar
+
+The README tells everything, but by feature and outside the app, and tooltips tell one thing at a time. Somebody who opens the piano roll wants to know how that is used. So each view has a guide: how to begin, every control, and every shortcut.
+
+- **A ? at the right end of every toolbar,** in the same place everywhere, and never moved into the ⋯ menu. `Toolbar` requires a guide, so a new one cannot lack it. The bar for launching clips opens the guide of the track view at its own heading, as it is a part of that view.
+- **The texts are data in `core/`,** not Markdown, so that the controls of a toolbar are written by tool id and the type check finds one without a text. The assistant reads the same texts, when it looks a view up.
+- **Drums and notes are two guides of one editor.** What they share is written once (`sharedNotes.ts`).
+- **All shortcuts of a view are in its guide,** also those that work everywhere, so that nobody has to look in two places. What the mouse does with a key held is there too, as it needs a keyboard.
+- **Without a keyboard the shortcuts are left out** and a line says what fingers do in place of clicks. They come once a key is pressed (decision 216).
+- **The ? key goes by what was used last,** as most of the page takes no focus.
+
+## 230. The help window floats, and blocks nothing
+
+A guide is read while doing what it tells. As a dialog, the window had to be closed for each step and opened again for the next.
+
+- **It is no dialog:** nothing is dark behind it, a click beside it does not close it, and Space, Undo and the other keys work while it has the focus. Only Esc is its own there. Many handlers leave keys alone in a `[role=dialog]`, and others go by `.overlay`, so it is neither.
+- **One at a time,** the guide of a view or the documentation of a module. Its ? shows another in its place, or closes the one that shows.
+- **Dialogs and menus lie over it,** except a dialog that it was opened from, which would hide it.
+- **It keeps its place, size, contents and scroll position over a reload,** in the memory of the views, so for the tab only. In a window of another size it is moved whole into sight, as its header, which drags it, might otherwise be out of reach.
+- **It resizes by its corner alone,** where a dialog grows round its middle, as it stands where it was put.
+
+## 231. Lines of knobs are changed in the editors too
+
+Recorded movements of knobs could only be changed in the row under the track, though the clip they were recorded with is worked on in an editor.
+
+- **The same line and the same strip.** Lane offers the lines of the track, and the strip is that of the row, only taller. There is no second kind of automation inside clips, which would have to be joined with the first when both move one knob.
+- **Which knob shows is one setting for all editors,** with the track in it, as ids of modules repeat between tracks. In another track the lane chosen before shows.
+- **Taking a knob's changes away from a clip holds the value from just before it.** What is around the clip stays as it sounds. Where the line has no points later, it does not go back to where the removed change left the knob. A line that is left with only the knob's own value goes away.
+- **A clip of the grid to launch has no place in the song,** and so no lines.
+
+## 232. The drum view is the Drum editor, and the sample view the Audio editor
+
+These are closer to the names other music programs use. *Audio* and not *Sample*, as it shows all recordings of a track and changes no sample. Earlier records and plans keep the old names, and much of the code calls the audio editor the recording editor, after its files in `ui/recording/`.

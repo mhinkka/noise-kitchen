@@ -1,4 +1,4 @@
-// Hits in the drum view of the piano roll: a cell of the grid holds a hit or not, and a drag puts one into each cell it passes. A hit is a note like
+// Hits in the drum editor of the piano roll: a cell of the grid holds a hit or not, and a drag puts one into each cell it passes. A hit is a note like
 // any other; one played off the grid belongs to the cell it starts in.
 import type { Note } from './song';
 

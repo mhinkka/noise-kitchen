@@ -99,7 +99,7 @@ export function SettingsDialog({ song, onRecolor, onClose, onWelcome, onSamples,
             <Choice label="Cables" value={s.cableSag} options={CABLE_SAGS} onChange={v => setSettings({ cableSag: v })}
               help="How far cables droop between jacks. Tight cables hide less of the panels." />
             <Toggle label="Show the CPU meter" value={s.showCpu} onChange={v => setSettings({ showCpu: v })}
-              help="How much of the computer's audio budget the rack uses, in the toolbar. Hidden, it also stops measuring." />
+              help="How much of the computer's audio budget the song uses, in the toolbar. Hidden, it also stops measuring." />
             <Choice<UiRate> label="Live displays" value={s.uiRate} options={UI_RATES} onChange={v => setSettings({ uiRate: v })}
               help="How often scopes, level meters, step lights, glowing jacks and jack readings are redrawn. Slower leaves more of the computer for the sound, which helps on tablets and big racks. The sound itself is not affected." />
             <NewKitSettings />

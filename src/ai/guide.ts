@@ -1,6 +1,7 @@
 // What the assistant can look up about the app itself: the documentation of its modules, the user guide, and the system prompt made of them.
 import guide from '../../README.md?raw';
 import { systemPrompt } from '../core/ai/systemPrompt';
+import { VIEW_GUIDES, type ViewGuide } from '../core/viewGuides';
 import { getSpec, moduleOrder, modulesVersion } from '../modules';
 
 /** The user guide's sections: each "## " heading with the text under it. */
@@ -19,7 +20,14 @@ export function moduleTypeOf(key: string) {
 const byLabel = (texts: Record<string, string>, defs: readonly { id: string; label: string }[]) =>
   Object.fromEntries(Object.entries(texts).map(([id, text]) => [defs.find(d => d.id === id)?.label || id, text]));
 
-/** A module's documentation, a section of the guide, or the lists of both. */
+/** The guide of a view as the assistant reads it: its controls and shortcuts by name. */
+const viewGuideText = (g: ViewGuide) => ({
+  view: g.title, about: g.about, usage: g.usage,
+  controls: Object.fromEntries(g.controls.map(x => [x.title, Object.fromEntries(x.entries.map(e => [e.name, e.text]))])),
+  shortcuts: Object.fromEntries(g.keys.map(x => [x.title, x.entries.map(e => `${e.keys.join(' or ')}: ${e.does}`)])),
+});
+
+/** A module's documentation, a section of the guide, the guide of a view, or the lists of all. */
 export function readDocs(module: string | null, topic: string | null): unknown {
   if (module) {
     const type = moduleTypeOf(module);
@@ -33,10 +41,12 @@ export function readDocs(module: string | null, topic: string | null): unknown {
   }
   if (topic) {
     const k = topic.trim().toLowerCase();
+    const view = VIEW_GUIDES.find(g => g.title.toLowerCase() === k);
+    if (view) return viewGuideText(view);
     const found = SECTIONS.find(s => s.title.toLowerCase() === k) ?? SECTIONS.find(s => s.title.toLowerCase().includes(k));
-    return found ? { section: found.title, text: found.text } : { error: `There is no section “${topic}”.`, sections: SECTIONS.map(s => s.title) };
+    return found ? { section: found.title, text: found.text } : { error: `There is no section “${topic}”.`, sections: SECTIONS.map(s => s.title), views: VIEW_GUIDES.map(g => g.title) };
   }
-  return { modules: moduleOrder().map(t => `${getSpec(t).def.name} (${t})`), guideSections: SECTIONS.map(s => s.title) };
+  return { modules: moduleOrder().map(t => `${getSpec(t).def.name} (${t})`), guideSections: SECTIONS.map(s => s.title), views: VIEW_GUIDES.map(g => g.title) };
 }
 
 /** The system prompt, made again only when modules are added or taken away (as SCRIPT modules can be), so that it stays cached. */

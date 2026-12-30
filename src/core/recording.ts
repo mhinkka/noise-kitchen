@@ -14,7 +14,7 @@ const SLACK = 1e-3;
 const tidy = (beat: number) => Math.round(beat * 1e6) / 1e6;
 
 /**
- * What recorded notes snap to. quantize: the setting for recording; cells: what the drum view snaps to, while it is open. A hit played there goes
+ * What recorded notes snap to. quantize: the setting for recording; cells: what the drum editor snaps to, while it is open. A hit played there goes
  * into a cell, as one that is clicked does; with its Snap off, the setting counts as anywhere else.
  */
 export const recordedSnap = (quantize: Snap, cells?: Snap): Snap => (cells && cells !== 'off' ? cells : quantize);

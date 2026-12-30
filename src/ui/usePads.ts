@@ -1,4 +1,4 @@
-// What the drum view and KIT know of the pads of a MIDI controller: which device they are on, whether to show them, which drums they play, and choosing a
+// What the drum editor and KIT know of the pads of a MIDI controller: which device they are on, whether to show them, which drums they play, and choosing a
 // pad by striking it.
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import { MidiDevice } from '../core/midiDevices';
@@ -17,7 +17,7 @@ export const DrumLayoutContext = createContext<DrumLayout | undefined>(undefined
 /** Stands for the pads while no controller is there. */
 const ANY = new MidiDevice('');
 
-/** The pads as the drum view shows them. device: whose they are; there: whether it is connected; shown: whether there is reason to show pads at all; launching: whether they start clips now; off: whether they were set not to play drums. */
+/** The pads as the drum editor shows them. device: whose they are; there: whether it is connected; shown: whether there is reason to show pads at all; launching: whether they start clips now; off: whether they were set not to play drums. */
 export interface PadsNow { device: MidiDevice; there: boolean; shown: boolean; launching: boolean; off: boolean }
 
 /** The pads now. layout: what is chosen in the instrument. */

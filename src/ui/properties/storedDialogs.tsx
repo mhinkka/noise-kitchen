@@ -53,10 +53,10 @@ function StoredSong({ ctx, song: given, of, top, onOpen, onClose }: { ctx: BaseA
     onSaveMidi={() => setView('midi')} onShare={() => setView('share')} onExportAudio={() => setView('export')} onClose={onClose} />;
 }
 
-/** The dialogs open, the last on top. onClose closes that one; onOpen opens the properties of something else, onSample those of a sample, onModules those of modules, and onHelp the documentation of one. covered: something else lies over them. */
-export function StoredDialogs({ list, ctx, covered, onOpen, onSample, onModules, onHelp, onClose }: { list: readonly Stored[]; ctx: BaseAudioContext; covered: boolean; onOpen(what: TipOpens): void; onSample(id: string): void; onModules(found: FoundModules): void; onHelp(type: ModType): void; onClose(): void }) {
+/** The dialogs open, the last on top. onClose closes that one; onOpen opens the properties of something else, onSample those of a sample, onModules those of modules, and onHelp the documentation of one. */
+export function StoredDialogs({ list, ctx, onOpen, onSample, onModules, onHelp, onClose }: { list: readonly Stored[]; ctx: BaseAudioContext; onOpen(what: TipOpens): void; onSample(id: string): void; onModules(found: FoundModules): void; onHelp(type: ModType): void; onClose(): void }) {
   return <>{list.map((x, i) => {
-    const top = i === list.length - 1 && !covered;
+    const top = i === list.length - 1;
     if (x.kind === 'modules') return <ModuleDialog key={i} of={x.found} onSample={onSample} onModules={onModules} onHelp={onHelp} onClose={onClose} />;
     return x.kind === 'song' ? <StoredSong key={i} ctx={ctx} song={x.song} of={x.of} onOpen={onOpen} top={top} onClose={onClose} /> : <StoredInstrument key={i} ctx={ctx} patch={x.patch} onSample={onSample} onModules={onModules} top={top} onClose={onClose} />;
   })}</>;

@@ -180,7 +180,7 @@ const seq: ModuleSpec = {
       'Press Run, then set each step’s pitch with its small knob and toggle steps on and off with the buttons beneath.',
       'Load the Acid sequence preset for a ready-made example.',
     ],
-    tips: ['Keep the KEYS cables in place and Ctrl or ⌘ drag a second cable into the same ADSR Gate and VCO V/Oct: you can then play along with the sequence. Two V/Oct cables add up, so KEYS transposes the pattern: switch Note off then, or it moves twice.'],
+    tips: ['Keep the KEYS cables in place and Ctrl+drag a second cable into the same ADSR Gate and VCO V/Oct: you can then play along with the sequence. Two V/Oct cables add up, so KEYS transposes the pattern: switch Note off then, or it moves twice.'],
   },
   audio: SeqAudio,
 };

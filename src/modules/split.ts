@@ -51,7 +51,7 @@ const split: ModuleSpec = {
     about: 'A thick (polyphonic) cable carries up to eight voices at once, such as the notes of a chord. Most of the time that is all you need, as a VCO or an ADSR plays every voice of it alike. SPLIT gives each voice a jack of its own, so that you can treat them differently: one note to a bass, another to a bell, or each gate a little later than the last. The upper half is for pitches, other voltages and sound, the lower half for gates, which stay exactly in time. MERGE joins voices again.',
     params: {},
     inputs: {
-      in: 'The thick cable to take apart: P V/Oct or P Vel of KEYS, or sound such as VCO Saw while it plays several voices. A thin cable comes out of every V jack.',
+      in: 'The thick cable to take apart: P V/O or P Vel of KEYS, or sound such as VCO Saw while it plays several voices. A thin cable comes out of every V jack.',
       gate: 'The gates of the voices: P Gate of KEYS or TRACK IN. A thin cable comes out of every G jack.',
     },
     outputs: Object.fromEntries(EACH_VOICE.flatMap(v => [
@@ -60,7 +60,7 @@ const split: ModuleSpec = {
     ])),
     usage: [
       'Strum a chord: patch KEYS P Gate into Gate, G2, G3 and G4 through a GATE each with a little more Delay, and all four into MERGE. MERGE Gate then opens the envelopes.',
-      'Two sounds from one keyboard: patch KEYS P V/Oct into In, and V1 and V2 into two different VCOs.',
+      'Two sounds from one keyboard: patch KEYS P V/O into In, and V1 and V2 into two different VCOs.',
       'Put the voices of a chord at different places from left to right: patch a VCA Out into In, and V1 to V4 into MIX-8 with a different pan each.',
     ],
     tips: [

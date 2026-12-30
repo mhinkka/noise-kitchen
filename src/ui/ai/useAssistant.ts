@@ -71,7 +71,7 @@ export interface AppView {
 export interface OpenDialogs {
   /** Properties of something that is not in the song, over all others. */
   stored?: 'song' | 'instrument' | 'modules';
-  settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; presets: boolean; subPatch: boolean;
+  settings: boolean; welcome: boolean; instrument: boolean; libraries: boolean; help: string | null; /** The view whose guide is open. */ guide?: string | null; presets: boolean; subPatch: boolean;
   midiFile?: 'midi' | 'tracker'; other: 'samples' | 'sample' | 'analyse' | 'share' | 'export' | 'song' | 'shareSong' | 'exportSong' | 'modifySong' | 'saveMidi' | 'templates' | 'saveTemplate' | null;
 }
 
@@ -86,6 +86,7 @@ export function openDialogTitle(d: OpenDialogs): string | null {
   if (d.settings) return 'Settings';
   if (d.welcome) return 'Welcome';
   if (d.help) return `Documentation of ${d.help}`;
+  if (d.guide) return `Guide of the view: ${d.guide}`;
   if (d.presets) return 'Module presets';
   if (d.subPatch) return 'Sub-patch: jacks and knobs';
   if (d.libraries) return 'Module libraries';

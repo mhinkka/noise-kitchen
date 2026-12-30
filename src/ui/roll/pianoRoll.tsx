@@ -43,6 +43,7 @@ import { PassageBar } from '../passage/passageBar';
 import { LaunchClipButton, useLaunchedClip } from '../launch/launchedClip';
 import { Toolbar } from '../toolbar';
 import { RollKeys } from './rollKeys';
+import { ClearKnob, KnobOptions, KnobStrip, useKnobLanes } from './knobStrip';
 import { PassageRuler } from '../passage/passageRuler';
 import { usePlayedInSight } from './playedInSight';
 import { RollTakes, RollTakesButton, useRollTakes } from './rollTakes';
@@ -95,7 +96,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const inKeys = drums ? [] : keySpans.flatMap(k => (k.key ? [k.key] : [])), key: SongKey | undefined = inKeys[0], keyText = key && (inKeys.length > 1 ? 'the key of each place' : keyName(key));
   const drumView = drums && rollDrums, nameOf = (n: Note) => (drums ? drumName(n.pitch) : pitchName(n.pitch, keyOver(n.start)));
   const stamp: Stamp = drums || (rollStamp === 'key' && !key) ? 'off' : rollStamp;
-  // Hits recorded while the drum view is open go into its cells
+  // Hits recorded while the drum editor is open go into its cells
   const { snapToCells } = recording, cells = drumView ? snap : undefined;
   useEffect(() => { snapToCells(cells); return () => snapToCells(undefined); }, [snapToCells, cells]);
   const drumRows = useDrumRows(engine, track, clip, drumView), { rows } = drumRows;
@@ -124,7 +125,9 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   // With the takes under them, all that they reach over shows: what plays there may be in clips of its own, once parts were picked
   const takes = useRollTakes({ song, edits, track: draft.shown.tracks.find(t => t.id === trackId) ?? track, clip: shown, alone: !!inGrid, harmony });
   const notesRange = rollRange(shown, barAt(song, clip.start + playedBeats(shown)).length), range = { from: Math.min(notesRange.from, Math.floor(takes.from)), to: Math.max(notesRange.to, takes.to) }, { from } = range;
-  const beats = Math.max(range.to - from, (width - KEYS) / zoom), end = playedBeats(shown);
+  // A knob's line goes on through the repeats of a clip, so all of the clip shows with one
+  const knobs = useKnobLanes(draft.shown, trackId, !!inGrid), knob = knobs.shown;
+  const beats = Math.max(range.to - from, knob ? clip.length - from : 0, (width - KEYS) / zoom), end = playedBeats(shown);
 
   const view: RollView = {
     beatAt: x => (x - area.current!.getBoundingClientRect().left) / zoom + from,
@@ -274,7 +277,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   return (
     <section className="roll" aria-label="Piano roll" style={{ '--trk': track.color, '--row': `${row}px`, '--keys': `${KEYS}px` } as React.CSSProperties}
       onKeyDown={e => { if (onKey(e)) { holdKey(e); e.stopPropagation(); } }}>
-      <Toolbar id="roll" className="viewbar" nodes={{
+      <Toolbar id="roll" guide={drumView ? 'drums' : 'roll'} className="viewbar" nodes={{
         close: <CloseEditor what="the piano roll" onClose={onClose} />,
         clip: <EditorTitle track={track} more={inGrid ? launched.scene : undefined} />,
         play: inGrid ? <LaunchClipButton clip={launched} /> : <PassageBar passage={passage} place={place} />,
@@ -292,7 +295,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
         </span>),
         drums: drums && (
           <button className={'tl-metro' + (rollDrums ? ' on' : '')} aria-pressed={rollDrums} onClick={() => setSettings({ rollDrums: !rollDrums })}
-            title={rollDrums ? 'Drum view: a row for each drum, where a click switches a hit on or off. Click here for the piano keys and the lengths of the notes.' : 'Drum view: click to show a row for each drum in place of the piano keys'}><i className="swled" />Drum view</button>
+            title={rollDrums ? 'Drum editor: a row for each drum, where a click switches a hit on or off. Click here for the piano keys and the lengths of the notes.' : 'Drum editor: click to show a row for each drum in place of the piano keys'}><i className="swled" />Drum editor</button>
         ),
         stamp: !drums && (
           <label className="tl-snap" title={`What a click writes: one note, or a chord with the note you click as its root. ${key ? `From the key: the chord of ${keyText} on that note.` : 'Choose the key of the song (Key over the tracks) for chords that fit it.'}`}>Chord
@@ -311,11 +314,12 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
           </label>
         ),
         lane: (
-          <label className="tl-snap" title="What to show and paint under the notes: velocity, which is how hard each is played, pitch bend, modulation, volume or pan. A dot marks those this clip has.">Lane
-            <select value={lane} onChange={e => setSettings({ rollLane: e.target.value as typeof lane })}>
+          <label className="tl-snap" title="What to show and change under the notes: velocity, which is how hard each is played, pitch bend, modulation, volume or pan, or the line of a knob that moves along the song. A dot marks those this clip has.">Lane
+            <select value={knobs.value(lane)} onChange={e => { if (!knobs.choose(e.target.value)) setSettings({ rollLane: e.target.value as typeof lane }); }}>
               <option value="off">None{clip.lanes ? ' •' : ''}</option>
               <option value="vel">Velocity</option>
               {LANE_KINDS.map(k => <option key={k} value={k}>{LANES[k].label}{clip.lanes?.[k] ? ' •' : ''}</option>)}
+              <KnobOptions of={knobs} song={song} clipIds={[clipId]} />
             </select>
           </label>
         ),
@@ -379,8 +383,11 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
               <i className="roll-head" ref={head} aria-hidden="true" />
             </div>
           </div>
-          {lane === 'vel' && <VelocityStrip shown={shown} bars={seen} notes={notes} from={from} beats={beats} zoom={zoom} view={view} draft={draft} />}
-          {lane !== 'off' && lane !== 'vel' && <LaneStrip key={lane} kind={lane} clip={clip} shown={shown} from={from} beats={beats} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />}
+          {knob && <KnobStrip key={knobs.value('')} trackId={trackId} line={knob} song={draft.shown} beats={beats} zoom={zoom} from={clip.start + from} within={{ from: clip.start, to: clip.start + clip.length }} grid={grid}
+            view={{ beatAt: x => clip.start + view.beatAt(x), get scroller() { return scroller.current; }, inset: KEYS }} draft={draft} edits={edits} flash={flash}
+            clear={<ClearKnob line={knob} song={song} trackId={trackId} clipIds={[clipId]} what="this clip" edits={edits} />} />}
+          {!knob && lane === 'vel' && <VelocityStrip shown={shown} bars={seen} notes={notes} from={from} beats={beats} zoom={zoom} view={view} draft={draft} />}
+          {!knob && lane !== 'off' && lane !== 'vel' && <LaneStrip key={lane} kind={lane} clip={clip} shown={shown} from={from} beats={beats} zoom={zoom} grid={grid} view={view} draft={draft} edits={edits} />}
         </div>
       </div>
       {takes.open && <RollTakes scroller={scroller} view={view} at={clip.start} x0={KEYS - (clip.start + from) * zoom} width={KEYS + beats * zoom} placeAt={placeAt}

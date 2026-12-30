@@ -9,7 +9,7 @@ const HELD = '(?:Ctrl|Shift|Alt)\\+';
 /** A shortcut as a menu shows it, unlike what is done with a mouse, such as Double-click. */
 const SHORTCUT = new RegExp(`^(?:${HELD})*(?:.|Del|Enter|Space|Esc)$`, 'u');
 /** A shortcut in brackets after what it does. */
-const ASIDE = /\s*\((?=[^()]*\b(?:Ctrl|Shift|Alt)\b)[^()]*\)/g;
+const ASIDE = /\s*\((?:(?=[^()]*\b(?:Ctrl|Shift|Alt)\b)[^()]*|Esc|Space|Enter|Del)\)/g;
 
 /** The signs of a Mac for the keys held, in the order that its menus have them. */
 const onMac = (held: string) => (held.includes('Alt') ? '⌥' : '') + (held.includes('Shift') ? '⇧' : '') + (held.includes('Ctrl') ? '⌘' : '');
@@ -28,4 +28,21 @@ export function shortcutsIn(text: string, on: KeyboardKind): string {
   return text.replace(/\bCtrl\+Y\b/g, 'Ctrl+Shift+Z') // how a Mac does things again
     .replace(new RegExp(`\\b(?:${HELD})+(?=\\S)`, 'g'), held => (/Ctrl|Alt/.test(held) ? onMac(held) : held))
     .replace(/\bCtrl\b/g, '⌘').replace(/\b([Hh]old|[Ww]ith) Alt\b/g, '$1 Option');
+}
+
+/** The keys of a Mac that have another sign. */
+const MAC_CAPS: Readonly<Record<string, string>> = { Ctrl: '⌘', Shift: '⇧', Alt: '⌥', Del: '⌫', Backspace: '⌫' };
+/** The order in which a Mac names the keys held. */
+const MAC_ORDER = ['Alt', 'Shift', 'Ctrl'];
+
+/** One part of a shortcut. cap: whether it is a key, rather than something done with the mouse. */
+export interface KeyPart { text: string; cap: boolean }
+
+/** A shortcut as the keys to draw, for the keyboard at hand: `Ctrl+Shift+D`, or `Alt+drag`, where what is in small letters is no key. None without a keyboard. */
+export function keyCaps(keys: string, on: KeyboardKind): readonly KeyPart[] {
+  if (on === 'none') return [];
+  const parts = (on === 'mac' && keys === 'Ctrl+Y' ? 'Ctrl+Shift+Z' : keys).split('+');
+  const held = parts.slice(0, -1), last = parts[parts.length - 1];
+  const all = on === 'mac' ? [...held.sort((a, b) => MAC_ORDER.indexOf(a) - MAC_ORDER.indexOf(b)), last].map(k => MAC_CAPS[k] ?? k) : parts;
+  return all.map(text => ({ text, cap: !/^[a-z]{2}/.test(text) }));
 }

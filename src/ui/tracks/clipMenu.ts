@@ -4,6 +4,8 @@ import { GAIN_STEP_DB, type AudioTake } from '../../core/audioClips';
 import { MAX_CLIP_GAIN } from '../../core/levels';
 import { semisText } from '../../core/audioTurn';
 import { LINES, type LineKind } from '../../core/takeLines';
+import type { ChangedKnob } from '../../core/clipLines';
+import { knobKey, type KnobPlace } from '../../core/trackLines';
 import type { ClipLook } from '../../core/clipLook';
 import { choiceCount, choiceNow } from '../../core/takeChoices';
 import { PASTE_INTO, pasteItems } from '../copyEntries';
@@ -59,6 +61,8 @@ export interface ClipMenuFacts {
   look?: ClipLook;
   /** The menu of scenes to put copies of the clips into, in the grid of clips to launch. */
   grid(linked: boolean): MenuChild;
+  /** The knobs that change under the clips, by their lines. */
+  knobs?: readonly ChangedKnob[];
   /** Whether some are linked to other clips. */
   linked: boolean;
 }
@@ -106,6 +110,22 @@ export const clearItems = (take: AudioTake, kind: LineKind): GroupedItem[] => (t
 /** What such an entry clears, if it is one. */
 export const lineOfAct = (act: string): LineKind | undefined => (act === 'nolevels' ? 'levels' : act === 'nobends' ? 'bends' : undefined);
 
+/** What such an entry begins with, and what parts the track from the knob in it, which are in neither. */
+const UNKNOB = 'unknob', PART = '\n';
+/** Takes away what knobs do under clips, one by one or all. */
+const knobItems = (knobs: readonly ChangedKnob[]): GroupedItem[] => {
+  const tip = 'The knob stays there as it was just before the clip. The rest of its line stays. To change the line instead, open the clip and choose the knob in Lane.';
+  return [
+    ...knobs.map(k => ({ act: [UNKNOB, k.trackId, knobKey(k.line)].join(PART), label: `Remove changes of ${k.line.name}`, tip })),
+    ...(knobs.length > 1 ? [{ act: UNKNOB, label: 'Remove them all', sep: true, tip: 'The knobs stay there as they were just before the clip. The rest of their lines stays.' }] : []),
+  ];
+};
+/** The knob whose changes such an entry takes away, or 'all'; undefined for another entry. */
+export function knobOfAct(act: string): { trackId: string; place: KnobPlace } | 'all' | undefined {
+  const [what, trackId, knob] = act.split(PART), colon = knob?.lastIndexOf(':') ?? -1;
+  return what !== UNKNOB ? undefined : !knob ? 'all' : { trackId, place: { module: knob.slice(0, colon), param: knob.slice(colon + 1) } };
+}
+
 /** Entries in groups as one list, with a line above each group but the first. Empty groups are left out. */
 export const inGroups = (groups: readonly (readonly ModMenuItem[])[]): ModMenuItem[] =>
   groups.filter(g => g.length).flatMap((g, i) => g.map((it, k) => ({ ...it, sep: i > 0 && k === 0 })));
@@ -123,7 +143,7 @@ const hitItems = ({ marked, grid, done }: NonNullable<ClipMenuFacts['hits']>, al
 };
 
 /** The entries for a clip of notes or a recording. What is about the same thing is in a sub-menu, so that the menu itself stays short (decision 137). */
-export function clipItems({ where, take, takes, repeats, crossfades, stacks, joins, unjoined, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, takes, repeats, crossfades, stacks, joins, unjoined, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard, knobs = [] }: ClipMenuFacts): ModMenuItem[] {
   const slot = where === 'slot', repeat = (what: string): GroupedItem => ({ act: 'repeat', label: repeats ? `Play the ${what} only once` : `Repeat the ${what} when made longer` });
   const loop: GroupedItem[] = slot ? [] : [{ act: 'loop', label: 'Loop the song here' }];
   const { now, count } = take ? { now: choiceNow(take), count: choiceCount(take) } : takes ?? { now: 0, count: 1 };
@@ -133,6 +153,7 @@ export function clipItems({ where, take, takes, repeats, crossfades, stacks, joi
     ...(takes && !take ? NEW_TAKES : []),
     ...(count > 1 ? [otherTakes(!!take)] : []),
   ]);
+  const ofKnobs = subMenu('knobs', 'Knob changes', knobItems(knobs));
   const own = take ? [
     where ? [] : [{ act: 'edit', label: 'Edit the recording', keys: 'Double-click', tip: 'Shows it large, to split it, move and trim the pieces, and set their fades, volume, pitch and tempo.' }],
     [
@@ -150,6 +171,7 @@ export function clipItems({ where, take, takes, repeats, crossfades, stacks, joi
       ...subMenu('chords', 'Chords', follow),
       ...subMenu('playback', 'Playback', [backItem(take), repeat('recording'), ...loop]),
       ...ofTakes,
+      ...ofKnobs,
       ...subMenu('sample', 'Sample', [
         ...(slot ? [] : [{ act: 'slice', label: 'Slice to keys, on a new track', tip: 'Puts each piece on a key of its own, with notes that play them where they were: a single recording is cut at its hits, several selected ones stay as they are cut. Each piece is kept as a sample.' }]),
         { act: 'sampleinfo', label: 'Sample properties…' }, { act: 'analyse', label: 'Analyse the recording…' }, { act: 'save', label: 'Save the recording as a file…' },
@@ -162,7 +184,7 @@ export function clipItems({ where, take, takes, repeats, crossfades, stacks, joi
       BOUNCE_ITEM,
       ...lookItems(look),
     ],
-    [...subMenu('chords', 'Chords', follow), ...subMenu('playback', 'Playback', [repeat('notes'), ...loop]), ...ofTakes],
+    [...subMenu('chords', 'Chords', follow), ...subMenu('playback', 'Playback', [repeat('notes'), ...loop]), ...ofTakes, ...ofKnobs],
   ];
   return inGroups([
     ...own,

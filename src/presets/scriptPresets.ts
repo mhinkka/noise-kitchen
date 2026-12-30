@@ -68,7 +68,7 @@ export const SCRIPT_PRESETS: Preset[] = [
     name: 'Script filter', category: 'Bass',
     desc: 'A filter written in code: SCRIPT runs a resonant state-variable filter with four outputs at once.\n\n' +
       'VCO\'s saw goes into In 1 and a second VCO\'s square into In 4. Knob A sets the cutoff, B the resonance, C drives the input into soft distortion, D sets how far the envelope on In 2 opens the filter; an LFO on In 3 rocks the resonance. MIX holds the low-pass (1), band-pass (2), high-pass (3) and notch (4) outputs.\n\n' +
-      '**Play:** press **Run** on SEQ.\n\n' +
+      '**Play:** press **Run** on SEQ-8.\n\n' +
       '**Try:**\n- On MIX, raise **3** or **4** and lower **1** to hear the other filter types.\n- Click **Edit code…** on SCRIPT to read or change the filter.',
     patch: scriptFilter(),
   },

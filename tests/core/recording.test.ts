@@ -17,7 +17,7 @@ describe('quantizeBeat', () => {
 });
 
 describe('recordedSnap', () => {
-  it('is that of the drum view while it is open and snaps, and else the setting for recording', () => {
+  it('is that of the drum editor while it is open and snaps, and else the setting for recording', () => {
     expect([recordedSnap('off', 'quarter'), recordedSnap('beat', 'quarter')]).toEqual(['quarter', 'quarter']);
     expect([recordedSnap('beat', 'off'), recordedSnap('beat'), recordedSnap('off')]).toEqual(['beat', 'beat', 'off']);
   });

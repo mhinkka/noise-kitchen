@@ -35,7 +35,7 @@ const multi: ModuleSpec = {
     usage: [
       'Patch KEYS P V/O into V/Oct, P Gate into Gate and P Vel into Vel, then L and R into AUDIO L and R.',
       'Choose Add a sample, or press Load files, or drop audio files on the panel. Files with a note in their name, such as “Piano C3.wav”, go to that note, and each sample covers the keys halfway to the next. Others get a key each, from C4 up.',
-      'Click a sample in the list to see its wave and settings. The light beside its name is on while it is heard. Double-click one, or press Enter on it, for its properties. Hold Play to hear it at its root note.',
+      'Click a sample in the list to see its wave and settings. The light beside its name is on while it is heard. Double-click one for its properties (Enter). Hold Play to hear it at its root note.',
       'Choose Forwards in place of No loop, and drag the two marks in the wave while you hold Play, until the sound goes on without a bump.',
       'Under Volume and Pan, add an envelope and drag its points. Hold here marks the point where a held note waits; the rest plays after the key is let go.',
     ],

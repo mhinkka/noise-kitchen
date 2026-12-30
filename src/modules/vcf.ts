@@ -111,7 +111,7 @@ const vcf: ModuleSpec = {
       'Start with Cutoff low, then turn Cut CV and Res until you like the sweep.',
       'Turn up Drive for a warmer, dirtier tone; high Res with some Drive gives an aggressive acid sound.',
     ],
-    tips: ['The ADSR’s Decay and Sustain shape the filter sweep too when the same envelope feeds Cutoff.'],
+    tips: ['The ADSR’s Decay and Sustain shape the filter sweep too when the same envelope feeds Cut.'],
   },
   audio: VcfAudio,
 };

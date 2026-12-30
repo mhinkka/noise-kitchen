@@ -1,4 +1,4 @@
-// How a drum kit is laid out for the hand: which of its drums have a row in the drum view, and which pads play them (core/padMap.ts). Kept with the instrument (Patch.drums), so that Undo, saving,
+// How a drum kit is laid out for the hand: which of its drums have a row in the drum editor, and which pads play them (core/padMap.ts). Kept with the instrument (Patch.drums), so that Undo, saving,
 // sharing and copying carry it along. It changes nothing that sounds. See decision 169. Pure rules; the panel is ui/roll/drumPicker.tsx.
 import { MAX_PITCH } from './scales';
 import type { Note } from './song';

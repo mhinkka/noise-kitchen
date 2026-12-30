@@ -33,7 +33,7 @@ const chorus: ModuleSpec = {
   },
   doc: {
     purpose: 'Chorus, flanger and phaser: widens and animates a sound.',
-    about: 'Three classic modulation effects in one module. Each mixes the sound with a copy that is constantly being changed by a slow internal LFO, which makes a still sound move and shimmer. The right channel\'s LFO runs a quarter cycle behind the left, so even a mono sound comes out wide in stereo. Pick Chorus for thickness, Flanger for a sweeping whoosh, or Phaser for a swirl.',
+    about: 'Three classic modulation effects in one module. Each mixes the sound with a copy that is constantly being changed by a slow internal LFO, which makes a still sound move and shimmer. The right channel\'s LFO runs a quarter cycle ahead of the left, so even a mono sound comes out wide in stereo. Pick Chorus for thickness, Flanger for a sweeping whoosh, or Phaser for a swirl.',
     params: {
       mode: 'Which effect: Chorus, Flanger or Phaser.',
       rate: 'Speed of the sweep. Slow (under 1 Hz) is smooth and gentle; fast gives vibrato and warble.',

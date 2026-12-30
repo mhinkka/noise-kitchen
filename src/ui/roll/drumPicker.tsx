@@ -1,4 +1,4 @@
-// The panel where the user picks which drums have a row in the drum view, and which pads play them (drumChoices.tsx), and the button that opens it, in the corner over the names. What is chosen is kept
+// The panel where the user picks which drums have a row in the drum editor, and which pads play them (drumChoices.tsx), and the button that opens it, in the corner over the names. What is chosen is kept
 // with the instrument; the rules are in core/drumLayout.ts.
 import { useMemo } from 'react';
 import { countHits } from '../../core/drumLayout';

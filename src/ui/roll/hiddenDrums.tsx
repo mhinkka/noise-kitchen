@@ -1,4 +1,4 @@
-// The line under the rows of the drum view that tells of drums without a row: those the clip has hits of, and those just played. So that nothing is heard
+// The line under the rows of the drum editor that tells of drums without a row: those the clip has hits of, and those just played. So that nothing is heard
 // that the view keeps silent about.
 import { drumName } from '../../core/rollRows';
 import type { HiddenDrums } from './useDrumRows';

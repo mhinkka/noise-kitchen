@@ -30,7 +30,7 @@ export const METAL: Preset[] = [
     name: 'Industrial guitar', category: 'Keys & plucks',
     desc: 'A hard, bright metal guitar. The strings are driven into FOLD together with a little noise, and S&H makes every stroke sound slightly different, as a pick does.\n\n' +
       '**Play:** two notes a fifth apart, low down, short and even.\n\n' +
-      '**Try:**\n- turn **Drive** on FOLD for more or less dirt\n- turn **Cutoff** on the last VCF for another loudspeaker\n- put **Dark industrial guitar** on a second track with the same part, and pan them left and right\n\nHear both in the example song *Eisenherz*.',
+      '**Try:**\n- turn **Drive** on FOLD for more or less dirt\n- turn **Cutoff** on VCF for another loudspeaker\n- put **Dark industrial guitar** on a second track with the same part, and pan them left and right\n\nHear both in the example song *Eisenherz*.',
     patch: guitar({ timbre: 0.6, fold: 0.15, bias: 0.12, drive: 0.9, cutoff: 5000, cabDrive: 0.2, release: 0.8 }),
   },
   {
@@ -44,7 +44,7 @@ export const METAL: Preset[] = [
     name: 'Gritty bass', category: 'Bass',
     desc: 'A picked bass through a distortion pedal: FOLD roughens it, and a VCF stands for the loudspeaker, so that it growls without fizzing. It is heard even under loud guitars.\n\n' +
       '**Play:** driving eighth notes, one at a time.\n\n' +
-      '**Try:**\n- turn **Fold** and **Drive** on FOLD for more or less growl\n- turn **Cutoff** on the last VCF up for more pick',
+      '**Try:**\n- turn **Fold** and **Drive** on FOLD for more or less growl\n- turn **Cutoff** on VCF up for more pick',
     patch: extended(from(GM_STRINGS, 'Picked bass'),
       [['grit', 'fold', { fold: 0.4, bias: 0.15, drive: 0.65 }], ['cab', 'vcf', { cutoff: 3000, res: 0.05 }], ['volume', 'vca', { level: 0.4 }]],
       'vel.out>grit.in grit.out>cab.in cab.lpf>volume.in volume.out>out.l', 'out'),

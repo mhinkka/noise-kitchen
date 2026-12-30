@@ -31,7 +31,7 @@ export const GM_WINDS: Preset[] = [
   },
   {
     name: 'Trombone', category: 'Brass & wind', gm: 58,
-    desc: 'Lower and rounder than a trumpet, with a slide: each note comes up from a little below its pitch.\n\n**Play:** broad lines in the middle of the keyboard.\n\n**Try:** turn **A** on the second ADSR for a slower slide.',
+    desc: 'Lower and rounder than a trumpet, with a slide: each note comes up from a little below its pitch.\n\n**Play:** broad lines in the middle of the keyboard.\n\n**Try:** turn **Attack** on the second ADSR for a slower slide.',
     patch: played([brass(480, 0.32, [0.08, 0.4, 0.75, 0.15], scooped(0.6)), scoop(['vco'], 0.07)], 'vcf.lpf>vca.in',
       { amp: [0.04, 0.3, 0.85, 0.13], level: 0.43, fx: [HALLWAY], oct: -1 }),
   },
@@ -128,7 +128,7 @@ export const GM_WINDS: Preset[] = [
   },
   {
     name: 'Shakuhachi', category: 'Brass & wind', gm: 78,
-    desc: 'The bamboo flute of Japan: breath first, then the tone, which climbs into its pitch from below.\n\n**Play:** few notes, with silence between them.\n\n**Try:** turn **A** on the first ADSR for a slower climb.',
+    desc: 'The bamboo flute of Japan: breath first, then the tone, which climbs into its pitch from below.\n\n**Play:** few notes, with silence between them.\n\n**Try:** turn **Attack** on the first ADSR for a slower climb.',
     patch: played([tone('tri', scooped(1.1)), scoop(['vco'], 0.14), puff(1, [0.01, 0.2, 0.12, 0.12], 'pink')], '', { amp: [0.07, 0.4, 0.8, 0.2], level: 0.34, fx: [['plate', 'plate', { dry: 1, wet: 0.45, size: 0.75, decay: 0.55 }]] }),
   },
   {
@@ -155,7 +155,7 @@ export const GM_WINDS: Preset[] = [
   },
   {
     name: 'Chiff lead', category: 'Leads', gm: 84,
-    desc: 'Organ pipes begin with a short hiss, the chiff. Here a hollow square wave has one, much too loud, and becomes a synth lead.\n\n**Try:** turn **D** on the first ADSR for a longer hiss.',
+    desc: 'Organ pipes begin with a short hiss, the chiff. Here a hollow square wave has one, much too loud, and becomes a synth lead.\n\n**Try:** turn **Decay** on the first ADSR for a longer hiss.',
     patch: played([['vco', 'vco', { ...BENT }], vibrato(['vco'], 6, 5.2), ['vcf', 'vcf', { cutoff: 2200, res: 0.1 }], puff(0.8, [0.001, 0.07, 0, 0.05])], 'keys.pv>vco.voct vco.sqr>vcf.in vcf.lpf>vca.in',
       { amp: [0.008, 0.2, 0.8, 0.12], level: 0.34, fx: [['dly', 'delay', { time: 0.3, fb: 0.25, mix: 0.16 }]] }),
   },

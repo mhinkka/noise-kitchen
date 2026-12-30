@@ -2,10 +2,11 @@
 // played into the song, and new scenes.
 import { useState } from 'react';
 import type { Engine } from '../../audio/Engine';
-import { LAUNCH_WHEN, launchedText, type LaunchWhen } from '../../core/launch';
+import { launchAt, LAUNCH_WHEN, launchedText, type LaunchWhen } from '../../core/launch';
 import { addScene, hasSlots, scenesFromSections, scenesOf } from '../../core/launchGrid';
 import { performed, type PutWhere } from '../../core/performed';
 import { MAX_SCENES, type Song } from '../../core/song';
+import { LAUNCH_SECTION } from '../../core/viewGuides';
 import { useControllerDevice } from '../midi';
 import { ModuleMenu } from '../moduleMenu';
 import { setSettings, useSettings } from '../settings';
@@ -39,11 +40,11 @@ export function LaunchBar({ engine, song, edits, flash }: { engine: Engine; song
   };
   const says = launchedText(state, song);
   return <>
-    <Toolbar id="launch" className="viewbar lg-bar" nodes={{
-      stop: <button {...stop} disabled={!active} title="Stops every clip that was launched, at the next bar"><i className="lg-square" />Stop the clips</button>,
-      back: <button {...back} disabled={!left} title="At the next bar, every track plays its timeline again">↩ Back to the timeline</button>,
+    <Toolbar id="launch" guide="tracks" section={LAUNCH_SECTION} className="viewbar lg-bar" nodes={{
+      stop: <button {...stop} disabled={!active} title={`Stops every clip that was launched, ${launchAt(launchWhen)}`}><i className="lg-square" />Stop the clips</button>,
+      back: <button {...back} disabled={!left} title={`Lets every track play its timeline again, ${launchAt(launchWhen)}`}>↩ Back to the timeline</button>,
       when: (
-        <label className="tl-snap" title="When a clip or a scene starts after you press it. A press a moment too late still counts for its bar.">Start
+        <label className="tl-snap" title="When a clip or a scene starts or stops after you press it. A press a moment too late still counts.">Start
           <select value={launchWhen} onChange={e => setSettings({ launchWhen: e.target.value as LaunchWhen })}>{LAUNCH_WHEN.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}</select>
         </label>
       ),

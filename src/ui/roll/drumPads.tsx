@@ -1,4 +1,4 @@
-// The pads in the panel of the drum view: the field of each drum that says which pad plays it, and the buttons that lay out all pads at once. The rules
+// The pads in the panel of the drum editor: the field of each drum that says which pad plays it, and the buttons that lay out all pads at once. The rules
 // are in core/padMap.ts.
 import { useEffect, useRef, useState } from 'react';
 import type { MidiDevice } from '../../core/midiDevices';

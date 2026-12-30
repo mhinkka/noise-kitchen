@@ -57,7 +57,7 @@ export const SEQUENCES: Preset[] = [
   {
     name: 'Switched arpeggio', category: 'Sequences & arpeggios',
     desc: 'SEQ-SW plays a chord one note at a time.\n\n' +
-      'Four VCOs hold C, E♭, G and B♭, and every beat of CLOCK moves the switch on to the next one, so Out walks up the chord. The same beat goes into SEQ-SW In, and the other half sends it to Out 1–4 in step: Out 1 kicks on the first note, Out 3 claps the snare on the third.\n\n' +
+      'Four VCOs hold C, E♭, G and B♭, and every eighth note of CLOCK (**×2**) moves the switch on to the next one, so Out walks up the chord. The same gate goes into SEQ-SW In, and the other half sends it to Out 1–4 in step: Out 1 kicks on the first note, Out 3 claps the snare on the third.\n\n' +
       '**Play:** press **Run** on CLOCK.\n\n**On a track:** it runs while a note lasts. TRACK IN’s V/Oct moves the chord with the note, and C4 plays it as written.\n\n' +
       '**Try:**\n- Turn **Random** on for a melody that never repeats.\n- Turn **Steps** down to 3 for a waltz.',
     patch: build(
@@ -136,9 +136,9 @@ export const SEQUENCES: Preset[] = [
   {
     name: 'Timed loop canon', category: 'Sequences & arpeggios',
     desc: 'LOOPER on autopilot: the patch records, replays and overdubs by itself, in two-bar sections.\n\n' +
-      'A second SEQ-3x8, SONG, steps once every two bars (CLOCK ÷8): its row 2 switches the live voice on and off through the MUTE VCA, and its row 1 transposes the riff. The same ÷8 gate presses LOOPER Rec. Bars 1–2 record the riff, bars 3–4 replay it alone, bars 5–6 add the riff a fourth higher, 7–8 replay both, then a fifth and an octave join in. Fade lets the oldest layers die away, so the canon keeps changing.\n\n' +
+      'The second SEQ-3x8 steps once every two bars (CLOCK ÷8): its row 2 switches the live voice on and off through the second VCA, and its row 1 transposes the riff. The same ÷8 gate presses LOOPER Rec. Bars 1–2 record the riff, bars 3–4 replay it alone, bars 5–6 add the riff a fourth higher, 7–8 replay both, then a fifth and an octave join in. Fade lets the oldest layers die away, so the canon keeps changing.\n\n' +
       '**Play:** press **Run** on CLOCK.\n\n' +
-      '**Try:** turn SONG\'s knobs to change the plan.',
+      '**Try:** turn the knobs of the second SEQ-3x8 to change the plan.',
     patch: build(
       [['clock', 'clock', { bpm: 116 }],
         ['seq', 'seq3', { track: 0, thru: 0, a0: 0, a1: 0.2917, a2: 0.5, a3: 0.2917, a4: 0.4167, a5: 0.2917, a6: 0.125, a7: 0.2917 }],

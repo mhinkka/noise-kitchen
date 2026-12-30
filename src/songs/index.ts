@@ -58,7 +58,7 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     'Notes from the public domain edition by Stelios Samelis for the Mutopia Project. Where the winds (but the bassoons) or the cellos split in two, only the upper line is played.'),
   exampleSong('In the Hall of the Mountain King', 'Classical', mountainKing,
     'Edvard Grieg’s music for Peer Gynt’s escape from the trolls, arranged for an orchestra on fourteen tracks.\n\n' +
-    'One tune of four bars is played eighteen times. It starts on a bassoon over plucked basses, climbs from instrument to instrument, and gets louder. From bar 50 the brass, the drums and the piccolo join in, and from bar 58 every bar is faster than the one before.\n\n' +
+    'One tune of four bars is played eighteen times. It starts on a bassoon over plucked basses, climbs from instrument to instrument, and gets louder. The piccolo joins in at bar 46, the rest of the brass and the drums at bar 50, and from bar 58 every bar is faster than the one before.\n\n' +
     '**Try:**\n- drag the tempo marks above the bars, or add more, for an even wilder chase\n- drag a clip to another track to change who plays the tune\n- press **M** on Bass drum and cymbals\n\n' +
     HALL + ' It still asks much of the processor in its loud parts; on a slow computer or a tablet, press **ON** on some tracks to switch them off.\n\n' +
     'Notes after the public domain piano score in the Mutopia Project; the arrangement is Noise Kitchen’s.'),
@@ -90,7 +90,7 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
   exampleSong('Eisenherz', 'Pop & rock', eisenherz,
     'An industrial metal march in D minor, **with words**. The name is German for *iron heart*: something forged of ore and chains tells how it was once a human being.\n\n' +
     'Press **Present** in the toolbar and play: the words light up syllable by syllable, as in karaoke. They are there in **English** and in **German**: choose under *Lyrics* there. Nobody sings them yet. The track **Deep voice line** plays the tune they are written for, one note to a syllable, so you can sing along.\n\n' +
-    '- **Riff**, from bar 9: two guitars, one at each side, over marching drums; their instruments, **Industrial guitar** and **Dark industrial guitar**, are in the Instrument menu, as are **Gritty bass** and **Punchy drum kit**\n- **Verse**, from bars 17 and 45\n- **Chorus**, from bars 33, 61 and 85, with strings and a choir\n- **Bridge**, from bar 69: only a piano under the voice\n- the last chorus, from bar 93, has other words\n\n' +
+    '- **Riff**, from bar 9: two guitars, one at each side, over marching drums; their instruments, **Industrial guitar** and **Dark industrial guitar**, are in the Instrument menu, as are **Gritty bass** and **Punchy drum kit**\n- **Verse**, from bars 17 and 45\n- **Chorus**, from bars 33, 61 and 85, with strings and a choir\n- **Bridge**, from bar 69: a piano under the voice, and a soft choir from bar 73\n- the last chorus, from bar 93, has other words\n\n' +
     '**Try:**\n- press **M** on Deep voice line, and sing it yourself\n- record your voice: add a track, and arm its microphone\n- press *Write lyrics* in Present, and change a line to words of your own\n- turn **Drive** on FOLD in a guitar for more or less dirt\n- press **M** on Guitar right, to hear how much two guitars do that one does not' + OURS),
   exampleSong('House arrangement', 'Electronic', house,
     'A house track in C minor that shows how to arrange a song with clips.\n\n' +
@@ -105,7 +105,7 @@ export const EXAMPLE_SONGS: readonly ExampleSong[] = [
     '**Try:**\n- press **Launch**, and then ▶ of the Intro\n- press ▶ of a scene while another plays: it waits for the bar\n- start the Drop, and swap only its drums for those of Break\n- start Jam, press **R** on Lead and then ● in its empty place, and play the keys: press ● again, and what you played goes round\n- press **Put into the song…** when you have stopped, and your performance is on the timeline\n- right-click a scene to let it stay, or to go on by itself\n\n' +
     'The bass and the pad duck under the kick drum, and clips with a **⧉** are linked: change one, and it changes in every scene.' + OURS),
   exampleSong('Bending light', 'Electronic', bendingLight,
-    'An electronic piece in B minor around **WAVE**, the wavetable oscillator. Everything but the drums is played by it.\n\n' +
+    'An electronic piece in B minor around **WAVE**, the wavetable oscillator. Every instrument but the drums is built on it.\n\n' +
     'A wavetable is a row of waves, and **Position** goes from one to the next. Here lines along the song turn it: the pad starts hollow and opens up to the choruses, and the plucks brighten with it. Voice says a vowel at the start of each note and another at its end, and Lead tears its wave with the **Sync** warp, more and more towards the end.\n\n' +
     '- **Verse**, from bar 9\n- **Chorus**, from bars 29 and 57\n- **Break**, from bar 45, with the pad hollow again\n\n' +
     '**Try:**\n- press **S** on Pad and play from bar 21, to hear Position move alone\n- press **▸ 1** on Pad to see that line, and drag its points\n- press **Edit…** on WAVE in Pad, and draw a wave of your own\n- choose another warp on Lead, such as **Squeeze**' + OURS),

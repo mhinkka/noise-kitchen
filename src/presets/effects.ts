@@ -29,7 +29,7 @@ export const EFFECTS: Preset[] = [
   {
     name: 'Shared echo', category: 'Effects & textures',
     desc: 'An **effect track**: an echo that bounces from left to right, for any track of the song to send into.\n\n' +
-      'Add it as a new track, then turn up **→ Shared echo** on the tracks that should echo. It keeps to the song’s tempo when DDL-2 is set to sync.\n\n' +
+      'Add it as a new track, then turn up **→ Shared echo** on the tracks that should echo. To keep it in the song’s tempo, add CLOCK and patch its **×1** into **Sync** on DDL-2.\n\n' +
       'RETURN brings in what the tracks send, and DDL-2 in Ping-pong mode plays only the echoes.\n\n' +
       '**Try:** turn **Feedback** for more repeats, or **Time** for longer gaps.',
     patch: build(
@@ -125,7 +125,7 @@ export const EFFECTS: Preset[] = [
   {
     name: 'Singing robot', category: 'Effects & textures',
     desc: 'A robot that sings your chords in a language of its own, with **no microphone**: VOCODER gets its words from other modules.\n\n' +
-      'SEQ-3x8 speaks eight syllables. Its first row picks the vowel of MACRO, from A over E, I and O to U, and SLEW lets one glide into the next. The second row says how long the consonant before it hisses, from a short *t* to a long *sh*. ' +
+      'SEQ-3x8 speaks six syllables in eight steps. Its first row picks the vowel of MACRO, from A over E, I and O to U, and SLEW lets one glide into the next. The second row says how long the consonant before it hisses, from a short *t* to a long *sh*. ' +
       'The saw oscillators sing your notes, with a little noise among them so that the consonants can be heard.\n\n' +
       '**Play:** hold a chord. The phrase starts again with the first key.\n\n' +
       '**Try:**\n- Turn the knobs of the first two rows for other words, and switch steps off for pauses.\n- Turn **Shift** on VOCODER for a small robot or a giant.\n- Turn CLOCK **Tempo** down for a slow choir. While a song plays, it speaks in eighth notes of the song.',
@@ -204,7 +204,7 @@ export const EFFECTS: Preset[] = [
     name: 'Mic looper', category: 'Effects & textures',
     desc: 'Loop your own voice or instrument.\n\n' +
       '**Play:**\n1. Put on headphones, press **On** on INPUT and allow the microphone.\n2. Press **Rec** on LOOPER, and sing or play a phrase.\n3. Press **Rec** again: it repeats at exactly that length.\n\n' +
-      '**Try:**\n- Press **Rec** to add harmonies on top.\n- Press **Stop** to pause and **Clear** to start over.',
+      '**Try:**\n- Press **Rec** to add harmonies on top.\n- Press **Stop** to rewind and **Clear** to start over.',
     patch: build(
       [['mic', 'input', { on: 0 }], ['loop', 'looper', { fade: 0.9 }], ['plate', 'plate', { dry: 0.9, wet: 0.3, size: 0.6 }], OUT, SCOPE],
       `mic.l>loop.l mic.r>loop.r loop.outl>plate.l loop.outr>plate.r plate.l>out.l plate.r>out.r mic.l>scope.ch1 loop.outl>scope.ch2`),

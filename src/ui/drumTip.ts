@@ -1,4 +1,4 @@
-// The tooltip of a drum, the same on the pads of KIT and beside the rows of the piano roll's drum view.
+// The tooltip of a drum, the same on the pads of KIT and beside the rows of the piano roll's drum editor.
 import { gmDrumName } from '../core/generalMidi';
 import { noteName } from '../core/params';
 import kit from '../modules/kit';

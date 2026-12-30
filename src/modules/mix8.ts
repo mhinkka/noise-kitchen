@@ -232,7 +232,7 @@ const mix8: ModuleSpec = {
     ],
     tips: [
       'Patch an LFO into a channel’s Pan input for auto-panning.',
-      'Patch an ADSR into a channel’s Lvl input to use the channel as a VCA. With thick cables, from KEYS P V/Oct and P Gate, it is one for every note.',
+      'Patch an ADSR into a channel’s Lvl input to use the channel as a VCA. With thick cables, from KEYS P V/O and P Gate, it is one for every note.',
       'The sends follow the channel’s level, pan and mute, so turning a channel down also turns down its echo and reverb.',
     ],
   },

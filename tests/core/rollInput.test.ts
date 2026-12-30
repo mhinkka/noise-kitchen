@@ -1,4 +1,4 @@
-// The rules behind the ways to write notes in the piano roll: painting velocities, step input, the drum view and chord stamps.
+// The rules behind the ways to write notes in the piano roll: painting velocities, step input, the drum editor and chord stamps.
 import { describe, expect, it } from 'vitest';
 import { HeldNotes } from '../../src/audio/heldNotes';
 import { stampPitches, STAMPS } from '../../src/core/chordStamp';
@@ -73,7 +73,7 @@ describe('the notes held, for step input', () => {
   });
 });
 
-describe('the rows of the drum view', () => {
+describe('the rows of the drum editor', () => {
   it('are the common drums and those used, from the highest down, or all of the kit', () => {
     const rows = RollRows.drums([54, 36, 20]);
     expect(rows.pitches).toEqual([...rows.pitches].sort((a, b) => b - a));

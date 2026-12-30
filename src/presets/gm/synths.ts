@@ -72,7 +72,7 @@ export const GM_SYNTHS: Preset[] = [
   },
   {
     name: 'Soundtrack', category: 'Pads & strings', gm: 98,
-    desc: 'The opening titles of a film with a very large sky: saws a fifth and an octave apart that swell for a second or two.\n\n**Play:** one low note, then another.\n\n**Try:** turn **A** on ADSR for a quicker or a slower sunrise.',
+    desc: 'The opening titles of a film with a very large sky: saws a fifth apart that swell for a second or two.\n\n**Play:** one low note, then another.\n\n**Try:** turn **Attack** on ADSR for a quicker or a slower sunrise.',
     patch: played([saws('vcf', 0.09), ['fifth', 'vco', { freq: 7.02, fine: -0.05 }], ['fifthv', 'vca', { level: 0.6 }], ['vcf', 'vcf', { cutoff: 520, res: 0.15, cv: 0.2 }]],
       'keys.pv>fifth.voct fifth.saw>fifthv.in fifthv.out>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in', { amp: [1.1, 1, 0.85, 1.8], level: 0.49, fx: [WIDE, SKY] }),
   },
@@ -143,7 +143,7 @@ export const GM_SYNTHS: Preset[] = [
   },
   {
     name: 'Shanai', category: 'Brass & wind', gm: 112,
-    desc: 'The festive oboe of India: piercing, and never quite still, as each note slides up into place.\n\n**Play:** ornaments around a long note.\n\n**Try:** turn **A** on the first ADSR for a slower slide.',
+    desc: 'The festive oboe of India: piercing, and never quite still, as each note slides up into place.\n\n**Play:** ornaments around a long note.\n\n**Try:** turn **Attack** on the first ADSR for a slower slide.',
     patch: played([['vco', 'vco', { pw: 0.1, ...scooped(0.9) }], scoop(['vco'], 0.09), ['lfo', 'lfo', { rate: 5.8, amp: 0.3 }], body(1700, 0.4, 0.3, 5200)], 'keys.pv>vco.voct lfo.sin>vco.fm vco.sqr>tone.in', { amp: [0.02, 0.15, 0.9, 0.07], level: 0.44, fx: [ROOM] }),
   },
   {
@@ -169,12 +169,12 @@ export const GM_SYNTHS: Preset[] = [
   },
   {
     name: 'Taiko drum', category: 'Drums & percussion', gm: 117,
-    desc: 'The great drum of Japan: a deep skin whose pitch drops as it is struck, the slap of the stick, and the hall around it.\n\n**Play:** low, with all your weight.\n\n**Try:** turn **D** on the second ADSR for a longer boom.',
+    desc: 'The great drum of Japan: a deep skin whose pitch drops as it is struck, the slap of the stick, and the hall around it.\n\n**Play:** low, with all your weight.\n\n**Try:** turn **Decay** on the second ADSR for a longer boom.',
     patch: played([skin(0.7, 0.07, 1.3), struck('second', 9.4, 0.4, 0.3), puff(0.7, [0.001, 0.05, 0, 0.05], 'pink')], '', { amp: OPEN(1.3), level: 0.5, fx: [HALL], oct: -2 }),
   },
   {
     name: 'Melodic tom', category: 'Drums & percussion', gm: 118,
-    desc: 'A set of toms tuned to the keyboard: a skin whose pitch drops a little as it is struck, and a tap of the stick.\n\n**Play:** a run downwards, two strokes on each drum.\n\n**Try:** turn **D** on the second ADSR for a drier or a longer tom.',
+    desc: 'A set of toms tuned to the keyboard: a skin whose pitch drops a little as it is struck, and a tap of the stick.\n\n**Play:** a run downwards, two strokes on each drum.\n\n**Try:** turn **Decay** on the second ADSR for a drier or a longer tom.',
     patch: played([skin(0.35, 0.09, 0.8), struck('head', 9.4, 0.16, 0.3), puff(0.35, [0.001, 0.025, 0, 0.025], 'pink')], '', { amp: OPEN(0.8), level: 0.5, fx: [ROOM], oct: -1 }),
   },
   {
@@ -184,7 +184,7 @@ export const GM_SYNTHS: Preset[] = [
   },
   {
     name: 'Reverse cymbal', category: 'Effects & textures', gm: 120,
-    desc: 'A cymbal played backwards: noise that rises for more than a second and stops dead.\n\n**Play:** hold the key, and let go on the first beat of the chorus.\n\n**Try:** turn **A** on ADSR to fit your tempo.',
+    desc: 'A cymbal played backwards: noise that rises for more than a second and stops dead.\n\n**Play:** hold the key, and let go on the first beat of the chorus.\n\n**Try:** turn **Attack** on ADSR to fit your tempo.',
     patch: played([['noise', 'noise'], ['metal', 'vco', { freq: 40.3, pw: 0.3 }], ['ring', 'ring', { mix: 0.5 }], ['vcf', 'vcf', { cutoff: 5200, res: 0.1 }]], 'keys.pv>metal.voct noise.white>ring.a metal.sqr>ring.b ring.out>vcf.in vcf.hpf>vca.in', { amp: [1.7, 0.08, 0, 0.05], level: 0.58, fx: [ROOM] }),
   },
   {

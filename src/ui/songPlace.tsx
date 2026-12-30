@@ -66,7 +66,7 @@ export function SongPlace({ engine, song, edits }: { engine: Engine; song: Song;
 
   return (
     <span ref={box} {...press} className={'tport-at' + (bars ? ' long' : '') + (moves ? ' moves' : '')} style={bars ? { minWidth: widest(song, bars, end) } : undefined} role="group" aria-label="Where the song is" data-tip-title="Where the song is" data-tip-hold=""
-      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on${views ? `, and the frame in it shows which part of the song you see in the tracks view. Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : '. Press or drag here to move along the song.'}`
+      data-tip={bars ? `Bar and beat, and the length of the song: ${bars} ${bars === 1 ? 'bar' : 'bars'}. The bar behind fills as the song goes on${views ? `, and the frame in it shows which part of the song you see in the track view. Press or drag here to move that view${followPlayhead ? ', which switches Auto-scroll off' : ''}.` : '. Press or drag here to move along the song.'}`
         : 'Bar and beat. The length of the song shows once it has clips.'}>
       <span className="tport-fill" ref={fill} aria-hidden="true" />
       {!!bars && <ShownPart length={end} />}

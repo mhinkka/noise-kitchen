@@ -5,6 +5,7 @@ import type { Engine } from '../../audio/Engine';
 import { GAIN_STEP_DB, gainDb, isAudioClip, MAX_GAIN_DB, MIN_GAIN_DB, wholeTake, withGain, withGainDb } from '../../core/audioClips';
 import { MAX_SEMIS, withBack, withSemis } from '../../core/audioTurn';
 import { withFades } from '../../core/clipFades';
+import { changedKnobs, withoutKnobChanges } from '../../core/clipLines';
 import { showClips } from '../../core/clipLook';
 import { crossfadeOverlaps } from '../../core/clipOverlap';
 import { loopSong, putClip, type Clip, type Song } from '../../core/song';
@@ -16,13 +17,14 @@ import { joinsOf, wholeAgain } from '../../core/joinClips';
 import { joinNotes } from '../../core/joinNotes';
 import { planSlices } from '../../core/slices';
 import { addedTrack } from '../../core/song';
+import { knobKey } from '../../core/trackLines';
 import { placedClips, spanOf } from '../../core/timeline';
 import { hitsOfSamples } from '../../audio/soundAnalysis';
 import type { AnalyseSubject } from '../analysis/subject';
 import { useLatest } from '../hooks';
 import { saveTakeFile } from './audioTakes';
 import { BounceDialog } from './bounceDialog';
-import { lookLabel, lookOfAct, lineOfAct, isNotesOf } from './clipMenu';
+import { knobOfAct, lookLabel, lookOfAct, lineOfAct, isNotesOf } from './clipMenu';
 import { FitMenu } from './fitMenu';
 import { pickFollow } from './followMenu';
 import { notesFromTake } from './notesFromTake';
@@ -120,9 +122,12 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
   };
   const pick = (act: string, { x, y, clipId, splitBeat }: ClipMenuAt): boolean => {
     const clip = placedClips(song, [clipId])[0]?.clip, take = clip && isAudioClip(clip) ? clip.audio : undefined, span = spanOf(placedClips(song, selected));
-    const look = lookOfAct(act);
+    const look = lookOfAct(act), knob = knobOfAct(act);
     if (look) edits.change(s => showClips(s, selected, look), lookLabel(look, selected.length));
-    else if (act === 'split') { if (splitBeat !== undefined) clips.split(splitBeat); }
+    else if (knob) {
+      const only = knob === 'all' ? undefined : knob, name = only && changedKnobs(song, selected).find(k => k.trackId === only.trackId && knobKey(k.line) === knobKey(only.place))?.line.name;
+      edits.change(s => withoutKnobChanges(s, selected, only), name ? `Removed changes of ${name}` : 'Removed changes of knobs');
+    } else if (act === 'split') { if (splitBeat !== undefined) clips.split(splitBeat); }
     else if (act === 'gaps') clips.closeGaps();
     else if (act === 'dup' || act === 'duplinked') clips.duplicate(act === 'duplinked');
     else if (act === 'unlink') clips.unlink();

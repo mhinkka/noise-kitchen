@@ -100,12 +100,12 @@ const adsr: ModuleSpec = {
       rcv: 'Release time CV. Read when the gate closes: each volt doubles the Release time. A random voltage from S&H here gives every note a different tail.',
     },
     outputs: {
-      env: 'The envelope, 0–10 V. The screen and the Level light show it. Patch it into VCA CV, VCF Cutoff, or VCO FM.',
+      env: 'The envelope, 0–10 V. The screen and the Level light show it. Patch it into VCA CV, VCF Cut, or VCO FM.',
     },
     usage: [
       'Patch KEYS Gate into Gate and Env into VCA CV.',
       'Hold a key: you hear Attack, then Decay to the Sustain level. Let go: you hear Release.',
-      'Ctrl or ⌘ drag from the Env output to add a second cable, for example into VCF Cutoff.',
+      'Ctrl+drag from the Env output to add a second cable, for example into VCF Cut.',
     ],
     tips: [
       'Organ: Attack and Release near zero, Sustain full.',

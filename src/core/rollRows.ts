@@ -1,4 +1,4 @@
-// The rows of the piano roll: every pitch, or in the drum view a row for each drum. Rows go from the highest pitch down.
+// The rows of the piano roll: every pitch, or in the drum editor a row for each drum. Rows go from the highest pitch down.
 import { gmDrumName } from './generalMidi';
 import { clamp } from './params';
 import { MAX_PITCH, pitchName } from './scales';

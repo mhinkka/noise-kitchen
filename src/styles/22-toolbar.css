@@ -31,7 +31,7 @@
 .tbm .loadm-pop{position:static;max-height:none;box-sizing:border-box;width:min(310px,calc(100vw - 80px));margin-top:6px;white-space:normal;box-shadow:none}
 @media (any-pointer:coarse){.tbm-row{min-height:44px}.tools .tbm-pin{min-width:40px;min-height:40px}}
 /* Five tabs on the smallest phones */
-@media (max-width:400px){.lib .tabs{padding:0 6px}.lib .tabs button[role=tab]{padding-inline:8px}}
+@media (max-width:400px){:is(.lib,.help) .tabs{padding:0 6px}:is(.lib,.help) .tabs button[role=tab]{padding-inline:8px}}
 .tbs-about{margin:0 0 14px}
 .tbs-items{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
 .lib .tbs-items button.tbs-pin{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px 4px 8px;border:1px solid var(--edge);border-radius:calc(18px*var(--corner));background:var(--raised);color:var(--mute);font-size:14px;cursor:pointer}

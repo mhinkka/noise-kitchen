@@ -75,7 +75,7 @@ export const TOOLBARS = {
     { id: 'select', name: 'Select', rank: 72, group: 'write', named: true },
     { id: 'takes', name: 'Takes', rank: 66, group: 'write', named: true },
     { id: 'step', name: 'Step', rank: 62, group: 'write', named: true },
-    { id: 'drums', name: 'Drum view', rank: 68, group: 'write', named: true },
+    { id: 'drums', name: 'Drum editor', rank: 68, group: 'write', named: true },
     { id: 'stamp', name: 'Chord', rank: 58, group: 'write', named: true },
     { id: 'says', name: 'Selected notes', rank: 30, group: 'says', named: true },
     { id: 'link', name: 'Linked clips', rank: 48, group: 'says', named: true },
@@ -88,7 +88,7 @@ export const TOOLBARS = {
     { id: 'humanize', name: 'Humanize', rank: 52, group: 'grid', named: true, end: true },
     { id: 'zoom', name: 'Zoom', rank: 75, group: 'zoom', end: true },
   ] },
-  recording: { label: 'Recording editor', items: [
+  recording: { label: 'Audio editor', items: [
     { id: 'close', name: 'Close', rank: 100, group: 'clip' },
     { id: 'clip', name: 'Name of the recording', rank: 40, group: 'clip', named: true },
     { id: 'play', name: 'Play', rank: 95, group: 'play' },

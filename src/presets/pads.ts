@@ -161,7 +161,7 @@ export const PADS: Preset[] = [
   {
     name: 'Synth violin', category: 'Pads & strings', gm: 41,
     desc: 'Chorus strings with a quick attack, for melodies: it keeps up with fast notes.\n\n' +
-      '**Try:** turn **A** on ADSR up for slower, softer bowing.',
+      '**Try:** turn **Attack** on ADSR up for slower, softer bowing.',
     patch: build(
       [KEYS, ['vco1', 'vco'], ['vco2', 'vco', { fine: 0.08 }], ['mix', 'mix', { ...MIX0, l1: 0.6, l2: 0.6, poly: 1 }], ['vcf', 'vcf', { cutoff: 2100, res: 0.1 }],
         ['env', 'adsr', { a: 0.05, d: 0.4, s: 0.75, r: 0.3 }], ['vca', 'vca', { level: 1 }], touch(), ['chorus', 'chorus', { mode: 0, rate: 0.5, depth: 0.6, mix: 0.5 }],

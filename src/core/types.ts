@@ -126,7 +126,7 @@ export interface MidiMap { cc: number; ch: number }
 /** A cable from an output (from) to an input (to). */
 export interface Cable { id: string; from: End; to: End; color: string }
 
-/** How a drum kit is laid out for the hand (see core/drumLayout.ts). shown: the drums with a row in the drum view, by their notes from the lowest up; missing for the usual ones. pads: the drum each pad of a MIDI controller plays, by its place from 0, or null for none; those missing play what they send (core/padMap.ts). */
+/** How a drum kit is laid out for the hand (see core/drumLayout.ts). shown: the drums with a row in the drum editor, by their notes from the lowest up; missing for the usual ones. pads: the drum each pad of a MIDI controller plays, by its place from 0, or null for none; those missing play what they send (core/padMap.ts). */
 export interface DrumLayout { shown?: number[]; pads?: Record<number, number | null> }
 
 /**

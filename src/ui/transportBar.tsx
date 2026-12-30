@@ -22,7 +22,7 @@ const SPACE_TAKEN = 'input,textarea,select,button,a,[contenteditable=true],[role
 /** Whether the song is playing, as a hook. */
 const usePlaying = (engine: Engine) => useSyncExternalStore(engine.transport.subscribe, () => engine.transport.playing);
 
-/** The control Space belongs to, if any. overNotes: whether the mouse is over the notes of the piano roll, where a control of it that was only clicked, as Snap or Drum view, does not keep Space. */
+/** The control Space belongs to, if any. overNotes: whether the mouse is over the notes of the piano roll, where a control of it that was only clicked, as Snap or Drum editor, does not keep Space. */
 function takesSpace(target: EventTarget | null, overNotes: boolean): boolean {
   const control = target instanceof Element ? target.closest(SPACE_TAKEN) : null;
   if (!control) return false;
@@ -70,7 +70,7 @@ export function LoopButton({ song, edits }: { song: Song; edits: SongEdits }) {
   return (
     <span className="tgroup tport">
       <button className={looping ? 'on' : ''} aria-pressed={looping} aria-label="Loop" onClick={() => edits.change(toggleLoop, loopToggled(song))}
-        title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the Tracks view.'}>
+        title={looping ? 'Loop: the marked part of the song plays over and over. Click to play on to the end.' : 'Loop: play a part of the song over and over. Choose the part on the strip above the bar numbers in the track view.'}>
         <LoopIcon />
       </button>
     </span>

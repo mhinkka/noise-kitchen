@@ -1,4 +1,4 @@
-// What new drum kits start with, in Settings: which drums have a row in the drum view, and which pads play them. The list is that of the drum view.
+// What new drum kits start with, in Settings: which drums have a row in the drum editor, and which pads play them. The list is that of the drum editor.
 import { withLayout } from '../core/drumLayout';
 import { RollRows } from '../core/rollRows';
 import { DrumChoices, type ChangeLayout } from './roll/drumChoices';

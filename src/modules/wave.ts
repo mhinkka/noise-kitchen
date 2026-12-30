@@ -116,7 +116,7 @@ const wave: ModuleSpec = {
   },
   doc: {
     purpose: 'An oscillator that glides through a row of different waves.',
-    about: 'A wavetable oscillator. A wavetable is a row of single waves, called frames, such as the vowels A, E, I, O and U. WAVE repeats one of them at the pitch of the note, and Position goes from the first to the last, blending those in between. Move Position while a note sounds, with an LFO or an envelope and the tone itself comes alive. Fourteen tables come with the app, and you can draw your own with Edit, make one from a recording, or open a file made for another synth.',
+    about: 'A wavetable oscillator. A wavetable is a row of single waves, called frames, such as the vowels A, E, I, O and U. WAVE repeats one of them at the pitch of the note, and Position goes from the first to the last, blending those in between. Move Position while a note sounds, with an LFO or an envelope, and the tone itself comes alive. Fourteen tables come with the app, and you can draw your own with Edit, make one from a recording, or open a file made for another synth.',
     params: {
       freq: 'Base pitch, shown in hertz. At the centre it plays C4 (261.6 Hz) when V/Oct is at 0 V. Each step of 12 is an octave.',
       fine: 'Fine tuning, up to one semitone either way. Detune a second WAVE slightly for a fat, chorused sound.',
@@ -153,7 +153,7 @@ const wave: ModuleSpec = {
     tips: [
       'Let one envelope open the VCA and move Position: soft at the end of the note, bright at its start.',
       'Two WAVEs with the same table, slightly detuned and at different Positions, make a wide pad.',
-      'Turn Blend off and patch a stepped voltage, such as SEQ-8 CV, into Pos for a new wave on every step.',
+      'Turn Blend off and patch a stepped voltage, such as SEQ-3x8 CV 2, into Pos for a new wave on every step.',
     ],
     extra: {
       table: { label: 'Wavetable', text: 'The row of waves it plays. Hover one in the menu to read how it sounds. At its end, open a file or make a table from a recording.' },

@@ -129,7 +129,7 @@ export function MidiSettings() {
     )}
     {outs.some(p => p.device.shows) && <ShowRow />}
     <Toggle {...off} label="Pads play the drums" value={padDrums} onChange={v => setSettings({ padDrums: v })}
-      help="The pads of a MIDI controller (channel 10) play the track that has a drum kit, whichever track is shown. Which drum each plays is chosen in the drum view, under Drums… The keys play the track shown. Without a drum kit in the song, the pads play the track shown too." />
+      help="The pads of a MIDI controller (channel 10) play the track that has a drum kit, whichever track is shown. Which drum each plays is chosen in the drum editor, under Drums… The keys play the track shown. Without a drum kit in the song, the pads play the track shown too." />
     <Toggle {...off} label="MIDI controls wait for the knob" value={midiPickup} onChange={v => setSettings({ midiPickup: v })}
       help="A knob or fader on a controller takes over only once it has reached the position of the knob on screen, so the sound does not jump. Off, it moves the knob at once." />
   </>;

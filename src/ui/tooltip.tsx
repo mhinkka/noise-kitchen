@@ -13,6 +13,8 @@ import { watchHoldTips } from './holdTip';
 import { jackAt } from './jackFinder';
 import { Markdown, MarkdownBox } from './markdown';
 import { MarkdownDialog, type Reading } from './markdownDialog';
+import { fullScreen } from './present/useFullScreen';
+import { tipCovered } from './tipCovered';
 import { PointerSpot, useTipPlace, type Placeable } from './useTipPlace';
 
 /** The attribute that marks a tooltip text written in Markdown, such as an instrument's description. */
@@ -124,6 +126,7 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
       // A cable drawn over a jack should not hide the jack's tooltip. Anything else over it, such as a dialog, does
       (x !== undefined && t instanceof Element && t.closest('.cables') ? jackAt(x, y!) : null);
     const show = (el: HTMLElement) => {
+      if (tipCovered(el)) return;
       live = isUsable(el);
       innerEl = null;
       setInner(null);
@@ -198,6 +201,8 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
     const blur = (e: FocusEvent) => { if (!pressInTip && !inTip(e.relatedTarget)) hide(); };
     const scrolled = (e: Event) => { if (!inTip(e.target)) hide(); };
     // A finger resting on a menu entry opens its tooltip (see holdTip.ts)
+    // Present over the whole screen hides what the tooltip shown is about
+    const stopFull = fullScreen.subscribe(hide);
     const stopHolds = watchHoldTips(el => { clearTimeout(timer); cur = el; show(el); });
     addEventListener('pointerover', over);
     addEventListener('pointerdown', down, true);
@@ -212,6 +217,7 @@ export function Tooltip({ volts, taps, onOpen }: { volts?: JackVolts; taps?: Jac
       clearTimeout(tapTimer);
       clearTimeout(leaveTimer);
       stopHolds();
+      stopFull();
       removeEventListener('pointerover', over);
       removeEventListener('pointerdown', down, true);
       removeEventListener('pointermove', move, true);

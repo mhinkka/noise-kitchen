@@ -27,7 +27,7 @@ export class MidiDevice {
   /** Its controls, in the order to try them. */
   readonly parts: readonly DevicePart[] = [
     { name: 'Keys', does: 'Play the instrument you see.', has: d => !this.isPad(d) && (midiKind(d) === MIDI.noteOn || midiKind(d) === MIDI.noteOff) },
-    { name: 'Pads', does: 'If it has pads that send on channel 10, they play the drum kit in the song, whatever the keys play. Others can be taught: in the drum view, choose Drums… and then Teach the pads.', has: d => this.isPad(d) },
+    { name: 'Pads', does: 'If it has pads that send on channel 10, they play the drum kit in the song, whatever the keys play. Others can be taught: in the drum editor, choose Drums… and then Teach the pads.', has: d => this.isPad(d) },
     { name: 'Pitch and modulation wheels', does: 'Bend the notes, and add vibrato or what else the instrument does with it.', has: d => midiKind(d) === MIDI.bend || isControl(d, CC.modulation) },
     { name: 'Sustain pedal', does: 'Holds the notes after you let go of the keys.', has: d => isControl(d, CC.sustain) },
     { name: 'Knobs and sliders', does: 'Move what you teach them: right-click a knob on screen, choose MIDI learn, then turn one here.', has: d => midiKind(d) === MIDI.control && !isControl(d, CC.modulation, CC.sustain) && d[1] < CC.mode },

@@ -76,7 +76,7 @@ const seqsw: ModuleSpec = {
       'Patch DIV ÷4 into Clock to change the signal every bar instead of every beat.',
     ],
     tips: [
-      'Patch four constant voltages, such as from ATTEN or SCENES, into In 1–4, and Out makes a four-step sequence.',
+      'Patch four constant voltages, such as from two ATTENs, into In 1–4, and Out makes a four-step sequence.',
       'With Random on, a pitch sequence through SEQ-SW turns into an endless melody from four notes.',
     ],
   },

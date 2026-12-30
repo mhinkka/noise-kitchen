@@ -18,7 +18,7 @@ export const MODE_DOCS = [
   'Dual: two delays with shared controls, one for each side. In R is normalled to In L; with Out R empty, both delays are mixed into Out L.',
   'Ping-pong: each delay feeds the other, so echoes bounce between left and right. With In R empty, sound enters on the left only.',
   'Single: one mono delay whose feedback leaves through Send and comes back through Return, so a filter or wavefolder can sit in the loop.',
-  'Cascade: as Single, with the second delay (set by Time CV R) inside the feedback loop, for uneven rhythmic repeats. Out R carries the second delay.',
+  'Cascade: as Single, with the second delay (set by Time R) inside the feedback loop, for uneven rhythmic repeats. Out R carries the second delay.',
 ];
 /** Clock ratios in sync mode, from the shortest delay to the longest. */
 const RATIOS = ['×8', '×6', '×4', '×3', '×2', '×1', '÷2', '÷3', '÷4', '÷8'];
@@ -92,8 +92,8 @@ const ddl: ModuleSpec = {
       time: 'Delay time, from 1 ms to 10 s. With a clock in Sync it instead picks a ratio of the clock period, from ×8 (eight echoes per clock) to ÷8 (one echo every eight clocks).',
       fb: 'How much of each echo is fed back: more repeats as you turn it up. Above 100% the repeats grow until they saturate.',
       mix: 'Balance between the dry input and the echoes.',
-      tl: 'How much Time CV L moves the left (main) delay time. With nothing patched there it offsets the left time from the Time knob instead.',
-      tr: 'How much Time CV R moves the right (second) delay time. With nothing patched there it follows Time CV L, so this knob can set the right side apart from the left.',
+      tl: 'How much Time L moves the left (main) delay time. With nothing patched there it offsets the left time from the Time knob instead.',
+      tr: 'How much Time R moves the right (second) delay time. With nothing patched there it follows Time L, so this knob can set the right side apart from the left.',
       fba: 'How much the FB CV input changes the feedback.',
       mixa: 'How much the Mix CV input changes the dry/wet balance.',
       mode: 'Dual, Ping-pong, Single or Cascade: see the mode buttons’ tooltips.',
@@ -105,7 +105,7 @@ const ddl: ModuleSpec = {
       inr: 'Right audio input. In Dual mode it is normalled to In L; in Ping-pong an empty In R means sound enters on the left only; in Single and Cascade both inputs are summed.',
       sync: 'Clock input: patch a clock (for example SEQ-3x8’s Clk out) and the Time knob picks a ratio of its period, so the echoes stay in time.',
       tl: 'Time CV for the left (main) delay, scaled by its attenuverter. Normalled to +5 V while empty.',
-      tr: 'Time CV for the right (second) delay, scaled by its attenuverter. Normalled to Time CV L while empty.',
+      tr: 'Time CV for the right (second) delay, scaled by its attenuverter. Normalled to Time L while empty.',
       loop: 'Gate input: the infinite loop is on while the gate is high (or while the Loop button is lit).',
       fb: 'Feedback CV, scaled by its attenuverter.',
       mix: 'Dry/wet CV, scaled by its attenuverter.',
@@ -124,7 +124,7 @@ const ddl: ModuleSpec = {
     ],
     tips: [
       'Patch a slow LFO into Time L in Tape mode for chorus and warble; switch to Fade for clean jumps between times.',
-      'Turn Time CV R a little with nothing patched to it to spread the two sides apart in Dual or Ping-pong.',
+      'Turn Time R CV a little with nothing patched to it to spread the two sides apart in Dual or Ping-pong.',
       'Press Loop to freeze a phrase, then sweep Time in Tape mode to play it back faster or slower.',
     ],
     extra: { modes: { label: 'Modes', text: MODE_DOCS.join(' ') } },

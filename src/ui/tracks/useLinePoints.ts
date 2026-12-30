@@ -12,7 +12,7 @@ import type { Song } from '../../core/song';
 import { addsToSelection } from '../selectMore';
 import type { TimelineView } from './useClips';
 
-/** The height of a line's strip, and the room above the highest and below the lowest value, in pixels. */
+/** The height of a line's strip in its row, and the room above the highest and below the lowest value, in pixels. */
 export const HEIGHT = 64, EDGE = 9;
 /** How near a press must be to a point, with a mouse and with a finger, and to the line between points, in pixels. */
 const REACH = 8, FINGER = 20, NEAR = 5;
@@ -24,12 +24,15 @@ const FREE_STEP = 0.25, UP_STEP = 0.02;
 /** A box drawn over points, by two of its corners. */
 interface Box { a: Spot; b: Spot }
 
-/** Height on the strip, from its top, for a place in the knob's travel. */
-export const yOf = (travel: number) => EDGE + (1 - travel) * (HEIGHT - 2 * EDGE);
+/** How far down a strip a place in the knob's travel is. height: the strip's; room: what is left above and below, in pixels. */
+export const yOf = (travel: number, height = HEIGHT, room = EDGE) => room + (1 - travel) * (height - 2 * room);
+
+/** What the points need of the view they are in. */
+export type LineView = Pick<TimelineView, 'beatAt' | 'scroller' | 'inset'>;
 
 /** The points' state and handlers. area: the strip; put: the song with other points; onMenu: a right click or a hold; onSay: tells the value under the pointer, or null for none. */
-export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put, onMenu, onSay }: {
-  area: RefObject<HTMLElement>; line: TrackLine; zoom: number; grid: Grid; view: TimelineView; draft: Draft; edits: SongEdits; put(s: Song, points: Line): Song;
+export function useLinePoints({ area, line, zoom, height = HEIGHT, grid, view, draft, edits, put, onMenu, onSay }: {
+  area: RefObject<HTMLElement>; line: TrackLine; zoom: number; height?: number; grid: Grid; view: LineView; draft: Draft; edits: SongEdits; put(s: Song, points: Line): Song;
   onMenu(x: number, y: number): void; onSay(value: number | null, e: { clientX: number; clientY: number }): void;
 }) {
   const { pd, points } = line;
@@ -41,8 +44,8 @@ export function useLinePoints({ area, line, zoom, grid, view, draft, edits, put,
   const picked = chosen.filter(i => i < points.length);
 
   const spot = (e: { clientX: number; clientY: number }): Spot =>
-    ({ beat: view.beatAt(e.clientX), travel: 1 - (e.clientY - area.current!.getBoundingClientRect().top - EDGE) / (HEIGHT - 2 * EDGE) });
-  const met = (at: Spot, touch: boolean) => metAt(points, pd, at, { zoom, height: HEIGHT - 2 * EDGE }, touch ? FINGER : REACH, NEAR);
+    ({ beat: view.beatAt(e.clientX), travel: 1 - (e.clientY - area.current!.getBoundingClientRect().top - EDGE) / (height - 2 * EDGE) });
+  const met = (at: Spot, touch: boolean) => metAt(points, pd, at, { zoom, height: height - 2 * EDGE }, touch ? FINGER : REACH, NEAR);
   const show = (next: Edited | null) => draft.preview(next && next.points !== points ? s => put(s, next.points) : null);
   /** What a change did to this line, for its undo step: "Moved points on the line of Cutoff". */
   const told = (what: string) => `${what} on the line of ${pd.label}`;

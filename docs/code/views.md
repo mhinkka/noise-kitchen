@@ -37,6 +37,13 @@ Each is a `Toolbar` (`ui/toolbar.tsx`), which keeps to one line by the rule in `
   on `ui/palette.tsx`, whose entries are menu entries; `ui/paletteRoom.ts` says when one lies over its view. A palette stays on screen, so a store it shows must call
   `savedChanged()` (`ui/savedChanges.ts`) after writing.
 
+## Guides of the views
+
+- The texts are `core/viewGuides/`, one file for each view, and `ui/viewHelp.tsx` shows them in the window that modules have too (`ui/helpWindow.tsx`). Every `Toolbar` has a `guide`, which its ? opens. See decision 229.
+- The window floats and blocks nothing (decision 230): it is an `aside.help`, not a dialog, so that keys pressed in it still reach the app, and has no `.overlay`. What it shows is `openHelp` (`ui/openHelp.ts`), one thing at a time, drawn by `ui/helpShown.tsx`; its place and size are `ui/helpPlace.ts`. All of it, and how far it is scrolled, is left for the next page in `viewMemory`.
+- A new tool in `core/toolbars.ts` needs its text there (`toolGroup`), or the type check fails. **Nothing checks the rest: when you add or change a shortcut, a gesture or a control outside the toolbars, change its guide too,** and the table in the README.
+- Shortcuts are written as on a PC, and drawn by `keyCaps` (`core/shortcuts.ts`). In the texts, name a key only in brackets, as in a tooltip.
+
 ## Tooltips
 
 Any element with `data-tip` (and optionally `data-tip-title`) gets the page's tooltip.

@@ -49,7 +49,7 @@
 /* The strip under the notes where a lane is painted */
 .roll-lane{position:sticky;bottom:0;z-index:4;display:flex;border-top:1px solid var(--gap);background:var(--lane)}
 .roll-lanehead{position:sticky;left:0;z-index:1;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:3px;width:var(--keys);box-sizing:border-box;padding:4px 3px;background:var(--bar);border-right:1px solid var(--gap)}
-.roll-lanehead b{color:var(--mute);font:600 11px/1.1 var(--cond)}
+.roll-lanehead b{overflow:hidden;text-overflow:ellipsis;color:var(--mute);font:600 11px/1.1 var(--cond)}
 .roll-lanehead button{padding:2px 0;font-size:11px;min-height:0}
 .roll-lanearea{position:relative;flex:1;min-width:0;overflow:clip;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
 .roll-lanearea svg{display:block}
@@ -61,7 +61,7 @@
 /* A bar for each note's velocity */
 .roll-velbar path{fill:none;stroke:var(--trk);stroke-width:3}.roll-velbar circle{fill:var(--trk)}
 .roll-velbar.sel path{stroke:var(--strong)}.roll-velbar.sel circle{fill:var(--strong)}
-/* The drum view: names in place of keys, and hits that look the same however long their notes are */
+/* The drum editor: names in place of keys, and hits that look the same however long their notes are */
 .rdrum{display:flex;align-items:center;gap:4px;height:var(--row);padding:0 6px;box-sizing:border-box;border-bottom:1px solid var(--gap);background:var(--lifted);color:var(--ink);font:600 12px/calc(var(--row) - 1px) var(--cond);white-space:nowrap;cursor:pointer}
 /* In the colour its pad on a controller lights up in */
 .rdrum{border-left:4px solid}

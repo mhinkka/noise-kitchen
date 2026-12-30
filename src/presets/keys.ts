@@ -87,7 +87,7 @@ export const KEYS_PLUCKS: Preset[] = [
   {
     name: 'West coast pluck', category: 'Keys & plucks',
     desc: 'West-coast style: a plain triangle goes through FOLD, and the envelope drives both the amount of folding and the VCA. Each note starts bright and metallic and softens as it dies away, without any filter.\n\n' +
-      '**Try:**\n- Turn FOLD\'s **Fold** and **CV** amount.\n- Try **Bias** for a reedier tone.',
+      '**Try:**\n- Turn FOLD\'s **Fold** and **CV amount**.\n- Try **Bias** for a reedier tone.',
     patch: build(
       [KEYS, ['vco', 'vco'], ['fold', 'fold', { fold: 0.1, cvamt: 0.6 }], ['env', 'adsr', { a: 0.002, d: 0.6, s: 0.1, r: 0.5 }], ['vca', 'vca', { level: 0.55 }],
         ['dly', 'delay', { time: 0.33, fb: 0.3, mix: 0.2 }], OUT, SCOPE],
@@ -117,7 +117,7 @@ export const KEYS_PLUCKS: Preset[] = [
   {
     name: 'Lute keys', category: 'Keys & plucks', gm: 7,
     desc: 'A plucked keyboard with four voices on poly cables, somewhere between a harpsichord and a lute.\n\n' +
-      '**Try:**\n- turn **Cutoff** up for a brighter sound\n- turn **D** on ADSR for shorter or longer notes',
+      '**Try:**\n- turn **Cutoff** up for a brighter sound\n- turn **Decay** on ADSR for shorter or longer notes',
     patch: build(
       [KEYS, ['vco', 'vco', { pw: 0.25 }], ['vcf', 'vcf', { cutoff: 700, res: 0.15, cv: 0.45 }], ['env', 'adsr', { a: 0.002, d: 1.6, s: 0.08, r: 0.45 }],
         ['vca', 'vca', { level: 0.6 }], touch(), ['chorus', 'chorus', { mix: 0.25 }], ['plate', 'plate', { dry: 0.9, wet: 0.35, size: 0.6, decay: 0.55 }], OUT, SCOPE],
@@ -127,7 +127,7 @@ export const KEYS_PLUCKS: Preset[] = [
   {
     name: 'House stabs', category: 'Keys & plucks',
     desc: 'Short chords with an echo: four voices on poly cables, closed quickly by the filter.\n\n' +
-      '**Try:**\n- turn **D** on ADSR up for longer chords\n- set **Time** on DELAY to your tempo: it is a dotted eighth note at 124 bpm',
+      '**Try:**\n- turn **Decay** on ADSR up for longer chords\n- set **Time** on DELAY to your tempo: it is a dotted eighth note at 124 bpm',
     patch: build(
       [KEYS, ['vco', 'vco', { pw: 0.4 }], ['vcf', 'vcf', { cutoff: 600, res: 0.25, cv: 0.45 }], ['env', 'adsr', { a: 0.002, d: 0.22, s: 0.1, r: 0.18 }],
         ['vca', 'vca', { level: 0.5 }], ['dly', 'delay', { time: 0.363, fb: 0.35, mix: 0.25 }], ['plate', 'plate', { dry: 1, wet: 0.25, size: 0.6 }], OUT, SCOPE],

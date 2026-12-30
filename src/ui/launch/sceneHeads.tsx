@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { cableColorName, textOn } from '../../core/cableOps';
-import { roundLength, sceneState, type LaunchState } from '../../core/launch';
+import { launchAt, roundLength, sceneState, type LaunchState } from '../../core/launch';
 import { addScene, changeScene, copyScene, freeSceneName, moveScene, removeScene, sceneColor, sceneName, scenesOf } from '../../core/launchGrid';
 import { barAt } from '../../core/bars';
 import { MAX_SCENE_NAME, MAX_SCENE_ROUNDS, MAX_SCENES, type Scene, type Song } from '../../core/song';
@@ -79,13 +79,13 @@ function SceneHead({ scene, song, state, lifted, naming, onLaunch, onDown, onMen
   scene: Scene; song: Song; state: LaunchState; lifted: boolean; naming: boolean;
   onLaunch(): void; onDown(e: React.PointerEvent): void; onMenu(x: number, y: number): void; onRename(): void; onNamed(name: string | null): void;
 }) {
-  const { sectionPalette } = useSettings(), color = sceneColor(song, scene, sectionPalette), name = sceneName(song, scene.id), is = sceneState(state, song, scene.id), press = usePressNow(onLaunch);
+  const { sectionPalette, launchWhen } = useSettings(), color = sceneColor(song, scene, sectionPalette), name = sceneName(song, scene.id), is = sceneState(state, song, scene.id), press = usePressNow(onLaunch);
   const long = lengthText(song, roundLength(song, scene.id));
   return (
     <div className={`lg-scene is-${is}` + (lifted ? ' lifted' : '')} data-head={scene.id} style={{ '--sec': color, color: textOn(color) } as React.CSSProperties} role="group" aria-label={`Scene ${name}`}
       onPointerDown={onDown} onDoubleClick={onRename} onContextMenu={e => { e.preventDefault(); onMenu(e.clientX, e.clientY); }}>
       <button className="lg-go" {...press} aria-label={is === 'plays' ? `Stop ${name}` : `Launch ${name}`}
-        title={is === 'plays' ? `Stops all clips at the next bar` : is === 'waits' ? 'It waits for its bar. Press again to take it back.' : `Starts all clips of ${name} together. Tracks without one fall silent.`}><LaunchSign is={is} /></button>
+        title={is === 'plays' ? `Stops all clips ${launchAt(launchWhen)}` : is === 'waits' ? 'It waits for its turn. Press again to take it back.' : `Starts all clips of ${name} together. Tracks without one fall silent.`}><LaunchSign is={is} /></button>
       {naming ? <NameField className="lg-rename" label="Name of the scene" title="Leave it empty to use its number" max={MAX_SCENE_NAME} name={scene.name ?? ''} placeholder={name} onDone={onNamed} />
         : <span className="lg-name" title={`${name}, ${long}${scene.rounds ? `: goes on to the next scene by itself after ${scene.rounds === 1 ? 'one round' : `${scene.rounds} rounds`}` : ''}. Drag to move it, double-click to rename it.`}>
           <span>{name}</span>{scene.rounds && <small>×{scene.rounds} →</small>}

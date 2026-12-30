@@ -1,4 +1,4 @@
-// The tooltip shared by the pads of KIT and the drum view.
+// The tooltip shared by the pads of KIT and the drum editor.
 import { expect, it } from 'vitest';
 import { drumTip } from '../../src/ui/drumTip';
 

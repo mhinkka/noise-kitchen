@@ -46,7 +46,7 @@ const JUST_ADDED = 500;
 /**
  * The notes' state and handlers. clip: the clip as it is in the song; shown: with a drag's change. hear plays a note
  * for as long as the press lasts, and null ends it. scale: the key at each beat of the clip that new and moved notes are kept in, if any; Alt goes past it. drums: the rows of the
- * drum view while it shows, where a click switches a hit on or off. stamp: what a click writes elsewhere, with the song's key at each beat for its chords. onPlace:
+ * drum editor while it shows, where a click switches a hit on or off. stamp: what a click writes elsewhere, with the song's key at each beat for its chords. onPlace:
  * takes the clicks on empty places instead, as step input does. onMenu opens the menu at a point: of the selected notes, or for an empty place.
  */
 export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, stamp, songKey, hear, onPlace, onMenu, onClose }: {
@@ -189,7 +189,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     });
   };
 
-  /** A press on an empty place of the drum view: a click switches the hit of that cell on or off, and a drag puts one into each cell it passes. */
+  /** A press on an empty place of the drum editor: a click switches the hit of that cell on or off, and a drag puts one into each cell it passes. */
   const hitDown = (e: React.PointerEvent, start: number, pitch: number, inside: boolean) => {
     const mouse = e.pointerType === 'mouse', prev = selected, vel = next.current.vel;
     const hit = (at: number, p: number): Note => ({ pitch: p, start: at, length: Math.min(hitLength(stepOf(at, grid)), end - at), vel });
@@ -221,7 +221,7 @@ export function useNotes({ clip, shown, edits, draft, view, grid, scale, drums, 
     });
   };
 
-  /** A double click on a note removes it, unless its clicks select. In the drum view one click does. */
+  /** A double click on a note removes it, unless its clicks select. In the drum editor one click does. */
   const noteDouble = (e: React.MouseEvent, note: Note) => { if (!drums && !addsToSelection(e) && performance.now() - added.current > JUST_ADDED) put([note], [], notesLabel('Removed', 1)); };
 
   const remove = () => put(selected, [], notesLabel('Removed', selected.length));

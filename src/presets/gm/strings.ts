@@ -51,7 +51,7 @@ export const GM_STRINGS: Preset[] = [
   },
   {
     name: 'Distortion guitar', category: 'Keys & plucks', gm: 31,
-    desc: 'A wall of sound: strings driven so hard that they hardly fade, then a dark loudspeaker that takes off the fizz.\n\n**Play:** two notes a fifth apart, low down.\n\n**Try:** turn **Cutoff** on the last VCF to change the loudspeaker.',
+    desc: 'A wall of sound: strings driven so hard that they hardly fade, then a dark loudspeaker that takes off the fizz.\n\n**Play:** two notes a fifth apart, low down.\n\n**Try:** turn **Cutoff** on VCF to change the loudspeaker.',
     patch: played([string(0.6, 0.95, 0.02), amplifier(0.8, 2700, 0.19)], 'string.out>vca.in', { amp: [0.001, 0.01, 1, 0.12], level: 1.6, fx: [ROOM], from: 'volume.out' }),
   },
   {
@@ -99,7 +99,7 @@ export const GM_STRINGS: Preset[] = [
   },
   {
     name: 'Contrabass', category: 'Pads & strings', gm: 44,
-    desc: 'The lowest of the strings, bowed: slow to speak, dark and broad.\n\n**Play:** long notes under the other strings.\n\n**Try:** turn **A** on ADSR down for shorter bow strokes.',
+    desc: 'The lowest of the strings, bowed: slow to speak, dark and broad.\n\n**Play:** long notes under the other strings.\n\n**Try:** turn **Attack** on ADSR down for shorter bow strokes.',
     patch: played([saws('tone', 0.05), vibrato(['vco1', 'vco2'], 6, 4.4), body(240, 0.15, 0.45, 900)], '', { amp: [0.13, 0.5, 0.85, 0.3], level: 0.4, fx: [ROOM], oct: -2 }),
   },
   {
@@ -138,7 +138,7 @@ export const GM_STRINGS: Preset[] = [
   },
   {
     name: 'Orchestra hit', category: 'Pads & strings', gm: 56,
-    desc: 'The whole orchestra on one short, loud note: saws over three octaves and a burst of noise in a big hall. It was on every dance record around 1985.\n\n**Play:** single stabs.\n\n**Try:** turn **D** on ADSR for a longer hit.',
+    desc: 'The whole orchestra on one short, loud note: saws over three octaves and a burst of noise in a big hall. It was on every dance record around 1985.\n\n**Play:** single stabs.\n\n**Try:** turn **Decay** on ADSR for a longer hit.',
     patch: played([['low', 'vco', { freq: -12 }], saws('vcf', 0.12), ['top', 'vco', { freq: 12, fine: -0.08 }], ['vcf', 'vcf', { cutoff: 700, res: 0.1, cv: 0.35 }], puff(0.5, [0.001, 0.12, 0, 0.1], 'white', 'vcf')],
       'keys.pv>low.voct low.saw>vcf.in keys.pv>top.voct top.saw>vcf.in env.env>vcf.cutoff vcf.lpf>vca.in', { amp: [0.004, 0.55, 0, 0.35], level: 0.45, fx: [HALL] }),
   },

@@ -221,6 +221,7 @@
 .ln-area[data-over=point]{cursor:grab}
 .ln-area[data-over=piece]{cursor:ns-resize}
 .ln-area svg{position:absolute;left:0;top:0;pointer-events:none}
+.ln-part{position:absolute;top:0;pointer-events:none}
 .ln-line{fill:none;stroke:color-mix(in srgb,var(--trk) 75%,var(--clip-ink));stroke-width:2;stroke-linejoin:round}
 .ln-fill{fill:color-mix(in srgb,var(--trk) 20%,transparent)}
 .is-off .ln-area svg{opacity:.45}

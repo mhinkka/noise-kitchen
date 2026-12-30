@@ -109,7 +109,7 @@ export function uiTools(settings: Readonly<Record<string, SettingRule>>): BetaTo
           subPatch: ids('Opens a sub-patch on the rack: the ids of the sub-patch modules from the rack inwards. An empty list goes back to the rack.'),
           selectModules: ids('Selects these modules (ids) in the patch on the rack; an empty list clears the selection.'),
           showModule: { type: 'string', description: 'A module id in the patch on the rack: selects it and scrolls it into sight, showing the rack if hidden.' },
-          pianoRoll: { type: 'string', description: 'A clip id to open under the tracks, or "close": notes open in the piano roll, and a recording in the recording editor, which shows all recordings of its track large, to split, move, trim, fade and mix.' },
+          pianoRoll: { type: 'string', description: 'A clip id to open under the tracks, or "close": notes open in the piano roll, and a recording in the audio editor, which shows all recordings of its track large, to split, move, trim, fade and mix.' },
           modulePalette: { type: 'boolean', description: 'Open or close the palette of modules at the left of the rack.' },
           instrumentPalette: { type: 'boolean', description: 'Open or close the palette of instruments at the left of the tracks.' },
           rackZoom: { type: 'number', description: 'The rack’s zoom, 0.25 to 2 (1 is 100%).' },
@@ -305,7 +305,7 @@ export function uiStepsText(steps: readonly UiStep[]): string {
       case 'subPatch': return st.path.isRoot ? 'Went back to the rack' : 'Opened a sub-patch';
       case 'select': return st.ids.length ? 'Selected modules' : 'Cleared the selection';
       case 'show': return 'Showed a module';
-      case 'roll': return st.clip ? `Opened the ${st.recording ? 'recording editor' : 'piano roll'}` : 'Closed the editor under the tracks';
+      case 'roll': return st.clip ? `Opened the ${st.recording ? 'audio editor' : 'piano roll'}` : 'Closed the editor under the tracks';
       case 'palettes': return 'Changed the palettes';
       case 'rackZoom': return `Zoomed the rack to ${Math.round(st.zoom * 100)}%`;
       case 'settings': return 'Changed settings';

@@ -77,7 +77,7 @@ export const THEMES: readonly Theme[] = [
     style: { cast: '#6b3d1659', round: 1.6, glow: 1, surface: 'linear-gradient(215deg,#ffffffb3,transparent 45%)' },
   },
   {
-    id: 'autumn', name: 'Misty Autumn', about: 'Gray fog, bare trees and the last leaves.', dark: false, colors: AUTUMN_COLORS, decoration: AUTUMN_DECORATION, palettes: palettesOf('autumn'),
+    id: 'autumn', name: 'Misty Autumn', about: 'Grey fog, bare trees and the last leaves.', dark: false, colors: AUTUMN_COLORS, decoration: AUTUMN_DECORATION, palettes: palettesOf('autumn'),
     style: { cast: '#1d1f1f59', round: 1, glow: 0.7, surface: 'linear-gradient(180deg,#ffffff40,transparent 55%)' },
   },
   {

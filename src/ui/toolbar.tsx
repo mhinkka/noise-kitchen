@@ -4,15 +4,17 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { fitItems, gapsAfter, type FitItem } from '../core/toolbarFit';
 import { pinKey, TOOLBARS, type ToolbarId, type ToolDef, type ToolId } from '../core/toolbars';
+import type { ViewGuideId } from '../core/viewGuides';
 import { controlSize } from './controlSize';
 import { useSettings } from './settings';
 import { ToolsMenu } from './toolsMenu';
+import { ViewHelpButton } from './viewHelpButton';
 
 /** The room the ⋯ button takes, with the gap before it, in pixels: see .tb-more in 22-toolbar.css. The button has the size of the controls, the gap does not. */
 const moreRoom = () => 6 + 36 * controlSize();
 
-/** The toolbar. nodes: the control of each item, or nothing for one there is no use for now; last: what always shows at the right end, after the ⋯ button. */
-export function Toolbar<B extends ToolbarId>({ id, className = '', nodes, last }: { id: B; className?: string; nodes: Readonly<Record<ToolId<B>, React.ReactNode>>; last?: React.ReactNode }) {
+/** The toolbar. nodes: the control of each item, or nothing for one there is no use for now; guide: the guide of the view it belongs to, which its ? opens, and section where in it to begin; last: what always shows at the right end, after the ?. */
+export function Toolbar<B extends ToolbarId>({ id, className = '', guide, section, nodes, last }: { id: B; className?: string; guide: ViewGuideId; section?: string; nodes: Readonly<Record<ToolId<B>, React.ReactNode>>; last?: React.ReactNode }) {
   const { toolbarPins, toolbarLines, controlSize: size } = useSettings();
   const { label } = TOOLBARS[id], given = nodes as Readonly<Record<string, React.ReactNode>>;
   const items = (TOOLBARS[id].items as readonly ToolDef[]).filter(x => given[x.id]);
@@ -52,6 +54,7 @@ export function Toolbar<B extends ToolbarId>({ id, className = '', nodes, last }
         ])}
       </div>
       {more && <ToolsMenu bar={id} items={items.filter(x => !shown.has(x.id))} nodes={given} />}
+      <ViewHelpButton view={guide} section={section} />
       {last}
     </div>
   );
