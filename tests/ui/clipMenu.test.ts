@@ -47,6 +47,7 @@ describe('the menu of a clip', () => {
   it('offers to join several recordings or clips of notes, and to close gaps only where there are some', () => {
     const join = (f: ClipMenuFacts) => every(f).find(i => i.act === 'join')?.label;
     expect([join({ ...facts, joins: true }), join({ ...facts, take, joins: true }), join(facts)]).toEqual(['Join into one clip', 'Join into one recording', undefined]);
+    for (const f of [facts, { ...facts, take }]) expect(every({ ...f, joins: true, unjoined: 'Not these.' }).find(i => i.act === 'join')).toMatchObject({ disabled: true, tip: 'Not these.' });
     expect(groups({ ...facts, take, joins: true })).toContainEqual(['split', 'silence', 'join', 'whole']);
     expect(groups({ ...facts, gaps: true })).toContainEqual(['split', 'gaps']);
     expect(has(facts)).not.toContain('gaps');

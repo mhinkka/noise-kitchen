@@ -42,6 +42,8 @@ const IN_TUNE = 0.5;
 const DIP = 0.55;
 /** How clear a note must be on average to be sure. */
 const SURE = 0.6;
+/** An unclear note this far above or below all that is clear is breath, in semitones: a k, a t or an h rings in the mouth near 1500 Hz, almost as a note. */
+const BREATH = 12;
 /** A melody has at least so many notes, on two pitches or more, sounds for so much of the time between its first and last, and is so clear in the middle. */
 const FEWEST = 3, SHARE = 0.25, MIDDLE = 0.5;
 
@@ -181,6 +183,14 @@ function withoutSlides(runs: readonly Run[], held: (r: Run) => number): Run[] {
   return out;
 }
 
+/** Without what is only breath between the notes: what is unclear and far from all clear notes. If most of it is unclear, as in a noisy room, all of it stays. */
+function withoutBreath(runs: readonly Run[], clear: readonly number[]): Run[] {
+  // What is too short for a note says nothing of where the voice is
+  const isClear = (r: Run) => (r.to - r.from) * HOP >= SHORTEST - 1e-9 && mean(clear.slice(r.from, r.to)) >= SURE, long = (list: readonly Run[]) => list.reduce((s, r) => s + r.to - r.from, 0);
+  const sung = runs.filter(isClear), pitches = sung.map(r => r.pitch), low = Math.min(...pitches) - BREATH, high = Math.max(...pitches) + BREATH;
+  return long(sung) * 2 < long(runs) ? [...runs] : runs.filter(r => (r.pitch >= low && r.pitch <= high) || isClear(r));
+}
+
 const middleOf = (list: readonly number[]) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
 const mean = (list: readonly number[]) => list.reduce((s, v) => s + v, 0) / list.length;
 
@@ -188,7 +198,7 @@ const mean = (list: readonly number[]) => list.reduce((s, v) => s + v, 0) / list
 export function melodyOf(x: Float32Array, rate: number): Melody | null {
   const heard = Math.min(x.length / rate, MOST_HEARD), { y, rate: slow } = readied(x.subarray(0, Math.round(heard * rate)), rate), { pitch, clear, level } = courseOf(y, slow);
   const sliding = slidingIn(pitch), steady = (from: number, to: number) => pitch.slice(from, to).filter((p, i): p is number => p !== null && !sliding[from + i]);
-  const held = (r: Run) => steady(r.from, r.to).length * HOP, cut = (tuned: number) => withoutSlides(runsOf(pitch, sliding, tuned).flatMap(r => struckAgain(r, level)), held);
+  const held = (r: Run) => steady(r.from, r.to).length * HOP, cut = (tuned: number) => withoutBreath(withoutSlides(runsOf(pitch, sliding, tuned).flatMap(r => struckAgain(r, level)), held), clear);
   // First by all that is held, then by the notes that gives, each counting once
   const rough = cut(tuningOf(steady(0, pitch.length)).by), agreed = tuningOf(rough.filter(r => held(r) >= HELD).map(r => middleOf(steady(r.from, r.to))));
   const tuning = agreed.agree >= IN_TUNE ? agreed.by : null, runs = cut(tuning ?? 0).filter(r => (r.to - r.from) * HOP >= SHORTEST - 1e-9);

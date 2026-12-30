@@ -39,6 +39,8 @@ export interface ClipMenuFacts {
   repeats: boolean; crossfades: boolean; stacks: boolean;
   /** Whether several clips of a track are selected of the kind pressed, recordings or notes, which can become one. */
   joins: boolean;
+  /** Why they cannot become one, if they cannot. */
+  unjoined?: string | null;
   /** Whether there are gaps between the clips selected, which can be closed. */
   gaps: boolean;
   /** Where the clip would be split, as bar and beat; undefined where it cannot be. */
@@ -121,7 +123,7 @@ const hitItems = ({ marked, grid, done }: NonNullable<ClipMenuFacts['hits']>, al
 };
 
 /** The entries for a clip of notes or a recording. What is about the same thing is in a sub-menu, so that the menu itself stays short (decision 137). */
-export function clipItems({ where, take, takes, repeats, crossfades, stacks, joins, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard }: ClipMenuFacts): ModMenuItem[] {
+export function clipItems({ where, take, takes, repeats, crossfades, stacks, joins, unjoined, gaps, splitAt, hits, allSelected, follow, notes, linked, grid, look, unheard }: ClipMenuFacts): ModMenuItem[] {
   const slot = where === 'slot', repeat = (what: string): GroupedItem => ({ act: 'repeat', label: repeats ? `Play the ${what} only once` : `Repeat the ${what} when made longer` });
   const loop: GroupedItem[] = slot ? [] : [{ act: 'loop', label: 'Loop the song here' }];
   const { now, count } = take ? { now: choiceNow(take), count: choiceCount(take) } : takes ?? { now: 0, count: 1 };
@@ -169,8 +171,8 @@ export function clipItems({ where, take, takes, repeats, crossfades, stacks, joi
       ...(take && !slot ? [{ act: 'silence', label: 'Remove silence…', tip: 'Takes out the quiet stretches and leaves the parts that sound as pieces, each where it was. The recording stays whole behind them, so you can pull an edge out again.' }] : []),
       ...(gaps && !slot ? [{ act: 'gaps', label: 'Close the gaps between them', tip: 'Moves the later clips left, so that no gaps are left between the selected ones. The first stays where it is, and clips between them move along.' }] : []),
       ...(joins && !slot ? [take
-        ? { act: 'join', label: 'Join into one recording', tip: 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }
-        : { act: 'join', label: 'Join into one clip', tip: 'Makes one clip of notes of those selected. Every note stays where it is, repeats are written out, and a gap becomes a rest.' }] : []),
+        ? { act: 'join', label: 'Join into one recording', disabled: !!unjoined, tip: unjoined ?? 'Pieces that were only split become whole again. Others are played, with their gaps, fades and volume, into a new sample.' }
+        : { act: 'join', label: 'Join into one clip', disabled: !!unjoined, tip: unjoined ?? 'Makes one clip of notes of those selected. Every note stays where it is, repeats are written out, and a gap becomes a rest.' }] : []),
       ...(take ? [{ act: 'whole', label: `Show the whole ${take.rounds ? 'round' : 'recording'}` }] : []),
     ],
     slot ? [] : [

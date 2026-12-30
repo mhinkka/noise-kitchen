@@ -6,8 +6,8 @@ import { noteTakesIn, playingOnly } from './noteTakes';
 import type { BeatRange } from './passage';
 import type { CopiedClips } from './recordingPart';
 import { putClip, type Clip, type Song, type Track } from './song';
-import { withChoice, withoutOthers } from './takeChoices';
-import { layTake, pickTake, rejoinedIn, withoutTake, type TakeAt } from './takePicking';
+import { withChoice, withoutChoice, withoutOthers } from './takeChoices';
+import { droppingTakes, layTake, pickTake, rejoinedIn, withoutTake, type TakeAt } from './takePicking';
 import { keysAbove, takeRowsOf, type InRow } from './takeRows';
 import { placeCopies } from './trackCopy';
 
@@ -28,6 +28,12 @@ export function pickRow(s: Song, trackId: string, row: number, range: BeatRange)
 export function withoutRowPart(s: Song, trackId: string, row: number, range: BeatRange): Song {
   const t = trackOf(s, trackId);
   return t ? withoutTake(s, trackId, inRow(t, row), range) : s;
+}
+
+/** The song without the whole take in a row, in these clips or in all that have it. The other takes stay; a clip that has none goes. */
+export function withoutRow(s: Song, trackId: string, row: number, among: (r: InRow) => boolean = () => true): Song {
+  const t = trackOf(s, trackId), at = new Map((t ? takeRowsOf(t)[row] ?? [] : []).filter(among).map(({ clip, k }) => [clip.id, k]));
+  return droppingTakes(s, [...at.keys()], c => withoutChoice(c, at.get(c.id)!));
 }
 
 /** A part of the take in a row, playing or not, as clips for the clipboard; null where it has nothing. */

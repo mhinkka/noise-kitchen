@@ -1,7 +1,7 @@
 // Finding the notes of a tune hummed over noise and rumble, and nothing where nobody sings.
 import { describe, expect, it } from 'vitest';
 import { melodyOf } from '../../../src/core/analysis/melody';
-import { hummed, noise, saw, sound, swooped, type Room, type Tune } from './sounds';
+import { breath, hummed, noise, saw, sound, swooped, type Room, type Tune } from './sounds';
 
 const RATE = 16000;
 const TUNE: Tune = [[57, 0.45], [57, 0.2], [60, 0.2], [62, 0.6], [60, 0.35], [57, 0.3], [55, 0.45], [64, 0.4], [62, 0.4], [60, 0.25], [59, 0.25], [57, 0.9]];
@@ -21,6 +21,11 @@ describe('the melody of a recording', () => {
     const room: Room = { noise: 0.25, rumble: 0.3 };
     expect(pitches(hummed(TUNE, room, RATE))).toEqual(TUNE.map(n => n[0]));
     expect(pitches(hummed(up(12), { noise: 0.45, rumble: 0.3 }, RATE)), 'a high voice in strong noise').toEqual(up(12).map(n => n[0]));
+  });
+  it('has no notes for the breath between those that are sung', () => {
+    const low = up(-12), sung = (from: number, to: number) => [...hummed(low.slice(from, to), {}, RATE)], ringing = [...breath(0.2, 1480, RATE)], pause = Array<number>(RATE / 20).fill(0);
+    const sample = Float32Array.from([...sung(0, 5), ...pause, ...ringing, ...pause, ...sung(5, 9), ...pause, ...ringing, ...pause, ...sung(9, 12)]);
+    expect(pitches(sample)).toEqual(low.map(n => n[0]));
   });
   it('is brought to the keyboard when all of it is sung out of tune', () => {
     const m = melodyOf(hummed(TUNE, { off: 0.35 }, RATE), RATE)!;

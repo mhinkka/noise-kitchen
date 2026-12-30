@@ -10,10 +10,18 @@
 .is-off .tk-piece{opacity:.5}
 .trk-pane .trk-head .tk-all{min-height:22px;padding:0 9px;font-size:12px}
 .trk-pane .trk-head .tk-all.on{color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent-ink) 53.3%,transparent)}
+.trk-pane .trk-head .tk-del{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;min-width:24px;min-height:22px;padding:0;border-color:transparent;background:none;color:var(--mute)}
+.trk-pane .trk-head .tk-del:is(:hover,:focus-visible),.tk-name .tk-del:is(:hover,:focus-visible){color:var(--bad-pale)}
+/* Beside narrow track headers, as on a phone, the number alone leaves room for the buttons */
+.slim .ln-head .tk-word{display:none}
+.trk-pane.slim .tk-row .trk-head{flex-wrap:nowrap;gap:2px}
+.trk-pane.slim .tk-row .trk-head .ln-fold{width:20px;min-width:20px}
+.trk-pane.slim .tk-row .trk-head .tk-del{width:28px}
 @media (hover:hover){.tk-piece:not(.on):hover{background:var(--hover)}}
 @media (pointer:coarse){
   .tk-row,.tk-lane{height:auto;min-height:42px}
   .trk-pane .trk-head .tk-all{min-height:34px}
+  .trk-pane .trk-head .tk-del{width:34px;min-height:34px}
 }
 .tk-rows{outline:none}
 /* The part of a take that is selected */
@@ -27,6 +35,7 @@
 .tk-name button{pointer-events:auto;min-height:0;margin:0;padding:0 6px;border:1px solid transparent;border-radius:calc(4px*var(--corner));background:none;color:inherit;font:600 12px/18px var(--cond);cursor:pointer}
 .tk-name .tk-all{border-color:color-mix(in srgb,var(--accent-ink) 35%,transparent)}
 .tk-name .tk-all.on{border-color:var(--accent-ink)}
+.tk-name .tk-del{display:inline-flex;align-items:center;height:20px;padding:0 4px}
 .tk-name button:is(:hover,:focus-visible){background:var(--hover)}
 @media (pointer:coarse){.tk-name button{padding:0 11px;line-height:26px}.tk-name{height:30px;margin-top:4px}}
 /* The borders of a selected part, here and in the recording editor (partBorders.tsx) */

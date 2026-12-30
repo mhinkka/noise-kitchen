@@ -9,9 +9,10 @@ import { barBeat, type Tempo } from '../../core/songTime';
 import type { Harmony } from '../../core/chordFollow';
 import { harmonyOf } from '../../core/songPlayback';
 import { isPart, takeCount, takeNow, withChoice } from '../../core/takeChoices';
-import { pickRow } from '../../core/takeParts';
+import { pickRow, withoutRow } from '../../core/takeParts';
 import { takeRowsOf, takesShown, withTakesShown, type InRow, type TakesPlace } from '../../core/takeRows';
 import { snapDown, snapTo, stepEnd, type Grid } from '../../core/timeline';
+import { BinIcon } from '../deleteButton';
 import { addsToSelection } from '../selectMore';
 import { ClipNotes, useNoteSound } from './clipNotes';
 import { ClipWave } from './clipWave';
@@ -60,6 +61,12 @@ export function TakeRows({ track, song, zoom, grid, bars, view, draft, edits, ap
   const numberOf = (row: number) => row + 1 - rows.findIndex(r => r[0].clip.kind === rows[row]?.[0].clip.kind), called = (row: number) => `take ${numberOf(row)}`;
   const chosen = useTakePart({ song, trackId: track.id, name, called, draft, edits, flash }), { part } = chosen, top = rows.findIndex(r => !shows || r.some(shows));
   const pick = (row: number, at: { from: number; to: number }) => edits.change(s => pickRow(s, track.id, row, at), `Picked ${called(row)} on “${name}”`);
+  /** Deletes the take of a row, in the pieces that show. The part selected goes with it, as the rows are others then. */
+  const remove = (row: number) => {
+    const ids = rows[row].filter(r => !shows || shows(r)).map(r => r.clip.id);
+    edits.change(s => { const left = withoutRow(s, track.id, row, r => ids.includes(r.clip.id)); return part ? chosen.selecting(left, null) : left; }, `Deleted ${called(row)} on “${name}”`);
+    focus();
+  };
   const whole = (c: Clip) => ({ from: c.start, to: c.start + c.length });
   /** What a row has at a beat. */
   const at = (row: number, beat: number) => rows[row]?.find(({ clip: c }) => beat >= c.start && beat < c.start + c.length);
@@ -103,9 +110,11 @@ export function TakeRows({ track, song, zoom, grid, bars, view, draft, edits, ap
         const all = having.every(({ clip, k }) => takeNow(clip) === k);
         const label = (
           <>
-            <span className="ln-name">Take {numberOf(row)}</span>
+            <span className="ln-name"><span className="tk-word">Take </span>{numberOf(row)}</span>
             <button className={'tk-all' + (all ? ' on' : '')} aria-pressed={all} aria-label={`Play ${called(row)} everywhere`} onPointerDown={e => e.stopPropagation()} onClick={() => pick(row, { from: 0, to: Infinity })}
               data-tip={all ? 'This take plays wherever there is one.' : 'Plays this take from beginning to end. Then drag along the other takes to use parts of them.'}>All</button>
+            <button className="tk-del" aria-label={`Delete ${called(row)} of ${name}`} onPointerDown={e => e.stopPropagation()} onClick={() => remove(row)}
+              data-tip-title={`Delete take ${numberOf(row)}`} data-tip="Deletes this whole take. The other takes stay, and one of them plays where this one did. Where there is no other, nothing is left. Undo brings it back."><BinIcon /></button>
           </>
         );
         return (

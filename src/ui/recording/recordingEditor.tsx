@@ -9,6 +9,7 @@ import { withBpm } from '../../core/audioTime';
 import { barsBetween, barsOf } from '../../core/bars';
 import { splitPlace } from '../../core/clipCut';
 import { droppedOnto } from '../../core/clipOrder';
+import { joinsOf, whyNotJoinAll } from '../../core/joinClips';
 import { overlapWays } from '../../core/clipOverlap';
 import { dbText } from '../../core/levels';
 import { lengthText, recordingsOn, recordingZooms, zoomToFit, type Opened } from '../../core/recordingPieces';
@@ -304,7 +305,7 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
       {menu && menuClip && (
         <ModuleMenu x={menu.x} y={menu.y} title={selected.length > 1 ? `${selected.length} pieces` : `Recording, ${dbText(menuClip.audio.gain ?? 1)} dB`} onClose={() => setMenu(null)}
           onPick={act => { if (act === 'paste') chosenPart.paste(snapTo(menu.beat, grid), false, true); else if (!does.pick(act, hits)) acts.pick(act, { x: menu.x, y: menu.y, clipId: menu.clipId, splitBeat }); }}
-          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, unheard: whyNotHeard(menuClip), allSelected: clips.allSelected, joins: chosen.length > 1, repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
+          items={clipItems({ where: alone ? 'slot' : 'editor', take: menuClip.audio, hits: { marked: hits.on ? marked : undefined, grid: !!grid, done: does.done(hits) }, unheard: whyNotHeard(menuClip), allSelected: clips.allSelected, joins: chosen.length > 1, unjoined: whyNotJoinAll(joinsOf(song, selected)), repeats: clips.repeats, gaps: clips.gaps, crossfades: overlapWays(song, selected).crossfade, stacks: canStack(song, [menu.clipId]),
             splitAt: splitBeat === undefined ? undefined : barBeat(splitBeat, bars), follow: alone ? [] : followItems(song, selected), notes: false, linked: false, grid: linked => scenesMenu(song, selected, linked, edits, flash) })} />
       )}
       {chosenPart.menu}

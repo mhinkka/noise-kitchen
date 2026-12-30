@@ -102,7 +102,6 @@ export function useClipActs({ engine, song, clips, edits, takes, flash, onOpen, 
     if (typeof made === 'string') { flash(made); return; }
     edits.change(s => { const now = joinNotes(s, selected); return typeof now === 'string' ? s : now.song; }, 'Joined clips of notes');
     joined(made.ids);
-    if (made.lost) flash('They are one clip now, with the notes that played. Their other takes are gone. Undo brings them back.');
   };
   const join = () => {
     const firsts = joinsOf(song, selected).map(j => j.clips[0].id);

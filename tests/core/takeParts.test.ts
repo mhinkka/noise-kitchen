@@ -6,7 +6,7 @@ import { putClip, songFromPatch, type Clip, type Song } from '../../src/core/son
 import { secondsBetween } from '../../src/core/songTime';
 import { choiceCount, withChoice } from '../../src/core/takeChoices';
 import { putTake } from '../../src/core/takePicking';
-import { copyRowPart, pasteInRow, pickRow, withoutRowPart } from '../../src/core/takeParts';
+import { copyRowPart, pasteInRow, pickRow, withoutRow, withoutRowPart } from '../../src/core/takeParts';
 import { takeRowsOf } from '../../src/core/takeRows';
 import { voicePatch } from '../fixtures';
 
@@ -35,6 +35,15 @@ describe('a part of one take', () => {
     expect(rows(withoutRowPart(three, id, 0, { from: 0, to: 4 }))).toEqual(['- - a5 a7', 'b1 b3 b5 b7', 'c1 c3 c5 c7']);
     expect(plays(pickRow(s, id, 0, { from: 0, to: 8 }))).toBe('a1 a3 a5 a7');
     expect(plays(pickRow(s, id, 1, { from: 0, to: 8 }))).toBe('b1 c3 c5 b7');
+  });
+
+  it('goes with all of the take, whole or in parts, and another plays where it did', () => {
+    expect([rows(withoutRow(three, id, 1)), plays(withoutRow(three, id, 1))]).toEqual([['a1 a3 a5 a7', 'c1 c3 c5 c7'], 'c1 c3 c5 c7']);
+    const mixed = withoutRow(pickRow(three, id, 0, MIDDLE), id, 2);
+    expect([rows(mixed), plays(mixed)]).toEqual([['a1 a3 a5 a7', 'b1 b3 b5 b7'], 'b1 a3 a5 b7']);
+    const none = withoutRow(withoutRow(three, id, 2), id, 1);
+    expect([none.tracks[0].clips.length, plays(none)]).toEqual([1, 'a1 a3 a5 a7']);
+    expect(withoutRow(three, id, 1, () => false)).toBe(three);
   });
 
   it('leaves nothing only where there is no other take', () => {

@@ -25,6 +25,15 @@ describe('joining recordings', () => {
     expect(wholeAgain(putClip(cut, cut.tracks[0].id, { ...clipsOf(cut)[1], start: 5.5 }), ids)).toBeUndefined();
   });
 
+  it('is refused where one has several takes, also for the parts of one that was split', () => {
+    const under = { sample: 'smp-under', secs: 40, off: 0 }, s = songOf(clip('a', 4, 8, { spares: { now: 1, others: [under] } }), clip('b', 12, 2)), cut = cutAtAll(s, [{ id: 'a', beats: [8] }]).song;
+    for (const [x, ids] of [[s, ['a', 'b']], [cut, clipsOf(cut).map(c => c.id).filter(i => i !== 'b')]] as const) {
+      expect(ids).toHaveLength(2);
+      expect(wholeAgain(x, ids)).toBeUndefined();
+      expect(() => bounceJobs(x, { join: [...ids] })).toThrow(/single take/);
+    }
+  });
+
   it('renders others from the first to the last, without the instrument, and puts the one in their place', () => {
     const s = songOf(clip('a', 4, 1), clip('b', 6, 2, { gain: 2 }), clip('c', 20, 1)), what = { join: ['b', 'a'] }, [{ part, clip: id }] = bounceJobs(s, what);
     expect(id).toBe('a');

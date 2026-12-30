@@ -23,6 +23,13 @@ export function swooped(held: Tune, rate = 24000): Float32Array {
   return Float32Array.from(course, p => { round += (440 * 2 ** ((p - 69) / 12)) / rate; return [0.5, 0.3, 0.15].reduce((v, a, k) => v + a * Math.sin(2 * Math.PI * (k + 1) * round), 0) * 0.4; });
 }
 
+/** Breath through the mouth, as after a k or a t: noise that rings at a frequency, for so many seconds. */
+export function breath(secs: number, hz: number, rate = 24000): Float32Array {
+  const hiss = noise(), near = 0.94, turn = 2 * near * Math.cos((2 * Math.PI * hz) / rate);
+  let a = 0, b = 0;
+  return sound(secs, t => { const v = hiss() + turn * a - near * near * b; b = a; a = v; return 0.02 * v * Math.sin((Math.PI * t) / secs); }, rate);
+}
+
 /** A tune hummed by a voice with overtones, that slides from note to note, has vibrato and drifts, as people do. */
 export function hummed(tune: Tune, { noise: hiss = 0, rumble = 0, off = 0, seed = 1 }: Room = {}, rate = 24000): Float32Array {
   const out: number[] = [];

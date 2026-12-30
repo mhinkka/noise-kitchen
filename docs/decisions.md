@@ -1561,6 +1561,9 @@ writes them with `addMelody`; the menu of a recording does the same without the 
   does not, hardly counts for any note: the notes are where the voice holds or turns. The tuning is that of the notes held, and none if they do not agree on one.
 - **The octave is weighed before the choices of a moment are cut to six.** A high note repeats up to 17 times within a look, and the clearest repeats need not
   include the first, so its true octave could be missing from the choice. This also ended the extra notes of a high voice in strong noise.
+- **Breath is told from notes by what is sung around it.** In a take of a low voice, the breath after a *k* or a *t* rang in the mouth near 1500 Hz and became
+  notes three octaves above the tune. By itself such a moment looks like a high voice in a noisy room. So a note is left out only where it is unclear and more than
+  an octave above or below all that is clear, and only if most of the melody is clear.
 - **What the numbers cannot say is told in words.** The assistant took the leaps for mistakes and the made-up tuning for bad singing. `melodyFacts` now
   says when the voice mostly slides and when it goes far, so that the notes are a sketch, and the octaves those heard.
 - **One voice only.** Chords and mixes would need a trained model, which is far larger than the app.
@@ -1969,7 +1972,7 @@ The recording editor marks the hits of recordings, cuts at them, and puts the pi
 Several recordings of a track become one (`core/joinClips.ts`), or the keys of a MULTI with a clip of notes that plays them where they were (`core/slices.ts`). Both go through what turns notes into recordings (record 125), with its window and Cancel.
 
 - **Pieces that were only split are put together again without a sound being made**, by the rule that joins parts of takes (`rejoin` in `core/takePicking.ts`). What they become keeps the id of the first piece, as the first part of a split does, so the editor stays open at it.
-- **Joining is refused over another clip that lies in a gap**, which would be buried under the one they become.
+- **Joining is refused over another clip that lies in a gap**, which would be buried under the one they become, and where a clip has several takes (decision 227).
 - **The instrument of the track is not in the recording**, only the clips are.
 - **Each slice is rendered by itself, not cut out of the sample**, so that its volume, fades, pitch, direction and tempo are in it, by the code that plays it. It takes a moment.
 - **A key for each different sound.** Rounds of a loop give the same pieces, which share keys. Where there are still more than 16, pieces that go on into each other are put together at the weakest hits. The user's own cuts are treated in the same way, which the message says.
@@ -2978,7 +2981,7 @@ Clips of notes could be merged only by putting one on another, which moved them.
 - **It plays what they did.** Notes stay at their beats, a gap becomes a rest and repeats are written out. A note that was cut by splitting is whole again.
 - **It has the id of the first,** and the piano roll goes over to it if one of the others was open.
 - **If one follows the chords, all of it does,** as when merging: the notes are written over the chords there now, so they sound the same until the chords change.
-- **Parts of the same takes keep their takes.** Otherwise only the notes that play are kept, and the app says so, as takes of different clips do not belong together.
+- **Only clips with a single take.** Takes of different clips do not belong together, so joining would lose all but the notes that play. The entry is greyed out then, and says why. The same holds for recordings, also for the assistant (`whyNotJoin`).
 - **Not over a clip that is not selected,** which would lie buried under the new one.
 
 ## 228. Starting a recording automatically does not need the metronome
