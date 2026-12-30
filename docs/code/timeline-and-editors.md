@@ -29,6 +29,8 @@ Which panes show is `layoutOf` (`ui/splitView.tsx`), from `settings.view` and wh
 
 The timeline tells which beats it shows in `timelineWindow` (`ui/tracks/timelineWindow.ts`), which the toolbar's progress bar (`ui/songPlace.tsx`) marks. A press on that bar moves the view, or the song where no timeline shows.
 
+The status bar at the bottom of the window (`ui/statusBar.tsx`, wired in `App.tsx`) writes places and lengths as `core/songStatus.ts` says. What is selected is told to it with `useTellSelected` (`ui/tracks/selectedStretch.ts`), in beats of the song, also while it is being drawn: the clips on the tracks to `clipsSelected`, and what an editor or the rows of the takes have to `partSelected`, where what changed last counts. A clip of the grid to launch tells nothing, as it is at no place of the song.
+
 ## The piano roll
 
 - The piano roll is `ui/roll/`, built the same way: `pianoRoll.tsx` lays it out over the rack, `useNotes.ts` holds what is done to notes, and the rules are in `core/notes.ts`.

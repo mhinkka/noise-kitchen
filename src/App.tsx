@@ -126,6 +126,7 @@ import { SongPlace } from './ui/songPlace';
 import { Toolbar } from './ui/toolbar';
 import { InstrumentArrows } from './ui/tracks/instrumentArrows';
 import { useInstrumentSteps } from './ui/useInstrumentSteps';
+import { StatusBar } from './ui/statusBar';
 import { TrackList, type GivenTrackActions } from './ui/tracks/trackList';
 import { PianoRoll } from './ui/roll/pianoRoll';
 import { RecordingEditor } from './ui/recording/recordingEditor';
@@ -1478,6 +1479,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
         {guided && <ControllerGuide key={guided.port} device={guided} onHide={() => setSettings({ controllerGuide: false })} />}
         <AssistantDock assistant={assistant} />
       </div>
+      {/* The instrument alone has no place in the song to tell of, unless a clip is open over it */}
+      {!settings.present && (settings.view !== 'instrument' || !!roll) && <StatusBar song={song} transport={engine.transport} />}
       {(learn || hasMidiMaps(root)) && <MidiMapper key={track.id} patchRef={rootRef} learn={learn} onLearned={learned} knobs={knobs}
         onWait={(knob, way) => flash(`Turn it ${way} until it meets ${knob}: then it moves the knob.`)} />}
       {cableMenu && menuCable && <CableMenu x={cableMenu.x} y={cableMenu.y} cable={menuCable} title={cableTitle(patch, menuCable)} onClose={closeCableMenu}

@@ -30,6 +30,7 @@ import { canPlayChords, clipOfChords } from '../../core/chordTrack';
 import { playsSeveral } from '../../core/songPlayback';
 import { flatten } from '../../core/subpatch';
 import { beatLine, gridOf, landingPlace, placedClips, snapTo, SNAPS, timelineBeats, ZOOMS, type Snap } from '../../core/timeline';
+import { stretchOf } from '../../core/songStatus';
 import { barBeat } from '../../core/songTime';
 import { copyOfSlots } from '../../core/launchCopy';
 import { addScene, putSlot, scenesOf, slotPlace } from '../../core/launchGrid';
@@ -79,6 +80,7 @@ import { useFollowPlayhead, useZoomSteps } from './scrolling';
 import { SnapChoice } from './snapChoice';
 import { beatOfLine, CursorLine, placeOfPlayhead, timelineCursor, type CursorAt, useCursorInSight, useTellCursor } from './timelineCursor';
 import { useTellWindow } from './timelineWindow';
+import { clipsSelected, useTellSelected } from './selectedStretch';
 import { leaveLoop, useDraft, type SongEdits } from './songEdits';
 import { SwingSelect } from './swingSelect';
 import type { FrozenView } from '../useFrozenTracks';
@@ -228,6 +230,9 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
   const clips = useClips({ song, picks, rowIds: inSightNow.map(t => t.id), edits, draft, view, grid, playhead: () => transport.position(), flash, onShow: actions.onShow, onOpen,
     // With the notes of one clip on show, choosing another shows its notes
     onClick: id => { if (open) onOpen(id); }, onMenu: (x, y, at) => setMenu({ x, y, ...at }) });
+  /** The clips selected as they are shown, also one that is only being drawn. */
+  const picked = placedClips(shown, picks[0]).map(p => p.clip), pickedIds = picked.map(c => c.id), pickedStretch = timeline ? stretchOf(picked) : undefined;
+  useTellSelected(clipsSelected, pickedStretch && { ...pickedStretch, count: picked.length });
   /** Puts a stored sample on a track, once it is decoded: by then the song may be another than when it was chosen. */
   const placeTake = useLatest((at: DropPlace, take: KeptTake) => {
     if (song.tracks.some(t => t.id === at.trackId)) clips.add(at.trackId, audioClip(song, at.beat, take), `Put the sample ${quoted(sampleName(take.sample) ?? 'Sample')} on a track`);
@@ -269,7 +274,7 @@ export function TrackList({ engine, frozen, song, shownId, armed, live, newSlot,
   const acts = useClipActs({ engine, song, clips, edits, takes, flash, onOpen, onJoined, onTrack: actions.onShow, onSampleInfo, onAnalyse, onRebuild });
   /** What the lane of a track shows. members: how many tracks it has, if it is a group. */
   const laneOf = (t: Track, members: number): Parameters<typeof Lane>[0] => ({
-    track: t, harmony, name: trackName(t), zoom, bars: barsShown, tempo: speed, selected: clips.selected, links, open, on: lane,
+    track: t, harmony, name: trackName(t), zoom, bars: barsShown, tempo: speed, selected: pickedIds, links, open, on: lane,
     hint: t.isGroup ? (members ? undefined : 'An empty group: drag tracks under it by their ⠿, or choose “Put into” in their ⋯ menus.') : isEffectTrack(t) ? 'An effect track: other tracks send it some of their sound with their → sliders.' : clips.isEmpty && t.id === shownId ? 'Drag here to draw a clip, or double-click. On a touch screen, hold.' : undefined,
   });
   const fades = useFades({ tempo: speed, edits, draft, view, selected: clips.selected, select: clips.select });

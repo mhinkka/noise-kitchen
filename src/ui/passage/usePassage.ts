@@ -14,6 +14,8 @@ import type { Recording } from '../useRecording';
 export interface PassageControls {
   /** The beats chosen, which are the song's loop, on or off, and may reach out of the clip; undefined for the whole clip. */
   range?: BeatRange;
+  /** Whether they are being dragged now, and not chosen yet. */
+  drawing: boolean;
   /** Chooses beats, as an undo step of its own. */
   choose(range: BeatRange): void;
   /** Shows beats as chosen while they are dragged; null shows those that are. */
@@ -77,5 +79,5 @@ export function usePassage(engine: Engine, song: Song, edits: SongEdits, clip: C
       removeLoop: () => latest.current.edits.change(removeLoop, 'Removed the loop'),
     };
   }, [engine, transport, latest]);
-  return { range, choose, preview, playing, recording: playing && recording.recording, loop, ...actions };
+  return { range, drawing: !!shown, choose, preview, playing, recording: playing && recording.recording, loop, ...actions };
 }

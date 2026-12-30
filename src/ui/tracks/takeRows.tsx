@@ -20,6 +20,7 @@ import { PartBorders } from './partBorders';
 import { pressDrag } from './pressDrag';
 import type { Draft, SongEdits } from './songEdits';
 import type { TimelineView } from './useClips';
+import { partSelected, useTellSelected } from './selectedStretch';
 import { CursorLine, type CursorAt } from './timelineCursor';
 import { useTakePart } from './useTakePart';
 
@@ -60,6 +61,7 @@ export function TakeRows({ track, song, zoom, grid, bars, view, draft, edits, ap
   /** The number of the take in a row: those of recordings and of notes are counted apart. */
   const numberOf = (row: number) => row + 1 - rows.findIndex(r => r[0].clip.kind === rows[row]?.[0].clip.kind), called = (row: number) => `take ${numberOf(row)}`;
   const chosen = useTakePart({ song, trackId: track.id, name, called, draft, edits, flash }), { part } = chosen, top = rows.findIndex(r => !shows || r.some(shows));
+  useTellSelected(partSelected, part);
   const pick = (row: number, at: { from: number; to: number }) => edits.change(s => pickRow(s, track.id, row, at), `Picked ${called(row)} on “${name}”`);
   /** Deletes the take of a row, in the pieces that show. The part selected goes with it, as the rows are others then. */
   const remove = (row: number) => {

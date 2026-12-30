@@ -14,6 +14,7 @@ import { inKey, keyAt, keyName, keysWithin, pitchName, type SongKey } from '../.
 import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
 import { type Clip, type Note, type Song } from '../../core/song';
+import { stretchOf } from '../../core/songStatus';
 import { barBeat } from '../../core/songTime';
 import { barStep, beatInClip, beatLine, gridOf, gridStep, placedClips, snapDown, SNAPS, stepAt, ZOOMS, type Snap } from '../../core/timeline';
 import { holdKey } from '../appClipboard';
@@ -32,6 +33,7 @@ import { barLines } from '../tracks/barLines';
 import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { SoloToggle } from '../tracks/trackMix';
+import { partSelected, useTellSelected } from '../tracks/selectedStretch';
 import { CursorLine, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
 import type { Recording } from '../useRecording';
 import { LaneStrip } from './laneStrip';
@@ -138,6 +140,10 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const passage = usePassage(engine, song, edits, clip, recording, { apart: !!inGrid }), { range: chosen } = passage;
   const launched = useLaunchedClip(engine, inGrid?.song ?? song, clipId, inGrid?.launch);
   const place = chosen && beatsAt(song, clip, chosen);
+  // For the status bar: what is being drawn, a box or beats, then the notes selected, or else the beats chosen
+  const inSongAt = (from: number, to: number) => ({ from: Math.max(0, clip.start + from), to: Math.max(0, clip.start + to) });
+  const { box } = notes, beatsChosen = chosen && inSongAt(chosen.from, chosen.to);
+  useTellSelected(partSelected, inGrid ? null : box ? inSongAt(box.a, box.b) : passage.drawing ? beatsChosen : stretchOf(selected, clip.start) ?? beatsChosen);
   const clipboard = useNoteClipboard({ engine, song, clip, range: chosen, notes, grid, overNotes: () => !!area.current?.matches(':hover') });
   const rangeMenu = useRangeMenu({ range: chosen, clipboard, select: notes.select, title: place ?? '', onRemove: passage.removeLoop });
   /** The line of the grid at or before a beat of the clip. */

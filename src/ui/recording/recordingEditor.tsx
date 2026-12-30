@@ -47,6 +47,7 @@ import { useFollowPlayhead, useZoomSteps } from '../tracks/scrolling';
 import { useDraft, type SongEdits } from '../tracks/songEdits';
 import { SnapChoice } from '../tracks/snapChoice';
 import { takePeaks } from '../tracks/takePeaks';
+import { partSelected, useTellSelected } from '../tracks/selectedStretch';
 import { CursorLine, placeOfPlayhead, useCursorFollowed, useTellCursor, type CursorAt } from '../tracks/timelineCursor';
 import { holdKey } from '../appClipboard';
 import { SoloToggle } from '../tracks/trackMix';
@@ -146,6 +147,8 @@ export function RecordingEditor({ engine, song, clipId, opened, picks, edits, gr
   const all = useMemo((): Clip => ({ id: clipId, kind: 'notes', start: 0, length: beats, notes: [] }), [clipId, beats]);
   const span = spanOf((chosen.length ? chosen : pieces).map(clip => ({ trackId, clip })));
   const passage = usePassage(engine, song, edits, all, recording, { whole: part ?? (span && { from: span.start, to: span.end }), apart: !!inGrid }), { range } = passage;
+  // For the status bar: the beats being dragged, the part selected, or else the beats chosen
+  useTellSelected(partSelected, inGrid ? null : passage.drawing ? range : part ?? range);
 
   // In sight as it opens, in the middle; and when it is asked for again, if it is not
   const target = useLatest({ first, zoom, pieces });

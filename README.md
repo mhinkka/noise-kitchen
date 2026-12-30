@@ -129,6 +129,16 @@ Beside the play buttons, the toolbar shows the bar and beat the song is at and h
 
 Press or drag on the bar to move the tracks view to that part of the song (the song goes on playing where it was). This switches *Auto-scroll* off. Rest the pointer on it (or hold a finger) to see the position and the length in seconds and minutes, counting along while the song plays.
 
+The status bar at the bottom of the window tells more. It shows with the tracks and with an open clip, but not with the instrument alone or in Present. Each place is told as bar and beat and in seconds from the start of the song:
+
+- **Cursor:** where the line under the mouse is, over the tracks or in the editor under them.
+- **Playhead:** where the song plays, or will play from.
+- **Clip:** where the clip selected on the tracks starts and how long it is, also while you draw it or change its length. With several, it says how many, and reaches from the start of the first to the end of the last.
+- **Selection:** the same for what you select in the piano roll, the drum view, the recording editor or a take: the notes, the part, or the beats on the ruler. It follows as you draw it. This and *Clip* show only while something is selected.
+- **Song:** how long the song is, to the end of its last bar.
+
+Places are counted from `1.1`, and a third number is a part of a beat in hundredths: `3.2.50` is halfway through the second beat of bar 3. Lengths count whole bars and beats: `2.1` is two bars and a beat. In a narrow window the song's length, the cursor and then the clip make room for the selection; on a touch screen there is no cursor.
+
 #### Song tempo
 
 Press Play in the toolbar, or Space, and the sequencers on every track start together at the song's tempo. SEQ-8, SEQ-3x8, CLOCK, EUCLID and TRIGS follow by themselves, where their track has a note (see below), and so does ARP, unless a clock is patched into them, and stop with the song; switching off *F* (Follow) on a track lets it keep its own tempo. While the song is stopped, a sequencer runs on its own as before: switch its Run off and on if it stopped with the song.

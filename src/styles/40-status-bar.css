@@ -1,0 +1,17 @@
+/* The status bar at the bottom of the window (ui/statusBar.tsx) */
+.st-box{container-type:inline-size}
+.st-bar{display:flex;align-items:center;gap:6px 22px;height:26px;padding:0 12px;overflow:hidden;border-top:1px solid var(--edge);background:var(--bg);color:var(--mute);font-size:13px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.st-item,.st-from{flex:none;display:inline-flex;align-items:baseline;gap:7px}
+.st-beats{color:var(--cream);font-weight:500}
+/* Wide enough for most places, so that what follows stays where it is while the song plays */
+.st-cursor{min-width:172px}
+.st-play{min-width:178px}
+.st-song{margin-left:auto}
+@media (any-hover:none){.st-cursor{display:none}}
+/* Where there is no room for all, what is selected takes the place of the song's length, which the toolbar has too. Then the cursor goes, and with something selected in an editor the clip, and on a phone the seconds where it starts */
+@container (max-width:1160px){.st-bar:has(.st-clip):has(.st-sel) .st-song{display:none}}
+@container (max-width:1000px){.st-bar{gap:14px}.st-cursor,.st-play{min-width:142px}}
+@container (max-width:880px){.st-bar:has(.st-clip,.st-sel) .st-song,.st-bar:has(.st-clip):has(.st-sel) .st-cursor{display:none}}
+@container (max-width:740px){.st-bar:has(.st-sel) .st-clip{display:none}}
+@container (max-width:620px){.st-cursor{display:none}}
+@container (max-width:440px){.st-bar{padding:0 8px;font-size:12px}.st-play{min-width:128px}.st-item{gap:5px}.st-from .st-secs{display:none}}
