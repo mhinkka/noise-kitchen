@@ -16,7 +16,13 @@ What instruments play from, tracker files, and where an instrument came from. Pa
 
 ## The sounds of KIT
 
-The plan for giving each drum of KIT another sound (another drum, a sample or an instrument) is in [docs/drum-sounds-plan.md](../drum-sounds-plan.md). It is not built yet.
+- `ModuleState.kit` (`core/kitSounds.ts`) says which drums sound otherwise than usual: with the sound of another drum or a sample, or their own tuning, decay, volume and place. `KitDsp.strike` follows it. See decision 233.
+- Samples of a kit are copied for the audio thread by `audio/drumSamples.ts`, and all kits there share one copy of each. `KitAudio` makes its processor only once its samples are there, so that they go in with its making: keep it so, or the first hits of a song rendered to a file go missing. See decision 234.
+- An instrument put on a drum is recorded: `audio/drumRecorder.ts` by the rules of `core/drumRecording.ts`. `DrumSound.made` says what of, and `KitDsp` plays such a sample louder, as it went through an AUDIO already. See decision 235.
+- What a drum is called depends on the samples in this browser, so the UI asks `useShownKit` or `useKitOf` (`ui/kit/drumNames.ts`), not `drumName`.
+- They are chosen in `ui/kit/drumSounds.tsx`, opened by the cog on the panel, in the order of the pads, by kind and then by name (`core/drumKinds.ts`). A drum name gets its MIDI number as a tooltip from `drumNameTip`. The note that a drum is heard at comes from `ui/kit/drumPitch.ts`; one typed in the box of its Tune knob may tune it by a part of a semitone, as the kit's own drums lie between notes.
+- A drum is called by the sound it has: ask `soundName`, or `useDrumNames` below the drum editor, not `drumName`, where a kit is shown.
+- The plan is [docs/drum-sounds-plan.md](../drum-sounds-plan.md): phase 1 is built. Samples, instruments and the assistant are not.
 
 ## Tracker modules, MULTI and matching a sound
 

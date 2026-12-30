@@ -5,7 +5,7 @@ import { addZone, EMPTY_MULTI, tunedTo, type Multi } from './multi';
 import { multiInstrument } from './multiInstrument';
 import { pitchName, type SongKey } from './scales';
 import type { Patch } from './types';
-import { writeWav } from './wavFile';
+import { toPcm, writeWav } from './wavFile';
 
 /** The parts that can be played by sounds of the recording. Chords cannot, as a sample of one is always that chord. */
 export const SAMPLED = ['drums', 'bass', 'lead'] as const;
@@ -36,7 +36,7 @@ export function soundsAbout(part: SampledPart, chosen: readonly ChosenSound[]): 
 
 /** A sound as a WAV file, with its note and loop. */
 export const soundFile = ({ pitch, moment: { channels, note, loop } }: ChosenSound, rate: number): ArrayBuffer =>
-  writeWav(channels.map(c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767))), rate, { loop, root: note === undefined ? pitch : tunedTo(note).root });
+  writeWav(channels.map(c => toPcm(c)), rate, { loop, root: note === undefined ? pitch : tunedTo(note).root });
 
 /** How long drums ring after their short notes, and how fast a note of a line ends, in seconds. */
 const RINGS = 1, ENDS = 0.06;

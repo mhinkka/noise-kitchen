@@ -1,5 +1,6 @@
 // The drum kit's sounds: one for each note of General MIDI's map, struck on the very sample, and cutting each other off.
 import { describe, expect, it } from 'vitest';
+import { drumPart, MOST_DRUM_SECS } from '../../src/audio/drumSamples';
 import { KitDsp } from '../../src/audio/kitDsp';
 import { GM_DRUM_NAMES, GM_FIRST_DRUM, gmDrumName } from '../../src/core/generalMidi';
 
@@ -72,6 +73,78 @@ describe('KitDsp', () => {
   it('takes drums with a jack of their own out of the mix', () => {
     const { outs } = run([[KICK, 10, 5]], 40, { kickOn: 1 });
     expect([peak(outs[0]), peak(outs[2]) > 1]).toEqual([0, true]);
+  });
+
+  it('gives a drum the sound of another, which keeps its own output and what it cuts off', () => {
+    const plain = run([[LANE, note(42), 10]]).outs[4], as = run([[LANE, note(56), 10]], 40, { sounds: { 56: { drum: 42 } } }), of = (n: number, sounds: object) => run([[LANE, note(n), 10]], 40, { sounds }).outs;
+    expect(as.struck).toEqual([56]);
+    expect([peak(as.outs[4]), peak(as.outs[5])]).toEqual([0, peak(plain)]);
+    // The kick in place of the open hi-hat is still cut off by the closed one
+    const tail = (then: number) => peak(run([[LANE, note(46), 0], [1, note(then), 2400]], 80, { sounds: { 46: { drum: 35 } } }).outs[4].subarray(7200));
+    expect(tail(42)).toBeLessThan(0.2 * tail(36));
+    // Settings of one drum leave the others alone
+    expect(peak(of(36, { 36: { gain: 0.5 } })[2])).toBeCloseTo(peak(of(36, {})[2]) / 2);
+    expect([...of(36, { 38: { tune: 5, gain: 0 } })[2]]).toEqual([...of(36, {})[2]]);
+    expect([...of(41, { 41: { tune: 5 } })[5]]).toEqual([...run([[LANE, note(41), 10]], 40, { tune: 5 }).outs[5]]);
+  });
+
+  it('moves a drum from its usual place as far as either side', () => {
+    const sides = (pan: number) => run([[LANE, note(41), 10]], 40, { sounds: { 41: { pan } } }).outs.slice(0, 2).map(peak);
+    expect(sides(-1)[1]).toBeCloseTo(0);
+    expect(sides(1)[0]).toBeCloseTo(0);
+    expect(sides(0)).toEqual(run([[LANE, note(41), 10]]).outs.slice(0, 2).map(peak));
+  });
+
+  describe('playing a sample', () => {
+    /** A second of a steady height on either side, which shows what is done to it. */
+    const steady = (id: string, l = 1, r = l) => ({ id, rate: SR, channels: [new Float32Array(SR).fill(l), new Float32Array(SR).fill(r)] });
+    const ON = 100, on = (n: number, sound: object, given: { id: string; rate: number; channels: Float32Array[] }, settings = {}, blocks = 40) => run([[LANE, note(n), ON]], blocks, { sounds: { [n]: { sample: given.id, ...sound } }, samples: [given], ...settings });
+
+    it('begins with it, on the output of the drum, and keeps both sides in the mix', () => {
+      const { outs, struck } = on(36, {}, steady('wide', 1, 0.5));
+      expect([struck, first(outs[2])]).toEqual([[36], ON]);
+      expect(outs[2][2000]).toBeCloseTo(3);
+      expect(outs[0][2000] / outs[1][2000]).toBeCloseTo(2);
+      expect([peak(outs[3]), peak(outs[4]), peak(outs[5])]).toEqual([0, 0, 0]);
+    });
+
+    it('plays it at its own rate, tuned, and to its end', () => {
+      const slope = (rate: number, tune: number) => { const o = on(41, { tune }, { id: `slope ${rate}`, rate, channels: [Float32Array.from({ length: 2400 }, (_, i) => i / 2400)] }).outs[5]; return [o[ON + 1000] - o[ON + 999], first(o.slice().reverse())]; };
+      const [[usual, end], [half], [up]] = [slope(SR, 0), slope(SR / 2, 0), slope(SR, 12)];
+      expect([half / usual, up / usual]).toEqual([expect.closeTo(0.5, 2), expect.closeTo(2, 2)]);
+      expect(40 * BLOCK - end - ON).toBeGreaterThan(2390);
+      expect(40 * BLOCK - end - ON).toBeLessThan(2401);
+    });
+
+    it('fades it sooner with less Decay, and makes it darker or brighter with Tone', () => {
+      const at = (settings: object, i: number, given = steady('one')) => on(41, {}, given, settings, 300).outs[5][i];
+      expect(at({ decay: 0.5 }, 24000)).toBeLessThan(0.3 * at({}, 24000));
+      expect(at({ decay: 3 }, 24000)).toBeCloseTo(at({}, 24000));
+      const buzz = { id: 'buzz', rate: SR, channels: [Float32Array.from({ length: SR }, (_, i) => (i % 4 < 2 ? 1 : -1))] }, loud = (tone: number) => peak(on(41, {}, buzz, { tone }).outs[5].subarray(2000));
+      expect(loud(-1)).toBeLessThan(0.3 * loud(0));
+      expect(loud(1)).toBeGreaterThan(1.5 * loud(0));
+    });
+
+    it('is cut off as the drum is', () => {
+      const tail = (then: number) => peak(run([[LANE, note(46), 0], [1, note(then), 2400]], 80, { sounds: { 46: { sample: 'a' } }, samples: [steady('a')] }).outs[4].subarray(7200));
+      expect(tail(42)).toBeLessThan(0.2 * tail(36));
+    });
+
+    it('has its own sound without the sample, and shares one copy between kits', () => {
+      const own = [...run([[LANE, note(36), ON]]).outs[2]];
+      expect([...on(36, {}, { id: 'gone', rate: SR, channels: [] }).outs[2]]).toEqual(own);
+      const one = new KitDsp(SR), two = new KitDsp(SR), kept = (d: KitDsp) => (d as unknown as { samples: Map<string, unknown> }).samples, first_ = steady('shared');
+      one.p.samples = [first_];
+      two.p.samples = [steady('shared')];
+      expect(kept(two).get('shared')).toBe(first_);
+      two.process([], new Float32Array(BLOCK), new Float32Array(BLOCK), []);
+      expect(kept(two).size).toBe(0);
+    });
+
+    it('takes no more than the first seconds of a long one, and fades them out', () => {
+      const long = drumPart(new Float32Array(1000 * (MOST_DRUM_SECS + 1)).fill(1), 1000), short = drumPart(new Float32Array(500).fill(1), 1000);
+      expect([long.length, long[long.length - 1], long[5000], short.length, short[499]]).toEqual([1000 * MOST_DRUM_SECS, 0, 1, 500, 1]);
+    });
   });
 
   it('rings longer, higher and louder by its knobs', () => {

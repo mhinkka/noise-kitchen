@@ -1,6 +1,7 @@
 // Turning a clip or a whole track into a recording of itself, which other programs call bouncing, and joining or slicing recordings, which needs the same: which song is rendered for it, where the
 // sound is cut into clips, and the song with those in it. Pure rules: audio/bouncer.ts renders and keeps the sound, ui/tracks/bounceDialog.tsx
 // shows how far it is. See decision 125.
+import { toPcm } from './wavFile';
 import type { AudioTake } from './audioClips';
 import { MAX_CLIP_GAIN } from './levels';
 import { barAt, barNumberAt, barsBetween } from './bars';
@@ -178,7 +179,7 @@ export function bounceCuts(p: BouncePart, { channels: given, rate }: BounceSound
     const fades = cutOff && !drone && till >= length - BLOCK && p.into !== 'round';
     const steady = !song.tempos?.some(x => x.beat > from && x.beat < to);
     return {
-      rate, channels: channels.map(c => Int16Array.from(c.subarray(first - early, till), v => Math.round(Math.max(-1, Math.min(1, v / peak)) * 32767))),
+      rate, channels: channels.map(c => toPcm(c.subarray(first - early, till), peak)),
       clip: {
         id: uid('clip'), kind: 'audio' as const, start: p.into === 'round' ? 0 : from, length: to - from + (on ? beatsIn(song, to, EDGE) : 0), notes: [],
         // It follows the tempo from now on, as the notes did, unless the tempo changes within it

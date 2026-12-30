@@ -2,7 +2,7 @@
 // ModuleState.multi. Pure rules.
 import { sanitizeEnvelope, type Envelope } from './envelope';
 import { clamp } from './params';
-import type { ModuleState } from './types';
+import type { KitSounds, ModuleState } from './types';
 import type { Loop } from './wavFile';
 
 /**
@@ -66,9 +66,12 @@ export function zoneIndexOf(zones: readonly Zone[], z: Zone): number {
   return most >= 2 ? alike.indexOf(most) : -1;
 }
 
-/** The samples a module uses: a SAMPLER's one, all of a MULTI, or the wavetable a WAVE has from a file. */
-export const samplesOf = (m: Pick<ModuleState, 'sample' | 'multi' | 'wave'>): string[] =>
-  [...(m.sample ? [m.sample] : []), ...(m.multi?.zones.map(z => z.sample) ?? []), ...(m.wave && 'sample' in m.wave ? [m.wave.sample] : [])];
+/** The samples on the drums of a KIT. */
+export const samplesOfKit = (kit: KitSounds | undefined): string[] => Object.values(kit ?? {}).flatMap(s => s.sample ?? []);
+
+/** The samples a module uses: a SAMPLER's one, all of a MULTI, those on the drums of a KIT, or the wavetable a WAVE has from a file. */
+export const samplesOf = (m: Pick<ModuleState, 'sample' | 'multi' | 'kit' | 'wave'>): string[] =>
+  [...(m.sample ? [m.sample] : []), ...(m.multi?.zones.map(z => z.sample) ?? []), ...samplesOfKit(m.kit), ...(m.wave && 'sample' in m.wave ? [m.wave.sample] : [])];
 
 /** Whether two loops are the same. */
 export const sameLoop = (a?: Loop, b?: Loop) => a?.from === b?.from && a?.to === b?.to && a?.kind === b?.kind;

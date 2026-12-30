@@ -6,6 +6,7 @@ import { useAudio, usePanel } from '../context';
 import { prepareDownloads, saveFile } from '../download';
 import { Grow, Ins, J, K, Knobs } from '../controls';
 import { useRaf } from '../hooks';
+import { PanelCog } from '../panelCog';
 import type { AudioOutAudio } from '../../modules/audio';
 
 /** m:ss for a number of seconds. */
@@ -60,10 +61,7 @@ function RecordButton() {
         data-tip-title="AUDIO Record" data-tip={spec.doc.extra?.rec.text} onClick={recording ? stop : start}>
         <span className="recled" />{recording ? 'Stop' : 'Rec'}<span className="rectime" ref={time} />
       </button>
-      <button className="recgear" aria-label="Recording settings" data-tip-title="Recording settings" data-tip={spec.doc.extra?.recset.text}
-        onClick={() => setSettingsOpen(true)}>
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6.6 1h2.8l.4 2 1.3.7 1.9-.8 1.4 2.4-1.5 1.4v1.5l1.5 1.4-1.4 2.4-1.9-.8-1.3.7-.4 2H6.6l-.4-2-1.3-.7-1.9.8L1.6 10l1.5-1.4V7.1L1.6 5.7 3 3.3l1.9.8 1.3-.7zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z" /></svg>
-      </button>
+      <PanelCog label="Recording settings" tip={spec.doc.extra?.recset.text} onClick={() => setSettingsOpen(true)} />
     </div>
     <div className="recnote" title={note || undefined}>{note || tag}</div>
     {settingsOpen && <RecordSettings sampleRate={a.engine.ctx.sampleRate} recording={recording} onClose={closeSettings} />}

@@ -50,6 +50,8 @@ import { applyMelodyOp } from './melodyOps';
 import { applyPartOp, applyRebuildOp } from './heardOps';
 import { applyHumanizeOp, applyNoteOp } from './noteOps';
 import { knobIn, knobValue, moduleIn } from './patchParts';
+import { pitchOf } from '../pitchOf';
+import { applyKitOp, isKitOp, KIT_OPS } from './kitOps';
 import { applySampleOp, isSampleOp, SAMPLE_OPS, sampleIn, type FindSample } from './sampleOps';
 import { ALSO_IN_GRID, applySceneOp, isSceneOp, SCENE_OPS } from './sceneOps';
 import { applyLyricOp, isLyricOp, LYRIC_OPS } from './lyricOps';
@@ -58,6 +60,8 @@ import { applySectionOp, isSectionOp, SECTION_OPS } from './sectionOps';
 import { applyTakeOp, isTakeOp, TAKE_OPS } from './takeOps';
 import { applyWaveOp, isWaveOp, WAVE_OPS } from './waveOps';
 import { ToolInputError, trackIn } from './toolInput';
+
+export { pitchOf };
 
 /** One thing a call did, in the user's words, with what it names, so that the panel's Changes list can show it. */
 export interface Change {
@@ -110,17 +114,6 @@ const MAX_BAR = 10_000;
 
 /** How many beats some bars are that start at a beat. */
 const beatsOf = (s: Song, start: number, bars: number) => barsAfter(s, start, bars) - start;
-
-/** The pitch of a note name such as C4, F#3 or Bb2 (C4 is 60), or of a number 0 to 127. */
-export function pitchOf(x: unknown): number | undefined {
-  if (typeof x === 'number') return Number.isInteger(x) && x >= 0 && x <= 127 ? x : undefined;
-  if (typeof x !== 'string') return undefined;
-  const m = /^\s*([A-Ga-g])([#♯b♭]?)(-?\d)\s*$/.exec(x);
-  if (!m) return undefined;
-  const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase() as 'c'];
-  const p = (Number(m[3]) + 1) * 12 + base + (m[2] === '#' || m[2] === '♯' ? 1 : m[2] ? -1 : 0);
-  return p >= 0 && p <= 127 ? p : undefined;
-}
 
 /** Notes as Claude gives them: pitch, beat from the clip's start, length in beats, velocity as a percentage (80 if left out). */
 function notesOf(list: unknown[], where: string): Note[] {
@@ -519,7 +512,7 @@ export const SONG_OPS = ['addTrack', 'removeTrack', 'renameTrack', 'moveTrack', 
   'masterVolume', 'songInfo', 'addClip', 'addMelody', 'addPart', 'rebuild', 'removeClip', 'moveClip', 'setNotes', 'addNotes', 'changeNotes', 'humanize', 'freeze', 'setKey', 'setChords', 'followChords', 'setLine', ...CLIP_OPS, ...SCENE_OPS, ...SECTION_OPS, ...LYRIC_OPS, ...GROUP_OPS, ...DRUM_OPS, ...TAKE_OPS] as const;
 
 /** The names of edit_instrument's operations. */
-export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...WAVE_OPS] as const;
+export const INSTRUMENT_OPS = ['addModule', 'removeModule', 'setKnob', 'bypass', 'connect', 'disconnect', 'makeSubPatch', 'instrumentInfo', ...SAMPLE_OPS, ...KIT_OPS, ...WAVE_OPS] as const;
 
 /** The song through its gate, which makes all of it anew: what the operations left alone stays that of the song before. A song the gate refuses is an error, never used. */
 function gate(before: Song, s: Song): Song {
@@ -557,8 +550,8 @@ export function editInstrument(song: Song, trackKey: string, pathIds: readonly s
   const here = () => path.in(root)!;
 
   for (const { op, f } of operationsOf(ops)) {
-    if (isSampleOp(op) || isWaveOp(op)) {
-      const done = isWaveOp(op) ? applyWaveOp(here(), f, w) : applySampleOp(here(), op, f, w.sample, pitchOf);
+    if (isSampleOp(op) || isKitOp(op) || isWaveOp(op)) {
+      const done = isWaveOp(op) ? applyWaveOp(here(), f, w) : isKitOp(op) ? applyKitOp(here(), f, w) : applySampleOp(here(), op, f, w.sample, pitchOf);
       f.done();
       change(() => done.patch);
       changes.push({ text: `${done.text} in ${where}`, track: t0.id, module: done.module, ...at });

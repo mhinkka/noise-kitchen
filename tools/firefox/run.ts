@@ -14,7 +14,7 @@ import { transformWithEsbuild } from 'vite';
 /** The built app: dist/, or the folder given, as in `node tools/firefox/run.ts some/other/build`. */
 const DIST = resolve(process.argv[2] ?? join(import.meta.dirname, '../../dist'));
 /** How long the page may take, in milliseconds. */
-const PATIENCE = 90_000;
+const PATIENCE = 110_000;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 /** Sound may start without a click, and nothing of the browser itself gets in the way or calls home. */
 const PREFS = { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0, 'browser.shell.checkDefaultBrowser': false, 'browser.aboutwelcome.enabled': false, 'datareporting.policy.dataSubmissionEnabled': false, 'app.update.enabled': false, 'app.normandy.enabled': false };

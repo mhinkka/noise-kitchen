@@ -3,6 +3,7 @@ import { getDef, isKnownType } from '../modules';
 import { placeholderFor, restorable } from './placeholder';
 import { moduleWithoutLines, sanitizeLines } from './automation';
 import { sanitizeCtl } from './controllerKnobs';
+import { sanitizeKit } from './kitSounds';
 import { sanitizeMulti } from './multi';
 import { sanitizeWave } from './wavetable';
 import { tidyNote } from './noteText';
@@ -116,6 +117,8 @@ export function sanitize(x: unknown, keepLines = false): Patch | null {
       if (typeof m.sample === 'string' && m.sample) ms.sample = m.sample.slice(0, 80);
       const multi = m.type === 'multi' && sanitizeMulti(m.multi);
       if (multi) ms.multi = multi;
+      const kit = m.type === 'kit' && sanitizeKit(m.kit);
+      if (kit) ms.kit = kit;
       const wave = m.type === 'wave' && sanitizeWave(m.wave);
       if (wave) ms.wave = wave;
       if (m.bypass === true) ms.bypass = true;

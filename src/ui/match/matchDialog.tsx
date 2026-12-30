@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { soundAnalysis } from '../../audio/soundAnalysis';
 import { getBuffer, sampleName } from '../../audio/samples';
-import { matchSound, noteSound } from '../../audio/soundMatcher';
+import { noteSound } from '../../audio/noteSound';
+import { matchSound } from '../../audio/soundMatcher';
 import type { Likeness } from '../../core/analysis/likeness';
 import { CATEGORIES } from '../../core/categories';
 import { instrumentName } from '../../core/instrumentInfo';

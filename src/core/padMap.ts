@@ -14,8 +14,8 @@ export const drumOfPad = (pads: Pads | undefined, place: number, note: number): 
   return chosen === undefined ? note : chosen;
 };
 
-/** What a pad plays, in words. plays: from drumOfPad; kit: whether it plays a drum kit, and not notes of the instrument on show. */
-export const padPlays = (plays: number | null, kit: boolean): string => (plays === null ? 'No drum' : kit ? drumName(plays) : pitchName(plays));
+/** What a pad plays, in words. plays: from drumOfPad; kit: whether it plays a drum kit, and not notes of the instrument on show; name: what its drums are called. */
+export const padPlays = (plays: number | null, kit: boolean, name = drumName): string => (plays === null ? 'No drum' : kit ? name(plays) : pitchName(plays));
 
 /** The places of the pads that play a drum. notes: what each pad of the device sends. */
 export const padsOf = (pads: Pads | undefined, drum: number, notes: readonly number[]): number[] =>

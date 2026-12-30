@@ -692,6 +692,38 @@ async function checks() {
     await until('The levelled file', () => /The file\s+−1[34]\.\d LUFS/.test(all('.loudrep')[0]?.innerText ?? ''), 8000);
     await closeDialogs();
   });
+  await check('has the first hit of a sample on a drum in an exported file', async () => {
+    const kit = { id: 'k', type: 'kit', params: {}, kit: { 36: { sample: 'builtin:kalimba' } } }, out = { id: 'a', type: 'audio', params: {} };
+    const cable = { id: '1', color: '#f00', from: { m: 'k', p: 'l' }, to: { m: 'a', p: 'l' } }, notes = [{ start: 0, length: 0.25, pitch: 36, vel: 1 }];
+    await open({ song: { bpm: 120, tracks: [{ id: 't1', vol: 1, instrument: { modules: [kit, out], cables: [cable] }, clips: [{ kind: 'notes', id: 'n1', start: 0, length: 4, notes }] }] }, welcome: 1, rec: { format: 'wav16' }, songExport: { part: 'bars', bars: 1, tail: 0 } });
+    await closeDialogs();
+    const w = frame.contentWindow as Window & typeof globalThis, make = w.URL.createObjectURL.bind(w.URL), files: Blob[] = [];
+    w.HTMLAnchorElement.prototype.click = () => {};
+    w.URL.createObjectURL = (b: Blob) => { files.push(b); return make(b); };
+    (await until('The Song menu', () => all('button.song').filter(seen)[0])).click();
+    await press(/^Song properties/, '.pm-list button');
+    await press(/^Export/, '[role=tab]');
+    await press(/^Export audio/);
+    await press(/^Render and save$/);
+    const file = await until('The file', () => files.find(f => f.type === 'audio/wav'), 15_000).catch(() => { throw new Error(`no file: ${files.map(f => f.type)} ${all('.note[role=status]').map(e => e.innerText)} ${all('.exportrow').map(e => e.innerText)}`); });
+    const buffer = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()), x = buffer.getChannelData(0);
+    const loudest = (from: number, to: number) => x.subarray(Math.round(from * buffer.sampleRate), Math.round(to * buffer.sampleRate)).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    must(loudest(0, 0.03) > 0.05, `the first hit is missing: ${loudest(0, 0.03)}`);
+    // The kalimba rings for longer than the drum it is in place of
+    must(loudest(0.9, 1) > 0.05 * loudest(0, 0.1), `the drum had its own sound: ${loudest(0.9, 1)}`);
+  });
+  await check('records an instrument for a drum of KIT, and calls the drum by it', async () => {
+    await open({ song: { bpm: 120, tracks: [{ id: 't1', vol: 1, clips: [], instrument: { modules: [{ id: 'k', type: 'kit', params: {} }, { id: 'a', type: 'audio', params: {} }], cables: [] } }] }, welcome: 1, settings: { view: 'instrument' } });
+    await closeDialogs();
+    await press(/^Drum sounds$/);
+    await press(/^What Cowbell plays/);
+    await press(/^An instrument/, '.pm-over button');
+    await press(/^Drums & percussion/, '.pm-over button');
+    await press(/^Kick drum/, '.pm-over button');
+    await until('The drum made', () => named('button', /^What Cowbell plays: Kick drum C2$/), 10_000);
+    await until('Its pad', () => all('.kitpads button').find(e => /Kick drum C2/.test(e.innerText)));
+    await closeDialogs();
+  });
   await check('exports a track as a file of its own, in a ZIP file', async () => {
     const song = waveSong(), clip = { id: 'n1', start: 0, length: 4, notes: [{ start: 0, length: 3, pitch: 60, vel: 1 }] };
     await open({ song: { ...song, tracks: song.tracks.map(t => ({ ...t, clips: [clip] })) }, welcome: 1, songExport: { part: 'bars', bars: 1, tail: 0, stems: true } });

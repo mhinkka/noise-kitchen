@@ -5,8 +5,9 @@ import { memo, useEffect, useState } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { TrackPlayer } from '../../audio/trackPlayer';
 import { isBlackKey } from '../../core/notes';
-import { drumName } from '../../core/rollRows';
 import { MAX_PITCH, pitchName, type SongKey } from '../../core/scales';
+import { drumName } from '../../core/rollRows';
+import type { ShownKit } from '../kit/drumNames';
 import { drumTip } from '../drumTip';
 import { useKeyLabels } from '../computerKeys';
 import { useKeyboardThere } from '../keyboardThere';
@@ -25,9 +26,9 @@ function keyClass(pitch: number): string {
   return 'rk' + (pitch < MAX_PITCH && isBlackKey(pitch + 1) ? ' above' : '') + (pitch > 0 && isBlackKey(pitch - 1) ? ' below' : '');
 }
 
-/** The keys for these pitches, from the top down. named: whether a key has its name on it; song: the key of the song, whose names are used. drums: they are the drums of a kit, by name; pads: the names of the pads that play them; onMenu: opens the menu of a drum. */
-export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named, song, drums, pads, onMenu }: {
-  engine: Engine; trackId: string; pitches: readonly number[]; named(pitch: number, song?: SongKey): boolean; song?: SongKey; drums?: boolean; pads?: ReadonlyMap<number, string>; onMenu?(drum: number, x: number, y: number): void;
+/** The keys for these pitches, from the top down. named: whether a key has its name on it; song: the key of the song, whose names are used. drums: they are the drums of a kit, by name; kit: what they play; pads: the names of the pads that play them; onMenu: opens the menu of a drum. */
+export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named, song, drums, kit, pads, onMenu }: {
+  engine: Engine; trackId: string; pitches: readonly number[]; named(pitch: number, song?: SongKey): boolean; song?: SongKey; drums?: boolean; kit?: ShownKit; pads?: ReadonlyMap<number, string>; onMenu?(drum: number, x: number, y: number): void;
 }) {
   // The one under the pointer shows by itself, as an instrument without a keyboard holds no notes
   const [down, setDown] = useState<number | null>(null), pressed = usePressedKeys(engine, trackId);
@@ -41,10 +42,10 @@ export const RollKeys = memo(function RollKeys({ engine, trackId, pitches, named
   });
   return (
     <div className="roll-keys" aria-hidden="true">
-      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined, pads?.get(p)) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}
+      {pitches.map(p => <div key={p} data-pitch={p} {...(drums ? drumTip(p, keyboard ? letters.get(p) : undefined, pads?.get(p), kit) : {})} className={(drums ? 'rdrum' : keyClass(p)) + (down === p || pressed(p) ? ' dn' : '')} {...key(p)}
         style={drums ? padLine(p) : undefined}
         onContextMenu={drums && onMenu ? e => { e.preventDefault(); onMenu(p, e.clientX, e.clientY); } : undefined}>
-        {drums ? <span>{drumName(p)}</span> : named(p, song) && pitchName(p, song)}{drums && pads?.has(p) && <kbd className="keycap padcap">{pads.get(p)}</kbd>}<KeyCap letter={letters.get(p)} />
+        {drums ? <span>{(kit?.name ?? drumName)(p)}</span> : named(p, song) && pitchName(p, song)}{drums && pads?.has(p) && <kbd className="keycap padcap">{pads.get(p)}</kbd>}<KeyCap letter={letters.get(p)} />
       </div>)}
     </div>
   );

@@ -38,6 +38,8 @@ import { EDIT_TOOLS, isEditTool } from '../../core/ai/editTools';
 import { LIBRARY_TOOL } from '../../core/ai/libraryTools';
 import { BOUNCE_TOOL } from '../../core/ai/bounceTool';
 import { MATCH_TOOL } from '../../core/ai/matchTool';
+import { DrumPreparer } from '../../ai/drumPreparer';
+import { recordDrum } from '../../audio/drumRecorder';
 import { InstrumentMatcher } from '../../ai/instrumentMatcher';
 import { matchSound } from '../../audio/soundMatcher';
 import { MEASURE_TOOL } from '../../core/ai/measureTool';
@@ -227,6 +229,9 @@ class AppBridge {
     now: () => performance.now(),
   });
 
+  /** What records instruments for the drums of a kit. */
+  readonly drums = new DrumPreparer({ instrument: (name, example) => savedHere.instrument(name, example), record: d => recordDrum(this.view.engine.ctx, d) });
+
   /** What matches instruments to samples. */
   readonly matcher = new InstrumentMatcher({
     list: listSamples, now: () => performance.now(), instrument: name => savedHere.instrument(name),
@@ -248,7 +253,7 @@ class AppBridge {
   #run = (name: string, input: unknown, approve: Approve, signal: AbortSignal) =>
     (this.editor.ruled && (AppControl.owns(name) || name === LIBRARY_TOOL.name || name === BOUNCE_TOOL.name) ? { text: `${name} cannot be used while a song just opened is modified.`, error: true }
       : AppControl.owns(name) ? this.control.run(name, input, approve)
-      : isEditTool(name) ? this.editor.run(name, input)
+      : isEditTool(name) ? this.drums.prepare(input, signal).then(no => no ?? this.editor.run(name, input))
         : name === LIBRARY_TOOL.name ? this.editor.apply(() => libraryWork(input, {
           song: () => this.view.song, shownTrack: () => this.view.trackId, kept: browserKept, remove: deleteSaved,
           record: (d, label) => this.actions.record(d, label), loadSong: s => this.actions.loadSong(s),

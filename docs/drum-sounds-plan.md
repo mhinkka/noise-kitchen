@@ -1,7 +1,7 @@
 # Plan: choosing the sound of each drum in KIT
 
 This is a plan for a coding agent. Read [AGENTS.md](../AGENTS.md) first, then [samples and instruments](code/samples-and-instruments.md) and [performing](code/performing.md), and decisions 82, 142, 169 and 186.
-Status: **not started**. The questions at the end have proposed answers, which count unless the user says otherwise.
+Status: **all phases are built** (decisions 233 to 236), with one window for all drums, opened by a cog on KIT, as the user asked. The questions at the end have proposed answers, which count unless the user says otherwise.
 
 ## What it should do
 
@@ -27,9 +27,9 @@ A new field of `ModuleState`, beside `multi`, with its rules in `core/kitSounds.
 /** What a drum of KIT plays instead of its own sound, and how. Whatever is missing is as usual. */
 interface DrumSound {
   /** Plays the sound of another drum, by its note. */ drum?: number;
-  /** Plays a sample, by its id. It goes before drum. */ sample?: string;
+  /** (Phase 2.) Plays a sample, by its id. It goes before drum. */ sample?: string;
   /** The instrument the sample was made from, to make it again (phase 3). */ made?: { name: string; pitch: number };
-  /** Semitones. */ tune?: number; /** A factor. */ decay?: number; /** A factor. */ gain?: number; /** −1 to 1. */ pan?: number;
+  /** Semitones. */ tune?: number; /** A factor. */ decay?: number; /** A factor. */ gain?: number; /** −1 to 1, from the drum's usual place at 0. */ pan?: number;
 }
 type KitSounds = Record<number, DrumSound>; // ModuleState.kit, by note number, 35 to 81
 ```
@@ -79,40 +79,35 @@ In the drum editor a row says *Cowbell* today. With a clap on it, the row and th
 
 ## How it looks
 
-A right-click or long press on a pad of KIT opens its sound, as does *Sound…* in the menu on a drum's name in the drum editor. For fingers and the keyboard there is also a button *Sounds…* on the panel; while its window is open, striking a pad shows that pad's sound.
+The cog on KIT opens one window that lists all drums, and what each plays. The user asked for this in place of a menu on each pad, so there is no right-click for it.
 
 ```
-Cowbell                                    ×
-Sound   [Clap                          ▾]  ▶
-        Its own sound
-        Another drum      ▸
-        A sample…
-        An instrument…
-Tune ◯   Decay ◯   Volume ◯   Pan ◯
-[Back to its own sound]   [Reset all drums…]
+Drum sounds                                                        ×
+▶ Hand Clap     [Its own sound ▾]   Tune ◯ Decay ◯ Volume ◯ Pan ◯  Reset
+▶ Cowbell       [Hand Clap     ▾]   Tune ◯ Decay ◯ Volume ◯ Pan ◯  Reset
+  …
+                                                 [Reset all] [Close]
 ```
 
-- Every change is heard at once: the drum plays when a sound is chosen and when a knob is let go.
-- An audio file can be dropped on a pad.
-- A pad with a changed sound has a small mark.
-- Choosing a sample uses the picker there is (`ui/samples/samplePicker.tsx`), and choosing an instrument the instrument menu.
-- Each change is one undo step with a label, such as *Set Cowbell to Clap* or *Tuned Cowbell*.
-- *Sound…* in the drum editor shows only where the track has exactly one KIT, as otherwise it is not clear which is meant.
+- The drum is heard after each change.
+- A pad with a changed sound has a small mark, and says what it plays now.
+- Phases 2 and 3 add *A sample…* and *An instrument…* to the list of sounds. They use the picker there is (`ui/samples/samplePicker.tsx`) and the instrument menu. An audio file can also be dropped on a row or a pad.
+- Each change is one undo step with a label, such as *Cowbell plays Hand Clap* or *Changed Tune of Cowbell*.
 
 ## Phases
 
 Each can be used by itself, and ends with the checks, the README, the guides and a record in decisions.md.
 
-### Phase 1: other drums, and settings for each drum
+### Phase 1: other drums, and settings for each drum (built)
 
 - `core/kitSounds.ts`: the rules, `sanitizeKit`, the change functions, the names. `sanitize`, `core/compactPatch.ts` (share links) and the three functions of `core/modulePresets.ts`, which list their fields, keep the new one.
 - `KitDsp`: `strike` takes the recipe from the entry, and the pad's own bus, choke group and usual place.
-- The window, the menu entries, the marks and the names.
+- The window, the marks and the names.
 - *Reload instrument*, and an instrument loaded from anywhere, need no work, but get a test.
 
 **Done when:** a kit with a clap on Cowbell sounds so live, in an exported file and after a reload; an untouched kit gives the very same samples as before; and an old song opens unchanged.
 
-### Phase 2: samples
+### Phase 2: samples (built)
 
 - The check of rendering in decision 4, before anything else.
 - The third source in the voice, the map of samples, `samplesChanged`, and the fallback for a missing one.
@@ -121,14 +116,14 @@ Each can be used by itself, and ends with the checks, the README, the guides and
 
 **Done when:** a sample on a pad plays from a clip, a jack, the keys and a MIDI pad; the hi-hats cut each other off; the first hit of an exported file is there; and *Delete unused* leaves the sample alone.
 
-### Phase 3: instruments
+### Phase 3: instruments (built)
 
 - Rendering one note, the search for one already made, *Make again*, and a message while it works.
 - *An instrument…*, with the note to play, which starts at C2 for instruments in the category *Drums & percussion* and C4 for others.
 
 **Done when:** each built-in drum instrument can be put on a pad and sounds as on its own track, within what decision 6 says is lost.
 
-### Phase 4: the assistant
+### Phase 4: the assistant (built, with instruments)
 
 - Reading a kit's sounds, and an operation that sets one: another drum, a sample or the settings. Instruments only if phase 3 proves quick enough within a turn.
 - Its texts change, so `docs/ai-eval.md` has to be run by hand afterwards.
@@ -149,6 +144,5 @@ Each can be used by itself, and ends with the checks, the README, the guides and
 ## Questions for the user
 
 1. **Should a row in the drum editor show the new sound's name or the standard drum's?** Proposed: the new sound's, with the standard name in its tooltip.
-2. **Should the right-click on a pad open the window at once, or a menu?** Proposed: the window at once, as there is little else to do with a pad.
-3. **Is it fine that an instrument on a pad becomes a sample, and does not follow later changes?** Proposed: yes, with *Make again*.
-4. **Should an instrument shared by link say that its samples are missing?** Proposed: yes, by the marks on the pads.
+2. **Is it fine that an instrument on a pad becomes a sample, and does not follow later changes?** Proposed: yes, with *Make again*.
+3. **Should an instrument shared by link say that its samples are missing?** Proposed: yes, by the marks on the pads.

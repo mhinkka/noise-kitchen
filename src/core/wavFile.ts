@@ -25,6 +25,9 @@ export function wavHeader(o: { channels: number; rate: number; bits: number; flo
   return h.buffer as ArrayBuffer;
 }
 
+/** A channel as the whole numbers of a 16-bit file. peak: what is full scale. */
+export const toPcm = (channel: Float32Array, peak = 1): Int16Array => Int16Array.from(channel, v => Math.round(Math.max(-1, Math.min(1, v / peak)) * 32767));
+
 /** A 16-bit WAV file of whole numbers from −32768 to 32767, one array for each channel. */
 export function writeWav(channels: readonly Int16Array[], rate: number, { loop, root }: { loop?: Loop; root?: number } = {}): ArrayBuffer {
   const n = channels[0].length, data = n * channels.length * 2, smpl = loop || root !== undefined ? 8 + SMPL + (loop ? SMPL_LOOP : 0) : 0;

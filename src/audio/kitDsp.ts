@@ -1,4 +1,6 @@
-// The drum kit's signal processing: the 47 sounds of General MIDI's drum map, all made from the same few parts.
+/// <reference lib="es2021.weakref" />
+// The drum kit's signal processing: the 47 sounds of General MIDI's drum map, all made from the same few parts,
+// and samples in place of them.
 // This class must stay self-contained (no imports, no outside names): its source text is also
 // loaded on its own into an AudioWorklet.
 
@@ -9,8 +11,15 @@ export interface KitSettings {
   /** −1 darker to 1 brighter. */ tone: number;
   level: number;
   /** The MIDI note the Gate jack plays at 0 V on V/Oct. */ drum: number;
+  /** The drums that sound otherwise than usual (DrumSound in core/types.ts), by their notes. */
+  sounds: Readonly<Record<number, { drum?: number; sample?: string; made?: object; tune?: number; decay?: number; gain?: number; pan?: number }>>;
+  /** Samples handed over for the drums that play one; those without channels are gone. Reads as none: they are taken in at once. */
+  samples: readonly Sample[];
   velOn: number; kickOn: number; snareOn: number; hatsOn: number; percOn: number;
 }
+
+/** A sample: its channels, one or two, and their rate. */
+interface Sample { id: string; rate: number; channels: Float32Array[] }
 
 /**
  * A drum as the parts it is made of; every part may be left out. All times are the time constants of a fall, in seconds.
@@ -40,6 +49,8 @@ interface Voice {
   noise: number; metal: number; mode: number; a1: number; a2: number; a3: number; k: number; s1: number; s2: number;
   attack: number; env: number; envK: number; slow: number; slowK: number; again: number; gap: number; wait: number; next: number; hitAmp: number; lastK: number;
   metalSteps: Float64Array;
+  /** The sample it plays in place of all that, where in it, and for the tone how fast its lows follow it and how much is added above them. */
+  sample: Sample | null; at: number; lowK: number; lift: number; lastL: number; lastR: number;
 }
 
 /**
@@ -49,7 +60,7 @@ interface Voice {
  */
 export class KitDsp {
   /** Current settings; assign fields to change them. */
-  p: KitSettings = { tune: 0, decay: 1, tone: 0, level: 1, drum: 60, velOn: 0, kickOn: 0, snareOn: 0, hatsOn: 0, percOn: 0 };
+  p: KitSettings;
   /** Tells which drums were just struck, for the lights on the panel. */
   post?: (msg: object) => void;
   private readonly sr: number;
@@ -61,6 +72,10 @@ export class KitDsp {
   private readonly leftK: number;
   private readonly fadeK: number;
   private seed = 4711;
+  /** The samples of its drums, by id. All kits of an audio context share one copy of each: it lies in a map of the audio thread for as long as a kit has it. */
+  private readonly samples = new Map<string, Sample>();
+  /** The sounds that the samples kept belong to. */
+  private keptFor: object | null = null;
   private struck: number[] = [];
 
   /** Every drum by its note number. */
@@ -123,6 +138,20 @@ export class KitDsp {
   /** Makes a kit for sample rate sr. */
   constructor(sr: number) {
     this.sr = sr;
+    const shared = globalThis as unknown as { noiseKitchenDrums?: Map<string, WeakRef<Sample>> }, bank = (shared.noiseKitchenDrums ??= new Map()), mine = this.samples;
+    this.p = {
+      tune: 0, decay: 1, tone: 0, level: 1, drum: 60, sounds: {}, velOn: 0, kickOn: 0, snareOn: 0, hatsOn: 0, percOn: 0,
+      get samples() { return []; },
+      set samples(given: readonly Sample[]) {
+        for (const [id, r] of bank) if (!r.deref()) bank.delete(id);
+        for (const s of given) {
+          if (!s.channels.length) { mine.delete(s.id); bank.delete(s.id); continue; }
+          const there = bank.get(s.id)?.deref();
+          if (!there) bank.set(s.id, new WeakRef(s));
+          mine.set(s.id, there ?? s);
+        }
+      },
+    };
     this.leftK = Math.exp(-1 / (0.002 * sr));
     this.fadeK = Math.exp(-1 / (0.004 * sr));
     for (let i = 0; i < 16; i++) {
@@ -132,7 +161,7 @@ export class KitDsp {
         modes: 0, c1: new Float64Array(6), c2: new Float64Array(6), y1: new Float64Array(6), y2: new Float64Array(6),
         noise: 0, metal: 0, mode: 0, a1: 0, a2: 0, a3: 0, k: 0, s1: 0, s2: 0,
         attack: 0, env: 0, envK: 0, slow: 0, slowK: 0, again: 0, gap: 0, wait: 0, next: 0, hitAmp: 0, lastK: 0,
-        metalSteps: new Float64Array(6),
+        metalSteps: new Float64Array(6), sample: null, at: 0, lowK: 0, lift: 0, lastL: 0, lastR: 0,
       });
     }
   }
@@ -145,9 +174,11 @@ export class KitDsp {
 
   /** Strikes a drum: a MIDI note, and how hard, 0–1. Notes without a drum do nothing. */
   strike(note: number, vel: number) {
-    const d = this.drums[note];
-    if (!d || !(vel > 0)) return;
-    if (d.choke) for (const o of this.voices) if (o.on && o.choke === d.choke) o.fading = true;
+    const own = this.drums[note];
+    if (!own || !(vel > 0)) return;
+    // Another drum's sound may be chosen for it. Its output, what it cuts off, and its usual place stay its own
+    const as = this.p.sounds[note] ?? {}, d = this.drums[as.drum ?? note] ?? own, choke = own.choke ?? 0;
+    if (choke) for (const o of this.voices) if (o.on && o.choke === choke) o.fading = true;
     // A free voice, or else the one that has sounded longest
     let v = this.voices[0];
     for (const o of this.voices) {
@@ -155,12 +186,22 @@ export class KitDsp {
       if (o.age > v.age) v = o;
     }
     if (v.on) this.cut(v);
-    const { sr, p } = this, tune = 2 ** (p.tune / 12), long = p.decay, bright = 2 ** p.tone;
+    const { sr, p } = this, tune = 2 ** ((p.tune + (as.tune ?? 0)) / 12), long = p.decay * (as.decay ?? 1), bright = 2 ** p.tone;
     const top = 0.45 * sr, fall = (s: number) => Math.exp(-1 / (Math.max(0.0005, s) * sr));
     let life = 0;
-    v.on = true; v.note = note; v.bus = d.bus; v.choke = d.choke ?? 0; v.age = 0; v.fade = 1; v.fading = false;
-    v.gain = d.level * vel ** 1.4;
-    v.gainL = Math.cos((d.pan + 1) * Math.PI / 4) * Math.SQRT2; v.gainR = Math.sin((d.pan + 1) * Math.PI / 4) * Math.SQRT2;
+    v.on = true; v.note = note; v.bus = own.bus; v.choke = choke; v.age = 0; v.fade = 1; v.fading = false;
+    v.sample = null;
+    v.gain = d.level * (as.gain ?? 1) * vel ** 1.4;
+    // From its usual place, as far as the side at 1 or -1
+    const to = as.pan ?? 0, pan = own.pan + to * (to < 0 ? 1 + own.pan : 1 - own.pan);
+    v.gainL = Math.cos((pan + 1) * Math.PI / 4) * Math.SQRT2; v.gainR = Math.sin((pan + 1) * Math.PI / 4) * Math.SQRT2;
+    const sample = as.sample === undefined ? undefined : this.samples.get(as.sample);
+    if (sample) {
+      // One made of an instrument was recorded after its AUDIO, whose usual Level is 60%, and goes through that of the kit too: that much louder, it is as on its own track
+      this.begin(v, sample, tune, long, (as.made ? 1.67 : 0.8) * (as.gain ?? 1) * vel ** 1.4);
+      this.struck.push(note);
+      return;
+    }
     v.oscAmp = 0;
     if (d.osc) {
       const [f, start, sweep, decay] = d.osc;
@@ -193,13 +234,30 @@ export class KitDsp {
     this.struck.push(note);
   }
 
+  /** Has a voice play a sample. It cannot ring longer than it is, but fades sooner the shorter `long` is. */
+  /** The frequency a drum of its own is heard at with all knobs in the middle, or undefined for one of noise, with no clear note. */
+  frequencyOf(note: number): number | undefined {
+    const d = this.drums[note];
+    return d?.osc?.[0] ?? (d?.noise ? undefined : d?.modes?.[0][0]);
+  }
+
+  private begin(v: Voice, s: Sample, tune: number, long: number, gain: number) {
+    const { sr, p } = this, follow = (f: number) => 1 - Math.exp(-2 * Math.PI * Math.min(0.45 * sr, f) / sr);
+    v.sample = s; v.at = 0; v.step = s.rate / sr * tune; v.gain = gain; v.s1 = 0; v.s2 = 0; v.lastL = 0; v.lastR = 0;
+    v.life = Math.ceil(s.channels[0].length / v.step);
+    v.env = 1; v.envK = long < 1 ? Math.exp(-4 * (1 - long) / (long * v.life)) : 1;
+    // Darker, only what is below a frequency is left; brighter, what is above one is made louder
+    v.lift = p.tone > 0 ? 1.5 * p.tone : 0;
+    v.lowK = p.tone < 0 ? follow(16000 * 2 ** (4 * p.tone)) : p.tone > 0 ? follow(3000) : 0;
+  }
+
   /** Ends a voice in the middle of its sound: what it was putting out fades from there. */
   private cut(v: Voice) {
     v.on = false;
     this.left[2 + v.bus] += v.last;
     if (this.own(v.bus)) return;
-    this.left[0] += v.last * v.gainL;
-    this.left[1] += v.last * v.gainR;
+    this.left[0] += v.sample ? v.lastL : v.last * v.gainL;
+    this.left[1] += v.sample ? v.lastR : v.last * v.gainR;
   }
 
   /** Whether an output has drums to itself: they then leave the mix. */
@@ -235,6 +293,7 @@ export class KitDsp {
   /** Processes one block; see the class for what goes in and out. */
   process(ins: ArrayLike<Float32Array>, outL: Float32Array, outR: Float32Array, more: Float32Array[]) {
     const n = outL.length, outs = [outL, outR, ...more];
+    if (this.keptFor !== this.p.sounds) this.letGo();
     for (const o of outs) o.fill(0);
     // Strikes cut the block into stretches, so that a drum begins on its very sample
     let from = 0;
@@ -248,6 +307,13 @@ export class KitDsp {
     const g = this.p.level * 5;
     for (const o of outs) for (let i = 0; i < n; i++) o[i] *= g;
     if (this.struck.length) { this.post?.({ struck: this.struck }); this.struck = []; }
+  }
+
+  /** Lets go of the samples that no drum plays any more. */
+  private letGo() {
+    this.keptFor = this.p.sounds;
+    const used = new Set(Object.values(this.p.sounds).map(s => s.sample));
+    for (const id of [...this.samples.keys()]) if (!used.has(id)) this.samples.delete(id);
   }
 
   /** Whether any input that can strike a drum moved at sample i. */
@@ -270,6 +336,7 @@ export class KitDsp {
     });
     for (const v of this.voices) {
       if (!v.on) continue;
+      if (v.sample) { this.renderSample(v, v.sample, outs, from, to); continue; }
       const bus = outs[2 + v.bus], mixed = !this.own(v.bus), outL = outs[0], outR = outs[1];
       for (let i = from; i < to; i++) {
         let x = 0;
@@ -316,6 +383,28 @@ export class KitDsp {
         if (++v.age >= v.life) v.on = false;
         if (!v.on) break;
       }
+    }
+  }
+
+  /** Adds what a voice that plays a sample sounds. Both sides stay apart in the mix, and are one at the output of its own. */
+  private renderSample(v: Voice, { channels: [l, r = l] }: Sample, outs: Float32Array[], from: number, to: number) {
+    const [outL, outR] = outs, bus = outs[2 + v.bus], mixed = !this.own(v.bus), end = l.length - 1;
+    for (let i = from; i < to; i++) {
+      const n = Math.floor(v.at), part = v.at - n;
+      if (n >= end) { v.on = false; break; }
+      let x = l[n] + (l[n + 1] - l[n]) * part, y = r[n] + (r[n + 1] - r[n]) * part;
+      if (v.lowK) {
+        v.s1 += (x - v.s1) * v.lowK; v.s2 += (y - v.s2) * v.lowK;
+        x = v.lift ? x + v.lift * (x - v.s1) : v.s1; y = v.lift ? y + v.lift * (y - v.s2) : v.s2;
+      }
+      const g = v.gain * v.fade * v.env;
+      x *= g; y *= g;
+      v.at += v.step; v.env *= v.envK; v.age++;
+      if (v.fading && (v.fade *= this.fadeK) < 1e-3) v.on = false;
+      bus[i] += v.last = (x + y) / 2;
+      v.lastL = x * v.gainL; v.lastR = y * v.gainR;
+      if (mixed) { outL[i] += v.lastL; outR[i] += v.lastR; }
+      if (!v.on) break;
     }
   }
 }

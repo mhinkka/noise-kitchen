@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { clamp, fromNorm, parseValue, toNorm } from '../core/params';
+import { semitonesTo } from '../core/pitchOf';
+import { pitchName } from '../core/scales';
 import { canAutomate, lineOf } from '../core/automation';
 import { knobPlace } from '../core/trackLines';
 import type { MidiMap, ParamDef, PortKind } from '../core/types';
@@ -259,7 +261,9 @@ export function K({ p, size = 'md', lock }: { p: string; size?: Size; lock?: Kno
  * The box for typing a knob's value, opened under the knob at screen rectangle `at`. It also resets the
  * knob, maps it to a MIDI controller and gives it a line to follow along the song. Enter applies, Esc or a press outside closes it.
  */
-export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
+export function KnobEditor({ at, pd, value, was, title, midi, knob, pitch, onKnob, onSet, onLearn, onUnmap, line, onAutomate, onRemoveLine, onClose }: {
+  /** For a knob in semitones, the note heard at 0, as MIDI counts and with decimals: a note can then be typed too. */
+  pitch?: number;
   at: DOMRect; pd: ParamDef; value: number; title: string; midi?: MidiMap;
   /** Its value in the original instrument, if that is another. */
   was?: number;
@@ -295,16 +299,19 @@ export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSe
     return () => { cancelAnimationFrame(t); removeEventListener('pointerdown', down, true); };
   }, [close]);
 
+  const range = pitch === undefined ? `${fmt(pd.min)} to ${fmt(pd.max)}` : `${fmt(pd.min)} to ${fmt(pd.max)}, or a note from ${pitchName(Math.ceil(pitch + pd.min))} to ${pitchName(Math.floor(pitch + pd.max))}`;
   const trouble = useMidiTrouble();
   const apply = () => {
-    const v = parseValue(pd, text, value);
-    if (v === null) { setBad(true); input.current?.select(); return; }
+    // Left as it was, it keeps what its text rounds off
+    if (text === fmt(value)) { onClose(); return; }
+    const v = (pitch === undefined ? undefined : semitonesTo(pitch, text)) ?? parseValue(pd, text, value);
+    if (v === null || (pitch !== undefined && (v < pd.min || v > pd.max))) { setBad(true); input.current?.select(); return; }
     onSet(clamp(v, pd.min, pd.max));
     onClose();
   };
 
   return createPortal(
-    <form className="kedit" ref={box} style={pos} aria-label={`${title} value`}
+    <form className="kedit" data-own-esc="" ref={box} style={pos} aria-label={`${title} value`}
       onSubmit={e => { e.preventDefault(); apply(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="kedit-title">{title}</div>
@@ -314,7 +321,7 @@ export function KnobEditor({ at, pd, value, was, title, midi, knob, onKnob, onSe
         <button type="submit" className="kedit-ok" aria-label="Set value">Set</button>
       </div>
       <div className={'kedit-hint' + (bad ? ' bad' : '')}>
-        {bad ? `Type a value from ${fmt(pd.min)} to ${fmt(pd.max)}.` : `${fmt(pd.min)} to ${fmt(pd.max)} · default ${fmt(pd.def)}`}
+        {bad ? `Type a value from ${range}.` : `${range} · default ${fmt(pd.def)}`}
       </div>
       <div className="kedit-row">
         <button type="button" onClick={() => { onSet(pd.def); onClose(); }}>Default</button>

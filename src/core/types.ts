@@ -108,6 +108,8 @@ export interface ModuleState {
   scenes?: (Scene | null)[];
   /** For a MULTI module: its samples, each with the notes it plays for, and its envelopes (see core/multi.ts). */
   multi?: Multi;
+  /** For a KIT module: the drums that sound otherwise than usual, by their notes (see core/kitSounds.ts). */
+  kit?: KitSounds;
   /** For a WAVE module: its wavetable, where that is not the first of the app's (see core/wavetable.ts). */
   wave?: Wave;
   /** For a SCRIPT module: its code, a JavaScript class run in the audio worklet (see core/scriptCode.ts). */
@@ -125,6 +127,15 @@ export interface MidiMap { cc: number; ch: number }
 
 /** A cable from an output (from) to an input (to). */
 export interface Cable { id: string; from: End; to: End; color: string }
+
+/**
+ * What a drum of a KIT plays, where that is not as usual. drum: the drum whose sound it has, by its note; or sample: the id of a sample it plays. Then its tuning in semitones, how long it rings and
+ * how loud it is as factors, and its place: 0 for its own, −1 for all to the left and 1 to the right.
+ * made: the instrument and the note that the sample was made from, by its name, and whether it is one of the user's own, for making it again.
+ */
+export interface DrumSound { drum?: number; sample?: string; made?: { name: string; pitch: number; own?: true }; tune?: number; decay?: number; gain?: number; pan?: number }
+/** The sounds chosen for the drums of a KIT, by their notes; those missing are as usual. */
+export type KitSounds = Readonly<Record<number, DrumSound>>;
 
 /** How a drum kit is laid out for the hand (see core/drumLayout.ts). shown: the drums with a row in the drum editor, by their notes from the lowest up; missing for the usual ones. pads: the drum each pad of a MIDI controller plays, by its place from 0, or null for none; those missing play what they send (core/padMap.ts). */
 export interface DrumLayout { shown?: number[]; pads?: Record<number, number | null> }

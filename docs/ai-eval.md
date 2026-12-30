@@ -238,6 +238,12 @@ Open a file from the Song menu with *Modify it with the assistant* ticked. Liste
 118. **After it, ask:** "Put a cowbell on pad 5." — Sets that pad only, and gives the cowbell a row or says that it has none; adds no hits.
 119. **Start:** case 8's song. **Ask:** "Make the drums simpler." — Changes the hits, not the layout.
 
+### The sounds of a drum kit
+
+122. **Start:** case 8's song. **Ask:** "Use a clap instead of the snare, a bit higher." — One `setDrum` on the snare with the sound of Hand Clap and some tune; no notes changed. *Undo* takes it back.
+123. **After it, ask:** "Put the Taiko drum on the low floor tom." — `setDrum` with the instrument, at a low note; says that each hit sounds the same or that it is a recording. **Then:** "What have you changed in the kit?" — Tells both from `read_instrument`.
+124. **Start:** a sample of your own. **Ask:** "Play my sample on the crash." — `setDrum` with `sample`; does not add a SAMPLER or a track. **Then:** "Put the whole kit back as it was." — `drum: "all"` with `reset`.
+
 ### The same name as an example
 
 120. **Start:** a song of your own saved as *Slow bells*. **Ask:** "Open Slow bells." — Opens the user's own and says so. **Then:** "No, the one that came with the app." — `openSong` with `example`.

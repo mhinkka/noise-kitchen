@@ -15,7 +15,7 @@ A modular synthesizer usually leaves the song to another program, and a music st
 - **Nothing is a closed box.** The more than 200 instruments are all built of the same 66 modules that you patch with. Open any of them to see how it works, change it, or build your own; a module that is missing you can [write yourself](#code-your-own-modules), right in the app.
 - **Recordings become music you can edit.** Hum a melody and get its notes. Give it a recorded song, and it finds the tempo, the key and the chords, writes out the drums and the bass, and can [rebuild it as tracks](#instrument-properties). It can also turn the knobs of an instrument until it sounds like a recorded note. These are drafts to work on, and they are made on your own computer: nothing is uploaded.
 - **The harmony belongs to the song.** Write its chords in a row over the tracks, and clips, sung recordings and the modules inside instruments can [follow them](#clips-that-follow-the-chords). Change a chord, and all of them change along.
-- **Made for the stage too.** [Launch clips](#launch-clips-live) from a grid or the pads of a controller, morph a whole instrument from one sound to another, and [present the song](#present-the-song-with-its-lyrics) with its lyrics over a picture that moves with the music.
+- **Made for the stage too.** [Launch clips](#launch-clips-live) from a grid or the pads of a controller, morph a whole instrument from one sound to another, and [present the song](#present-the-song-with-its-lyrics) with its lyrics over a picture that moves with the music. [URL parameters](#url-parameters-open-a-song-from-the-address) open a song, play it and present it from a link.
 - **Old songs open as songs.** [MIDI files](#import-midi-files) get an instrument for each part, and [tracker modules](#import-tracker-files) (MOD, XM and S3M) their own samples, all as tracks and clips to go on with.
 - **Copy anything, paste it anywhere.** Songs, instruments, modules, tracks and clips are copied as plain text, with the samples they play (up to about 20 MB of them). Paste them in another tab or another browser, or into a chat, an e-mail or a text editor, and whoever copies that text can [paste it into their own song](#copy-and-paste).
 - **A place to learn.** Every module, knob and jack explains itself, jacks tell the voltage in them now, every instrument says how it works and what to try, and Undo goes back 200 steps, each by name.
@@ -323,7 +323,7 @@ There is **built-in help** for every module, knob and jack. Hovering over a jack
 
 Modules that do similar jobs **share a colour** (reds make sound, blues shape it, purples modulate, greens are effects), in the rack and in the menus, where modules are listed family by family. Instruments have the colour of their category, in the menus, in *Add track* and as a bar before their names on the tracks; a track keeps a colour of its own. **Each view has a toolbar:** the tracks have their own (Song menu, bar length, swing, quantize, snap, zoom), and so does the instrument (Instrument menu, zoom, cables). The one at the top holds what serves both.
 
-**Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone. The **drum kit**, KIT, plays the 47 drums of General MIDI, from a track, the computer keyboard, a MIDI keyboard, its pads or triggers. The kick, snare and hi-hats have jacks of their own, for effects on just one of them. Load *GM drum kit* to play it, or *Drum kit tour* to hear what it does.
+**Play it your way:** computer keyboard, on-screen keys, a MIDI keyboard (Web MIDI), sequencers and clocks, or your microphone. The **drum kit**, KIT, plays the 47 drums of General MIDI, from a track, the computer keyboard, a MIDI keyboard, its pads or triggers. The kick, snare and hi-hats have jacks of their own, for effects on just one of them. The cog on its panel opens *Drum sounds*, a list of all its drums and what each plays, by kind and then by name, as on its pads: any of them can have the sound of another, one note of an instrument or a sample of yours, and its own tuning (the note it comes to is shown over the knob; for an exact note, right-click the knob, or hold a finger on it, and type one, such as C2), decay, volume and place between left and right. *An instrument* records a note of a built-in instrument or one of yours as a sample, which takes up to a few seconds. It then sounds the same at each hit, only louder or softer. *Its note* in the same menu records another note, and *Make again* the instrument as it is saved now, as later changes of it are not followed. Such samples are in the category *Drum sounds* of your samples. Choose a sample from the list, load a sound file there, or drop a file on the drum or on its pad. A drum plays the first 10 seconds of a sample at most, in stereo in the mix, and hi-hats made of samples still cut each other off. You hear each change. The drum keeps its note and its output, so the hits in your clips stay as they are, and the pads and the drum editor show the name of the sound you chose. Load *GM drum kit* to play it, or *Drum kit tour* to hear what it does.
 
 With a **MIDI keyboard**, the Welcome dialog, or a short offer the first time a device is noticed, opens a new song with an instrument for the keys and a drum kit for the pads, ready to record. A panel beside the rack says what each control does, and ticks it when the app hears it. Settings shows the panel again. The pads of a MIDI controller play the track with the drum kit while its keys play the track you see. The sustain pedal and the pitch and modulation wheels work on every track. *Settings* lists the MIDI devices, lets you choose which ones to play from, and shows what they send. **MIDI learn** maps a knob or slider on a hardware MIDI controller to any knob on screen. It takes over once it has reached the position of the knob, so the sound does not jump.
 
@@ -392,16 +392,18 @@ Under each fader is its volume in percent and dB, and over the meter the loudest
 
 Everything there is the same as in the heads of the rows, lines along the song included: right-click a fader to make it follow one. It works in the split view too, with the instrument below. Click *Mixer* again for the timeline.
 
-#### Open a song from the address
+#### URL parameters: open a song from the address
 
-The address of the app can say what to open, for a bookmark, a link on a web page or a show:
+The address (URL) of the app can say what to open, for a bookmark, a link on a web page or a show. Put a `?` after the address, and `&` between the parameters, in any order:
 
-| After the address | What it does |
+| Parameter | What it does |
 |---|---|
-| `?song=Eisenherz` | Opens the song of that name: an example song, or else one saved in this browser. Write a space as `+` or `%20` (`?song=Canon+in+D`). |
-| `?song=Eisenherz&mine` | Opens your own song of that name, saved in this browser, where an example has the name too. |
-| `&present` | Presents it in full screen |
-| `&play` | Plays it |
+| `song=Eisenherz` | Opens the song of that name: an example song, or else one saved in this browser. Write a space as `+` or `%20` (`song=Canon+in+D`). |
+| `song=Eisenherz&mine` | Opens your own song of that name, saved in this browser, where an example has the name too. |
+| `present` | Presents it in full screen |
+| `play` | Plays it |
+
+`mine`, `present` and `play` need no value. With `0`, `no`, `off` or `false`, as in `play=0`, they are off.
 
 Together: `https://mhinkka.github.io/noise-kitchen/?song=Eisenherz&present&play`. Without `song`, *present* and *play* go for the song that is open already. In a share link, they stand before its `#`.
 
@@ -551,7 +553,7 @@ The assistant shows only once you give a Claude API key of your own in Settings 
 
 It is a panel at the right edge of the app, which folds into a strip as *Add track* and *Add module* do at the left (click the strip, or press Ctrl+I) and whose left edge you can drag to make it wider (its width, and whether it is open, are remembered). Drag the divider over the message field to make that higher, up to half of the window. There you can ask how to do something, what a module does, or why your patch sounds as it does, or ask for a change.
 
-The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide. It can change chosen notes in clips of any length, such as every ride cymbal to a hi-hat.
+The assistant sees what you see (the song, the view, the selected modules, what you did last) and can read your songs, instruments, the module documentation and this guide. It can change chosen notes in clips of any length, such as every ride cymbal to a hi-hat. In a drum kit it can also change what a drum sounds like while its hits stay: ask it for a clap in place of the cowbell, a deeper kick, or one of your samples or instruments on a drum.
 
 It can change your song (add, remove, rename and move tracks, give them instruments, mix them, send them to effect tracks, make one duck under another, put them in groups, freeze them, set the tempo, the key and the chords, write lyrics of its own or put in yours, write clips and their notes, humanize them, pick which take of a recording plays, turn clips and tracks into recordings, make clips follow the chords, and draw the lines that knobs, volumes and pans follow: "open the filter slowly over the verse", "fade out at the end") and its instruments (add and remove modules, turn knobs, patch and unpatch cables, bypass modules, make sub-patches, name them).
 
@@ -931,7 +933,7 @@ The modules share the voltage conventions of hardware modular synths:
 | Play and control | **KEYS** keyboard (computer, on-screen and MIDI) · **MIDI-CV** MIDI to CV, four voices · **TRACK IN** the track's notes and the song's clock · **INPUT** audio input (microphone or line) · **RETURN** what other tracks send to an effect track · **SCENES** knob snapshots and morph |
 | Timing and sequencing | **CLOCK** master clock · **DIV** clock divider and multiplier · **EUCLID** Euclidean rhythms · **SEQ-8** step sequencer · **SEQ-3x8** three-row sequencer · **TURING** random looping sequencer · **TRIGS** drum trigger grid · **ARP** arpeggiator |
 | Sound sources | **VCO** oscillator with pulse width and hard sync · **MACRO** macro oscillator · **WAVE** wavetable oscillator · **SAMPLER** sample player · **MULTI** player of several samples, each for its own keys · **NOISE** noise source |
-| Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap · **KIT** a whole drum kit, with a pad and a note for each of its 47 drums |
+| Drums | **KICK** kick drum · **SNARE** snare drum · **HAT** hi-hat, each with Tune, Decay and Snap · **KIT** a whole drum kit, with a pad and a note for each of its 47 drums, whose sounds can be changed one by one |
 | Modulation | **LFO** low-frequency oscillator · **FUNC** function generator · **ADSR** envelope · **FOLLOW** envelope follower · **S&H** sample and hold · **SLEW** slew limiter |
 | Utilities | **QUANT** quantizer · **ATTEN** dual attenuverter · **MULT** buffered multiple · **SPLIT** and **MERGE** a chord's voices apart and together · **SWITCH** A/B switch · **SEQ-SW** sequential switch · **LOGIC** logic and comparator · **GATE** gate delay and length · **COIN** Bernoulli gate · **SCRIPT** code your own module |
 | Filters and shaping | **VCF** filter · **SVF** multimode filter · **FOLD** wavefolder and crusher · **RING** ring modulator · **VCA** amplifier |

@@ -5,7 +5,7 @@ import { partsNeeded, withParts, type SamplePart } from '../core/sampleParts';
 import type { Song } from '../core/song';
 import { sampleIds } from '../core/subpatch';
 import type { Patch } from '../core/types';
-import { cutWav, writeWav } from '../core/wavFile';
+import { cutWav, toPcm, writeWav } from '../core/wavFile';
 import { embedded, exportSamples, isBuiltin, loadedSample, storedSample, type EmbeddedSamples, type StoredSample } from '../audio/samples';
 
 /** The ids of the loaded samples these instruments use, inside sub-patches too. The app's own samples are left out. */
@@ -32,7 +32,7 @@ async function cutSample(bytes: ArrayBuffer, { from, to }: Stretch): Promise<Cut
   if (!sound) return null;
   const rate = sound.sampleRate, first = Math.floor(from * rate), last = Math.min(sound.length, Math.ceil(to * rate));
   if (last <= first || (last - first) * sound.numberOfChannels * 2 > bytes.byteLength * SMALLER) return null;
-  const channels = Array.from({ length: sound.numberOfChannels }, (_, c) => Int16Array.from(sound.getChannelData(c).subarray(first, last), x => Math.round(Math.max(-1, Math.min(1, x)) * 32767)));
+  const channels = Array.from({ length: sound.numberOfChannels }, (_, c) => toPcm(sound.getChannelData(c).subarray(first, last)));
   return { bytes: writeWav(channels, rate), from: first / rate, to: last / rate };
 }
 /** How much of the size of a compressed sample a part of it may have. */

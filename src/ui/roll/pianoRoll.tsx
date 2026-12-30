@@ -9,7 +9,7 @@ import { hitLength } from '../../core/drumHits';
 import { isBlackKey, isPlayed, playedBeats, replaceNotes, rollRange, setVelocity, velocityOf } from '../../core/notes';
 import { LANE_KINDS, LANES } from '../../core/lanes';
 import { beatsAt, rangeOfNotes, type BeatRange } from '../../core/passage';
-import { drumName, RollRows } from '../../core/rollRows';
+import { RollRows } from '../../core/rollRows';
 import { inKey, keyAt, keyName, keysWithin, pitchName, type SongKey } from '../../core/scales';
 import { settled } from '../../core/chordFollow';
 import { harmonyOf, playsDrums } from '../../core/songPlayback';
@@ -47,6 +47,7 @@ import { ClearKnob, KnobOptions, KnobStrip, useKnobLanes } from './knobStrip';
 import { PassageRuler } from '../passage/passageRuler';
 import { usePlayedInSight } from './playedInSight';
 import { RollTakes, RollTakesButton, useRollTakes } from './rollTakes';
+import { DrumNamesContext, useKitOf } from '../kit/drumNames';
 import { changeOnTrack, drumRowEdits } from './drumChoices';
 import { DrumPicker, DrumsButton } from './drumPicker';
 import { HiddenDrumsLine } from './hiddenDrums';
@@ -94,7 +95,8 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
   const keyOver = (beat: number) => (drums ? undefined : keyAt(song, clip.start + beat));
   const keySpans = useMemo(() => keysWithin({ key: firstKey, keys }, clip.start, clip.start + playedBeats(shown)), [firstKey, keys, clip.start, shown]);
   const inKeys = drums ? [] : keySpans.flatMap(k => (k.key ? [k.key] : [])), key: SongKey | undefined = inKeys[0], keyText = key && (inKeys.length > 1 ? 'the key of each place' : keyName(key));
-  const drumView = drums && rollDrums, nameOf = (n: Note) => (drums ? drumName(n.pitch) : pitchName(n.pitch, keyOver(n.start)));
+  const kit = useKitOf(track.instrument), nameOfDrum = kit.name;
+  const drumView = drums && rollDrums, nameOf = (n: Note) => (drums ? nameOfDrum(n.pitch) : pitchName(n.pitch, keyOver(n.start)));
   const stamp: Stamp = drums || (rollStamp === 'key' && !key) ? 'off' : rollStamp;
   // Hits recorded while the drum editor is open go into its cells
   const { snapToCells } = recording, cells = drumView ? snap : undefined;
@@ -258,7 +260,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
     : selected.length ? `${selected.length} notes` : '';
   // Stays the same, as the keys are drawn again only when they must
   const openDrumMenu = useCallback((drum: number, x: number, y: number) => setDrumMenu({ drum, x, y }), [setDrumMenu]);
-  const drumEdits = drumRowEdits(changeOnTrack(inGrid?.edits ?? edits, trackId), rows.pitches);
+  const drumEdits = drumRowEdits(changeOnTrack(inGrid?.edits ?? edits, trackId), rows.pitches, nameOfDrum);
   /** Opens Humanize at a place, for the selected notes or all. */
   const humanize = (x: number, y: number) => setHuman({ x, y, targets: humanTargets(song, [clipId], selected.length ? selected : notes.seen) });
   const pick = (act: string) => {
@@ -351,7 +353,7 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
             range={chosen} off={!passage.loop} onChoose={inGrid ? undefined : chooseBeats} onPreview={passage.preview} onPick={toggleRange} mover={chosen && !inGrid ? rangeDrag({ clip, range: chosen, inRange: clipboard.inRange, notes, passage, draft, edits }) : undefined} lines={linesOfBars} onMenu={(x, y) => openMenu(x, y, 'ruler')}
             corner={drumView && <DrumsButton track={track} open={!!drumsAt} onOpen={(x, y) => setDrumsAt({ x, y })} />} />
           <div className="roll-main">
-            <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} pads={padNames} onMenu={openDrumMenu} />
+            <RollKeys engine={engine} trackId={trackId} pitches={rows.pitches} named={isBase} song={key} drums={drumView} kit={kit} pads={padNames} onMenu={openDrumMenu} />
             <div className={'roll-grid' + (drumView ? ' drums' : '')} ref={area} onPointerDown={notes.gridDown} onContextMenu={e => { e.preventDefault(); openMenu(e.clientX, e.clientY, (e.target as HTMLElement).closest('.rn') ? 'note' : 'grid'); }}
               style={{
                 height: rows.pitches.length * row,
@@ -392,9 +394,11 @@ export function PianoRoll({ engine, song, clipId, edits, grid: inGrid, recording
       </div>
       {takes.open && <RollTakes scroller={scroller} view={view} at={clip.start} x0={KEYS - (clip.start + from) * zoom} width={KEYS + beats * zoom} placeAt={placeAt}
         rows={{ track: takes.track, song, zoom, grid, bars: song, draft, edits, shows: takes.shows, lineAt: takesX, flash, onOpen, onClose: takes.toggle }} />}
+      <DrumNamesContext.Provider value={nameOfDrum}>
       {drumView && <HiddenDrumsLine hidden={drumRows.hidden} held={drumRows.held} onShow={drumEdits.show} />}
       {drumsAt && <DrumPicker {...drumsAt} track={(inGrid?.song ?? song).tracks.find(t => t.id === trackId) ?? track} rows={rows.pitches} now={padsNow} edits={inGrid?.edits ?? edits} hear={hear} onClose={() => { hear([]); setDrumsAt(null); }} />}
-      {drumMenu && <ModuleMenu {...drumMenu} title={drumName(drumMenu.drum)} onClose={() => setDrumMenu(null)}
+      </DrumNamesContext.Provider>
+      {drumMenu && <ModuleMenu {...drumMenu} title={nameOfDrum(drumMenu.drum)} onClose={() => setDrumMenu(null)}
         items={[{ act: 'hide', label: 'Hide this drum', disabled: rows.pitches.length < 2, tip: 'Takes its row away. Its hits stay, and a line under the rows tells of them.' }, ...(padsNow.shown ? [{ act: 'pad', label: 'Pad…', tip: 'Choose the pad of your controller that plays it: strike it, or take it from a list.' }] : []), { act: 'choose', label: 'Choose drums…' }]}
         onPick={act => { if (act === 'hide') drumEdits.toggle(drumMenu.drum, false); else setDrumsAt({ x: drumMenu.x, y: drumMenu.y, padOf: act === 'pad' ? drumMenu.drum : undefined }); }} />}
       {rangeMenu.node}

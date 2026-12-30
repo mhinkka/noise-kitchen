@@ -50,7 +50,7 @@ export const READ_TOOLS: BetaTool[] = [
   },
   {
     name: 'read_instrument', eager_input_streaming: true,
-    description: 'A track’s instrument: its modules with their knob values as shown, the samples that SAMPLER and MULTI play, and its cables; and which notes the track’s clips play on it, for how long and how hard. Without a track, the one on the rack.',
+    description: 'A track’s instrument: its modules with their knob values as shown, the samples that SAMPLER and MULTI play, the drums of a KIT that do not sound as usual, and its cables; and which notes the track’s clips play on it, for how long and how hard. Without a track, the one on the rack.',
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: { track: optional('string', 'A track id or name.'), openSubPatches: optional('boolean', 'Also list the modules inside sub-patches.') },

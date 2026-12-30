@@ -1,6 +1,7 @@
 // The panel of KIT (modules/kit.ts).
-import { useEffect, useRef, useState } from 'react';
-import { gmDrumName } from '../../core/generalMidi';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DRUMS_BY_KIND } from '../../core/drumKinds';
+import { heardDrum } from '../../core/kitSounds';
 import { clamp, noteName } from '../../core/params';
 import { keyLabel, useComputerKeys } from '../computerKeys';
 import { useAudio, usePanel } from '../context';
@@ -9,31 +10,26 @@ import { Grow, Ins, J, K, Knobs, Outs, PortRow } from '../controls';
 import { useLatest, useRaf } from '../hooks';
 import { useLiveNotes } from '../liveNotes';
 import { useMidiInput, useMidiTrouble } from '../midi';
+import { fileDrop } from '../fileDrop';
+import { useShownKit } from '../kit/drumNames';
+import { DrumSounds } from '../kit/drumSounds';
+import { PAD_LABELS } from '../kit/kitPads';
+import { PanelCog } from '../panelCog';
 import { padLine } from '../padLine';
 import { usePanelPads } from '../usePads';
 import { changedKnob } from '../../core/undoLabels';
+import type { KitSounds } from '../../core/types';
 import { type KitAudio, PAD_VEL, JACKS, OUTS } from '../../modules/kit';
 
 /** The note of the computer key A: the C below the kick, so that Z / X keep to whole octaves. */
 const BASE = 36, MIDI_C4 = 60;
 
-/** The pads, row by row: a note, and its name in the few letters a pad has room for. */
-const PADS: readonly (readonly [note: number, label: string])[] = [
-  [36, 'Kick 1'], [35, 'Kick 2'], [38, 'Snare 1'], [40, 'Snare 2'], [37, 'Side stick'], [39, 'Clap'], [54, 'Tambourine'],
-  [42, 'Hat closed'], [44, 'Hat pedal'], [46, 'Hat open'], [49, 'Crash 1'], [57, 'Crash 2'], [55, 'Splash'], [52, 'China'],
-  [41, 'Tom 1'], [43, 'Tom 2'], [45, 'Tom 3'], [47, 'Tom 4'], [48, 'Tom 5'], [50, 'Tom 6'], [51, 'Ride 1'],
-  [59, 'Ride 2'], [53, 'Bell'], [56, 'Cowbell'], [60, 'Bongo high'], [61, 'Bongo low'], [62, 'Conga mute'], [63, 'Conga high'],
-  [64, 'Conga low'], [65, 'Timbale hi'], [66, 'Timbale lo'], [67, 'Agogo high'], [68, 'Agogo low'], [69, 'Cabasa'], [70, 'Maracas'],
-  [75, 'Claves'], [76, 'Wood high'], [77, 'Wood low'], [73, 'Guiro short'], [74, 'Guiro long'], [78, 'Cuica mute'], [79, 'Cuica open'],
-  [71, 'Whistle sh'], [72, 'Whistle lg'], [80, 'Triang mute'], [81, 'Triang open'], [58, 'Vibraslap'],
-];
-
-/** The notes of the pads. */
-const DRUMS = PADS.map(([n]) => n);
+/** How long a drum chosen in the window is held, in seconds. */
+const HEARD = 0.2;
 
 /** The pads of every drum: a press plays one, and each lights up when it is struck, from wherever. Those that a pad of the MIDI controller plays are marked, and each has a line in the colour of such a pad. */
-function Pads({ base, labelled, on, off }: { base: number; labelled: boolean; on(n: number): void; off(n: number): void }) {
-  const audio = useAudio<KitAudio>(), pads = usePanelPads(DRUMS);
+function Pads({ sounds, base, labelled, on, off, load }: { /** Those chosen for the drums. */ sounds?: KitSounds; /** Takes a file dropped on a drum. */ load(n: number, file: File): void; base: number; labelled: boolean; on(n: number): void; off(n: number): void }) {
+  const audio = useAudio<KitAudio>(), pads = usePanelPads(DRUMS_BY_KIND), kit = useShownKit(sounds);
   const lights = useRef(new Map<number, HTMLElement>());
   /** The note each pointer holds. */
   const held = useRef(new Map<number, number>());
@@ -52,13 +48,13 @@ function Pads({ base, labelled, on, off }: { base: number; labelled: boolean; on
   }, [offRef]);
   return (
     <div className="kitpads" role="group" aria-label="Drums">
-      {PADS.map(([n, label]) => {
+      {DRUMS_BY_KIND.map(n => {
         const key = labelled ? keyLabel(n - base) : undefined;
         return (
-          <button key={n} aria-label={gmDrumName(n)} className={pads.has(n) ? 'on-pad' : undefined} style={padLine(n)} {...drumTip(n, key, pads.get(n))}
+          <button key={n} aria-label={kit.name(n)} className={[pads.has(n) && 'on-pad', sounds?.[n] && 'changed', kit.missing(n) && 'missing'].filter(Boolean).join(' ') || undefined} style={padLine(n)} {...drumTip(n, key, pads.get(n), kit)} {...fileDrop(f => load(n, f))}
             onPointerDown={e => { if (e.button) return; held.current.set(e.pointerId, n); on(n); }}
             onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); on(n); off(n); } }}>
-            <i ref={el => { if (el) lights.current.set(n, el); else lights.current.delete(n); }} />{label}
+            <i ref={el => { if (el) lights.current.set(n, el); else lights.current.delete(n); }} />{sounds?.[n]?.sample && !kit.missing(n) ? kit.name(n) : PAD_LABELS[heardDrum(sounds, n)]}
           </button>
         );
       })}
@@ -68,7 +64,7 @@ function Pads({ base, labelled, on, off }: { base: number; labelled: boolean; on
 
 /** The panel of KIT. */
 export default function KitPanel() {
-  const { mod, a } = usePanel();
+  const { mod, a, spec } = usePanel(), [open, setOpen] = useState(false), close = useCallback(() => setOpen(false), [setOpen]);
   const audio = useAudio<KitAudio>();
   // Played by a sequencer, it leaves the keyboards to that one, which they then run (decision 206). Its pads always play
   const takes = () => !a.engine.transport.leavesNotes(a.engineId(mod.id)), [left, setLeft] = useState(false);
@@ -83,12 +79,23 @@ export default function KitPanel() {
     else if (cmd === 0x80 || cmd === 0x90) off(d[1]);
     else if (cmd === 0xb0 && (d[1] === 123 || d[1] === 120)) audio()?.allOff();
   });
+  /** Plays a drum for the window: not as playing, which would be recorded. */
+  const hear = useCallback((n: number) => {
+    const kit = a.engine.get<KitAudio>(a.engineId(mod.id));
+    a.engine.resume();
+    // A sample just chosen may still be loading
+    void kit?.loaded.then(() => {
+      kit.noteOn(n, PAD_VEL, undefined, 'preview');
+      kit.noteOff(n, a.engine.ctx.currentTime + HEARD, 'preview');
+    });
+  }, [a, mod.id]);
   return <>
     <Knobs cols={6}>
       <K p="tune" size="sm" /><K p="decay" size="sm" /><K p="tone" size="sm" /><K p="level" size="sm" /><K p="drum" size="sm" /><K p="oct" size="sm" />
     </Knobs>
-    <Pads base={base} labelled={!left} on={on} off={off} />
-    <p className="hint" data-tip={left ? undefined : noMidi}>{left ? 'A sequencer plays this kit, so hold a key to run it. Click a pad to play one drum.' : <>Keys A–' play from {noteName(base - MIDI_C4)}, Z / X shift octave. {midi}</>}</p>
+    <Pads sounds={mod.kit} base={base} labelled={!left} on={on} off={off} load={(n, f) => a.loadDrum(mod.id, n, f)} />
+    <div className="kitrow"><p className="hint" data-tip={left ? undefined : noMidi}>{left ? 'A sequencer plays this kit, so hold a key to run it. Click a pad to play one drum.' : <>Keys A–' play from {noteName(base - MIDI_C4)}, Z / X shift octave. {midi}</>}</p><PanelCog label="Drum sounds" tip={spec.doc.extra?.sounds.text} onClick={() => setOpen(true)} /></div>
+    {open && <DrumSounds hear={hear} onClose={close} />}
     <Grow />
     <PortRow>
       <Ins cols={7}>{JACKS.map(j => <J key={j} p={j} />)}</Ins>

@@ -4,6 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Engine } from '../../audio/Engine';
 import { padLights } from '../../core/padLights';
 import { isNoteOn } from '../../core/midiMessage';
+import { sampleName } from '../../audio/samples';
+import { kitIn, soundName } from '../../core/kitSounds';
 import { drumOfPad, padPlays } from '../../core/padMap';
 import { padTrack } from '../../core/padRoute';
 import { trackName, type Song, type Track } from '../../core/song';
@@ -32,6 +34,11 @@ export function useControllerScreen(engine: Engine, song: Song, track: Track, in
   useEffect(() => { if (device) screen.rest(title, text); }, [device, screen, track.id, title, text]);
   useEffect(() => {
     if (!device) return;
+    /** What a drum of the track that the pads play is called: by the sound it has. */
+    const nameNow = (note: number) => {
+      const { song: s, drums: kit } = latest.current, t = s.tracks.find(x => x.id === kit);
+      return soundName(t && kitIn(t.instrument)?.sounds, note, sampleName);
+    };
     /** What a pad plays now, known by the note it sends. */
     const playedBy = (note: number) => {
       const { song: s, drums: kit } = latest.current;
@@ -52,7 +59,7 @@ export function useControllerScreen(engine: Engine, song: Song, track: Track, in
       const place = from.padPlace(d[1]);
       // Pads that launch are told of by what they start, below
       if (from.shows && from.isPad(d) && isNoteOn(d) && place >= 0 && !padsLaunchNow(getSettings()))
-        screen.say(`Pad ${from.padName(place)}`, padPlays(playedBy(d[1]), !!latest.current.drums), true);
+        screen.say(`Pad ${from.padName(place)}`, padPlays(playedBy(d[1]), !!latest.current.drums, nameNow), true);
       if (from.relights(d)) screen.relight();
     });
     return () => { stop(); clearInterval(timer); screen.end(); };

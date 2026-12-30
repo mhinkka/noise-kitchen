@@ -3026,3 +3026,56 @@ Recorded movements of knobs could only be changed in the row under the track, th
 ## 232. The drum view is the Drum editor, and the sample view the Audio editor
 
 These are closer to the names other music programs use. *Audio* and not *Sample*, as it shows all recordings of a track and changes no sample. Earlier records and plans keep the old names, and much of the code calls the audio editor the recording editor, after its files in `ui/recording/`.
+
+## 233. A drum of KIT can have another sound, and keeps its role
+
+KIT had 47 sounds that could only be changed all at once. Now each drum can have the sound of another, and its own tuning, decay, volume and place.
+
+- **The notes stay as they are.** Only the sound behind a note changes, so clips, pads and MIDI files stay standard General MIDI.
+- **The output, what it cuts off and its usual place belong to the drum, not to the sound.** A clap on the bass drum still comes out of Kick, where its effects are.
+- **It is kept with the module** (`ModuleState.kit`), as it is heard, while `Patch.drums` only lays the kit out for the hand. Only what differs from the usual is kept, so an untouched kit is saved as before.
+- **Pan counts from the usual place,** so that 0 is always as it was made, and either end is all the way to that side.
+- **A drum is called by what is heard,** on the pads, in the drum editor and on a controller's display, with its usual name in the tooltip. The window that lists them all keeps the usual names, as it says for each what it plays.
+- **One window for all drums,** opened by a cog on the panel, and not a menu on each pad: a kit is put together as a whole.
+
+## 234. Samples on drums are played by the processor of KIT, which waits for them to be made
+
+A drum of KIT can play a sample in place of a sound of its own.
+
+- **Played in the processor, not by the page.** The page does not know in time when a trigger comes at a jack. In the processor, hits from clips, jacks and keys work alike, and so do the outputs, the drums that cut each other off, and the limit of 16 voices.
+- **The processor is made once the samples are there,** and gets them with its making. A message sent to one already made may come after the first blocks, so a song rendered to a file could lose its first hits, or have them with the drum's own sound. A kit without samples is made at once, as before. Later samples come by message, and the sounds before are heard until then.
+- **One copy for all kits of an audio context,** in a map of the audio thread, as for wavetables (decision 142). It goes when no kit has a drum that plays it.
+- **At most 10 seconds,** cut in the page before it is sent, so that a long recording put on a drum by mistake does not fill the memory of an iPad. The button that chooses the sound says so.
+- **A missing sample gives the drum its own sound,** and the pad and the window say so. A silent drum would look like a fault in the song.
+- **Decay only shortens a sample,** as there is nothing after its end.
+- **A change is heard only for the drum changed.** The list once played all 47 drums at every change, as each row was told to play whenever the song was new.
+
+## 235. An instrument on a drum of KIT is one recorded note
+
+A drum of KIT can play an instrument, built-in or saved. One note of it is recorded, and is then a sample like any other.
+
+- **Recorded and not run,** as 47 drums that each ran an instrument would cost as much as so many tracks. What is lost is said where it is chosen: every hit sounds the same, only louder or softer, and later changes of the instrument are not followed. *Make again* records it as it is now, so the kit keeps the instrument's name and note (`DrumSound.made`).
+- **Its id stands for how it sounds:** a key made of its modules, cables, note and how long that is held. The same instrument at the same note is thus never recorded or kept twice, also after a reload, and one that was changed gets a sample of its own, which leaves songs with the old one as they are.
+- **2.5 seconds first, and 10 only for what still rings,** as most drums are over by then. Silence before and after is cut off, so that a hit comes at its time.
+- **As loud as on its own track.** The recording went through the instrument's AUDIO, usually at 60%, and goes through that of the kit again, so the processor makes up for it. A plain sample stays as loud as before.
+- **Only instruments that play the notes of a track** are offered. A sequencer without them would give the beginning of its pattern.
+- **The result is dropped if the window has closed,** as module ids repeat between tracks and it could otherwise reach the kit of another.
+
+## 236. The assistant changes the sounds of a kit with one operation, and instruments are recorded before it
+
+`setDrum` in `edit_instrument` gives drums of KIT another sound (their own, another drum's, a sample, or a note of an instrument) and their tuning, decay, volume and place. `read_instrument` tells of the drums that are not as usual.
+
+- **One operation for all of it,** as with `changeZone`, and for one drum, several or all, so that a whole kit takes one call.
+- **The recording comes first, outside the edit.** Edits are pure functions within one undo step and wait for nothing. `DrumPreparer` reads which notes the operations need, records them as samples, and the edit then finds them by their id, which stands for the instrument and its note (decision 235). A note that is silent has no sample, and the edit says so.
+- **At most 16 notes in one call,** as each takes up to a few seconds.
+- **A recording stays in the samples** if the edit is refused or undone, as one made with the window does.
+- **The tool says to change the sound and not the notes,** as moving hits to another drum would change its output, what it cuts off and the row they stand in.
+
+## 237. KIT and its window show the drums by kind, and by name within one
+
+The pads were in an order set by hand, and the *Drum sounds* window went by note. Both now take `DRUMS_BY_KIND` (`core/drumKinds.ts`): kicks, snares with side stick and clap, hi-hats, toms, cymbals, then percussion.
+
+- **The kinds are those of the colours,** so that a colour is one stretch of the list, and both come from one table.
+- **Each percussion instrument is a kind of its own,** in the order of their names. By name alone, *High Bongo* and *Low Bongo* would stand far apart.
+- **The name is the full one, of General MIDI,** which the window and the tooltips show. The toms on the pads were numbered 1 to 6, which would read as out of order, so they say which tom they are.
+- **The drum editor keeps the order of notes,** as its rows are pitches.

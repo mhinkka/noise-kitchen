@@ -139,6 +139,7 @@ import { MidiKeysInput } from './ui/midiKeysInput';
 import { useMidiSound } from './ui/midiSound';
 import { useSilentWarning } from './ui/silentWarning';
 import { PadInput } from './ui/padInput';
+import { withDrumPlaying, withKit } from './core/kitSounds';
 import { DrumLayoutContext } from './ui/usePads';
 import { LaunchPads } from './ui/launch/launchPads';
 import { useClipHome } from './ui/launch/slotEdits';
@@ -947,6 +948,19 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     if (label) change(next, label); else setPatch(next);
   }, [change, setPatch]);
 
+  /** Loads an audio file as a sample of this browser and puts it into the instrument, as one undo step. put: the change that does, for the sample's id. */
+  const loadFile = useCallback((file: File, put: (id: string) => (p: Patch) => Patch) => {
+    engine.resume();
+    flash(`Loading “${file.name}”…`);
+    file.arrayBuffer()
+      .then(bytes => addSample(engine.ctx, file.name, bytes))
+      .then(({ id, saved }) => {
+        change(put(id), `Loaded the sample “${sampleName(id)}”`);
+        flash(saved ? `Loaded “${sampleName(id)}”.` : `Loaded “${sampleName(id)}”, but this browser will not keep it after a reload. Export the instrument to keep it.`);
+      })
+      .catch((err: Error) => flash(err.message || 'That file could not be loaded.'));
+  }, [engine, flash, change]);
+
   const actions: Actions = useMemo(() => ({
     engine,
     begin,
@@ -1030,6 +1044,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     help: toggleModuleHelp,
     setSample: (mid, id) => change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id || undefined } : m)) }), `Chose a sample for ${what([mid])}`),
     changeMulti,
+    changeKit: (mid, fn, label) => { const next = (p: Patch) => withKit(p, mid, fn); if (label) change(next, label); else setPatch(next); },
     setWave: (mid, wave, label) => {
       const next = (p: Patch): Patch => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, wave: keptWave(wave) } : m)) });
       if (label) change(next, label); else setPatch(next);
@@ -1050,17 +1065,8 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     manageSamples: openSamples,
     showSample,
     analyse: s => analyse(s),
-    loadSample: (mid, file) => {
-      engine.resume();
-      flash(`Loading “${file.name}”…`);
-      file.arrayBuffer()
-        .then(bytes => addSample(engine.ctx, file.name, bytes))
-        .then(({ id, saved }) => {
-          change(p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id } : m)) }), `Loaded the sample “${sampleName(id)}”`);
-          flash(saved ? `Loaded “${sampleName(id)}”.` : `Loaded “${sampleName(id)}”, but this browser will not keep it after a reload. Export the instrument to keep it.`);
-        })
-        .catch((err: Error) => flash(err.message || 'That file could not be loaded.'));
-    },
+    loadSample: (mid, file) => loadFile(file, id => p => ({ ...p, modules: p.modules.map(m => (m.id === mid ? { ...m, sample: id } : m)) })),
+    loadDrum: (mid, note, file) => loadFile(file, id => p => withKit(p, mid, k => withDrumPlaying(k, note, { sample: id }))),
     modDown: (e, mid) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -1094,7 +1100,7 @@ export default function App({ engine, initial, undoSteps, onChange, greet, onGre
     },
     engineId: inEngine,
     openSub,
-  }), [engine, undo, redo, begin, change, changeRoot, discard, openSamples, showSample, analyse, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
+  }), [engine, undo, redo, begin, change, loadFile, changeRoot, discard, openSamples, showSample, analyse, songRef, flash, jacks, patchRef, setPatch, dragRef, toRack, isDoubleTap, removeCable, hereRef, inEngine, openSub, libraryChanged, knobs, automate, removeLine, what, changeMulti]);
 
   // Touch and pen: a press within reach of a jack starts the cable drag from that jack, even when the
   // contact point is on its label, the panel or a cable end rather than exactly on the jack.

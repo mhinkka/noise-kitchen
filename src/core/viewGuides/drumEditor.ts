@@ -30,7 +30,7 @@ export const DRUMS_GUIDE: ViewGuide = {
     {
       title: 'The drums and their rows',
       entries: [
-        { name: 'Names at the left', text: 'Press one to hear the drum. Right-click it for what else can be done with it, such as choosing the pad that plays it.' },
+        { name: 'Names at the left', text: 'Press one to hear the drum. Right-click it for what else can be done with it, such as choosing the pad that plays it. A drum that was given another sound, with the cog on KIT, is called by that sound.' },
         { name: 'Drums…', text: 'Chooses which drums have a row: the usual ones, those used, those on the pads of your controller, or any you pick. It also says which pad plays which drum. It is kept with the instrument.' },
         { name: 'Line under the rows', text: 'Tells of drums without a row that have hits in the clip or were just played. Show gives them one.' },
         { name: 'Right-click', text: 'On hits: copy, cut, duplicate, quantize and more. On an empty cell: paste there.' },

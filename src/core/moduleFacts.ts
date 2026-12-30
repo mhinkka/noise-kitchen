@@ -1,4 +1,5 @@
 // What the properties of a module list: its knobs with their values, its jacks with what is plugged into them, and what else it holds. Pure rules.
+import { drumName } from './rollRows';
 import { isToggle, noteName } from './params';
 import { MAX_VOICES } from './poly';
 import { isPlaceholder } from './placeholder';
@@ -64,6 +65,7 @@ export function moduleFacts(m: ModuleState, nameOf: (id: string) => string | und
 export function samplesPlayed(m: ModuleState): { id: string; where?: string }[] {
   const at = (n: number) => noteName(n - 60), of = new Map<string, string[]>();
   for (const z of m.multi?.zones ?? []) of.set(z.sample, [...(of.get(z.sample) ?? []), `${at(z.low)} to ${at(z.high)}, own note ${at(z.root)}`]);
+  for (const [note, { sample }] of Object.entries(m.kit ?? {})) if (sample) of.set(sample, [...(of.get(sample) ?? []), drumName(Number(note))]);
   if (m.sample) of.set(m.sample, []);
   if (m.wave && 'sample' in m.wave) of.set(m.wave.sample, ['wavetable']);
   return [...of].map(([id, w]) => ({ id, ...(w.length ? { where: w.join('; ') } : {}) }));

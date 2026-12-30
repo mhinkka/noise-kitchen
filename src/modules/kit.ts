@@ -1,6 +1,7 @@
 // KIT: a whole drum kit, with a sound of its own for each note of General MIDI's drum map. It plays notes as KEYS does, and
 // takes triggers as the other drum modules do. The sound is computed by KitDsp.
 import type { AudioHost } from '../audio/AudioModule';
+import { drumSample, type DrumSample } from '../audio/drumSamples';
 import { DspModule } from '../audio/DspModule';
 import { KitDsp } from '../audio/kitDsp';
 import { noteSignal } from '../audio/fedSignal';
@@ -8,8 +9,9 @@ import { LiveNotes } from '../audio/liveNotes';
 import { PlayedNotes } from '../audio/playedNotes';
 import type { NoteReceiver, NoteSource } from '../audio/noteReceiver';
 import { moduleColor } from '../core/moduleGroups';
+import { samplesOfKit } from '../core/multi';
 import { clamp, param, port } from '../core/params';
-import type { ModuleSpec } from '../core/types';
+import type { KitSounds, ModuleSpec, ModuleState } from '../core/types';
 
 const SETTINGS = ['tune', 'decay', 'tone', 'level', 'drum'];
 /** Constant sources that carry notes to the processor, used in turn. More notes than this at once are rare, and a millisecond apart is enough. */
@@ -41,9 +43,21 @@ export class KitAudio extends DspModule implements NoteReceiver {
   private readonly played = new PlayedNotes();
   /** When each drum was last struck. */
   private readonly hits = new Map<number, number>();
+  /** The drums that sound otherwise than usual, as asked for, and as the processor has them: once their samples are there. */
+  private wanted: KitSounds | undefined;
+  private sounds: KitSounds | undefined;
+  /** The samples the processor has, by id, and those to give it as it is made. */
+  private given = new Set<string>();
+  private waiting: DrumSample[] = [];
+  private known = false;
+  private made = false;
+  private running = false;
+  private loads = 0;
+  /** Settles once the sounds asked for last can be heard. */
+  loaded: Promise<unknown> = Promise.resolve();
 
   constructor(host: AudioHost, id: string, params: Record<string, number>) {
-    super(host, id, params, KitDsp, 'kit', LANES + JACKS.length, SETTINGS, OUTS.length);
+    super(host, id, params, null, 'kit', LANES + JACKS.length, SETTINGS, OUTS.length);
     this.live = new LiveNotes((n, vel, t) => host.notePlayed(id, n, vel, t));
     for (let i = 0; i < LANES; i++) {
       const lane = this.constant(0);
@@ -54,10 +68,50 @@ export class KitAudio extends DspModule implements NoteReceiver {
     OUTS.forEach((o, i) => this.dspOut.connect(this.output(o, this.gain(1)), i));
   }
 
+  update(state: ModuleState) {
+    super.update(state);
+    if (this.known && state.kit === this.wanted) return;
+    this.known = true;
+    this.wanted = state.kit;
+    this.load();
+  }
+
+  /** Has the processor play the sounds asked for, once their samples are there. Until then those before are heard. */
+  private load() {
+    const kit = this.wanted, n = ++this.loads, fresh = [...new Set(samplesOfKit(kit))].filter(id => !this.given.has(id));
+    if (!fresh.length) { this.give(kit, []); return; }
+    this.loaded = Promise.all(fresh.map(id => drumSample(this.ctx, id))).then(found => { if (n === this.loads) this.give(kit, found); });
+    this.host.track(this.loaded);
+  }
+
+  /**
+   * Gives the processor the sounds, and the samples it has not had. It is only made once those of the start are there, and gets them with its making:
+   * a message could come after the first hits of a song rendered to a file.
+   */
+  private give(kit: KitSounds | undefined, found: DrumSample[]) {
+    for (const s of found) if (s.channels.length) this.given.add(s.id); else this.given.delete(s.id);
+    const used = new Set(samplesOfKit(kit));
+    this.given = new Set([...this.given].filter(id => used.has(id)));
+    this.sounds = kit;
+    if (this.running) { this.setDsp({ sounds: kit ?? {}, samples: found }); return; }
+    this.waiting.push(...found);
+    if (!this.made) { this.made = true; this.loadDsp(KitDsp, 'kit'); }
+  }
+
+  /** Asks again for samples that came or went. */
+  samplesChanged(ids: ReadonlySet<string>) {
+    const mine = samplesOfKit(this.wanted).filter(id => ids.has(id));
+    if (!mine.length) return;
+    mine.forEach(id => this.given.delete(id));
+    this.load();
+  }
+
   protected onPatched(p: string, on: boolean) { if (p === 'vel') this.setDsp({ velOn: on ? 1 : 0 }); }
   protected onOutputPatched(p: string, on: boolean) { if (OWN[p]) this.setDsp({ [OWN[p]]: on ? 1 : 0 }); }
   protected onDspReady() {
-    this.setDsp({ velOn: this.isPatched('vel') ? 1 : 0, ...Object.fromEntries(Object.entries(OWN).map(([p, k]) => [k, this.isOutputPatched(p) ? 1 : 0])) });
+    this.running = true;
+    this.setDsp({ sounds: this.sounds ?? {}, samples: this.waiting, velOn: this.isPatched('vel') ? 1 : 0, ...Object.fromEntries(Object.entries(OWN).map(([p, k]) => [k, this.isOutputPatched(p) ? 1 : 0])) });
+    this.waiting = [];
   }
 
   protected onDspMessage(m: { struck?: number[] }) { for (const n of m.struck ?? []) this.hits.set(n, this.ctx.currentTime); }
@@ -151,9 +205,10 @@ const kit: ModuleSpec = {
     ],
     tips: [
       'Patch Kick into a COMP’s Sidechain, or Snare into a PLATE, and mix them back in with MIX.',
+      'With the cog, give a drum you do not need the sound of another, such as a second snare tuned lower. It keeps its note, its output and what it cuts off.',
       'In a rack with KEYS or MIDI-CV, the track’s notes play both. Use a track of its own for the drums, unless you want them layered.',
     ],
-    extra: { pads: { label: 'Pads', text: 'Press to play it. It lights up whenever the drum is struck.' } },
+    extra: { sample: { label: 'Sound', text: 'What the drum plays: its own sound, that of another drum, one note of an instrument, or a sample. You can also drop an audio file here, or on the pad of the drum.' }, pads: { label: 'Pads', text: 'Press to play it. It lights up whenever the drum is struck.' }, sounds: { label: 'Drum sounds', text: 'Lists all drums and what they play. Each can have the sound of another drum, an instrument or a sample of yours, and its own tuning, decay, volume and place. A dot marks the pads of those you changed.' } },
   },
   audio: KitAudio,
 };

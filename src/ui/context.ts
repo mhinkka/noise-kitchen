@@ -7,7 +7,7 @@ import type { Wave } from '../core/wavetable';
 import type { Song } from '../core/song';
 import type { Feed } from '../core/songFeeds';
 import type { AnalyseSubject } from './analysis/subject';
-import type { ModType, ModuleSpec, ModuleState } from '../core/types';
+import type { KitSounds, ModType, ModuleSpec, ModuleState } from '../core/types';
 
 /** Actions the app offers to module panels. */
 /** What starting a cable drag needs from a pointer event (a React one, or a native one for touch). */
@@ -47,8 +47,12 @@ export interface Actions {
   loadSample(mid: string, file: File): void;
   /** Changes what a MULTI plays, as one undo step with a label; without one it belongs to the step begin() has made. */
   changeMulti(mid: string, fn: (m: Multi) => Multi, label?: string): void;
+  /** Changes what the drums of a KIT sound like, as one undo step with a label; without one it belongs to the step begin() has made. */
+  changeKit(mid: string, fn: (kit: KitSounds | undefined) => KitSounds | undefined, label?: string): void;
   /** Gives a WAVE another wavetable, as one undo step with a label; without one it belongs to the step begin() has made. */
   setWave(mid: string, wave: Wave, label?: string): void;
+  /** Loads an audio file and has a drum of a KIT, by its note, play it. */
+  loadDrum(mid: string, note: number, file: File): void;
   /** Shows a message for a moment at the bottom of the page. */
   say(text: string): void;
   /** Takes back the last undo step, or does it again: for dialogs, which the keys of the rack do not reach. */

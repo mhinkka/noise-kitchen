@@ -22,7 +22,7 @@ const MOST_PADS = 64;
 const USUAL_PADS = 16;
 
 /** A drum as Claude names it: by its name, or as a pitch. */
-function drumOf(x: unknown, pitchOf: (x: unknown) => number | undefined): number {
+export function drumOf(x: unknown, pitchOf: (x: unknown) => number | undefined): number {
   const named = typeof x === 'string' ? GM_DRUM_NAMES.findIndex(n => n.toLowerCase() === x.trim().toLowerCase()) : -1;
   const drum = named >= 0 ? ALL_DRUMS[named] : pitchOf(x);
   if (drum === undefined) throw new ToolInputError(`“${String(x)}” is not a drum. Give its General MIDI name, such as “Closed Hi-Hat”, or its pitch, such as 42.`);
